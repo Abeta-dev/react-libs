@@ -527,7 +527,13 @@ function buildArtifacts() {
     addEdge(ecosystemUrn, depUrn, 'enforces_deprecation');
     if (dep.symbol === '@abeta.dev/react-libs') {
       addEdge('urn:abeta:pkg:@abeta.dev/react-libs', depUrn, 'has_deprecation_window');
-      for (const targetPkg of ['@abeta.dev/ui', '@abeta.dev/india', '@abeta.dev/talent', '@abeta.dev/auth']) {
+      for (const targetPkg of [
+        '@abeta.dev/ui',
+        '@abeta.dev/india',
+        '@abeta.dev/talent',
+        '@abeta.dev/auth',
+        '@abeta.dev/analytics',
+      ]) {
         addEdge('urn:abeta:pkg:@abeta.dev/react-libs', `urn:abeta:pkg:${targetPkg}`, 'deprecated_in_favor_of', {
           removeIn: dep.removeIn,
         });
@@ -685,7 +691,82 @@ function buildArtifacts() {
     }
   }
 
-  // 6. Product truth & Design tokens chunks
+  // 6. Mandatory Grounding Chain Docs (AGENTS.md -> architecture -> flows -> patterns)
+  const groundingDocs = [
+    {
+      step: 1,
+      id: 'urn:abeta:doc:agents',
+      path: 'AGENTS.md',
+      title: 'Agent Handbook & Mandatory Grounding Protocol',
+      category: 'grounding-protocol',
+      chunk: false,
+    },
+    {
+      step: 2,
+      id: 'urn:abeta:doc:architecture',
+      path: 'docs/architecture.md',
+      title: 'System Architecture & Package Boundaries',
+      category: 'architecture',
+      chunk: true,
+    },
+    {
+      step: 3,
+      id: 'urn:abeta:doc:flows',
+      path: 'docs/flows.md',
+      title: 'End-to-End Runtime, Build & Governance Flows',
+      category: 'flow',
+      chunk: true,
+    },
+    {
+      step: 4,
+      id: 'urn:abeta:doc:patterns',
+      path: 'docs/patterns.md',
+      title: 'Engineering Patterns & Guardrails',
+      category: 'pattern',
+      chunk: true,
+    },
+  ];
+
+  for (let i = 0; i < groundingDocs.length; i++) {
+    const doc = groundingDocs[i];
+    if (!existsSync(join(ROOT, doc.path))) continue;
+    addNode({
+      id: doc.id,
+      type: 'GroundingDoc',
+      groundingOrder: doc.step,
+      title: doc.title,
+      path: doc.path,
+      url: `${REPO_BLOB_BASE}/${doc.path}`,
+    });
+    addEdge(ecosystemUrn, doc.id, 'requires_grounding_doc', { order: doc.step });
+    if (i > 0) {
+      addEdge(groundingDocs[i - 1].id, doc.id, 'next_grounding_step', { order: doc.step });
+    }
+    if (doc.chunk) {
+      const raw = readFileSync(join(ROOT, doc.path), 'utf8');
+      for (const sec of splitMarkdownSections(raw, 140)) {
+        pushChunk({
+          id: `${slugify(doc.path)}-${slugify(sec.title)}`,
+          urn: doc.id,
+          package: '@abeta.dev/react-libs',
+          subpath: null,
+          runtime: 'documentation',
+          category: doc.category,
+          title: `${doc.title}: ${sec.title}`,
+          url: `${REPO_BLOB_BASE}/${doc.path}`,
+          source: doc.path,
+          symbols: [],
+          content: sec.content.slice(0, 2800),
+        });
+      }
+    }
+  }
+  addEdge('urn:abeta:doc:patterns', ecosystemUrn, 'next_grounding_step', {
+    order: 5,
+    note: 'Resolve CodeGraph / MCP symbols next, then perform source reads only for verification.',
+  });
+
+  // 7. Product truth & Design tokens chunks
   for (const [docFile, cat, titlePrefix, targetUrn] of [
     ['PRODUCT.md', 'product-truth', 'Product Truth', ecosystemUrn],
     ['DESIGN.md', 'design-system', 'Design System Tokens', 'urn:abeta:pkg:@abeta.dev/ui'],
@@ -723,6 +804,15 @@ function buildArtifacts() {
     dedupedChunks.push({ ...ch, id });
   }
 
+  const groundingOrder = [
+    'AGENTS.md',
+    'docs/architecture.md',
+    'docs/flows.md',
+    'docs/patterns.md',
+    'CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json, graphify-out/graph.json)',
+    'source reads only for verification',
+  ];
+
   const contextGraph = {
     '@context': {
       abeta: 'https://abeta-dev.github.io/react-libs/vocab#',
@@ -743,6 +833,7 @@ function buildArtifacts() {
       llmsTxtUrl: `${BASE_URL}/llms.txt`,
       llmsFullTxtUrl: `${BASE_URL}/llms-full.txt`,
       registryUrl: `${BASE_URL}/registry.json`,
+      groundingOrder,
       joinKey: 'Join external app import specifiers (e.g. "@abeta.dev/ui/button", "@abeta.dev/india", "@abeta.dev/auth/core") directly to node.importPath or URN "urn:abeta:subpath:<importPath>" and "urn:abeta:symbol:<package>:<symbol>".',
     },
     stats: {
@@ -752,6 +843,7 @@ function buildArtifacts() {
       ragChunks: dedupedChunks.length,
       deprecations: (deprecations.entries || []).length,
       adrs: adrList.length,
+      groundingDocs: groundingDocs.length,
     },
     nodes,
     edges,
@@ -762,6 +854,7 @@ function buildArtifacts() {
     version,
     homepage: `${BASE_URL}/`,
     repository: 'https://github.com/Abeta-dev/react-libs',
+    groundingOrder,
     aiEndpoints: {
       llmsTxt: `${BASE_URL}/llms.txt`,
       llmsFullTxt: `${BASE_URL}/llms-full.txt`,

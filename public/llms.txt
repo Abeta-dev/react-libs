@@ -9,6 +9,7 @@
 - **RAG Pre-Chunked Corpus (JSONL)**: https://abeta-dev.github.io/react-libs/rag-chunks.jsonl
 - **Context Graph (JSON-LD / GraphRAG)**: https://abeta-dev.github.io/react-libs/context-graph.json
 - **Machine Package Registry (JSON)**: https://abeta-dev.github.io/react-libs/registry.json
+- **Mandatory Repo Grounding Order**: `AGENTS.md` → `docs/architecture.md` → `docs/flows.md` → `docs/patterns.md` → `context-graph.json` / `@abeta.dev/mcp` symbols → source reads only for verification
 - **Source Repository**: https://github.com/Abeta-dev/react-libs
 
 ## Modular Packages

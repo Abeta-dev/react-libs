@@ -452,6 +452,63 @@ function checkLeafImportsAndDeprecations() {
   }
 }
 
+// ── Check I: Mandatory Grounding Chain Verification ─────────────────────────
+function checkMandatoryGroundingChain() {
+  console.log('\n🔍 [Check I] Verifying Mandatory Grounding Chain (AGENTS -> architecture -> flows -> patterns -> CodeGraph)...');
+
+  const requiredDocs = ['docs/architecture.md', 'docs/flows.md', 'docs/patterns.md'];
+  for (const rel of requiredDocs) {
+    const abs = join(ROOT, rel);
+    if (!existsSync(abs)) {
+      fail(`Required grounding document missing: ${rel}`);
+      continue;
+    }
+    const content = readFileSync(abs, 'utf8').trim();
+    if (content.length < 300) {
+      fail(`Grounding document ${rel} is unexpectedly short (${content.length} chars)`);
+    } else {
+      pass(`${rel} exists and is populated (${content.length} chars)`);
+    }
+  }
+
+  const handbooks = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'];
+  const requiredTokens = [
+    'docs/architecture.md',
+    'docs/flows.md',
+    'docs/patterns.md',
+    'context-graph.json',
+    'source reads only for verification',
+  ];
+  for (const hb of handbooks) {
+    const abs = join(ROOT, hb);
+    if (!existsSync(abs)) {
+      fail(`Agent handbook missing: ${hb}`);
+      continue;
+    }
+    const content = readFileSync(abs, 'utf8');
+    const missing = requiredTokens.filter((tok) => !content.toLowerCase().includes(tok.toLowerCase()));
+    if (missing.length > 0) {
+      fail(`${hb} is missing mandatory grounding chain references: ${missing.join(', ')}`);
+    } else {
+      pass(`${hb} enforces the full mandatory grounding order`);
+    }
+  }
+
+  const graphPath = join(ROOT, 'public', 'context-graph.json');
+  if (existsSync(graphPath)) {
+    const graph = JSON.parse(readFileSync(graphPath, 'utf8'));
+    const groundingOrder = graph?.howToConnect?.groundingOrder;
+    const groundingNodes = (graph?.nodes || []).filter((n) => n.type === 'GroundingDoc');
+    if (!Array.isArray(groundingOrder) || groundingOrder.length < 6) {
+      fail('public/context-graph.json missing howToConnect.groundingOrder (expected 6 stages)');
+    } else if (groundingNodes.length < 4) {
+      fail(`public/context-graph.json expected 4 GroundingDoc nodes, found ${groundingNodes.length}`);
+    } else {
+      pass(`public/context-graph.json indexes groundingOrder (${groundingOrder.length} stages, ${groundingNodes.length} GroundingDoc nodes)`);
+    }
+  }
+}
+
 // ── Run All Truth Gate Checks ───────────────────────────────────────────────
 function runTruthGate() {
   console.log('🛡️  Starting CI Truth Gate (docs-match-tree)...');
@@ -464,6 +521,7 @@ function runTruthGate() {
   checkMeasuredMetrics();
   checkAiDiscoveryParity();
   checkLeafImportsAndDeprecations();
+  checkMandatoryGroundingChain();
 
   console.log('\n─────────────────────────────────────────────────────────────────');
   if (hasFailure) {

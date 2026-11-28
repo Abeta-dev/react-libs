@@ -1,0 +1,97 @@
+# End-to-End Flows — Runtime, Build, Governance & AI Grounding
+
+> **Grounding Step 3 of 6:** Read immediately after [`docs/architecture.md`](./architecture.md) and before [`docs/patterns.md`](./patterns.md).  
+> **Purpose:** Map the exact runtime control paths and CI/release pipelines so agents reason over real dataflow before inspecting source files.
+
+---
+
+## 1. Auth Session Lifecycle & Guarded Fetch Flow (`@abeta.dev/auth`)
+
+Headless session state lives inside `AuthClient` (`packages/auth/src/core/auth-client.ts`) and never leaks refresh tokens to `localStorage`.
+
+```mermaid
+sequenceDiagram
+  participant App as Consumer App / React Hook
+  participant Fetch as createAuthenticatedFetch
+  participant Client as AuthClient (core)
+  participant Coord as RefreshCoordinator (Cross-Tab)
+  participant API as Backend Origin
+
+  App->>Client: bootstrap()
+  Client->>Client: increment epoch, optional persistence.load()
+  Client->>API: single-flight refresh() (HttpOnly cookie)
+  API-->>Client: accessToken + expiresAt (or 401 -> unauthenticated)
+  App->>Fetch: fetch(url, { replay, isAccessExpired })
+  Fetch->>Fetch: verify url.origin === expectedOrigin (redirect: 'error')
+  Fetch->>Client: getAccessToken()
+  Fetch->>API: request with Bearer token
+  alt isAccessExpired(response) && replay provided
+    Fetch->>Client: refresh() (deduplicated via refreshFlight mutex)
+    Client->>API: refresh cookie exchange
+    Fetch->>API: replay() once with fresh Bearer token
+  end
+  Note over Client,Coord: Logout or cross-tab 'invalidate' bumps epoch so stale in-flight refresh cannot restore a dead session.
+```
+
+- **Mutations (`login`, `signup`, `inspectActivation`):** Wrapped in `withCsrf(...)` to attach CSRF headers/tokens via the configured `CsrfProvider`.
+- **Epoch Guard:** Every state transition increments `epoch`. Any in-flight async call whose captured `epoch` is stale is discarded (`STALE_OPERATION`), preventing race conditions across logout or cross-tab invalidation.
+- **Origin Lock:** `createAuthenticatedFetch` rejects cross-origin targets (`TypeError`) and disables automatic redirects (`redirect: 'error'`) so Bearer tokens are never forwarded off-origin.
+
+---
+
+## 2. Behavioral Analytics Capture, Offline Queue & Flush Flow (`@abeta.dev/analytics`)
+
+```mermaid
+flowchart LR
+  DOM["DomTracker\n(click/change delegation,\nPII & data-track-ignore filter)"] --> ENG["AnalyticsEngine\n(track, identify, logout)"]
+  REACT["@abeta.dev/analytics/react\n(AnalyticsProvider, useAnalytics,\nPageViewTracker, TrackArea)"] --> ENG
+  SESS["SessionManager\n(anonymousId in localStorage,\n30m sessionId in sessionStorage)"] --> ENG
+  ENG --> Q["AnalyticsQueue\n(batchSize=10, interval=5s,\noffline FIFO localStorage cap=1000)"]
+  Q -->|"online / visibilitychange /\npagehide / beforeunload"| ADAPTERS["Adapters:\nHttpAdapter (sendBeacon/fetch)\nGoogleAnalyticsAdapter\nMixpanelAdapter\nConsoleAdapter"]
+```
+
+- **Server/RSC Safety:** `@abeta.dev/analytics` (`.`) contains zero React imports and guards browser globals (`window`, `document`, `localStorage`, `sessionStorage`), while `@abeta.dev/analytics/react` provides `'use client'` React bindings.
+- **Resilience:** Failed flushes or `navigator.onLine === false` persist queued events into bounded FIFO `localStorage` and coalesce concurrent `flush()` calls. On `destroy()`, all registered `window`/`document` listeners are removed cleanly.
+
+---
+
+## 3. India Statutory Compliance & FinTech Rendering Flow (`@abeta.dev/india`)
+
+1. **Pure Server / RSC / Node Computation (`@abeta.dev/india`):**
+   - Validate inputs offline via checksum validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`).
+   - Compute deterministic tax splits (`calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`) and regional currency formatting (`formatLakhs`, `formatCrores`).
+   - Build validated NPCI UPI payment links via `generateUpiPayUri` / `validateUpiId` / `parseUpiPayUri` and resolve locations from `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`.
+2. **Interactive Client Presentation (`@abeta.dev/india/react`):**
+   - Pass pre-validated server props into `'use client'` cards (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`). Optional peer dependency on `@abeta.dev/ui` guarantees backend Node consumers never install React or UI code.
+
+---
+
+## 4. AI Agent Grounding & MCP Query Flow (`@abeta.dev/mcp`)
+
+```mermaid
+flowchart LR
+  AGENT["AI Agent / IDE\n(Claude Code, Cursor,\nAntigravity, Gemini CLI)"] -->|"JSON-RPC 2.0 over stdio"| CLI["abeta-mcp\n(packages/mcp/dist/cli.js)"]
+  CLI -->|"Default: offline <25ms"| BUNDLE["Bundled dist/data/\n(registry.json, context-graph.json,\nrag-chunks.jsonl, llms.txt)"]
+  CLI -->|"Optional: --remote"| PAGES["GitHub Pages\nhttps://abeta-dev.github.io/react-libs/"]
+```
+
+- **5 Tools:** `abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`.
+- **4 Resources:** `abeta://llms.txt`, `abeta://registry.json`, `abeta://context-graph.json`, `abeta://rag-chunks.jsonl`.
+- **Sync Path:** `npm run generate:ai-artifacts` writes deterministic `public/{context-graph.json,rag-chunks.jsonl,registry.json}`, which `packages/mcp/tsup.config.ts` copies into `packages/mcp/dist/data/` during build and CI verifies via `--check`.
+
+---
+
+## 5. Build, CI Truth Gate & Dual-Registry Release Flow
+
+1. **Deterministic Workspace Build Order (`npm run build:packages && npm run build`):**
+   - `@abeta.dev/ui` → `@abeta.dev/india` → `@abeta.dev/talent` → `@abeta.dev/auth` → `@abeta.dev/analytics` → `@abeta.dev/mcp` → root `@abeta.dev/react-libs` (with Tailwind CSS v4 standalone CSS compilation via `scripts/build-css.mjs`).
+2. **Pull Request CI Pipeline (`.github/workflows/ci.yml` + CodeQL):**
+   - Parallel lanes: `Static Analysis & Storybook` (`tsc`, `eslint --max-warnings 0`, Storybook static build) + `Test Suite & Performance Gate` (Vitest + V8 coverage + SSR smoke + P95 render SLA `<= 750ms`) + `Build & Release Integrity` (`verify:release`, `check:exports`, `check:directives`, `check:size`, `check:types-packages` zero-`--ignore-rules` `attw`, `check:truth` Checks A–I, `verify:packed-consumers` across all 7 packed tarballs).
+   - Required `validate` gate joins all three lanes.
+3. **Merge to `main`:**
+   - Automatically triggers `Deploy to GitHub Pages`, publishing Storybook + `llms.txt` + `llms-full.txt` + `context-graph.json` + `rag-chunks.jsonl` + `registry.json` + `sitemap.xml` to `https://abeta-dev.github.io/react-libs/`.
+4. **Annotated Release Tag (`v*` → `.github/workflows/publish.yml`):**
+   - `gate-ci` verifies zero failed check-runs on the tagged commit.
+   - `publish` rebuilds, verifies all gates + packed consumers, publishes all 7 `@abeta.dev/*` packages to `registry.npmjs.org` with `--provenance` (Sigstore OIDC), creates the GitHub Release from `CHANGELOG.md`, and publishes all 7 remapped `@abeta-dev/*` packages to GitHub Packages.
+
+- **Next Grounding Step:** Continue to [`docs/patterns.md`](./patterns.md).

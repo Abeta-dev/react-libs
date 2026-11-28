@@ -18,15 +18,24 @@
     "llmsTxtUrl": "https://abeta-dev.github.io/react-libs/llms.txt",
     "llmsFullTxtUrl": "https://abeta-dev.github.io/react-libs/llms-full.txt",
     "registryUrl": "https://abeta-dev.github.io/react-libs/registry.json",
+    "groundingOrder": [
+      "AGENTS.md",
+      "docs/architecture.md",
+      "docs/flows.md",
+      "docs/patterns.md",
+      "CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json, graphify-out/graph.json)",
+      "source reads only for verification"
+    ],
     "joinKey": "Join external app import specifiers (e.g. \"@abeta.dev/ui/button\", \"@abeta.dev/india\", \"@abeta.dev/auth/core\") directly to node.importPath or URN \"urn:abeta:subpath:<importPath>\" and \"urn:abeta:symbol:<package>:<symbol>\"."
   },
   "stats": {
     "packages": 7,
-    "nodes": 785,
-    "edges": 849,
-    "ragChunks": 90,
+    "nodes": 789,
+    "edges": 858,
+    "ragChunks": 110,
     "deprecations": 5,
-    "adrs": 7
+    "adrs": 7,
+    "groundingDocs": 4
   },
   "nodes": [
     {
@@ -7392,6 +7401,38 @@
         "@abeta.dev/india",
         "@abeta.dev/talent"
       ]
+    },
+    {
+      "id": "urn:abeta:doc:agents",
+      "type": "GroundingDoc",
+      "groundingOrder": 1,
+      "title": "Agent Handbook & Mandatory Grounding Protocol",
+      "path": "AGENTS.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/AGENTS.md"
+    },
+    {
+      "id": "urn:abeta:doc:architecture",
+      "type": "GroundingDoc",
+      "groundingOrder": 2,
+      "title": "System Architecture & Package Boundaries",
+      "path": "docs/architecture.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/architecture.md"
+    },
+    {
+      "id": "urn:abeta:doc:flows",
+      "type": "GroundingDoc",
+      "groundingOrder": 3,
+      "title": "End-to-End Runtime, Build & Governance Flows",
+      "path": "docs/flows.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/flows.md"
+    },
+    {
+      "id": "urn:abeta:doc:patterns",
+      "type": "GroundingDoc",
+      "groundingOrder": 4,
+      "title": "Engineering Patterns & Guardrails",
+      "path": "docs/patterns.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/patterns.md"
     }
   ],
   "edges": [
@@ -11620,6 +11661,12 @@
       "removeIn": "1.0.0"
     },
     {
+      "source": "urn:abeta:pkg:@abeta.dev/react-libs",
+      "target": "urn:abeta:pkg:@abeta.dev/analytics",
+      "relation": "deprecated_in_favor_of",
+      "removeIn": "1.0.0"
+    },
+    {
       "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:deprecation:legacy-analytics-subpath",
       "relation": "enforces_deprecation"
@@ -11708,6 +11755,55 @@
       "source": "urn:abeta:example:vite-react-19",
       "target": "urn:abeta:pkg:@abeta.dev/talent",
       "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:doc:agents",
+      "relation": "requires_grounding_doc",
+      "order": 1
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:doc:architecture",
+      "relation": "requires_grounding_doc",
+      "order": 2
+    },
+    {
+      "source": "urn:abeta:doc:agents",
+      "target": "urn:abeta:doc:architecture",
+      "relation": "next_grounding_step",
+      "order": 2
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:doc:flows",
+      "relation": "requires_grounding_doc",
+      "order": 3
+    },
+    {
+      "source": "urn:abeta:doc:architecture",
+      "target": "urn:abeta:doc:flows",
+      "relation": "next_grounding_step",
+      "order": 3
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:doc:patterns",
+      "relation": "requires_grounding_doc",
+      "order": 4
+    },
+    {
+      "source": "urn:abeta:doc:flows",
+      "target": "urn:abeta:doc:patterns",
+      "relation": "next_grounding_step",
+      "order": 4
+    },
+    {
+      "source": "urn:abeta:doc:patterns",
+      "target": "urn:abeta:ecosystem:react-libs",
+      "relation": "next_grounding_step",
+      "order": 5,
+      "note": "Resolve CodeGraph / MCP symbols next, then perform source reads only for verification."
     }
   ]
 }
