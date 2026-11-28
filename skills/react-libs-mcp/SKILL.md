@@ -1,9 +1,9 @@
 ---
 name: react-libs-mcp
-description: Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.22.0).
+description: Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.22.1).
 ---
 
-# `@abeta.dev/mcp` (`v0.22.0`)
+# `@abeta.dev/mcp` (`v0.22.1`)
 
 ## Zero-Config MCP Registration
 

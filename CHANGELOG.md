@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.1] - 2026-11-29
+
+### Changed
+- Synchronized offline bundled knowledge inside `@abeta.dev/mcp` (`context-graph.json`, `rag-chunks.jsonl`, `registry.json`, `llms.txt`) to include the mandatory repo grounding order (`AGENTS.md` -> `docs/architecture.md` -> `docs/flows.md` -> `docs/patterns.md` -> CodeGraph / `@abeta.dev/mcp` symbols -> source reads only for verification), 4 grounding-doc graph nodes, and 110 pre-chunked RAG records.
+- Added `docs/architecture.md`, `docs/flows.md`, and `docs/patterns.md` plus CI Truth Gate Check I in `scripts/docs-match-tree.mjs` enforcing zero drift across `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `public/context-graph.json`.
+- Synced `PRODUCT.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/recipes/full-app-integration.md`, starter templates (`examples/nextjs-app-router`, `examples/vite-react-19`), and all 7 monorepo packages to `0.22.1`.
+
 ## [0.22.0] - 2026-11-23
 
 ### Added

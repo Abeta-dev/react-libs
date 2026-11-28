@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.1] - 2026-11-29
+
+### Changed
+- Synchronized lockstep monorepo release to `0.22.1` alongside updated repo grounding docs (`docs/architecture.md`, `docs/flows.md`, `docs/patterns.md`) and AI/RAG artifacts.
+
 ## [0.22.0] - 2026-11-23
 
 ### Added

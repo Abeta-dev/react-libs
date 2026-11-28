@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/ui",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
   "keywords": [
     "react",
@@ -280,27 +280,69 @@
   },
   "typesVersions": {
     "*": {
-      "utils": ["./dist/utils.d.ts"],
-      "pdf": ["./dist/pdf.d.ts"],
-      "hooks/use-toast": ["./dist/hooks/use-toast.d.ts"],
-      "button": ["./dist/button.d.ts"],
-      "dialog": ["./dist/dialog.d.ts"],
-      "card": ["./dist/card.d.ts"],
-      "badge": ["./dist/badge.d.ts"],
-      "input": ["./dist/input.d.ts"],
-      "data-table": ["./dist/data-table.d.ts"],
-      "table": ["./dist/table.d.ts"],
-      "select": ["./dist/select.d.ts"],
-      "form": ["./dist/form.d.ts"],
-      "sheet": ["./dist/sheet.d.ts"],
-      "drawer": ["./dist/drawer.d.ts"],
-      "popover": ["./dist/popover.d.ts"],
-      "tooltip": ["./dist/tooltip.d.ts"],
-      "calendar": ["./dist/calendar.d.ts"],
-      "date-range-picker": ["./dist/date-range-picker.d.ts"],
-      "command": ["./dist/command.d.ts"],
-      "chart": ["./dist/chart.d.ts"],
-      "carousel": ["./dist/carousel.d.ts"]
+      "utils": [
+        "./dist/utils.d.ts"
+      ],
+      "pdf": [
+        "./dist/pdf.d.ts"
+      ],
+      "hooks/use-toast": [
+        "./dist/hooks/use-toast.d.ts"
+      ],
+      "button": [
+        "./dist/button.d.ts"
+      ],
+      "dialog": [
+        "./dist/dialog.d.ts"
+      ],
+      "card": [
+        "./dist/card.d.ts"
+      ],
+      "badge": [
+        "./dist/badge.d.ts"
+      ],
+      "input": [
+        "./dist/input.d.ts"
+      ],
+      "data-table": [
+        "./dist/data-table.d.ts"
+      ],
+      "table": [
+        "./dist/table.d.ts"
+      ],
+      "select": [
+        "./dist/select.d.ts"
+      ],
+      "form": [
+        "./dist/form.d.ts"
+      ],
+      "sheet": [
+        "./dist/sheet.d.ts"
+      ],
+      "drawer": [
+        "./dist/drawer.d.ts"
+      ],
+      "popover": [
+        "./dist/popover.d.ts"
+      ],
+      "tooltip": [
+        "./dist/tooltip.d.ts"
+      ],
+      "calendar": [
+        "./dist/calendar.d.ts"
+      ],
+      "date-range-picker": [
+        "./dist/date-range-picker.d.ts"
+      ],
+      "command": [
+        "./dist/command.d.ts"
+      ],
+      "chart": [
+        "./dist/chart.d.ts"
+      ],
+      "carousel": [
+        "./dist/carousel.d.ts"
+      ]
     }
   },
   "scripts": {
@@ -364,17 +406,41 @@
     "xlsx": ">=0.18.0"
   },
   "peerDependenciesMeta": {
-    "canvas-confetti": { "optional": true },
-    "cmdk": { "optional": true },
-    "embla-carousel-react": { "optional": true },
-    "jspdf": { "optional": true },
-    "jspdf-autotable": { "optional": true },
-    "next-themes": { "optional": true },
-    "react-day-picker": { "optional": true },
-    "react-hook-form": { "optional": true },
-    "react-pdf": { "optional": true },
-    "recharts": { "optional": true },
-    "vaul": { "optional": true },
-    "xlsx": { "optional": true }
+    "canvas-confetti": {
+      "optional": true
+    },
+    "cmdk": {
+      "optional": true
+    },
+    "embla-carousel-react": {
+      "optional": true
+    },
+    "jspdf": {
+      "optional": true
+    },
+    "jspdf-autotable": {
+      "optional": true
+    },
+    "next-themes": {
+      "optional": true
+    },
+    "react-day-picker": {
+      "optional": true
+    },
+    "react-hook-form": {
+      "optional": true
+    },
+    "react-pdf": {
+      "optional": true
+    },
+    "recharts": {
+      "optional": true
+    },
+    "vaul": {
+      "optional": true
+    },
+    "xlsx": {
+      "optional": true
+    }
   }
 }

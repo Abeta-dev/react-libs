@@ -29,6 +29,13 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.22.1
+
+1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.22.0` -> `0.22.1`).
+2. **Offline `@abeta.dev/mcp` Grounding & RAG Upgrade:** Running `npx -y @abeta.dev/mcp@latest` offline now bundles the updated `context-graph.json` (`789` nodes, `858` edges, `groundingOrder` metadata) and `110` pre-chunked RAG records including `docs/architecture.md`, `docs/flows.md`, and `docs/patterns.md`.
+
+---
+
 ## Upgrading to v0.22.0
 
 1. **Adopt Standalone `@abeta.dev/analytics`:** Replace `@abeta.dev/react-libs/analytics` and `@abeta.dev/react-libs/analytics/react` with `@abeta.dev/analytics` and `@abeta.dev/analytics/react` (legacy subpaths remain backward-compatible until `v1.0.0`, tracked in `deprecations.json`).
