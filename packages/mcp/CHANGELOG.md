@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.22.1] - 2026-11-29
+
+### Changed
+- Updated bundled offline `dist/data/{context-graph.json,rag-chunks.jsonl,registry.json,llms.txt}` to include the mandatory grounding order (`AGENTS.md` -> `docs/architecture.md` -> `docs/flows.md` -> `docs/patterns.md`), 4 grounding-doc nodes (`789` nodes, `858` edges), and `110` pre-chunked RAG records.
+
 ## [0.22.0] - 2026-11-23
 
 ### Added

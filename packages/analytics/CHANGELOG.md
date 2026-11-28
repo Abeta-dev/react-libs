@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.22.1] - 2026-11-29
+
+### Changed
+- Synchronized lockstep monorepo release to `0.22.1` alongside updated repo grounding docs and AI/RAG artifacts.
+
 ## [0.22.0] - 2026-11-23
 
 ### Added
