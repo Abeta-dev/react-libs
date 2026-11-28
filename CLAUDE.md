@@ -6,6 +6,19 @@
 
 ---
 
+## 0. Mandatory Grounding Before Generation (Fixed Analysis Order)
+
+Before writing or editing code, follow the repository's fixed grounding sequence:
+
+`AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json, graphify-out/graph.json) → source reads only for verification`
+
+1. Read [`AGENTS.md`](./AGENTS.md) for package boundaries, CI invariants, and operational gates.
+2. Read [`docs/architecture.md`](./docs/architecture.md), [`docs/flows.md`](./docs/flows.md), and [`docs/patterns.md`](./docs/patterns.md) before touching implementation code.
+3. Resolve exact symbols, subpaths, and RSC/client boundaries via [`public/context-graph.json`](./public/context-graph.json) or `@abeta.dev/mcp` (`abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_traverse_context_graph`, `abeta_search_rag`) — and local `graphify-out/graph.json` if present.
+4. Perform targeted **source reads only for verification** of exact lines before applying edits.
+
+---
+
 ## 1. Quick Commands Reference
 
 ### Building & Compiling

@@ -6,6 +6,27 @@
 
 ---
 
+## 0. Mandatory Grounding Before Generation (Fixed Analysis Order)
+
+Every AI coding agent operating in this repository MUST ground its understanding in the exact order below **before generating code, designing changes, or opening arbitrary source files**:
+
+```
+AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols → source reads only for verification
+```
+
+| Step | Source | What to Establish Before Proceeding |
+| :---: | :--- | :--- |
+| **1** | [`AGENTS.md`](./AGENTS.md) | Package ownership, CI invariants (zero `--ignore-rules` `attw`, directive boundaries, bundle budgets), and operational commands. |
+| **2** | [`docs/architecture.md`](./docs/architecture.md) | 7-package workspace DAG, three-tier RSC/client/worker boundaries, dual CSS delivery, and authoritative ADRs (`docs/adr/0001`–`0007`). |
+| **3** | [`docs/flows.md`](./docs/flows.md) | End-to-end runtime dataflows (Auth refresh/CSRF/origin-locked fetch, Analytics queue/flush, India GST/UPI, MCP stdio/remote, CI/release pipelines). |
+| **4** | [`docs/patterns.md`](./docs/patterns.md) | Mandatory implementation guardrails (directive discipline, leaf-import isolation, semantic design tokens, `exactOptionalPropertyTypes`, WCAG 2.2 AA, deprecation windows). |
+| **5** | **CodeGraph / MCP Symbols** | Query [`public/context-graph.json`](./public/context-graph.json) & [`public/registry.json`](./public/registry.json) (or `@abeta.dev/mcp` tools `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_traverse_context_graph`, `abeta_search_rag`, plus local `graphify-out/graph.json` when present) to resolve exact export paths, URNs, and call/import neighbors. |
+| **6** | **Targeted Source Reads Only for Verification** | Open specific `src/` or `packages/*` files **only** to verify exact line contents, signatures, and surrounding context immediately prior to editing or confirming a claim. Never shotgun-scan the tree to discover architecture. |
+
+> **CI Enforcement:** `npm run check:truth` (`scripts/docs-match-tree.mjs` Check I) fails if any document in this grounding chain is missing, unreferenced in `AGENTS.md`/`CLAUDE.md`/`GEMINI.md`, or out of sync with `public/context-graph.json` and `public/rag-chunks.jsonl`.
+
+---
+
 ## 1. Executive Architecture Overview
 
 This repository is organized as a high-performance **npm workspace monorepo** containing six domain-scoped modular packages plus a legacy omnibus root package (7 published packages total). Every AI coding agent (Claude Code, Gemini CLI, Cursor, GitHub Copilot, Antigravity) must adhere to the structural boundaries, export maps, and quality invariants established below.

@@ -3,6 +3,14 @@
   "version": "0.22.0",
   "homepage": "https://abeta-dev.github.io/react-libs/",
   "repository": "https://github.com/Abeta-dev/react-libs",
+  "groundingOrder": [
+    "AGENTS.md",
+    "docs/architecture.md",
+    "docs/flows.md",
+    "docs/patterns.md",
+    "CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json, graphify-out/graph.json)",
+    "source reads only for verification"
+  ],
   "aiEndpoints": {
     "llmsTxt": "https://abeta-dev.github.io/react-libs/llms.txt",
     "llmsFullTxt": "https://abeta-dev.github.io/react-libs/llms-full.txt",

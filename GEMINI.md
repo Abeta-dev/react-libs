@@ -2,7 +2,19 @@
 
 > **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents**  
 > **Repository:** `@abeta.dev/react-libs` (Monorepo Workspace)  
-> **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth
+> **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth, Analytics & MCP
+
+---
+
+## 0. Mandatory Grounding Before Generation (Fixed Analysis Order)
+
+Every Gemini CLI and Antigravity session MUST complete grounding in this exact order before generating code or opening source files:
+
+`AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json, graphify-out/graph.json) → source reads only for verification`
+
+1. Ground in [`AGENTS.md`](./AGENTS.md), [`docs/architecture.md`](./docs/architecture.md), [`docs/flows.md`](./docs/flows.md), and [`docs/patterns.md`](./docs/patterns.md).
+2. Resolve target exports, subpaths, and runtime tiers via [`public/context-graph.json`](./public/context-graph.json), `@abeta.dev/mcp` (`abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_traverse_context_graph`), or local `graphify-out/graph.json`.
+3. Use targeted **source reads only for verification** of exact lines and types immediately before editing.
 
 ---
 
