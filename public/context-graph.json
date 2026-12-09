@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 7,
-    "nodes": 800,
-    "edges": 869,
+    "nodes": 807,
+    "edges": 883,
     "ragChunks": 111,
     "deprecations": 5,
     "adrs": 7,
@@ -5279,7 +5279,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 81
+      "symbolCount": 88
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -5579,6 +5579,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:JwtClaims",
+      "type": "Symbol",
+      "name": "JwtClaims",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:LinkedInIcon",
       "type": "Symbol",
       "name": "LinkedInIcon",
@@ -5669,6 +5678,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:PermissionEvaluator",
+      "type": "Symbol",
+      "name": "PermissionEvaluator",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:PermissionPolicy",
+      "type": "Symbol",
+      "name": "PermissionPolicy",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:RefreshCoordinator",
       "type": "Symbol",
       "name": "RefreshCoordinator",
@@ -5750,6 +5777,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "type": "Symbol",
+      "name": "createPermissionEvaluator",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:decodeJwtPayload",
+      "type": "Symbol",
+      "name": "decodeJwtPayload",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:generateCodeChallenge",
       "type": "Symbol",
       "name": "generateCodeChallenge",
@@ -5771,6 +5816,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
       "type": "Symbol",
       "name": "generateOAuthState",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:getTokenSecondsRemaining",
+      "type": "Symbol",
+      "name": "getTokenSecondsRemaining",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:isTokenExpired",
+      "type": "Symbol",
+      "name": "isTokenExpired",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -5857,7 +5920,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 20
+      "symbolCount": 27
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -10669,6 +10732,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:JwtClaims",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:LinkedInIcon",
       "relation": "exports_symbol"
     },
@@ -10719,6 +10787,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:PermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:PermissionPolicy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:RefreshCoordinator",
       "relation": "exports_symbol"
     },
@@ -10764,6 +10842,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:decodeJwtPayload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:generateCodeChallenge",
       "relation": "exports_symbol"
     },
@@ -10775,6 +10863,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getTokenSecondsRemaining",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:isTokenExpired",
       "relation": "exports_symbol"
     },
     {
@@ -10900,7 +10998,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:JwtClaims",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:PendingActivation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:PermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:PermissionPolicy",
       "relation": "exports_symbol"
     },
     {
@@ -10911,6 +11024,26 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createAuthenticatedFetch",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:decodeJwtPayload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getTokenSecondsRemaining",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:isTokenExpired",
       "relation": "exports_symbol"
     },
     {

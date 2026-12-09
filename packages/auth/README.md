@@ -30,9 +30,9 @@ npm install react@^19.0.0 react-dom@^19.0.0
 
 | Entrypoint | Runtime | `'use client'` | Exports |
 | :--- | :--- | :---: | :--- |
-| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`) |
+| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`) |
 | `@abeta.dev/auth/react` | React 18 & 19 | Yes | `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth` |
-| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`) |
+| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT & permission utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`) |
 | `@abeta.dev/auth/core/use-click-backpressure` | React 18 & 19 | Yes | Standalone `useClickBackpressure` hook preventing double-submits and rapid click bursts |
 
 ---
@@ -80,7 +80,31 @@ const response = await api.fetch("/v1/orders", {
 });
 ```
 
-### 2. React Subscription with `AuthClientProvider` (`@abeta.dev/auth/react`)
+### 2. Browser-Safe JWT & RBAC Policy Helpers (`@abeta.dev/auth/core`)
+
+```ts
+import {
+  decodeJwtPayload,
+  isTokenExpired,
+  getTokenSecondsRemaining,
+  createPermissionEvaluator,
+} from "@abeta.dev/auth/core";
+
+const claims = decodeJwtPayload<{ role: string; exp: number }>(accessToken);
+const expired = isTokenExpired(accessToken, 30);
+const ttlSeconds = getTokenSecondsRemaining(accessToken);
+
+const policy = createPermissionEvaluator({
+  roles: claims ? [claims.role] : [],
+  rolePermissions: { editor: ["documents:*"], viewer: ["documents:read"] },
+  features: ["audit_logs"],
+});
+
+policy.can("documents:write");
+policy.hasFeature("audit_logs");
+```
+
+### 3. React Subscription with `AuthClientProvider` (`@abeta.dev/auth/react`)
 
 ```tsx
 "use client";

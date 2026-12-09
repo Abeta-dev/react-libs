@@ -56,6 +56,17 @@ export {
   generateCodeChallenge,
   isValidRedirectUrl,
 } from './core/pkce';
+export {
+  decodeJwtPayload,
+  getTokenSecondsRemaining,
+  isTokenExpired,
+  type JwtClaims,
+} from './core/jwt';
+export {
+  createPermissionEvaluator,
+  type PermissionEvaluator,
+  type PermissionPolicy,
+} from './core/permissions';
 
 // Context & Hooks
 export {

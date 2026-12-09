@@ -18,3 +18,14 @@ export type {
   RefreshCoordinator,
 } from '../types/client';
 export { AuthClientError } from '../types/client';
+export {
+  decodeJwtPayload,
+  getTokenSecondsRemaining,
+  isTokenExpired,
+  type JwtClaims,
+} from './jwt';
+export {
+  createPermissionEvaluator,
+  type PermissionEvaluator,
+  type PermissionPolicy,
+} from './permissions';
