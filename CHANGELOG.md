@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added browser-safe JWT payload helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`) and RBAC/feature-flag policy evaluator (`createPermissionEvaluator`, `PermissionPolicy`) to `@abeta.dev/auth/core` and `@abeta.dev/auth` (`packages/auth`).
 - Added `createRuntimeErrorWatchdog` in `@abeta.dev/analytics` (`packages/analytics`) with burst-throttled deduplication, `window.onerror`/`unhandledrejection`/API error capture, optional main-thread freeze detection, and `sendBeacon`/`fetch` batching.
 - Added `useFocusTrap`, `printHtmlDocument` (with `buildPrintDocumentHtml` / `escapeHtml`), `NetworkStatusBanner`, and `NetworkRetryState` to `@abeta.dev/ui` (`packages/ui`).
 
