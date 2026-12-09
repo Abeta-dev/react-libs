@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.23.0] - 2026-12-09
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.23.0` indexing all new `@abeta.dev/ui`, `@abeta.dev/analytics`, and `@abeta.dev/auth` exports.
+
 ## [0.22.1] - 2026-11-29
 
 ### Changed

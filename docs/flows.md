@@ -36,6 +36,7 @@ sequenceDiagram
 - **Mutations (`login`, `signup`, `inspectActivation`):** Wrapped in `withCsrf(...)` to attach CSRF headers/tokens via the configured `CsrfProvider`.
 - **Epoch Guard:** Every state transition increments `epoch`. Any in-flight async call whose captured `epoch` is stale is discarded (`STALE_OPERATION`), preventing race conditions across logout or cross-tab invalidation.
 - **Origin Lock:** `createAuthenticatedFetch` rejects cross-origin targets (`TypeError`) and disables automatic redirects (`redirect: 'error'`) so Bearer tokens are never forwarded off-origin.
+- **Client-Side Token Inspection & RBAC Policy (`packages/auth/src/core/{jwt,permissions}.ts`):** `decodeJwtPayload`, `isTokenExpired`, and `getTokenSecondsRemaining` parse Web-standard Base64URL JWT claims without Node `crypto` (never substituting for server signature verification); `createPermissionEvaluator` evaluates role grants, wildcard `*` / `prefix:*` rules, deny-precedence overrides, and feature flags via `Map` lookup (prototype-pollution safe).
 
 ---
 
@@ -52,6 +53,7 @@ flowchart LR
 
 - **Server/RSC Safety:** `@abeta.dev/analytics` (`.`) contains zero React imports and guards browser globals (`window`, `document`, `localStorage`, `sessionStorage`), while `@abeta.dev/analytics/react` provides `'use client'` React bindings.
 - **Resilience:** Failed flushes or `navigator.onLine === false` persist queued events into bounded FIFO `localStorage` and coalesce concurrent `flush()` calls. On `destroy()`, all registered `window`/`document` listeners are removed cleanly.
+- **Runtime Error & Freeze Watchdog (`packages/analytics/src/error-watchdog.ts`):** `createRuntimeErrorWatchdog(config)` captures `window.onerror`, `unhandledrejection`, manual `recordApiError`, and optional heartbeat-drift main-thread freezes with fingerprint burst throttling, re-queueing failed batches up to `maxQueueSize`, and flushing via `navigator.sendBeacon` on `pagehide` or `fetch(..., { keepalive: true })`.
 
 ---
 
