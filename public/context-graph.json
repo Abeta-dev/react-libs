@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 7,
-    "nodes": 795,
-    "edges": 864,
-    "ragChunks": 110,
+    "nodes": 800,
+    "edges": 869,
+    "ragChunks": 111,
     "deprecations": 5,
     "adrs": 7,
     "groundingDocs": 4
@@ -5930,7 +5930,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 24
+      "symbolCount": 30
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsAdapter",
@@ -5963,6 +5963,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsQueue",
       "type": "Symbol",
       "name": "AnalyticsQueue",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ApiErrorInput",
+      "type": "Symbol",
+      "name": "ApiErrorInput",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -6041,9 +6050,45 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorEvent",
+      "type": "Symbol",
+      "name": "RuntimeErrorEvent",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorKind",
+      "type": "Symbol",
+      "name": "RuntimeErrorKind",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorWatchdog",
+      "type": "Symbol",
+      "name": "RuntimeErrorWatchdog",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:SessionManager",
       "type": "Symbol",
       "name": "SessionManager",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createRuntimeErrorWatchdog",
+      "type": "Symbol",
+      "name": "createRuntimeErrorWatchdog",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -10978,6 +11023,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ApiErrorInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:ComponentContext",
       "relation": "exports_symbol"
     },
@@ -11018,7 +11068,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorKind",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorWatchdog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:SessionManager",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createRuntimeErrorWatchdog",
       "relation": "exports_symbol"
     },
     {
