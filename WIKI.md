@@ -1,8 +1,8 @@
 # Abeta React Component Wiki
 
-> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.21.0`)** — copy-paste patterns for every component.
-> - **Recommended modular packages:** `@abeta.dev/ui` (design system + hooks + `./utils` + `./pdf`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory & FinTech), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth & auth UI). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
-> - **Live Storybook 10:** [abeta-dev.github.io/react-libs](https://abeta-dev.github.io/react-libs/) (local dev: `http://localhost:6006`) · **AI Index:** [llms.txt](https://abeta-dev.github.io/react-libs/llms.txt)
+> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.23.0`)** — copy-paste patterns for every component.
+> - **Recommended modular packages:** `@abeta.dev/ui` (design system + 10 hooks + print & offline resilience + `./utils` + `./pdf`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory & FinTech), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator & auth UI), `@abeta.dev/analytics` (behavioral engine, runtime error watchdog & React bindings), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
+> - **Live Storybook 10:** [abeta-dev.github.io/react-libs](https://abeta-dev.github.io/react-libs/) (local dev: `http://localhost:6006`) · **AI Index:** [llms.txt](https://abeta-dev.github.io/react-libs/llms.txt) · [llms-full.txt](https://abeta-dev.github.io/react-libs/llms-full.txt)
 
 ### Quick Domain Index
 
@@ -13,7 +13,7 @@
 | **Layout** | PageHeader, Separator, ScrollArea, AspectRatio, ResizablePanelGroup |
 | **Overlays** | Dialog, AlertDialog, ConfirmDialog, Sheet, Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu, Command, Drawer |
 | **Navigation** | Sidebar, NavigationMenu, Breadcrumb, Tabs, Menubar, Pagination |
-| **Feedback** | Toast/Toaster, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState |
+| **Feedback** | Toast/Toaster, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState, NetworkStatusBanner, NetworkRetryState |
 
 ### Standalone Subpaths (Zero-Peer Tree-Shaking)
 
@@ -1261,6 +1261,95 @@ export function useWorkbenchConfig() {
     initialValue: { layout: "dual-pane", sidebarCollapsed: false },
     broadcastSync: true,
   })
+}
+```
+
+### 6. NetworkStatusBanner & NetworkRetryState (Offline Sync Resilience — `v0.23.0`)
+
+```tsx
+import { NetworkStatusBanner, NetworkRetryState, useOfflineQueue } from "@abeta.dev/ui"
+
+export function SyncShell() {
+  const { isOnline, pendingCount, isSyncing, flushQueue } = useOfflineQueue({
+    syncHandler: async (item) => {
+      const res = await fetch("/api/sync", { method: "POST", body: JSON.stringify(item.payload) })
+      return res.ok
+    },
+  })
+
+  return (
+    <div className="space-y-4">
+      <NetworkStatusBanner
+        isOnline={isOnline}
+        isSyncing={isSyncing}
+        pendingCount={pendingCount}
+        onRetry={() => void flushQueue()}
+      />
+      {!isOnline && (
+        <NetworkRetryState
+          pendingCount={pendingCount}
+          isRetrying={isSyncing}
+          onRetry={() => void flushQueue()}
+        />
+      )}
+    </div>
+  )
+}
+```
+
+### 7. useFocusTrap & printHtmlDocument (Accessibility & Safe A4 Print — `v0.23.0`)
+
+```tsx
+import { useRef } from "react"
+import { useFocusTrap, printHtmlDocument, escapeHtml } from "@abeta.dev/ui"
+
+export function PrintableModal({ open, onClose, title }: { open: boolean; onClose: () => void; title: string }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(containerRef, open, onClose)
+
+  if (!open) return null
+  return (
+    <div ref={containerRef} role="dialog" aria-modal="true" className="rounded-lg border bg-card p-6">
+      <button
+        type="button"
+        onClick={() =>
+          printHtmlDocument({
+            title,
+            bodyHtml: `<h1>${escapeHtml(title)}</h1><p>Formatted for A4 output.</p>`,
+          })
+        }
+      >
+        Print A4
+      </button>
+    </div>
+  )
+}
+```
+
+### 8. createRuntimeErrorWatchdog (`@abeta.dev/analytics`) & JWT/RBAC (`@abeta.dev/auth/core`)
+
+```ts
+import { createRuntimeErrorWatchdog } from "@abeta.dev/analytics"
+import { decodeJwtPayload, isTokenExpired, createPermissionEvaluator } from "@abeta.dev/auth/core"
+
+// Runtime error + main-thread freeze watchdog
+const watchdog = createRuntimeErrorWatchdog({
+  endpoint: "/api/errors",
+  detectFreeze: true,
+  freezeThresholdMs: 1500,
+})
+watchdog.start()
+
+// Browser-safe JWT claim inspection (never replaces server verification) + RBAC policy
+export function checkUiAccess(token: string) {
+  if (isTokenExpired(token, 30)) return false
+  const claims = decodeJwtPayload<{ roles?: string[] }>(token)
+  const policy = createPermissionEvaluator({
+    roles: claims?.roles ?? [],
+    rolePermissions: { admin: ["orders:*"] },
+    deny: ["orders:delete"],
+  })
+  return policy.can("orders:approve")
 }
 ```
 

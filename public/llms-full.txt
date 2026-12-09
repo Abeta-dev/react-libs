@@ -15,11 +15,11 @@
 
 | Package | Install Command | RSC / Server Entrypoints | Client Entrypoints (`'use client'`) | Primary Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | 111 accessible Tailwind v4 + Radix UI components, hooks, formatters, PDF viewer, CSS theme & precompiled bundle |
+| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`NetworkStatusBanner`, `NetworkRetryState`, etc.), 10 hooks (`useFocusTrap`, `useOfflineQueue`, etc.), A4 print utilities (`printHtmlDocument`), formatters, PDF viewer, CSS theme & precompiled bundle |
 | **`@abeta.dev/india`** | `npm i @abeta.dev/india` | `.` (zero-bloat pure TS) | `./react` | GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, NPCI UPI URIs, `AmountSummaryCardIndia`, `UpiQrCard` |
 | **`@abeta.dev/talent`** | `npm i @abeta.dev/talent` | — | `.` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
-| **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
-| **`@abeta.dev/analytics`** | `npm i @abeta.dev/analytics` | `.` (zero React) | `./react` | `AnalyticsEngine`, `initAnalytics`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, PII sanitization, `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker` |
+| **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
+| **`@abeta.dev/analytics`** | `npm i @abeta.dev/analytics` | `.` (zero React) | `./react` | `AnalyticsEngine`, `initAnalytics`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, PII sanitization, `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker` |
 | **`@abeta.dev/mcp`** | `npx -y @abeta.dev/mcp` | `.` (zero-dep Node MCP) | — | Offline-first stdio MCP server & SDK exposing `abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph` |
 | **`@abeta.dev/react-libs`** *(deprecated)* | `npm i @abeta.dev/react-libs` | `./utils`, `./india`, `./analytics` | `.`, `./india/react`, `./analytics/react`, `./pdf`, `./auth`, `./hooks/use-toast`, micro-bundles | 100% backward-compatible legacy omnibus re-export package (scheduled sunset `v1.0.0`) |
 
@@ -113,7 +113,7 @@ Only install these if you import the corresponding feature:
 - **Data Display**: `Accordion`, `ActiveFilterBadge`, `AmountSummaryCard`, `Avatar`, `Badge`, `BilingualTooltip`, `Carousel`, `ChartContainer`, `Collapsible`, `DataTable`, `ImageViewer`, `InfoList`, `KPICard`, `LineItemsCard`, `MetricTicker`, `PaymentLedger`, `PdfViewer` (`@abeta.dev/ui/pdf`), `QuotaCard`, `StatusBadge`, `Table`, `Timeline`.
 - **Navigation**: `Breadcrumb`, `Menubar`, `MobileBottomNav`, `NavigationMenu`, `OnboardingPanel`, `Pagination`, `DataTablePagination`, `PersonaDropdown`, `Sidebar`, `SidebarProvider`, `Stepper`, `Tabs`.
 - **Overlays**: `AlertDialog`, `Command`, `ConfirmDialog`, `ContextMenu`, `CreateEntityPanel`, `Dialog`, `Drawer`, `DropdownMenu`, `HoverCard`, `Sheet`, `Tooltip`.
-- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `ErrorState`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
+- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `ErrorState`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `NetworkRetryState`, `NetworkStatusBanner`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
 - **Core**: `Calendar`, `DateRangePicker`, `Item`, `Kbd`, `LanguageToggle`, `Popover`, `Typography`.
 
 ### Hooks & Utilities
@@ -126,8 +126,10 @@ Only install these if you import the corresponding feature:
   - `useClickBackpressure(handler?, { debounceSec?: number | false, disabled?: boolean, onBlocked?: (reason: 'in_flight' | 'cooldown') => void })` → `{ execute, isPending, cancelCooldown, wrapHandler }`
   - `useLocalFirstStore<T>({ key, initialValue, version?, onMigrate? })` → `{ data, setData, resetData, exportJson, importJson, isHydrated }`
   - `useOfflineQueue<T>({ dbName?, storeName?, syncHandler?, maxRetries?, autoSyncOnOnline? })` → `{ isOnline, pendingCount, isSyncing, queue, enqueue, remove, clear, flushQueue }`
+  - `useFocusTrap(containerRef: React.RefObject<HTMLElement | null>, active: boolean, onEscape?: () => void): void` — traps `Tab`/`Shift+Tab` inside `containerRef`, handles `Escape`, and restores focus on cleanup
   - `usePlatform()` → `{ ...PlatformInfo, triggerHaptic, nativeShare }`
   - `usePWAInstall()` → `{ canInstall, isInstalled, isIOS, promptInstall }`
+- **Print Utilities**: `printHtmlDocument({ title, bodyHtml, styles? }): boolean` (opens a detached A4 `@media print` popup with `opener = null` and falls back to a hidden iframe if popups are blocked), `buildPrintDocumentHtml({ title, bodyHtml, styles? }): string` (escapes title via `escapeHtml` and neutralizes `</style` injection), `escapeHtml(value: string): string`.
 - **Formatters**: `formatCurrency(amount, currency = "USD", locale = "en-US")`, `formatNumber`, `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatWeight`, `formatQuantity`, `formatFileSize`, `formatPercent`, `formatLocalizedDate`, `formatLocalizedDateTime`, `formatLocalizedNumber`, `formatBytes`.
 - **Masking**: `maskSensitiveValue(value, { isMasked?, maskPattern?, dataType?, formatAsCurrency? })`.
 - **Universal Validators**: `cleanPhoneNumber`, `isValidEmail`, `isValidPhone`, `validateEmail`, `validatePhone`, `validatePostalCode`, `validateTaxId`, `validateBankAccount`, `validateRoutingCode`, `validateUrl`, `validatePassword`, `validateRequired`, `validatePositiveNumber`, `validateDateRange`, `validateTimeRange`.
@@ -283,6 +285,82 @@ export function SaveAction() {
       </Button>
       <Toaster />
     </>
+  );
+}
+```
+
+#### Focus Trapping, Safe A4 Printing & Offline Network Resilience (`@abeta.dev/ui`)
+
+```tsx
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  NetworkStatusBanner,
+  NetworkRetryState,
+  useFocusTrap,
+  useOfflineQueue,
+  printHtmlDocument,
+  escapeHtml,
+} from "@abeta.dev/ui";
+import { Button } from "@abeta.dev/ui/button";
+
+export function OfflineResilientDrawer({ invoiceNumber }: { invoiceNumber: string }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(drawerRef, drawerOpen, () => setDrawerOpen(false));
+
+  const { isOnline, pendingCount, isSyncing, flushQueue } = useOfflineQueue({
+    syncHandler: async (item) => {
+      const res = await fetch("/api/mutations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item.payload),
+      });
+      return res.ok;
+    },
+  });
+
+  function handlePrint() {
+    printHtmlDocument({
+      title: `Invoice ${invoiceNumber}`,
+      bodyHtml: `<h1>Invoice ${escapeHtml(invoiceNumber)}</h1><p>Tax invoice ready for A4 print.</p>`,
+      styles: "h1 { font-size: 20px; margin-bottom: 8px; }",
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <NetworkStatusBanner
+        isOnline={isOnline}
+        isSyncing={isSyncing}
+        pendingCount={pendingCount}
+        onRetry={() => void flushQueue()}
+      />
+
+      {!isOnline ? (
+        <NetworkRetryState
+          title="Connection unavailable"
+          pendingCount={pendingCount}
+          isRetrying={isSyncing}
+          onRetry={() => void flushQueue()}
+        />
+      ) : (
+        <Button variant="outline" onClick={handlePrint}>
+          Print A4 Invoice
+        </Button>
+      )}
+
+      {drawerOpen && (
+        <div ref={drawerRef} role="dialog" aria-modal="true" className="rounded-lg border bg-card p-4">
+          <p className="text-sm">Keyboard Tab / Shift+Tab stays trapped here until Escape.</p>
+          <Button size="sm" onClick={() => setDrawerOpen(false)}>
+            Close
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 ```
@@ -536,6 +614,8 @@ export function TalentDemo() {
 - **`@abeta.dev/auth/core`** *(pure TypeScript, zero React, zero `'use client'`)*:
   - `AuthClient<TUser>`: Headless session state machine storing access tokens in memory only, with single-flight HttpOnly cookie refresh, epoch guards against stale login/logout races, CSRF token injection, and optional cross-tab `RefreshCoordinator`.
   - `createAuthenticatedFetch<TUser>(auth, allowedOrigin, fetchImpl?)`: Origin-locked Bearer fetch wrapper with `redirect: 'error'` and at-most-once eligible retry on explicit `isAccessExpired(response)` + `replay()`.
+  - Browser-safe JWT inspection *(client-side Base64URL claim parsing only — does NOT verify cryptographic signatures)*: `decodeJwtPayload<T>(token)`, `isTokenExpired(token, skewSeconds?, nowMs?)`, `getTokenSecondsRemaining(token, nowMs?)`, and `JwtClaims`.
+  - Pure RBAC & feature-flag evaluator: `createPermissionEvaluator(policy)` returning `{ can, canAny, canAll, hasRole, hasFeature, getGrantedPermissions }` with wildcard `*` / `prefix:*` support, `Map`-backed role lookups, and strict `deny` precedence (`PermissionPolicy`, `PermissionEvaluator`).
   - `AuthClientError` + types (`AuthClientOptions`, `AuthClientAdapter`, `AuthClientSession`, `AuthClientSnapshot`, `AuthClientStatus`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `AuthCapabilities`, `AuthenticatedFetchClient`, `AuthenticatedFetchOptions`).
 - **`@abeta.dev/auth/react`** *(`'use client'`)*:
   - Headless client bindings: `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`.
@@ -627,21 +707,150 @@ export function SignInPage() {
 }
 ```
 
+### Recipe 3: Browser-Safe JWT Expiry Inspection & RBAC Permission Evaluator (`@abeta.dev/auth/core`)
+
+```ts
+import {
+  decodeJwtPayload,
+  isTokenExpired,
+  getTokenSecondsRemaining,
+  createPermissionEvaluator,
+  type PermissionPolicy,
+} from "@abeta.dev/auth/core";
+
+interface AppJwtClaims {
+  sub?: string;
+  exp?: number;
+  roles?: string[];
+  features?: string[];
+}
+
+export function evaluateAccess(accessToken: string) {
+  // Note: decodeJwtPayload inspects claims for UX scheduling only;
+  // always enforce cryptographic JWT verification on the backend.
+  if (isTokenExpired(accessToken, 30)) {
+    return { needsRefresh: true, secondsLeft: 0, canApprovePo: false };
+  }
+
+  const claims = decodeJwtPayload<AppJwtClaims>(accessToken);
+  const policy: PermissionPolicy = {
+    roles: claims?.roles ?? [],
+    rolePermissions: {
+      finance_approver: ["invoices:*", "po:approve"],
+      viewer: ["invoices:read"],
+    },
+    deny: ["invoices:delete"], // Explicit deny always wins over wildcard grants
+    features: claims?.features ?? [],
+  };
+
+  const evaluator = createPermissionEvaluator(policy);
+
+  return {
+    needsRefresh: false,
+    secondsLeft: getTokenSecondsRemaining(accessToken),
+    canApprovePo: evaluator.can("po:approve"),
+    canDeleteInvoice: evaluator.can("invoices:delete"), // false (deny precedence)
+    hasUpiStandee: evaluator.hasFeature("upi_standee"),
+  };
+}
+```
+
 ---
 
-## 7. Behavioral Analytics & Legacy Omnibus (`@abeta.dev/react-libs`)
+## 7. `@abeta.dev/analytics` — Behavioral Analytics & Runtime Error Watchdog
 
-- **Pure Analytics Engine (RSC/Server-Safe)**: `@abeta.dev/react-libs/analytics` (`initAnalytics`, `trackEvent`, `createAnalyticsEngine`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`).
-- **React Analytics Bindings (`'use client'`)**: `@abeta.dev/react-libs/analytics/react` (`AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`).
-- **Legacy Omnibus (`@abeta.dev/react-libs`)**: Deprecated for greenfield apps in favor of `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, and `@abeta.dev/auth`, while maintaining 100% backward compatibility for all legacy import paths.
+### Entrypoints
+
+- **`@abeta.dev/analytics`** *(RSC & Node-safe, zero React runtime)*: `initAnalytics`, `getAnalytics`, `resetAnalytics`, `trackEvent`, `identifyUser`, `logoutAnalytics`, `setAnalyticsMetadata`, `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, and adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`).
+- **`@abeta.dev/analytics/react`** *(`'use client'`)*: `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`.
+
+### Recipe 1: Behavioral Analytics Engine & React Bindings
+
+```tsx
+"use client";
+
+import { initAnalytics, HttpAdapter, ConsoleAdapter } from "@abeta.dev/analytics";
+import { AnalyticsProvider, PageViewTracker, TrackArea, useAnalytics } from "@abeta.dev/analytics/react";
+
+const engine = initAnalytics({
+  appId: "vendor_portal",
+  adapters: [
+    new HttpAdapter({ endpoint: "/api/telemetry" }),
+    ...(process.env.NODE_ENV === "development" ? [new ConsoleAdapter()] : []),
+  ],
+  batchSize: 10,
+  flushIntervalMs: 5000,
+});
+
+function ApproveButton({ poId }: { poId: string }) {
+  const { track } = useAnalytics();
+  return (
+    <button type="button" onClick={() => track("po_approved", { poId })}>
+      Approve PO
+    </button>
+  );
+}
+
+export function AnalyticsRoot({ children }: { children: React.ReactNode }) {
+  return (
+    <AnalyticsProvider engine={engine}>
+      <PageViewTracker />
+      <TrackArea journey="procurement">{children}</TrackArea>
+      <ApproveButton poId="PO-4821" />
+    </AnalyticsProvider>
+  );
+}
+```
+
+### Recipe 2: Runtime Error & Main-Thread Freeze Watchdog
+
+`createRuntimeErrorWatchdog` captures `window.onerror`, `unhandledrejection`, manual `recordApiError`, and optional heartbeat-drift main-thread freezes with fingerprint burst throttling, failed-batch re-queueing (`maxQueueSize`), and `navigator.sendBeacon` / `fetch(..., { keepalive: true })` flushing on `pagehide`:
+
+```ts
+import { createRuntimeErrorWatchdog } from "@abeta.dev/analytics";
+
+export const watchdog = createRuntimeErrorWatchdog({
+  endpoint: "/api/errors",
+  throttleWindowMs: 5000,
+  batchSize: 10,
+  maxQueueSize: 50,
+  detectFreeze: true,
+  freezeThresholdMs: 1500,
+  metadata: { app: "vendor-portal", release: "0.23.0" },
+});
+
+watchdog.start();
+
+// Manual API failure & caught exception reporting:
+watchdog.recordApiError({ url: "/api/invoices", status: 502, method: "POST" });
+watchdog.captureError(new Error("Invoice reconciliation mismatch"), { tenantId: "org_42" });
+
+// On teardown:
+// await watchdog.flush({ useBeacon: true });
+// watchdog.stop();
+```
 
 ---
 
-## 8. Common Mistakes to Avoid (Checklist for AI Agents)
+## 8. `@abeta.dev/mcp` — Offline-First MCP Server, Mandatory Grounding & Legacy Omnibus
+
+### Offline-First MCP Server (`npx -y @abeta.dev/mcp`)
+
+- **CLI**: Run `npx -y @abeta.dev/mcp` (default offline mode from bundled `dist/data/`, `< 25ms` lookup) or `npx -y @abeta.dev/mcp --remote` (fetches live GitHub Pages JSON/JSONL artifacts).
+- **5 MCP Tools**: `abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`.
+- **4 MCP Resources**: `abeta://llms.txt`, `abeta://registry.json`, `abeta://context-graph.json`, `abeta://rag-chunks.jsonl`.
+- **Mandatory Grounding Order**: `AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols → source reads only for verification`.
+- **Legacy Omnibus (`@abeta.dev/react-libs`)**: Deprecated for greenfield apps (formal sunset `v1.0.0` tracked in `deprecations.json`) in favor of `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, and `@abeta.dev/mcp`, while maintaining 100% backward compatibility for all legacy import paths.
+
+---
+
+## 9. Common Mistakes to Avoid (Checklist for AI Agents)
 
 1. **Tailwind v4 `@source`**: Never forget `@source "../node_modules/@abeta.dev/ui";` (and other installed scoped packages) when using `@import "@abeta.dev/ui/theme.css";`, or utility classes inside package components will not be emitted.
-2. **RSC Boundaries**: Do not import from `@abeta.dev/ui`, `@abeta.dev/india/react`, `@abeta.dev/talent`, or `@abeta.dev/auth/react` in a Next.js Server Component without a `'use client'` wrapper. Import pure validators/tax functions from `@abeta.dev/india` and `cn` from `@abeta.dev/ui/utils` directly in Server Components.
-3. **Exact Prop Names**:
+2. **RSC Boundaries**: Do not import from `@abeta.dev/ui`, `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth/react`, or `@abeta.dev/analytics/react` in a Next.js Server Component without a `'use client'` wrapper. Import pure functions from `@abeta.dev/india`, `@abeta.dev/ui/utils`, `@abeta.dev/auth/core`, and `@abeta.dev/analytics` directly in Server Components.
+3. **JWT Non-Verification**: `decodeJwtPayload`, `isTokenExpired`, and `getTokenSecondsRemaining` parse Base64URL claims without cryptographic signature verification; use them for client-side expiry scheduling/UI only and always verify JWTs on the server.
+4. **Standalone Analytics**: Prefer `@abeta.dev/analytics` and `@abeta.dev/analytics/react` over deprecated `@abeta.dev/react-libs/analytics`.
+5. **Exact Prop Names**:
    - `UpiQrCard` & `generateUpiPayUri`: use `upiId`, NOT `payeeVpa`.
    - `calculateGSTSplit`: capital `GST` and 3rd argument is `isIntraState` (`true` = CGST+SGST, `false` = IGST).
    - `validateGSTIN` / `validatePAN` / `validateIFSC`: return `undefined` when valid, error string when invalid.

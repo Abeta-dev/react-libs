@@ -1,6 +1,6 @@
 ---
 name: react-libs
-description: Discover, import, build, and verify @abeta.dev React 19 UI primitives, India statutory tax/UPI tools, talent evaluation cards, and headless authentication.
+description: Discover, import, build, and verify @abeta.dev React 19 UI primitives, India statutory tax/UPI tools, talent evaluation cards, headless authentication & RBAC, behavioral analytics & error watchdog, and the offline-first MCP server.
 ---
 
 # react-libs Agent Skill
@@ -18,7 +18,7 @@ Select the most focused package to avoid unnecessary bundle bloat:
 
 | Feature Needed | Recommended Package | Subpath / Entrypoint |
 | :--- | :--- | :--- |
-| **Buttons, Dialogs, Cards, Tables, Forms, Hooks** | `@abeta.dev/ui` | `@abeta.dev/ui` or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
+| **Buttons, Dialogs, Cards, Tables, Forms, Offline Banners, Print & Hooks** | `@abeta.dev/ui` | `@abeta.dev/ui` (`NetworkStatusBanner`, `NetworkRetryState`, `useFocusTrap`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
 | **RSC Class Utility (`cn`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
 | **Isolated PDF Viewer (`PdfViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` (Client-only, isolates `pdfjs-dist`) |
 | **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |
@@ -26,9 +26,11 @@ Select the most focused package to avoid unnecessary bundle bloat:
 | **Zero-Bloat GSTIN, PAN, IFSC, Tax Splits, UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
 | **UPI QR Standee Card, GST Summary Card** | `@abeta.dev/india` | `@abeta.dev/india/react` (`'use client'`) |
 | **Certificates, Checkpoints, Diagnostic Quiz, Kanban** | `@abeta.dev/talent` | `@abeta.dev/talent` (`'use client'`) |
-| **Headless Auth Client, Cookie Refresh, Fetch** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server) |
+| **Headless Auth Client, Cookie Refresh, JWT Helpers & RBAC Policy** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`) |
 | **React Auth Providers, Hooks, AuthCard & Forms** | `@abeta.dev/auth` | `@abeta.dev/auth/react` & `@abeta.dev/auth` (`'use client'`) |
-| **Existing / Legacy Application Code** | `@abeta.dev/react-libs` | `@abeta.dev/react-libs` (100% backward compatible) |
+| **Behavioral Analytics Engine & Runtime Error Watchdog** | `@abeta.dev/analytics` | `@abeta.dev/analytics` (RSC/Node-safe: `initAnalytics`, `createRuntimeErrorWatchdog`) & `@abeta.dev/analytics/react` (`'use client'`) |
+| **Offline-First AI MCP Server & Context Graph SDK** | `@abeta.dev/mcp` | `npx -y @abeta.dev/mcp` (stdio CLI) & `@abeta.dev/mcp` (Node SDK) |
+| **Existing / Legacy Application Code** | `@abeta.dev/react-libs` | `@abeta.dev/react-libs` (100% backward compatible, scheduled sunset `v1.0.0`) |
 
 ---
 

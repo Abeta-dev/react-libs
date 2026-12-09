@@ -63,8 +63,9 @@ flowchart LR
    - Validate inputs offline via checksum validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`).
    - Compute deterministic tax splits (`calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`) and regional currency formatting (`formatLakhs`, `formatCrores`).
    - Build validated NPCI UPI payment links via `generateUpiPayUri` / `validateUpiId` / `parseUpiPayUri` and resolve locations from `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`.
-2. **Interactive Client Presentation (`@abeta.dev/india/react`):**
+2. **Interactive Client Presentation (`@abeta.dev/india/react` & `@abeta.dev/ui`):**
    - Pass pre-validated server props into `'use client'` cards (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`). Optional peer dependency on `@abeta.dev/ui` guarantees backend Node consumers never install React or UI code.
+   - Pair `useOfflineQueue` with `NetworkStatusBanner` / `NetworkRetryState` for resilient offline mutation retry flows, trap custom overlay keyboard focus with `useFocusTrap`, and print invoices/certificates safely via `printHtmlDocument` (detached popup with `opener = null` → hidden iframe fallback on popup block).
 
 ---
 

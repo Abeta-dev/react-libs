@@ -45,11 +45,11 @@ The repository consists of 6 domain packages under `packages/*` and an omnibus r
 ```
 react-libs/
 ├── packages/
-│   ├── ui/        # @abeta.dev/ui (Full design system, ./pdf, ./hooks/use-toast, ./theme.css, ./style.css)
+│   ├── ui/        # @abeta.dev/ui (Full design system, useFocusTrap, printHtmlDocument, NetworkStatusBanner/NetworkRetryState, ./pdf, ./hooks/use-toast, ./theme.css, ./style.css)
 │   ├── india/     # @abeta.dev/india (Zero-bloat GSTIN/PAN/IFSC/UPI domain & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
-│   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, CSRF, semantic-token AuthCard)
-│   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine + 'use client' ./react hooks/trackers)
+│   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)
+│   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine, createRuntimeErrorWatchdog + 'use client' ./react hooks/trackers)
 │   └── mcp/       # @abeta.dev/mcp (Zero-dependency offline-first stdio MCP server & SDK: abeta-mcp)
 ├── examples/
 │   ├── nextjs-app-router/ # Next.js App Router + Tailwind v4 (@abeta.dev/ui/theme.css) + RSC @abeta.dev/india
@@ -106,7 +106,7 @@ npm run build             # Build root omnibus package and compile Tailwind v4 C
 
 # Test & Validate
 npm run test              # Run full Vitest suite with coverage
-npm run check:truth       # Run CI Truth Gate (Checks A–H: versions, directives, attw, inventory, RAG/graph, leaf-imports, deprecations, examples)
+npm run check:truth       # Run CI Truth Gate (Checks A–I: versions, directives, attw, inventory, RAG/graph, leaf-imports, deprecations, examples, mandatory grounding)
 npm run check:types-packages # Verify zero-ignore-rules attw across all 6 scoped packages
 npm run check:leaf-imports# Verify leaf-import isolation & zero heavy-peer/UI server leaks
 npm run check:deprecations# Verify deprecations.json sunset windows
