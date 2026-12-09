@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-09
+
+### Added
+- Added browser-safe JWT payload helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `JwtClaims`) and prototype-safe RBAC / feature-flag policy evaluator (`createPermissionEvaluator`, `PermissionPolicy`, `PermissionEvaluator`) to `@abeta.dev/auth/core` and `@abeta.dev/auth`.
+
 ## [0.22.1] - 2026-11-29
 
 ### Changed

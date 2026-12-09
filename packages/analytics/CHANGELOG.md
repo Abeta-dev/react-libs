@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.23.0] - 2026-12-09
+
+### Added
+- Added `createRuntimeErrorWatchdog` (`packages/analytics/src/error-watchdog.ts`) with fingerprint burst throttling, `window.onerror` / `unhandledrejection` / `recordApiError` capture, optional main-thread freeze detection, failed-batch re-queueing, and `sendBeacon` / `fetch` batching.
+
 ## [0.22.1] - 2026-11-29
 
 ### Changed

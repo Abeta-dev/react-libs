@@ -5,12 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.23.0] - 2026-12-09
 
 ### Added
 - Added browser-safe JWT payload helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`) and RBAC/feature-flag policy evaluator (`createPermissionEvaluator`, `PermissionPolicy`) to `@abeta.dev/auth/core` and `@abeta.dev/auth` (`packages/auth`).
 - Added `createRuntimeErrorWatchdog` in `@abeta.dev/analytics` (`packages/analytics`) with burst-throttled deduplication, `window.onerror`/`unhandledrejection`/API error capture, optional main-thread freeze detection, and `sendBeacon`/`fetch` batching.
 - Added `useFocusTrap`, `printHtmlDocument` (with `buildPrintDocumentHtml` / `escapeHtml`), `NetworkStatusBanner`, and `NetworkRetryState` to `@abeta.dev/ui` (`packages/ui`).
+
+### Changed
+- Hardened `NetworkStatusBanner` and `NetworkRetryState` with `/impeccable` & WCAG 2.2 AA refinements (`aria-busy` on loading retry controls, assertive/polite `aria-live` + `aria-atomic`, `motion-reduce:animate-none`, `tabular-nums` pending counts, crisp bordered status icon) and added defensive `</style` escaping in `buildPrintDocumentHtml`.
+- Updated 18 minor/patch dependencies (including `recharts`, `tailwind-merge`, `react-resizable-panels`, Storybook 10.6.10, `typescript-eslint`, `eslint-plugin-sonarjs` 4.2.3), removed 6 unused `sonarjs/pseudo-random` lint directives, updated all grounding docs/skills/RAG/context-graph artifacts, and synchronized all 7 packages to `0.23.0`.
 
 ## [0.22.1] - 2026-11-29
 

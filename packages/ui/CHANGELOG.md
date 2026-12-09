@@ -5,6 +5,16 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-09
+
+### Added
+- Added `useFocusTrap` hook for accessible Tab/Shift+Tab focus cycling, Escape handling, and focus restoration.
+- Added `printHtmlDocument` (with `buildPrintDocumentHtml` and `escapeHtml`) for clean A4 `@media print` document printing with automatic popup/iframe fallback and defensive `</style` escaping.
+- Added `NetworkStatusBanner` and `NetworkRetryState` offline/reconnecting resilience UI with `>= 44px` retry controls, WCAG 2.2 AA `aria-busy` & `aria-live`, `motion-reduce:animate-none`, and `tabular-nums` pending counts.
+
+### Changed
+- Removed 2 unused `sonarjs/pseudo-random` lint directives and synchronized monorepo release to `0.23.0`.
+
 ## [0.22.1] - 2026-11-29
 
 ### Changed

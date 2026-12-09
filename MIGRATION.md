@@ -29,6 +29,15 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.23.0
+
+1. **Zero Breaking Changes:** Drop-in minor release across all 7 `@abeta.dev/*` packages (`0.22.1` -> `0.23.0`).
+2. **New `@abeta.dev/ui` Accessibility, Print & Offline Resilience Primitives:** Import `useFocusTrap`, `printHtmlDocument` (`buildPrintDocumentHtml`, `escapeHtml`), `NetworkStatusBanner`, and `NetworkRetryState` directly from `@abeta.dev/ui`.
+3. **New `@abeta.dev/analytics` Runtime Error Watchdog:** Use `createRuntimeErrorWatchdog(config)` from `@abeta.dev/analytics` (universal / zero React) for burst-throttled `window.onerror`, `unhandledrejection`, `recordApiError`, and optional main-thread freeze detection with `sendBeacon`/`fetch` batching.
+4. **New `@abeta.dev/auth/core` JWT & RBAC Helpers:** Import `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, and `createPermissionEvaluator` (`PermissionPolicy`, `PermissionEvaluator`) from `@abeta.dev/auth/core` (zero React) or `@abeta.dev/auth`.
+
+---
+
 ## Upgrading to v0.22.1
 
 1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.22.0` -> `0.22.1`).
