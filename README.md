@@ -579,6 +579,7 @@ All standard UI components are directly importable from `@abeta.dev/ui` (and pre
 | | `Menubar` | Desktop-style menu bar (File / Edit / View) |
 | | `Pagination` | Accessible pagination controls with page jumpers |
 | **Feedback** | `Banner` | System announcement banner with call-to-action and dismiss controls |
+| | `NetworkStatusBanner` / `NetworkRetryState` | Offline/reconnecting status banner with pending queue count and `>= 44px` manual retry control |
 | | `CopyButton` | 1-click clipboard copy button with checkmark feedback animation |
 | | `CheckpointRunner` | Interactive verification runner for stepped command execution, verification evidence, and progress tracking. *Recommended package: `@abeta.dev/talent`.* |
 | | `ReactionBar` | Floating or inline engagement bar with multi-clap applause, bookmarks, web sharing, and reading progress |
@@ -767,6 +768,7 @@ import {
 | `useIsMobile()` | Detects whether the viewport width is below mobile threshold (< 768px) via `useSyncExternalStore` |
 | `useClickBackpressure(handler, options)` | Leading-edge click debouncing and async in-flight backpressure (`{ execute, isPending, cancelCooldown, wrapHandler }`) |
 | `useLocalFirstStore(options)` | Versioned local-first persistent store with schema migration and cross-tab sync |
+| `useFocusTrap(ref, active, onEscape?)` | Accessible Tab/Shift+Tab focus cycling, Escape handling, and focus restoration |
 
 ---
 
@@ -802,6 +804,8 @@ import {
 | `formatFileSize` | `1234567` | `1.2 MB` |
 | `formatPercent` | `0.856` | `85.6%` |
 | `formatNumber` | `1234567` | `1,234,567` |
+
+Print utilities also include `printHtmlDocument({ title, bodyHtml, styles? })` for clean A4 `@media print` document printing with automatic popup/iframe fallback and HTML title escaping.
 
 ---
 
