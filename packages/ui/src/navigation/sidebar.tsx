@@ -791,7 +791,6 @@ const SidebarMenuSkeleton = React.forwardRef<
   const [width, setWidth] = React.useState("70%")
 
   React.useEffect(() => {
-    // eslint-disable-next-line sonarjs/pseudo-random
     setWidth(`${Math.floor(Math.random() * 40) + 50}%`)
   }, [])
 

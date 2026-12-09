@@ -1,4 +1,4 @@
-/* eslint-disable sonarjs/cognitive-complexity, sonarjs/pseudo-random */
+/* eslint-disable sonarjs/cognitive-complexity */
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { toast } from "sonner";
