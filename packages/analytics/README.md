@@ -14,7 +14,7 @@ npm install @abeta.dev/analytics
 
 | Import Path | Runtime | Exports |
 | :--- | :--- | :--- |
-| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
+| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
 | `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker` |
 
 ## Headless / Server / Node Usage
@@ -65,6 +65,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </AnalyticsProvider>
   );
 }
+```
+
+## Runtime Error Watchdog
+
+```ts
+import { createRuntimeErrorWatchdog } from "@abeta.dev/analytics";
+
+const watchdog = createRuntimeErrorWatchdog({
+  endpoint: "https://telemetry.example.com/errors",
+  throttleWindowMs: 5000,
+  detectFreeze: true,
+  freezeThresholdMs: 1500,
+});
+
+watchdog.start();
+watchdog.recordApiError({ url: "/api/v1/items", status: 503, method: "POST" });
 ```
 
 ## License

@@ -747,6 +747,8 @@ initAnalytics({
 trackEvent("order_submitted", { orderId: "12345", total: 4999 });
 ```
 
+For browser runtime resilience, `@abeta.dev/analytics` also exports `createRuntimeErrorWatchdog(config)` for burst-throttled capture of `window.onerror`, `unhandledrejection`, `recordApiError`, and optional `> 1500ms` main-thread freeze detection flushed via `sendBeacon` / `fetch`.
+
 ---
 
 ## Hooks
