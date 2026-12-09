@@ -1,6 +1,6 @@
 # Contributing to Abeta React Ecosystem (`@abeta.dev/*`) 🧱
 
-> Production-grade React 19 / React 18 monorepo (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, plus backward-compatible omnibus `@abeta.dev/react-libs`) with Tailwind CSS v4 & Radix UI primitives.
+> Production-grade React 19 / React 18 monorepo (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, plus backward-compatible omnibus `@abeta.dev/react-libs`) with Tailwind CSS v4 & Radix UI primitives.
 
 ---
 
@@ -24,12 +24,12 @@ npm ci
 ### Verifying Setup
 
 ```bash
-npm run build:packages && npm run build  # Build all 4 scoped packages + legacy omnibus & CSS
+npm run build:packages && npm run build  # Build all 6 scoped packages + legacy omnibus & CSS
 npm run test                             # Run full Vitest suite with V8 coverage
 npm run storybook                        # Opens http://localhost:6006
 npm run check:types                      # Zero TypeScript errors (root + packages/auth)
 npm run lint                             # Zero ESLint warnings (--max-warnings 0)
-npm run check:truth && npm run check:types-packages  # CI truth gates + 5-package ATTW
+npm run check:truth && npm run check:types-packages  # CI truth gates (Checks A–I) + 7-package ATTW
 ```
 
 ---
@@ -230,15 +230,16 @@ import { expect, within, userEvent, waitFor } from 'storybook/test';
 
 ### Package Imports & Local Development
 
-Consumers install the modular scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`) and import components and utilities directly:
+Consumers install the modular scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) and import components and utilities directly:
 
 ```tsx
-import { Button, Card, Dialog } from "@abeta.dev/ui";
+import { Button, Card, Dialog, NetworkStatusBanner, useFocusTrap } from "@abeta.dev/ui";
 import { cn, formatCurrency } from "@abeta.dev/ui/utils";
 import { validateGSTIN, calculateGSTSplit, INDIA_STATES } from "@abeta.dev/india";
 import { UpiQrCard, AmountSummaryCardIndia } from "@abeta.dev/india/react";
 import { ProofOfWorkCertificate } from "@abeta.dev/talent";
-import { AuthClient } from "@abeta.dev/auth/core";
+import { AuthClient, createPermissionEvaluator } from "@abeta.dev/auth/core";
+import { initAnalytics, createRuntimeErrorWatchdog } from "@abeta.dev/analytics";
 ```
 
 Within the library source code, use relative paths:
@@ -282,19 +283,19 @@ Releases are triggered automatically by pushing an annotated version tag (`v*`).
 Follow this sequential checklist for every release:
 
 #### 1. Version Manifests, Docs & AI Context
-- Update `"version"` in root `package.json`, all 4 workspace manifests (`packages/{ui,india,talent,auth}/package.json`), pin `@abeta.dev/auth` in root `package.json`, and run `npm install --package-lock-only --ignore-scripts`.
+- Update `"version"` in root `package.json`, all 6 workspace manifests (`packages/{ui,india,talent,auth,analytics,mcp}/package.json`), pin inter-workspace dependencies in root `package.json`, and run `npm install --package-lock-only --ignore-scripts`.
 - Add release notes at the top of `CHANGELOG.md` and each `packages/*/CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`.
-- Update the version badge and migration guide link in `README.md`, add `## Upgrading to vx.y.z` in `MIGRATION.md`, update `llms.txt` / `public/llms.txt` / `public/llms-full.txt`, `skills/react-libs*/SKILL.md`, `.skills/react-libs/SKILL.md`, and Storybook version badges.
+- Update the version badge and migration guide link in `README.md`, add `## Upgrading to vx.y.z` in `MIGRATION.md`, update `llms.txt` / `public/llms.txt` / `public/llms-full.txt`, `WIKI.md`, `skills/react-libs*/SKILL.md`, `.skills/react-libs/SKILL.md`, `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md`, Storybook version badges, and run `npm run generate:ai-artifacts` to refresh `public/{context-graph.json,rag-chunks.jsonl,registry.json}`.
 
 #### 2. Pre-Flight Verification Gates
 Run all gates locally to ensure CI will pass without regressions:
 ```bash
 npm run build:packages && npm run build
-npm run check:truth && npm run check:types-packages  # Version alignment, 5-package ATTW, directives, llms.txt & skills parity
+npm run check:truth && npm run check:types-packages  # Version alignment, Checks A–I, 7-package ATTW, directives, llms.txt & skills parity
 node scripts/verify-release-version.mjs
 node scripts/check-exports.mjs
 npm run verify:ci-gate
-npm run verify:packed-consumers                      # All 5 tarballs in isolated backend & React consumer fixtures
+npm run verify:packed-consumers                      # All 7 tarballs in isolated backend, analytics, MCP & React consumer fixtures
 npm run check:size
 npm run check:directives
 npm run lint                                         # ESLint with --max-warnings 0
@@ -334,7 +335,9 @@ Consume the new release in downstream applications:
 
 ```bash
 # From npm (recommended modular packages)
-npm install @abeta.dev/ui@latest @abeta.dev/india@latest @abeta.dev/talent@latest @abeta.dev/auth@latest
+npm install @abeta.dev/ui@latest @abeta.dev/india@latest @abeta.dev/talent@latest @abeta.dev/auth@latest @abeta.dev/analytics@latest
+# Offline-first MCP server for AI coding agents
+npx -y @abeta.dev/mcp
 
 # From GitHub Packages (@abeta-dev scope)
 npm install @abeta-dev/ui@latest --registry=https://npm.pkg.github.com

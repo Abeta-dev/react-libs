@@ -65,7 +65,7 @@ npm run lint
 # Auto-fix linting issues
 npm run lint:fix
 
-# Run CI Truth Gate (verifies versioning, attw without ignore-rules, directives, symbol inventory)
+# Run CI Truth Gate (Checks A–I: versions, attw without ignore-rules, directives, symbol inventory, AI/RAG drift, leaf-imports, deprecations, examples, mandatory grounding)
 npm run check:truth
 
 # Check bundle size budgets against built artifacts
@@ -92,11 +92,11 @@ When writing new features, components, or bugfixes, always identify the appropri
 
 | Package | Path | Responsibility | Primary Entrypoints |
 | :--- | :--- | :--- | :--- |
-| **`@abeta.dev/ui`** | `packages/ui` | Full accessible Tailwind v4 + Radix UI design system (111 primitives, hooks, formatters, `PdfViewer`, CSS theme & precompiled bundle). | `@abeta.dev/ui`, `./utils`, `./pdf`, `./hooks/use-toast`, `./theme.css`, `./style.css`, micro-bundles (`./button`, `./card`, etc.) |
+| **`@abeta.dev/ui`** | `packages/ui` | Full accessible Tailwind v4 + Radix UI design system (113 UI modules including `NetworkStatusBanner` & `NetworkRetryState`, 10 hooks including `useFocusTrap`, A4 print `printHtmlDocument`, formatters, `PdfViewer`, CSS theme & precompiled bundle). | `@abeta.dev/ui`, `./utils`, `./pdf`, `./hooks/use-toast`, `./theme.css`, `./style.css`, micro-bundles (`./button`, `./card`, etc.) |
 | **`@abeta.dev/india`** | `packages/india` | Zero-bloat India statutory tax (`calculateGSTSplit`, `calculateTDS`), GSTIN/PAN/IFSC/FSSAI validators, NPCI UPI URIs, and regional cards. | `@abeta.dev/india` (RSC/Server), `@abeta.dev/india/react` (Client) |
 | **`@abeta.dev/talent`** | `packages/talent` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay`. | `@abeta.dev/talent` |
-| **`@abeta.dev/auth`** | `packages/auth` | Headless `AuthClient`, `createAuthenticatedFetch`, HttpOnly cookie refresh, CSRF protection, React providers, and semantic-token Auth UI (`AuthCard`, `LoginForm`, etc.). | `@abeta.dev/auth/core` (Zero-React), `@abeta.dev/auth/react`, `@abeta.dev/auth` |
-| **`@abeta.dev/analytics`** | `packages/analytics` | Pure Node/RSC behavioral `AnalyticsEngine`, offline `AnalyticsQueue`, `SessionManager`, `DomTracker`, vendor adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`), and React hooks/trackers. | `@abeta.dev/analytics` (RSC/Node), `@abeta.dev/analytics/react` (Client) |
+| **`@abeta.dev/auth`** | `packages/auth` | Headless `AuthClient`, `createAuthenticatedFetch`, `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, HttpOnly cookie refresh, CSRF protection, React providers, and semantic-token Auth UI (`AuthCard`, `LoginForm`, etc.). | `@abeta.dev/auth/core` (Zero-React), `@abeta.dev/auth/react`, `@abeta.dev/auth` |
+| **`@abeta.dev/analytics`** | `packages/analytics` | Pure Node/RSC behavioral `AnalyticsEngine`, offline `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, vendor adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`), and React hooks/trackers. | `@abeta.dev/analytics` (RSC/Node), `@abeta.dev/analytics/react` (Client) |
 | **`@abeta.dev/mcp`** | `packages/mcp` | Zero-dependency offline-first stdio MCP server (`abeta-mcp`) and SDK exposing 5 tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources. | `@abeta.dev/mcp` (Node SDK), `npx @abeta.dev/mcp` (stdio CLI) |
 | **`@abeta.dev/react-libs`** | `.` (root) | Omnibus umbrella package preserving 100% backward compatibility for all legacy consumer imports (formal sunset tracked in `deprecations.json`). | `@abeta.dev/react-libs`, `@abeta.dev/react-libs/*` |
 

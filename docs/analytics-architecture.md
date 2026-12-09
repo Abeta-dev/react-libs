@@ -1,8 +1,8 @@
 # Behavioral Analytics Layer Architecture Specification
 
-**Package**: `@abeta.dev/react-libs/analytics`  
-**Status**: Approved (Brainstorming Complete)  
-**Target React Version**: React 19+  
+**Package**: `@abeta.dev/analytics` (`packages/analytics`, React bindings at `@abeta.dev/analytics/react`; legacy omnibus re-export preserved at `@abeta.dev/react-libs/analytics`)  
+**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`)  
+**Target React Version**: React 18 / React 19+  
 
 ---
 
@@ -47,12 +47,14 @@
 ## 4. Architecture & Module Structure
 
 ```
-src/lib/analytics/
+packages/analytics/src/
+├── index.ts              # Public RSC/Node-safe barrel (zero React runtime)
 ├── types.ts              # Core contracts: AnalyticsEvent, AnalyticsConfig, AnalyticsAdapter
 ├── session.ts            # UUID generators, Session ID (sliding window), Anonymous ID
 ├── queue.ts              # Resilient batch queue, flush timers, localStorage FIFO buffer
 ├── dom-tracker.ts        # Global DOM delegation (clicks, changes), data-attribute parser, PII sanitizer
 ├── engine.ts             # AnalyticsEngine core (initAnalytics, identify, logout, track)
+├── error-watchdog.ts     # createRuntimeErrorWatchdog (window.onerror, unhandledrejection, API errors, heartbeat freeze detection)
 ├── adapters/
 │   ├── base.ts           # AnalyticsAdapter interface & abstract helper
 │   ├── http.ts           # In-house backend adapter (fetch / sendBeacon with batching)
@@ -60,6 +62,7 @@ src/lib/analytics/
 │   ├── mixpanel.ts       # Zero-dependency window.mixpanel bridge
 │   └── google.ts         # Zero-dependency window.gtag (GA4) bridge
 └── react/
+    ├── index.ts          # 'use client' React entrypoint (@abeta.dev/analytics/react)
     ├── provider.tsx      # <AnalyticsProvider /> and useAnalytics() hook
     ├── page-tracker.tsx  # Automatic SPA navigation observer (<PageViewTracker />)
     └── track-area.tsx    # Declarative journey boundary wrapper (<TrackArea journey="checkout" />)
@@ -100,18 +103,33 @@ export interface AnalyticsEvent {
 ## 6. Developer Usage Example
 
 ```tsx
-import { initAnalytics, HttpAdapter, MixpanelAdapter, ConsoleAdapter } from "@abeta.dev/react-libs/analytics";
+import {
+  initAnalytics,
+  HttpAdapter,
+  MixpanelAdapter,
+  ConsoleAdapter,
+  createRuntimeErrorWatchdog,
+} from "@abeta.dev/analytics";
 
-// Initialize once at app root (e.g., main.tsx or App.tsx)
+// Initialize behavioral analytics once at app root (e.g., main.tsx or App.tsx)
 initAnalytics({
   appId: "enterprise_app",
   adapters: [
     new HttpAdapter({ endpoint: "/api/telemetry" }),
     new MixpanelAdapter(),
-    process.env.NODE_ENV === "development" && new ConsoleAdapter(),
-  ].filter(Boolean),
+    ...(process.env.NODE_ENV === "development" ? [new ConsoleAdapter()] : []),
+  ],
   batchSize: 10,
   flushIntervalMs: 5000,
-  globalMetadata: { appVersion: "0.1.0", tenantId: "org_42" },
+  globalMetadata: { appVersion: "0.23.0", tenantId: "org_42" },
 });
+
+// Optional: start runtime error & main-thread freeze watchdog (v0.23.0)
+const watchdog = createRuntimeErrorWatchdog({
+  endpoint: "/api/errors",
+  throttleWindowMs: 5000,
+  detectFreeze: true,
+  freezeThresholdMs: 1500,
+});
+watchdog.start();
 ```

@@ -39,7 +39,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 │  ┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────┐  │
 │  │     @abeta.dev/ui        │  │     @abeta.dev/india     │  │   @abeta.dev/talent  │  │
 │  │    (packages/ui)         │  │    (packages/india)      │  │  (packages/talent)   │  │
-│  │  111 Accessible Primitives│ │  GST, PAN, UPI, Invoicing│  │  Quiz, Certificate,  │  │
+│  │  113 Accessible Modules  │  │  GST, PAN, UPI, Invoicing│  │  Quiz, Certificate,  │  │
 │  │  Tailwind v4 + Radix UI  │  │  FinTech Standee Cards   │  │  Checkpoint Runners  │  │
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
 │                │                             │                          │              │
@@ -66,7 +66,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ### 1. `@abeta.dev/ui` (`packages/ui`)
 * **Role**: Primary UI design system layer.
-* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (111 primitives, data display cards, forms, tables, overlays, charts, hooks, formatters, and validators).
+* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (113 UI component modules including `NetworkStatusBanner` & `NetworkRetryState`, 10 hooks including `useFocusTrap` & `useOfflineQueue`, A4 print helpers `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, formatters, and validators).
 * **Exports**:
   * `.` — Full UI component library barrel (`'use client'`).
   * `./utils` — Pure RSC-safe utility helpers (`cn`).
@@ -94,14 +94,14 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 ### 4. `@abeta.dev/auth` (`packages/auth`)
 * **Role**: Security-first, headless authentication and session lifecycle management.
 * **Subpaths**:
-  * `@abeta.dev/auth/core`: Pure TypeScript, zero React runtime, zero `'use client'`. Exports `AuthClient`, `createAuthenticatedFetch`, and `AuthClientError` for in-memory token snapshots, single-flight HttpOnly cookie refresh mutex, CSRF protection, and cross-tab session invalidation.
+  * `@abeta.dev/auth/core`: Pure TypeScript, zero React runtime, zero `'use client'`. Exports `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, browser-safe JWT claim helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), and RBAC policy evaluator (`createPermissionEvaluator`, `PermissionPolicy`) for in-memory token snapshots, single-flight HttpOnly cookie refresh mutex, CSRF protection, and cross-tab session invalidation.
   * `@abeta.dev/auth/react`: React client providers and hooks (`AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `useAuth`, `useToken`, `useUser`, `useOAuth`).
   * `@abeta.dev/auth` (root): Full client bundle including UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`), `TokenManager`, `MockAuthAdapter`, RFC 7636 PKCE utilities, and `useClickBackpressure`.
 
 ### 5. `@abeta.dev/analytics` (`packages/analytics`)
-* **Role**: Zero-bloat behavioral analytics, offline event batching, DOM tracking, and pluggable vendor adapters.
+* **Role**: Zero-bloat behavioral analytics, offline event batching, DOM tracking, runtime error/freeze watchdog, and pluggable vendor adapters.
 * **Subpaths**:
-  * `.` (`@abeta.dev/analytics`) — **RSC & Node-Safe (Zero React Runtime)**: `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and `AnalyticsAdapter` types.
+  * `.` (`@abeta.dev/analytics`) — **RSC & Node-Safe (Zero React Runtime)**: `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and `AnalyticsAdapter` types.
   * `./react` (`@abeta.dev/analytics/react`) — **Client Components** (`'use client'`): `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`.
 
 ### 6. `@abeta.dev/mcp` (`packages/mcp`)
@@ -131,7 +131,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ## 3. Strict CI Invariants & Truth Gates
 
-Every pull request, commit, and agent operation is validated against six immutable verification gates in CI:
+Every pull request, commit, and agent operation is validated against our immutable CI truth & quality gates (including `docs-match-tree.mjs` Checks A–I):
 
 ### Gate 1: Zero `--ignore-rules` in ATT W
 * **Requirement**: `@arethetypeswrong/cli` (`attw`) must analyze all packed output artifacts without suppressing any type errors.
@@ -181,7 +181,7 @@ Every pull request, commit, and agent operation is validated against six immutab
 | `npm run build` | Builds packages/auth, wipes root dist, compiles ESM/CJS bundles via tsup, and compiles Tailwind v4 CSS. |
 | `npm run build:packages` | Compiles all six scoped workspace packages (`@abeta.dev/{ui,india,talent,auth,analytics,mcp}`). |
 | `npm run test` | Executes full Vitest test suite with V8 coverage report and json output. |
-| `npm run check:truth` | Executes CI Truth Gate (`scripts/docs-match-tree.mjs`), validating versions, directives, attw, inventory, RAG/context-graph drift, leaf imports, deprecations, and examples. |
+| `npm run check:truth` | Executes CI Truth Gate (`scripts/docs-match-tree.mjs`, Checks A–I), validating versions, directives, attw, inventory, RAG/context-graph drift, leaf imports, deprecations, examples, and mandatory grounding docs. |
 | `npm run check:types-packages` | Runs zero-`--ignore-rules` `attw` across all six scoped workspace packages. |
 | `npm run check:leaf-imports` | Enforces leaf-import isolation and server bundle purity across all workspaces and examples. |
 | `npm run check:deprecations` | Validates every `@deprecated` symbol against `deprecations.json` sunset windows. |

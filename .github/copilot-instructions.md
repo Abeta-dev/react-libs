@@ -4,15 +4,24 @@
 
 ---
 
+## 0. Mandatory Grounding Before Generation
+
+Follow the fixed repository grounding order before writing or editing code:
+`AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols (public/context-graph.json) → source reads only for verification`.
+
+---
+
 ## 1. Project Context & Package Architecture
 
-This repository is an enterprise B2B React 19 design system and business engine organized as an npm workspace monorepo:
+This repository is an enterprise B2B React 19 design system and business engine organized as an npm workspace monorepo (6 modular scoped packages + legacy backward-compatible root omnibus):
 
-* **`@abeta.dev/ui` (`packages/ui`)**: 111 accessible Tailwind CSS v4 + Radix UI primitives (Button, Dialog, Card, Input, DataTable, Sheet, Drawer, Tooltip, Calendar, Form, Carousel, etc.).
+* **`@abeta.dev/ui` (`packages/ui`)**: 113 accessible Tailwind CSS v4 + Radix UI component modules (Button, Dialog, Card, Input, DataTable, NetworkStatusBanner, NetworkRetryState, Sheet, Drawer, Tooltip, Calendar, Form, Carousel, etc.), 10 hooks (`useFocusTrap`, `useOfflineQueue`, etc.), and A4 print utilities (`printHtmlDocument`).
 * **`@abeta.dev/india` (`packages/india`)**: Indian statutory tax/invoicing (GSTIN, PAN, IFSC, FSSAI), Lakhs/Crores formatters, NPCI UPI payment URI/QR generation, and bilingual React FinTech cards.
 * **`@abeta.dev/talent` (`packages/talent`)**: Candidate evaluation, diagnostic quizzes, checkpoint runners, and `ProofOfWorkCertificate` credential cards.
-* **`@abeta.dev/auth` (`packages/auth`)**: Headless authentication client (`@abeta.dev/auth/core`) with HttpOnly cookie refresh, CSRF protection, and React provider (`@abeta.dev/auth/react`).
-* **`@abeta.dev/react-libs` (Root `.`)**: Legacy omnibus package providing 100% backward compatibility for all existing imports.
+* **`@abeta.dev/auth` (`packages/auth`)**: Headless authentication client (`@abeta.dev/auth/core`) with HttpOnly cookie refresh, CSRF protection, browser-safe JWT helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), RBAC evaluator (`createPermissionEvaluator`), and React provider (`@abeta.dev/auth/react`).
+* **`@abeta.dev/analytics` (`packages/analytics`)**: Pure RSC/Node behavioral analytics engine, offline queue, `createRuntimeErrorWatchdog`, vendor adapters, and React bindings (`@abeta.dev/analytics/react`).
+* **`@abeta.dev/mcp` (`packages/mcp`)**: Zero-dependency offline-first stdio MCP server (`npx -y @abeta.dev/mcp`) and SDK for AI agents, RAG chunks, and context-graph traversal.
+* **`@abeta.dev/react-libs` (Root `.`)**: Legacy omnibus package providing 100% backward compatibility for all existing imports (scheduled sunset `v1.0.0`).
 
 ---
 
