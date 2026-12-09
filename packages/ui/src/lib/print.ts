@@ -36,6 +36,7 @@ export function buildPrintDocumentHtml({
   styles,
 }: PrintHtmlDocumentOptions): string {
   const safeTitle = escapeHtml(title);
+  const safeStyles = styles ? styles.replace(/<\/style/gi, "<\\/style") : "";
   return [
     "<!DOCTYPE html>",
     '<html lang="en">',
@@ -50,7 +51,7 @@ export function buildPrintDocumentHtml({
     "  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }",
     "  .no-print { display: none !important; }",
     "}",
-    styles ? styles : "",
+    safeStyles,
     "</style>",
     "</head>",
     `<body>${bodyHtml}</body>`,

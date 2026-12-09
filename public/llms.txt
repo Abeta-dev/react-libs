@@ -16,7 +16,7 @@
 
 Install only the domain slices your application needs:
 
-- **`@abeta.dev/ui`** (https://www.npmjs.com/package/@abeta.dev/ui): Full accessible Tailwind CSS v4 + Radix UI design system (111 components, hooks, formatters, validators).
+- **`@abeta.dev/ui`** (https://www.npmjs.com/package/@abeta.dev/ui): Full accessible Tailwind CSS v4 + Radix UI design system (components, hooks including `useFocusTrap`, `printHtmlDocument` A4 print utility, `NetworkStatusBanner` / `NetworkRetryState`, formatters, validators).
   - Entrypoints: `.` (client barrel), `./utils` (RSC-safe `cn`), `./pdf` (client-only `PdfViewer` isolating `pdfjs-dist`), `./hooks/use-toast` (`useToast`, `toast`), `./theme.css` (Tailwind v4 tokens), `./style.css` (precompiled zero-Tailwind CSS), plus micro-bundles (`./button`, `./dialog`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./chart`, `./carousel`).
 - **`@abeta.dev/india`** (https://www.npmjs.com/package/@abeta.dev/india): Zero-bloat India statutory compliance, tax math, NPCI UPI payment URIs, and regional FinTech UI.
   - Entrypoints: `.` (pure RSC/Server-safe: `validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`, `calculateGSTSplit`, `calculateTDS`, `generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`, `formatLakhs`, `formatCrores`, `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`, WhatsApp helpers) and `./react` (`'use client'`: `AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`).

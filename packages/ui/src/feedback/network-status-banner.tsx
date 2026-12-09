@@ -65,7 +65,12 @@ export function NetworkStatusBanner({
 
   const renderIcon = () => {
     if (isBusy) {
-      return <RefreshCw className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />;
+      return (
+        <RefreshCw
+          className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+      );
     }
     if (!isOnline) {
       return <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />;
@@ -86,7 +91,8 @@ export function NetworkStatusBanner({
   return (
     <div
       role={!isOnline ? "alert" : "status"}
-      aria-live="polite"
+      aria-live={!isOnline ? "assertive" : "polite"}
+      aria-atomic="true"
       className={cn(
         "flex w-full flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 text-sm transition-colors",
         toneClass,
@@ -114,10 +120,14 @@ export function NetworkStatusBanner({
           variant="outline"
           onClick={onRetry}
           disabled={isBusy}
+          aria-busy={isBusy}
           className="min-h-[44px] min-w-[44px] shrink-0 px-4 text-xs font-medium"
         >
           <RefreshCw
-            className={cn("mr-1.5 h-3.5 w-3.5", isBusy && "animate-spin")}
+            className={cn(
+              "mr-1.5 h-3.5 w-3.5",
+              isBusy && "animate-spin motion-reduce:animate-none"
+            )}
             aria-hidden="true"
           />
           {retryLabel}
@@ -159,7 +169,7 @@ export function NetworkRetryState({
       className={cn("px-6 py-10 text-center", className)}
       {...props}
     >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
         <WifiOff className="h-6 w-6" aria-hidden="true" />
       </div>
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -167,7 +177,7 @@ export function NetworkRetryState({
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{description}</p>
       ) : null}
       {pendingCount > 0 ? (
-        <p className="mt-2 text-xs font-medium text-muted-foreground">
+        <p className="mt-2 text-xs font-medium text-muted-foreground tabular-nums">
           {pendingCount} queued {pendingCount === 1 ? "change" : "changes"} pending sync
         </p>
       ) : null}
@@ -177,10 +187,14 @@ export function NetworkRetryState({
           variant="outline"
           onClick={onRetry}
           disabled={isRetrying}
+          aria-busy={isRetrying}
           className="mt-5 min-h-[44px] min-w-[44px] px-5"
         >
           <RefreshCw
-            className={cn("mr-2 h-4 w-4", isRetrying && "animate-spin")}
+            className={cn(
+              "mr-2 h-4 w-4",
+              isRetrying && "animate-spin motion-reduce:animate-none"
+            )}
             aria-hidden="true"
           />
           {retryLabel}

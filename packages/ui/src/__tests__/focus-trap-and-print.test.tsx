@@ -233,8 +233,20 @@ describe("NetworkStatusBanner & NetworkRetryState", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("Reconnecting to network...");
+    expect(screen.getByRole("alert")).toHaveAttribute("aria-live", "assertive");
     const retryBtn = screen.getByRole("button", { name: /retry/i });
     expect(retryBtn).toBeDisabled();
+    expect(retryBtn).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("escapes closing style tags defensively in buildPrintDocumentHtml", () => {
+    const html = buildPrintDocumentHtml({
+      title: "Safe Print",
+      bodyHtml: "<p>Body</p>",
+      styles: "body { color: black; }</style><script>alert(1)</script>",
+    });
+    expect(html).not.toContain("</style><script>");
+    expect(html).toContain("<\\/style>");
   });
 
   it("renders NetworkRetryState with pending count and >= 44px retry control", () => {
