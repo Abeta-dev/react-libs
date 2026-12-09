@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.23.1] - 2026-12-10
+
+### Changed
+- Bundled the expanded offline `rag-chunks.jsonl` (`112` pre-chunked records including all `public/llms-full.txt` verified recipes for `useFocusTrap`, `printHtmlDocument`, `NetworkStatusBanner`, `NetworkRetryState`, `createRuntimeErrorWatchdog`, `decodeJwtPayload`, and `createPermissionEvaluator`), `context-graph.json` (`807` nodes, `883` edges), `registry.json`, and `llms.txt` at `0.23.1`.
+
 ## [0.23.0] - 2026-12-09
 
 ### Changed

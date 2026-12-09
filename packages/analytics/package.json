@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/analytics",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
   "keywords": [
     "analytics",

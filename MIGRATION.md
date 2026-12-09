@@ -1,12 +1,12 @@
 # Migration Guide
 
-This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, and legacy `@abeta.dev/react-libs`).
+This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs`).
 
 ---
 
 ## Migrating from `@abeta.dev/react-libs` to Modular Packages
 
-`@abeta.dev/react-libs` is deprecated in favor of four domain-scoped modular packages. This architectural evolution dramatically reduces consumer bundle footprint and dependency bloat by allowing applications to install only the domain slices they require.
+`@abeta.dev/react-libs` is deprecated in favor of six domain-scoped modular packages. This architectural evolution dramatically reduces consumer bundle footprint and dependency bloat by allowing applications to install only the domain slices they require.
 
 > [!NOTE]
 > **100% Backward Compatible**: All legacy export paths from `@abeta.dev/react-libs` (including root exports and subpaths like `@abeta.dev/react-libs/button`, `@abeta.dev/react-libs/india`, `@abeta.dev/react-libs/auth`, etc.) remain fully operational and non-breaking for existing applications.
@@ -26,6 +26,13 @@ This guide documents architectural evolutions, modular package adoption, and ver
 | **Talent & Verification** | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/react-libs"` | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/talent"` |
 | **Authentication & Roles** | `import { useAuth, AuthProvider } from "@abeta.dev/react-libs/auth"` | `import { useAuth, AuthProvider } from "@abeta.dev/auth"` |
 | **Behavioral Analytics (Core & React)** | `import { initAnalytics } from "@abeta.dev/react-libs/analytics"` | `import { initAnalytics } from "@abeta.dev/analytics"` (`./react` for hooks) |
+
+---
+
+## Upgrading to v0.23.1
+
+1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.23.0` -> `0.23.1`).
+2. **Offline `@abeta.dev/mcp@0.23.1` Expanded RAG Bundle:** Running `npx -y @abeta.dev/mcp@latest` offline now bundles the full `112`-chunk `rag-chunks.jsonl` (including verified `public/llms-full.txt` TypeScript recipes for `useFocusTrap`, `printHtmlDocument`, `NetworkStatusBanner`, `NetworkRetryState`, `createRuntimeErrorWatchdog`, `decodeJwtPayload`, and `createPermissionEvaluator`) alongside `context-graph.json` (`807` nodes, `883` edges) and `registry.json` (`7` packages).
 
 ---
 
