@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 7,
-    "nodes": 789,
-    "edges": 858,
+    "nodes": 795,
+    "edges": 864,
     "ragChunks": 110,
     "deprecations": 5,
     "adrs": 7,
@@ -96,7 +96,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 537
+      "symbolCount": 546
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Accordion",
@@ -2466,6 +2466,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
+      "type": "Symbol",
+      "name": "NetworkRetryState",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "type": "Symbol",
+      "name": "NetworkStatusBanner",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:NumericValue",
       "type": "Symbol",
       "name": "NumericValue",
@@ -3780,6 +3798,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:buildPrintDocumentHtml",
+      "type": "Symbol",
+      "name": "buildPrintDocumentHtml",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:buttonGroupVariants",
       "type": "Symbol",
       "name": "buttonGroupVariants",
@@ -3801,6 +3828,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:cn",
       "type": "Symbol",
       "name": "cn",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:escapeHtml",
+      "type": "Symbol",
+      "name": "escapeHtml",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -3960,6 +3996,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:printHtmlDocument",
+      "type": "Symbol",
+      "name": "printHtmlDocument",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:reducer",
       "type": "Symbol",
       "name": "reducer",
@@ -4080,6 +4125,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:useErrorBoundary",
       "type": "Symbol",
       "name": "useErrorBoundary",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useFocusTrap",
+      "type": "Symbol",
+      "name": "useFocusTrap",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -8764,6 +8818,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NumericValue",
       "relation": "exports_symbol"
     },
@@ -9494,6 +9558,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:buildPrintDocumentHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:buttonGroupVariants",
       "relation": "exports_symbol"
     },
@@ -9505,6 +9574,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:cn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:escapeHtml",
       "relation": "exports_symbol"
     },
     {
@@ -9594,6 +9668,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:printHtmlDocument",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:reducer",
       "relation": "exports_symbol"
     },
@@ -9660,6 +9739,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useErrorBoundary",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useFocusTrap",
       "relation": "exports_symbol"
     },
     {

@@ -12,6 +12,7 @@ export default defineConfig({
     include: [
       'src/**/__tests__/**/*.test.{ts,tsx}',
       'src/**/*.test.{ts,tsx}',
+      'packages/ui/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/auth/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/analytics/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/mcp/src/**/__tests__/**/*.test.{ts,tsx}',

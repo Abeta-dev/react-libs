@@ -7,6 +7,7 @@
 // ─── Utilities & Lib Helpers ─────────────────────────────────────────────────
 export * from "./utils";
 export * from "./lib/platform";
+export * from "./lib/print";
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 export * from "./hooks/use-mobile";
@@ -18,6 +19,7 @@ export * from "./hooks/use-pwa-install";
 export * from "./hooks/use-offline-queue";
 export * from "./hooks/use-click-backpressure";
 export * from "./hooks/use-local-first-store";
+export * from "./hooks/use-focus-trap";
 
 // ─── Forms & Inputs ──────────────────────────────────────────────────────────
 export * from "./forms/async-select";
@@ -134,6 +136,7 @@ export * from "./feedback/error-state";
 export * from "./feedback/impersonation-banner";
 export * from "./feedback/install-pwa-banner";
 export * from "./feedback/loading-state";
+export * from "./feedback/network-status-banner";
 export * from "./feedback/onboarding-notice";
 export * from "./feedback/progress";
 export * from "./feedback/progress-ring";

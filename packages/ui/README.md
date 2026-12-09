@@ -211,7 +211,7 @@ Every JavaScript subpath ships dual **ESM** (`import`) and **CommonJS** (`requir
 
 | Subpath | Runtime / Directive | Gzip (ESM) | Contents |
 |---|---|---|---|
-| `@abeta.dev/ui` | Client (`'use client'`) | ~90.3 KB | Full barrel: 110 UI component modules (forms, layout, data-display, navigation, overlays, feedback, core), 9 hooks, formatters, masking & platform helpers. |
+| `@abeta.dev/ui` | Client (`'use client'`) | ~90.3 KB | Full barrel: UI component primitives (forms, layout, data-display, navigation, overlays, feedback including `NetworkStatusBanner` / `NetworkRetryState`, core), hooks (`useFocusTrap`, `useOfflineQueue`, etc.), `printHtmlDocument`, formatters, masking & platform helpers. |
 | `@abeta.dev/ui/utils` | **RSC & Server-Safe** | ~1.4 KB | Pure zero-DOM helpers: `cn`, `formatCurrency`, `formatNumber`, `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatWeight`, `formatQuantity`, `formatFileSize`, `formatPercent`, `formatLocalizedDate`, `formatLocalizedDateTime`, `formatLocalizedNumber`, `formatBytes`, `maskSensitiveValue`. |
 | `@abeta.dev/ui/pdf` | **Client-Only** (`'use client'`) | ~5.3 KB | Isolated `PdfViewer` subpath keeping `react-pdf` / `pdfjs-dist` browser workers out of Node.js SSR. |
 | `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | ~1.0 KB | Standalone imperative toast hook (`useToast`, `toast`, `reducer`). |
