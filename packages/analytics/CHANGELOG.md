@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.23.1] - 2026-12-10
+
+### Changed
+- Synchronized lockstep monorepo release to `0.23.1` alongside expanded `llms-full.txt` / `docs/analytics-architecture.md` watchdog recipes and updated offline `@abeta.dev/mcp` RAG artifacts.
+
 ## [0.23.0] - 2026-12-09
 
 ### Added

@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.23.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (including NetworkStatusBanner & NetworkRetryState), hooks (including useFocusTrap), printHtmlDocument, RSC-safe ./utils, isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.23.1) — accessible React 19 Tailwind CSS v4 + Radix UI components (including NetworkStatusBanner & NetworkRetryState), hooks (including useFocusTrap), printHtmlDocument, RSC-safe ./utils, isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.23.0`)
+# `@abeta.dev/ui` Skill (`v0.23.1`)
 
 ## Installation
 

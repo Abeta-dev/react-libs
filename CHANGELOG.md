@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.1] - 2026-12-10
+
+### Changed
+- Baked the expanded `public/llms-full.txt` verified recipes (`useFocusTrap`, `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, `NetworkStatusBanner`, `NetworkRetryState`, `createRuntimeErrorWatchdog`, `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, standalone `@abeta.dev/analytics`, and `@abeta.dev/mcp` + Mandatory Grounding Order) and regenerated `112`-chunk `rag-chunks.jsonl` (`807` graph nodes, `883` edges) directly into the offline `@abeta.dev/mcp@0.23.1` npm tarball.
+- Synchronized `WIKI.md`, `docs/analytics-architecture.md`, `docs/patterns.md`, `docs/flows.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `skills/react-libs/SKILL.md`, `.skills/react-libs/SKILL.md`, `CONTRIBUTING.md`, `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md`, starter templates (`examples/*`), and all 7 monorepo packages to `0.23.1` (zero breaking changes).
+
 ## [0.23.0] - 2026-12-09
 
 ### Added
