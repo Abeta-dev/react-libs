@@ -3,7 +3,7 @@
 import * as React from "react";
 import QRCode from "qrcode";
 import { Download, QrCode as QrIcon, Check, Copy, ShieldCheck } from "lucide-react";
-import { cn } from "@abeta.dev/ui";
+import { cn } from "@abeta.dev/ui/utils";
 import { generateUpiPayUri, validateUpiId } from "../upi";
 
 export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {

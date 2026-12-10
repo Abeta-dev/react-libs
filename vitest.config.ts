@@ -1,6 +1,18 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^@abeta\.dev\/ui$/, replacement: path.resolve(rootDir, 'packages/ui/src/index.ts') },
+      { find: /^@abeta\.dev\/ui\/utils$/, replacement: path.resolve(rootDir, 'packages/ui/src/utils.ts') },
+      { find: /^@abeta\.dev\/ui\/card$/, replacement: path.resolve(rootDir, 'packages/ui/src/layout/card.tsx') },
+      { find: /^@abeta\.dev\/ui\/badge$/, replacement: path.resolve(rootDir, 'packages/ui/src/data-display/badge.tsx') },
+    ],
+  },
   test: {
     globals: true,
     environment: 'jsdom',
@@ -13,6 +25,7 @@ export default defineConfig({
       'src/**/__tests__/**/*.test.{ts,tsx}',
       'src/**/*.test.{ts,tsx}',
       'packages/ui/src/**/__tests__/**/*.test.{ts,tsx}',
+      'packages/india/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/auth/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/analytics/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/mcp/src/**/__tests__/**/*.test.{ts,tsx}',
@@ -32,6 +45,10 @@ export default defineConfig({
         'src/hooks/**',
         'src/india/**',
         'src/utils.ts',
+        'packages/ui/src/feedback/network-status-banner.tsx',
+        'packages/ui/src/hooks/use-focus-trap.ts',
+        'packages/ui/src/lib/print.ts',
+        'packages/india/src/**',
         'packages/auth/src/**',
         'packages/analytics/src/**',
         'packages/mcp/src/**',
