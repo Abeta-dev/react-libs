@@ -29,6 +29,14 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.23.2
+
+1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.23.1` -> `0.23.2`).
+2. **Smaller `@abeta.dev/india/react` Bundles:** `AmountSummaryCardIndia` and `UpiQrCard` now import from `@abeta.dev/ui/card`, `@abeta.dev/ui/badge`, and `@abeta.dev/ui/utils` instead of the full `@abeta.dev/ui` barrel, improving tree-shaking automatically with no consumer import changes required.
+3. **Deterministic Builds & Strict Changelog Guardrails:** Multi-entry `tsup` builds in `analytics`, `india`, and `mcp` now clean `dist/` synchronously before concurrent builds, and CI enforces dated non-empty changelogs across root and all 6 workspace packages on every release.
+
+---
+
 ## Upgrading to v0.23.1
 
 1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.23.0` -> `0.23.1`).

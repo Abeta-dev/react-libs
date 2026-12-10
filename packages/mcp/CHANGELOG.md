@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.23.2] - 2026-12-10
+
+### Changed
+- Eliminated a latent multi-entry `tsup` `clean: true` race condition in `packages/mcp/tsup.config.ts` and updated bundled offline `context-graph.json` (`807` nodes, `883` edges), `rag-chunks.jsonl` (`112` records including updated changelog guardrail pattern), `registry.json`, and `llms.txt` to `0.23.2`.
+
 ## [0.23.1] - 2026-12-10
 
 ### Changed

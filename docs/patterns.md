@@ -62,6 +62,7 @@
 
 - **No unmeasured metrics:** Never hardcode volatile test counts, coverage percentages, or unverified bundle sizes in Markdown docs (`scripts/measure-metrics.mjs` verifies docs against measured output).
 - **No fabricated symbols:** Every component or symbol listed in `README.md` or `CHANGELOG.md` `### Added` must exist in real TypeScript exports (`scripts/inventory-symbols.mjs`).
+- **Mandatory Changelog & Release Parity Guardrail:** Every release MUST include a dated, non-empty Keep-a-Changelog entry (`## [x.y.z] - YYYY-MM-DD` with at least one bullet) in root `CHANGELOG.md` AND all 6 `packages/*/CHANGELOG.md` files, plus matching sections in `MIGRATION.md` (`## Upgrading to vx.y.z`), `WIKI.md`, `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md`, `README.md`, `llms*.txt`, and all 8 `SKILL.md` files — enforced automatically in both `scripts/verify-release-version.mjs` and `scripts/docs-match-tree.mjs` (Check A).
 - **Keep starter templates valid:** Every `@abeta.dev/*` import specifier in `examples/*` must resolve against workspace `package.json` `exports` (`npm run check:examples`).
 - **Keep RAG & Context Graph synchronized:** After changing packages, exports, ADRs, skills, or grounding docs, run `npm run generate:ai-artifacts` and verify `npm run check:truth`.
 - **Next Grounding Step:** Query symbols and runtime boundaries via [`public/context-graph.json`](../public/context-graph.json) / `@abeta.dev/mcp` (and local `graphify-out/graph.json` if present), then open exact source files **only for verification** before editing.

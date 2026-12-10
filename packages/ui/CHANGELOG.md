@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.2] - 2026-12-10
+
+### Changed
+- Added collocated Storybook 10 story (`network-status-banner.stories.tsx`) with `storybook/test` interaction assertions for `NetworkStatusBanner` and `NetworkRetryState`, added `vitest.config.ts` V8 coverage enforcement for `network-status-banner.tsx`, `use-focus-trap.ts`, and `print.ts`, and synchronized lockstep release to `0.23.2`.
+
 ## [0.23.1] - 2026-12-10
 
 ### Changed

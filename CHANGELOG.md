@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.2] - 2026-12-10
+
+### Changed
+- Switched `@abeta.dev/india/react` (`AmountSummaryCardIndia` and `UpiQrCard`) from importing the full `@abeta.dev/ui` barrel to leaf subpaths (`@abeta.dev/ui/card`, `@abeta.dev/ui/badge`, `@abeta.dev/ui/utils`), reducing consumer bundle footprint and speeding up clean-checkout test execution by >3x.
+- Eliminated a latent multi-entry `tsup` `clean: true` race condition across `packages/analytics`, `packages/india`, and `packages/mcp` by performing synchronous `dist/` cleanup once before concurrent entry builds.
+- Strengthened release & changelog CI guardrails in `scripts/verify-release-version.mjs` and `scripts/docs-match-tree.mjs` (Check A) to require dated, non-empty Keep-a-Changelog entries (`## [x.y.z] - YYYY-MM-DD`) in root `CHANGELOG.md` and all 6 `packages/*/CHANGELOG.md` files plus matching sections in `MIGRATION.md`, `WIKI.md`, and `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md` on every release.
+- Added collocated Storybook 10 story `packages/ui/src/feedback/network-status-banner.stories.tsx` with `storybook/test` play assertions for `NetworkStatusBanner` and `NetworkRetryState`, expanded `vitest.config.ts` to cover `packages/india` and new `@abeta.dev/ui` resilience modules, resolved all critical/high/low dev-dependency advisories (`cross-spawn`, `source-map-js`, `undici`, `vite`, `esbuild`, `ws`, `zod`), and synchronized all 7 packages to `0.23.2`.
+
 ## [0.23.1] - 2026-12-10
 
 ### Changed

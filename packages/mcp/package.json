@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/mcp",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* \u2014 live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
   "keywords": [
     "mcp",
