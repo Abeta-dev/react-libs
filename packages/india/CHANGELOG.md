@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.2] - 2026-12-10
+
+### Changed
+- Switched `AmountSummaryCardIndia` and `UpiQrCard` (`@abeta.dev/india/react`) from the full `@abeta.dev/ui` barrel to leaf subpaths (`@abeta.dev/ui/card`, `@abeta.dev/ui/badge`, `@abeta.dev/ui/utils`), eliminated a multi-entry `tsup` clean race condition, enabled direct `packages/india` Vitest + V8 coverage runs, and bumped `@abeta.dev/ui` peer range to `^0.23.2`.
+
 ## [0.23.1] - 2026-12-10
 
 ### Changed

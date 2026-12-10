@@ -17,12 +17,26 @@ function readJson(relativePath) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
-function topChangelogVersion(relativePath) {
+function verifyTopChangelogEntry(relativePath, expectedVersion) {
   const path = join(root, relativePath);
   if (!existsSync(path)) throw new Error(`${relativePath} not found`);
-  const match = readFileSync(path, 'utf8').match(/^##\s+\[v?([0-9]+\.[0-9]+\.[0-9]+[^\]]*)\]/m);
-  if (!match?.[1]) throw new Error(`${relativePath} has no release heading`);
-  return match[1].trim();
+  const content = readFileSync(path, 'utf8');
+  const headingRegex = /^##\s+\[v?([0-9]+\.[0-9]+\.[0-9]+[^\]]*)\]\s+-\s+(\d{4}-\d{2}-\d{2})\s*$/m;
+  const match = headingRegex.exec(content);
+  if (!match?.[1] || !match[2]) {
+    throw new Error(`${relativePath} must have a top Keep-a-Changelog heading '## [x.y.z] - YYYY-MM-DD'`);
+  }
+  const topVersion = match[1].trim();
+  if (topVersion !== expectedVersion) {
+    throw new Error(`${relativePath} top release (${topVersion}) does not match expected version (${expectedVersion})`);
+  }
+  const afterHeading = content.slice(match.index + match[0].length);
+  const nextReleaseIdx = afterHeading.search(/^##\s+\[/m);
+  const sectionBody = (nextReleaseIdx === -1 ? afterHeading : afterHeading.slice(0, nextReleaseIdx)).trim();
+  if (!/^-\s+\S+/m.test(sectionBody)) {
+    throw new Error(`${relativePath} section [${topVersion}] must contain at least one non-empty bullet point`);
+  }
+  return { version: topVersion, date: match[2] };
 }
 
 function fail(message) {
@@ -35,9 +49,9 @@ try {
   const authPackage = readJson('packages/auth/package.json');
   const requiredAuthVersion = rootPackage.dependencies?.[authPackage.name];
 
-  if (topChangelogVersion('CHANGELOG.md') !== rootPackage.version) {
-    fail(`package.json version ${rootPackage.version} does not match the top CHANGELOG.md release.`);
-  }
+  const rootEntry = verifyTopChangelogEntry('CHANGELOG.md', rootPackage.version);
+  console.log(`✅ CHANGELOG.md top entry [${rootEntry.version}] - ${rootEntry.date} verified (non-empty).`);
+
   const scopedPackages = [
     { manifest: 'packages/auth/package.json', changelog: 'packages/auth/CHANGELOG.md' },
     { manifest: 'packages/ui/package.json', changelog: 'packages/ui/CHANGELOG.md' },
@@ -49,11 +63,23 @@ try {
 
   for (const pkg of scopedPackages) {
     const pkgJson = readJson(pkg.manifest);
-    if (topChangelogVersion(pkg.changelog) !== pkgJson.version) {
-      fail(`${pkg.manifest} version ${pkgJson.version} does not match its top changelog release.`);
+    if (pkgJson.version !== rootPackage.version) {
+      fail(`${pkg.manifest} version ${pkgJson.version} is out of lockstep with root package.json version ${rootPackage.version}.`);
     }
-    console.log(`✅ ${pkgJson.name}@${pkgJson.version} changelog and manifest agree.`);
+    const pkgEntry = verifyTopChangelogEntry(pkg.changelog, pkgJson.version);
+    console.log(`✅ ${pkgJson.name}@${pkgJson.version} changelog [${pkgEntry.version}] - ${pkgEntry.date} verified.`);
   }
+
+  const migrationPath = join(root, 'MIGRATION.md');
+  if (!existsSync(migrationPath)) {
+    fail('MIGRATION.md not found');
+  }
+  const migrationContent = readFileSync(migrationPath, 'utf8');
+  const migrationPattern = new RegExp(`^##\\s+Upgrading\\s+to\\s+v${rootPackage.version.replaceAll('.', '\\.')}\\b`, 'm');
+  if (!migrationPattern.test(migrationContent)) {
+    fail(`MIGRATION.md is missing an '## Upgrading to v${rootPackage.version}' section.`);
+  }
+  console.log(`✅ MIGRATION.md includes '## Upgrading to v${rootPackage.version}'.`);
   if (requiredAuthVersion !== authPackage.version) {
     fail(`${rootPackage.name} must depend on ${authPackage.name} with the exact workspace version ${authPackage.version}; found ${requiredAuthVersion ?? 'no dependency'}.`);
   }

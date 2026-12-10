@@ -1,9 +1,9 @@
 ---
 name: react-libs
-description: Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/mcp, v0.23.1). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.
+description: Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/mcp, v0.23.2). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.
 ---
 
-# `react-libs` Umbrella Skill (`v0.23.1`)
+# `react-libs` Umbrella Skill (`v0.23.2`)
 
 Monorepo packages (`npm` `@abeta.dev/*` & GitHub Packages `@abeta-dev/*`, React `^18.2.0 || ^19.0.0`, Tailwind CSS v4, Node.js `>= 20.0.0`).
 

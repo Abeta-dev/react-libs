@@ -137,6 +137,77 @@ function checkVersionAlignment() {
       pass(`README.md migration guide link target matches target version "${targetVersion}"`);
     }
   }
+
+  // 3. Strict Changelog Guardrail across root CHANGELOG.md + all 6 packages/*/CHANGELOG.md
+  const changelogFiles = [
+    'CHANGELOG.md',
+    'packages/ui/CHANGELOG.md',
+    'packages/india/CHANGELOG.md',
+    'packages/talent/CHANGELOG.md',
+    'packages/auth/CHANGELOG.md',
+    'packages/analytics/CHANGELOG.md',
+    'packages/mcp/CHANGELOG.md',
+  ];
+  const headingRe = /^##\s+\[v?([0-9]+\.[0-9]+\.[0-9]+[^\]]*)\]\s+-\s+(\d{4}-\d{2}-\d{2})\s*$/m;
+  for (const rel of changelogFiles) {
+    const full = join(ROOT, rel);
+    if (!existsSync(full)) {
+      fail(`${rel} not found (required for every published package)`);
+      continue;
+    }
+    const text = readFileSync(full, 'utf8');
+    const m = headingRe.exec(text);
+    if (!m?.[1] || !m[2]) {
+      fail(`${rel} is missing a dated Keep-a-Changelog heading '## [${targetVersion}] - YYYY-MM-DD'`);
+      continue;
+    }
+    if (m[1].trim() !== targetVersion) {
+      fail(`${rel} top release "${m[1].trim()}" does not match target version "${targetVersion}"`);
+      continue;
+    }
+    const rest = text.slice(m.index + m[0].length);
+    const nextIdx = rest.search(/^##\s+\[/m);
+    const body = (nextIdx === -1 ? rest : rest.slice(0, nextIdx)).trim();
+    if (!/^-\s+\S+/m.test(body)) {
+      fail(`${rel} release section [${targetVersion}] must contain at least one non-empty bullet point`);
+      continue;
+    }
+    pass(`${rel} has dated, non-empty [${targetVersion}] - ${m[2]} entry`);
+  }
+
+  // 4. MIGRATION.md, WIKI.md, and QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md version parity
+  const migrationPath = join(ROOT, 'MIGRATION.md');
+  if (!existsSync(migrationPath)) {
+    fail('MIGRATION.md not found');
+  } else {
+    const migrationText = readFileSync(migrationPath, 'utf8');
+    const escapedVer = targetVersion.replaceAll('.', '\\.');
+    if (!new RegExp(`^##\\s+Upgrading\\s+to\\s+v${escapedVer}\\b`, 'm').test(migrationText)) {
+      fail(`MIGRATION.md is missing an '## Upgrading to v${targetVersion}' section`);
+    } else {
+      pass(`MIGRATION.md contains '## Upgrading to v${targetVersion}'`);
+    }
+  }
+
+  const wikiPath = join(ROOT, 'WIKI.md');
+  if (existsSync(wikiPath)) {
+    const wikiText = readFileSync(wikiPath, 'utf8');
+    if (!wikiText.includes(`v${targetVersion}`)) {
+      fail(`WIKI.md does not reference current release v${targetVersion}`);
+    } else {
+      pass(`WIKI.md references v${targetVersion}`);
+    }
+  }
+
+  const scorecardPath = join(ROOT, 'QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md');
+  if (existsSync(scorecardPath)) {
+    const scorecardText = readFileSync(scorecardPath, 'utf8');
+    if (!scorecardText.includes(`Latest Certified Release:** \`v${targetVersion}\``)) {
+      fail(`QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md Latest Certified Release does not match v${targetVersion}`);
+    } else {
+      pass(`QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md certifies v${targetVersion}`);
+    }
+  }
 }
 
 // ── Check B: Directive Assertions ───────────────────────────────────────────

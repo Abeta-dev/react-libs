@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.23.2] - 2026-12-10
+
+### Changed
+- Eliminated a latent multi-entry `tsup` `clean: true` race condition in `packages/analytics/tsup.config.ts` so dual ESM/CJS `.d.ts`/`.d.cts` outputs for `.` and `./react` always emit deterministically, and synchronized lockstep release to `0.23.2`.
+
 ## [0.23.1] - 2026-12-10
 
 ### Changed
