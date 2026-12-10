@@ -9,6 +9,8 @@ export default defineConfig({
     alias: [
       { find: /^@abeta\.dev\/ui$/, replacement: path.resolve(rootDir, 'packages/ui/src/index.ts') },
       { find: /^@abeta\.dev\/ui\/utils$/, replacement: path.resolve(rootDir, 'packages/ui/src/utils.ts') },
+      { find: /^@abeta\.dev\/ui\/card$/, replacement: path.resolve(rootDir, 'packages/ui/src/layout/card.tsx') },
+      { find: /^@abeta\.dev\/ui\/badge$/, replacement: path.resolve(rootDir, 'packages/ui/src/data-display/badge.tsx') },
     ],
   },
   test: {

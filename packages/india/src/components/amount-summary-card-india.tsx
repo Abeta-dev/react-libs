@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import { Coins, Sparkles, ShieldCheck } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@abeta.dev/ui";
-import { Badge } from "@abeta.dev/ui";
-import { cn } from "@abeta.dev/ui";
+import { Card, CardHeader, CardTitle, CardContent } from "@abeta.dev/ui/card";
+import { Badge } from "@abeta.dev/ui/badge";
+import { cn } from "@abeta.dev/ui/utils";
 import { calculateGSTSplit, calculateTDS } from "../tax";
 import { formatLakhs, formatCrores } from "../constants";
 
