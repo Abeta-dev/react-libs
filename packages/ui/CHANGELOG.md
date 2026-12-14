@@ -5,6 +5,21 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-14
+
+### Security
+- Removed orphaned `xlsx`, `jspdf`, and `jspdf-autotable` optional peer dependencies from `package.json` and `tsup.config.ts`.
+- Added zero-dependency OOXML + CRC32 store-ZIP `.xlsx` writer (`buildXlsxBlob`, `buildXlsxBytes`) and hardened `sanitizeSpreadsheetValue` against CWE-1236 leading control/invisible-character numeric bypasses.
+
+### Added
+- Expanded RSC/Node-safe `@abeta.dev/ui/utils` with `safeHttpUrl`, pure `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, and `classifyHttpRetryStatus`.
+- Exposed lightweight `@abeta.dev/ui/hooks` leaf subpath exporting 10 pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix UI, Recharts, or Lucide bloat.
+- Added `useKeyedAsyncResource` and `useMutationAction` async lifecycle hooks.
+- Added `AccessibleTabBar` + `getTabPanelProps`, `ResponsiveDialog`, `ErrorBoundary` `variant` (`"page" | "panel" | "inline"`) & `labels` props, and `PanelErrorBoundary` convenience wrapper, backed by Vitest + `axe-core` tests and Storybook 10 stories.
+
+### Changed
+- Upgraded `useOfflineQueue` backward-compatibly with `SyncOutcome` (4xx drop vs 5xx retry), `dedupeKey`, bounded FIFO `maxItems`, and storage quota error surfacing (`storageError`, `onStorageError`, `onItemDropped`).
+
 ## [0.23.2] - 2026-12-10
 
 ### Changed

@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-14
+
+### Changed
+- Synchronized lockstep monorepo release to `0.24.0` alongside the zero-CVE export writer, lightweight `@abeta.dev/ui/hooks`, and hardened `@abeta.dev/analytics` watchdog.
+
 ## [0.23.2] - 2026-12-10
 
 ### Changed

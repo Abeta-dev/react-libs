@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-14
+
+### Security
+- Eliminated the `xlsx` optional peer dependency across `@abeta.dev/ui` and `@abeta.dev/react-libs` (plus orphaned `jspdf` / `jspdf-autotable` peers in `@abeta.dev/ui`) by shipping a zero-dependency pure-TypeScript OOXML + CRC32 store-ZIP `.xlsx` writer (`buildXlsxBlob`, `buildXlsxBytes`) wired directly into `exportData(..., "xlsx")`.
+- Closed the CWE-1236 numeric bypass in `sanitizeSpreadsheetValue` (`Number("\t123") === 123`) by rejecting leading control characters (`\t`, `\r`, `\n`, `\x00`–`\x1f`), invisible Unicode prefixes (`\u200b`, `\ufeff`), and formula triggers (`=`, `+`, `-`, `@`, `|`, `%`), permitting only clean finite numeric strings.
+
+### Added
+- Expanded RSC/Node-safe `@abeta.dev/ui/utils` with `safeHttpUrl`, pure `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, and `classifyHttpRetryStatus`.
+- Added race-safe `useKeyedAsyncResource` (request cancellation via `AbortController`, monotonic sequencing, synchronous key-mismatch hiding, StrictMode-safe initial data) and `useMutationAction` (synchronous double-submit lock, per-row busy ID tracking, unmount guard) to `@abeta.dev/ui`.
+- Added lightweight client subpath `@abeta.dev/ui/hooks` exporting 10 pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix UI, Recharts, or Lucide overhead.
+- Added accessible UI primitives `AccessibleTabBar` + `getTabPanelProps` (roving tabIndex, arrow/Home/End navigation, disabled skipping, `>= 44px` touch targets, mobile horizontal scroll) and `ResponsiveDialog` (focus-trapped centered modal on `sm:+`, mobile bottom sheet on `< 640px`, `>= 44px` close control), plus extended `ErrorBoundary` (`variant`, `labels`) and exported `PanelErrorBoundary`.
+
+### Changed
+- Upgraded `useOfflineQueue` backward-compatibly with `SyncOutcome` (4xx drop vs 5xx retry), `dedupeKey` coalescing, bounded FIFO `maxItems`, `autoSyncOnOnline`, and storage quota error surfacing (`storageError`, `onStorageError`, `onItemDropped`).
+- Hardened `createRuntimeErrorWatchdog` in `@abeta.dev/analytics` with background-tab & sleep/wake freeze guards (`maxFreezeDriftMs`, `visibilitychange`, `pagehide`), `isEnabled` consent hook, `sanitizeText` / `beforeSend` scrubbing hooks, `ignoredStatuses`, and sliding-window API loop detection (`recordApiRequest`).
+- Added comprehensive Vitest unit + WCAG `axe-core` test suites and Storybook 10 stories for all new primitives, updated root `dist/index.js` bundle budget to accommodate the built-in zero-dependency `.xlsx` writer (`<= 540 KB` raw, `<= 108 KB` gzip), regenerated AI/RAG/context-graph artifacts, and synchronized all 7 packages to `0.24.0`.
+
 ## [0.23.2] - 2026-12-10
 
 ### Changed

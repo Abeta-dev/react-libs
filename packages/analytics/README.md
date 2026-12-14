@@ -77,10 +77,16 @@ const watchdog = createRuntimeErrorWatchdog({
   throttleWindowMs: 5000,
   detectFreeze: true,
   freezeThresholdMs: 1500,
+  maxFreezeDriftMs: 30_000,
+  ignoredStatuses: [401, 404],
+  isEnabled: () => true,
+  sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
+  apiLoopDetection: { enabled: true, windowMs: 10_000, threshold: 10 },
 });
 
 watchdog.start();
 watchdog.recordApiError({ url: "/api/v1/items", status: 503, method: "POST" });
+watchdog.recordApiRequest({ url: "/api/v1/items", method: "GET" });
 ```
 
 ## License

@@ -5,7 +5,7 @@ description: Discover, import, build, and verify @abeta.dev React 19 UI primitiv
 
 # react-libs Agent Skill
 
-Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.23.2). This covers the six modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
+Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.24.0). This covers the six modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
 
 - **AI Reference Docs**: `public/llms.txt` (`https://abeta-dev.github.io/react-libs/llms.txt`) and `public/llms-full.txt` (`https://abeta-dev.github.io/react-libs/llms-full.txt`).
 - **Starter Templates**: `examples/nextjs-app-router` (Next.js App Router + Tailwind v4) and `examples/vite-react-19` (Vite + React 19 zero-Tailwind).
@@ -18,8 +18,9 @@ Select the most focused package to avoid unnecessary bundle bloat:
 
 | Feature Needed | Recommended Package | Subpath / Entrypoint |
 | :--- | :--- | :--- |
-| **Buttons, Dialogs, Cards, Tables, Forms, Offline Banners, Print & Hooks** | `@abeta.dev/ui` | `@abeta.dev/ui` (`NetworkStatusBanner`, `NetworkRetryState`, `useFocusTrap`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
-| **RSC Class Utility (`cn`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
+| **Buttons, Dialogs, Tabs, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | `@abeta.dev/ui` (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
+| **RSC Pure Utilities & Zero-Dep Export (`buildXlsxBlob`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
+| **Lightweight Pure React Hooks (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks` (`'use client'`, zero Radix/Recharts/Lucide bloat) |
 | **Isolated PDF Viewer (`PdfViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` (Client-only, isolates `pdfjs-dist`) |
 | **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |
 | **Tailwind v4 Tokens / Zero-Tailwind CSS** | `@abeta.dev/ui` | `@abeta.dev/ui/theme.css` / `@abeta.dev/ui/style.css` |

@@ -29,6 +29,16 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.24.0
+
+1. **Zero Breaking Changes:** Drop-in minor release across all 7 `@abeta.dev/*` packages (`0.23.2` -> `0.24.0`).
+2. **Zero-CVE Built-In `.xlsx` Export:** `xlsx` is no longer required as an optional peer dependency. Both `@abeta.dev/ui/utils` (`buildXlsxBlob` / `buildXlsxBytes`) and legacy `@abeta.dev/react-libs` (`exportData(..., "xlsx")`) now generate OOXML `.xlsx` archives natively in pure TypeScript with hardened CWE-1236 protection. You may safely remove `xlsx` from your application's `package.json` if it was only installed for `exportData`.
+3. **Expanded RSC-Safe `@abeta.dev/ui/utils`:** Import `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, and headless `createOfflineRetryQueue` safely in React Server Components, Node.js, or Edge runtimes.
+4. **Lightweight `@abeta.dev/ui/hooks` Subpath:** Import pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) directly from `@abeta.dev/ui/hooks` with zero Radix UI, Recharts, or Lucide dependencies.
+5. **New Accessible UI Primitives & Watchdog Hardening:** Adopt `AccessibleTabBar` + `getTabPanelProps`, `ResponsiveDialog`, `ErrorBoundary` `variant="panel" | "inline"` + `PanelErrorBoundary`, upgraded `useOfflineQueue` (`SyncOutcome`, `dedupeKey`, `maxItems`, `storageError`), and hardened `createRuntimeErrorWatchdog` (`maxFreezeDriftMs`, `isEnabled`, `sanitizeText`, `beforeSend`, `ignoredStatuses`, `apiLoopDetection`).
+
+---
+
 ## Upgrading to v0.23.2
 
 1. **Zero Breaking Changes:** Drop-in patch release across all 7 `@abeta.dev/*` packages (`0.23.1` -> `0.23.2`).

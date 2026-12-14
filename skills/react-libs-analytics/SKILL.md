@@ -1,9 +1,9 @@
 ---
 name: react-libs-analytics
-description: Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.23.2).
+description: Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.24.0).
 ---
 
-# `@abeta.dev/analytics` (`v0.23.2`)
+# `@abeta.dev/analytics` (`v0.24.0`)
 
 ## Install
 
@@ -19,6 +19,6 @@ npm install @abeta.dev/analytics
 ## Canonical Recipes
 
 - Headless engine: `initAnalytics({ app, adapters: [new ConsoleAdapter(), new HttpAdapter({ endpoint })] })`
-- Runtime watchdog: `const watchdog = createRuntimeErrorWatchdog({ endpoint: '/api/errors', detectFreeze: true }); watchdog.start();` (captures `window.onerror`, `unhandledrejection`, `recordApiError`, and optional `> 1500ms` main-thread freezes with burst throttling and `sendBeacon`/`fetch` batching).
+- Runtime watchdog: `const watchdog = createRuntimeErrorWatchdog({ endpoint: '/api/errors', detectFreeze: true, maxFreezeDriftMs: 30000, ignoredStatuses: [401, 404], isEnabled: () => hasConsent, sanitizeText, beforeSend, apiLoopDetection: { enabled: true, windowMs: 10000, threshold: 10 } }); watchdog.start();` (captures `window.onerror`, `unhandledrejection`, `recordApiError`, sliding-window `recordApiRequest` API loops, and sleep-wake-guarded main-thread freezes with burst throttling and `sendBeacon`/`fetch` batching).
 - React shell: wrap app with `<AnalyticsProvider config={...}>`, track views with `<PageViewTracker />`, scope click telemetry with `<TrackArea name="...">`, and fire custom events with `useAnalytics().track(...)`.
 - Never import from legacy `@abeta.dev/react-libs/analytics` in greenfield projects — use `@abeta.dev/analytics` and `@abeta.dev/analytics/react`.

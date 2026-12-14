@@ -1,7 +1,7 @@
 # Abeta React Component Wiki
 
-> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.23.2`)** — copy-paste patterns for every component.
-> - **Recommended modular packages:** `@abeta.dev/ui` (design system + 10 hooks + print & offline resilience + `./utils` + `./pdf`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory & FinTech), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator & auth UI), `@abeta.dev/analytics` (behavioral engine, runtime error watchdog & React bindings), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
+> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.24.0`)** — copy-paste patterns for every component.
+> - **Recommended modular packages:** `@abeta.dev/ui` (design system + lightweight `./hooks` subpath + zero-dep RSC `./utils` with `buildXlsxBlob` / `safeHttpUrl` / `createOfflineRetryQueue` + `AccessibleTabBar` / `ResponsiveDialog` / `PanelErrorBoundary` + `./pdf`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory & FinTech), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator & auth UI), `@abeta.dev/analytics` (behavioral engine, hardened runtime error watchdog & React bindings), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
 > - **Live Storybook 10:** [abeta-dev.github.io/react-libs](https://abeta-dev.github.io/react-libs/) (local dev: `http://localhost:6006`) · **AI Index:** [llms.txt](https://abeta-dev.github.io/react-libs/llms.txt) · [llms-full.txt](https://abeta-dev.github.io/react-libs/llms-full.txt)
 
 ### Quick Domain Index
@@ -11,9 +11,9 @@
 | **Forms** | Button, Input, Textarea, Select, FilterSelect, Checkbox, RadioGroup, Switch, Toggle, ToggleGroup, Slider, Form, Label, InputGroup, ButtonGroup |
 | **Data Display** | Badge, StatusBadge, ActiveFilterBadge, Avatar, Card, DataTable, Table, Chart, Accordion, Collapsible, Carousel, HoverCard |
 | **Layout** | PageHeader, Separator, ScrollArea, AspectRatio, ResizablePanelGroup |
-| **Overlays** | Dialog, AlertDialog, ConfirmDialog, Sheet, Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu, Command, Drawer |
-| **Navigation** | Sidebar, NavigationMenu, Breadcrumb, Tabs, Menubar, Pagination |
-| **Feedback** | Toast/Toaster, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState, NetworkStatusBanner, NetworkRetryState |
+| **Overlays** | Dialog, ResponsiveDialog, AlertDialog, ConfirmDialog, Sheet, Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu, Command, Drawer |
+| **Navigation** | Sidebar, NavigationMenu, Breadcrumb, Tabs, AccessibleTabBar, Menubar, Pagination |
+| **Feedback** | Toast/Toaster, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState, ErrorBoundary, PanelErrorBoundary, NetworkStatusBanner, NetworkRetryState |
 
 ### Standalone Subpaths (Zero-Peer Tree-Shaking)
 

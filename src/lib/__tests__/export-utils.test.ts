@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { exportData, exportToCSV, downloadFromBackend, downloadFileSecurely } from '../export-utils';
+import { exportData, exportToCSV, downloadFromBackend, downloadFileSecurely, sanitizeSpreadsheetValue } from '../export-utils';
 
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
@@ -307,86 +307,91 @@ describe('downloadFromBackend', () => {
   });
 });
 
-// ─── exportData — XLSX ───────────────────────────────────────────────────────
+// ─── exportData — XLSX (Zero-Dependency Pure-TS OOXML Writer) ────────────────
 
-let shouldXlsxFail = false;
 let shouldPdfFail = false;
 
-const writeFileMock = vi.fn();
-const xlsxStub = {
-  utils: {
-    aoa_to_sheet: vi.fn(() => ({})),
-    book_new: vi.fn(() => ({})),
-    book_append_sheet: vi.fn(),
-  },
-  writeFile: writeFileMock,
-};
-
-vi.mock('xlsx', () => ({
-  get default() {
-    if (shouldXlsxFail) throw new Error('Package xlsx not found');
-    return xlsxStub;
-  },
-  get utils() {
-    if (shouldXlsxFail) throw new Error('Package xlsx not found');
-    return xlsxStub.utils;
-  },
-  get writeFile() {
-    return writeFileMock;
-  },
-}));
-
 describe('exportData — XLSX', () => {
-  beforeEach(() => {
-    shouldXlsxFail = false;
-    writeFileMock.mockClear();
-    xlsxStub.utils.aoa_to_sheet.mockClear();
-    xlsxStub.utils.book_new.mockClear();
-    xlsxStub.utils.book_append_sheet.mockClear();
-  });
+  async function readLastBlobText(): Promise<{ blob: Blob; bytes: Uint8Array; text: string }> {
+    const calls = createObjectURLMock.mock.calls;
+    const lastCall = calls[calls.length - 1] as unknown as [Blob];
+    const blob = lastCall[0];
+    const buffer =
+      typeof blob.arrayBuffer === 'function'
+        ? await blob.arrayBuffer()
+        : await new Response(blob).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const text = new TextDecoder().decode(bytes);
+    return { blob, bytes, text };
+  }
 
-  it('calls XLSX.writeFile for xlsx format', async () => {
+  it('generates a valid zero-dependency OOXML .xlsx ZIP Blob and triggers download', async () => {
     await exportData(sampleData, 'test-xlsx', 'xlsx');
-    expect(writeFileMock).toHaveBeenCalledWith(expect.any(Object), 'test-xlsx.xlsx');
+    expect(createObjectURLMock).toHaveBeenCalledTimes(1);
+    expect(clickMock).toHaveBeenCalledTimes(1);
+
+    const { blob, bytes, text } = await readLastBlobText();
+    expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    // ZIP local file header signature PK\x03\x04
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    expect(bytes[2]).toBe(0x03);
+    expect(bytes[3]).toBe(0x04);
+    expect(text).toContain('[Content_Types].xml');
+    expect(text).toContain('xl/workbook.xml');
+    expect(text).toContain('xl/worksheets/sheet1.xml');
+    expect(text).toContain('Widget A');
+    expect(text).toContain('<v>100</v>');
   });
 
   it('uses provided column headers for xlsx', async () => {
     await exportData(sampleData, 'col-xlsx', 'xlsx', { columns: sampleColumns });
-    expect(xlsxStub.utils.aoa_to_sheet).toHaveBeenCalledWith(
-      expect.arrayContaining([['ID', 'Product', 'Price']])
-    );
+    const { text } = await readLastBlobText();
+    expect(text).toContain('>ID<');
+    expect(text).toContain('>Product<');
+    expect(text).toContain('>Price<');
+    expect(text).not.toContain('>qty<');
   });
 
   it('auto-detects keys for xlsx when no columns specified', async () => {
     await exportData(sampleData, 'auto-xlsx', 'xlsx');
-    expect(xlsxStub.utils.aoa_to_sheet).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.arrayContaining(['id', 'name', 'price', 'qty'])])
-    );
+    const { text } = await readLastBlobText();
+    expect(text).toContain('>id<');
+    expect(text).toContain('>name<');
+    expect(text).toContain('>price<');
+    expect(text).toContain('>qty<');
   });
 
-  it('throws a clean error if xlsx package is not available', async () => {
-    shouldXlsxFail = true;
-    await expect(exportData(sampleData, 'fail-xlsx', 'xlsx')).rejects.toThrow(
-      'XLSX export requires the "xlsx" package. Please install it: npm install xlsx'
-    );
-  });
-
-  it('neutralizes spreadsheet formula injection in XLSX cells (CWE-1236)', async () => {
+  it('neutralizes spreadsheet formula injection and CWE-1236 numeric bypasses in XLSX cells', async () => {
     const maliciousData = [
-      { id: '1', formula: '=cmd|\'/c calc\'!A0', plus: '+1234-5678', at: '@SUM(A1:A10)', tab: '\tEVIL' },
+      {
+        id: '1',
+        formula: "=cmd|'/c calc'!A0",
+        plus: '+1234-5678',
+        at: '@SUM(A1:A10)',
+        tabNumericBypass: '\t123',
+        zwspFormula: '\u200b=1+1',
+        bomFormula: '\ufeff=1+1',
+        cleanNegative: '-42.5',
+      },
     ];
     await exportData(maliciousData, 'security-xlsx', 'xlsx');
-    expect(xlsxStub.utils.aoa_to_sheet).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.arrayContaining([
-          '1',
-          "'=cmd|'/c calc'!A0",
-          "'+1234-5678",
-          "'@SUM(A1:A10)",
-          "'\tEVIL",
-        ])
-      ])
-    );
+    const { text } = await readLastBlobText();
+    expect(text).toContain('&apos;=cmd|&apos;/c calc&apos;!A0');
+    expect(text).toContain('&apos;+1234-5678');
+    expect(text).toContain('&apos;@SUM(A1:A10)');
+    expect(text).toContain('&apos;\t123');
+    expect(text).toContain('&apos;\u200b=1+1');
+    expect(text).toContain('&apos;\ufeff=1+1');
+    expect(text).toContain('>-42.5<');
+
+    // Direct unit check on sanitizeSpreadsheetValue CWE-1236 bypass fix
+    expect(sanitizeSpreadsheetValue('\t123')).toBe("'\t123");
+    expect(sanitizeSpreadsheetValue('\r123')).toBe("'\r123");
+    expect(sanitizeSpreadsheetValue('\n123')).toBe("'\n123");
+    expect(sanitizeSpreadsheetValue('+123')).toBe("'+123");
+    expect(sanitizeSpreadsheetValue('-42.5')).toBe('-42.5');
+    expect(sanitizeSpreadsheetValue(123)).toBe(123);
   });
 });
 

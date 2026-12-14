@@ -1,7 +1,7 @@
 # @abeta.dev/ui
 
 > **Accessible, production-grade React 19 UI design system built with Tailwind CSS v4 and Radix UI.**  
-> 111 component modules (406 runtime exports across forms, data tables, overlays, navigation, charts, and enterprise composites), 9 client hooks, RSC-safe utilities, dual ESM/CJS builds, and tree-shakeable micro-bundles.
+> Accessible component modules (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`, forms, data tables, overlays, navigation, charts), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), RSC-safe `./utils` (zero-dep `buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `escapeHtml`, `createOfflineRetryQueue`), dual ESM/CJS builds, and tree-shakeable micro-bundles.
 
 [![npm version](https://img.shields.io/npm/v/@abeta.dev/ui.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
 [![React 19](https://img.shields.io/badge/react-18%20%7C%2019-149eca)](https://react.dev)

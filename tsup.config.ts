@@ -5,7 +5,6 @@ const CLIENT_EXTERNAL = [
   /^react-dom(\/.+)?$/,
   /^date-fns(\/.+)?$/,
   /^pdfjs-dist(\/.+)?$/,
-  'xlsx',
   'jspdf',
   'jspdf-autotable',
   /^react-pdf(\/.+)?$/,

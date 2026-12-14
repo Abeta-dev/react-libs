@@ -7,9 +7,15 @@
  * For large/server-side exports, use downloadFileSecurely() (or downloadFromBackend()) instead to stream
  * the file through the platform's Express proxy.
  *
- * Optional Peer Dependencies: xlsx, jspdf, jspdf-autotable
- * These packages are optional and only required when exporting to XLSX or PDF.
+ * Optional Peer Dependencies: jspdf, jspdf-autotable
+ * These packages are optional and only required when exporting to PDF.
+ * CSV and XLSX exports use the built-in zero-dependency writers.
  */
+
+import { buildCsv, sanitizeSpreadsheetValue } from "../../packages/ui/src/lib/spreadsheet";
+import { buildXlsxBlob } from "../../packages/ui/src/lib/xlsx-writer";
+
+export { sanitizeSpreadsheetValue };
 
 export type ExportFormat = "csv" | "xlsx" | "pdf";
 
@@ -40,22 +46,6 @@ export interface ExportOptions {
  *   ]
  * })
  */
-/**
- * Neutralize spreadsheet formula injection triggers (=, +, -, @, \t, \r) (CWE-1236).
- * Numeric values and booleans are preserved. Strings starting with trigger characters are prepended with a single quote.
- */
-export function sanitizeSpreadsheetValue(val: unknown): unknown {
-  if (val == null) return "";
-  if (typeof val === "number" || typeof val === "boolean") return val;
-  const str = String(val);
-  const trimmed = str.trimStart();
-  const hasRawTrigger = /^[=+\-@\t\r%|]/.test(str);
-  const hasTrimmedFormula = /^[=+\-@%|]/.test(trimmed);
-  const isFormula = hasRawTrigger || hasTrimmedFormula;
-  const isNumber = !isNaN(Number(str)) && str.trim() !== "";
-  return isFormula && !isNumber ? `'${str}` : val;
-}
-
 export async function exportData(
   data: Record<string, unknown>[],
   filename: string,
@@ -71,61 +61,26 @@ export async function exportData(
   const headers = options.columns ? options.columns.map((c) => c.header) : keys;
 
   if (format === "csv") {
-    const sanitizeCell = (val: unknown) => {
-      if (val == null) return '""';
-      const safe = sanitizeSpreadsheetValue(val);
-      const str = String(safe);
-      return `"${str.replace(/"/g, '""')}"`;
-    };
-
-    const rows: string[] = [
-      headers.map((h) => sanitizeCell(h)).join(","),
-      ...data.map((row) =>
-        keys
-          .map((k) => {
-            // eslint-disable-next-line security/detect-object-injection
-            return sanitizeCell(row[k]);
-          })
-          .join(",")
-      ),
-    ];
-    triggerDownload(new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" }), `${filename}.csv`);
+    const rowMatrix = data.map((row) =>
+      keys.map((k) => {
+        // eslint-disable-next-line security/detect-object-injection
+        return row[k];
+      })
+    );
+    const csv = buildCsv(headers, rowMatrix);
+    triggerDownload(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${filename}.csv`);
     return;
   }
 
   if (format === "xlsx") {
-    interface XlsxInstance {
-      utils: {
-        aoa_to_sheet: (data: unknown[][]) => unknown;
-        book_new: () => unknown;
-        book_append_sheet: (wb: unknown, ws: unknown, name: string) => void;
-      };
-      writeFile: (wb: unknown, filename: string) => void;
-    }
-    let XLSX: XlsxInstance;
-    try {
-      const moduleName = "xlsx";
-      const xlsxModule = (await import(/* @vite-ignore */ moduleName)) as { default?: XlsxInstance } & XlsxInstance;
-      XLSX = xlsxModule.default || xlsxModule;
-    } catch {
-      throw new Error(
-        'XLSX export requires the "xlsx" package. Please install it: npm install xlsx'
-      );
-    }
-    const sanitizedHeaders = headers.map((h) => sanitizeSpreadsheetValue(h));
-    const wsData = [
-      sanitizedHeaders,
-      ...data.map((row) =>
-        keys.map((k) => {
-          // eslint-disable-next-line security/detect-object-injection
-          return sanitizeSpreadsheetValue(row[k]);
-        })
-      ),
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(wsData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    const rowMatrix = data.map((row) =>
+      keys.map((k) => {
+        // eslint-disable-next-line security/detect-object-injection
+        return row[k];
+      })
+    );
+    const blob = buildXlsxBlob([{ name: "Sheet1", headers, rows: rowMatrix }]);
+    triggerDownload(blob, `${filename}.xlsx`);
     return;
   }
 

@@ -164,6 +164,8 @@ const SCOPED_CHECKS = [
       'packages/ui/dist/index.cjs',
       'packages/ui/dist/pdf.js',
       'packages/ui/dist/pdf.cjs',
+      'packages/ui/dist/hooks.js',
+      'packages/ui/dist/hooks.cjs',
       'packages/ui/dist/hooks/use-toast.js',
       'packages/ui/dist/hooks/use-toast.cjs',
     ],

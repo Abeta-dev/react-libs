@@ -218,6 +218,7 @@ const containsClientDirective = (source) => /['"]use client['"]/.test(source);
 const importTargets = [
   uiPkgName,
   \`\${uiPkgName}/utils\`,
+  \`\${uiPkgName}/hooks\`,
   \`\${uiPkgName}/button\`,
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/hooks/use-toast\`,
@@ -253,6 +254,7 @@ console.log('✅ Fixture 2 CSS exports passed (@abeta.dev/ui/style.css and theme
 // 3. Verify directive boundaries on BOTH ESM and CJS outputs
 const clientEntrypoints = [
   uiPkgName,
+  \`\${uiPkgName}/hooks\`,
   \`\${uiPkgName}/button\`,
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/hooks/use-toast\`,

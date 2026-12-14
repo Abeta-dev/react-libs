@@ -10,7 +10,7 @@
  *    - Zero barrel re-entry imports (`./index`, `../index`, `../../index`) inside `packages/ui/src/`.
  * 2. Compiled Leaf-Bundle Isolation:
  *    - Lightweight UI leaf bundles never transitively pull heavy optional peers
- *      (`pdfjs-dist`, `react-pdf`, `recharts`, `xlsx`, `jspdf`, `canvas-confetti`,
+ *      (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *       `embla-carousel`, `cmdk`, `vaul` — except `vaul` in `drawer`).
  *    - Pure server / RSC / headless bundles (`packages/ui/dist/utils`, `packages/india/dist/index`,
  *      `packages/auth/dist/core`, `dist/utils`, `dist/india/index`, `dist/analytics/index`)
@@ -26,7 +26,6 @@ const HEAVY_OPTIONAL_PEERS = [
   'pdfjs-dist',
   'react-pdf',
   'recharts',
-  'xlsx',
   'jspdf',
   'canvas-confetti',
   'embla-carousel',
@@ -47,6 +46,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'drawer.js', allow: ['vaul'] },
   { file: 'popover.js', allow: [] },
   { file: 'tooltip.js', allow: [] },
+  { file: 'hooks.js', allow: [] },
   { file: 'utils.js', allow: [] },
 ];
 
@@ -162,6 +162,18 @@ function checkCompiledLeafBundles() {
   }
   if (!hasError) {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
+  }
+
+  // Verify lightweight @abeta.dev/ui/hooks subpath stays free of Radix UI, Recharts, and Lucide bloat
+  const hooksForbidden = ['@radix-ui/', 'recharts', 'lucide-react', 'sonner'];
+  for (const relHooks of ['packages/ui/dist/hooks.js', 'packages/ui/dist/hooks.cjs']) {
+    const fullHooks = join(ROOT, relHooks);
+    if (!existsSync(fullHooks)) continue;
+    const content = readFileSync(fullHooks, 'utf8');
+    const leaked = hooksForbidden.filter((dep) => content.includes(dep));
+    if (leaked.length > 0) {
+      fail(`${relHooks} leaks UI component bloat: ${leaked.join(', ')}`);
+    }
   }
 
   const esmReactRe = /from\s+['"]react(?:-dom)?['"/]/;

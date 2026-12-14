@@ -1,3 +1,7 @@
+import { escapeHtml } from "./html";
+
+export { escapeHtml };
+
 export interface PrintHtmlDocumentOptions {
   /** Document title rendered in `<title>` (escaped for HTML safety). */
   title: string;
@@ -5,28 +9,6 @@ export interface PrintHtmlDocumentOptions {
   bodyHtml: string;
   /** Optional CSS rules appended inside `<style>`. */
   styles?: string | undefined;
-}
-
-function escapeHtmlChar(ch: string): string {
-  switch (ch) {
-    case "&":
-      return "&amp;";
-    case "<":
-      return "&lt;";
-    case ">":
-      return "&gt;";
-    case '"':
-      return "&quot;";
-    case "'":
-      return "&#39;";
-    default:
-      return ch;
-  }
-}
-
-/** Escapes special HTML characters in untrusted text such as document titles. */
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, escapeHtmlChar);
 }
 
 /** Builds a self-contained A4 print-ready HTML document string. */
