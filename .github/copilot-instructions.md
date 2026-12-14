@@ -86,3 +86,21 @@ import { useToast, toast } from "@abeta.dev/react-libs/hooks/use-toast";
   - Implements interactive Radix UI primitives.
 * Never put `'use client';` in pure utilities, math functions, or statutory validation files.
 * Guard browser API access inside `useEffect` or post-mount hydration flags to avoid SSR hydration mismatches.
+
+---
+
+## 6. GitHub Agents, Scoped Instructions & Fork-Safe Automation
+
+* **Path-Scoped Instructions (`.github/instructions/`)**:
+  - `react.instructions.md` (`{src/**,packages/**}`): `'use client'` vs. universal boundaries, SSR hydration safety, WCAG 2.2 AA, leaf-import isolation, bundle budgets, and zero-suppression `attw`.
+  - `docs.instructions.md` (`{README.md,AGENTS.md,CHANGELOG.md,SECURITY.md,llms*.txt,docs/**}`): version/changelog lockstep, `llms.txt` parity, zero fabricated symbols/metrics, and AI/RAG sync.
+  - `workflows.instructions.md` (`.github/workflows/**`): least-privilege permissions, Check D action pinning, zero `${{ github.event.* }}` interpolation in `run:`, and fork-safe workflow patterns.
+* **Custom GitHub Agents (`.github/agents/`)**:
+  - `pr-reviewer` (read-only): audits `'use client'` boundaries, SSR smoke, `attw` types matrix, bundle budgets, WCAG 2.2 AA, `check:truth`, and `check:ai-artifacts`.
+  - `security-auditor` (read-only): audits XSS/DOM sanitization, `@abeta.dev/auth` session/CSRF/origin-lock flows, supply chain, CodeQL, and OpenSSF Scorecard hardening.
+  - `docs-sync`: synchronizes docs, Storybook stories, `llms.txt`, `CHANGELOG.md`, and `public/{context-graph.json,rag-chunks.jsonl,registry.json}`.
+  - `react-design-engineer`: builds and refines React 19 + Tailwind CSS v4 + Radix UI components across `packages/{ui,india,talent,auth,analytics,mcp}` with WCAG 2.2 AA and Storybook coverage.
+* **Copilot Coding Agent Setup (`.github/workflows/copilot-setup-steps.yml`)**: Bootstraps Node.js 24, runs `npm ci`, and verifies `npm run check:types` with `contents: read` and `persist-credentials: false`.
+* **Fork-Safe AI PR Review & Issue Triage**:
+  - Comment `/ai-review` on a PR (or dispatch `.github/workflows/ai-pr-review.yml`) as a maintainer with `admin`/`write` permission to run a read-only review from trusted `main` (supports `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`, and degrades cleanly with a sticky setup comment when unconfigured).
+  - `.github/workflows/issue-triage.yml` performs zero-secret deterministic labeling (using existing repo labels only) and posts a sticky guidance comment referencing `AGENTS.md`, `llms.txt`, `PRODUCT.md`, and `SECURITY.md`.

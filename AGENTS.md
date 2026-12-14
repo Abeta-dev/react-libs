@@ -124,6 +124,11 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 * **`public/llms.txt` & `public/llms-full.txt`**: Machine-readable LLM indexes following `llmstxt.org`, published at `https://abeta-dev.github.io/react-libs/llms.txt` and `https://abeta-dev.github.io/react-libs/llms-full.txt`.
 * **`public/context-graph.json`, `public/rag-chunks.jsonl`, & `public/registry.json`**: Zero-drift machine-readable context graph, pre-chunked RAG JSONL corpus, and package registry generated via `npm run generate:ai-artifacts` and enforced in `docs-match-tree.mjs`.
 * **8 Portable Agent Skills**: `skills/react-libs/SKILL.md`, `skills/react-libs-{ui,india,talent,auth,analytics,mcp}/SKILL.md`, and `.skills/react-libs/SKILL.md`.
+* **GitHub Copilot Agents & Fork-Safe Automation**:
+  * **Scoped Instructions (`.github/instructions/`)**: `react.instructions.md`, `docs.instructions.md`, and `workflows.instructions.md`.
+  * **Custom Agents (`.github/agents/`)**: `pr-reviewer`, `security-auditor`, `docs-sync`, and `react-design-engineer`.
+  * **Copilot Environment Setup**: `.github/workflows/copilot-setup-steps.yml` (`copilot-setup-steps` job on Node 24 running `npm ci` and `npm run check:types`).
+  * **Maintainer `/ai-review` & Deterministic Triage**: `.github/workflows/ai-pr-review.yml` (maintainer-gated, checks out trusted `main` only, wraps PR diffs capped at 24 KiB in `<UNTRUSTED_PR_DATA>`) and `.github/workflows/issue-triage.yml` (zero-secret deterministic labeling and sticky references).
 * **`examples/nextjs-app-router`**: Minimal Next.js App Router + Tailwind CSS v4 starter demonstrating `@abeta.dev/ui/theme.css`, RSC `@abeta.dev/india`, and client `@abeta.dev/ui` + `@abeta.dev/india/react`.
 * **`examples/vite-react-19`**: Minimal Vite + React 19 starter demonstrating zero-Tailwind `@abeta.dev/ui/style.css`, `@abeta.dev/india/react`, and `@abeta.dev/talent`.
 
