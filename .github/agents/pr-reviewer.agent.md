@@ -24,7 +24,7 @@ Before inspecting changed source files, ground in:
 Evaluate every diff against all six engineering gates:
 
 1. **RSC & `'use client'` Directive Boundaries (ADR-0003, ADR-0006)**
-   - Client modules (`packages/ui` components/hooks, `packages/india/src/react`, `packages/talent`, `packages/auth` root & `./react`, `packages/analytics/src/react`, root client barrels) start with `'use client';` on literal line 1 with no duplicate directives.
+   - Client modules (`packages/ui` components/hooks including `@abeta.dev/ui/hooks`, `packages/india/src/react`, `packages/talent`, `packages/auth` root & `./react`, `packages/analytics/src/react`, root client barrels) start with `'use client';` on literal line 1 with no duplicate directives.
    - Universal/server modules (`@abeta.dev/ui/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, root `./utils`, `./india`, `./analytics`) contain zero `'use client'` strings, zero React imports, and zero unguarded browser globals.
    - Heavy browser workers (`pdfjs-dist`, `react-pdf`) stay isolated in `./pdf`.
 
@@ -39,8 +39,8 @@ Evaluate every diff against all six engineering gates:
    - Zero `@abeta.dev/react-libs` imports inside `packages/*` or `examples/*`, zero barrel re-entries (`./index`, `../index`) in `packages/ui/src/`, and 100% backward compatibility on root `@abeta.dev/react-libs` exports.
 
 4. **Bundle Budgets & Runtime Performance**
-   - No heavy optional peer (`recharts`, `pdfjs-dist`, `cmdk`, `vaul`, `react-day-picker`, `xlsx`, `jspdf`, `canvas-confetti`, `embla-carousel`) leaks into lightweight leaf bundles.
-   - Flag changes likely to regress `npm run check:size` budgets (`dist/index.js` <= 530 KB raw / 105 KB gzip, `dist/utils.js` <= 20 KB / 5 KB, `dist/india/index.js` <= 25 KB / 8 KB, leaf primitives 6–15 KB raw) or P95 render SLA (`<= 750ms`).
+   - No heavy optional peer (`recharts`, `pdfjs-dist`, `cmdk`, `vaul`, `react-day-picker`, `jspdf`, `canvas-confetti`, `embla-carousel`) leaks into lightweight leaf bundles or `@abeta.dev/ui/hooks` (note: `.xlsx` export is zero-dependency via `buildXlsxBlob`).
+   - Flag changes likely to regress `npm run check:size` budgets (`dist/index.js` <= 540 KB raw / 108 KB gzip, `dist/utils.js` <= 20 KB / 5 KB, `dist/india/index.js` <= 25 KB / 8 KB, leaf primitives 6–15 KB raw) or P95 render SLA (`<= 750ms`).
 
 5. **Accessibility (WCAG 2.2 AA) & Design Tokens (`DESIGN.md`)**
    - `React.useId()` pairing for labels/inputs/errors, `aria-invalid`, `role="alert"` / `role="status"` live regions, `aria-busy="true"` + `motion-reduce:animate-none` spinners, `useFocusTrap` on custom overlays, keyboard navigation, and Radix `asChild` support.

@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`) — Full AI & Developer Reference
 
-> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.23.2).
+> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.24.0).
 
-- **Version**: `0.23.2`
+- **Version**: `0.24.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -15,7 +15,7 @@
 
 | Package | Install Command | RSC / Server Entrypoints | Client Entrypoints (`'use client'`) | Primary Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`NetworkStatusBanner`, `NetworkRetryState`, etc.), 10 hooks (`useFocusTrap`, `useOfflineQueue`, etc.), A4 print utilities (`printHtmlDocument`), formatters, PDF viewer, CSS theme & precompiled bundle |
+| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), lightweight pure `./hooks` (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `escapeHtml`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`), A4 print (`printHtmlDocument`), PDF viewer, CSS theme & precompiled bundle |
 | **`@abeta.dev/india`** | `npm i @abeta.dev/india` | `.` (zero-bloat pure TS) | `./react` | GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, NPCI UPI URIs, `AmountSummaryCardIndia`, `UpiQrCard` |
 | **`@abeta.dev/talent`** | `npm i @abeta.dev/talent` | — | `.` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
 | **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
@@ -77,7 +77,8 @@ Override tokens on `:root` or apply `.theme-orange` to any subtree to rebrand co
 | Subpath | Environment | Exports |
 | :--- | :--- | :--- |
 | `@abeta.dev/ui` | Client (`'use client'`) | Complete UI component barrel, hooks, formatters, validators, masking |
-| `@abeta.dev/ui/utils` | RSC & Server-safe | `cn` (`clsx` + `tailwind-merge`) |
+| `@abeta.dev/ui/utils` | RSC & Server-safe | `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` |
+| `@abeta.dev/ui/hooks` | Client (`'use client'`) | Lightweight pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat |
 | `@abeta.dev/ui/pdf` | Client-only (`'use client'`) | `PdfViewer`, `PdfViewerProps` (isolates `react-pdf` / `pdfjs-dist` workers) |
 | `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | `useToast`, `toast`, `reducer` |
 | `@abeta.dev/ui/theme.css` | CSS | Tailwind v4 `@theme` design tokens & layer ordering preset |
@@ -104,16 +105,16 @@ Override tokens on `:root` or apply `.theme-orange` to any subtree to rebrand co
 ### Optional Peer Dependencies
 
 Only install these if you import the corresponding feature:
-- `recharts` (`ChartContainer`), `react-pdf` (`PdfViewer`), `react-hook-form` (`Form`), `react-day-picker` (`Calendar`, `DateRangePicker`), `cmdk` (`Command`), `vaul` (`Drawer`), `embla-carousel-react` (`Carousel`), `canvas-confetti` (`SuccessMicroInteraction`), `xlsx` (Excel export), `jspdf` + `jspdf-autotable` (PDF export), `next-themes` (dark mode provider).
+- `recharts` (`ChartContainer`), `react-pdf` (`PdfViewer`), `react-hook-form` (`Form`), `react-day-picker` (`Calendar`, `DateRangePicker`), `cmdk` (`Command`), `vaul` (`Drawer`), `embla-carousel-react` (`Carousel`), `canvas-confetti` (`SuccessMicroInteraction`), `next-themes` (dark mode provider). (`jspdf` + `jspdf-autotable` apply only to legacy `@abeta.dev/react-libs` PDF export; `.xlsx` export is zero-dependency built-in via `buildXlsxBlob`.)
 
 ### Complete Component Inventory (`@abeta.dev/ui`)
 
 - **Forms & Inputs**: `AsyncSelect`, `Button`, `ButtonGroup`, `Checkbox`, `Combobox`, `Field`, `FileUpload`, `FilterSelect`, `Form`, `Input`, `InputGroup`, `InputOTP`, `Label`, `MultiSelect`, `RadioGroup`, `SearchField`, `Select`, `SkillTagCloud`, `Slider`, `Switch`, `Textarea`, `Toggle`, `ToggleGroup`.
 - **Layout**: `AspectRatio`, `Card`, `StandardCard`, `DetailGrid`, `PageHeader`, `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `ScrollArea`, `Separator`.
 - **Data Display**: `Accordion`, `ActiveFilterBadge`, `AmountSummaryCard`, `Avatar`, `Badge`, `BilingualTooltip`, `Carousel`, `ChartContainer`, `Collapsible`, `DataTable`, `ImageViewer`, `InfoList`, `KPICard`, `LineItemsCard`, `MetricTicker`, `PaymentLedger`, `PdfViewer` (`@abeta.dev/ui/pdf`), `QuotaCard`, `StatusBadge`, `Table`, `Timeline`.
-- **Navigation**: `Breadcrumb`, `Menubar`, `MobileBottomNav`, `NavigationMenu`, `OnboardingPanel`, `Pagination`, `DataTablePagination`, `PersonaDropdown`, `Sidebar`, `SidebarProvider`, `Stepper`, `Tabs`.
-- **Overlays**: `AlertDialog`, `Command`, `ConfirmDialog`, `ContextMenu`, `CreateEntityPanel`, `Dialog`, `Drawer`, `DropdownMenu`, `HoverCard`, `Sheet`, `Tooltip`.
-- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `ErrorState`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `NetworkRetryState`, `NetworkStatusBanner`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
+- **Navigation**: `AccessibleTabBar` (`getTabPanelProps`), `Breadcrumb`, `Menubar`, `MobileBottomNav`, `NavigationMenu`, `OnboardingPanel`, `Pagination`, `DataTablePagination`, `PersonaDropdown`, `Sidebar`, `SidebarProvider`, `Stepper`, `Tabs`.
+- **Overlays**: `AlertDialog`, `Command`, `ConfirmDialog`, `ContextMenu`, `CreateEntityPanel`, `Dialog`, `Drawer`, `DropdownMenu`, `HoverCard`, `ResponsiveDialog`, `Sheet`, `Tooltip`.
+- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `PanelErrorBoundary`, `ErrorState`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `NetworkRetryState`, `NetworkStatusBanner`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
 - **Core**: `Calendar`, `DateRangePicker`, `Item`, `Kbd`, `LanguageToggle`, `Popover`, `Typography`.
 
 ### Hooks & Utilities
@@ -816,7 +817,12 @@ export const watchdog = createRuntimeErrorWatchdog({
   maxQueueSize: 50,
   detectFreeze: true,
   freezeThresholdMs: 1500,
-  metadata: { app: "vendor-portal", release: "0.23.2" },
+  maxFreezeDriftMs: 30000,
+  ignoredStatuses: [401, 404],
+  isEnabled: () => true,
+  sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
+  apiLoopDetection: { enabled: true, windowMs: 10000, threshold: 10 },
+  metadata: { app: "vendor-portal", release: "0.24.0" },
 });
 
 watchdog.start();

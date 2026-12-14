@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.23.2) — accessible React 19 Tailwind CSS v4 + Radix UI components (including NetworkStatusBanner & NetworkRetryState), hooks (including useFocusTrap), printHtmlDocument, RSC-safe ./utils, isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.24.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.23.2`)
+# `@abeta.dev/ui` Skill (`v0.24.0`)
 
 ## Installation
 
@@ -15,8 +15,9 @@ npm install @abeta.dev/ui
 
 | Subpath | Directive | Contents |
 | :--- | :--- | :--- |
-| `@abeta.dev/ui` | `'use client'` | Full barrel: accessible UI components (including `NetworkStatusBanner`, `NetworkRetryState`), hooks (`useFocusTrap`, `useDebounce`, `useLocalStorage`, `useLocalFirstStore`, `useOfflineQueue`, `useClickBackpressure`, `useIsMobile`, `useToast`, `usePlatform`, `usePwaInstall`), `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, formatters & masking |
-| `@abeta.dev/ui/utils` | **RSC / Server-Safe** | `cn`, currency/date/number/size formatters, and PII masking helpers (zero React/DOM) |
+| `@abeta.dev/ui` | `'use client'` | Full barrel: accessible UI components (`AccessibleTabBar`, `getTabPanelProps`, `ResponsiveDialog`, `ErrorBoundary` `variant`/`labels`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`, `useDebounce`, `useLocalStorage`, `useLocalFirstStore`, `useClickBackpressure`, `useIsMobile`, `useToast`, `usePlatform`, `usePWAInstall`), `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, formatters & masking |
+| `@abeta.dev/ui/utils` | **RSC / Server-Safe** | `cn`, formatters, PII masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` (zero React/DOM) |
+| `@abeta.dev/ui/hooks` | `'use client'` | Lightweight pure React hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat |
 | `@abeta.dev/ui/pdf` | `'use client'` | Isolated `PdfViewer` (`file: string \| File`) keeping `pdfjs-dist` workers out of Node SSR |
 | `@abeta.dev/ui/hooks/use-toast` | `'use client'` | Standalone imperative `useToast` and `toast` |
 | `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens, `:root` / `.dark` variables, and cascade layers |

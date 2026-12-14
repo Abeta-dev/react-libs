@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig } from "tsup";
 
@@ -7,9 +7,6 @@ const EXTERNAL = [
   /^react-dom(\/.+)?$/,
   /^date-fns(\/.+)?$/,
   /^pdfjs-dist(\/.+)?$/,
-  "xlsx",
-  "jspdf",
-  "jspdf-autotable",
   /^react-pdf(\/.+)?$/,
   /^recharts(\/.+)?$/,
   "canvas-confetti",
@@ -29,6 +26,13 @@ const EXTERNAL = [
   "tailwind-merge",
   /^@radix-ui\/.+/,
 ];
+
+function stripDuplicateUseClient(content: string): string {
+  return content.replace(
+    /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?)/,
+    "$1"
+  );
+}
 
 export default defineConfig((options) => {
   if (!options.watch) {
@@ -76,17 +80,41 @@ export default defineConfig((options) => {
           if (file === "utils.js" || file === "utils.cjs") continue;
           const fullPath = join("dist", file);
           const content = readFileSync(fullPath, "utf8");
-          const cleaned = content.replace(
-            /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?)/,
-            "$1",
-          );
+          const cleaned = stripDuplicateUseClient(content);
           if (cleaned !== content) {
             writeFileSync(fullPath, cleaned, "utf8");
           }
         }
       },
     },
-    // 2. Dedicated Hook Entry Point (Isolated build eliminates shared DTS chunks e.g. use-toast-[hash].d.ts)
+    // 2. Lightweight Pure Hooks Subpath (zero Radix/Recharts/Lucide bloat)
+    {
+      entry: {
+        hooks: "src/hooks/index.ts",
+      },
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        for (const file of ["hooks.js", "hooks.cjs"]) {
+          const fullPath = join("dist", file);
+          if (!existsSync(fullPath)) continue;
+          const content = readFileSync(fullPath, "utf8");
+          const cleaned = stripDuplicateUseClient(content);
+          if (cleaned !== content) {
+            writeFileSync(fullPath, cleaned, "utf8");
+          }
+        }
+      },
+    },
+    // 3. Dedicated Hook Entry Point (Isolated build eliminates shared DTS chunks e.g. use-toast-[hash].d.ts)
     {
       entry: {
         "hooks/use-toast": "src/hooks/use-toast.ts",
@@ -102,7 +130,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
     },
-    // 3. Universal / Server-Safe Utilities (Zero 'use client' directive)
+    // 4. Universal / Server-Safe Utilities (Zero 'use client' directive)
     {
       entry: {
         utils: "src/utils.ts",

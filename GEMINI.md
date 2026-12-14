@@ -45,7 +45,7 @@ The repository consists of 6 domain packages under `packages/*` and an omnibus r
 ```
 react-libs/
 ├── packages/
-│   ├── ui/        # @abeta.dev/ui (Full design system, useFocusTrap, printHtmlDocument, NetworkStatusBanner/NetworkRetryState, ./pdf, ./hooks/use-toast, ./theme.css, ./style.css)
+│   ├── ui/        # @abeta.dev/ui (Full design system, AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, ./hooks, RSC ./utils with zero-dep buildXlsxBlob, ./pdf, ./hooks/use-toast, ./theme.css, ./style.css)
 │   ├── india/     # @abeta.dev/india (Zero-bloat GSTIN/PAN/IFSC/UPI domain & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)
@@ -90,7 +90,7 @@ Gemini and Antigravity agents must never bypass or disable CI truth gates. The f
 
 ### 4. Bundle Size Gate (`npm run check:size`)
 * Protects client bundle budgets:
-  * `dist/index.js` <= 530 KB raw (105 KB gzip)
+  * `dist/index.js` <= 540 KB raw (108 KB gzip)
   * `dist/utils.js` <= 20 KB raw (5 KB gzip)
   * `dist/india/index.js` <= 25 KB raw (8 KB gzip)
   * Standalone components (`button`, `card`, `dialog`, `badge`, `input`) <= 6-15 KB raw (2-5 KB gzip)

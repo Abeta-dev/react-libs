@@ -7,7 +7,11 @@
 // ─── Utilities & Lib Helpers ─────────────────────────────────────────────────
 export * from "./utils";
 export * from "./lib/platform";
-export * from "./lib/print";
+export {
+  buildPrintDocumentHtml,
+  printHtmlDocument,
+  type PrintHtmlDocumentOptions,
+} from "./lib/print";
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 export * from "./hooks/use-mobile";
@@ -20,6 +24,8 @@ export * from "./hooks/use-offline-queue";
 export * from "./hooks/use-click-backpressure";
 export * from "./hooks/use-local-first-store";
 export * from "./hooks/use-focus-trap";
+export * from "./hooks/use-keyed-async-resource";
+export * from "./hooks/use-mutation-action";
 
 // ─── Forms & Inputs ──────────────────────────────────────────────────────────
 export * from "./forms/async-select";
@@ -85,6 +91,7 @@ export * from "./data-display/table";
 export * from "./data-display/timeline";
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
+export * from "./navigation/accessible-tab-bar";
 export * from "./navigation/breadcrumb";
 export * from "./navigation/menubar";
 export * from "./navigation/mobile-bottom-nav";
@@ -120,6 +127,7 @@ export * from "./overlays/dialog";
 export * from "./overlays/drawer";
 export * from "./overlays/dropdown-menu";
 export * from "./overlays/hover-card";
+export * from "./overlays/responsive-dialog";
 export * from "./overlays/sheet";
 export * from "./overlays/tooltip";
 

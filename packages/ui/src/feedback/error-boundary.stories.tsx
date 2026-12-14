@@ -1,6 +1,11 @@
 import * as React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { ErrorBoundary, withErrorBoundary, type FallbackProps } from './error-boundary';
+import {
+  ErrorBoundary,
+  PanelErrorBoundary,
+  withErrorBoundary,
+  type FallbackProps,
+} from './error-boundary';
 import { Button } from '../forms/button';
 import { AlertTriangle, RefreshCcw, Terminal } from 'lucide-react';
 
@@ -161,6 +166,51 @@ export const HocWrappedComponent: Story = {
     return (
       <div className="w-[480px] p-4">
         <SafeWrappedCounter />
+      </div>
+    );
+  },
+};
+
+/**
+ * Compact panel-level boundary for isolated dashboard widgets (`PanelErrorBoundary`).
+ */
+export const PanelVariant: Story = {
+  render: () => {
+    const [boundaryKey, setBoundaryKey] = React.useState(0);
+    return (
+      <div className="w-[480px] p-4">
+        <PanelErrorBoundary
+          key={boundaryKey}
+          panelName="Usage Telemetry"
+          labels={{ retryLabel: 'Reload panel' }}
+          onReset={() => setBoundaryKey((k) => k + 1)}
+        >
+          <BuggyCounter />
+        </PanelErrorBoundary>
+      </div>
+    );
+  },
+};
+
+/**
+ * Compact inline alert boundary for narrow toolbars or filter rows.
+ */
+export const InlineVariant: Story = {
+  render: () => {
+    const [boundaryKey, setBoundaryKey] = React.useState(0);
+    return (
+      <div className="w-[520px] p-4">
+        <ErrorBoundary
+          key={boundaryKey}
+          variant="inline"
+          labels={{
+            title: 'Filter toolbar failed to render',
+            retryLabel: 'Retry',
+          }}
+          onReset={() => setBoundaryKey((k) => k + 1)}
+        >
+          <BuggyCounter />
+        </ErrorBoundary>
       </div>
     );
   },

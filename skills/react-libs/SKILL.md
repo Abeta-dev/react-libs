@@ -1,9 +1,9 @@
 ---
 name: react-libs
-description: Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/mcp, v0.23.2). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.
+description: Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/mcp, v0.24.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.
 ---
 
-# `react-libs` Umbrella Skill (`v0.23.2`)
+# `react-libs` Umbrella Skill (`v0.24.0`)
 
 Monorepo packages (`npm` `@abeta.dev/*` & GitHub Packages `@abeta-dev/*`, React `^18.2.0 || ^19.0.0`, Tailwind CSS v4, Node.js `>= 20.0.0`).
 
@@ -22,7 +22,7 @@ Monorepo packages (`npm` `@abeta.dev/*` & GitHub Packages `@abeta-dev/*`, React 
 
 | Domain | Subskill | Package & Scope |
 | :--- | :--- | :--- |
-| **Core UI Design System** | [`react-libs-ui`](../react-libs-ui/SKILL.md) | `@abeta.dev/ui` — 113 accessible Radix UI + Tailwind v4 component modules (`NetworkStatusBanner`, `NetworkRetryState`), 10 hooks (`useFocusTrap`, `useOfflineQueue`), A4 print (`printHtmlDocument`), RSC `./utils`, isolated `./pdf`, `./theme.css`, `./style.css`, 18 micro-bundles |
+| **Core UI Design System** | [`react-libs-ui`](../react-libs-ui/SKILL.md) | `@abeta.dev/ui` — Accessible Radix UI + Tailwind v4 component modules (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `escapeHtml`, `createOfflineRetryQueue`), A4 print (`printHtmlDocument`), isolated `./pdf`, `./theme.css`, `./style.css`, 18 micro-bundles |
 | **India Statutory & FinTech** | [`react-libs-india`](../react-libs-india/SKILL.md) | `@abeta.dev/india` & `@abeta.dev/india/react` — Zero-bloat RSC GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, NPCI UPI URIs, `UpiQrCard`, `AmountSummaryCardIndia` |
 | **Talent & Verifiable Credentials** | [`react-libs-talent`](../react-libs-talent/SKILL.md) | `@abeta.dev/talent` — `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
 | **Headless & UI Authentication** | [`react-libs-auth`](../react-libs-auth/SKILL.md) | `@abeta.dev/auth/core`, `@abeta.dev/auth/react`, `@abeta.dev/auth` — Cookie-backed `AuthClient`, single-flight refresh mutex, CSRF, epoch invalidation, `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, `AuthCard`, `LoginForm`, `OAuthButtonGroup` |

@@ -66,10 +66,11 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ### 1. `@abeta.dev/ui` (`packages/ui`)
 * **Role**: Primary UI design system layer.
-* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (113 UI component modules including `NetworkStatusBanner` & `NetworkRetryState`, 10 hooks including `useFocusTrap` & `useOfflineQueue`, A4 print helpers `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, formatters, and validators).
+* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), 12 hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, upgraded `useOfflineQueue`), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), A4 print helpers (`printHtmlDocument` / `buildPrintDocumentHtml`), formatters, and masking.
 * **Exports**:
   * `.` — Full UI component library barrel (`'use client'`).
-  * `./utils` — Pure RSC-safe utility helpers (`cn`).
+  * `./utils` — Pure RSC/Node-safe utilities (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`).
+  * `./hooks` — Lightweight pure hooks subpath (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat.
   * `./pdf` — Isolated client-only `PdfViewer` subpath keeping `pdfjs-dist` workers out of SSR.
   * `./hooks/use-toast` — Standalone imperative toast hook (`useToast`, `toast`).
   * `./theme.css` — Tailwind CSS v4 `@theme` design tokens and cascade layer ordering preset.
@@ -171,7 +172,7 @@ Every pull request, commit, and agent operation is validated against our immutab
 
 ### Gate 6: Bundle Size Budget Enforcement
 * **Requirement**: Every generated artifact in `dist/` is capped by raw and gzipped size ceilings:
-  * `dist/index.js`: Max Raw 530 KB, Max Gzip 105 KB
+  * `dist/index.js`: Max Raw 540 KB, Max Gzip 108 KB
   * `dist/utils.js`: Max Raw 20 KB, Max Gzip 5 KB
   * `dist/india/index.js`: Max Raw 25 KB, Max Gzip 8 KB
   * Standalone Primitives (`button`, `card`, `badge`, `input`): Max Raw 6-8 KB, Max Gzip 2-3 KB

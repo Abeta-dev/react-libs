@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.24.0] - 2026-12-14
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.24.0`, indexing the new `@abeta.dev/ui/hooks` subpath, expanded RSC-safe `@abeta.dev/ui/utils` exports (`buildXlsxBlob`, `createOfflineRetryQueue`, `safeHttpUrl`, etc.), `AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, and hardened `createRuntimeErrorWatchdog`.
+
 ## [0.23.2] - 2026-12-10
 
 ### Changed

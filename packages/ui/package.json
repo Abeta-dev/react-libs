@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/ui",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
   "keywords": [
     "react",
@@ -81,6 +81,16 @@
       "require": {
         "types": "./dist/pdf.d.cts",
         "default": "./dist/pdf.cjs"
+      }
+    },
+    "./hooks": {
+      "import": {
+        "types": "./dist/hooks.d.ts",
+        "default": "./dist/hooks.js"
+      },
+      "require": {
+        "types": "./dist/hooks.d.cts",
+        "default": "./dist/hooks.cjs"
       }
     },
     "./hooks/use-toast": {
@@ -286,6 +296,9 @@
       "pdf": [
         "./dist/pdf.d.ts"
       ],
+      "hooks": [
+        "./dist/hooks.d.ts"
+      ],
       "hooks/use-toast": [
         "./dist/hooks/use-toast.d.ts"
       ],
@@ -393,8 +406,6 @@
     "canvas-confetti": "^1.9.4",
     "cmdk": "^1.1.1",
     "embla-carousel-react": "^8.6.0",
-    "jspdf": ">=2.5.0",
-    "jspdf-autotable": ">=3.8.0",
     "next-themes": "^0.4.6",
     "react": "^18.2.0 || ^19.0.0",
     "react-day-picker": "^9.14.0",
@@ -402,8 +413,7 @@
     "react-hook-form": "^7.72.0",
     "react-pdf": "^10.0.0",
     "recharts": "^3.8.0",
-    "vaul": "^1.1.2",
-    "xlsx": ">=0.18.0"
+    "vaul": "^1.1.2"
   },
   "peerDependenciesMeta": {
     "canvas-confetti": {
@@ -413,12 +423,6 @@
       "optional": true
     },
     "embla-carousel-react": {
-      "optional": true
-    },
-    "jspdf": {
-      "optional": true
-    },
-    "jspdf-autotable": {
       "optional": true
     },
     "next-themes": {
@@ -437,9 +441,6 @@
       "optional": true
     },
     "vaul": {
-      "optional": true
-    },
-    "xlsx": {
       "optional": true
     }
   }

@@ -26,6 +26,7 @@ const config: StorybookConfig = {
     if (!config.resolve.alias) config.resolve.alias = {};
     (config.resolve.alias as any)["@ui"] = path.resolve(process.cwd(), "src/components/ui");
     (config.resolve.alias as any)["@abeta.dev/ui/utils"] = path.resolve(process.cwd(), "packages/ui/src/utils.ts");
+    (config.resolve.alias as any)["@abeta.dev/ui/hooks"] = path.resolve(process.cwd(), "packages/ui/src/hooks/index.ts");
     (config.resolve.alias as any)["@abeta.dev/ui/card"] = path.resolve(process.cwd(), "packages/ui/src/layout/card.tsx");
     (config.resolve.alias as any)["@abeta.dev/ui/badge"] = path.resolve(process.cwd(), "packages/ui/src/data-display/badge.tsx");
     (config.resolve.alias as any)["@abeta.dev/ui"] = path.resolve(process.cwd(), "packages/ui/src/index.ts");

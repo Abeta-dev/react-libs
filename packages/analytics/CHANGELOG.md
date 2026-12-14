@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.24.0] - 2026-12-14
+
+### Changed
+- Hardened `createRuntimeErrorWatchdog` with `document.hidden` / `visibilitychange` / `pagehide` and `maxFreezeDriftMs` sleep-wake guards against false-positive freeze alerts, dynamic `isEnabled` consent gate, built-in default secret/credential scrubbing (`scrubSecrets`), fail-closed `sanitizeText` and `beforeSend` scrubbing/drop hooks, re-entrancy & self-endpoint loop guards, circular-safe JSON serialization, hard-capped dedup/loop maps, `ignoredStatuses` filtering, and sliding-window API loop detection (`apiLoopDetection`, `recordApiRequest`, `kind: "api_loop"`).
+- Synchronized lockstep monorepo release to `0.24.0`.
+
 ## [0.23.2] - 2026-12-10
 
 ### Changed

@@ -1,28 +1,7 @@
 // Type definitions for optional peer dependencies used by export-utils.ts
-// These packages can be installed in consuming applications when XLSX/PDF export is required.
+// These packages can be installed in consuming applications when PDF export is required.
 // They are NOT bundled with @abeta.dev/react-libs — they are loaded via dynamic import().
-
-declare module "xlsx" {
-  export interface WorkSheet {
-    [cell: string]: unknown;
-  }
-  export interface WorkBook {
-    SheetNames: string[];
-    Sheets: Record<string, WorkSheet>;
-  }
-  export interface WritingOptions {
-    bookType?: string;
-    type?: string;
-  }
-  export interface XLSXUtils {
-    json_to_sheet(data: unknown[]): WorkSheet;
-    book_new(): WorkBook;
-    book_append_sheet(workbook: WorkBook, worksheet: WorkSheet, name?: string): void;
-  }
-  export const utils: XLSXUtils;
-  export function write(data: WorkBook, options: WritingOptions): ArrayBuffer | Uint8Array | string;
-  export function writeFile(data: WorkBook, filename: string, options?: WritingOptions): void;
-}
+// XLSX export uses the built-in zero-dependency OOXML writer (no `xlsx` peer required).
 
 declare module "jspdf" {
   export interface jsPDFOptions {

@@ -1,7 +1,7 @@
 # Behavioral Analytics Layer Architecture Specification
 
 **Package**: `@abeta.dev/analytics` (`packages/analytics`, React bindings at `@abeta.dev/analytics/react`; legacy omnibus re-export preserved at `@abeta.dev/react-libs/analytics`)  
-**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`)  
+**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`)  
 **Target React Version**: React 18 / React 19+  
 
 ---
@@ -121,15 +121,18 @@ initAnalytics({
   ],
   batchSize: 10,
   flushIntervalMs: 5000,
-  globalMetadata: { appVersion: "0.23.0", tenantId: "org_42" },
+  globalMetadata: { appVersion: "0.24.0", tenantId: "org_42" },
 });
 
-// Optional: start runtime error & main-thread freeze watchdog (v0.23.0)
+// Optional: start runtime error & main-thread freeze watchdog (hardened in v0.24.0)
 const watchdog = createRuntimeErrorWatchdog({
   endpoint: "/api/errors",
   throttleWindowMs: 5000,
   detectFreeze: true,
   freezeThresholdMs: 1500,
+  maxFreezeDriftMs: 30_000,
+  scrubSecrets: true,
+  apiLoopDetection: { enabled: true, windowMs: 10_000, threshold: 10 },
 });
 watchdog.start();
 ```

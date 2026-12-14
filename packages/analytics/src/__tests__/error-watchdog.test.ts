@@ -229,4 +229,203 @@ describe("createRuntimeErrorWatchdog", () => {
     expect(onError).toHaveBeenCalledTimes(1);
     expect(watchdog.getPendingCount()).toBe(1);
   });
+
+  it("ignores OS sleep/wake jumps exceeding maxFreezeDriftMs and skips freezes while document.hidden", () => {
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      detectFreeze: true,
+      heartbeatIntervalMs: 500,
+      freezeThresholdMs: 1500,
+      maxFreezeDriftMs: 10_000,
+      flushIntervalMs: 0,
+    });
+
+    watchdog.start();
+
+    // Sleep/wake gap of 60s exceeds maxFreezeDriftMs (10s) -> ignored
+    vi.setSystemTime(Date.now() + 60_000);
+    vi.advanceTimersByTime(500);
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    // Background tab (document.hidden = true) -> freeze suppressed
+    const hiddenGetter = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    vi.setSystemTime(Date.now() + 3000);
+    vi.advanceTimersByTime(500);
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    // Returning to foreground via visibilitychange resets heartbeat clock
+    hiddenGetter.mockReturnValue(false);
+    vi.setSystemTime(Date.now() + 4000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(500);
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    watchdog.stop();
+  });
+
+  it("honors isEnabled consent gate, sanitizeText scrubbing, beforeSend mutation/drop, and ignoredStatuses", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    let consent = false;
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      isEnabled: () => consent,
+      ignoredStatuses: [401, 404],
+      sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
+      beforeSend: (event) => {
+        if (event.message.includes("DROP_ME")) return null;
+        return { ...event, metadata: { ...(event.metadata ?? {}), reviewed: true } };
+      },
+    });
+
+    // Disabled by consent -> nothing captured
+    watchdog.captureError(new Error("Should not capture"));
+    expect(watchdog.getPendingCount()).toBe(0);
+    expect(await watchdog.flush()).toBe(false);
+
+    consent = true;
+    // Ignored statuses dropped
+    watchdog.recordApiError({ url: "/api/session", status: 401 });
+    watchdog.recordApiError({ url: "/api/missing", status: 404 });
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    // Dropped by beforeSend
+    watchdog.captureError(new Error("DROP_ME internal noise"));
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    // Sanitized and enriched
+    watchdog.captureError(new Error("Auth failed with Bearer secret-token-123"));
+    expect(watchdog.getPendingCount()).toBe(1);
+
+    await watchdog.flush();
+    const parsed = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string
+    ) as { events: Array<{ message: string; metadata?: Record<string, unknown> }> };
+    expect(parsed.events[0]?.message).toBe("Auth failed with Bearer [REDACTED]");
+    expect(parsed.events[0]?.metadata).toEqual({ reviewed: true });
+  });
+
+  it("detects runaway API request loops in a sliding window", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      flushIntervalMs: 0,
+      apiLoopDetection: {
+        enabled: true,
+        windowMs: 5000,
+        threshold: 4,
+      },
+    });
+
+    expect(watchdog.recordApiRequest({ url: "/api/items?page=1", method: "GET" })).toBe(false);
+    expect(watchdog.recordApiRequest({ url: "/api/items?page=2", method: "GET" })).toBe(false);
+    expect(watchdog.recordApiRequest({ url: "/api/items?page=3", method: "GET" })).toBe(false);
+    expect(watchdog.recordApiRequest({ url: "/api/items?page=4", method: "GET" })).toBe(true);
+
+    expect(watchdog.getPendingCount()).toBe(1);
+    await watchdog.flush();
+
+    const parsed = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string
+    ) as {
+      events: Array<{
+        kind: string;
+        message: string;
+        metadata?: { requestCountInWindow?: number; windowMs?: number };
+      }>;
+    };
+    expect(parsed.events[0]?.kind).toBe("api_loop");
+    expect(parsed.events[0]?.message).toContain("GET /api/items");
+    expect(parsed.events[0]?.metadata?.requestCountInWindow).toBe(4);
+    expect(parsed.events[0]?.metadata?.windowMs).toBe(5000);
+  });
+
+  it("scrubs secrets by default, fails closed when sanitizeText throws, prevents re-entrancy/self-loops, and serializes circular metadata", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      flushIntervalMs: 0,
+      apiLoopDetection: { enabled: true, threshold: 2, windowMs: 5000 },
+    });
+
+    // Self-endpoint failures & requests are ignored to prevent infinite telemetry storms
+    watchdog.recordApiError({ url: "https://telemetry.example.test/errors?retry=1", status: 500 });
+    expect(watchdog.recordApiRequest({ url: "https://telemetry.example.test/errors", method: "POST" })).toBe(false);
+    expect(watchdog.recordApiRequest({ url: "https://telemetry.example.test/errors", method: "POST" })).toBe(false);
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    // Built-in default secret scrubbing across message, URL, and metadata + circular metadata handling
+    const circular: Record<string, unknown> = {
+      token: "raw-secret-token",
+      note: "Called https://admin:superpass@api.example.test/v1?access_token=abc123456&ok=1",
+    };
+    circular.self = circular;
+
+    watchdog.captureError(
+      new Error("Failed Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.sigvalue123"),
+      circular
+    );
+    expect(watchdog.getPendingCount()).toBe(1);
+
+    const flushed = await watchdog.flush();
+    expect(flushed).toBe(true);
+
+    const parsed = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string
+    ) as {
+      events: Array<{
+        message: string;
+        metadata?: { token?: string; note?: string; self?: string };
+      }>;
+    };
+    expect(parsed.events[0]?.message).toBe("Failed Bearer [REDACTED]");
+    expect(parsed.events[0]?.metadata?.token).toBe("[REDACTED]");
+    expect(parsed.events[0]?.metadata?.note).toContain("[REDACTED]:[REDACTED]@");
+    expect(parsed.events[0]?.metadata?.note).toContain("access_token=[REDACTED]");
+    expect(parsed.events[0]?.metadata?.self).toBe("[Circular]");
+
+    // Fail-closed sanitizeText + re-entrant/throwing onError cannot recurse or leak secrets
+    const recursiveWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      flushIntervalMs: 0,
+      sanitizeText: () => {
+        throw new Error("scrubber crashed");
+      },
+      onError: () => {
+        recursiveWatchdog.captureError(new Error("recursive capture"));
+        throw new Error("onError crashed too");
+      },
+    });
+
+    expect(() => recursiveWatchdog.captureError(new Error("SUPER_SECRET_RAW_PII"))).not.toThrow();
+    expect(recursiveWatchdog.getPendingCount()).toBe(1);
+    await recursiveWatchdog.flush();
+    const failClosedPayload = JSON.parse(
+      (fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string
+    ) as { events: Array<{ message: string }> };
+    expect(failClosedPayload.events[0]?.message).toBe("[REDACTED]");
+    expect(failClosedPayload.events[0]?.message).not.toContain("SUPER_SECRET_RAW_PII");
+  });
+
+  it("caps dedup and API-loop tracking maps under high-cardinality floods without OOM", () => {
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      flushIntervalMs: 0,
+      maxQueueSize: 10,
+      batchSize: 1000,
+      apiLoopDetection: { enabled: true, threshold: 5, windowMs: 60_000 },
+    });
+
+    for (let i = 0; i < 650; i += 1) {
+      watchdog.captureError(new Error(`Unique error #${i}`));
+      watchdog.recordApiRequest({ url: `/api/resource/${i}`, method: "GET" });
+    }
+
+    expect(watchdog.getPendingCount()).toBe(10);
+  });
 });

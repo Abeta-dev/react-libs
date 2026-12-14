@@ -35,10 +35,11 @@ const PACKAGE_DEFS = [
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system (111 primitives, dual CSS delivery, isolated ./pdf viewer, 18 leaf micro-bundles).',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system (dual CSS delivery, RSC-safe ./utils with zero-dep XLSX/CSV/HTTP/offline-queue helpers, lightweight ./hooks subpath, isolated ./pdf viewer, 18 leaf micro-bundles).',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
+      { subpath: './hooks', file: 'packages/ui/src/hooks/index.ts' },
       { subpath: './pdf', file: 'packages/ui/src/data-display/pdf-viewer.tsx' },
       { subpath: './hooks/use-toast', file: 'packages/ui/src/hooks/use-toast.ts' },
     ],

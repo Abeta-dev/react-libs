@@ -16,11 +16,16 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
+const activeTrapStack: HTMLElement[] = [];
+
 function isElementFocusable(el: HTMLElement): boolean {
   if (el.hasAttribute("disabled") || el.hidden) {
     return false;
   }
   if (el.getAttribute("aria-hidden") === "true") {
+    return false;
+  }
+  if (typeof el.closest === "function" && el.closest("[hidden], [inert]")) {
     return false;
   }
   if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
@@ -61,6 +66,8 @@ export function useFocusTrap(
       return;
     }
 
+    activeTrapStack.push(container);
+
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -80,7 +87,15 @@ export function useFocusTrap(
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // In nested/stacked overlays, only the topmost active trap handles keyboard events.
+      if (activeTrapStack.at(-1) !== container) {
+        return;
+      }
+
       if (event.key === "Escape") {
+        if (event.defaultPrevented || event.isComposing) {
+          return;
+        }
         if (onEscapeRef.current) {
           event.preventDefault();
           onEscapeRef.current();
@@ -123,6 +138,10 @@ export function useFocusTrap(
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      const stackIdx = activeTrapStack.lastIndexOf(container);
+      if (stackIdx !== -1) {
+        activeTrapStack.splice(stackIdx, 1);
+      }
       if (addedTabIndex) {
         container.removeAttribute("tabindex");
       }

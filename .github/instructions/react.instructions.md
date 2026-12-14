@@ -10,7 +10,7 @@ Follow the repository grounding order before editing any source file:
 ## 1. `'use client'` vs. Pure Server / Universal Boundaries (ADR-0003, ADR-0006)
 
 - **Client modules** (hooks, DOM/browser globals, Radix UI interactivity) MUST place `'use client';` on literal line 1 (verified within the first 40 bytes of compiled `dist/*.js` and `dist/*.cjs` by `scripts/verify-directives.mjs`):
-  - `@abeta.dev/ui` (root barrel, 18 leaf micro-bundles, `./hooks/use-toast`, `./pdf`)
+  - `@abeta.dev/ui` (root barrel, 18 leaf micro-bundles, `./hooks`, `./hooks/use-toast`, `./pdf`)
   - `@abeta.dev/india/react`
   - `@abeta.dev/talent`
   - `@abeta.dev/auth` (root UI barrel) and `@abeta.dev/auth/react`
@@ -34,7 +34,7 @@ Follow the repository grounding order before editing any source file:
 
 - Never import deprecated `@abeta.dev/react-libs` inside `packages/*` or `examples/*`.
 - Never re-enter package barrels (`./index`, `../index`, `../../index`) from sibling files inside `packages/ui/src/`.
-- Never leak heavy optional peers (`recharts`, `pdfjs-dist`, `react-pdf`, `cmdk`, `vaul`, `react-day-picker`, `xlsx`, `jspdf`, `canvas-confetti`, `embla-carousel`) into lightweight leaf bundles (`./button`, `./card`, `./badge`, `./input`, `./dialog`, etc.).
+- Never leak heavy optional peers (`recharts`, `pdfjs-dist`, `react-pdf`, `cmdk`, `vaul`, `react-day-picker`, `jspdf`, `canvas-confetti`, `embla-carousel`) into lightweight leaf bundles (`./button`, `./card`, `./badge`, `./input`, `./dialog`, `./hooks`, etc.). Note: `.xlsx` export is zero-dependency via `buildXlsxBlob`.
 - Maintain 100% backward compatibility on root `@abeta.dev/react-libs` exports; register every `@deprecated` symbol in `deprecations.json` (`npm run check:deprecations`).
 
 ## 4. Tailwind CSS v4 & WCAG 2.2 AA Accessibility (ADR-0004, ADR-0005)

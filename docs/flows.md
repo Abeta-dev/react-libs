@@ -53,7 +53,7 @@ flowchart LR
 
 - **Server/RSC Safety:** `@abeta.dev/analytics` (`.`) contains zero React imports and guards browser globals (`window`, `document`, `localStorage`, `sessionStorage`), while `@abeta.dev/analytics/react` provides `'use client'` React bindings.
 - **Resilience:** Failed flushes or `navigator.onLine === false` persist queued events into bounded FIFO `localStorage` and coalesce concurrent `flush()` calls. On `destroy()`, all registered `window`/`document` listeners are removed cleanly.
-- **Runtime Error & Freeze Watchdog (`packages/analytics/src/error-watchdog.ts`):** `createRuntimeErrorWatchdog(config)` captures `window.onerror`, `unhandledrejection`, manual `recordApiError`, and optional heartbeat-drift main-thread freezes with fingerprint burst throttling, re-queueing failed batches up to `maxQueueSize`, and flushing via `navigator.sendBeacon` on `pagehide` or `fetch(..., { keepalive: true })`.
+- **Runtime Error & Freeze Watchdog (`packages/analytics/src/error-watchdog.ts`):** `createRuntimeErrorWatchdog(config)` captures `window.onerror`, `unhandledrejection`, manual `recordApiError`, sliding-window API loops (`apiLoopDetection` / `recordApiRequest`), and optional heartbeat-drift main-thread freezes guarded by `document.hidden`, `visibilitychange`, `pagehide`, and `maxFreezeDriftMs` sleep-wake caps, with `isEnabled` consent checks, `sanitizeText` / `beforeSend` scrubbing, `ignoredStatuses`, fingerprint burst throttling, failed-batch re-queueing up to `maxQueueSize`, and `navigator.sendBeacon` / `fetch(..., { keepalive: true })` flushing.
 
 ---
 
@@ -65,7 +65,7 @@ flowchart LR
    - Build validated NPCI UPI payment links via `generateUpiPayUri` / `validateUpiId` / `parseUpiPayUri` and resolve locations from `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`.
 2. **Interactive Client Presentation (`@abeta.dev/india/react` & `@abeta.dev/ui`):**
    - Pass pre-validated server props into `'use client'` cards (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`). Optional peer dependency on `@abeta.dev/ui` guarantees backend Node consumers never install React or UI code.
-   - Pair `useOfflineQueue` with `NetworkStatusBanner` / `NetworkRetryState` for resilient offline mutation retry flows, trap custom overlay keyboard focus with `useFocusTrap`, and print invoices/certificates safely via `printHtmlDocument` (detached popup with `opener = null` → hidden iframe fallback on popup block).
+   - Pair `useOfflineQueue` (with `SyncOutcome` 4xx-drop vs 5xx-retry separation, `dedupeKey`, bounded `maxItems`, and `storageError` surfacing) or headless `createOfflineRetryQueue` (`@abeta.dev/ui/utils`) with `NetworkStatusBanner` / `NetworkRetryState` for resilient offline mutation retry flows; use `useKeyedAsyncResource` and `useMutationAction` from `@abeta.dev/ui/hooks` for race-safe async data and double-submit locking; trap focus via `useFocusTrap` or `ResponsiveDialog`, navigate tabs via `AccessibleTabBar` + `getTabPanelProps`, isolate widget crashes with `PanelErrorBoundary`, export CWE-1236-safe spreadsheets via zero-dependency `buildXlsxBlob` / `buildCsv`, and print invoices/certificates safely via `printHtmlDocument` (detached popup with `opener = null` → hidden iframe fallback on popup block).
 
 ---
 
