@@ -34,6 +34,12 @@ export interface ExportOptions {
   pdfTitle?: string;
 }
 
+function readOwnCellValue(row: Record<string, unknown>, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(row, key)
+    ? new Map(Object.entries(row)).get(key)
+    : undefined;
+}
+
 /**
  * Export data from an in-memory array to CSV, XLSX, or PDF.
  *
@@ -61,24 +67,14 @@ export async function exportData(
   const headers = options.columns ? options.columns.map((c) => c.header) : keys;
 
   if (format === "csv") {
-    const rowMatrix = data.map((row) =>
-      keys.map((k) => {
-        // eslint-disable-next-line security/detect-object-injection
-        return row[k];
-      })
-    );
+    const rowMatrix = data.map((row) => keys.map((k) => readOwnCellValue(row, k)));
     const csv = buildCsv(headers, rowMatrix);
     triggerDownload(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${filename}.csv`);
     return;
   }
 
   if (format === "xlsx") {
-    const rowMatrix = data.map((row) =>
-      keys.map((k) => {
-        // eslint-disable-next-line security/detect-object-injection
-        return row[k];
-      })
-    );
+    const rowMatrix = data.map((row) => keys.map((k) => readOwnCellValue(row, k)));
     const blob = buildXlsxBlob([{ name: "Sheet1", headers, rows: rowMatrix }]);
     triggerDownload(blob, `${filename}.xlsx`);
     return;
@@ -114,8 +110,12 @@ export async function exportData(
     doc.text(title, 14, 15);
     autoTable(doc, {
       head: [headers],
-      // eslint-disable-next-line security/detect-object-injection
-      body: data.map((row) => keys.map((k) => (row[k] == null ? "" : String(row[k])))),
+      body: data.map((row) =>
+        keys.map((k) => {
+          const val = readOwnCellValue(row, k);
+          return val == null ? "" : String(val);
+        })
+      ),
       startY: 20,
       styles: { fontSize: 8 },
       headStyles: { fillColor: [15, 23, 42] },
@@ -163,11 +163,16 @@ export async function downloadFileSecurely(
       : "";
   if (!token) throw new Error("Not authenticated — please log in again.");
 
-  const base = apiBase ?? "";
-  const fullEndpoint = endpoint.startsWith("http") ? endpoint : `${base}${endpoint}`;
+  if (hasControlChars(endpoint) || (apiBase ? hasControlChars(apiBase) : false)) {
+    throw new Error(`Untrusted download URL: dangerous scheme or protocol-relative URL in ${endpoint}`);
+  }
+  const trimmedEndpoint = endpoint.trim();
+  const base = (apiBase ?? "").trim();
+  const isAbsoluteHttp = /^https?:\/\//i.test(trimmedEndpoint);
+  const fullEndpoint = isAbsoluteHttp ? trimmedEndpoint : `${base}${trimmedEndpoint}`;
 
   // Security check: Validate origin before attaching Bearer token to prevent arbitrary token exfiltration
-  validateDownloadOrigin(endpoint, base);
+  validateDownloadOrigin(trimmedEndpoint, base);
 
   // SECURE DOWNLOAD: Use fetch with Authorization header to avoid token leakage in logs/history
   const response = await fetch(`${fullEndpoint}?${new URLSearchParams(queryParams).toString()}`, {
@@ -193,6 +198,7 @@ export function exportToCSV(data: Record<string, unknown>[], filename: string): 
 // ─── Internal ─────────────────────────────────────────────────────────────────
 
 function triggerDownload(blob: Blob, filename: string) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -208,33 +214,81 @@ function triggerDownload(blob: Blob, filename: string) {
   }, 200);
 }
 
-function validateDownloadOrigin(endpoint: string, base?: string): void {
-  if (endpoint.startsWith("//") || /^(?:javascript|data|vbscript|file):/i.test(endpoint)) {
-    throw new Error(`Untrusted download URL: dangerous scheme or protocol-relative URL in ${endpoint}`);
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+      return true;
+    }
   }
-  if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) {
-    return;
+  return false;
+}
+
+function isDangerousSchemeOrRelativeAuthority(value: string): boolean {
+  return (
+    value.startsWith("//") ||
+    value.startsWith("\\\\") ||
+    value.startsWith("/\\") ||
+    value.startsWith("\\/") ||
+    /^(?:javascript|data|vbscript|file|blob):/i.test(value)
+  );
+}
+
+function assertNotCleartextDowngrade(targetUrl: URL): void {
+  if (
+    typeof window !== "undefined" &&
+    window.location?.protocol === "https:" &&
+    targetUrl.protocol === "http:" &&
+    targetUrl.hostname !== "localhost" &&
+    targetUrl.hostname !== "127.0.0.1"
+  ) {
+    throw new Error(
+      `Untrusted download URL origin: refusing to attach Bearer token to unencrypted HTTP host ${targetUrl.host}`
+    );
   }
+}
+
+function parseValidatedHttpUrl(rawUrl: string, label: string, originBase?: string): URL {
   try {
-    const targetUrl = new URL(endpoint);
-    if (targetUrl.protocol !== "http:" && targetUrl.protocol !== "https:") {
-      throw new Error(`Untrusted download URL scheme: ${targetUrl.protocol}`);
+    const parsed = originBase ? new URL(rawUrl, originBase) : new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error(`Untrusted download URL scheme: ${parsed.protocol}`);
     }
-    // Prevent cleartext token leakage over unencrypted HTTP when origin is HTTPS
-    if (typeof window !== "undefined" && window.location?.protocol === "https:" && targetUrl.protocol === "http:" && targetUrl.hostname !== "localhost" && targetUrl.hostname !== "127.0.0.1") {
-      throw new Error(
-        `Untrusted download URL origin: refusing to attach Bearer token to unencrypted HTTP host ${targetUrl.host}`
-      );
-    }
-    if (base) {
-      // Validate base URL if provided
-      new URL(base, typeof window !== "undefined" && window.location?.origin ? window.location.origin : "http://localhost");
-    }
+    return parsed;
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("Untrusted download URL")) {
       throw err;
     }
-    throw new Error(`Invalid download endpoint URL: ${endpoint}`);
+    throw new Error(`Invalid download ${label} URL: ${rawUrl}`);
+  }
+}
+
+function validateDownloadOrigin(endpoint: string, base?: string): void {
+  const hasUnsafeInput =
+    hasControlChars(endpoint) ||
+    Boolean(base && hasControlChars(base)) ||
+    isDangerousSchemeOrRelativeAuthority(endpoint) ||
+    Boolean(base && isDangerousSchemeOrRelativeAuthority(base));
+
+  if (hasUnsafeInput) {
+    throw new Error(`Untrusted download URL: dangerous scheme or protocol-relative URL in ${endpoint}`);
+  }
+
+  const originBase =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "http://localhost";
+
+  if (!/^https?:\/\//i.test(endpoint)) {
+    if (base) {
+      assertNotCleartextDowngrade(parseValidatedHttpUrl(base, "base", originBase));
+    }
+    return;
+  }
+
+  assertNotCleartextDowngrade(parseValidatedHttpUrl(endpoint, "endpoint"));
+  if (base) {
+    parseValidatedHttpUrl(base, "base", originBase);
   }
 }
 

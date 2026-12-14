@@ -84,6 +84,11 @@ export interface RuntimeErrorWatchdogConfig {
   isEnabled?: (() => boolean) | undefined;
   /** Optional text scrubber applied to `message`, `stack`, `source`, and `url` before enqueueing. */
   sanitizeText?: ((text: string) => string) | undefined;
+  /**
+   * Enable built-in credential/token redaction (Bearer tokens, JWTs, URL userinfo, sensitive query params)
+   * on captured messages, URLs, stack traces, and metadata strings (default: `true`).
+   */
+  scrubSecrets?: boolean | undefined;
   /** Optional hook to mutate or drop (`null`/`undefined`) an event prior to queueing. */
   beforeSend?: ((event: RuntimeErrorEvent) => RuntimeErrorEvent | null | undefined) | undefined;
   /** Optional sliding-window API loop detector catching runaway polling or retry storms. */
@@ -132,13 +137,68 @@ function extractErrorDetails(error: unknown): { message: string; stack?: string 
   }
 }
 
-function defaultNormalizeLoopKey(input: { method: string; url: string }): string {
-  const queryIdx = input.url.indexOf("?");
-  const hashIdx = input.url.indexOf("#");
-  let end = input.url.length;
+const MAX_TRACKED_KEYS = 500;
+
+function stripQueryAndHash(url: string): string {
+  const queryIdx = url.indexOf("?");
+  const hashIdx = url.indexOf("#");
+  let end = url.length;
   if (queryIdx !== -1 && queryIdx < end) end = queryIdx;
   if (hashIdx !== -1 && hashIdx < end) end = hashIdx;
-  return `${input.method} ${input.url.slice(0, end)}`;
+  return url.slice(0, end);
+}
+
+function defaultNormalizeLoopKey(input: { method: string; url: string }): string {
+  return `${input.method} ${stripQueryAndHash(input.url)}`;
+}
+
+function defaultScrubSecrets(value: string): string {
+  return value
+    // Redact Bearer / Basic authorization tokens (preserving already-redacted placeholders)
+    .replace(/\b(Bearer|Basic)\s+(?!\[REDACTED\])[a-z0-9._~+/=-]{6,}/gi, "$1 [REDACTED]")
+    // Redact compact JWS / JWT tokens
+    .replace(/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/g, "[REDACTED_JWT]")
+    // Redact URL embedded credentials (https://user:pass@host)
+    .replace(/(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, "$1[REDACTED]:[REDACTED]@")
+    // Redact sensitive query/key-value parameters
+    .replace(
+      /([?&;,]\s*|\b)(access_token|refresh_token|id_token|api[_-]?key|password|passwd|secret|client_secret|authorization|auth_token|token)=([^&\s#;]+)/gi,
+      "$1$2=[REDACTED]"
+    );
+}
+
+function isSameEndpoint(targetUrl: string, watchdogEndpoint: string): boolean {
+  const normTarget = stripQueryAndHash(targetUrl).trim();
+  const normEndpoint = stripQueryAndHash(watchdogEndpoint).trim();
+  if (!normTarget || !normEndpoint) return false;
+  if (normTarget === normEndpoint) return true;
+  try {
+    const base =
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : "http://localhost";
+    const a = new URL(normTarget, base);
+    const b = new URL(normEndpoint, base);
+    return a.origin === b.origin && a.pathname === b.pathname;
+  } catch {
+    return false;
+  }
+}
+
+function safeJsonStringify(value: unknown): string {
+  const seen = new WeakSet<object>();
+  return JSON.stringify(value, (_key, val: unknown) => {
+    if (typeof val === "bigint") {
+      return val.toString();
+    }
+    if (val && typeof val === "object") {
+      if (seen.has(val)) {
+        return "[Circular]";
+      }
+      seen.add(val);
+    }
+    return val;
+  });
 }
 
 function isDocumentHidden(): boolean {
@@ -157,6 +217,7 @@ export function createRuntimeErrorWatchdog(
   const maxFreezeDriftMs = Math.max(freezeThresholdMs + 1, config.maxFreezeDriftMs ?? 30_000);
   const heartbeatIntervalMs = Math.max(50, config.heartbeatIntervalMs ?? 500);
   const transport = config.transport ?? "auto";
+  const scrubSecrets = config.scrubSecrets ?? true;
   const ignoredStatuses = new Set<number>(config.ignoredStatuses ?? []);
 
   const loopEnabled = config.apiLoopDetection !== undefined && config.apiLoopDetection.enabled !== false;
@@ -169,6 +230,7 @@ export function createRuntimeErrorWatchdog(
   const apiLoopMap = new Map<string, number[]>();
 
   let running = false;
+  let isCapturing = false;
   let flushTimer: ReturnType<typeof setInterval> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let lastHeartbeatAt = Date.now();
@@ -178,39 +240,102 @@ export function createRuntimeErrorWatchdog(
   let pageHideListener: (() => void) | null = null;
   let visibilityListener: (() => void) | null = null;
 
+  const reportInternalError = (err: unknown) => {
+    if (!config.onError) return;
+    try {
+      config.onError(err);
+    } catch {
+      // Never allow an onError hook to throw or trigger recursive window.onerror capture.
+    }
+  };
+
   const checkEnabled = (): boolean => {
     if (!config.isEnabled) return true;
     try {
       return Boolean(config.isEnabled());
     } catch (err) {
-      config.onError?.(err);
+      reportInternalError(err);
       return false;
     }
   };
 
   const scrub = (value: string | undefined): string | undefined => {
-    if (value === undefined || !config.sanitizeText) {
-      return value;
+    if (value === undefined) {
+      return undefined;
     }
-    try {
-      return config.sanitizeText(value);
-    } catch (err) {
-      config.onError?.(err);
-      return value;
+    let cleaned = value;
+    if (config.sanitizeText) {
+      try {
+        cleaned = config.sanitizeText(cleaned);
+      } catch (err) {
+        reportInternalError(err);
+        // Fail closed when user-supplied PII scrubber throws to prevent raw secret leakage.
+        return "[REDACTED]";
+      }
     }
+    if (scrubSecrets) {
+      cleaned = defaultScrubSecrets(cleaned);
+    }
+    return cleaned;
+  };
+
+  const scrubMetadataValue = (val: unknown, depth: number, seen: WeakSet<object>): unknown => {
+    if (typeof val === "string") {
+      return scrub(val) ?? val;
+    }
+    if (!val || typeof val !== "object" || depth <= 0) {
+      return val;
+    }
+    if (seen.has(val)) {
+      return "[Circular]";
+    }
+    seen.add(val);
+    if (Array.isArray(val)) {
+      return val.map((item) => scrubMetadataValue(item, depth - 1, seen));
+    }
+    const entries: Array<[string, unknown]> = [];
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") {
+        continue;
+      }
+      if (/^(password|passwd|secret|token|authorization|cookie|api[_-]?key|access_token|refresh_token)$/i.test(k)) {
+        entries.push([k, "[REDACTED]"]);
+      } else {
+        entries.push([k, scrubMetadataValue(v, depth - 1, seen)]);
+      }
+    }
+    return Object.fromEntries(entries);
+  };
+
+  const scrubMetadata = (
+    meta: Record<string, unknown> | undefined,
+    sourceObjects: ReadonlyArray<Record<string, unknown> | undefined>
+  ): Record<string, unknown> | undefined => {
+    if (!meta) return undefined;
+    if (!config.sanitizeText && !scrubSecrets) return meta;
+    const seen = new WeakSet<object>();
+    for (const src of sourceObjects) {
+      if (src) seen.add(src);
+    }
+    return scrubMetadataValue(meta, 4, seen) as Record<string, unknown>;
   };
 
   const pruneThrottleMap = (now: number) => {
-    if (throttleMap.size <= 200) return;
+    if (throttleMap.size <= MAX_TRACKED_KEYS) return;
     for (const [key, entry] of throttleMap.entries()) {
       if (now - entry.lastEmittedAt >= throttleWindowMs) {
         throttleMap.delete(key);
       }
     }
+    while (throttleMap.size > MAX_TRACKED_KEYS) {
+      const oldestKey = throttleMap.keys().next().value;
+      if (oldestKey === undefined) break;
+      throttleMap.delete(oldestKey);
+    }
   };
 
   const pruneApiLoopMap = (now: number) => {
-    if (apiLoopMap.size <= 200) return;
+    if (apiLoopMap.size <= MAX_TRACKED_KEYS) return;
     const cutoff = now - loopWindowMs;
     for (const [key, timestamps] of apiLoopMap.entries()) {
       const recent = timestamps.filter((t) => t > cutoff);
@@ -219,6 +344,11 @@ export function createRuntimeErrorWatchdog(
       } else {
         apiLoopMap.set(key, recent);
       }
+    }
+    while (apiLoopMap.size > MAX_TRACKED_KEYS) {
+      const oldestKey = apiLoopMap.keys().next().value;
+      if (oldestKey === undefined) break;
+      apiLoopMap.delete(oldestKey);
     }
   };
 
@@ -248,7 +378,7 @@ export function createRuntimeErrorWatchdog(
     try {
       return config.beforeSend(record) ?? null;
     } catch (err) {
-      config.onError?.(err);
+      reportInternalError(err);
       return null;
     }
   };
@@ -271,46 +401,57 @@ export function createRuntimeErrorWatchdog(
     rawEvent: Omit<RuntimeErrorEvent, "count" | "timestamp">,
     extraMeta?: Record<string, unknown>
   ) => {
-    if (!checkEnabled()) {
+    if (isCapturing) {
       return;
     }
+    isCapturing = true;
+    try {
+      if (!checkEnabled()) {
+        return;
+      }
 
-    const eventWithoutMeta = applySanitization(rawEvent);
-    const now = Date.now();
-    const fp = eventWithoutMeta.fingerprint;
-    if (trySuppressDuplicate(fp, now)) {
-      return;
-    }
+      const eventWithoutMeta = applySanitization(rawEvent);
+      const now = Date.now();
+      const fp = eventWithoutMeta.fingerprint;
+      if (trySuppressDuplicate(fp, now)) {
+        return;
+      }
 
-    const existing = throttleMap.get(fp);
-    const carriedCount = existing ? existing.suppressedCount : 0;
-    const mergedMeta =
-      config.metadata || extraMeta
-        ? { ...(config.metadata ?? {}), ...(extraMeta ?? {}) }
-        : undefined;
+      const existing = throttleMap.get(fp);
+      const carriedCount = existing ? existing.suppressedCount : 0;
+      const mergedMeta =
+        config.metadata || extraMeta
+          ? scrubMetadata(
+              { ...(config.metadata ?? {}), ...(extraMeta ?? {}) },
+              [config.metadata, extraMeta]
+            )
+          : undefined;
 
-    const candidate: RuntimeErrorEvent = {
-      ...eventWithoutMeta,
-      count: 1 + carriedCount,
-      timestamp: new Date(now).toISOString(),
-      ...(mergedMeta !== undefined ? { metadata: mergedMeta } : {}),
-    };
+      const candidate: RuntimeErrorEvent = {
+        ...eventWithoutMeta,
+        count: 1 + carriedCount,
+        timestamp: new Date(now).toISOString(),
+        ...(mergedMeta !== undefined ? { metadata: mergedMeta } : {}),
+      };
 
-    const record = runBeforeSend(candidate);
-    if (!record) {
-      return;
-    }
+      const record = runBeforeSend(candidate);
+      if (!record) {
+        return;
+      }
 
-    throttleMap.set(record.fingerprint, { lastEmittedAt: now, suppressedCount: 0 });
-    pruneThrottleMap(now);
+      throttleMap.set(record.fingerprint, { lastEmittedAt: now, suppressedCount: 0 });
+      pruneThrottleMap(now);
 
-    if (queue.length >= maxQueueSize) {
-      queue.shift();
-    }
-    queue.push(record);
+      if (queue.length >= maxQueueSize) {
+        queue.shift();
+      }
+      queue.push(record);
 
-    if (queue.length >= batchSize) {
-      void flush();
+      if (queue.length >= batchSize) {
+        void flush();
+      }
+    } finally {
+      isCapturing = false;
     }
   };
 
@@ -318,7 +459,13 @@ export function createRuntimeErrorWatchdog(
     events: RuntimeErrorEvent[],
     preferBeacon: boolean
   ): Promise<boolean> => {
-    const payload = JSON.stringify({ events });
+    let payload: string;
+    try {
+      payload = safeJsonStringify({ events });
+    } catch (err) {
+      reportInternalError(err);
+      return false;
+    }
 
     const canUseBeacon =
       typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function";
@@ -332,7 +479,7 @@ export function createRuntimeErrorWatchdog(
         const ok = navigator.sendBeacon(config.endpoint, body);
         if (ok) return true;
       } catch (err) {
-        config.onError?.(err);
+        reportInternalError(err);
       }
     }
 
@@ -357,7 +504,7 @@ export function createRuntimeErrorWatchdog(
       }
       return true;
     } catch (err) {
-      config.onError?.(err);
+      reportInternalError(err);
       return false;
     }
   };
@@ -385,14 +532,20 @@ export function createRuntimeErrorWatchdog(
   };
 
   const recordApiRequest = (input: ApiRequestInput): boolean => {
-    if (!loopEnabled || !checkEnabled()) {
+    if (!loopEnabled || !checkEnabled() || isSameEndpoint(input.url, config.endpoint)) {
       return false;
     }
 
     const method = (input.method ?? "GET").toUpperCase();
     const now = Date.now();
     const cutoff = now - loopWindowMs;
-    const key = normalizeLoopKey({ method, url: input.url });
+    let key: string;
+    try {
+      key = normalizeLoopKey({ method, url: input.url });
+    } catch (err) {
+      reportInternalError(err);
+      key = defaultNormalizeLoopKey({ method, url: input.url });
+    }
     const previous = apiLoopMap.get(key) ?? [];
     const recent = previous.filter((ts) => ts > cutoff);
     recent.push(now);
@@ -437,7 +590,7 @@ export function createRuntimeErrorWatchdog(
   };
 
   const recordApiError = (input: ApiErrorInput) => {
-    if (ignoredStatuses.has(input.status)) {
+    if (ignoredStatuses.has(input.status) || isSameEndpoint(input.url, config.endpoint)) {
       return;
     }
 
@@ -569,6 +722,7 @@ export function createRuntimeErrorWatchdog(
     pageHideListener = null;
     visibilityListener = null;
     apiLoopMap.clear();
+    throttleMap.clear();
 
     if (flushTimer) {
       clearInterval(flushTimer);

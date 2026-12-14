@@ -107,6 +107,15 @@ describe("AccessibleTabBar & getTabPanelProps", () => {
     expect(billing).toHaveAttribute("aria-selected", "true");
   });
 
+  it("ignores modifier-key combos like Alt+ArrowLeft so browser navigation shortcuts are preserved", () => {
+    render(<TabHarness />);
+    const overview = screen.getByRole("tab", { name: /Overview/i });
+    overview.focus();
+    fireEvent.keyDown(overview, { key: "ArrowRight", altKey: true });
+    expect(document.activeElement).toBe(overview);
+    expect(overview).toHaveAttribute("aria-selected", "true");
+  });
+
   it("passes axe-core WCAG accessibility checks with zero violations", async () => {
     const { container } = render(<TabHarness />);
     const results = await axe.run(container);
@@ -171,6 +180,58 @@ describe("ResponsiveDialog", () => {
     // Unmount restores body overflow
     rerender(
       <ResponsiveDialog open={false} onOpenChange={onOpenChange} title="Export Report" portal={false} />
+    );
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("uses dark-mode safe backdrop scrim and preserves ref-counted scroll lock + LIFO Escape on stacked dialogs", () => {
+    const onOuterChange = vi.fn();
+    const onInnerChange = vi.fn();
+
+    const { rerender } = render(
+      <>
+        <ResponsiveDialog open={true} onOpenChange={onOuterChange} title="Outer Dialog" portal={false}>
+          <button type="button">Outer Action</button>
+        </ResponsiveDialog>
+        <ResponsiveDialog open={true} onOpenChange={onInnerChange} title="Inner Dialog" portal={false}>
+          <button type="button">Inner Action</button>
+        </ResponsiveDialog>
+      </>
+    );
+
+    const backdrops = screen.getAllByTestId("responsive-dialog-backdrop");
+    expect(backdrops[0]?.className).toContain("bg-black/60");
+    expect(backdrops[0]?.className).not.toContain("bg-foreground/50");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Escape closes ONLY the topmost (Inner) dialog
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onInnerChange).toHaveBeenCalledWith(false);
+    expect(onOuterChange).not.toHaveBeenCalled();
+
+    // Closing Inner keeps body overflow locked because Outer is still open
+    rerender(
+      <>
+        <ResponsiveDialog open={true} onOpenChange={onOuterChange} title="Outer Dialog" portal={false}>
+          <button type="button">Outer Action</button>
+        </ResponsiveDialog>
+        <ResponsiveDialog open={false} onOpenChange={onInnerChange} title="Inner Dialog" portal={false}>
+          <button type="button">Inner Action</button>
+        </ResponsiveDialog>
+      </>
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Closing Outer releases the scroll lock
+    rerender(
+      <>
+        <ResponsiveDialog open={false} onOpenChange={onOuterChange} title="Outer Dialog" portal={false}>
+          <button type="button">Outer Action</button>
+        </ResponsiveDialog>
+        <ResponsiveDialog open={false} onOpenChange={onInnerChange} title="Inner Dialog" portal={false}>
+          <button type="button">Inner Action</button>
+        </ResponsiveDialog>
+      </>
     );
     expect(document.body.style.overflow).toBe("");
   });
@@ -246,11 +307,35 @@ describe("ErrorBoundary variants & PanelErrorBoundary", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveAttribute("data-variant", "inline");
+    expect(alert).toHaveAttribute("aria-atomic", "true");
     expect(screen.getByText("Filter bar failed")).toBeInTheDocument();
     expect(screen.getByText("Click retry to restore filters.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
 
     const results = await axe.run(container);
     expect(results.violations).toHaveLength(0);
+  });
+
+  it("hides raw internal error.message when showErrorDetails={false} and handles non-Error throws safely", () => {
+    function ThrowNullWidget(): React.ReactNode {
+      throw null;
+    }
+
+    render(
+      <PanelErrorBoundary panelName="Secrets Panel" showErrorDetails={false}>
+        <CrashingWidget />
+      </PanelErrorBoundary>
+    );
+    expect(screen.queryByText("Metrics feed unavailable")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("An unexpected error occurred while rendering this component.")
+    ).toBeInTheDocument();
+
+    render(
+      <ErrorBoundary variant="panel">
+        <ThrowNullWidget />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText("Unable to display this section")).toBeInTheDocument();
   });
 });

@@ -142,14 +142,40 @@ function normalizeOutcome(outcome: OfflineRetryOutcome): {
   return { status: "retry", detail: outcome.error };
 }
 
-function isValidEntry<T>(raw: unknown): raw is OfflineRetryEntry<T> {
-  if (!raw || typeof raw !== "object") return false;
+function normalizePositiveInt(value: number | undefined, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(1, Math.floor(value));
+}
+
+function hydrateEntry<T>(raw: unknown): OfflineRetryEntry<T> | null {
+  if (!raw || typeof raw !== "object") return null;
   const entries = new Map(Object.entries(raw as Record<string, unknown>));
-  return (
-    typeof entries.get("id") === "string" &&
-    typeof entries.get("createdAt") === "number" &&
-    typeof entries.get("attempts") === "number"
-  );
+  const id = entries.get("id");
+  const createdAt = entries.get("createdAt");
+  const attempts = entries.get("attempts");
+  if (
+    typeof id !== "string" ||
+    id.length === 0 ||
+    typeof createdAt !== "number" ||
+    !Number.isFinite(createdAt) ||
+    typeof attempts !== "number" ||
+    !Number.isFinite(attempts) ||
+    attempts < 0
+  ) {
+    return null;
+  }
+  const dedupeKey = entries.get("dedupeKey");
+  const lastError = entries.get("lastError");
+  return {
+    id,
+    payload: entries.get("payload") as T,
+    createdAt,
+    attempts: Math.floor(attempts),
+    ...(typeof dedupeKey === "string" ? { dedupeKey } : {}),
+    ...(typeof lastError === "string" ? { lastError } : {}),
+  };
 }
 
 /**
@@ -160,8 +186,8 @@ function isValidEntry<T>(raw: unknown): raw is OfflineRetryEntry<T> {
 export function createOfflineRetryQueue<T>(
   options: OfflineRetryQueueOptions<T>
 ): OfflineRetryQueue<T> {
-  const maxItems = Math.max(1, options.maxItems ?? 100);
-  const maxAttempts = Math.max(1, options.maxAttempts ?? 5);
+  const maxItems = normalizePositiveInt(options.maxItems, 100);
+  const maxAttempts = normalizePositiveInt(options.maxAttempts, 5);
   const classifyStatus = options.classifyStatus ?? classifyHttpRetryStatus;
   const now = options.now ?? (() => Date.now());
   const generateId = options.generateId ?? (() => defaultGenerateId(now()));
@@ -179,6 +205,8 @@ export function createOfflineRetryQueue<T>(
 
   let memoryEntries: OfflineRetryEntry<T>[] = [];
   let hasHydrated = false;
+  let clearEpoch = 0;
+  let flushChain: Promise<void> = Promise.resolve();
 
   const readEntries = (): OfflineRetryEntry<T>[] => {
     const storage = resolveStorage();
@@ -200,7 +228,12 @@ export function createOfflineRetryQueue<T>(
         hasHydrated = true;
         return [];
       }
-      memoryEntries = parsed.filter((item): item is OfflineRetryEntry<T> => isValidEntry<T>(item));
+      const hydrated: OfflineRetryEntry<T>[] = [];
+      for (const item of parsed) {
+        const entry = hydrateEntry<T>(item);
+        if (entry) hydrated.push(entry);
+      }
+      memoryEntries = hydrated;
       hasHydrated = true;
       return [...memoryEntries];
     } catch {
@@ -265,6 +298,7 @@ export function createOfflineRetryQueue<T>(
   };
 
   const clear = (): OfflineRetryPersistResult<T> => {
+    clearEpoch += 1;
     memoryEntries = [];
     hasHydrated = true;
     const storage = resolveStorage();
@@ -302,38 +336,86 @@ export function createOfflineRetryQueue<T>(
     }
   };
 
-  const flush = async (
+  const reconcileFlushedEntries = (
+    liveEntries: OfflineRetryEntry<T>[],
+    snapshotCreatedAt: Map<string, number>,
+    retriedById: Map<string, OfflineRetryEntry<T>>
+  ): OfflineRetryEntry<T>[] => {
+    const reconciled: OfflineRetryEntry<T>[] = [];
+    for (const live of liveEntries) {
+      const snapTime = snapshotCreatedAt.get(live.id);
+      if (snapTime === undefined || live.createdAt !== snapTime) {
+        // Newly enqueued or replaced while flush was in-flight -> preserve intact.
+        reconciled.push(live);
+        continue;
+      }
+      const updated = retriedById.get(live.id);
+      if (updated) {
+        reconciled.push(updated);
+      }
+    }
+    return reconciled;
+  };
+
+  const applyRetryDecision = (
+    entry: OfflineRetryEntry<T>,
+    detail: string | undefined,
+    retriedById: Map<string, OfflineRetryEntry<T>>
+  ): "retried" | "dropped" => {
+    const nextAttempts = entry.attempts + 1;
+    if (nextAttempts >= maxAttempts) {
+      return "dropped";
+    }
+    retriedById.set(entry.id, {
+      ...entry,
+      attempts: nextAttempts,
+      ...(detail !== undefined ? { lastError: detail } : {}),
+    });
+    return "retried";
+  };
+
+  const runSingleFlush = async (
     processor: (entry: OfflineRetryEntry<T>) => Promise<OfflineRetryOutcome> | OfflineRetryOutcome
   ): Promise<OfflineRetryFlushResult<T>> => {
+    const startClearEpoch = clearEpoch;
     const snapshot = readEntries();
+    const snapshotCreatedAt = new Map(snapshot.map((item) => [item.id, item.createdAt]));
+
     let succeeded = 0;
     let retried = 0;
     let dropped = 0;
-    const remaining: OfflineRetryEntry<T>[] = [];
+    const retriedById = new Map<string, OfflineRetryEntry<T>>();
 
     for (const entry of snapshot) {
+      if (clearEpoch !== startClearEpoch) {
+        break;
+      }
       const normalized = await evaluateEntry(entry, processor);
 
       if (normalized.status === "ok") {
         succeeded += 1;
       } else if (normalized.status === "drop") {
         dropped += 1;
+      } else if (applyRetryDecision(entry, normalized.detail, retriedById) === "dropped") {
+        dropped += 1;
       } else {
-        const nextAttempts = entry.attempts + 1;
-        if (nextAttempts >= maxAttempts) {
-          dropped += 1;
-        } else {
-          retried += 1;
-          remaining.push({
-            ...entry,
-            attempts: nextAttempts,
-            ...(normalized.detail !== undefined ? { lastError: normalized.detail } : {}),
-          });
-        }
+        retried += 1;
       }
     }
 
-    const persistResult = writeEntries(remaining);
+    // If clear() occurred while flushing, do not resurrect cleared items.
+    if (clearEpoch !== startClearEpoch) {
+      return {
+        succeeded,
+        retried,
+        dropped,
+        remaining: readEntries(),
+        persisted: true,
+      };
+    }
+
+    const reconciled = reconcileFlushedEntries(readEntries(), snapshotCreatedAt, retriedById);
+    const persistResult = writeEntries(reconciled);
     return {
       succeeded,
       retried,
@@ -342,6 +424,17 @@ export function createOfflineRetryQueue<T>(
       persisted: persistResult.persisted,
       ...(persistResult.error !== undefined ? { error: persistResult.error } : {}),
     };
+  };
+
+  const flush = (
+    processor: (entry: OfflineRetryEntry<T>) => Promise<OfflineRetryOutcome> | OfflineRetryOutcome
+  ): Promise<OfflineRetryFlushResult<T>> => {
+    const run = flushChain.then(() => runSingleFlush(processor));
+    flushChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
   };
 
   return { list, enqueue, remove, clear, flush };

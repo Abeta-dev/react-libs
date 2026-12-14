@@ -101,6 +101,30 @@ function getNextEnabledTab<TValue extends string>(
   }
 }
 
+function resolveNavigationKey(key: string, target: HTMLElement): string | null {
+  if (key !== "ArrowRight" && key !== "ArrowLeft" && key !== "Home" && key !== "End") {
+    return null;
+  }
+  const isRtl =
+    typeof window !== "undefined" &&
+    typeof window.getComputedStyle === "function" &&
+    window.getComputedStyle(target).direction === "rtl";
+  if (!isRtl) return key;
+  if (key === "ArrowRight") return "ArrowLeft";
+  if (key === "ArrowLeft") return "ArrowRight";
+  return key;
+}
+
+function getBadgeVariantClass(variant: "underline" | "pills", isSelected: boolean): string {
+  if (isSelected) {
+    return "bg-primary/10 text-primary";
+  }
+  if (variant === "pills") {
+    return "bg-background/80 text-muted-foreground";
+  }
+  return "bg-muted text-muted-foreground";
+}
+
 function getTabVariantClass(variant: "underline" | "pills", isSelected: boolean): string {
   if (variant === "pills") {
     return cn(
@@ -111,7 +135,7 @@ function getTabVariantClass(variant: "underline" | "pills", isSelected: boolean)
     );
   }
   return cn(
-    "-mb-px rounded-t-md border-b-2",
+    "-mb-px border-b-2",
     isSelected
       ? "border-primary text-foreground"
       : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
@@ -147,17 +171,16 @@ export function AccessibleTabBar<TValue extends string = string>({
     event: React.KeyboardEvent<HTMLButtonElement>,
     tab: AccessibleTabItem<TValue>
   ) => {
-    if (
-      event.key === "ArrowRight" ||
-      event.key === "ArrowLeft" ||
-      event.key === "Home" ||
-      event.key === "End"
-    ) {
-      const target = getNextEnabledTab(enabledTabs, tab.value, event.key);
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    const navKey = resolveNavigationKey(event.key, event.currentTarget);
+    if (navKey) {
+      const target = getNextEnabledTab(enabledTabs, tab.value, navKey);
       if (!target) return;
       event.preventDefault();
-      const targetEl = buttonRefs.current.get(target.value);
-      targetEl?.focus();
+      buttonRefs.current.get(target.value)?.focus();
       if (activationMode === "automatic" && target.value !== value) {
         onValueChange(target.value);
       }
@@ -242,9 +265,7 @@ export function AccessibleTabBar<TValue extends string = string>({
               <span
                 className={cn(
                   "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-                  isSelected
-                    ? "bg-primary/10 text-primary"
-                    : "bg-muted text-muted-foreground"
+                  getBadgeVariantClass(variant, isSelected)
                 )}
               >
                 {tab.badge}

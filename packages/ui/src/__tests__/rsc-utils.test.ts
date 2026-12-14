@@ -53,6 +53,12 @@ describe("@abeta.dev/ui/utils — safeHttpUrl & escapeHtml", () => {
       "/\\evil.example.com",
       "/relative/path",
       "https://example.com/\nheader-inject",
+      "\nhttps://example.com/leading-lf",
+      "https://example.com/trailing-cr\r",
+      "\thttps://example.com/leading-tab",
+      "https://example.com/\x85c1-control",
+      "https:///evil.com",
+      "https://\\evil.com",
       "not a url",
     ];
     for (const raw of blocked) {
@@ -97,6 +103,19 @@ describe("@abeta.dev/ui/utils — CWE-1236 spreadsheet sanitization, CSV & XLSX"
     expect(sanitizeSpreadsheetValue("|calc")).toBe("'|calc");
     expect(sanitizeSpreadsheetValue("%TEMP%")).toBe("'%TEMP%");
     expect(sanitizeSpreadsheetValue("   =1+1")).toBe("'   =1+1");
+
+    // Unicode whitespace, DEL, C1 control, and bidi/zero-width CWE-1236 bypasses
+    expect(sanitizeSpreadsheetValue("\u3000=CMD()")).toBe("'\u3000=CMD()");
+    expect(sanitizeSpreadsheetValue("\u2003=1+1")).toBe("'\u2003=1+1");
+    expect(sanitizeSpreadsheetValue("\u200d=1+1")).toBe("'\u200d=1+1");
+    expect(sanitizeSpreadsheetValue("\u2060=1+1")).toBe("'\u2060=1+1");
+    expect(sanitizeSpreadsheetValue("\x7f=1+1")).toBe("'\x7f=1+1");
+    expect(sanitizeSpreadsheetValue("\x85=1+1")).toBe("'\x85=1+1");
+    expect(sanitizeSpreadsheetValue("\u202e=1+1")).toBe("'\u202e=1+1");
+
+    // Safe conversion of null-prototype objects without throwing
+    const nullProto = Object.create(null) as Record<string, unknown>;
+    expect(sanitizeSpreadsheetValue(nullProto)).toBe("[object Object]");
   });
 
   it("builds RFC 4180 CSV with csvSafeCell, BOM, and custom line endings", () => {
@@ -173,6 +192,63 @@ describe("@abeta.dev/ui/utils — CWE-1236 spreadsheet sanitization, CSV & XLSX"
     expect(blob.type).toBe(XLSX_MIME_TYPE);
     expect(blob.size).toBeGreaterThan(100);
   });
+
+  it("hardens XLSX sheet names (quotes, controls, surrogate pairs), XML 1.0 non-chars, NaN/Infinity, DOS date, and multibyte ZIP lengths", () => {
+    const emojiEdgeName = `${"A".repeat(30)}📊extra`;
+    const quoteEdgeName = `${"B".repeat(30)}'extra`;
+    const loneHighSurrogate = `Bad${String.fromCharCode(0xd800)}Text`;
+
+    const bytes = buildXlsxBytes([
+      {
+        name: "  'Quoted\x00Tab'  ",
+        headers: ["Emoji 🚀", "NonChar", "NaNCol", "InfCol"],
+        rows: [
+          ["日本語テスト 🎉", `Clean\ufffe\uffff${loneHighSurrogate}`, Number.NaN, Number.POSITIVE_INFINITY],
+        ],
+      },
+      { name: emojiEdgeName, rows: [["ok"]] },
+      { name: quoteEdgeName, rows: [["ok"]] },
+    ]);
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // Valid PKWARE DOS date 0x0021 (1980-01-01) in first local header
+    expect(view.getUint16(12, true)).toBe(0x0021);
+
+    // Walk every local file header and verify UTF-8 byte lengths match ZIP structure cleanly
+    let offset = 0;
+    let localEntryCount = 0;
+    while (offset < bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+      expect(view.getUint16(offset + 12, true)).toBe(0x0021);
+      const compLen = view.getUint32(offset + 18, true);
+      const uncompLen = view.getUint32(offset + 22, true);
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      expect(compLen).toBe(uncompLen);
+      offset += 30 + nameLen + extraLen + compLen;
+      localEntryCount += 1;
+    }
+    // 5 metadata files + 3 sheets = 8 local entries; central directory begins right after
+    expect(localEntryCount).toBe(8);
+    expect(view.getUint32(offset, true)).toBe(0x02014b50);
+    // Valid DOS date in central directory header too
+    expect(view.getUint16(offset + 14, true)).toBe(0x0021);
+
+    const decoded = new TextDecoder().decode(bytes);
+    // Leading/trailing quotes & NUL stripped from sheet name
+    expect(decoded).toContain('name="QuotedTab"');
+    // Surrogate pair not split at 31-char boundary (30 'A's only)
+    expect(decoded).toContain(`name="${"A".repeat(30)}"`);
+    // Trailing single quote trimmed after 31-char slice
+    expect(decoded).toContain(`name="${"B".repeat(30)}"`);
+    // Valid astral emoji preserved, XML 1.0 0xFFFE/0xFFFF & lone surrogate stripped
+    expect(decoded).toContain("日本語テスト 🎉");
+    expect(decoded).toContain(">CleanBadText<");
+    expect(decoded).not.toContain("\ufffe");
+    expect(decoded).not.toContain("\uffff");
+    // NaN / Infinity cells omitted rather than emitting empty inlineStr tags
+    expect(decoded).not.toContain('r="C2"');
+    expect(decoded).not.toContain('r="D2"');
+  });
 });
 
 describe("@abeta.dev/ui/utils — HTTP helpers", () => {
@@ -226,6 +302,22 @@ describe("@abeta.dev/ui/utils — HTTP helpers", () => {
       "default.csv"
     );
     expect(parseContentDispositionFilename(undefined)).toBeNull();
+
+    // Reject xfilename*= spoofing and strip Unicode RLO bidi extension spoofing
+    expect(
+      parseContentDispositionFilename(
+        `attachment; xfilename*=UTF-8''evil.exe; filename="invoice.pdf"`
+      )
+    ).toBe("invoice.pdf");
+    expect(
+      parseContentDispositionFilename(
+        `attachment; filename="invoice_\u202Efdp.exe"`
+      )
+    ).toBe("invoice_fdp.exe");
+    // Single-pass escaped backslash + quote handling
+    expect(
+      parseContentDispositionFilename(`attachment; filename="dir\\\\\\"quoted\\".csv"`)
+    ).toBe('"quoted".csv');
   });
 });
 
@@ -315,5 +407,68 @@ describe("@abeta.dev/ui/utils — createOfflineRetryQueue", () => {
 
     const cleared = queue.clear();
     expect(cleared.entries).toHaveLength(0);
+  });
+
+  it("preserves concurrent enqueues during async flush, serializes overlapping flushes, and sanitizes tampered storage", async () => {
+    let clock = 1000;
+    let seq = 0;
+    const storage = createMemoryStorage({
+      race_q: JSON.stringify([
+        { id: "", createdAt: 100, attempts: 0, payload: { n: 0 } },
+        { id: "bad-nan", createdAt: Number.NaN, attempts: 0, payload: { n: -1 } },
+        { id: "bad-neg", createdAt: 100, attempts: -2, payload: { n: -2 } },
+      ]),
+    });
+
+    const queue = createOfflineRetryQueue<{ n: number }>({
+      storageKey: "race_q",
+      storage,
+      maxItems: Number.NaN,
+      maxAttempts: Number.NaN,
+      now: () => (clock += 10),
+      generateId: () => `e-${++seq}`,
+    });
+
+    // Tampered invalid entries filtered out cleanly
+    expect(queue.list()).toHaveLength(0);
+
+    queue.enqueue({ n: 1 });
+
+    let releaseFirst!: () => void;
+    let markFirstStarted!: () => void;
+    const firstStarted = new Promise<void>((res) => {
+      markFirstStarted = res;
+    });
+    const firstGate = new Promise<void>((res) => {
+      releaseFirst = res;
+    });
+    const processed: number[] = [];
+
+    const flush1Promise = queue.flush(async (entry) => {
+      processed.push(entry.payload.n);
+      if (entry.payload.n === 1) {
+        markFirstStarted();
+        await firstGate;
+      }
+      return "ok";
+    });
+
+    await firstStarted;
+    // While flush1 is awaiting item 1, concurrently enqueue item 2 AND call flush again
+    queue.enqueue({ n: 2 });
+    const flush2Promise = queue.flush(async (entry) => {
+      processed.push(entry.payload.n);
+      return "ok";
+    });
+
+    releaseFirst();
+    const [r1, r2] = await Promise.all([flush1Promise, flush2Promise]);
+
+    // Item 1 processed once by flush1, item 2 preserved during flush1 and processed once by flush2
+    expect(processed).toEqual([1, 2]);
+    expect(r1.succeeded).toBe(1);
+    expect(r1.remaining.map((e) => e.payload.n)).toEqual([2]);
+    expect(r2.succeeded).toBe(1);
+    expect(r2.remaining).toHaveLength(0);
   });
 });

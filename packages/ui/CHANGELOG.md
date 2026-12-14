@@ -9,16 +9,16 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - Removed orphaned `xlsx`, `jspdf`, and `jspdf-autotable` optional peer dependencies from `package.json` and `tsup.config.ts`.
-- Added zero-dependency OOXML + CRC32 store-ZIP `.xlsx` writer (`buildXlsxBlob`, `buildXlsxBytes`) and hardened `sanitizeSpreadsheetValue` against CWE-1236 leading control/invisible-character numeric bypasses.
+- Added zero-dependency OOXML + CRC32 store-ZIP `.xlsx` writer (`buildXlsxBlob`, `buildXlsxBytes`) with valid PKWARE DOS headers, ZIP32 bounds checks, surrogate-safe 31-char sheet sanitization, and XML 1.0 illegal control/non-character/unpaired-surrogate stripping; hardened `sanitizeSpreadsheetValue` against full ASCII/C1/Unicode-whitespace CWE-1236 bypasses, `safeHttpUrl` against control-char & extra-slash authorities, `parseContentDispositionFilename` against parameter & RLO spoofing, and `printHtmlDocument` against popup `SecurityError` & timer/iframe leaks.
 
 ### Added
 - Expanded RSC/Node-safe `@abeta.dev/ui/utils` with `safeHttpUrl`, pure `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, and `classifyHttpRetryStatus`.
 - Exposed lightweight `@abeta.dev/ui/hooks` leaf subpath exporting 10 pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix UI, Recharts, or Lucide bloat.
-- Added `useKeyedAsyncResource` and `useMutationAction` async lifecycle hooks.
-- Added `AccessibleTabBar` + `getTabPanelProps`, `ResponsiveDialog`, `ErrorBoundary` `variant` (`"page" | "panel" | "inline"`) & `labels` props, and `PanelErrorBoundary` convenience wrapper, backed by Vitest + `axe-core` tests and Storybook 10 stories.
+- Added `useKeyedAsyncResource` (with truthful `resolvedKey` tracking across `keepPreviousData`) and `useMutationAction` (with exception-safe `getBusyId` locking) async lifecycle hooks.
+- Added `AccessibleTabBar` + `getTabPanelProps` (LTR/RTL keyboard nav preserving modifier shortcuts, accessible pills badge contrast), `ResponsiveDialog` (LIFO focus trap, ref-counted scroll lock, dark-mode safe scrim, hydration-safe portal), `ErrorBoundary` `variant` (`"page" | "panel" | "inline"`), `labels`, `showErrorDetails`, and non-`Error` throw normalization, plus `PanelErrorBoundary` convenience wrapper, backed by Vitest + `axe-core` tests and Storybook 10 stories.
 
 ### Changed
-- Upgraded `useOfflineQueue` backward-compatibly with `SyncOutcome` (4xx drop vs 5xx retry), `dedupeKey`, bounded FIFO `maxItems`, and storage quota error surfacing (`storageError`, `onStorageError`, `onItemDropped`).
+- Upgraded `useOfflineQueue` and `createOfflineRetryQueue` backward-compatibly with serialized/reconciled concurrent `flush()`, `SyncOutcome` (4xx drop vs 5xx retry), `dedupeKey`, bounded FIFO `maxItems`, IDB handle cleanup, and storage quota error surfacing (`storageError`, `onStorageError`, `onItemDropped`) with in-memory flush fallback.
 
 ## [0.23.2] - 2026-12-10
 

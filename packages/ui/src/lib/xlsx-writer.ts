@@ -47,26 +47,65 @@ function computeCrc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+const XML_ESCAPE_FAST_RE =
+  // eslint-disable-next-line no-control-regex
+  /[&<>"'\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/;
+
+function isIllegalXmlCharCode(code: number): boolean {
+  return (
+    code <= 0x08 ||
+    code === 0x0b ||
+    code === 0x0c ||
+    (code >= 0x0e && code <= 0x1f) ||
+    code === 0xfffe ||
+    code === 0xffff
+  );
+}
+
+function escapeXmlChar(ch: string): string {
+  switch (ch) {
+    case "&":
+      return "&amp;";
+    case "<":
+      return "&lt;";
+    case ">":
+      return "&gt;";
+    case '"':
+      return "&quot;";
+    case "'":
+      return "&apos;";
+    default:
+      return ch;
+  }
+}
+
+function readValidSurrogatePair(value: string, index: number): string | null {
+  const nextCode = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+  if (nextCode >= 0xdc00 && nextCode <= 0xdfff) {
+    return value.slice(index, index + 2);
+  }
+  return null;
+}
+
 function escapeXml(value: string): string {
+  if (!XML_ESCAPE_FAST_RE.test(value)) {
+    return value;
+  }
   let out = "";
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    // Strip illegal XML 1.0 control characters so Excel never prompts for repair.
-    if (
-      (code <= 0x08) ||
-      code === 0x0b ||
-      code === 0x0c ||
-      (code >= 0x0e && code <= 0x1f)
-    ) {
+    if (isIllegalXmlCharCode(code) || (code >= 0xdc00 && code <= 0xdfff)) {
       continue;
     }
-    const ch = value.charAt(i);
-    if (ch === "&") out += "&amp;";
-    else if (ch === "<") out += "&lt;";
-    else if (ch === ">") out += "&gt;";
-    else if (ch === '"') out += "&quot;";
-    else if (ch === "'") out += "&apos;";
-    else out += ch;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const pair = readValidSurrogatePair(value, i);
+      if (pair) {
+        out += pair;
+        i += 1;
+      }
+      continue;
+    }
+    out += escapeXmlChar(value.charAt(i));
   }
   return out;
 }
@@ -82,24 +121,78 @@ function columnIndexToName(zeroBasedIndex: number): string {
   return name;
 }
 
-function trimSingleQuotes(value: string): string {
-  let start = 0;
-  let end = value.length;
-  while (start < end && value.charAt(start) === "'") start += 1;
-  while (end > start && value.charAt(end - 1) === "'") end -= 1;
-  return value.slice(start, end);
+function isSheetControlCode(code: number): boolean {
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0xfffe ||
+    code === 0xffff
+  );
+}
+
+function stripSheetControlChars(value: string): string {
+  let out = "";
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (isSheetControlCode(code) || (code >= 0xdc00 && code <= 0xdfff)) {
+      continue;
+    }
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const pair = readValidSurrogatePair(value, i);
+      if (pair) {
+        out += pair;
+        i += 1;
+      }
+      continue;
+    }
+    out += value.charAt(i);
+  }
+  return out;
+}
+
+function sliceSafeUtf16(value: string, maxUnits: number): string {
+  if (value.length <= maxUnits) {
+    return value;
+  }
+  let end = maxUnits;
+  // Avoid cutting between a high surrogate and low surrogate.
+  if (end > 0) {
+    const lastCode = value.charCodeAt(end - 1);
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  return value.slice(0, end);
+}
+
+function trimQuotesAndWhitespace(value: string): string {
+  let current = value.trim();
+  while (current.length > 0) {
+    let start = 0;
+    let end = current.length;
+    while (start < end && current.charAt(start) === "'") start += 1;
+    while (end > start && current.charAt(end - 1) === "'") end -= 1;
+    const next = current.slice(start, end).trim();
+    if (next === current) {
+      break;
+    }
+    current = next;
+  }
+  return current;
 }
 
 function sanitizeSheetName(raw: string, fallbackIndex: number, usedNames: Set<string>): string {
-  const cleaned = trimSingleQuotes(raw.replace(/[:\\/?*[\]]/g, " "))
-    .trim()
-    .slice(0, 31);
+  const stripped = stripSheetControlChars(raw).replace(/[:\\/?*[\]]/g, " ");
+  const cleaned = trimQuotesAndWhitespace(sliceSafeUtf16(trimQuotesAndWhitespace(stripped), 31));
   const base = cleaned || `Sheet${fallbackIndex + 1}`;
   let candidate = base;
   let suffix = 2;
   while (usedNames.has(candidate.toLowerCase())) {
     const tag = ` (${suffix})`;
-    candidate = `${base.slice(0, Math.max(1, 31 - tag.length))}${tag}`;
+    const prefix = trimQuotesAndWhitespace(
+      sliceSafeUtf16(base, Math.max(1, 31 - tag.length))
+    ) || "S";
+    candidate = `${prefix}${tag}`;
     suffix += 1;
   }
   usedNames.add(candidate.toLowerCase());
@@ -111,6 +204,9 @@ function buildCellXml(raw: unknown, colIndex: number, rowNum: number): string | 
     return null;
   }
   const safe = sanitizeSpreadsheetValue(raw);
+  if (safe === "") {
+    return null;
+  }
   const ref = `${columnIndexToName(colIndex)}${rowNum}`;
 
   if (typeof safe === "number" && Number.isFinite(safe)) {
@@ -152,10 +248,21 @@ function buildWorksheetXml(sheet: XlsxSheetInput): string {
   return `${XML_DECL}<worksheet xmlns="${NS_MAIN}"><sheetData>${rowXmlParts.join("")}</sheetData></worksheet>`;
 }
 
+const DOS_DATE_1980_01_01 = 0x0021;
+const MAX_ZIP32_ENTRIES = 0xffff;
+const MAX_ZIP32_SIZE = 0xffffffff;
+
 function buildStoreZip(files: ReadonlyArray<{ path: string; content: string }>): Uint8Array {
+  if (files.length > MAX_ZIP32_ENTRIES) {
+    throw new RangeError(`XLSX ZIP32 entry limit exceeded (${files.length} > ${MAX_ZIP32_ENTRIES})`);
+  }
+
   const entries: ZipEntry[] = files.map((file) => {
     const nameBytes = textEncoder.encode(file.path);
     const data = textEncoder.encode(file.content);
+    if (nameBytes.length > MAX_ZIP32_ENTRIES || data.length > MAX_ZIP32_SIZE) {
+      throw new RangeError(`XLSX ZIP32 entry "${file.path}" exceeds 32-bit ZIP limits`);
+    }
     return { nameBytes, data, crc32: computeCrc32(data) };
   });
 
@@ -164,6 +271,10 @@ function buildStoreZip(files: ReadonlyArray<{ path: string; content: string }>):
   for (const entry of entries) {
     localTotal += 30 + entry.nameBytes.length + entry.data.length;
     centralTotal += 46 + entry.nameBytes.length;
+  }
+
+  if (localTotal > MAX_ZIP32_SIZE || centralTotal > MAX_ZIP32_SIZE) {
+    throw new RangeError("XLSX ZIP32 archive exceeds 4 GiB offset limit");
   }
 
   const out = new Uint8Array(localTotal + centralTotal + 22);
@@ -177,6 +288,7 @@ function buildStoreZip(files: ReadonlyArray<{ path: string; content: string }>):
     view.setUint16(pos + 4, 20, true);
     view.setUint16(pos + 6, 0x0800, true);
     view.setUint16(pos + 8, 0, true);
+    view.setUint16(pos + 12, DOS_DATE_1980_01_01, true);
     view.setUint32(pos + 14, entry.crc32, true);
     view.setUint32(pos + 18, entry.data.length, true);
     view.setUint32(pos + 22, entry.data.length, true);
@@ -196,6 +308,7 @@ function buildStoreZip(files: ReadonlyArray<{ path: string; content: string }>):
     view.setUint16(pos + 6, 20, true);
     view.setUint16(pos + 8, 0x0800, true);
     view.setUint16(pos + 10, 0, true);
+    view.setUint16(pos + 14, DOS_DATE_1980_01_01, true);
     view.setUint32(pos + 16, entry.crc32, true);
     view.setUint32(pos + 20, entry.data.length, true);
     view.setUint32(pos + 24, entry.data.length, true);
@@ -284,5 +397,5 @@ export function buildXlsxBytes(sheets: readonly XlsxSheetInput[]): Uint8Array {
  */
 export function buildXlsxBlob(sheets: readonly XlsxSheetInput[]): Blob {
   const bytes = buildXlsxBytes(sheets);
-  return new Blob([bytes.buffer as ArrayBuffer], { type: XLSX_MIME_TYPE });
+  return new Blob([bytes.slice()], { type: XLSX_MIME_TYPE });
 }

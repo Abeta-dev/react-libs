@@ -73,15 +73,15 @@ export function useMutationAction<TArgs extends unknown[] = [], TResult = void>(
       }
 
       inFlightRef.current = true;
-      const derivedId = explicitId ?? optionsRef.current.getBusyId?.(...args) ?? null;
-
-      if (mountedRef.current) {
-        setIsPending(true);
-        setBusyId(derivedId);
-        setError(null);
-      }
-
       try {
+        const derivedId = explicitId ?? optionsRef.current.getBusyId?.(...args) ?? null;
+
+        if (mountedRef.current) {
+          setIsPending(true);
+          setBusyId(derivedId);
+          setError(null);
+        }
+
         const result = await actionRef.current(...args);
         if (mountedRef.current) {
           setData(result);

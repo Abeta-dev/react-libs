@@ -305,6 +305,32 @@ describe('downloadFromBackend', () => {
       'Download failed: Internal Server Error'
     );
   });
+
+  it('rejects backslash authority bypasses, control chars, and cleartext HTTP apiBase on HTTPS origins', async () => {
+    localStorageMock.setItem('auth_jwt', 'jwt-token');
+    await expect(downloadFileSecurely('/\\evil.com/steal', 'x')).rejects.toThrow(
+      'Untrusted download URL'
+    );
+    await expect(downloadFileSecurely('\nhttps://api.example.com/export', 'x')).rejects.toThrow(
+      'Untrusted download URL'
+    );
+
+    const origLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { protocol: 'https:', origin: 'https://app.example.com' },
+    });
+    try {
+      await expect(
+        downloadFileSecurely('/api/export', 'x', {}, 'auth_jwt', undefined, 'http://insecure.example.com')
+      ).rejects.toThrow('Untrusted download URL origin');
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: origLocation,
+      });
+    }
+  });
 });
 
 // ─── exportData — XLSX (Zero-Dependency Pure-TS OOXML Writer) ────────────────
@@ -360,6 +386,19 @@ describe('exportData — XLSX', () => {
     expect(text).toContain('>name<');
     expect(text).toContain('>price<');
     expect(text).toContain('>qty<');
+  });
+
+  it('does not leak prototype properties when column key targets inherited Object.prototype keys', async () => {
+    await exportData(sampleData, 'proto-safe', 'xlsx', {
+      columns: [
+        { header: 'ID', key: 'id' },
+        { header: 'Proto', key: 'toString' },
+        { header: 'Ctor', key: 'constructor' },
+      ],
+    });
+    const { text } = await readLastBlobText();
+    expect(text).not.toContain('function toString');
+    expect(text).not.toContain('function Object');
   });
 
   it('neutralizes spreadsheet formula injection and CWE-1236 numeric bypasses in XLSX cells', async () => {

@@ -31,7 +31,8 @@ export interface KeyedAsyncResourceState<T> {
 }
 
 interface InternalResourceState<T> {
-  key: string | null;
+  requestKey: string | null;
+  dataKey: string | null;
   data: T | undefined;
   error: Error | null;
   status: "idle" | "loading" | "success" | "error";
@@ -76,8 +77,20 @@ export function useKeyedAsyncResource<T>(
 
   const [state, setState] = React.useState<InternalResourceState<T>>(() =>
     hasInitialData
-      ? { key: normalizedKey, data: initialData, error: null, status: "success" }
-      : { key: null, data: undefined, error: null, status: "idle" }
+      ? {
+          requestKey: normalizedKey,
+          dataKey: normalizedKey,
+          data: initialData,
+          error: null,
+          status: "success",
+        }
+      : {
+          requestKey: null,
+          dataKey: null,
+          data: undefined,
+          error: null,
+          status: "idle",
+        }
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
@@ -87,6 +100,9 @@ export function useKeyedAsyncResource<T>(
 
   const onErrorRef = React.useRef(onError);
   onErrorRef.current = onError;
+
+  const keepPreviousDataRef = React.useRef(keepPreviousData);
+  keepPreviousDataRef.current = keepPreviousData;
 
   const initialKeyRef = React.useRef<string | null>(hasInitialData ? normalizedKey : null);
   const skipInitialFetchRef = React.useRef<boolean>(hasInitialData);
@@ -99,13 +115,14 @@ export function useKeyedAsyncResource<T>(
   const setData: React.Dispatch<React.SetStateAction<T | undefined>> = React.useCallback(
     (updater) => {
       setState((prev) => {
-        const currentValue = prev.key === normalizedKey ? prev.data : undefined;
+        const currentValue = prev.dataKey === normalizedKey ? prev.data : undefined;
         const nextValue =
           typeof updater === "function"
             ? (updater as (prevState: T | undefined) => T | undefined)(currentValue)
             : updater;
         return {
-          key: normalizedKey,
+          requestKey: normalizedKey,
+          dataKey: nextValue === undefined ? null : normalizedKey,
           data: nextValue,
           error: null,
           status: nextValue === undefined ? "idle" : "success",
@@ -118,6 +135,9 @@ export function useKeyedAsyncResource<T>(
   React.useEffect(() => {
     if (!enabled || normalizedKey === null) {
       requestSeqRef.current += 1;
+      setState((prev) =>
+        prev.status === "loading" ? { ...prev, status: "idle" } : prev
+      );
       return;
     }
 
@@ -140,10 +160,12 @@ export function useKeyedAsyncResource<T>(
     const controller = new AbortController();
 
     setState((prev) => {
-      const sameKey = prev.key === normalizedKey;
+      const sameDataKey = prev.dataKey === normalizedKey;
+      const preserveData = sameDataKey || keepPreviousDataRef.current;
       return {
-        key: normalizedKey,
-        data: sameKey || keepPreviousData ? prev.data : undefined,
+        requestKey: normalizedKey,
+        dataKey: preserveData ? prev.dataKey : null,
+        data: preserveData ? prev.data : undefined,
         error: null,
         status: "loading",
       };
@@ -157,39 +179,47 @@ export function useKeyedAsyncResource<T>(
     }
 
     requestPromise.then(
-        (result) => {
-          if (seq !== requestSeqRef.current || controller.signal.aborted) {
-            return;
-          }
-          setState({
-            key: normalizedKey,
-            data: result,
-            error: null,
-            status: "success",
-          });
-        },
-        (err: unknown) => {
-          if (seq !== requestSeqRef.current || isAbortLikeError(err, controller.signal)) {
-            return;
-          }
-          const normalized = toError(err);
-          setState((prev) => ({
-            key: normalizedKey,
-            data: prev.key === normalizedKey || keepPreviousData ? prev.data : undefined,
+      (result) => {
+        if (seq !== requestSeqRef.current || controller.signal.aborted) {
+          return;
+        }
+        setState({
+          requestKey: normalizedKey,
+          dataKey: normalizedKey,
+          data: result,
+          error: null,
+          status: "success",
+        });
+      },
+      (err: unknown) => {
+        if (seq !== requestSeqRef.current || isAbortLikeError(err, controller.signal)) {
+          return;
+        }
+        const normalized = toError(err);
+        setState((prev) => {
+          const sameDataKey = prev.dataKey === normalizedKey;
+          const preserveData = sameDataKey || keepPreviousDataRef.current;
+          return {
+            requestKey: normalizedKey,
+            dataKey: preserveData ? prev.dataKey : null,
+            data: preserveData ? prev.data : undefined,
             error: normalized,
             status: "error",
-          }));
-          onErrorRef.current?.(normalized);
-        }
-      );
+          };
+        });
+        onErrorRef.current?.(normalized);
+      }
+    );
 
     return () => {
+      requestSeqRef.current += 1;
       controller.abort();
     };
-  }, [normalizedKey, enabled, keepPreviousData, reloadNonce]);
+  }, [normalizedKey, enabled, reloadNonce]);
 
-  const isKeyMatched = normalizedKey !== null && state.key === normalizedKey;
-  const shouldHideMismatch = !isKeyMatched && !keepPreviousData;
+  const isRequestKeyMatched = normalizedKey !== null && state.requestKey === normalizedKey;
+  const isDataKeyMatched = normalizedKey !== null && state.dataKey === normalizedKey;
+  const shouldHideMismatch = !isDataKeyMatched && !keepPreviousData;
 
   let exposedData: T | undefined;
   if (normalizedKey === null) {
@@ -200,12 +230,14 @@ export function useKeyedAsyncResource<T>(
     exposedData = state.data;
   }
 
-  const exposedError = isKeyMatched ? state.error : null;
+  const exposedError = isRequestKeyMatched ? state.error : null;
 
   const isPendingFetch =
     enabled &&
     normalizedKey !== null &&
-    (state.status === "loading" || (!isKeyMatched && !(skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current)));
+    ((isRequestKeyMatched && state.status === "loading") ||
+      (!isRequestKeyMatched &&
+        !(skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current)));
 
   const hasVisibleData = exposedData !== undefined;
   const isLoading = isPendingFetch && !hasVisibleData;
@@ -216,7 +248,7 @@ export function useKeyedAsyncResource<T>(
     error: exposedError,
     isLoading,
     isRefreshing,
-    resolvedKey: isKeyMatched && state.data !== undefined ? state.key : null,
+    resolvedKey: hasVisibleData ? state.dataKey : null,
     refetch,
     setData,
   };

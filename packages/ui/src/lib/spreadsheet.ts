@@ -26,11 +26,44 @@ function isCleanFiniteNumericString(str: string): boolean {
 }
 
 function isInvisibleOrControlCode(code: number): boolean {
-  return code <= 0x1f || code === 0x200b || code === 0xfeff;
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0x00ad ||
+    (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2060 && code <= 0x206f) ||
+    code === 0xfeff
+  );
+}
+
+function isUnicodeWhitespaceCode(code: number): boolean {
+  return (
+    code === 0x20 ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    code === 0x180e ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
+  );
 }
 
 function isLeadingTrimSkipCode(code: number): boolean {
-  return code <= 0x20 || code === 0xa0 || code === 0x200b || code === 0xfeff;
+  return isInvisibleOrControlCode(code) || isUnicodeWhitespaceCode(code);
+}
+
+function safeToString(val: unknown): string {
+  if (typeof val === "string") return val;
+  if (typeof val === "symbol") return val.toString();
+  try {
+    return String(val);
+  } catch {
+    return Object.prototype.toString.call(val);
+  }
 }
 
 function hasDangerousSpreadsheetPrefix(str: string): boolean {
@@ -76,7 +109,7 @@ export function sanitizeSpreadsheetValue(val: unknown): string | number | boolea
     return Number.isFinite(val) ? val : "";
   }
 
-  const str = String(val);
+  const str = safeToString(val);
   return hasDangerousSpreadsheetPrefix(str) ? `'${str}` : str;
 }
 

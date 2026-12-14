@@ -5,9 +5,12 @@ export { escapeHtml };
 export interface PrintHtmlDocumentOptions {
   /** Document title rendered in `<title>` (escaped for HTML safety). */
   title: string;
-  /** Inner HTML string placed inside `<body>`. */
+  /**
+   * Inner HTML string placed inside `<body>`.
+   * Callers MUST supply trusted markup or escape untrusted text with `escapeHtml`.
+   */
   bodyHtml: string;
-  /** Optional CSS rules appended inside `<style>`. */
+  /** Optional CSS rules appended inside `<style>` (`</style` sequences are neutralized). */
   styles?: string | undefined;
 }
 
@@ -68,16 +71,24 @@ export function printHtmlDocument(options: PrintHtmlDocumentOptions): boolean {
   const html = buildPrintDocumentHtml(options);
 
   if (typeof window.open === "function") {
-    const popup = window.open("", "_blank", "width=900,height=700");
-    if (popup && popup.document) {
-      try {
-        popup.opener = null;
-      } catch {
-        // Ignore read-only opener environments
+    try {
+      const popup = window.open("", "_blank", "width=900,height=700");
+      if (popup && popup.document) {
+        try {
+          popup.opener = null;
+        } catch {
+          // Ignore read-only opener environments
+        }
+        writeAndPrintDocument(popup, popup.document, html);
+        return true;
       }
-      writeAndPrintDocument(popup, popup.document, html);
-      return true;
+    } catch {
+      // Fall back to hidden iframe when popup access throws (e.g. sandboxed SecurityError)
     }
+  }
+
+  if (!document.body) {
+    return false;
   }
 
   const iframe = document.createElement("iframe");
@@ -93,7 +104,16 @@ export function printHtmlDocument(options: PrintHtmlDocumentOptions): boolean {
 
   document.body.appendChild(iframe);
 
+  let cleaned = false;
+  let fallbackTimer: number | null = null;
+
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (fallbackTimer !== null && typeof window.clearTimeout === "function") {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
@@ -110,10 +130,15 @@ export function printHtmlDocument(options: PrintHtmlDocumentOptions): boolean {
     frameWin.addEventListener("afterprint", cleanup, { once: true });
   }
 
-  writeAndPrintDocument(frameWin, frameDoc, html);
+  try {
+    writeAndPrintDocument(frameWin, frameDoc, html);
+  } catch {
+    cleanup();
+    return false;
+  }
 
   if (typeof window.setTimeout === "function") {
-    window.setTimeout(cleanup, 1000);
+    fallbackTimer = window.setTimeout(cleanup, 1000);
   }
 
   return true;

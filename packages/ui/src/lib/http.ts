@@ -136,11 +136,23 @@ export function buildQueryString(
   return options?.leadingQuestionMark ? `?${encoded}` : encoded;
 }
 
+function isUnsafeFilenameCharCode(code: number): boolean {
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0x061c ||
+    code === 0x200e ||
+    code === 0x200f ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069)
+  );
+}
+
 function sanitizeDownloadFilename(raw: string): string | null {
   let clean = "";
   for (let i = 0; i < raw.length; i += 1) {
     const code = raw.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) {
+    if (isUnsafeFilenameCharCode(code)) {
       continue;
     }
     clean += raw.charAt(i);
@@ -180,7 +192,7 @@ export function parseContentDispositionFilename(
   }
 
   // Priority 1: RFC 5987 extended parameter filename*=UTF-8''...
-  const extMatch = /filename\*\s*=\s*(?:"([^"]+)"|([^;\r\n]+))/i.exec(header);
+  const extMatch = /(?:^|[;\s])filename\*\s*=\s*(?:"([^"]+)"|([^;\r\n]+))/i.exec(header);
   const extRaw = extMatch?.[1] ?? extMatch?.[2];
   if (extRaw) {
     const decoded = decodeRfc5987Value(extRaw);
@@ -193,7 +205,7 @@ export function parseContentDispositionFilename(
   // Priority 2: Standard quoted filename="..."
   const quotedMatch = /(?:^|[;\s])filename\s*=\s*"((?:[^"\\]|\\.)*)"/i.exec(header);
   if (quotedMatch?.[1]) {
-    const unescaped = quotedMatch[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    const unescaped = quotedMatch[1].replace(/\\(["\\])/g, "$1");
     const safe = sanitizeDownloadFilename(unescaped);
     if (safe) return safe;
   }

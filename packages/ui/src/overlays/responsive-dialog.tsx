@@ -116,10 +116,35 @@ function ResponsiveDialogHeader({
   );
 }
 
+let activeScrollLocks = 0;
+let savedBodyOverflow: string | null = null;
+
+function acquireBodyScrollLock(): () => void {
+  if (typeof document === "undefined" || !document.body) {
+    return () => {};
+  }
+  if (activeScrollLocks === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  activeScrollLocks += 1;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeScrollLocks = Math.max(0, activeScrollLocks - 1);
+    if (activeScrollLocks === 0 && typeof document !== "undefined" && document.body) {
+      document.body.style.overflow = savedBodyOverflow ?? "";
+      savedBodyOverflow = null;
+    }
+  };
+}
+
 /**
  * Focus-trapped responsive modal that renders as a centered dialog on `sm:+` viewports
  * and a thumb-friendly bottom sheet on mobile (`< 640px`) viewports, with Escape handling,
- * body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
+ * ref-counted body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
  */
 export function ResponsiveDialog({
   open,
@@ -142,6 +167,11 @@ export function ResponsiveDialog({
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
   const descriptionId = React.useId();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleClose = React.useCallback(() => {
     onOpenChange(false);
@@ -150,14 +180,10 @@ export function ResponsiveDialog({
   useFocusTrap(dialogRef, open, closeOnEscape ? handleClose : undefined);
 
   React.useEffect(() => {
-    if (!open || typeof document === "undefined") {
+    if (!open) {
       return;
     }
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return acquireBodyScrollLock();
   }, [open]);
 
   if (!open) {
@@ -173,7 +199,7 @@ export function ResponsiveDialog({
         role="presentation"
         aria-hidden="true"
         data-testid="responsive-dialog-backdrop"
-        className="fixed inset-0 bg-foreground/50 backdrop-blur-[2px] transition-opacity"
+        className="fixed inset-0 bg-black/60 backdrop-blur-[2px] transition-opacity dark:bg-black/75"
         onClick={closeOnBackdropClick ? handleClose : undefined}
       />
 
@@ -221,7 +247,7 @@ export function ResponsiveDialog({
     </div>
   );
 
-  if (portal && typeof document !== "undefined" && document.body) {
+  if (portal && mounted && typeof document !== "undefined" && document.body) {
     return createPortal(dialogTree, document.body);
   }
 

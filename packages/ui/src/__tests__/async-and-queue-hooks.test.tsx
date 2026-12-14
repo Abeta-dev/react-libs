@@ -163,6 +163,48 @@ describe("useKeyedAsyncResource", () => {
     });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+
+  it("preserves truthful resolvedKey when keepPreviousData is true and does not re-fetch on toggle", async () => {
+    const reqA = createDeferred<string>();
+    const reqB = createDeferred<string>();
+    const fetcher = vi.fn((key: string, _signal: AbortSignal) =>
+      key === "entity-a" ? reqA.promise : reqB.promise
+    );
+
+    const { result, rerender } = renderHook(
+      ({ key, keepPreviousData }: { key: string; keepPreviousData: boolean }) =>
+        useKeyedAsyncResource(key, (signal) => fetcher(key, signal), { keepPreviousData }),
+      { initialProps: { key: "entity-a", keepPreviousData: true } }
+    );
+
+    await act(async () => {
+      reqA.resolve("Data A");
+      await reqA.promise;
+    });
+    expect(result.current.data).toBe("Data A");
+    expect(result.current.resolvedKey).toBe("entity-a");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // Toggling keepPreviousData must NOT re-fetch the same key
+    rerender({ key: "entity-a", keepPreviousData: false });
+    rerender({ key: "entity-a", keepPreviousData: true });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // Switching to entity-b keeps Data A visible, but resolvedKey stays "entity-a" (never lies!)
+    rerender({ key: "entity-b", keepPreviousData: true });
+    expect(result.current.data).toBe("Data A");
+    expect(result.current.resolvedKey).toBe("entity-a");
+    expect(result.current.isRefreshing).toBe(true);
+
+    // Even if entity-b fails, resolvedKey still truthfully reflects "entity-a"
+    await act(async () => {
+      reqB.reject(new Error("Entity B failed"));
+      await Promise.resolve();
+    });
+    expect(result.current.error?.message).toBe("Entity B failed");
+    expect(result.current.data).toBe("Data A");
+    expect(result.current.resolvedKey).toBe("entity-a");
+  });
 });
 
 describe("useMutationAction", () => {
@@ -247,6 +289,34 @@ describe("useMutationAction", () => {
     });
     expect(result.current.error).toBeNull();
   });
+
+  it("releases inFlightRef lock even if getBusyId throws synchronously", async () => {
+    let shouldThrowBusyId = true;
+    const action = vi.fn(async (id: string) => `ok:${id}`);
+    const { result } = renderHook(() =>
+      useMutationAction(action, {
+        getBusyId: (id) => {
+          if (shouldThrowBusyId) throw new Error("Busy ID failure");
+          return id;
+        },
+      })
+    );
+
+    await act(async () => {
+      await result.current.execute("row-1");
+    });
+    expect(result.current.error?.message).toBe("Busy ID failure");
+    expect(result.current.isPending).toBe(false);
+
+    // Subsequent execution must NOT be deadlocked
+    shouldThrowBusyId = false;
+    await act(async () => {
+      const res = await result.current.execute("row-2");
+      expect(res).toBe("ok:row-2");
+    });
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(result.current.data).toBe("ok:row-2");
+  });
 });
 
 describe("useOfflineQueue (v0.24.0 upgrades)", () => {
@@ -324,6 +394,36 @@ describe("useOfflineQueue (v0.24.0 upgrades)", () => {
     expect(result.current.storageError).toBeInstanceOf(Error);
     expect(onStorageError).toHaveBeenCalledTimes(1);
     expect(result.current.pendingCount).toBe(1);
+
+    setItemSpy.mockRestore();
+  });
+
+  it("flushes in-memory items when localStorage hits QuotaExceededError and never deadlocks isSyncing", async () => {
+    const syncHandler = vi.fn(async () => "ok" as const);
+    const { result } = renderHook(() =>
+      useOfflineQueue<{ id: string; text: string }>({
+        dbName: "v024_quota_flush_db",
+        storeName: "v024_quota_flush_store",
+        syncHandler,
+      })
+    );
+
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+    });
+
+    await act(async () => {
+      await result.current.enqueue({ id: "mem-1", text: "in-memory" });
+    });
+    expect(result.current.pendingCount).toBe(1);
+
+    await act(async () => {
+      const stats = await result.current.flushQueue();
+      expect(stats.successCount).toBe(1);
+    });
+    expect(syncHandler).toHaveBeenCalledWith(expect.objectContaining({ id: "mem-1" }));
+    expect(result.current.pendingCount).toBe(0);
+    expect(result.current.isSyncing).toBe(false);
 
     setItemSpy.mockRestore();
   });

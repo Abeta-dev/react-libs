@@ -34,6 +34,12 @@ export interface ErrorBoundaryProps {
   variant?: ErrorBoundaryVariant | undefined;
   /** Customizable copy for the built-in fallback states. */
   labels?: ErrorBoundaryLabels | undefined;
+  /**
+   * Whether the built-in fallback may display `error.message` when `labels.description` is omitted.
+   * Set to `false` in production surfaces where internal error details should never be exposed to end users.
+   * (default: `true` for backward compatibility)
+   */
+  showErrorDetails?: boolean | undefined;
   /** Optional className applied to the built-in fallback wrapper. */
   className?: string | undefined;
 }
@@ -48,8 +54,17 @@ function areResetKeysDifferent(
   nextKeys: unknown[] = []
 ): boolean {
   if (prevKeys.length !== nextKeys.length) return true;
-  // eslint-disable-next-line security/detect-object-injection
-  return prevKeys.some((k, i) => !Object.is(k, nextKeys[i]));
+  return prevKeys.some((k, i) => !Object.is(k, nextKeys.at(i)));
+}
+
+function normalizeBoundaryError(thrown: unknown): Error {
+  if (thrown instanceof Error) {
+    return thrown;
+  }
+  if (typeof thrown === "string" && thrown.trim().length > 0) {
+    return new Error(thrown.trim());
+  }
+  return new Error("An unexpected error occurred while rendering this component.");
 }
 
 function defaultTitleForVariant(variant: ErrorBoundaryVariant): string {
@@ -84,6 +99,7 @@ function BuiltInErrorFallback({
       <div
         role="alert"
         aria-live="assertive"
+        aria-atomic="true"
         data-variant="inline"
         className={cn(
           "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-foreground",
@@ -121,6 +137,7 @@ function BuiltInErrorFallback({
       <div
         role="alert"
         aria-live="assertive"
+        aria-atomic="true"
         data-variant="panel"
         className={cn(
           "flex flex-col items-start gap-4 rounded-xl border border-destructive/30 bg-card p-5 text-card-foreground shadow-sm",
@@ -175,15 +192,15 @@ export class ErrorBoundary extends React.Component<
     };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
     return {
       hasError: true,
-      error,
+      error: normalizeBoundaryError(error),
     };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    this.props.onError?.(error, errorInfo);
+  componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
+    this.props.onError?.(normalizeBoundaryError(error), errorInfo);
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
@@ -207,7 +224,14 @@ export class ErrorBoundary extends React.Component<
 
   render() {
     const { hasError, error } = this.state;
-    const { fallback, children, variant = "page", labels, className } = this.props;
+    const {
+      fallback,
+      children,
+      variant = "page",
+      labels,
+      showErrorDetails = true,
+      className,
+    } = this.props;
 
     if (!hasError || !error) {
       return children ?? null;
@@ -224,15 +248,17 @@ export class ErrorBoundary extends React.Component<
       return fallback;
     }
 
+    const fallbackDescription =
+      "An unexpected error occurred while rendering this component.";
+    const resolvedDescription =
+      labels?.description ??
+      (showErrorDetails && error.message ? error.message : fallbackDescription);
+
     return (
       <BuiltInErrorFallback
         variant={variant}
         title={labels?.title ?? defaultTitleForVariant(variant)}
-        description={
-          labels?.description ??
-          (error.message ||
-            "An unexpected error occurred while rendering this component.")
-        }
+        description={resolvedDescription}
         retryLabel={labels?.retryLabel ?? "Try again"}
         onRetry={this.resetErrorBoundary}
         className={className}

@@ -191,6 +191,46 @@ describe("printHtmlDocument", () => {
     expect(frameFocus).toHaveBeenCalledTimes(1);
     expect(framePrint).toHaveBeenCalledTimes(1);
   });
+
+  it("recovers from popup SecurityError and cleans up hidden iframe if printing throws", () => {
+    window.open = vi.fn().mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    }) as unknown as typeof window.open;
+    const origCreateElement = document.createElement.bind(document);
+    let createdIframe: HTMLIFrameElement | null = null;
+
+    const createSpy = vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === "iframe") {
+        createdIframe = el as HTMLIFrameElement;
+        Object.defineProperty(el, "contentWindow", {
+          configurable: true,
+          value: {
+            focus: vi.fn(),
+            print: () => {
+              throw new Error("Print dialog failed");
+            },
+            addEventListener: vi.fn(),
+          },
+        });
+        Object.defineProperty(el, "contentDocument", {
+          configurable: true,
+          value: { open: vi.fn(), write: vi.fn(), close: vi.fn() },
+        });
+      }
+      return el;
+    });
+
+    const result = printHtmlDocument({
+      title: "Error Cleanup",
+      bodyHtml: "<p>Body</p>",
+    });
+
+    createSpy.mockRestore();
+    expect(result).toBe(false);
+    expect(createdIframe).not.toBeNull();
+    expect(createdIframe!.isConnected).toBe(false);
+  });
 });
 
 describe("NetworkStatusBanner & NetworkRetryState", () => {

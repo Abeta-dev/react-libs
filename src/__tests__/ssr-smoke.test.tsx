@@ -76,6 +76,11 @@ import { Spinner } from "../components/ui/feedback/spinner";
 import { CheckpointRunner } from "../components/ui/feedback/checkpoint-runner";
 import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 
+// v0.24.0 Scoped @abeta.dev/ui Primitives
+import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
+import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
+import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
     { name: "Button", element: <Button>Click me</Button> },
@@ -337,6 +342,37 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
     { name: "ProgressRing", element: <ProgressRing percentage={75} /> },
     { name: "Skeleton", element: <Skeleton className="h-4 w-20" /> },
     { name: "Spinner", element: <Spinner /> },
+    {
+      name: "AccessibleTabBar",
+      element: (
+        <AccessibleTabBar
+          tabs={[
+            { value: "overview", label: "Overview", badge: 2 },
+            { value: "settings", label: "Settings" },
+          ]}
+          value="overview"
+          onValueChange={() => {}}
+          ariaLabel="SSR Sections"
+          idPrefix="ssr-tabs"
+        />
+      ),
+    },
+    {
+      name: "ResponsiveDialog",
+      element: (
+        <ResponsiveDialog open={true} onOpenChange={() => {}} title="SSR Dialog">
+          <p>Dialog body</p>
+        </ResponsiveDialog>
+      ),
+    },
+    {
+      name: "PanelErrorBoundary",
+      element: (
+        <PanelErrorBoundary panelName="SSR Widget">
+          <div>Healthy Panel</div>
+        </PanelErrorBoundary>
+      ),
+    },
   ];
 
   for (const { name, element } of components) {
