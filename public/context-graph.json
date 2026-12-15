@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 7,
-    "nodes": 845,
-    "edges": 960,
+    "nodes": 875,
+    "edges": 1003,
     "ragChunks": 112,
     "deprecations": 5,
     "adrs": 7,
@@ -96,7 +96,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 595
+      "symbolCount": 617
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -1080,6 +1080,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CsvColumnSpec",
+      "type": "Symbol",
+      "name": "CsvColumnSpec",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CsvParseError",
+      "type": "Symbol",
+      "name": "CsvParseError",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_LANGUAGES",
       "type": "Symbol",
       "name": "DEFAULT_LANGUAGES",
@@ -1110,6 +1128,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DataTablePagination",
       "type": "Symbol",
       "name": "DataTablePagination",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DateInput",
+      "type": "Symbol",
+      "name": "DateInput",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -1569,6 +1596,69 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:ErrorState",
       "type": "Symbol",
       "name": "ErrorState",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EvaluatedExpiryItem",
+      "type": "Symbol",
+      "name": "EvaluatedExpiryItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertItem",
+      "type": "Symbol",
+      "name": "ExpiryAlertItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStrip",
+      "type": "Symbol",
+      "name": "ExpiryAlertStrip",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStripLabels",
+      "type": "Symbol",
+      "name": "ExpiryAlertStripLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryInputItem",
+      "type": "Symbol",
+      "name": "ExpiryInputItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryStatus",
+      "type": "Symbol",
+      "name": "ExpiryStatus",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ExpiryUrgency",
+      "type": "Symbol",
+      "name": "ExpiryUrgency",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -2952,6 +3042,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RagBadge",
+      "type": "Symbol",
+      "name": "RagBadge",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RagTone",
+      "type": "Symbol",
+      "name": "RagTone",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RagToneOverrides",
+      "type": "Symbol",
+      "name": "RagToneOverrides",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ReactionBar",
       "type": "Symbol",
       "name": "ReactionBar",
@@ -4095,6 +4212,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:evaluateExpiryItem",
+      "type": "Symbol",
+      "name": "evaluateExpiryItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:extractErrorMessage",
       "type": "Symbol",
       "name": "extractErrorMessage",
@@ -4275,9 +4401,36 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeCsvHeader",
+      "type": "Symbol",
+      "name": "normalizeCsvHeader",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
+      "type": "Symbol",
+      "name": "normalizeRagTone",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:parseContentDispositionFilename",
       "type": "Symbol",
       "name": "parseContentDispositionFilename",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:parseCsv",
+      "type": "Symbol",
+      "name": "parseCsv",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4562,7 +4715,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 47
+      "symbolCount": 63
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -4852,7 +5005,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.24.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.24.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, parseCsv, normalizeCsvHeader, normalizeRagTone, evaluateExpiryItem, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -6906,7 +7059,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 47
+      "symbolCount": 63
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AppLocale",
@@ -6918,9 +7071,72 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:CsvColumnSpec",
+      "type": "Symbol",
+      "name": "CsvColumnSpec",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:CsvParseError",
+      "type": "Symbol",
+      "name": "CsvParseError",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:DateInput",
+      "type": "Symbol",
+      "name": "DateInput",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:DateValue",
       "type": "Symbol",
       "name": "DateValue",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:EvaluatedExpiryItem",
+      "type": "Symbol",
+      "name": "EvaluatedExpiryItem",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryInputItem",
+      "type": "Symbol",
+      "name": "ExpiryInputItem",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryStatus",
+      "type": "Symbol",
+      "name": "ExpiryStatus",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryUrgency",
+      "type": "Symbol",
+      "name": "ExpiryUrgency",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/utils",
       "runtime": "rsc-universal",
@@ -6999,6 +7215,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:RagTone",
+      "type": "Symbol",
+      "name": "RagTone",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:RagToneOverrides",
+      "type": "Symbol",
+      "name": "RagToneOverrides",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:SensitiveDataType",
       "type": "Symbol",
       "name": "SensitiveDataType",
@@ -7047,6 +7281,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:cn",
       "type": "Symbol",
       "name": "cn",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:evaluateExpiryItem",
+      "type": "Symbol",
+      "name": "evaluateExpiryItem",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/utils",
       "runtime": "rsc-universal",
@@ -7191,6 +7434,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:maskSensitiveValue",
       "type": "Symbol",
       "name": "maskSensitiveValue",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:normalizeCsvHeader",
+      "type": "Symbol",
+      "name": "normalizeCsvHeader",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:normalizeRagTone",
+      "type": "Symbol",
+      "name": "normalizeRagTone",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:parseCsv",
+      "type": "Symbol",
+      "name": "parseCsv",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/utils",
       "runtime": "rsc-universal",
@@ -8500,6 +8770,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CsvColumnSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CsvParseError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_LANGUAGES",
       "relation": "exports_symbol"
     },
@@ -8516,6 +8796,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DataTablePagination",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DateInput",
       "relation": "exports_symbol"
     },
     {
@@ -8771,6 +9056,41 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EvaluatedExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStrip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStripLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryInputItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryUrgency",
       "relation": "exports_symbol"
     },
     {
@@ -9540,6 +9860,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagBadge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagToneOverrides",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ReactionBar",
       "relation": "exports_symbol"
     },
@@ -10175,6 +10510,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:evaluateExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:extractErrorMessage",
       "relation": "exports_symbol"
     },
@@ -10275,7 +10615,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeCsvHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:parseContentDispositionFilename",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseCsv",
       "relation": "exports_symbol"
     },
     {
@@ -10441,7 +10796,42 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CsvColumnSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CsvParseError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DateInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EvaluatedExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryInputItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryUrgency",
       "relation": "exports_symbol"
     },
     {
@@ -10482,6 +10872,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:QueryPrimitive",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagToneOverrides",
       "relation": "exports_symbol"
     },
     {
@@ -10547,6 +10947,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:escapeHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:evaluateExpiryItem",
       "relation": "exports_symbol"
     },
     {
@@ -10626,7 +11031,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeCsvHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:parseContentDispositionFilename",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseCsv",
       "relation": "exports_symbol"
     },
     {
@@ -12165,7 +12585,42 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:CsvColumnSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:CsvParseError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:DateInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:DateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:EvaluatedExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryInputItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:ExpiryUrgency",
       "relation": "exports_symbol"
     },
     {
@@ -12210,6 +12665,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:RagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:RagToneOverrides",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:SensitiveDataType",
       "relation": "exports_symbol"
     },
@@ -12236,6 +12701,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:cn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:evaluateExpiryItem",
       "relation": "exports_symbol"
     },
     {
@@ -12316,6 +12786,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:maskSensitiveValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:normalizeCsvHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:parseCsv",
       "relation": "exports_symbol"
     },
     {

@@ -18,8 +18,8 @@ Select the most focused package to avoid unnecessary bundle bloat:
 
 | Feature Needed | Recommended Package | Subpath / Entrypoint |
 | :--- | :--- | :--- |
-| **Buttons, Dialogs, Tabs, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | `@abeta.dev/ui` (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
-| **RSC Pure Utilities & Zero-Dep Export (`buildXlsxBlob`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
+| **Buttons, Dialogs, Tabs, Status/Expiry, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | `@abeta.dev/ui` (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
+| **RSC Pure Utilities & Zero-Dep CSV/XLSX (`buildXlsxBlob`, `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
 | **Lightweight Pure React Hooks (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks` (`'use client'`, zero Radix/Recharts/Lucide bloat) |
 | **Isolated PDF Viewer (`PdfViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` (Client-only, isolates `pdfjs-dist`) |
 | **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |

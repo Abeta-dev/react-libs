@@ -76,10 +76,12 @@ import { Spinner } from "../components/ui/feedback/spinner";
 import { CheckpointRunner } from "../components/ui/feedback/checkpoint-runner";
 import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 
-// v0.24.0 Scoped @abeta.dev/ui Primitives
+// Scoped @abeta.dev/ui Primitives
 import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
 import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
 import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { RagBadge } from "../../packages/ui/src/data-display/rag-badge";
+import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-strip";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -371,6 +373,26 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         <PanelErrorBoundary panelName="SSR Widget">
           <div>Healthy Panel</div>
         </PanelErrorBoundary>
+      ),
+    },
+    {
+      name: "RagBadge",
+      element: <RagBadge status="verified" label="Verified" />,
+    },
+    {
+      name: "ExpiryAlertStrip",
+      element: (
+        <ExpiryAlertStrip
+          title="SSR Renewals"
+          now={new Date("2026-06-15T00:00:00Z")}
+          items={[
+            {
+              id: "ssr-cert",
+              label: "TLS Certificate",
+              expiresAt: "2026-06-20T00:00:00Z",
+            },
+          ]}
+        />
       ),
     },
   ];

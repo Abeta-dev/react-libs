@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Fixed `AccessibleTabBar` selected tab badge contrast on dark custom active tab styles by adding `data-slot="tab-badge"` and `data-active` attributes and switching active badge classes from `bg-primary/10 text-primary` to contrast-preserving `bg-current/15 text-current`.
+
+### Added
+- Added pure RSC/Node-safe bounded RFC 4180 CSV parsing (`parseCsv`, `normalizeCsvHeader`) in `@abeta.dev/ui/utils` and `@abeta.dev/react-libs/utils` with UTF-8 BOM stripping, quoted fields, escaped `""`, embedded commas/newlines, `maxBytes` (5 MiB) and `maxRows` (25,000) DoS caps, blank-row skipping, and normalized column alias mapping.
+- Added pure RSC/Node-safe status and expiry window helpers (`normalizeRagTone`, `evaluateExpiryItem`) in `@abeta.dev/ui/utils` and `@abeta.dev/react-libs/utils` with deterministic `now` clock support for SSR hydration safety.
+- Added accessible UI primitives `RagBadge` (WCAG 2.2 AA 5-tone RAG pill deliberately omitting `role="status"` to avoid table live-region spam) and `ExpiryAlertStrip` (generic expiry/SLA tracker strip with accessible `role="progressbar"` meters, urgency sorting, compact mode, and full `labels` i18n overrides) to `@abeta.dev/ui` and root `@abeta.dev/react-libs`, with Vitest + `axe-core` tests and Storybook 10 stories.
+
 ## [0.24.0] - 2026-12-14
 
 ### Security

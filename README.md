@@ -21,7 +21,7 @@ Install only the domain slice your application requires — zero monolithic depe
 
 | Package | Install | RSC / Client Compatibility | What's Inside |
 | :--- | :--- | :--- | :--- |
-| [**`@abeta.dev/ui`**](https://www.npmjs.com/package/@abeta.dev/ui) | `npm i @abeta.dev/ui` | **RSC-safe** `./utils` · **Client** `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles | Complete Tailwind CSS v4 + Radix UI design system (forms, tables, dialogs, `AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, charts), lightweight `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `createOfflineRetryQueue`), isolated `PdfViewer` (`./pdf`), `@abeta.dev/ui/theme.css`, and `@abeta.dev/ui/style.css`. |
+| [**`@abeta.dev/ui`**](https://www.npmjs.com/package/@abeta.dev/ui) | `npm i @abeta.dev/ui` | **RSC-safe** `./utils` · **Client** `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles | Complete Tailwind CSS v4 + Radix UI design system (forms, tables, dialogs, `AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, charts), lightweight `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`), isolated `PdfViewer` (`./pdf`), `@abeta.dev/ui/theme.css`, and `@abeta.dev/ui/style.css`. |
 | [**`@abeta.dev/india`**](https://www.npmjs.com/package/@abeta.dev/india) | `npm i @abeta.dev/india` | **RSC & Server-Safe** `.` · **Client** `./react` | Zero-bloat Indian statutory validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`), `calculateGSTSplit` / `calculateTDS`, NPCI UPI URI engine (`generateUpiPayUri`, `validateUpiId`), Lakhs/Crores & WhatsApp utilities, plus interactive `AmountSummaryCardIndia` & `UpiQrCard` (`./react`). |
 | [**`@abeta.dev/talent`**](https://www.npmjs.com/package/@abeta.dev/talent) | `npm i @abeta.dev/talent` | **Client** `.` (`'use client'`) | `ProofOfWorkCertificate` (print-ready verifiable credentials), `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, and `SalaryRangeDisplay`. |
 | [**`@abeta.dev/auth`**](https://www.npmjs.com/package/@abeta.dev/auth) | `npm i @abeta.dev/auth` | **Zero-React / Server** `./core` · **Client** `.`, `./react` | Headless `AuthClient` (in-memory access tokens, single-flight HttpOnly cookie refresh, CSRF, epoch invalidation), `createAuthenticatedFetch`, `AuthClientProvider`, `useAuthClientSnapshot`, `AuthCard`, `LoginForm`, `SignUpForm`, `OtpForm`, OAuth PKCE helpers, and `useClickBackpressure`. |
@@ -544,6 +544,7 @@ All standard UI components are directly importable from `@abeta.dev/ui` (and pre
 | | `KPICard` | Key Performance Indicator metric card with trend arrow and percentage change |
 | | `Timeline` | Chronological activity log and audit trail feed |
 | | `StatusBadge` | Pre-configured color and icon badges for common entity and workflow statuses |
+| | `RagBadge` | WCAG 2.2 AA 5-tone (`green`, `amber`, `red`, `info`, `neutral`) status pill backed by `normalizeRagTone`, omitting `role="status"` to keep static tables noise-free |
 | | `ActiveFilterBadge` | Dismissible filter tag for active filter rows |
 | | `Avatar` | Profile image with graceful fallback initials |
 | | `Card` | Structured surface container (`CardHeader`, `CardContent`, `CardFooter`, `StandardCard`) |
@@ -584,6 +585,7 @@ All standard UI components are directly importable from `@abeta.dev/ui` (and pre
 | **Feedback** | `Banner` | System announcement banner with call-to-action and dismiss controls |
 | | `NetworkStatusBanner` / `NetworkRetryState` | Offline/reconnecting status banner with pending queue count and `>= 44px` manual retry control |
 | | `ErrorBoundary` / `PanelErrorBoundary` | React error boundary supporting `page`, `panel`, and `inline` fallback variants with customizable labels and recovery reset |
+| | `ExpiryAlertStrip` | Accessible expiry and SLA progress tracker strip with `role="progressbar"` meters, urgency sorting, deterministic `now` SSR support, and `labels` i18n overrides |
 | | `CopyButton` | 1-click clipboard copy button with checkmark feedback animation |
 | | `CheckpointRunner` | Interactive verification runner for stepped command execution, verification evidence, and progress tracking. *Recommended package: `@abeta.dev/talent`.* |
 | | `ReactionBar` | Floating or inline engagement bar with multi-clap applause, bookmarks, web sharing, and reading progress |

@@ -22,6 +22,15 @@ export * from "./lib/masking";
 export * from "./lib/telemetry";
 export * from "./lib/analytics";
 export * from "./lib/platform";
+export {
+  normalizeCsvHeader,
+  parseCsv,
+  type CsvColumnSpec,
+  type CsvParseError,
+  type ParseCsvOptions,
+  type ParseCsvResult,
+} from "../packages/ui/src/lib/spreadsheet";
+export * from "../packages/ui/src/lib/status-helpers";
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 export * from "./hooks/use-mobile";
@@ -92,6 +101,7 @@ export * from "./components/ui/data-display/pipeline-kanban";
 export * from "./components/ui/data-display/proof-of-work-card";
 export * from "./components/ui/data-display/proof-of-work-certificate";
 export * from "./components/ui/data-display/radar-sweep";
+export * from "../packages/ui/src/data-display/rag-badge";
 export * from "./components/ui/data-display/salary-range-display";
 export * from "./components/ui/data-display/status-badge";
 export * from "./components/ui/data-display/table";
@@ -146,6 +156,7 @@ export * from "./components/ui/feedback/empty";
 export * from "./components/ui/feedback/empty-state";
 export * from "./components/ui/feedback/error-boundary";
 export * from "./components/ui/feedback/error-state";
+export * from "../packages/ui/src/feedback/expiry-alert-strip";
 export * from "./components/ui/feedback/impersonation-banner";
 export * from "./components/ui/feedback/install-pwa-banner";
 export * from "./components/ui/feedback/loading-state";

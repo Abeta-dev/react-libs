@@ -116,6 +116,27 @@ describe("AccessibleTabBar & getTabPanelProps", () => {
     expect(overview).toHaveAttribute("aria-selected", "true");
   });
 
+  it("marks tab badges with data-slot and data-active and uses currentColor contrast-safe active styling", () => {
+    const { container } = render(<TabHarness variant="pills" />);
+
+    const overview = screen.getByRole("tab", { name: /Overview/i });
+    const billing = screen.getByRole("tab", { name: /Billing/i });
+
+    const activeBadge = overview.querySelector('[data-slot="tab-badge"]');
+    expect(activeBadge).not.toBeNull();
+    expect(activeBadge).toHaveAttribute("data-active", "true");
+    expect(activeBadge?.className).toContain("bg-current/15");
+    expect(activeBadge?.className).toContain("text-current");
+    expect(activeBadge?.className).not.toContain("text-primary");
+    expect(activeBadge?.className).not.toContain("bg-primary/10");
+
+    // Switching to another tab toggles data-active to "false" on the previously selected badge
+    fireEvent.click(billing);
+    const inactiveBadge = container.querySelector('[data-slot="tab-badge"]');
+    expect(inactiveBadge).toHaveAttribute("data-active", "false");
+    expect(inactiveBadge?.className).toContain("text-muted-foreground");
+  });
+
   it("passes axe-core WCAG accessibility checks with zero violations", async () => {
     const { container } = render(<TabHarness />);
     const results = await axe.run(container);
