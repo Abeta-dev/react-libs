@@ -153,9 +153,7 @@ export function buildCsv(
   return options?.bom ? `\uFEFF${body}` : body;
 }
 
-const DEFAULT_CSV_MAX_BYTES = 5 * 1024 * 1024;
-const DEFAULT_CSV_MAX_ROWS = 25_000;
-const FORBIDDEN_KEYS = ["__proto__", "constructor", "prototype"];
+const FORBIDDEN_KEY_RE = /^(__proto__|constructor|prototype)$/;
 
 export interface CsvColumnSpec {
   /** Canonical key populated on each mapped record object. */
@@ -214,132 +212,57 @@ export function normalizeCsvHeader(header: string): string {
 }
 
 function posLimit(raw: number | undefined, fallback: number): number {
-  return raw && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+  return raw && raw > 0 && Number.isFinite(raw) ? Math.floor(raw) : fallback;
 }
 
-function makeCsvErr(
-  row: number,
-  code: CsvParseError["code"],
-  message: string
-): CsvParseError {
-  return { row, code, message };
-}
+type AddCsvError = (row: number, code: CsvParseError["code"], message?: string) => void;
 
-function scanCsvMatrix(
-  text: string,
+function scanCsvRows(
+  s: string,
   delim: string,
-  maxRows: number,
-  skipBlank: boolean,
-  trimVals: boolean
-): [string[], string[][], boolean, CsvParseError[]] {
-  let headers: string[] | null = null;
-  const rows: string[][] = [];
-  const errors: CsvParseError[] = [];
-  let truncated = false;
-  let inQuotes = false;
-  let field = "";
+  commit: (row: string[], line: number) => boolean,
+  addErr: AddCsvError
+): boolean {
   let row: string[] = [];
+  let cell = "";
   let line = 1;
+  let quoted = false;
+  let truncated = false;
+  let i = 0;
 
-  const flush = (rowLine: number): void => {
-    const cells = row;
-    row = [];
-    if (skipBlank && cells.every((c) => !c.trim())) return;
-    const norm = trimVals ? cells.map((c) => c.trim()) : cells;
-    if (!headers) headers = norm;
-    else if (rows.length >= maxRows) {
-      truncated = true;
-      errors.push(makeCsvErr(rowLine, "MAX_ROWS_EXCEEDED", `Max rows ${maxRows}`));
-    } else rows.push(norm);
-  };
-
-  const stepQuoted = (i: number): number => {
-    const ch = text.charAt(i);
-    if (ch === '"') {
-      if (text.charAt(i + 1) === '"') {
-        field += '"';
-        return i + 2;
-      }
-      inQuotes = false;
-      return i + 1;
-    }
-    if (ch === "\n") line += 1;
-    field += ch;
-    return i + 1;
-  };
-
-  const stepPlain = (i: number): number => {
-    const ch = text.charAt(i);
-    if (ch === '"' && !field) inQuotes = true;
-    else if (ch === delim) {
-      row.push(field);
-      field = "";
-    } else if (ch === "\r" || ch === "\n") {
-      row.push(field);
-      field = "";
-      flush(line);
+  while (i < s.length && !truncated) {
+    const ch = s.charAt(i);
+    i += 1;
+    if (quoted && ch !== '"') {
+      line += Number(ch === "\n");
+      cell += ch;
+    } else if (quoted && s.charAt(i) === '"') {
+      cell += '"';
+      i += 1;
+    } else if (quoted || (ch === '"' && !cell)) {
+      quoted = !quoted;
+    } else if (ch === delim) {
+      row.push(cell);
+      cell = "";
+    } else if ("\r\n".includes(ch)) {
+      row.push(cell);
+      truncated = commit(row, line);
+      row = [];
+      cell = "";
       line += 1;
-      return i + (ch === "\r" && text.charAt(i + 1) === "\n" ? 2 : 1);
-    } else field += ch;
-    return i + 1;
-  };
-
-  let idx = 0;
-  while (idx < text.length && !truncated) idx = inQuotes ? stepQuoted(idx) : stepPlain(idx);
-
-  if (!truncated) {
-    if (inQuotes) errors.push(makeCsvErr(line, "UNTERMINATED_QUOTE", "Unterminated quote"));
-    if (field || row.length) {
-      row.push(field);
-      flush(line);
+      i += Number(s.startsWith("\r\n", i - 1));
+    } else {
+      cell += ch;
     }
   }
 
-  return [headers ?? [], rows, truncated, errors];
-}
-
-function buildAliasMap(columns: readonly CsvColumnSpec[]): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const s of columns) {
-    for (const a of [s.key, ...(s.aliases ?? [])]) {
-      const n = normalizeCsvHeader(a);
-      if (n && !map.has(n)) map.set(n, s.key);
-    }
+  if (truncated) return true;
+  if (quoted) addErr(line, "UNTERMINATED_QUOTE");
+  if (cell || row.length) {
+    row.push(cell);
+    return commit(row, line);
   }
-  return map;
-}
-
-function mapCsvRecords(
-  headers: readonly string[],
-  rows: readonly string[][],
-  columns: readonly CsvColumnSpec[] | undefined
-): [Array<Record<string, string>>, string[], CsvParseError[]] {
-  const aliasMap = columns?.length ? buildAliasMap(columns) : null;
-  const bindings: Array<[number, string]> = [];
-  const used = new Set<string>();
-  const missing: string[] = [];
-  const errors: CsvParseError[] = [];
-
-  headers.forEach((raw, idx) => {
-    const key = aliasMap ? aliasMap.get(normalizeCsvHeader(raw)) : raw.trim();
-    if (key && !FORBIDDEN_KEYS.includes(key) && !used.has(key)) {
-      used.add(key);
-      bindings.push([idx, key]);
-    }
-  });
-
-  for (const s of columns ?? []) {
-    if (s.required && !used.has(s.key)) {
-      missing.push(s.key);
-      errors.push(makeCsvErr(0, "MISSING_COLUMN", s.key));
-    }
-  }
-
-  return [
-    rows.map((r) => Object.fromEntries(bindings.map(([i, k]) => [k, r.at(i) ?? ""]))),
-    missing,
-    errors,
-  ];
+  return false;
 }
 
 /**
@@ -350,38 +273,72 @@ function mapCsvRecords(
  * DoS caps, skips blank rows by default, and optionally maps normalized column aliases.
  */
 export function parseCsv(input: string, options?: ParseCsvOptions): ParseCsvResult {
-  const maxBytes = posLimit(options?.maxBytes, DEFAULT_CSV_MAX_BYTES);
-  const tooLarge =
-    input.length > maxBytes || (input.length * 3 > maxBytes && new Blob([input]).size > maxBytes);
+  const errors: CsvParseError[] = [];
+  const rows: string[][] = [];
+  const addErr: AddCsvError = (row, code, message = code) => {
+    errors.push({ row, code, message });
+  };
 
-  if (tooLarge) {
-    return {
-      headers: [],
-      rows: [],
-      records: [],
-      missingColumns: [],
-      truncated: true,
-      errors: [makeCsvErr(0, "MAX_BYTES_EXCEEDED", `${maxBytes}`)],
-    };
+  const cap = posLimit(options?.maxBytes, 5_242_880);
+  const maxRows = posLimit(options?.maxRows, 25_000);
+  const skipBlank = options?.skipBlankRows ?? true;
+  const trim = options?.trimValues ?? false;
+
+  const commit = (row: string[], line: number): boolean => {
+    if (skipBlank && !row.some((c) => c.trim())) return false;
+    if (rows.length > maxRows) {
+      addErr(line, "MAX_ROWS_EXCEEDED");
+      return true;
+    }
+    rows.push(trim ? row.map((c) => c.trim()) : row);
+    return false;
+  };
+
+  let truncated = input.length > cap || new Blob([input]).size > cap;
+  if (truncated) {
+    addErr(0, "MAX_BYTES_EXCEEDED");
+  } else {
+    const d = options?.delimiter;
+    truncated = scanCsvRows(
+      input.startsWith("\uFEFF") ? input.slice(1) : input,
+      d?.length === 1 && !'"\r\n'.includes(d) ? d : ",",
+      commit,
+      addErr
+    );
   }
 
-  const d = options?.delimiter;
-  const delim = d?.length === 1 && !'"\r\n'.includes(d) ? d : ",";
-  const [headers, rows, truncated, scanErrors] = scanCsvMatrix(
-    input.startsWith("\uFEFF") ? input.slice(1) : input,
-    delim,
-    posLimit(options?.maxRows, DEFAULT_CSV_MAX_ROWS),
-    options?.skipBlankRows ?? true,
-    options?.trimValues ?? false
-  );
-  const [records, missingColumns, mapErrors] = mapCsvRecords(headers, rows, options?.columns);
+  const headers = rows.shift() ?? [];
+  const cols = options?.columns;
+  const bound = new Map<string, number>();
+  headers.forEach((raw, idx) => {
+    let k: string | undefined = raw.trim();
+    if (cols?.length) {
+      const h = normalizeCsvHeader(raw);
+      k = h
+        ? cols.find((c) => [c.key, ...(c.aliases ?? [])].some((a) => normalizeCsvHeader(a) === h))
+            ?.key
+        : undefined;
+    }
+    if (k && !FORBIDDEN_KEY_RE.test(k) && !bound.has(k)) bound.set(k, idx);
+  });
 
+  const missingColumns: string[] = [];
+  if (headers.length || !truncated) {
+    for (const c of cols ?? []) {
+      if (c.required && !bound.has(c.key)) {
+        missingColumns.push(c.key);
+        addErr(0, "MISSING_COLUMN", c.key);
+      }
+    }
+  }
+
+  const pairs = [...bound];
   return {
     headers,
     rows,
-    records,
+    records: rows.map((r) => Object.fromEntries(pairs.map(([k, idx]) => [k, r.at(idx) ?? ""]))),
     missingColumns,
     truncated,
-    errors: [...scanErrors, ...mapErrors],
+    errors,
   };
 }
