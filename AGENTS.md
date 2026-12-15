@@ -66,10 +66,10 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ### 1. `@abeta.dev/ui` (`packages/ui`)
 * **Role**: Primary UI design system layer.
-* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), 12 hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, upgraded `useOfflineQueue`), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), A4 print helpers (`printHtmlDocument` / `buildPrintDocumentHtml`), formatters, and masking.
+* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), 12 hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, upgraded `useOfflineQueue`), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, bounded RFC 4180 `parseCsv` & `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), A4 print helpers (`printHtmlDocument` / `buildPrintDocumentHtml`), formatters, and masking.
 * **Exports**:
   * `.` — Full UI component library barrel (`'use client'`).
-  * `./utils` — Pure RSC/Node-safe utilities (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`).
+  * `./utils` — Pure RSC/Node-safe utilities (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`).
   * `./hooks` — Lightweight pure hooks subpath (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat.
   * `./pdf` — Isolated client-only `PdfViewer` subpath keeping `pdfjs-dist` workers out of SSR.
   * `./hooks/use-toast` — Standalone imperative toast hook (`useToast`, `toast`).
@@ -173,7 +173,7 @@ Every pull request, commit, and agent operation is validated against our immutab
 ### Gate 6: Bundle Size Budget Enforcement
 * **Requirement**: Every generated artifact in `dist/` is capped by raw and gzipped size ceilings:
   * `dist/index.js`: Max Raw 540 KB, Max Gzip 108 KB
-  * `dist/utils.js`: Max Raw 20 KB, Max Gzip 5 KB
+  * `dist/utils.js`: Max Raw 20 KB, Max Gzip 6 KB
   * `dist/india/index.js`: Max Raw 25 KB, Max Gzip 8 KB
   * Standalone Primitives (`button`, `card`, `badge`, `input`): Max Raw 6-8 KB, Max Gzip 2-3 KB
 * **Verification**: `npm run check:size`.

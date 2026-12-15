@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`) — Full AI & Developer Reference
 
-> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.24.0).
+> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.25.0).
 
-- **Version**: `0.24.0`
+- **Version**: `0.25.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -15,7 +15,7 @@
 
 | Package | Install Command | RSC / Server Entrypoints | Client Entrypoints (`'use client'`) | Primary Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`), lightweight pure `./hooks` (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `escapeHtml`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`), A4 print (`printHtmlDocument`), PDF viewer, CSS theme & precompiled bundle |
+| **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), lightweight pure `./hooks` (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `escapeHtml`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`), A4 print (`printHtmlDocument`), PDF viewer, CSS theme & precompiled bundle |
 | **`@abeta.dev/india`** | `npm i @abeta.dev/india` | `.` (zero-bloat pure TS) | `./react` | GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, NPCI UPI URIs, `AmountSummaryCardIndia`, `UpiQrCard` |
 | **`@abeta.dev/talent`** | `npm i @abeta.dev/talent` | — | `.` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
 | **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
@@ -77,7 +77,7 @@ Override tokens on `:root` or apply `.theme-orange` to any subtree to rebrand co
 | Subpath | Environment | Exports |
 | :--- | :--- | :--- |
 | `@abeta.dev/ui` | Client (`'use client'`) | Complete UI component barrel, hooks, formatters, validators, masking |
-| `@abeta.dev/ui/utils` | RSC & Server-safe | `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` |
+| `@abeta.dev/ui/utils` | RSC & Server-safe | `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` |
 | `@abeta.dev/ui/hooks` | Client (`'use client'`) | Lightweight pure hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat |
 | `@abeta.dev/ui/pdf` | Client-only (`'use client'`) | `PdfViewer`, `PdfViewerProps` (isolates `react-pdf` / `pdfjs-dist` workers) |
 | `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | `useToast`, `toast`, `reducer` |
@@ -111,10 +111,10 @@ Only install these if you import the corresponding feature:
 
 - **Forms & Inputs**: `AsyncSelect`, `Button`, `ButtonGroup`, `Checkbox`, `Combobox`, `Field`, `FileUpload`, `FilterSelect`, `Form`, `Input`, `InputGroup`, `InputOTP`, `Label`, `MultiSelect`, `RadioGroup`, `SearchField`, `Select`, `SkillTagCloud`, `Slider`, `Switch`, `Textarea`, `Toggle`, `ToggleGroup`.
 - **Layout**: `AspectRatio`, `Card`, `StandardCard`, `DetailGrid`, `PageHeader`, `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `ScrollArea`, `Separator`.
-- **Data Display**: `Accordion`, `ActiveFilterBadge`, `AmountSummaryCard`, `Avatar`, `Badge`, `BilingualTooltip`, `Carousel`, `ChartContainer`, `Collapsible`, `DataTable`, `ImageViewer`, `InfoList`, `KPICard`, `LineItemsCard`, `MetricTicker`, `PaymentLedger`, `PdfViewer` (`@abeta.dev/ui/pdf`), `QuotaCard`, `StatusBadge`, `Table`, `Timeline`.
+- **Data Display**: `Accordion`, `ActiveFilterBadge`, `AmountSummaryCard`, `Avatar`, `Badge`, `BilingualTooltip`, `Carousel`, `ChartContainer`, `Collapsible`, `DataTable`, `ImageViewer`, `InfoList`, `KPICard`, `LineItemsCard`, `MetricTicker`, `PaymentLedger`, `PdfViewer` (`@abeta.dev/ui/pdf`), `QuotaCard`, `RagBadge`, `StatusBadge`, `Table`, `Timeline`.
 - **Navigation**: `AccessibleTabBar` (`getTabPanelProps`), `Breadcrumb`, `Menubar`, `MobileBottomNav`, `NavigationMenu`, `OnboardingPanel`, `Pagination`, `DataTablePagination`, `PersonaDropdown`, `Sidebar`, `SidebarProvider`, `Stepper`, `Tabs`.
 - **Overlays**: `AlertDialog`, `Command`, `ConfirmDialog`, `ContextMenu`, `CreateEntityPanel`, `Dialog`, `Drawer`, `DropdownMenu`, `HoverCard`, `ResponsiveDialog`, `Sheet`, `Tooltip`.
-- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `PanelErrorBoundary`, `ErrorState`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `NetworkRetryState`, `NetworkStatusBanner`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
+- **Feedback**: `Alert`, `AppSplashScreen`, `Banner`, `CopyButton`, `Empty`, `EmptyState`, `ErrorBoundary`, `PanelErrorBoundary`, `ErrorState`, `ExpiryAlertStrip`, `ImpersonationBanner`, `InstallPwaBanner`, `LoadingState`, `NetworkRetryState`, `NetworkStatusBanner`, `OnboardingNotice`, `Progress`, `ProgressRing`, `ReactionBar`, `RoleEmptyState`, `Skeleton`, `SkeletonList`, `Sonner` (`SonnerToaster`), `Spinner`, `SuccessMicroInteraction`, `Toast`, `Toaster`, `WorkspaceBanner`.
 - **Core**: `Calendar`, `DateRangePicker`, `Item`, `Kbd`, `LanguageToggle`, `Popover`, `Typography`.
 
 ### Hooks & Utilities
@@ -361,6 +361,45 @@ export function OfflineResilientDrawer({ invoiceNumber }: { invoiceNumber: strin
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+```
+
+#### Bounded CSV Import (`parseCsv`), 5-Tone `RagBadge` & SSR-Safe `ExpiryAlertStrip`
+
+```tsx
+import { parseCsv, normalizeRagTone, evaluateExpiryItem } from "@abeta.dev/ui/utils";
+import { RagBadge, ExpiryAlertStrip } from "@abeta.dev/ui";
+
+// 1. Pure RSC/Node bounded CSV import with alias normalization & DoS caps:
+const parsed = parseCsv(rawCsvText, {
+  maxBytes: 2 * 1024 * 1024,
+  maxRows: 10_000,
+  maxColumns: 200,
+  columns: [
+    { key: "id", aliases: ["Resource ID", "key"], required: true },
+    { key: "status", aliases: ["State"], required: true },
+  ],
+});
+
+// 2. Pure deterministic status & expiry classification:
+const tone = normalizeRagTone("expiring_soon"); // "amber"
+const evaluated = evaluateExpiryItem(
+  { id: "cert-1", label: "TLS Certificate", expiresAt: "2026-06-20T00:00:00Z" },
+  { now: new Date("2026-06-15T00:00:00Z") }
+);
+
+// 3. Accessible client rendering (deterministic `now` avoids SSR hydration drift):
+export function CompliancePanel({ now }: { now: Date }) {
+  return (
+    <div className="space-y-4">
+      <RagBadge status={evaluated.status} tone={tone} label="Expiring Soon" />
+      <ExpiryAlertStrip
+        title="Renewal Watchlist"
+        now={now}
+        items={[{ id: "cert-1", label: "TLS Certificate", expiresAt: "2026-06-20T00:00:00Z" }]}
+      />
     </div>
   );
 }
@@ -822,7 +861,7 @@ export const watchdog = createRuntimeErrorWatchdog({
   isEnabled: () => true,
   sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
   apiLoopDetection: { enabled: true, windowMs: 10000, threshold: 10 },
-  metadata: { app: "vendor-portal", release: "0.24.0" },
+  metadata: { app: "vendor-portal", release: "0.25.0" },
 });
 
 watchdog.start();

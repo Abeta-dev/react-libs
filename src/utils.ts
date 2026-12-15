@@ -10,4 +10,13 @@ export { cn } from "./lib/utils";
 export * from "./lib/formatters";
 export * from "./lib/validators";
 export * from "./lib/masking";
+export {
+  normalizeCsvHeader,
+  parseCsv,
+  type CsvColumnSpec,
+  type CsvParseError,
+  type ParseCsvOptions,
+  type ParseCsvResult,
+} from "../packages/ui/src/lib/spreadsheet";
+export * from "../packages/ui/src/lib/status-helpers";
 

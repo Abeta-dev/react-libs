@@ -56,6 +56,7 @@ export default defineConfig([
     sourcemap: true,
     clean: false,
     splitting: false,
+    minify: true,
     banner: {
       js: "'use client';",
     },
@@ -72,16 +73,33 @@ export default defineConfig([
     sourcemap: true,
     clean: false,
     splitting: false,
+    minify: true,
     banner: {
       js: "'use client';",
     },
     injectStyle: false,
     external: CLIENT_EXTERNAL,
   },
-  // 3. Universal / Server Modules (Pure Utilities, India Pure Domain & Universal Analytics, Zero Directive)
+  // 3. Universal / Server-Safe Utilities (Pure Utilities, Zero Directive, Minified for strict <= 20 KB / 6 KB gzip budget)
   {
     entry: {
       utils: 'src/utils.ts',
+    },
+    format: ['esm', 'cjs'],
+    dts: true,
+    sourcemap: false,
+    clean: false,
+    splitting: false,
+    minify: true,
+    injectStyle: false,
+    esbuildOptions(options) {
+      options.charset = 'utf8';
+    },
+    external: CLIENT_EXTERNAL,
+  },
+  // 4. Universal / Server Domain Modules (India Pure Domain & Universal Analytics, Zero Directive)
+  {
+    entry: {
       'analytics/index': 'src/lib/analytics/index.ts',
       'india/index': 'src/india/index.ts',
     },

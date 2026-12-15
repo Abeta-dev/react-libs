@@ -53,6 +53,28 @@ export const VALIDATION_MESSAGES_HI = {
   url: "कृपया एक वैध URL दर्ज करें (उदा. https://example.com)",
 } as const;
 
+export interface ValidationOptions {
+  language?: ValidationLanguage;
+}
+
+export interface ValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+const trimStr = (value?: string | null): string => (typeof value === 'string' ? value.trim() : '');
+const pickMsg = (options: ValidationOptions | undefined, en: string, hi: string): string =>
+  options?.language === 'hi' ? hi : en;
+
+function failResult<T extends Record<string, unknown>>(
+  options: ValidationOptions | undefined,
+  en: string,
+  hi: string,
+  extra?: T
+): ValidationResult & T {
+  return { isValid: false, error: pickMsg(options, en, hi), ...(extra as T) };
+}
+
 // ─── Normalizers & Quick Boolean Checkers ────────────────────────────────────
 
 /**
@@ -62,14 +84,8 @@ export const VALIDATION_MESSAGES_HI = {
 export function cleanPhoneNumber(phone: string): string {
   if (!phone || typeof phone !== 'string') return '';
   let digits = phone.replace(/\D/g, '');
-
-  if (digits.length === 12 && digits.startsWith('91')) {
-    digits = digits.slice(2);
-  }
-  if (digits.length === 11 && digits.startsWith('0')) {
-    digits = digits.slice(1);
-  }
-
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
   return digits;
 }
 
@@ -77,10 +93,8 @@ export function cleanPhoneNumber(phone: string): string {
  * Fast RFC-5322 regex check for email.
  */
 export function isValidEmail(email: string): boolean {
-  if (!email || typeof email !== 'string') return false;
-  const trimmed = email.trim();
-  if (trimmed.length < 5 || trimmed.length > 254) return false;
-  return REGEX_EMAIL.test(trimmed);
+  const trimmed = trimStr(email);
+  return trimmed.length >= 5 && trimmed.length <= 254 && REGEX_EMAIL.test(trimmed);
 }
 
 /**
@@ -89,89 +103,83 @@ export function isValidEmail(email: string): boolean {
 export function isValidPhone(phone: string, mode: 'IN' | 'INTL' = 'INTL'): boolean {
   const cleaned = cleanPhoneNumber(phone);
   if (!cleaned) return false;
-  if (mode === 'IN') {
-    return cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned);
-  }
-  return cleaned.length >= 7 && cleaned.length <= 15;
+  return mode === 'IN'
+    ? cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned)
+    : cleaned.length >= 7 && cleaned.length <= 15;
 }
 
 // ─── Validator Functions ──────────────────────────────────────────────────────
 
-export interface ValidationOptions {
-  language?: ValidationLanguage;
-}
+const createPatternValidator =
+  (re: RegExp, reqEn: string, reqHi: string, badEn: string, badHi: string, strip?: RegExp) =>
+  (value?: string | null, options: ValidationOptions = {}): string | undefined => {
+    let v = trimStr(value);
+    if (strip) v = v.replace(strip, '');
+    if (!v) return pickMsg(options, `${reqEn} is required`, `${reqHi} आवश्यक है`);
+    if (!re.test(v)) return pickMsg(options, badEn, badHi);
+    return undefined;
+  };
 
 /** Returns undefined if valid, or an error string if invalid. */
+export const validateEmail = createPatternValidator(
+  REGEX_EMAIL,
+  'Email address',
+  'ईमेल पता',
+  VALIDATION_MESSAGES.email,
+  VALIDATION_MESSAGES_HI.email
+);
 
-export function validateEmail(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim() : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'ईमेल पता आवश्यक है' : 'Email address is required';
-  if (!REGEX_EMAIL.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.email : VALIDATION_MESSAGES.email;
-  }
-}
+export const validatePhone = createPatternValidator(
+  REGEX_PHONE,
+  'Phone number',
+  'फ़ोन नंबर',
+  VALIDATION_MESSAGES.phone,
+  VALIDATION_MESSAGES_HI.phone,
+  /[\s()-]/g
+);
 
-export function validatePhone(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim().replace(/[\s()-]/g, "") : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'फ़ोन नंबर आवश्यक है' : 'Phone number is required';
-  if (!REGEX_PHONE.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.phone : VALIDATION_MESSAGES.phone;
-  }
-}
+export const validatePostalCode = createPatternValidator(
+  REGEX_POSTAL_CODE,
+  'Postal code',
+  'पोस्टल कोड',
+  VALIDATION_MESSAGES.postalCode,
+  VALIDATION_MESSAGES_HI.postalCode
+);
 
-export function validatePostalCode(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim() : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'पोस्टल कोड आवश्यक है' : 'Postal code is required';
-  if (!REGEX_POSTAL_CODE.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.postalCode : VALIDATION_MESSAGES.postalCode;
-  }
-}
+export const validateTaxId = createPatternValidator(
+  REGEX_TAX_ID,
+  'Tax ID',
+  'टैक्स आईडी',
+  VALIDATION_MESSAGES.taxId,
+  VALIDATION_MESSAGES_HI.taxId
+);
 
-export function validateTaxId(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim() : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'टैक्स आईडी आवश्यक है' : 'Tax ID is required';
-  if (!REGEX_TAX_ID.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.taxId : VALIDATION_MESSAGES.taxId;
-  }
-}
+export const validateBankAccount = createPatternValidator(
+  REGEX_BANK_ACCOUNT,
+  'Bank account number',
+  'बैंक खाता संख्या',
+  VALIDATION_MESSAGES.bankAccount,
+  VALIDATION_MESSAGES_HI.bankAccount,
+  /\s/g
+);
 
-export function validateBankAccount(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim().replace(/\s/g, "") : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'बैंक खाता संख्या आवश्यक है' : 'Bank account number is required';
-  if (!REGEX_BANK_ACCOUNT.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.bankAccount : VALIDATION_MESSAGES.bankAccount;
-  }
-}
+export const validateRoutingCode = createPatternValidator(
+  REGEX_ROUTING_CODE,
+  'Routing code',
+  'रूटिंग कोड',
+  VALIDATION_MESSAGES.routingCode,
+  VALIDATION_MESSAGES_HI.routingCode
+);
 
-export function validateRoutingCode(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim() : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'रूटिंग कोड आवश्यक है' : 'Routing code is required';
-  if (!REGEX_ROUTING_CODE.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.routingCode : VALIDATION_MESSAGES.routingCode;
-  }
-}
-
-export function validateUrl(value?: string | null, options: ValidationOptions = {}): string | undefined {
-  const v = typeof value === 'string' ? value.trim() : '';
-  const lang = options.language ?? 'en';
-  if (!v) return lang === 'hi' ? 'URL आवश्यक है' : 'URL is required';
-  if (!REGEX_URL.test(v)) {
-    return lang === 'hi' ? VALIDATION_MESSAGES_HI.url : VALIDATION_MESSAGES.url;
-  }
-}
+export const validateUrl = createPatternValidator(
+  REGEX_URL,
+  'URL',
+  'URL',
+  VALIDATION_MESSAGES.url,
+  VALIDATION_MESSAGES_HI.url
+);
 
 // ─── Extended Structural Form Validators ─────────────────────────────────────
-
-export interface ValidationResult {
-  isValid: boolean;
-  error?: string;
-}
 
 /**
  * Validates passwords for account authentication and creation.
@@ -180,46 +188,32 @@ export function validatePassword(
   password?: string | null,
   options: { minLength?: number; language?: ValidationLanguage } = {}
 ): ValidationResult & { strength: 'weak' | 'medium' | 'strong' } {
-  const { minLength = 8, language = 'en' } = options;
-  const pass = typeof password === 'string' ? password.trim() : '';
+  const minLength = options.minLength ?? 8;
+  const pass = trimStr(password);
+  const weak = { strength: 'weak' as const };
 
-  if (!pass) {
-    return {
-      isValid: false,
-      error: language === 'hi' ? 'पासवर्ड आवश्यक है।' : 'Password is required.',
-      strength: 'weak'
-    };
-  }
-
+  if (!pass) return failResult(options, 'Password is required.', 'पासवर्ड आवश्यक है।', weak);
   if (pass.length < minLength) {
-    const errorMsg = language === 'hi'
-      ? `पासवर्ड कम से कम ${minLength} अक्षरों का होना चाहिए।`
-      : `Password must be at least ${minLength} characters long.`;
-    return {
-      isValid: false,
-      error: errorMsg,
-      strength: 'weak'
-    };
+    return failResult(
+      options,
+      `Password must be at least ${minLength} characters long.`,
+      `पासवर्ड कम से कम ${minLength} अक्षरों का होना चाहिए।`,
+      weak
+    );
   }
-
-  const hasLetters = /[a-zA-Z]/.test(pass);
-  const hasNumbers = /\d/.test(pass);
-  const hasSpecial = /[^a-zA-Z0-9]/.test(pass);
-
-  if (!hasLetters || !hasNumbers) {
-    return {
-      isValid: false,
-      error: language === 'hi'
-        ? 'पासवर्ड में कम से कम एक अक्षर और एक अंक होना चाहिए।'
-        : 'Password must contain at least one letter and one number.',
-      strength: 'weak'
-    };
+  if (!/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) {
+    return failResult(
+      options,
+      'Password must contain at least one letter and one number.',
+      'पासवर्ड में कम से कम एक अक्षर और एक अंक होना चाहिए।',
+      weak
+    );
   }
 
   let strength: 'weak' | 'medium' | 'strong' = 'weak';
-  if (pass.length >= 10 && hasSpecial) {
+  if (pass.length >= 10 && /[^a-zA-Z0-9]/.test(pass)) {
     strength = 'strong';
-  } else if (pass.length >= 8 && hasLetters && hasNumbers) {
+  } else if (pass.length >= 8) {
     strength = 'medium';
   }
   return { isValid: true, strength };
@@ -235,81 +229,30 @@ export function validateRequired(
   maxLength?: number,
   options: { language?: ValidationLanguage } = {}
 ): ValidationResult & { value: string } {
-  const { language = 'en' } = options;
-  const trimmed = typeof value === 'string' ? value.trim() : '';
+  const trimmed = trimStr(value);
+  const extra = { value: trimmed };
 
   if (!trimmed || trimmed.length < minLength) {
-    let errorMsg = `${fieldName} is required.`;
-    if (minLength > 1) {
-      errorMsg = language === 'hi'
-        ? `${fieldName} कम से कम ${minLength} अक्षरों का होना चाहिए।`
-        : `${fieldName} must be at least ${minLength} characters long.`;
-    } else if (language === 'hi') {
-      errorMsg = `${fieldName} आवश्यक है।`;
-    }
-    return {
-      isValid: false,
-      error: errorMsg,
-      value: trimmed
-    };
+    return minLength > 1
+      ? failResult(
+          options,
+          `${fieldName} must be at least ${minLength} characters long.`,
+          `${fieldName} कम से कम ${minLength} अक्षरों का होना चाहिए।`,
+          extra
+        )
+      : failResult(options, `${fieldName} is required.`, `${fieldName} आवश्यक है।`, extra);
   }
 
   if (maxLength && trimmed.length > maxLength) {
-    return {
-      isValid: false,
-      error: language === 'hi'
-        ? `${fieldName} ${maxLength} अक्षरों से अधिक नहीं हो सकता।`
-        : `${fieldName} cannot exceed ${maxLength} characters.`,
-      value: trimmed
-    };
+    return failResult(
+      options,
+      `${fieldName} cannot exceed ${maxLength} characters.`,
+      `${fieldName} ${maxLength} अक्षरों से अधिक नहीं हो सकता।`,
+      extra
+    );
   }
 
   return { isValid: true, value: trimmed };
-}
-
-function checkZeroBound(
-  num: number,
-  fieldName: string,
-  allowZero: boolean,
-  language: ValidationLanguage
-): string | null {
-  if (allowZero) {
-    if (num < 0) {
-      return language === 'hi' ? `${fieldName} 0 या उससे अधिक होना चाहिए।` : `${fieldName} must be 0 or greater.`;
-    }
-    return null;
-  }
-  if (num <= 0) {
-    return language === 'hi' ? `${fieldName} 0 से अधिक होना चाहिए।` : `${fieldName} must be greater than 0.`;
-  }
-  return null;
-}
-
-function checkMinMaxBound(
-  num: number,
-  fieldName: string,
-  min?: number,
-  max?: number,
-  language: ValidationLanguage = 'en'
-): string | null {
-  if (min !== undefined && num < min) {
-    return language === 'hi' ? `${fieldName} कम से कम ${min} होना चाहिए।` : `${fieldName} must be at least ${min}.`;
-  }
-  if (max !== undefined && num > max) {
-    return language === 'hi' ? `${fieldName} ${max} से अधिक नहीं हो सकता।` : `${fieldName} cannot exceed ${max}.`;
-  }
-  return null;
-}
-
-function checkNumberBounds(
-  num: number,
-  fieldName: string,
-  options: { allowZero?: boolean; min?: number; max?: number; language?: ValidationLanguage }
-): string | null {
-  const { allowZero = false, min, max, language = 'en' } = options;
-  const zeroErr = checkZeroBound(num, fieldName, allowZero, language);
-  if (zeroErr) return zeroErr;
-  return checkMinMaxBound(num, fieldName, min, max, language);
 }
 
 /**
@@ -320,93 +263,98 @@ export function validatePositiveNumber(
   fieldName: string = 'Value',
   options: { allowZero?: boolean; min?: number; max?: number; language?: ValidationLanguage } = {}
 ): ValidationResult & { numberValue: number } {
-  const { language = 'en' } = options;
   if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) {
-    return {
-      isValid: false,
-      error: language === 'hi' ? `${fieldName} आवश्यक है।` : `${fieldName} is required.`,
-      numberValue: 0
-    };
-  }
-  let num: number;
-  if (typeof value === 'number') {
-    num = value;
-  } else if (typeof value === 'string') {
-    num = parseFloat(value.trim());
-  } else {
-    num = parseFloat(String(value));
+    return failResult(options, `${fieldName} is required.`, `${fieldName} आवश्यक है।`, {
+      numberValue: 0,
+    });
   }
 
-  if (Number.isNaN(num)) {
-    return {
-      isValid: false,
-      error: language === 'hi' ? `${fieldName} एक वैध संख्या होनी चाहिए।` : `${fieldName} must be a valid number.`,
-      numberValue: 0
-    };
+  const num = typeof value === 'number' ? value : parseFloat(String(value).trim());
+  if (isNaN(num)) {
+    return failResult(
+      options,
+      `${fieldName} must be a valid number.`,
+      `${fieldName} एक वैध संख्या होनी चाहिए।`,
+      { numberValue: 0 }
+    );
   }
 
-  const boundError = checkNumberBounds(num, fieldName, options);
-  if (boundError) {
-    return {
-      isValid: false,
-      error: boundError,
-      numberValue: num
-    };
+  const extra = { numberValue: num };
+  if (options.allowZero && num < 0) {
+    return failResult(
+      options,
+      `${fieldName} must be 0 or greater.`,
+      `${fieldName} 0 या उससे अधिक होना चाहिए।`,
+      extra
+    );
+  }
+  if (!options.allowZero && num <= 0) {
+    return failResult(
+      options,
+      `${fieldName} must be greater than 0.`,
+      `${fieldName} 0 से अधिक होना चाहिए।`,
+      extra
+    );
+  }
+  if (options.min !== undefined && num < options.min) {
+    return failResult(
+      options,
+      `${fieldName} must be at least ${options.min}.`,
+      `${fieldName} कम से कम ${options.min} होना चाहिए।`,
+      extra
+    );
+  }
+  if (options.max !== undefined && num > options.max) {
+    return failResult(
+      options,
+      `${fieldName} cannot exceed ${options.max}.`,
+      `${fieldName} ${options.max} से अधिक नहीं हो सकता।`,
+      extra
+    );
   }
 
   return { isValid: true, numberValue: num };
 }
 
+const createRangeValidator =
+  (strict: boolean, unitEn: string, unitHi: string, orderEn: string, orderHi: string) =>
+  (
+    startVal?: string | null,
+    endVal?: string | null,
+    options: { language?: ValidationLanguage } = {}
+  ): ValidationResult => {
+    const start = trimStr(startVal);
+    const end = trimStr(endVal);
+    if (!start) {
+      return failResult(options, `Start ${unitEn} is required.`, `प्रारंभ ${unitHi} आवश्यक है।`);
+    }
+    if (!end) {
+      return failResult(options, `End ${unitEn} is required.`, `समाप्ति ${unitHi} आवश्यक है।`);
+    }
+    if (strict ? start >= end : start > end) {
+      return failResult(options, orderEn, orderHi);
+    }
+    return { isValid: true };
+  };
+
 /**
  * Validates that a date range is chronological (startDate <= endDate).
  */
-export function validateDateRange(
-  startDate?: string | null,
-  endDate?: string | null,
-  options: { language?: ValidationLanguage } = {}
-): ValidationResult {
-  const { language = 'en' } = options;
-  const start = typeof startDate === 'string' ? startDate.trim() : '';
-  const end = typeof endDate === 'string' ? endDate.trim() : '';
-  if (!start) {
-    return { isValid: false, error: language === 'hi' ? 'प्रारंभ तिथि आवश्यक है।' : 'Start date is required.' };
-  }
-  if (!end) {
-    return { isValid: false, error: language === 'hi' ? 'समाप्ति तिथि आवश्यक है।' : 'End date is required.' };
-  }
-  if (start > end) {
-    return {
-      isValid: false,
-      error: language === 'hi' ? 'समाप्ति तिथि प्रारंभ तिथि के बाद या बराबर होनी चाहिए।' : 'End date must be on or after the start date.'
-    };
-  }
-  return { isValid: true };
-}
+export const validateDateRange = createRangeValidator(
+  false,
+  'date',
+  'तिथि',
+  'End date must be on or after the start date.',
+  'समाप्ति तिथि प्रारंभ तिथि के बाद या बराबर होनी चाहिए।'
+);
 
 /**
  * Validates that a time range is chronological (startTime < endTime).
  */
-export function validateTimeRange(
-  startTime?: string | null,
-  endTime?: string | null,
-  options: { language?: ValidationLanguage } = {}
-): ValidationResult {
-  const { language = 'en' } = options;
-  const start = typeof startTime === 'string' ? startTime.trim() : '';
-  const end = typeof endTime === 'string' ? endTime.trim() : '';
-  if (!start) {
-    return { isValid: false, error: language === 'hi' ? 'प्रारंभ समय आवश्यक है।' : 'Start time is required.' };
-  }
-  if (!end) {
-    return { isValid: false, error: language === 'hi' ? 'समाप्ति समय आवश्यक है।' : 'End time is required.' };
-  }
-  if (start >= end) {
-    return {
-      isValid: false,
-      error: language === 'hi' ? 'समाप्ति समय प्रारंभ समय के बाद होना चाहिए।' : 'End time must be chronologically after the start time.'
-    };
-  }
-  return { isValid: true };
-}
-
-
+export const validateTimeRange = createRangeValidator(
+  true,
+  'time',
+  'समय',
+  'End time must be chronologically after the start time.',
+  'समाप्ति समय प्रारंभ समय के बाद होना चाहिए।'
+);

@@ -117,7 +117,7 @@ function resolveNavigationKey(key: string, target: HTMLElement): string | null {
 
 function getBadgeVariantClass(variant: "underline" | "pills", isSelected: boolean): string {
   if (isSelected) {
-    return "bg-primary/10 text-primary";
+    return "bg-current/15 text-current";
   }
   if (variant === "pills") {
     return "bg-background/80 text-muted-foreground";
@@ -263,6 +263,8 @@ export function AccessibleTabBar<TValue extends string = string>({
             <span>{tab.label}</span>
             {tab.badge !== undefined && tab.badge !== null ? (
               <span
+                data-slot="tab-badge"
+                data-active={isSelected ? "true" : "false"}
                 className={cn(
                   "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
                   getBadgeVariantClass(variant, isSelected)

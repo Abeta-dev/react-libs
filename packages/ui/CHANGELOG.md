@@ -5,6 +5,15 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-15
+
+### Fixed
+- Fixed `AccessibleTabBar` active tab badge contrast by adding `data-slot="tab-badge"` and `data-active` attributes and replacing `bg-primary/10 text-primary` with `bg-current/15 text-current` so badges remain WCAG AA legible on both light and dark selected tabs.
+
+### Added
+- Added pure RSC/Node-safe `parseCsv` and `normalizeCsvHeader` (bounded RFC 4180 CSV parser with UTF-8 BOM stripping, NFC header normalization, O(N) slice scanning, `maxBytes`/`maxRows`/`maxColumns` DoS caps, prototype-pollution key filtering, and O(1) alias mapping) plus `normalizeRagTone` and `evaluateExpiryItem` (with invalid-date/threshold guards and zero-allocation tone lookup) to `@abeta.dev/ui/utils` and `@abeta.dev/ui`.
+- Added `RagBadge` (WCAG 2.2 AA 5-tone status pill with `React.forwardRef`, WCAG 1.4.11 >=3:1 indicator dots, and no live-region spam) and `ExpiryAlertStrip` (accessible expiry/SLA progress tracker strip with `React.forwardRef`, `role="progressbar"`, polite `sr-only` `role="status"` urgent summary, deterministic locale-independent sorting, SSR-safe `now` validation, and `labels` i18n overrides), backed by Vitest + `axe-core` tests and Storybook 10 stories.
+
 ## [0.24.0] - 2026-12-14
 
 ### Security

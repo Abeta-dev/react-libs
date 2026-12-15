@@ -5,6 +5,10 @@ import {
   sanitizeSpreadsheetValue,
   csvSafeCell,
   buildCsv,
+  normalizeCsvHeader,
+  parseCsv,
+  normalizeRagTone,
+  evaluateExpiryItem,
   buildXlsxBlob,
   buildXlsxBytes,
   XLSX_MIME_TYPE,
@@ -470,5 +474,275 @@ describe("@abeta.dev/ui/utils — createOfflineRetryQueue", () => {
     expect(r1.remaining.map((e) => e.payload.n)).toEqual([2]);
     expect(r2.succeeded).toBe(1);
     expect(r2.remaining).toHaveLength(0);
+  });
+});
+
+describe("@abeta.dev/ui/utils — parseCsv & normalizeCsvHeader", () => {
+  it("normalizes headers by stripping UTF-8 BOM, lowercasing, and collapsing separators", () => {
+    expect(normalizeCsvHeader("\uFEFF  Invoice-ID  ")).toBe("invoice_id");
+    expect(normalizeCsvHeader("Unit Price (USD)")).toBe("unit_price_usd");
+    expect(normalizeCsvHeader("  first_name\t")).toBe("first_name");
+    expect(normalizeCsvHeader("___")).toBe("");
+  });
+
+  it("parses RFC 4180 CSV with BOM, quoted commas, escaped quotes, embedded newlines, and CRLF", () => {
+    const raw =
+      '\uFEFF"ID","Name","Notes"\r\n' +
+      '"1","Alpha, ""One""","Line 1\r\nLine 2"\r\n' +
+      "\r\n" +
+      '2,Beta,"Plain, value"\n';
+
+    const result = parseCsv(raw);
+    expect(result.errors).toEqual([]);
+    expect(result.truncated).toBe(false);
+    expect(result.headers).toEqual(["ID", "Name", "Notes"]);
+    expect(result.rows).toEqual([
+      ["1", 'Alpha, "One"', "Line 1\r\nLine 2"],
+      ["2", "Beta", "Plain, value"],
+    ]);
+    expect(result.records).toEqual([
+      { ID: "1", Name: 'Alpha, "One"', Notes: "Line 1\r\nLine 2" },
+      { ID: "2", Name: "Beta", Notes: "Plain, value" },
+    ]);
+
+    // Round-trips buildCsv output cleanly
+    const built = buildCsv(
+      ["Code", "Label", "Note"],
+      [["A-1", 'Widget "Pro", v2', "Row 1\nRow 2"]],
+      { bom: true, lineEnding: "\r\n" }
+    );
+    const roundTripped = parseCsv(built);
+    expect(roundTripped.errors).toEqual([]);
+    expect(roundTripped.records).toEqual([
+      { Code: "A-1", Label: 'Widget "Pro", v2', Note: "Row 1\nRow 2" },
+    ]);
+  });
+
+  it("maps column aliases, detects missing required columns, and blocks prototype pollution keys", () => {
+    const csv = "SKU Code,Item Title,__proto__\nK-10,Sensor Module,polluted\n";
+    const mapped = parseCsv(csv, {
+      columns: [
+        { key: "sku", aliases: ["SKU Code", "product_id"], required: true },
+        { key: "title", aliases: ["Item Title"], required: true },
+        { key: "warehouse", aliases: ["location"], required: true },
+      ],
+    });
+    expect(mapped.missingColumns).toEqual(["warehouse"]);
+    expect(mapped.errors.some((e) => e.code === "MISSING_COLUMN")).toBe(true);
+    expect(mapped.records).toEqual([{ sku: "K-10", title: "Sensor Module" }]);
+
+    // Unmapped mode also ignores __proto__ / constructor / prototype keys safely
+    const unmapped = parseCsv(csv);
+    expect(Object.keys(unmapped.records[0] ?? {})).toEqual(["SKU Code", "Item Title"]);
+  });
+
+  it("enforces maxBytes and maxRows DoS caps and reports unterminated quotes cleanly", () => {
+    const overBytes = parseCsv("a,b\n1234567890,abcdefghij", { maxBytes: 10 });
+    expect(overBytes.truncated).toBe(true);
+    expect(overBytes.rows).toEqual([]);
+    expect(overBytes.errors[0]?.code).toBe("MAX_BYTES_EXCEEDED");
+
+    const overRows = parseCsv("k,v\na,1\nb,2\nc,3\n", { maxRows: 2 });
+    expect(overRows.truncated).toBe(true);
+    expect(overRows.rows).toEqual([
+      ["a", "1"],
+      ["b", "2"],
+    ]);
+    expect(overRows.errors[0]?.code).toBe("MAX_ROWS_EXCEEDED");
+
+    const unterminated = parseCsv('a,b\n1,"missing end quote');
+    expect(unterminated.errors[0]?.code).toBe("UNTERMINATED_QUOTE");
+    expect(unterminated.rows).toEqual([["1", "missing end quote"]]);
+
+    const withBlanks = parseCsv("a,b\n\n1,2\n", { skipBlankRows: false });
+    expect(withBlanks.rows).toEqual([[""], ["1", "2"]]);
+
+    // Multibyte UTF-8 (2-byte accented & 4-byte emoji) exact maxBytes DoS cap
+    const overUtf8 = parseCsv("éééééé", { maxBytes: 10 });
+    expect(overUtf8.truncated).toBe(true);
+    expect(overUtf8.errors[0]?.code).toBe("MAX_BYTES_EXCEEDED");
+
+    const overEmoji = parseCsv("🚀🚀🚀", { maxBytes: 10 });
+    expect(overEmoji.truncated).toBe(true);
+    expect(overEmoji.errors[0]?.code).toBe("MAX_BYTES_EXCEEDED");
+
+    // maxColumns DoS cap blocks wide-column comma bombs immediately
+    const overCols = parseCsv("a,b,c\n1,2,3\n", { maxColumns: 2 });
+    expect(overCols.truncated).toBe(true);
+    expect(overCols.errors[0]?.code).toBe("MAX_COLUMNS_EXCEEDED");
+
+    const exactCols = parseCsv("a,b\n1,2\n", { maxColumns: 2 });
+    expect(exactCols.truncated).toBe(false);
+    expect(exactCols.errors).toEqual([]);
+  });
+
+  it("handles RFC 4180 edge cases, NFC headers, CWE-1236 opt-in sanitization, and prototype-pollution specs", () => {
+    expect(parseCsv("")).toEqual({
+      headers: [],
+      rows: [],
+      records: [],
+      missingColumns: [],
+      truncated: false,
+      errors: [],
+    });
+    expect(parseCsv("   \r\n  \n")).toEqual({
+      headers: [],
+      rows: [],
+      records: [],
+      missingColumns: [],
+      truncated: false,
+      errors: [],
+    });
+    expect(parseCsv(null as unknown as string).rows).toEqual([]);
+
+    // Trailing empty field, classic CR line endings, boundary escaped quotes, single empty quoted row at EOF
+    const crRes = parseCsv('k,v\r1,""""\r2,', { skipBlankRows: false });
+    expect(crRes.errors).toEqual([]);
+    expect(crRes.rows).toEqual([
+      ["1", '"'],
+      ["2", ""],
+    ]);
+
+    const quotedEmptyEof = parseCsv('a\n""', { skipBlankRows: false });
+    expect(quotedEmptyEof.rows).toEqual([[""]]);
+
+    // NFC normalization aligns decomposed macOS NFD headers with NFC aliases
+    expect(normalizeCsvHeader("Cafe\u0301 Name")).toBe(normalizeCsvHeader("Café Name"));
+
+    // Composing parseCsv with sanitizeSpreadsheetValue neutralizes CWE-1236 payloads cleanly
+    const imported = parseCsv("Item,Formula,Amount\nWidget,=CMD(),42\n");
+    expect(sanitizeSpreadsheetValue(imported.records[0]?.Formula)).toBe("'=CMD()");
+    expect(sanitizeSpreadsheetValue(imported.records[0]?.Amount)).toBe("42");
+
+    // Blocks constructor / prototype / padded __proto__ in both unmapped and column-spec modes
+    const evil = parseCsv(" __proto__ ,constructor,prototype,safe\n1,2,3,ok\n");
+    expect(Object.keys(evil.records[0] ?? {})).toEqual(["safe"]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    const evilSpec = parseCsv("x,safe\n1,ok\n", {
+      columns: [
+        { key: "__proto__", aliases: ["x"] },
+        { key: "safe" },
+      ],
+    });
+    expect(Object.keys(evilSpec.records[0] ?? {})).toEqual(["safe"]);
+  });
+});
+
+describe("@abeta.dev/ui/utils — normalizeRagTone & evaluateExpiryItem", () => {
+  it("normalizes known status tokens into 5 WCAG RAG tones with override precedence", () => {
+    expect(normalizeRagTone("VERIFIED")).toBe("green");
+    expect(normalizeRagTone("healthy")).toBe("green");
+    expect(normalizeRagTone("expiring-soon")).toBe("amber");
+    expect(normalizeRagTone("On Hold")).toBe("amber");
+    expect(normalizeRagTone("EXPIRED")).toBe("red");
+    expect(normalizeRagTone("canceled")).toBe("red");
+    expect(normalizeRagTone("cancelled")).toBe("red");
+    expect(normalizeRagTone("critical")).toBe("red");
+    expect(normalizeRagTone("in_progress")).toBe("info");
+    expect(normalizeRagTone("draft")).toBe("neutral");
+    expect(normalizeRagTone("unrecognized_token")).toBe("neutral");
+    expect(normalizeRagTone(null)).toBe("neutral");
+
+    expect(normalizeRagTone("canary", { canary: "info" })).toBe("info");
+    expect(normalizeRagTone("active", new Map([["active", "amber"]]))).toBe("amber");
+  });
+
+  it("evaluates expiry items deterministically against now mirroring go-app-kit/expirywatch", () => {
+    const now = new Date("2026-06-15T00:00:00Z");
+
+    const expired = evaluateExpiryItem(
+      { id: "cert-1", label: "TLS Cert", expiresAt: "2026-06-13T12:00:00Z" },
+      { now }
+    );
+    expect(expired.status).toBe("EXPIRED");
+    expect(expired.urgency).toBe("expired");
+    expect(expired.tone).toBe("red");
+    expect(expired.daysLeft).toBe(-2);
+    expect(expired.progressPct).toBe(0);
+
+    const critical = evaluateExpiryItem(
+      { id: "key-1", label: "API Key", expiresAt: "2026-06-18T00:00:00Z" },
+      { now, warnDays: 30, criticalDays: 7 }
+    );
+    expect(critical.status).toBe("EXPIRING");
+    expect(critical.urgency).toBe("critical");
+    expect(critical.tone).toBe("red");
+    expect(critical.daysLeft).toBe(3);
+    expect(critical.progressPct).toBe(10);
+
+    const warning = evaluateExpiryItem(
+      {
+        id: "audit-1",
+        label: "SOC 2 Report",
+        startedAt: "2026-03-07T00:00:00Z",
+        expiresAt: "2026-06-30T00:00:00Z",
+      },
+      { now }
+    );
+    expect(warning.status).toBe("EXPIRING");
+    expect(warning.urgency).toBe("warning");
+    expect(warning.tone).toBe("amber");
+    expect(warning.daysLeft).toBe(15);
+    expect(warning.progressPct).toBe(13);
+
+    const verified = evaluateExpiryItem(
+      { id: "lic-1", label: "Region Quota", expiresAt: "2026-09-15T00:00:00Z" },
+      { now }
+    );
+    expect(verified.status).toBe("VERIFIED");
+    expect(verified.urgency).toBe("ok");
+    expect(verified.tone).toBe("green");
+    expect(verified.daysLeft).toBe(92);
+    expect(verified.progressPct).toBe(100);
+
+    const pending = evaluateExpiryItem(
+      { id: "doc-1", label: "Unscheduled Check", expiresAt: null },
+      { now }
+    );
+    expect(pending.status).toBe("PENDING");
+    expect(pending.urgency).toBe("pending");
+    expect(pending.tone).toBe("neutral");
+    expect(pending.daysLeft).toBeNull();
+    expect(pending.progressPct).toBe(0);
+    expect(pending.expiresAt).toBeNull();
+
+    // Adversarial edge cases: invalid dates, inverted thresholds, NaN item thresholds falling back to options, progress clamping
+    const invalidDate = evaluateExpiryItem(
+      { id: "bad-1", label: "Bad Date", expiresAt: "not-a-date", progressPct: Number.NaN },
+      { now }
+    );
+    expect(invalidDate.status).toBe("PENDING");
+    expect(invalidDate.daysLeft).toBeNull();
+    expect(invalidDate.progressPct).toBe(0);
+
+    const invertedThresholds = evaluateExpiryItem(
+      { id: "inv-1", label: "Inverted", expiresAt: "2026-06-25T00:00:00Z", warnDays: 14, criticalDays: 40 },
+      { now }
+    );
+    expect(invertedThresholds.urgency).toBe("critical");
+
+    const nanFallback = evaluateExpiryItem(
+      { id: "nan-1", label: "NaN Threshold", expiresAt: "2026-07-25T00:00:00Z", warnDays: Number.NaN },
+      { now, warnDays: 45, criticalDays: 5 }
+    );
+    expect(nanFallback.urgency).toBe("warning");
+
+    const exactNow = evaluateExpiryItem(
+      { id: "exact-1", label: "Exact Now", expiresAt: now, progressPct: 150 },
+      { now }
+    );
+    expect(exactNow.status).toBe("EXPIRED");
+    expect(exactNow.daysLeft).toBe(0);
+    expect(exactNow.progressPct).toBe(100);
+
+    const dueToday = evaluateExpiryItem(
+      { id: "today-1", label: "Due Today", expiresAt: "2026-06-15T12:00:00Z", progressPct: -25 },
+      { now }
+    );
+    expect(dueToday.status).toBe("EXPIRING");
+    expect(dueToday.urgency).toBe("critical");
+    expect(dueToday.daysLeft).toBe(0);
+    expect(dueToday.progressPct).toBe(0);
   });
 });

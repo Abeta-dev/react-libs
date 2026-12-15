@@ -9,6 +9,14 @@ export type NumericValue = number | string | null | undefined;
 export type DateValue = Date | string | null | undefined;
 export type AppLocale = "en-US" | "en-GB" | "en-IN" | "de-DE" | "fr-FR" | "ja-JP" | (string & {});
 
+const toDate = (date: DateValue): Date | null => {
+  if (!date) return null;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d && typeof d.getTime === "function" && !isNaN(d.getTime()) ? d : null;
+};
+
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
+
 // ─── Currency ────────────────────────────────────────────────────────────────
 
 /**
@@ -22,14 +30,11 @@ export function formatCurrency(
   currency = "USD",
   locale = "en-US"
 ): string {
-  const value = typeof amount === "string" ? parseFloat(amount) : amount
-  if (value == null || isNaN(value)) return "—"
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value)
+  return formatNumber(
+    amount,
+    { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 },
+    locale
+  );
 }
 
 /**
@@ -41,9 +46,8 @@ export function formatNumber(
   options?: Intl.NumberFormatOptions,
   locale = "en-US"
 ): string {
-  const num = typeof value === "string" ? parseFloat(value) : value
-  if (num == null || isNaN(num)) return "—"
-  return new Intl.NumberFormat(locale, options).format(num)
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  return num == null || isNaN(num) ? "—" : new Intl.NumberFormat(locale, options).format(num);
 }
 
 // ─── Dates ───────────────────────────────────────────────────────────────────
@@ -56,62 +60,48 @@ export function formatDate(
   options?: Intl.DateTimeFormatOptions,
   locale = "en-US"
 ): string {
-  if (!date) return "—"
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return "—"
-  return d.toLocaleDateString(locale, options ?? {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })
+  const d = toDate(date);
+  return d
+    ? d.toLocaleDateString(locale, options ?? { day: "2-digit", month: "short", year: "numeric" })
+    : "—";
 }
 
 /**
  * Format a date as "DD MMM YYYY, HH:MM" (e.g. "27 Mar 2026, 14:32").
  */
-export function formatDateTime(
-  date: DateValue,
-  locale = "en-US"
-): string {
-  if (!date) return "—"
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return "—"
-  return d.toLocaleString(locale, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
+export function formatDateTime(date: DateValue, locale = "en-US"): string {
+  const d = toDate(date);
+  return d
+    ? d.toLocaleString(locale, {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "—";
 }
 
 /**
  * Format a date relative to now (e.g. "2 hours ago", "in 3 days").
  * Falls back to formatDate if more than 7 days away.
  */
-export function formatRelativeTime(
-  date: DateValue
-): string {
-  if (!date) return "—"
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return "—"
+export function formatRelativeTime(date: DateValue): string {
+  const d = toDate(date);
+  if (!d) return "—";
 
-  const diffMs = d.getTime() - Date.now()
-  const diffSec = Math.round(diffMs / 1000)
-  const diffMin = Math.round(diffSec / 60)
-  const diffHr = Math.round(diffMin / 60)
-  const diffDay = Math.round(diffHr / 24)
+  const diffSec = Math.round((d.getTime() - Date.now()) / 1000);
+  if (Math.abs(diffSec) < 60) return "just now";
 
-  if (Math.abs(diffSec) < 60) return "just now"
-  if (Math.abs(diffMin) < 60)
-    return diffMin > 0 ? `in ${diffMin}m` : `${Math.abs(diffMin)}m ago`
-  if (Math.abs(diffHr) < 24)
-    return diffHr > 0 ? `in ${diffHr}h` : `${Math.abs(diffHr)}h ago`
-  if (Math.abs(diffDay) <= 7)
-    return diffDay > 0 ? `in ${diffDay}d` : `${Math.abs(diffDay)}d ago`
+  const diffMin = Math.round(diffSec / 60);
+  const diffHr = Math.round(diffMin / 60);
+  const diffDay = Math.round(diffHr / 24);
+  const rel = (n: number, unit: string) => (n > 0 ? `in ${n}${unit}` : `${Math.abs(n)}${unit} ago`);
 
-  return formatDate(d)
+  if (Math.abs(diffMin) < 60) return rel(diffMin, "m");
+  if (Math.abs(diffHr) < 24) return rel(diffHr, "h");
+  return Math.abs(diffDay) <= 7 ? rel(diffDay, "d") : formatDate(d);
 }
 
 // ─── Weight / Units ───────────────────────────────────────────────────────────
@@ -126,13 +116,8 @@ export function formatWeight(
   unit: "kg" | "g" | "mt" | "lb" = "kg",
   locale = "en-US"
 ): string {
-  const num = typeof value === "string" ? parseFloat(value) : value
-  if (num == null || isNaN(num)) return "—"
-  const formatted = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 3,
-  }).format(num)
-  return `${formatted} ${unit}`
+  const formatted = formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 3 }, locale);
+  return formatted === "—" ? formatted : `${formatted} ${unit}`;
 }
 
 /**
@@ -144,13 +129,8 @@ export function formatQuantity(
   unit?: string,
   locale = "en-US"
 ): string {
-  const num = typeof value === "string" ? parseFloat(value) : value
-  if (num == null || isNaN(num)) return "—"
-  const formatted = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(num)
-  return unit ? `${formatted} ${unit}` : formatted
+  const formatted = formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 }, locale);
+  return formatted === "—" || !unit ? formatted : `${formatted} ${unit}`;
 }
 
 // ─── File Size ────────────────────────────────────────────────────────────────
@@ -160,12 +140,10 @@ export function formatQuantity(
  * @example formatFileSize(1234567) → "1.2 MB"
  */
 export function formatFileSize(bytes: number | null | undefined): string {
-  if (bytes == null || isNaN(bytes)) return "—"
-  if (bytes === 0) return "0 B"
-  const units = ["B", "KB", "MB", "GB"]
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  const val = bytes / Math.pow(1024, i)
-  return `${val.toFixed(i > 0 ? 1 : 0)} ${units[Math.min(i, units.length - 1)]}`
+  if (bytes == null || isNaN(bytes)) return "—";
+  if (bytes === 0) return "0 B";
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${(bytes / 1024 ** i).toFixed(i > 0 ? 1 : 0)} ${BYTE_UNITS.at(Math.min(i, 3))}`;
 }
 
 // ─── Percentage ───────────────────────────────────────────────────────────────
@@ -180,9 +158,8 @@ export function formatPercent(
   isRatio = true,
   decimals = 1
 ): string {
-  if (value == null || isNaN(value)) return "—"
-  const pct = isRatio ? value * 100 : value
-  return `${pct.toFixed(decimals)}%`
+  if (value == null || isNaN(value)) return "—";
+  return `${(isRatio ? value * 100 : value).toFixed(decimals)}%`;
 }
 
 // ─── Localized Formatters (i18n-aware) ───────────────────────────────────────
@@ -196,14 +173,11 @@ export function formatLocalizedDate(
   date: DateValue,
   locale: AppLocale = "en-US"
 ): string {
-  if (!date) return ""
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return date?.toString?.() ?? ""
-  return new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(d)
+  if (!date) return "";
+  const d = toDate(date);
+  return d
+    ? new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" }).format(d)
+    : date.toString?.() ?? "";
 }
 
 /**
@@ -213,17 +187,18 @@ export function formatLocalizedDateTime(
   date: DateValue,
   locale: AppLocale = "en-US"
 ): string {
-  if (!date) return ""
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return date?.toString?.() ?? ""
-  return new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(d)
+  if (!date) return "";
+  const d = toDate(date);
+  return d
+    ? new Intl.DateTimeFormat(locale, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }).format(d)
+    : date.toString?.() ?? "";
 }
 
 /**
@@ -234,10 +209,9 @@ export function formatLocalizedNumber(
   value: number | null | undefined,
   locale: AppLocale = "en-US"
 ): string {
-  if (value == null || isNaN(value)) return ""
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 2,
-  }).format(value)
+  return value == null || isNaN(value)
+    ? ""
+    : formatNumber(value, { maximumFractionDigits: 2 }, locale);
 }
 
 /**
@@ -246,11 +220,6 @@ export function formatLocalizedNumber(
  */
 export function formatBytes(bytes: number, decimals = 1): string {
   if (!bytes || bytes <= 0) return "0 B";
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ["B", "KB", "MB", "GB", "TB"] as const;
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
-  const unit = sizes[Number(i)] || "B";
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${unit}`;
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), 4);
+  return `${parseFloat((bytes / 1024 ** i).toFixed(Math.max(0, decimals)))} ${BYTE_UNITS.at(i) ?? "B"}`;
 }
-

@@ -27,19 +27,18 @@ export function maskSensitiveValue(
     formatAsCurrency = true,
   } = options;
 
-  if (value === undefined || value === null) {
-    return isMasked ? maskPattern : "—";
-  }
-
   if (isMasked) {
     return maskPattern;
   }
 
+  if (value === undefined || value === null) {
+    return "—";
+  }
+
   if (typeof value === "number") {
-    if (formatAsCurrency && dataType === "FINANCIAL_DATA") {
-      return formatCurrency(value);
-    }
-    return formatNumber(value);
+    return formatAsCurrency && dataType === "FINANCIAL_DATA"
+      ? formatCurrency(value)
+      : formatNumber(value);
   }
 
   return String(value);

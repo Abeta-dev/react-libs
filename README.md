@@ -3,7 +3,7 @@
 > **Enterprise B2B Design System, India Statutory Compliance, Talent Verification, Headless Auth, Behavioral Analytics & MCP Server for React 19 / React 18.**  
 > Six modular, tree-shakeable npm packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) — plus 100% backward-compatible legacy omnibus `@abeta.dev/react-libs` — built with Tailwind CSS v4, Radix UI, strict TypeScript, and explicit RSC / `'use client'` boundaries.
 
-[![Version](https://img.shields.io/badge/version-0.24.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
+[![Version](https://img.shields.io/badge/version-0.25.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
 [![CI](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml/badge.svg)](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)](#testing)
 [![React](https://img.shields.io/badge/react-19-blue)](https://react.dev)
@@ -21,7 +21,7 @@ Install only the domain slice your application requires — zero monolithic depe
 
 | Package | Install | RSC / Client Compatibility | What's Inside |
 | :--- | :--- | :--- | :--- |
-| [**`@abeta.dev/ui`**](https://www.npmjs.com/package/@abeta.dev/ui) | `npm i @abeta.dev/ui` | **RSC-safe** `./utils` · **Client** `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles | Complete Tailwind CSS v4 + Radix UI design system (forms, tables, dialogs, `AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, charts), lightweight `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `createOfflineRetryQueue`), isolated `PdfViewer` (`./pdf`), `@abeta.dev/ui/theme.css`, and `@abeta.dev/ui/style.css`. |
+| [**`@abeta.dev/ui`**](https://www.npmjs.com/package/@abeta.dev/ui) | `npm i @abeta.dev/ui` | **RSC-safe** `./utils` · **Client** `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles | Complete Tailwind CSS v4 + Radix UI design system (forms, tables, dialogs, `AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, charts), lightweight `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`), isolated `PdfViewer` (`./pdf`), `@abeta.dev/ui/theme.css`, and `@abeta.dev/ui/style.css`. |
 | [**`@abeta.dev/india`**](https://www.npmjs.com/package/@abeta.dev/india) | `npm i @abeta.dev/india` | **RSC & Server-Safe** `.` · **Client** `./react` | Zero-bloat Indian statutory validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`), `calculateGSTSplit` / `calculateTDS`, NPCI UPI URI engine (`generateUpiPayUri`, `validateUpiId`), Lakhs/Crores & WhatsApp utilities, plus interactive `AmountSummaryCardIndia` & `UpiQrCard` (`./react`). |
 | [**`@abeta.dev/talent`**](https://www.npmjs.com/package/@abeta.dev/talent) | `npm i @abeta.dev/talent` | **Client** `.` (`'use client'`) | `ProofOfWorkCertificate` (print-ready verifiable credentials), `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, and `SalaryRangeDisplay`. |
 | [**`@abeta.dev/auth`**](https://www.npmjs.com/package/@abeta.dev/auth) | `npm i @abeta.dev/auth` | **Zero-React / Server** `./core` · **Client** `.`, `./react` | Headless `AuthClient` (in-memory access tokens, single-flight HttpOnly cookie refresh, CSRF, epoch invalidation), `createAuthenticatedFetch`, `AuthClientProvider`, `useAuthClientSnapshot`, `AuthCard`, `LoginForm`, `SignUpForm`, `OtpForm`, OAuth PKCE helpers, and `useClickBackpressure`. |
@@ -29,7 +29,7 @@ Install only the domain slice your application requires — zero monolithic depe
 | [**`@abeta.dev/mcp`**](https://www.npmjs.com/package/@abeta.dev/mcp) | `npx -y @abeta.dev/mcp` | **Zero-Dep Node Stdio MCP** `.` | Offline-first Model Context Protocol server and SDK exposing 5 live tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources for Claude, Cursor, Windsurf, and RAG/Context-Graph pipelines. |
 
 > [!NOTE]
-> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Migration Guide: Upgrading to v0.24.0](./MIGRATION.md#upgrading-to-v0240) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
+> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Migration Guide: Upgrading to v0.25.0](./MIGRATION.md#upgrading-to-v0250) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
 
 ---
 
@@ -544,6 +544,7 @@ All standard UI components are directly importable from `@abeta.dev/ui` (and pre
 | | `KPICard` | Key Performance Indicator metric card with trend arrow and percentage change |
 | | `Timeline` | Chronological activity log and audit trail feed |
 | | `StatusBadge` | Pre-configured color and icon badges for common entity and workflow statuses |
+| | `RagBadge` | WCAG 2.2 AA 5-tone (`green`, `amber`, `red`, `info`, `neutral`) status pill backed by `normalizeRagTone`, omitting `role="status"` to keep static tables noise-free |
 | | `ActiveFilterBadge` | Dismissible filter tag for active filter rows |
 | | `Avatar` | Profile image with graceful fallback initials |
 | | `Card` | Structured surface container (`CardHeader`, `CardContent`, `CardFooter`, `StandardCard`) |
@@ -584,6 +585,7 @@ All standard UI components are directly importable from `@abeta.dev/ui` (and pre
 | **Feedback** | `Banner` | System announcement banner with call-to-action and dismiss controls |
 | | `NetworkStatusBanner` / `NetworkRetryState` | Offline/reconnecting status banner with pending queue count and `>= 44px` manual retry control |
 | | `ErrorBoundary` / `PanelErrorBoundary` | React error boundary supporting `page`, `panel`, and `inline` fallback variants with customizable labels and recovery reset |
+| | `ExpiryAlertStrip` | Accessible expiry and SLA progress tracker strip with `role="progressbar"` meters, urgency sorting, deterministic `now` SSR support, and `labels` i18n overrides |
 | | `CopyButton` | 1-click clipboard copy button with checkmark feedback animation |
 | | `CheckpointRunner` | Interactive verification runner for stepped command execution, verification evidence, and progress tracking. *Recommended package: `@abeta.dev/talent`.* |
 | | `ReactionBar` | Floating or inline engagement bar with multi-clap applause, bookmarks, web sharing, and reading progress |

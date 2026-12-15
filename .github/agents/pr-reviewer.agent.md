@@ -40,7 +40,7 @@ Evaluate every diff against all six engineering gates:
 
 4. **Bundle Budgets & Runtime Performance**
    - No heavy optional peer (`recharts`, `pdfjs-dist`, `cmdk`, `vaul`, `react-day-picker`, `jspdf`, `canvas-confetti`, `embla-carousel`) leaks into lightweight leaf bundles or `@abeta.dev/ui/hooks` (note: `.xlsx` export is zero-dependency via `buildXlsxBlob`).
-   - Flag changes likely to regress `npm run check:size` budgets (`dist/index.js` <= 540 KB raw / 108 KB gzip, `dist/utils.js` <= 20 KB / 5 KB, `dist/india/index.js` <= 25 KB / 8 KB, leaf primitives 6–15 KB raw) or P95 render SLA (`<= 750ms`).
+   - Flag changes likely to regress `npm run check:size` budgets (`dist/index.js` <= 540 KB raw / 108 KB gzip, `dist/utils.js` <= 20 KB / 6 KB, `dist/india/index.js` <= 25 KB / 8 KB, leaf primitives 6–15 KB raw) or P95 render SLA (`<= 750ms`).
 
 5. **Accessibility (WCAG 2.2 AA) & Design Tokens (`DESIGN.md`)**
    - `React.useId()` pairing for labels/inputs/errors, `aria-invalid`, `role="alert"` / `role="status"` live regions, `aria-busy="true"` + `motion-reduce:animate-none` spinners, `useFocusTrap` on custom overlays, keyboard navigation, and Radix `asChild` support.

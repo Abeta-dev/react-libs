@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-15
+
+### Fixed
+- Fixed `AccessibleTabBar` selected tab badge contrast on dark custom active tab styles by adding `data-slot="tab-badge"` and `data-active` attributes and switching active badge classes from `bg-primary/10 text-primary` to contrast-preserving `bg-current/15 text-current`.
+
+### Added
+- Added pure RSC/Node-safe bounded RFC 4180 CSV parsing (`parseCsv`, `normalizeCsvHeader`) in `@abeta.dev/ui/utils` and `@abeta.dev/react-libs/utils` with UTF-8 BOM stripping, NFC header normalization, quoted fields, escaped `""`, embedded commas/newlines (`\r\n`/`\n`/`\r`), linear slice-based scanning, `maxBytes` (5 MiB), `maxRows` (25,000), and `maxColumns` (1,000) DoS caps, prototype-pollution key filtering, blank-row skipping, and O(1) normalized column alias mapping.
+- Added pure RSC/Node-safe status and expiry window helpers (`normalizeRagTone`, `evaluateExpiryItem`) in `@abeta.dev/ui/utils` and `@abeta.dev/react-libs/utils` with zero-allocation tone lookup (including `"canceled"`/`"cancelled"`), deterministic `now` clock support, inverted/NaN threshold guards, and SSR hydration safety.
+- Added accessible UI primitives `RagBadge` (WCAG 2.2 AA 5-tone RAG pill with `React.forwardRef`, WCAG 1.4.11 >=3:1 indicator dots, and deliberate omission of `role="status"` to avoid table live-region spam) and `ExpiryAlertStrip` (generic expiry/SLA tracker strip with `React.forwardRef`, accessible `role="progressbar"` meters, polite `sr-only` `role="status"` urgent summary, locale-independent urgency sorting, compact mode, and full `labels` i18n overrides) to `@abeta.dev/ui` and root `@abeta.dev/react-libs`, with Vitest + `axe-core` tests and Storybook 10 stories.
+
+### Changed
+- Compacted shared `src/lib/{formatters,masking,validators}.ts` utilities and recalibrated root `dist/utils.js` gzip budget to `<= 20 KB` raw / `<= 6 KB` gzip (`scripts/check-bundle-size.mjs`) while preserving 100% backward compatibility, updated `SECURITY.md` supported series to `0.25.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 7 packages to `0.25.0`.
+
 ## [0.24.0] - 2026-12-14
 
 ### Security

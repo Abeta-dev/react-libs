@@ -1,7 +1,7 @@
 # @abeta.dev/ui
 
 > **Accessible, production-grade React 19 UI design system built with Tailwind CSS v4 and Radix UI.**  
-> Accessible component modules (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `NetworkStatusBanner`, `NetworkRetryState`, forms, data tables, overlays, navigation, charts), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), RSC-safe `./utils` (zero-dep `buildXlsxBlob`, `buildCsv`, `safeHttpUrl`, `escapeHtml`, `createOfflineRetryQueue`), dual ESM/CJS builds, and tree-shakeable micro-bundles.
+> Accessible component modules (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, forms, data tables, overlays, navigation, charts), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), RSC-safe `./utils` (zero-dep `buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `escapeHtml`, `createOfflineRetryQueue`), dual ESM/CJS builds, and tree-shakeable micro-bundles.
 
 [![npm version](https://img.shields.io/npm/v/@abeta.dev/ui.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
 [![React 19](https://img.shields.io/badge/react-18%20%7C%2019-149eca)](https://react.dev)

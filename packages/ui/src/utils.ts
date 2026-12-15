@@ -13,6 +13,7 @@ export * from "./lib/masking";
 export * from "./lib/html";
 export * from "./lib/url";
 export * from "./lib/spreadsheet";
+export * from "./lib/status-helpers";
 export * from "./lib/xlsx-writer";
 export * from "./lib/http";
 export * from "./lib/offline-retry-queue";
