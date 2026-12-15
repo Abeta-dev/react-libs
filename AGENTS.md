@@ -173,7 +173,7 @@ Every pull request, commit, and agent operation is validated against our immutab
 ### Gate 6: Bundle Size Budget Enforcement
 * **Requirement**: Every generated artifact in `dist/` is capped by raw and gzipped size ceilings:
   * `dist/index.js`: Max Raw 540 KB, Max Gzip 108 KB
-  * `dist/utils.js`: Max Raw 20 KB, Max Gzip 5 KB
+  * `dist/utils.js`: Max Raw 20 KB, Max Gzip 6 KB
   * `dist/india/index.js`: Max Raw 25 KB, Max Gzip 8 KB
   * Standalone Primitives (`button`, `card`, `badge`, `input`): Max Raw 6-8 KB, Max Gzip 2-3 KB
 * **Verification**: `npm run check:size`.

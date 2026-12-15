@@ -41,11 +41,14 @@ export interface EvaluatedExpiryItem {
   expiresAt: Date | null;
 }
 
-const TONES: readonly string[] = [
-  "green ok healthy active verified approved completed passed paid success",
-  "amber warning warn pending expiring expiring_soon on_hold degraded partial",
-  "red critical error failed expired overdue rejected blocked suspended invalid cancelled",
-  "info in_progress running processing open syncing",
+const TONES: ReadonlyArray<readonly [RagTone, string]> = [
+  ["green", " green ok healthy active verified approved completed passed paid success "],
+  ["amber", " amber warning warn pending expiring expiring_soon on_hold degraded partial "],
+  [
+    "red",
+    " red critical error failed expired overdue rejected blocked suspended invalid cancelled canceled ",
+  ],
+  ["info", " info in_progress running processing open syncing "],
 ];
 
 /** Normalizes an arbitrary status token into one of 5 WCAG 2.2 AA RAG tones. */
@@ -60,13 +63,20 @@ export function normalizeRagTone(
       if (normalizeCsvHeader(k) === norm) return v;
     }
   }
-  const hit = TONES.find((w) => w.split(" ").includes(norm))?.split(" ")[0];
-  return (hit as RagTone | undefined) ?? "neutral";
+  const needle = ` ${norm} `;
+  return TONES.find(([, words]) => words.includes(needle))?.[0] ?? "neutral";
 }
 
 function toDate(v: DateInput | null | undefined): Date | null {
-  const d = v == null || v === "" ? null : new Date(v);
-  return d && !isNaN(+d) ? d : null;
+  if (
+    v == null ||
+    v === "" ||
+    !(v instanceof Date || typeof v === "string" || (typeof v === "number" && Number.isFinite(v)))
+  ) {
+    return null;
+  }
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 function nonNeg(v: number | undefined, fallback: number): number {
@@ -95,8 +105,8 @@ export function evaluateExpiryItem(
   options?: EvaluateExpiryOptions
 ): EvaluatedExpiryItem {
   const exp = toDate(item.expiresAt);
-  const warn = nonNeg(item.warnDays ?? options?.warnDays, 30);
-  const crit = Math.min(nonNeg(item.criticalDays ?? options?.criticalDays, 7), warn);
+  const warn = nonNeg(item.warnDays, nonNeg(options?.warnDays, 30));
+  const crit = Math.min(nonNeg(item.criticalDays, nonNeg(options?.criticalDays, 7)), warn);
   const days = exp ? (+exp - +(toDate(options?.now) ?? new Date())) / 86_400_000 : 0;
   const [status, urgency, tone] = classify(exp, days, warn, crit);
   const st = toDate(item.startedAt);

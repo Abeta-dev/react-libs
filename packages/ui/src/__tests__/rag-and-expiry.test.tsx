@@ -1,3 +1,4 @@
+import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import axe from "axe-core";
@@ -49,6 +50,17 @@ describe("RagBadge", () => {
 
     const results = await axe.run(container);
     expect(results.violations).toHaveLength(0);
+  });
+
+  it("forwards ref to the root span and uses WCAG 1.4.11 >=3:1 indicator tokens", () => {
+    const ref = React.createRef<HTMLSpanElement>();
+    render(<RagBadge ref={ref} status="expired" className="custom-pill" />);
+    expect(ref.current).toBeInstanceOf(HTMLSpanElement);
+    expect(ref.current?.className).toContain("custom-pill");
+    expect(ref.current?.className).toContain("text-red-950");
+    expect(ref.current?.querySelector('[data-slot="rag-badge-dot"]')?.className).toContain(
+      "bg-red-600"
+    );
   });
 });
 
@@ -163,14 +175,37 @@ describe("ExpiryAlertStrip", () => {
     expect(screen.queryAllByRole("progressbar")).toHaveLength(0);
   });
 
-  it("evaluates items safely on the client when now is omitted without throwing", () => {
+  it("evaluates items safely on the client when now is omitted or invalid and forwards ref with live-region summary", async () => {
     const future = new Date(Date.now() + 10 * 86_400_000).toISOString();
-    render(
+    const ref = React.createRef<HTMLElement>();
+    const { container } = render(
       <ExpiryAlertStrip
-        items={[{ id: "dyn-1", label: "Rolling Token", expiresAt: future }]}
+        ref={ref}
+        now="not-a-valid-date"
+        items={[
+          {
+            id: "dyn-b",
+            label: "Rolling Token B",
+            expiresAt: future,
+            action: (
+              <button type="button" className="min-h-[44px] min-w-[44px] px-2">
+                Renew
+              </button>
+            ),
+          },
+          { id: "dyn-a", label: "Expired Secret", expiresAt: "2020-01-01T00:00:00Z" },
+        ]}
+        onItemClick={vi.fn()}
       />
     );
-    expect(screen.getByText("Rolling Token")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(ref.current).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Rolling Token B")).toBeInTheDocument();
+    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+    const liveSummary = screen.getByRole("status");
+    expect(liveSummary).toHaveAttribute("aria-live", "polite");
+    expect(liveSummary.textContent).toContain("1 expired");
+
+    const results = await axe.run(container);
+    expect(results.violations).toHaveLength(0);
   });
 });

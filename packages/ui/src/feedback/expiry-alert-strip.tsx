@@ -89,13 +89,13 @@ function getUrgencyRank(urgency: ExpiryUrgency): number {
 function getProgressBarFillClass(tone: RagTone): string {
   switch (tone) {
     case "red":
-      return "bg-red-500 dark:bg-red-400";
+      return "bg-red-600 dark:bg-red-400";
     case "amber":
-      return "bg-amber-500 dark:bg-amber-400";
+      return "bg-amber-600 dark:bg-amber-400";
     case "green":
-      return "bg-emerald-500 dark:bg-emerald-400";
+      return "bg-emerald-600 dark:bg-emerald-400";
     case "info":
-      return "bg-blue-500 dark:bg-blue-400";
+      return "bg-blue-600 dark:bg-blue-400";
     case "neutral":
     default:
       return "bg-muted-foreground";
@@ -164,6 +164,27 @@ function createPendingPlaceholder(item: ExpiryAlertItem): EvaluatedExpiryItem {
   };
 }
 
+function parseValidNow(now: DateInput | undefined): Date | null {
+  if (
+    now == null ||
+    now === "" ||
+    !(
+      now instanceof Date ||
+      typeof now === "string" ||
+      (typeof now === "number" && Number.isFinite(now))
+    )
+  ) {
+    return null;
+  }
+  const d = new Date(now);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function compareIds(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 function sortEntries(entries: EvaluatedEntry[]): EvaluatedEntry[] {
   return [...entries].sort((a, b) => {
     const rankDiff = getUrgencyRank(a.evaluated.urgency) - getUrgencyRank(b.evaluated.urgency);
@@ -171,7 +192,7 @@ function sortEntries(entries: EvaluatedEntry[]): EvaluatedEntry[] {
     const timeA = a.evaluated.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
     const timeB = b.evaluated.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
     if (timeA !== timeB) return timeA - timeB;
-    return a.evaluated.id.localeCompare(b.evaluated.id);
+    return compareIds(a.evaluated.id, b.evaluated.id);
   });
 }
 
@@ -270,6 +291,25 @@ function ExpiryAlertRow({
   );
 }
 
+function resolveVisibleLimit(maxVisible: number | undefined, total: number): number {
+  return maxVisible !== undefined && Number.isFinite(maxVisible) && maxVisible > 0
+    ? Math.floor(maxVisible)
+    : total;
+}
+
+function formatUrgentSummary(entries: readonly EvaluatedEntry[]): string | null {
+  let expiredCount = 0;
+  let criticalCount = 0;
+  for (const entry of entries) {
+    if (entry.evaluated.urgency === "expired") expiredCount += 1;
+    else if (entry.evaluated.urgency === "critical") criticalCount += 1;
+  }
+  const parts: string[] = [];
+  if (expiredCount > 0) parts.push(`${expiredCount} expired`);
+  if (criticalCount > 0) parts.push(`${criticalCount} critical`);
+  return parts.length > 0 ? `${parts.join(", ")} out of ${entries.length} tracked items` : null;
+}
+
 /**
  * Generic, accessible expiry / SLA / renewal progress tracker strip.
  *
@@ -277,93 +317,106 @@ function ExpiryAlertRow({
  * renders WCAG 2.2 AA `RagBadge` urgency pills alongside accessible `role="progressbar"` meters,
  * and supports full i18n label overrides without hardcoding any locale inside the library.
  */
-export function ExpiryAlertStrip({
-  items,
-  now,
-  warnDays = 30,
-  criticalDays = 7,
-  sortByUrgency = true,
-  maxVisible,
-  title,
-  emptyText = "All tracked items are up to date.",
-  compact = false,
-  labels,
-  onItemClick,
-  className,
-  ...props
-}: ExpiryAlertStripProps) {
-  const [hydratedNow, setHydratedNow] = React.useState<Date | null>(null);
+export const ExpiryAlertStrip = React.forwardRef<HTMLElement, ExpiryAlertStripProps>(
+  function ExpiryAlertStrip(
+    {
+      items,
+      now,
+      warnDays = 30,
+      criticalDays = 7,
+      sortByUrgency = true,
+      maxVisible,
+      title,
+      emptyText = "All tracked items are up to date.",
+      compact = false,
+      labels,
+      onItemClick,
+      className,
+      ...props
+    },
+    ref
+  ) {
+    const validNow = React.useMemo(() => parseValidNow(now), [now]);
+    const [hydratedNow, setHydratedNow] = React.useState<Date | null>(null);
 
-  React.useEffect(() => {
-    if (now === undefined) {
-      setHydratedNow(new Date());
-    }
-  }, [now]);
+    React.useEffect(() => {
+      if (validNow === null) {
+        setHydratedNow(new Date());
+      }
+    }, [validNow]);
 
-  const effectiveNow = now ?? hydratedNow;
+    const effectiveNow = validNow ?? hydratedNow;
 
-  const entries = React.useMemo(() => {
-    const evaluatedList: EvaluatedEntry[] = items.map((source) => ({
-      source,
-      evaluated:
-        effectiveNow === null
-          ? createPendingPlaceholder(source)
-          : evaluateExpiryItem(source, { now: effectiveNow, warnDays, criticalDays }),
-    }));
-    return sortByUrgency ? sortEntries(evaluatedList) : evaluatedList;
-  }, [items, effectiveNow, warnDays, criticalDays, sortByUrgency]);
+    const entries = React.useMemo(() => {
+      const evaluatedList: EvaluatedEntry[] = items.map((source) => ({
+        source,
+        evaluated:
+          effectiveNow === null
+            ? createPendingPlaceholder(source)
+            : evaluateExpiryItem(source, { now: effectiveNow, warnDays, criticalDays }),
+      }));
+      return sortByUrgency ? sortEntries(evaluatedList) : evaluatedList;
+    }, [items, effectiveNow, warnDays, criticalDays, sortByUrgency]);
 
-  const limit =
-    maxVisible !== undefined && Number.isFinite(maxVisible) && maxVisible > 0
-      ? Math.floor(maxVisible)
-      : entries.length;
-  const visibleEntries = entries.slice(0, limit);
-  const hiddenCount = Math.max(0, entries.length - visibleEntries.length);
+    const limit = resolveVisibleLimit(maxVisible, entries.length);
+    const visibleEntries = entries.slice(0, limit);
+    const hiddenCount = Math.max(0, entries.length - visibleEntries.length);
+    const urgentSummary = formatUrgentSummary(entries);
 
-  return (
-    <section
-      data-slot="expiry-alert-strip"
-      data-compact={compact ? "true" : "false"}
-      aria-label={labels?.regionLabel ?? "Expiry and SLA tracker"}
-      className={cn(
-        "w-full rounded-xl border border-border bg-card text-card-foreground",
-        compact ? "p-3" : "p-4",
-        className
-      )}
-      {...props}
-    >
-      {title ? (
-        <div className={cn("flex items-center justify-between gap-2", compact ? "mb-2" : "mb-3")}>
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {entries.length > 0 ? (
-            <span className="text-xs font-medium tabular-nums text-muted-foreground">
-              {entries.length}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+    return (
+      <section
+        ref={ref}
+        data-slot="expiry-alert-strip"
+        data-compact={compact ? "true" : "false"}
+        aria-label={labels?.regionLabel ?? "Expiry and SLA tracker"}
+        className={cn(
+          "w-full rounded-xl border border-border bg-card text-card-foreground",
+          compact ? "p-3" : "p-4",
+          className
+        )}
+        {...props}
+      >
+        {urgentSummary ? (
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {urgentSummary}
+          </p>
+        ) : null}
 
-      {visibleEntries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
-      ) : (
-        <ul className={cn("flex flex-col", compact ? "gap-1.5" : "gap-2")}>
-          {visibleEntries.map((entry) => (
-            <ExpiryAlertRow
-              key={entry.evaluated.id}
-              entry={entry}
-              compact={compact}
-              labels={labels}
-              onItemClick={onItemClick}
-            />
-          ))}
-        </ul>
-      )}
+        {title ? (
+          <div className={cn("flex items-center justify-between gap-2", compact ? "mb-2" : "mb-3")}>
+            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            {entries.length > 0 ? (
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                {entries.length}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
-      {hiddenCount > 0 ? (
-        <p className="mt-2 text-right text-xs font-medium tabular-nums text-muted-foreground">
-          {labels?.moreText ? labels.moreText(hiddenCount) : `+${hiddenCount} more`}
-        </p>
-      ) : null}
-    </section>
-  );
-}
+        {visibleEntries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
+        ) : (
+          <ul className={cn("flex flex-col", compact ? "gap-1.5" : "gap-2")}>
+            {visibleEntries.map((entry) => (
+              <ExpiryAlertRow
+                key={entry.evaluated.id}
+                entry={entry}
+                compact={compact}
+                labels={labels}
+                onItemClick={onItemClick}
+              />
+            ))}
+          </ul>
+        )}
+
+        {hiddenCount > 0 ? (
+          <p className="mt-2 text-right text-xs font-medium tabular-nums text-muted-foreground">
+            {labels?.moreText ? labels.moreText(hiddenCount) : `+${hiddenCount} more`}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+);
+
+ExpiryAlertStrip.displayName = "ExpiryAlertStrip";

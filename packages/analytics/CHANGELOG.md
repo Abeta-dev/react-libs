@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.25.0] - 2026-12-15
+
+### Changed
+- Synchronized lockstep monorepo release to `0.25.0` alongside `@abeta.dev/ui` bounded CSV parsing, RAG/expiry utilities, `RagBadge`, and `ExpiryAlertStrip`.
+
 ## [0.24.0] - 2026-12-14
 
 ### Changed

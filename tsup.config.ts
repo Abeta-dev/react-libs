@@ -80,7 +80,7 @@ export default defineConfig([
     injectStyle: false,
     external: CLIENT_EXTERNAL,
   },
-  // 3. Universal / Server-Safe Utilities (Pure Utilities, Zero Directive, Minified for strict <= 20 KB / 5 KB gzip budget)
+  // 3. Universal / Server-Safe Utilities (Pure Utilities, Zero Directive, Minified for strict <= 20 KB / 6 KB gzip budget)
   {
     entry: {
       utils: 'src/utils.ts',

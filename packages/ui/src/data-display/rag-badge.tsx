@@ -29,26 +29,26 @@ function getRagToneStyles(tone: RagTone): RagToneStyles {
     case "green":
       return {
         container:
-          "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
-        dot: "bg-emerald-500 dark:bg-emerald-400",
+          "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100",
+        dot: "bg-emerald-600 dark:bg-emerald-400",
       };
     case "amber":
       return {
         container:
-          "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100",
-        dot: "bg-amber-500 dark:bg-amber-400",
+          "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100",
+        dot: "bg-amber-600 dark:bg-amber-400",
       };
     case "red":
       return {
         container:
-          "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200",
-        dot: "bg-red-500 dark:bg-red-400",
+          "border-red-200 bg-red-50 text-red-950 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100",
+        dot: "bg-red-600 dark:bg-red-400",
       };
     case "info":
       return {
         container:
-          "border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100",
-        dot: "bg-blue-500 dark:bg-blue-400",
+          "border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-100",
+        dot: "bg-blue-600 dark:bg-blue-400",
       };
     case "neutral":
     default:
@@ -74,23 +74,27 @@ function formatDefaultRagLabel(status: string | null | undefined, tone: RagTone)
  * Deliberately omits `role="status"` so rendering many badges in static tables or grids
  * never floods assistive technology live regions.
  */
-export function RagBadge({
-  status,
-  tone,
-  overrides,
-  label,
-  showDot = true,
-  size = "default",
-  className,
-  children,
-  ...props
-}: RagBadgeProps) {
+export const RagBadge = React.forwardRef<HTMLSpanElement, RagBadgeProps>(function RagBadge(
+  {
+    status,
+    tone,
+    overrides,
+    label,
+    showDot = true,
+    size = "default",
+    className,
+    children,
+    ...props
+  },
+  ref
+) {
   const resolvedTone = tone ?? normalizeRagTone(status, overrides);
   const styles = getRagToneStyles(resolvedTone);
   const displayContent = children ?? label ?? formatDefaultRagLabel(status, resolvedTone);
 
   return (
     <span
+      ref={ref}
       data-slot="rag-badge"
       data-tone={resolvedTone}
       className={cn(
@@ -111,4 +115,6 @@ export function RagBadge({
       <span>{displayContent}</span>
     </span>
   );
-}
+});
+
+RagBadge.displayName = "RagBadge";

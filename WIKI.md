@@ -1,6 +1,6 @@
 # Abeta React Component Wiki
 
-> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.24.0`)** — copy-paste patterns for every component.
+> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.25.0`)** — copy-paste patterns for every component.
 > - **Recommended modular packages:** `@abeta.dev/ui` (design system + lightweight `./hooks` subpath + zero-dep RSC `./utils` with `buildXlsxBlob` / `parseCsv` / `normalizeRagTone` / `evaluateExpiryItem` / `safeHttpUrl` / `createOfflineRetryQueue` + `AccessibleTabBar` / `ResponsiveDialog` / `PanelErrorBoundary` / `RagBadge` / `ExpiryAlertStrip` + `./pdf`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory & FinTech), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator & auth UI), `@abeta.dev/analytics` (behavioral engine, hardened runtime error watchdog & React bindings), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
 > - **Live Storybook 10:** [abeta-dev.github.io/react-libs](https://abeta-dev.github.io/react-libs/) (local dev: `http://localhost:6006`) · **AI Index:** [llms.txt](https://abeta-dev.github.io/react-libs/llms.txt) · [llms-full.txt](https://abeta-dev.github.io/react-libs/llms-full.txt)
 

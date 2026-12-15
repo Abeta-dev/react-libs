@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.25.0] - 2026-12-15
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.25.0`, indexing `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `RagBadge`, and `ExpiryAlertStrip`.
+
 ## [0.24.0] - 2026-12-14
 
 ### Changed

@@ -171,6 +171,8 @@ export interface ParseCsvOptions {
   maxBytes?: number | undefined;
   /** Maximum number of data rows parsed before stopping with `MAX_ROWS_EXCEEDED` (default: `25_000`). */
   maxRows?: number | undefined;
+  /** Maximum number of columns per row before stopping with `MAX_COLUMNS_EXCEEDED` (default: `1_000`). */
+  maxColumns?: number | undefined;
   /** Skip blank rows where every cell is whitespace/empty (default: `true`). */
   skipBlankRows?: boolean | undefined;
   /** Trim leading/trailing whitespace from parsed cell values (default: `false`). */
@@ -183,7 +185,12 @@ export interface CsvParseError {
   /** 1-based source row/line number (`0` for file-level or header-level errors). */
   row: number;
   /** Machine-readable error code. */
-  code: "MAX_BYTES_EXCEEDED" | "MAX_ROWS_EXCEEDED" | "UNTERMINATED_QUOTE" | "MISSING_COLUMN";
+  code:
+    | "MAX_BYTES_EXCEEDED"
+    | "MAX_ROWS_EXCEEDED"
+    | "MAX_COLUMNS_EXCEEDED"
+    | "UNTERMINATED_QUOTE"
+    | "MISSING_COLUMN";
   /** Human-readable diagnostic message. */
   message: string;
 }
@@ -197,7 +204,7 @@ export interface ParseCsvResult {
   records: Array<Record<string, string>>;
   /** Required column keys missing from the header row (populated when `columns` is set). */
   missingColumns: string[];
-  /** True when parsing stopped early due to `maxBytes` or `maxRows`. */
+  /** True when parsing stopped early due to `maxBytes`, `maxRows`, or `maxColumns`. */
   truncated: boolean;
   /** Non-throwing parse and schema validation diagnostics. */
   errors: CsvParseError[];
@@ -205,134 +212,194 @@ export interface ParseCsvResult {
 
 /**
  * Normalizes a CSV column header for alias matching by stripping UTF-8 BOM,
- * lowercasing, and joining Unicode alphanumeric runs with `_`.
+ * NFC-normalizing, lowercasing, and joining Unicode alphanumeric runs with `_`.
  */
 export function normalizeCsvHeader(header: string): string {
-  return (header.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join("_");
+  if (typeof header !== "string") return "";
+  return (header.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join("_");
 }
 
 function posLimit(raw: number | undefined, fallback: number): number {
   return raw && raw > 0 && Number.isFinite(raw) ? Math.floor(raw) : fallback;
 }
 
-type AddCsvError = (row: number, code: CsvParseError["code"], message?: string) => void;
+function exceedsUtf8Bytes(s: string, cap: number): boolean {
+  if (s.length > cap) return true;
+  if (s.length * 3 <= cap) return false;
+  return new TextEncoder().encode(s).byteLength > cap;
+}
+
+type AddCsvError = (row: number, code: CsvParseError["code"], message: string) => void;
 
 function scanCsvRows(
   s: string,
   delim: string,
+  maxCols: number,
   commit: (row: string[], line: number) => boolean,
   addErr: AddCsvError
 ): boolean {
   let row: string[] = [];
-  let cell = "";
+  let parts: string[] = [];
+  let segStart = 0;
   let line = 1;
   let quoted = false;
-  let truncated = false;
+  let hasCell = false;
   let i = 0;
 
-  while (i < s.length && !truncated) {
-    const ch = s.charAt(i);
-    i += 1;
-    if (quoted && ch !== '"') {
-      line += Number(ch === "\n");
-      cell += ch;
-    } else if (quoted && s.charAt(i) === '"') {
-      cell += '"';
-      i += 1;
-    } else if (quoted || (ch === '"' && !cell)) {
-      quoted = !quoted;
-    } else if (ch === delim) {
-      row.push(cell);
-      cell = "";
-    } else if ("\r\n".includes(ch)) {
-      row.push(cell);
-      truncated = commit(row, line);
-      row = [];
-      cell = "";
-      line += 1;
-      i += Number(s.startsWith("\r\n", i - 1));
-    } else {
-      cell += ch;
+  const pushCell = (end: number): boolean => {
+    if (row.length >= maxCols) {
+      addErr(line, "MAX_COLUMNS_EXCEEDED", `Exceeds maxColumns (${maxCols})`);
+      return true;
     }
+    if (end > segStart) parts.push(s.slice(segStart, end));
+    row.push(parts.length <= 1 ? (parts[0] ?? "") : parts.join(""));
+    parts = [];
+    return false;
+  };
+
+  const stepQuoted = (): void => {
+    const ch = s.charAt(i);
+    if (ch !== '"') {
+      if (ch === "\n" || (ch === "\r" && s.charAt(i + 1) !== "\n")) line += 1;
+      i += 1;
+      return;
+    }
+    if (s.charAt(i + 1) === '"') {
+      parts.push(s.slice(segStart, i + 1));
+      i += 2;
+    } else {
+      if (i > segStart) parts.push(s.slice(segStart, i));
+      quoted = false;
+      i += 1;
+    }
+    segStart = i;
+  };
+
+  const stepPlain = (): boolean => {
+    const ch = s.charAt(i);
+    if (ch === '"' && !hasCell) {
+      quoted = true;
+      hasCell = true;
+      segStart = ++i;
+      return false;
+    }
+    if (ch === delim) {
+      if (pushCell(i)) return true;
+      hasCell = false;
+      segStart = ++i;
+      return false;
+    }
+    if (ch === "\r" || ch === "\n") {
+      if (pushCell(i) || commit(row, line)) return true;
+      row = [];
+      hasCell = false;
+      line += 1;
+      i += ch === "\r" && s.charAt(i + 1) === "\n" ? 2 : 1;
+      segStart = i;
+      return false;
+    }
+    hasCell = true;
+    i += 1;
+    return false;
+  };
+
+  while (i < s.length) {
+    if (quoted) stepQuoted();
+    else if (stepPlain()) return true;
   }
 
-  if (truncated) return true;
-  if (quoted) addErr(line, "UNTERMINATED_QUOTE");
-  if (cell || row.length) {
-    row.push(cell);
-    return commit(row, line);
+  if (quoted) addErr(line, "UNTERMINATED_QUOTE", "Unterminated quote");
+  if (hasCell || row.length > 0) {
+    return pushCell(s.length) || commit(row, line);
   }
   return false;
+}
+
+function buildCsvAliasMap(cols: readonly CsvColumnSpec[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const c of cols) {
+    for (const a of [c.key, ...(c.aliases ?? [])]) {
+      const n = normalizeCsvHeader(a);
+      if (n && !map.has(n)) map.set(n, c.key);
+    }
+  }
+  return map;
+}
+
+function bindCsvHeaders(
+  headers: readonly string[],
+  cols: readonly CsvColumnSpec[] | undefined,
+  truncated: boolean,
+  addErr: AddCsvError
+): [Array<[string, number]>, string[]] {
+  const aliasMap = cols?.length ? buildCsvAliasMap(cols) : null;
+  const bound = new Map<string, number>();
+  headers.forEach((raw, idx) => {
+    const k = aliasMap ? aliasMap.get(normalizeCsvHeader(raw)) : raw.trim();
+    if (k && !FORBIDDEN_KEY_RE.test(k) && !bound.has(k)) bound.set(k, idx);
+  });
+
+  const missing: string[] = [];
+  if (headers.length || !truncated) {
+    for (const c of cols ?? []) {
+      if (c.required && !bound.has(c.key)) {
+        missing.push(c.key);
+        addErr(0, "MISSING_COLUMN", `Missing column: ${c.key}`);
+      }
+    }
+  }
+  return [[...bound], missing];
 }
 
 /**
  * Pure RFC 4180 bounded CSV parser companion to `buildCsv` and `buildXlsxBlob`.
  *
  * Strips leading UTF-8 BOM, supports quoted fields, escaped `""`, embedded commas and
- * newlines (`\r\n` / `\n`), enforces `maxBytes` (default 5 MiB) and `maxRows` (default 25,000)
- * DoS caps, skips blank rows by default, and optionally maps normalized column aliases.
+ * newlines (`\r\n` / `\n` / `\r`), enforces `maxBytes` (default 5 MiB), `maxRows`
+ * (default 25,000), and `maxColumns` (default 1,000) DoS caps, skips blank rows by
+ * default, and optionally maps normalized column aliases with O(1) lookup.
  */
 export function parseCsv(input: string, options?: ParseCsvOptions): ParseCsvResult {
+  const rawInput = typeof input === "string" ? input : "";
   const errors: CsvParseError[] = [];
   const rows: string[][] = [];
-  const addErr: AddCsvError = (row, code, message = code) => {
+  const addErr: AddCsvError = (row, code, message) => {
     errors.push({ row, code, message });
   };
 
   const cap = posLimit(options?.maxBytes, 5_242_880);
   const maxRows = posLimit(options?.maxRows, 25_000);
+  const maxCols = posLimit(options?.maxColumns, 1_000);
   const skipBlank = options?.skipBlankRows ?? true;
   const trim = options?.trimValues ?? false;
 
   const commit = (row: string[], line: number): boolean => {
     if (skipBlank && !row.some((c) => c.trim())) return false;
     if (rows.length > maxRows) {
-      addErr(line, "MAX_ROWS_EXCEEDED");
+      addErr(line, "MAX_ROWS_EXCEEDED", `Exceeds maxRows (${maxRows})`);
       return true;
     }
     rows.push(trim ? row.map((c) => c.trim()) : row);
     return false;
   };
 
-  let truncated = input.length > cap || new Blob([input]).size > cap;
+  let truncated = exceedsUtf8Bytes(rawInput, cap);
   if (truncated) {
-    addErr(0, "MAX_BYTES_EXCEEDED");
+    addErr(0, "MAX_BYTES_EXCEEDED", `Exceeds maxBytes (${cap})`);
   } else {
     const d = options?.delimiter;
     truncated = scanCsvRows(
-      input.startsWith("\uFEFF") ? input.slice(1) : input,
+      rawInput.startsWith("\uFEFF") ? rawInput.slice(1) : rawInput,
       d?.length === 1 && !'"\r\n'.includes(d) ? d : ",",
+      maxCols,
       commit,
       addErr
     );
   }
 
   const headers = rows.shift() ?? [];
-  const cols = options?.columns;
-  const bound = new Map<string, number>();
-  headers.forEach((raw, idx) => {
-    let k: string | undefined = raw.trim();
-    if (cols?.length) {
-      const h = normalizeCsvHeader(raw);
-      k = h
-        ? cols.find((c) => [c.key, ...(c.aliases ?? [])].some((a) => normalizeCsvHeader(a) === h))
-            ?.key
-        : undefined;
-    }
-    if (k && !FORBIDDEN_KEY_RE.test(k) && !bound.has(k)) bound.set(k, idx);
-  });
+  const [pairs, missingColumns] = bindCsvHeaders(headers, options?.columns, truncated, addErr);
 
-  const missingColumns: string[] = [];
-  if (headers.length || !truncated) {
-    for (const c of cols ?? []) {
-      if (c.required && !bound.has(c.key)) {
-        missingColumns.push(c.key);
-        addErr(0, "MISSING_COLUMN", c.key);
-      }
-    }
-  }
-
-  const pairs = [...bound];
   return {
     headers,
     rows,

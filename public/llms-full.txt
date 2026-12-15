@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`) — Full AI & Developer Reference
 
-> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.24.0).
+> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.25.0).
 
-- **Version**: `0.24.0`
+- **Version**: `0.25.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -376,6 +376,7 @@ import { RagBadge, ExpiryAlertStrip } from "@abeta.dev/ui";
 const parsed = parseCsv(rawCsvText, {
   maxBytes: 2 * 1024 * 1024,
   maxRows: 10_000,
+  maxColumns: 200,
   columns: [
     { key: "id", aliases: ["Resource ID", "key"], required: true },
     { key: "status", aliases: ["State"], required: true },
@@ -860,7 +861,7 @@ export const watchdog = createRuntimeErrorWatchdog({
   isEnabled: () => true,
   sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
   apiLoopDetection: { enabled: true, windowMs: 10000, threshold: 10 },
-  metadata: { app: "vendor-portal", release: "0.24.0" },
+  metadata: { app: "vendor-portal", release: "0.25.0" },
 });
 
 watchdog.start();

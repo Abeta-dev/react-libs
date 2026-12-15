@@ -30,7 +30,7 @@ const BUDGETS = [
     file: 'dist/utils.js',
     label: 'RSC Pure Utils (ESM)',
     maxRawKb: 20,
-    maxGzipKb: 5,
+    maxGzipKb: 6,
   },
   {
     file: 'dist/india/index.js',

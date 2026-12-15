@@ -29,6 +29,15 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.25.0
+
+1. **Zero Breaking Changes:** Drop-in minor release across all 7 `@abeta.dev/*` packages (`0.24.0` -> `0.25.0`).
+2. **Bounded RFC 4180 CSV Import (`@abeta.dev/ui/utils` & `@abeta.dev/react-libs/utils`):** Import `parseCsv` and `normalizeCsvHeader` for RSC/Node-safe CSV ingestion with UTF-8 BOM stripping, NFC header normalization, O(N) slice scanning, `maxBytes` (5 MiB), `maxRows` (25,000), and `maxColumns` (1,000) DoS caps, prototype-pollution key filtering, and O(1) column alias mapping.
+3. **Deterministic RAG & Expiry Helpers + UI Primitives:** Import `normalizeRagTone` and `evaluateExpiryItem` from `@abeta.dev/ui/utils`, paired with WCAG 2.2 AA `RagBadge` and `ExpiryAlertStrip` (`React.forwardRef`, `role="progressbar"`, polite `sr-only` urgent summary, deterministic `now` SSR support, and `labels` i18n overrides) from `@abeta.dev/ui` or `@abeta.dev/react-libs`.
+4. **`AccessibleTabBar` Selected Badge Contrast Fix:** Active tab badges now emit `data-slot="tab-badge"` and `data-active="true" | "false"` and use `bg-current/15 text-current` when selected so badges remain WCAG AA legible on custom dark active tab styles automatically.
+
+---
+
 ## Upgrading to v0.24.0
 
 1. **Zero Breaking Changes:** Drop-in minor release across all 7 `@abeta.dev/*` packages (`0.23.2` -> `0.24.0`).
