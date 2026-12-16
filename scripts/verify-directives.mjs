@@ -206,6 +206,20 @@ const SCOPED_CHECKS = [
     cssFiles: [],
   },
   {
+    pkg: '@abeta.dev/push',
+    distDir: 'packages/push/dist',
+    clientFiles: ['packages/push/dist/react/index.js', 'packages/push/dist/react/index.cjs'],
+    universalFiles: [
+      'packages/push/dist/index.js',
+      'packages/push/dist/index.cjs',
+      'packages/push/dist/fcm/index.js',
+      'packages/push/dist/fcm/index.cjs',
+      'packages/push/dist/sw/index.js',
+      'packages/push/dist/sw/index.cjs',
+    ],
+    cssFiles: [],
+  },
+  {
     pkg: '@abeta.dev/mcp',
     distDir: 'packages/mcp/dist',
     clientFiles: [],

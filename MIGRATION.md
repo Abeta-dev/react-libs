@@ -1,6 +1,6 @@
 # Migration Guide
 
-This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs`).
+This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs`).
 
 ---
 
@@ -26,6 +26,14 @@ This guide documents architectural evolutions, modular package adoption, and ver
 | **Talent & Verification** | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/react-libs"` | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/talent"` |
 | **Authentication & Roles** | `import { useAuth, AuthProvider } from "@abeta.dev/react-libs/auth"` | `import { useAuth, AuthProvider } from "@abeta.dev/auth"` |
 | **Behavioral Analytics (Core & React)** | `import { initAnalytics } from "@abeta.dev/react-libs/analytics"` | `import { initAnalytics } from "@abeta.dev/analytics"` (`./react` for hooks) |
+
+---
+
+## Upgrading to v0.26.0
+
+1. **Zero Breaking Changes:** Drop-in minor release across all 8 `@abeta.dev/*` packages (`0.25.0` -> `0.26.0`).
+2. **New `@abeta.dev/push` Scoped Package:** Install `@abeta.dev/push` for zero-dependency W3C Web Push (VAPID RFC 8291/8292), isolated optional `@abeta.dev/push/fcm` Firebase Cloud Messaging Web adapter, `@abeta.dev/push/sw` Service Worker runtime (`attachWebPushHandlers` + copyable `templates/sw.js`), and WCAG 2.2 AA `@abeta.dev/push/react` components (`PushProvider`, `useWebPush`, `useNotificationInbox` with SSE, `PushPermissionBanner` with iOS Add-to-Home-Screen guide, `NotificationPreferencesCard`, `NotificationBellInbox`).
+3. **1:1 Backend & Mobile Parity:** `@abeta.dev/push` connects out-of-the-box to `Abeta-dev/sdui-bff@v0.6.0` (`/api/v1/push/*`, `/api/v1/notifications/*`, `/api/v1/notifications/stream`) and `Abeta-dev/go-app-kit@v0.11.0`. See [`docs/push-notifications-architecture.md`](./docs/push-notifications-architecture.md).
 
 ---
 

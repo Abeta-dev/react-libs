@@ -52,6 +52,7 @@ try {
   const talentTarball = pack(join(root, 'packages/talent'));
   const authTarball = pack(join(root, 'packages/auth'));
   const analyticsTarball = pack(join(root, 'packages/analytics'));
+  const pushTarball = pack(join(root, 'packages/push'));
   const mcpTarball = pack(join(root, 'packages/mcp'));
   const rootTarball = pack(root);
 
@@ -60,6 +61,7 @@ try {
   const talentPackage = readPackageJson('packages/talent/package.json');
   const authPackage = readPackageJson('packages/auth/package.json');
   const analyticsPackage = readPackageJson('packages/analytics/package.json');
+  const pushPackage = readPackageJson('packages/push/package.json');
   const mcpPackage = readPackageJson('packages/mcp/package.json');
   const rootPackage = readPackageJson('package.json');
 
@@ -77,6 +79,7 @@ try {
         dependencies: {
           [indiaPackage.name]: `file:${indiaTarball}`,
           [analyticsPackage.name]: `file:${analyticsTarball}`,
+          [pushPackage.name]: `file:${pushTarball}`,
           [mcpPackage.name]: `file:${mcpTarball}`,
         },
       },
@@ -97,14 +100,18 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const indiaPkgName = ${JSON.stringify(indiaPackage.name)};
 const analyticsPkgName = ${JSON.stringify(analyticsPackage.name)};
+const pushPkgName = ${JSON.stringify(pushPackage.name)};
 const mcpPkgName = ${JSON.stringify(mcpPackage.name)};
 
-// 1. Assert zero React / @abeta.dev/ui bloat in node_modules
+// 1. Assert zero React / @abeta.dev/ui / firebase bloat in node_modules
 if (existsSync(join(process.cwd(), 'node_modules', 'react'))) {
   throw new Error('Zero-bloat regression: backend packages unexpectedly pulled in "react".');
 }
 if (existsSync(join(process.cwd(), 'node_modules', '@abeta.dev', 'ui'))) {
   throw new Error('Zero-bloat regression: backend packages unexpectedly pulled in "@abeta.dev/ui".');
+}
+if (existsSync(join(process.cwd(), 'node_modules', 'firebase'))) {
+  throw new Error('Zero-bloat regression: @abeta.dev/push unexpectedly pulled in optional "firebase".');
 }
 
 // 2. Assert pure ESM import and runtime execution for @abeta.dev/india
@@ -126,6 +133,12 @@ if (typeof analytics.AnalyticsEngine !== 'function' || typeof analytics.ConsoleA
   throw new Error(\`\${analyticsPkgName} did not export AnalyticsEngine / ConsoleAdapter.\`);
 }
 
+// 3b. Assert pure Node/SSR execution for @abeta.dev/push
+const push = await import(pushPkgName);
+if (typeof push.PushClient !== 'function' || typeof push.getWebPushSupport !== 'function' || push.sanitizePushUrl('https://evil.example') !== '/') {
+  throw new Error(\`\${pushPkgName} failed SSR/sanitization verification.\`);
+}
+
 // 4. Assert offline bundled knowledge + MCP JSON-RPC execution for @abeta.dev/mcp
 const mcp = await import(mcpPkgName);
 const bundle = mcp.loadBundledKnowledge();
@@ -140,7 +153,7 @@ if (!rscCheck.found || !rscCheck.rscSafe) {
 }
 
 // 5. Assert dist/index.js (ESM) and dist/index.cjs (CJS) have NO 'use client' directive
-for (const pkgName of [indiaPkgName, analyticsPkgName, mcpPkgName]) {
+for (const pkgName of [indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
   const esmEntry = fileURLToPath(import.meta.resolve(pkgName));
   const cjsEntry = require.resolve(pkgName);
   for (const [format, entryPath] of [['ESM', esmEntry], ['CJS', cjsEntry]]) {
@@ -164,6 +177,7 @@ console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{india,analytics,mcp}
     [talentPackage.name]: `file:${talentTarball}`,
     [authPackage.name]: `file:${authTarball}`,
     [analyticsPackage.name]: `file:${analyticsTarball}`,
+    [pushPackage.name]: `file:${pushTarball}`,
     [mcpPackage.name]: `file:${mcpTarball}`,
   };
 
@@ -207,6 +221,7 @@ const indiaPkgName = ${JSON.stringify(indiaPackage.name)};
 const talentPkgName = ${JSON.stringify(talentPackage.name)};
 const authPkgName = ${JSON.stringify(authPackage.name)};
 const analyticsPkgName = ${JSON.stringify(analyticsPackage.name)};
+const pushPkgName = ${JSON.stringify(pushPackage.name)};
 const mcpPkgName = ${JSON.stringify(mcpPackage.name)};
 const rootPkgName = ${JSON.stringify(rootPackage.name)};
 
@@ -231,6 +246,10 @@ const importTargets = [
   \`\${authPkgName}/core/use-click-backpressure\`,
   analyticsPkgName,
   \`\${analyticsPkgName}/react\`,
+  pushPkgName,
+  \`\${pushPkgName}/fcm\`,
+  \`\${pushPkgName}/sw\`,
+  \`\${pushPkgName}/react\`,
   mcpPkgName,
   rootPkgName,
   \`\${rootPkgName}/auth\`,
@@ -264,6 +283,7 @@ const clientEntrypoints = [
   \`\${authPkgName}/react\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   \`\${analyticsPkgName}/react\`,
+  \`\${pushPkgName}/react\`,
   rootPkgName,
   \`\${rootPkgName}/auth\`,
 ];
@@ -273,6 +293,9 @@ const universalEntrypoints = [
   indiaPkgName,
   \`\${authPkgName}/core\`,
   analyticsPkgName,
+  pushPkgName,
+  \`\${pushPkgName}/fcm\`,
+  \`\${pushPkgName}/sw\`,
   mcpPkgName,
 ];
 
@@ -303,8 +326,8 @@ console.log('✅ Fixture 2 directive boundaries passed across all 7 packages (ES
   );
   run('node', ['verify.mjs'], fullFixture);
 
-  const verifiedTarballs = [uiTarball, indiaTarball, talentTarball, authTarball, analyticsTarball, mcpTarball, rootTarball].map((t) => basename(t));
-  console.log(`✅ Packed external consumers verified all 7 tarballs: ${verifiedTarballs.join(', ')}.`);
+  const verifiedTarballs = [uiTarball, indiaTarball, talentTarball, authTarball, analyticsTarball, pushTarball, mcpTarball, rootTarball].map((t) => basename(t));
+  console.log(`✅ Packed external consumers verified all 8 tarballs: ${verifiedTarballs.join(', ')}.`);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

@@ -8,7 +8,7 @@
 ## 1. RSC & `'use client'` Directive Discipline (ADR-0003, ADR-0006)
 
 - **Client modules** (hooks, DOM APIs, Radix UI primitives) MUST start with `'use client';` at line 1 (verified in the first 40 bytes of compiled `dist/*.js` and `dist/*.cjs` by `scripts/verify-directives.mjs`).
-- **Universal / server modules** (`@abeta.dev/ui/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, root `./utils`, `./india`, `./analytics`) MUST NEVER contain `'use client'` anywhere in source or compiled output — including inside prose strings or tool descriptions (use `"React client boundary"` / `"useClientRequired: true"` in docs/metadata strings emitted into universal bundles).
+- **Universal / server modules** (`@abeta.dev/ui/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/push` `.`/`./fcm`/`./sw`, `@abeta.dev/mcp`, root `./utils`, `./india`, `./analytics`) MUST NEVER contain `'use client'` anywhere in source or compiled output — including inside prose strings or tool descriptions (use `"React client boundary"` / `"useClientRequired: true"` in docs/metadata strings emitted into universal bundles).
 - **Heavy browser workers** (`pdfjs-dist` in `PdfViewer`) MUST stay isolated in `./pdf` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/react-libs/pdf`).
 
 ---
@@ -16,7 +16,7 @@
 ## 2. Leaf-Import Isolation & Optional Peer Purity (ADR-0002)
 
 - **No omnibus self-imports:** Files inside `packages/*` and `examples/*` MUST NOT import from `@abeta.dev/react-libs`.
-- **No UI barrel leaks in server bundles:** Universal/server bundles (`packages/india/dist/index.*`, `packages/auth/dist/core.*`, `packages/analytics/dist/index.*`, `packages/mcp/dist/index.*`) MUST NOT import React, DOM packages, or `@abeta.dev/ui`.
+- **No UI barrel leaks in server bundles:** Universal/server bundles (`packages/india/dist/index.*`, `packages/auth/dist/core.*`, `packages/analytics/dist/index.*`, `packages/push/dist/index.*`, `packages/push/dist/fcm/index.*`, `packages/push/dist/sw/index.*`, `packages/mcp/dist/index.*`) MUST NOT import React, DOM packages, or `@abeta.dev/ui`. And `packages/push/dist/index.*` MUST NOT import `firebase`.
 - **Heavy optional peers stay on leaf subpaths:** `recharts`, `pdfjs-dist`, `cmdk`, `vaul`, and `react-day-picker` must never bleed into lightweight primitives (`./button`, `./card`, `./badge`, `./input`, `./dialog`, etc.). Pure React hooks live in `@abeta.dev/ui/hooks` with zero Radix UI, Recharts, or Lucide overhead, and `.xlsx` export is built-in zero-dependency (`buildXlsxBlob`) with zero `xlsx` peer dependency.
 - **Enforcement:** `npm run check:leaf-imports` (`scripts/check-leaf-imports.mjs`) + ESLint `no-restricted-imports` in `eslint.config.mjs`.
 
@@ -34,7 +34,7 @@
 ## 4. Dual ESM/CJS Packaging & Strict TypeScript (ADR-0001, ADR-0007)
 
 - **Dual outputs:** Every package compiles ESM (`.js`, `.d.ts`) and CJS (`.cjs`, `.d.cts`) via `tsup` with explicit `exports` and `typesVersions` maps in `package.json`.
-- **Zero `--ignore-rules` in `attw`:** `@arethetypeswrong/cli` must pass with zero rule suppressions across root and all 6 scoped packages (`npm run check:types-packages` and `docs-match-tree.mjs` Check C). Never add `--ignore-rules`.
+- **Zero `--ignore-rules` in `attw`:** `@arethetypeswrong/cli` must pass with zero rule suppressions across root and all 7 scoped packages (`npm run check:types-packages` and `docs-match-tree.mjs` Check C). Never add `--ignore-rules`.
 - **`exactOptionalPropertyTypes: true` safety (ADR-0007):** Explicitly type optional fields that may receive `undefined` (e.g., `prop?: T | undefined`) or omit keys conditionally instead of spreading `{ key: undefined }`.
 - **Security ESLint hygiene:** Never leave `eslint` warnings (`--max-warnings 0`). Avoid dynamic bracket indexing (`obj[key]`, `arr[idx]`) where `Map`, `Array.prototype.at()`, or explicit switches prevent `security/detect-object-injection`.
 
@@ -62,7 +62,7 @@
 
 - **No unmeasured metrics:** Never hardcode volatile test counts, coverage percentages, or unverified bundle sizes in Markdown docs (`scripts/measure-metrics.mjs` verifies docs against measured output).
 - **No fabricated symbols:** Every component or symbol listed in `README.md` or `CHANGELOG.md` `### Added` must exist in real TypeScript exports (`scripts/inventory-symbols.mjs`).
-- **Mandatory Changelog & Release Parity Guardrail:** Every release MUST include a dated, non-empty Keep-a-Changelog entry (`## [x.y.z] - YYYY-MM-DD` with at least one bullet) in root `CHANGELOG.md` AND all 6 `packages/*/CHANGELOG.md` files, plus matching sections in `MIGRATION.md` (`## Upgrading to vx.y.z`), `WIKI.md`, `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md`, `README.md`, `llms*.txt`, and all 8 `SKILL.md` files — enforced automatically in both `scripts/verify-release-version.mjs` and `scripts/docs-match-tree.mjs` (Check A).
+- **Mandatory Changelog & Release Parity Guardrail:** Every release MUST include a dated, non-empty Keep-a-Changelog entry (`## [x.y.z] - YYYY-MM-DD` with at least one bullet) in root `CHANGELOG.md` AND all 7 `packages/*/CHANGELOG.md` files, plus matching sections in `MIGRATION.md` (`## Upgrading to vx.y.z`), `WIKI.md`, `QUALITY_STANDARDS_AND_AUDIT_SCORECARD.md`, `README.md`, `llms*.txt`, and all 9 `SKILL.md` files — enforced automatically in both `scripts/verify-release-version.mjs` and `scripts/docs-match-tree.mjs` (Check A).
 - **Keep starter templates valid:** Every `@abeta.dev/*` import specifier in `examples/*` must resolve against workspace `package.json` `exports` (`npm run check:examples`).
 - **Keep RAG & Context Graph synchronized:** After changing packages, exports, ADRs, skills, or grounding docs, run `npm run generate:ai-artifacts` and verify `npm run check:truth`.
 - **Next Grounding Step:** Query symbols and runtime boundaries via [`public/context-graph.json`](../public/context-graph.json) / `@abeta.dev/mcp` (and local `graphify-out/graph.json` if present), then open exact source files **only for verification** before editing.

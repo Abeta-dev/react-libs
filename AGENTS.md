@@ -1,7 +1,7 @@
 # AGENTS.md — Master Agent & Engineering Handbook
 
 > **Universal Multi-Agent Engineering Architecture & CI Invariant Standards**  
-> **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`)  
+> **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`)  
 > **Target Framework:** React 19 / React 18, Tailwind CSS v4, Radix UI Primitives, Node.js `>= 20.0.0`
 
 ---
@@ -17,8 +17,8 @@ AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → Co
 | Step | Source | What to Establish Before Proceeding |
 | :---: | :--- | :--- |
 | **1** | [`AGENTS.md`](./AGENTS.md) | Package ownership, CI invariants (zero `--ignore-rules` `attw`, directive boundaries, bundle budgets), and operational commands. |
-| **2** | [`docs/architecture.md`](./docs/architecture.md) | 7-package workspace DAG, three-tier RSC/client/worker boundaries, dual CSS delivery, and authoritative ADRs (`docs/adr/0001`–`0007`). |
-| **3** | [`docs/flows.md`](./docs/flows.md) | End-to-end runtime dataflows (Auth refresh/CSRF/origin-locked fetch, Analytics queue/flush, India GST/UPI, MCP stdio/remote, CI/release pipelines). |
+| **2** | [`docs/architecture.md`](./docs/architecture.md) | 8-package workspace DAG, three-tier RSC/client/worker boundaries, dual CSS delivery, and authoritative ADRs (`docs/adr/0001`–`0007`). |
+| **3** | [`docs/flows.md`](./docs/flows.md) | End-to-end runtime dataflows (Auth refresh/CSRF/origin-locked fetch, Analytics queue/flush, Web Push VAPID/FCM + SSE inbox, India GST/UPI, MCP stdio/remote, CI/release pipelines). |
 | **4** | [`docs/patterns.md`](./docs/patterns.md) | Mandatory implementation guardrails (directive discipline, leaf-import isolation, semantic design tokens, `exactOptionalPropertyTypes`, WCAG 2.2 AA, deprecation windows). |
 | **5** | **CodeGraph / MCP Symbols** | Query [`public/context-graph.json`](./public/context-graph.json) & [`public/registry.json`](./public/registry.json) (or `@abeta.dev/mcp` tools `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_traverse_context_graph`, `abeta_search_rag`, plus local `graphify-out/graph.json` when present) to resolve exact export paths, URNs, and call/import neighbors. |
 | **6** | **Targeted Source Reads Only for Verification** | Open specific `src/` or `packages/*` files **only** to verify exact line contents, signatures, and surrounding context immediately prior to editing or confirming a claim. Never shotgun-scan the tree to discover architecture. |
@@ -29,11 +29,11 @@ AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → Co
 
 ## 1. Executive Architecture Overview
 
-This repository is organized as a high-performance **npm workspace monorepo** containing six domain-scoped modular packages plus a legacy omnibus root package (7 published packages total). Every AI coding agent (Claude Code, Gemini CLI, Cursor, GitHub Copilot, Antigravity) must adhere to the structural boundaries, export maps, and quality invariants established below.
+This repository is organized as a high-performance **npm workspace monorepo** containing seven domain-scoped modular packages plus a legacy omnibus root package (8 published packages total). Every AI coding agent (Claude Code, Gemini CLI, Cursor, GitHub Copilot, Antigravity) must adhere to the structural boundaries, export maps, and quality invariants established below.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                            @abeta.dev Monorepo Matrix (7 Packages)                     │
+│                            @abeta.dev Monorepo Matrix (8 Packages)                     │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
 │  ┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────┐  │
@@ -44,11 +44,17 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
 │                │                             │                          │              │
 │  ┌─────────────┴────────────┐  ┌─────────────┴────────────┐  ┌──────────┴───────────┐  │
-│  │     @abeta.dev/auth      │  │   @abeta.dev/analytics   │  │    @abeta.dev/mcp    │  │
-│  │    (packages/auth)       │  │   (packages/analytics)   │  │    (packages/mcp)    │  │
-│  │  Headless Client + React │  │  Pure Engine + React     │  │  Zero-Dep Offline    │  │
-│  │  HttpOnly Cookies + CSRF │  │  GA4 / Mixpanel / HTTP   │  │  MCP Server + SDK    │  │
+│  │     @abeta.dev/auth      │  │   @abeta.dev/analytics   │  │    @abeta.dev/push   │  │
+│  │    (packages/auth)       │  │   (packages/analytics)   │  │    (packages/push)   │  │
+│  │  Headless Client + React │  │  Pure Engine + React     │  │  W3C VAPID + FCM +   │  │
+│  │  HttpOnly Cookies + CSRF │  │  GA4 / Mixpanel / HTTP   │  │  SW + SSE Inbox UI   │  │
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
+│                │                             │                          │              │
+│                │             ┌───────────────┴──────────────┐           │              │
+│                │             │        @abeta.dev/mcp        │           │              │
+│                │             │        (packages/mcp)        │           │              │
+│                │             │  Zero-Dep Offline MCP Server │           │              │
+│                │             └───────────────┬──────────────┘           │              │
 │                └─────────────────────────────┼──────────────────────────┘              │
 │                                              ▼                                         │
 │                     ┌───────────────────────────────────┐                              │
@@ -105,11 +111,19 @@ This repository is organized as a high-performance **npm workspace monorepo** co
   * `.` (`@abeta.dev/analytics`) — **RSC & Node-Safe (Zero React Runtime)**: `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and `AnalyticsAdapter` types.
   * `./react` (`@abeta.dev/analytics/react`) — **Client Components** (`'use client'`): `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`.
 
-### 6. `@abeta.dev/mcp` (`packages/mcp`)
+### 6. `@abeta.dev/push` (`packages/push`)
+* **Role**: Zero-dependency W3C Web Push (RFC 8291/8292 VAPID default), isolated optional Firebase Cloud Messaging (FCM Web), Service Worker lifecycle helpers, and durable SSE Notification Inbox React UI wired 1:1 to `Abeta-dev/sdui-bff@v0.6.0` + `Abeta-dev/go-app-kit@v0.11.0`.
+* **Subpaths**:
+  * `.` (`@abeta.dev/push`) — **SSR & Universal Safe (Zero React / Zero Firebase)**: `PushClient` (single-flight mutex, `BroadcastChannel` sync, `bindAuthLogout`), `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport` (iOS standalone PWA + secure-context detection), `urlBase64ToUint8Array`, `sanitizePushUrl`.
+  * `./fcm` (`@abeta.dev/push/fcm`) — **Isolated Optional Firebase Adapter**: `FcmPushAdapter` accepting injected `firebase/messaging` SDK so default VAPID consumers ship zero Firebase bytes.
+  * `./sw` (`@abeta.dev/push/sw`) — **Service Worker Helpers & Root Templates**: `attachWebPushHandlers` + copyable `templates/sw.js` & `templates/firebase-messaging-sw.js`.
+  * `./react` (`@abeta.dev/push/react`) — **Client Components (`'use client'`)**: `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox` (REST + `EventSource` SSE), `PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox`.
+
+### 7. `@abeta.dev/mcp` (`packages/mcp`)
 * **Role**: Zero-dependency offline-first stdio MCP server (`abeta-mcp`) and TypeScript SDK for AI coding agents, RAG pipelines, and context-graph consumers.
 * **Capabilities**: Bundles `llms.txt`, `registry.json`, `context-graph.json`, and `rag-chunks.jsonl` offline (with optional `--remote` mode) and exposes 5 tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) plus 4 MCP resources (`abeta://llms.txt`, `abeta://registry.json`, `abeta://context-graph.json`, `abeta://rag-chunks.jsonl`).
 
-### 7. `@abeta.dev/react-libs` (Repository Root `.`)
+### 8. `@abeta.dev/react-libs` (Repository Root `.`)
 * **Role**: Omnibus backward-compatibility package.
 * **Deprecation Notice**: Formally tracked in `deprecations.json` (sunset `v1.0.0`) to guide greenfield projects to modular scoped packages, while preserving all legacy import paths with **zero breaking changes**:
   * `@abeta.dev/react-libs` (Root barrel)
@@ -121,10 +135,10 @@ This repository is organized as a high-performance **npm workspace monorepo** co
   * `@abeta.dev/react-libs/auth`
   * Micro-bundle subpaths: `/button`, `/dialog`, `/card`, `/badge`, `/input`, `/data-table`, `/charts`, `/command`, `/drawer`, `/carousel`, `/calendar`, `/date-picker`, `/form`.
 
-### 8. AI Discovery, RAG, Context Graph & Runnable Starter Templates
+### 9. AI Discovery, RAG, Context Graph & Runnable Starter Templates
 * **`public/llms.txt` & `public/llms-full.txt`**: Machine-readable LLM indexes following `llmstxt.org`, published at `https://abeta-dev.github.io/react-libs/llms.txt` and `https://abeta-dev.github.io/react-libs/llms-full.txt`.
 * **`public/context-graph.json`, `public/rag-chunks.jsonl`, & `public/registry.json`**: Zero-drift machine-readable context graph, pre-chunked RAG JSONL corpus, and package registry generated via `npm run generate:ai-artifacts` and enforced in `docs-match-tree.mjs`.
-* **8 Portable Agent Skills**: `skills/react-libs/SKILL.md`, `skills/react-libs-{ui,india,talent,auth,analytics,mcp}/SKILL.md`, and `.skills/react-libs/SKILL.md`.
+* **9 Portable Agent Skills**: `skills/react-libs/SKILL.md`, `skills/react-libs-{ui,india,talent,auth,analytics,push,mcp}/SKILL.md`, and `.skills/react-libs/SKILL.md`.
 * **GitHub Copilot Agents & Fork-Safe Automation**:
   * **Scoped Instructions (`.github/instructions/`)**: `react.instructions.md`, `docs.instructions.md`, and `workflows.instructions.md`.
   * **Custom Agents (`.github/agents/`)**: `pr-reviewer`, `security-auditor`, `docs-sync`, and `react-design-engineer`.
@@ -185,10 +199,10 @@ Every pull request, commit, and agent operation is validated against our immutab
 | Command | Purpose |
 | :--- | :--- |
 | `npm run build` | Builds packages/auth, wipes root dist, compiles ESM/CJS bundles via tsup, and compiles Tailwind v4 CSS. |
-| `npm run build:packages` | Compiles all six scoped workspace packages (`@abeta.dev/{ui,india,talent,auth,analytics,mcp}`). |
+| `npm run build:packages` | Compiles all seven scoped workspace packages (`@abeta.dev/{ui,india,talent,auth,analytics,push,mcp}`). |
 | `npm run test` | Executes full Vitest test suite with V8 coverage report and json output. |
 | `npm run check:truth` | Executes CI Truth Gate (`scripts/docs-match-tree.mjs`, Checks A–I), validating versions, directives, attw, inventory, RAG/context-graph drift, leaf imports, deprecations, examples, and mandatory grounding docs. |
-| `npm run check:types-packages` | Runs zero-`--ignore-rules` `attw` across all six scoped workspace packages. |
+| `npm run check:types-packages` | Runs zero-`--ignore-rules` `attw` across all seven scoped workspace packages. |
 | `npm run check:leaf-imports` | Enforces leaf-import isolation and server bundle purity across all workspaces and examples. |
 | `npm run check:deprecations` | Validates every `@deprecated` symbol against `deprecations.json` sunset windows. |
 | `npm run check:examples` | Verifies starter templates (`examples/*`) dependencies and `@abeta.dev/*` import specifiers. |

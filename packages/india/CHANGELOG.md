@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-16
+
+### Changed
+- Synchronized lockstep monorepo release to `0.26.0` and updated `@abeta.dev/ui` optional peer range to `^0.26.0`.
+
 ## [0.25.0] - 2026-12-15
 
 ### Changed

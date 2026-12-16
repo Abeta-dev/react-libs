@@ -92,6 +92,20 @@ const PACKAGE_DEFS = [
     ],
   },
   {
+    key: 'push',
+    dir: 'packages/push',
+    manifest: 'packages/push/package.json',
+    readme: 'packages/push/README.md',
+    skill: 'skills/react-libs-push/SKILL.md',
+    role: 'Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 push UI components.',
+    barrels: [
+      { subpath: '.', file: 'packages/push/src/index.ts' },
+      { subpath: './fcm', file: 'packages/push/src/fcm/index.ts' },
+      { subpath: './sw', file: 'packages/push/src/sw/index.ts' },
+      { subpath: './react', file: 'packages/push/src/react/index.ts' },
+    ],
+  },
+  {
     key: 'mcp',
     dir: 'packages/mcp',
     manifest: 'packages/mcp/package.json',
@@ -126,12 +140,14 @@ function readJson(rel) {
 function inferSubpathRuntime(pkgName, subpath) {
   if (subpath.endsWith('.css')) return 'css';
   if (subpath === './pdf') return 'browser-worker-client';
+  if (pkgName === '@abeta.dev/push' && subpath === './sw') return 'service-worker';
   if (
     subpath === './utils' ||
     subpath === './core' ||
     subpath === './analytics' ||
     (pkgName === '@abeta.dev/india' && subpath === '.') ||
     (pkgName === '@abeta.dev/analytics' && subpath === '.') ||
+    (pkgName === '@abeta.dev/push' && (subpath === '.' || subpath === './fcm')) ||
     (pkgName === '@abeta.dev/mcp' && subpath === '.') ||
     (pkgName === '@abeta.dev/react-libs' && subpath === './india')
   ) {

@@ -26,7 +26,7 @@ Before writing or editing code, follow the repository's fixed grounding sequence
 # Build root omnibus library and compile Tailwind CSS v4
 npm run build
 
-# Build all six scoped workspace packages (@abeta.dev/{ui,india,talent,auth,analytics,mcp})
+# Build all seven scoped workspace packages (@abeta.dev/{ui,india,talent,auth,analytics,push,mcp})
 npm run build:packages
 
 # Rebuild only Tailwind CSS v4 theme and utility bundle
@@ -97,6 +97,7 @@ When writing new features, components, or bugfixes, always identify the appropri
 | **`@abeta.dev/talent`** | `packages/talent` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay`. | `@abeta.dev/talent` |
 | **`@abeta.dev/auth`** | `packages/auth` | Headless `AuthClient`, `createAuthenticatedFetch`, `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, HttpOnly cookie refresh, CSRF protection, React providers, and semantic-token Auth UI (`AuthCard`, `LoginForm`, etc.). | `@abeta.dev/auth/core` (Zero-React), `@abeta.dev/auth/react`, `@abeta.dev/auth` |
 | **`@abeta.dev/analytics`** | `packages/analytics` | Pure Node/RSC behavioral `AnalyticsEngine`, offline `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, vendor adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`), and React hooks/trackers. | `@abeta.dev/analytics` (RSC/Node), `@abeta.dev/analytics/react` (Client) |
+| **`@abeta.dev/push`** | `packages/push` | Zero-dependency W3C Web Push (VAPID default), isolated optional Firebase FCM adapter (`./fcm`), Service Worker lifecycle helpers (`./sw` + root templates), `createBffPushTransport` (`sdui-bff@v0.6.0`), and accessible React push + SSE inbox UI (`PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox`). | `@abeta.dev/push` (Universal), `./fcm` (Isolated FCM), `./sw` (Service Worker), `./react` (Client) |
 | **`@abeta.dev/mcp`** | `packages/mcp` | Zero-dependency offline-first stdio MCP server (`abeta-mcp`) and SDK exposing 5 tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources. | `@abeta.dev/mcp` (Node SDK), `npx @abeta.dev/mcp` (stdio CLI) |
 | **`@abeta.dev/react-libs`** | `.` (root) | Omnibus umbrella package preserving 100% backward compatibility for all legacy consumer imports (formal sunset tracked in `deprecations.json`). | `@abeta.dev/react-libs`, `@abeta.dev/react-libs/*` |
 

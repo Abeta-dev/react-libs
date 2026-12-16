@@ -1,0 +1,134 @@
+{
+  "name": "@abeta.dev/push",
+  "version": "0.26.0",
+  "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
+  "keywords": [
+    "web-push",
+    "push-notifications",
+    "pwa",
+    "vapid",
+    "fcm",
+    "service-worker",
+    "notification-inbox",
+    "sse",
+    "react",
+    "react-19",
+    "rsc",
+    "typescript",
+    "abeta"
+  ],
+  "author": "abeta-dev <contact@abeta.dev>",
+  "license": "MIT",
+  "homepage": "https://abeta-dev.github.io/react-libs/",
+  "bugs": {
+    "url": "https://github.com/Abeta-dev/react-libs/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abeta-dev/react-libs.git",
+    "directory": "packages/push"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "templates",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./fcm": {
+      "import": {
+        "types": "./dist/fcm/index.d.ts",
+        "default": "./dist/fcm/index.js"
+      },
+      "require": {
+        "types": "./dist/fcm/index.d.cts",
+        "default": "./dist/fcm/index.cjs"
+      }
+    },
+    "./sw": {
+      "import": {
+        "types": "./dist/sw/index.d.ts",
+        "default": "./dist/sw/index.js"
+      },
+      "require": {
+        "types": "./dist/sw/index.d.cts",
+        "default": "./dist/sw/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "fcm": [
+        "./dist/fcm/index.d.ts"
+      ],
+      "sw": [
+        "./dist/sw/index.d.ts"
+      ],
+      "react": [
+        "./dist/react/index.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "firebase": ">=10.0.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "firebase": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0"
+  }
+}

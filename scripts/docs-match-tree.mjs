@@ -146,6 +146,7 @@ function checkVersionAlignment() {
     'packages/talent/CHANGELOG.md',
     'packages/auth/CHANGELOG.md',
     'packages/analytics/CHANGELOG.md',
+    'packages/push/CHANGELOG.md',
     'packages/mcp/CHANGELOG.md',
   ];
   const headingRe = /^##\s+\[v?([0-9]+\.[0-9]+\.[0-9]+[^\]]*)\]\s+-\s+(\d{4}-\d{2}-\d{2})\s*$/m;
@@ -464,6 +465,7 @@ function checkAiDiscoveryParity() {
     'skills/react-libs-talent/SKILL.md',
     'skills/react-libs-auth/SKILL.md',
     'skills/react-libs-analytics/SKILL.md',
+    'skills/react-libs-push/SKILL.md',
     'skills/react-libs-mcp/SKILL.md',
     '.skills/react-libs/SKILL.md',
   ];
