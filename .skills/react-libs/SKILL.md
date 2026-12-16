@@ -1,11 +1,11 @@
 ---
 name: react-libs
-description: Discover, import, build, and verify @abeta.dev React 19 UI primitives, India statutory tax/UPI tools, talent evaluation cards, headless authentication & RBAC, behavioral analytics & error watchdog, and the offline-first MCP server.
+description: Discover, import, build, and verify @abeta.dev React 19 UI primitives, India statutory tax/UPI tools, talent evaluation cards, headless authentication & RBAC, behavioral analytics & error watchdog, W3C Web Push & SSE inbox, and the offline-first MCP server.
 ---
 
 # react-libs Agent Skill
 
-Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.25.0). This covers the six modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
+Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.26.0). This covers the seven modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
 
 - **AI Reference Docs**: `public/llms.txt` (`https://abeta-dev.github.io/react-libs/llms.txt`) and `public/llms-full.txt` (`https://abeta-dev.github.io/react-libs/llms-full.txt`).
 - **Starter Templates**: `examples/nextjs-app-router` (Next.js App Router + Tailwind v4) and `examples/vite-react-19` (Vite + React 19 zero-Tailwind).
@@ -30,6 +30,7 @@ Select the most focused package to avoid unnecessary bundle bloat:
 | **Headless Auth Client, Cookie Refresh, JWT Helpers & RBAC Policy** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`) |
 | **React Auth Providers, Hooks, AuthCard & Forms** | `@abeta.dev/auth` | `@abeta.dev/auth/react` & `@abeta.dev/auth` (`'use client'`) |
 | **Behavioral Analytics Engine & Runtime Error Watchdog** | `@abeta.dev/analytics` | `@abeta.dev/analytics` (RSC/Node-safe: `initAnalytics`, `createRuntimeErrorWatchdog`) & `@abeta.dev/analytics/react` (`'use client'`) |
+| **W3C Web Push (VAPID/FCM), SW & SSE Notification Inbox** | `@abeta.dev/push` | `@abeta.dev/push` (universal), `@abeta.dev/push/fcm`, `@abeta.dev/push/sw`, `@abeta.dev/push/react` (`'use client'`) |
 | **Offline-First AI MCP Server & Context Graph SDK** | `@abeta.dev/mcp` | `npx -y @abeta.dev/mcp` (stdio CLI) & `@abeta.dev/mcp` (Node SDK) |
 | **Existing / Legacy Application Code** | `@abeta.dev/react-libs` | `@abeta.dev/react-libs` (100% backward compatible, scheduled sunset `v1.0.0`) |
 

@@ -59,6 +59,12 @@ const SERVER_PURE_BUNDLES = [
   'packages/auth/dist/core.cjs',
   'packages/analytics/dist/index.js',
   'packages/analytics/dist/index.cjs',
+  'packages/push/dist/index.js',
+  'packages/push/dist/index.cjs',
+  'packages/push/dist/fcm/index.js',
+  'packages/push/dist/fcm/index.cjs',
+  'packages/push/dist/sw/index.js',
+  'packages/push/dist/sw/index.cjs',
   'packages/mcp/dist/index.js',
   'packages/mcp/dist/index.cjs',
   'dist/utils.js',
@@ -110,6 +116,7 @@ function checkSourceImports() {
     'packages/talent/src',
     'packages/auth/src',
     'packages/analytics/src',
+    'packages/push/src',
     'packages/mcp/src',
     'examples',
   ];
@@ -173,6 +180,23 @@ function checkCompiledLeafBundles() {
     const leaked = hooksForbidden.filter((dep) => content.includes(dep));
     if (leaked.length > 0) {
       fail(`${relHooks} leaks UI component bloat: ${leaked.join(', ')}`);
+    }
+  }
+
+  // Verify zero firebase leakage in default @abeta.dev/push core, sw, and react bundles
+  for (const relPush of [
+    'packages/push/dist/index.js',
+    'packages/push/dist/index.cjs',
+    'packages/push/dist/sw/index.js',
+    'packages/push/dist/sw/index.cjs',
+    'packages/push/dist/react/index.js',
+    'packages/push/dist/react/index.cjs',
+  ]) {
+    const fullPush = join(ROOT, relPush);
+    if (!existsSync(fullPush)) continue;
+    const content = readFileSync(fullPush, 'utf8');
+    if (/from\s+['"]firebase|require\(['"]firebase/.test(content)) {
+      fail(`${relPush} unexpectedly imports optional 'firebase' dependency (keep FCM isolated to @abeta.dev/push/fcm)!`);
     }
   }
 

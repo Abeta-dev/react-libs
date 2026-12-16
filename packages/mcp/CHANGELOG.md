@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.26.0] - 2026-12-16
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.26.0`, indexing the new 8th workspace package `@abeta.dev/push` (`.`, `./fcm`, `./sw`, `./react`) and `docs/push-notifications-architecture.md`.
+
 ## [0.25.0] - 2026-12-15
 
 ### Changed

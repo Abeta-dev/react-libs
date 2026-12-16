@@ -29,6 +29,7 @@ export default defineConfig({
       'packages/india/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/auth/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/analytics/src/**/__tests__/**/*.test.{ts,tsx}',
+      'packages/push/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/mcp/src/**/__tests__/**/*.test.{ts,tsx}',
     ],
     exclude: [
@@ -67,6 +68,7 @@ export default defineConfig({
         'packages/india/src/**',
         'packages/auth/src/**',
         'packages/analytics/src/**',
+        'packages/push/src/**',
         'packages/mcp/src/**',
       ],
       exclude: [

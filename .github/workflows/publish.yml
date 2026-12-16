@@ -89,16 +89,19 @@ jobs:
           echo "📦 [4/7] Building @abeta.dev/auth (packages/auth)..."
           npm run --workspace=packages/auth build
 
-          echo "📦 [5/7] Building @abeta.dev/analytics (packages/analytics)..."
+          echo "📦 [5/8] Building @abeta.dev/analytics (packages/analytics)..."
           npm run --workspace=packages/analytics build
 
-          echo "📦 [6/7] Building @abeta.dev/mcp (packages/mcp)..."
+          echo "📦 [6/8] Building @abeta.dev/push (packages/push)..."
+          npm run --workspace=packages/push build
+
+          echo "📦 [7/8] Building @abeta.dev/mcp (packages/mcp)..."
           npm run --workspace=packages/mcp build
 
-          echo "📦 [7/7] Building root @abeta.dev/react-libs..."
+          echo "📦 [8/8] Building root @abeta.dev/react-libs..."
           npm run build
 
-          echo "✅ All 7 packages built successfully."
+          echo "✅ All 8 packages built successfully."
 
       - name: Verify Packed External Consumers
         run: npm run verify:packed-consumers
@@ -208,6 +211,20 @@ jobs:
             echo "✅ Successfully published ${ANALYTICS_NAME}@${ANALYTICS_VERSION} to npm."
           fi
 
+      - name: Publish @abeta.dev/push package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          PUSH_NAME=$(node -p "require('./packages/push/package.json').name")
+          PUSH_VERSION=$(node -p "require('./packages/push/package.json').version")
+          if npm view "${PUSH_NAME}@${PUSH_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "ℹ️  ${PUSH_NAME}@${PUSH_VERSION} already exists on npm; leaving untouched."
+          else
+            echo "🚀 Publishing ${PUSH_NAME}@${PUSH_VERSION} to npm..."
+            npm publish -w packages/push --access public --tag latest --provenance
+            echo "✅ Successfully published ${PUSH_NAME}@${PUSH_VERSION} to npm."
+          fi
+
       - name: Publish @abeta.dev/mcp package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -278,6 +295,7 @@ jobs:
               { dir: "packages/talent", isWorkspace: true },
               { dir: "packages/auth", isWorkspace: true },
               { dir: "packages/analytics", isWorkspace: true },
+              { dir: "packages/push", isWorkspace: true },
               { dir: "packages/mcp", isWorkspace: true },
               { dir: ".", isWorkspace: false }
             ];
@@ -328,7 +346,7 @@ jobs:
           # 4. @abeta-dev/auth
           # 5. @abeta-dev/react-libs (root)
 
-          PKGS=("packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/mcp" ".")
+          PKGS=("packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
 
           for PKG_DIR in "${PKGS[@]}"; do
             PKG_JSON="${PKG_DIR}/package.json"

@@ -58,6 +58,7 @@ try {
     { manifest: 'packages/india/package.json', changelog: 'packages/india/CHANGELOG.md' },
     { manifest: 'packages/talent/package.json', changelog: 'packages/talent/CHANGELOG.md' },
     { manifest: 'packages/analytics/package.json', changelog: 'packages/analytics/CHANGELOG.md' },
+    { manifest: 'packages/push/package.json', changelog: 'packages/push/CHANGELOG.md' },
     { manifest: 'packages/mcp/package.json', changelog: 'packages/mcp/CHANGELOG.md' },
   ];
 

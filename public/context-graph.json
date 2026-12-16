@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -29,10 +29,10 @@
     "joinKey": "Join external app import specifiers (e.g. \"@abeta.dev/ui/button\", \"@abeta.dev/india\", \"@abeta.dev/auth/core\") directly to node.importPath or URN \"urn:abeta:subpath:<importPath>\" and \"urn:abeta:symbol:<package>:<symbol>\"."
   },
   "stats": {
-    "packages": 7,
-    "nodes": 875,
-    "edges": 1003,
-    "ragChunks": 112,
+    "packages": 8,
+    "nodes": 932,
+    "edges": 1060,
+    "ragChunks": 121,
     "deprecations": 5,
     "adrs": 7,
     "groundingDocs": 4
@@ -42,7 +42,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -57,7 +57,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
@@ -5005,7 +5005,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.25.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, parseCsv, normalizeCsvHeader, normalizeRagTone, evaluateExpiryItem, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.26.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, parseCsv, normalizeCsvHeader, normalizeRagTone, evaluateExpiryItem, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -5013,7 +5013,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -5468,7 +5468,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.25.0) — zero-bloat RSC-safe India statutory validators (GSTIN, PAN, IFSC, FSSAI, Pincode, Phone, Bank), GST/TDS tax math, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.26.0) — zero-bloat RSC-safe India statutory validators (GSTIN, PAN, IFSC, FSSAI, Pincode, Phone, Bank), GST/TDS tax math, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -5476,7 +5476,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -5719,7 +5719,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.25.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.26.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -5727,7 +5727,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -6436,7 +6436,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.25.0) — headless cookie-backed AuthClient, JWT payload helpers & RBAC evaluator (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.26.0) — headless cookie-backed AuthClient, JWT payload helpers & RBAC evaluator (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -6444,7 +6444,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -6750,15 +6750,558 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.25.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.26.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
+    },
+    {
+      "id": "urn:abeta:pkg:@abeta.dev/push",
+      "type": "Package",
+      "name": "@abeta.dev/push",
+      "version": "0.26.0",
+      "deprecated": false,
+      "deprecationNotice": null,
+      "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
+      "role": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 push UI components.",
+      "directory": "packages/push",
+      "keywords": [
+        "web-push",
+        "push-notifications",
+        "pwa",
+        "vapid",
+        "fcm",
+        "service-worker",
+        "notification-inbox",
+        "sse",
+        "react",
+        "react-19",
+        "rsc",
+        "typescript",
+        "abeta"
+      ],
+      "engines": {
+        "node": ">=20.0.0"
+      },
+      "npmUrl": "https://www.npmjs.com/package/@abeta.dev/push",
+      "githubPackagesName": "@abeta-dev/push",
+      "docsUrl": "https://github.com/Abeta-dev/react-libs/blob/main/packages/push/README.md"
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/push",
+      "type": "Subpath",
+      "package": "@abeta.dev/push",
+      "subpath": ".",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 38
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
+      "type": "Symbol",
+      "name": "AuthLogoutSubscribable",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:MarkNotificationsReadInput",
+      "type": "Symbol",
+      "name": "MarkNotificationsReadInput",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:MockPushAdapter",
+      "type": "Symbol",
+      "name": "MockPushAdapter",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationAction",
+      "type": "Symbol",
+      "name": "NotificationAction",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxItem",
+      "type": "Symbol",
+      "name": "NotificationInboxItem",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
+      "type": "Symbol",
+      "name": "NotificationInboxList",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushAdapter",
+      "type": "Symbol",
+      "name": "PushAdapter",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushAdapterSubscription",
+      "type": "Symbol",
+      "name": "PushAdapterSubscription",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushBackendTransport",
+      "type": "Symbol",
+      "name": "PushBackendTransport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushClient",
+      "type": "Symbol",
+      "name": "PushClient",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushDeviceRecord",
+      "type": "Symbol",
+      "name": "PushDeviceRecord",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushDeviceRegistration",
+      "type": "Symbol",
+      "name": "PushDeviceRegistration",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPayload",
+      "type": "Symbol",
+      "name": "PushPayload",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPermissionState",
+      "type": "Symbol",
+      "name": "PushPermissionState",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPlatform",
+      "type": "Symbol",
+      "name": "PushPlatform",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPreferences",
+      "type": "Symbol",
+      "name": "PushPreferences",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPriority",
+      "type": "Symbol",
+      "name": "PushPriority",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushReceiptInput",
+      "type": "Symbol",
+      "name": "PushReceiptInput",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushReceiptStatus",
+      "type": "Symbol",
+      "name": "PushReceiptStatus",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushSnapshot",
+      "type": "Symbol",
+      "name": "PushSnapshot",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushStatus",
+      "type": "Symbol",
+      "name": "PushStatus",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
+      "type": "Symbol",
+      "name": "PushSupportInfo",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
+      "type": "Symbol",
+      "name": "PushTransport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:UpdatePushPreferencesInput",
+      "type": "Symbol",
+      "name": "UpdatePushPreferencesInput",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:VapidPushAdapter",
+      "type": "Symbol",
+      "name": "VapidPushAdapter",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:WebPushEnvironment",
+      "type": "Symbol",
+      "name": "WebPushEnvironment",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:WebPushKeys",
+      "type": "Symbol",
+      "name": "WebPushKeys",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:WebPushSubscriptionJSON",
+      "type": "Symbol",
+      "name": "WebPushSubscriptionJSON",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
+      "type": "Symbol",
+      "name": "createBffPushTransport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
+      "type": "Symbol",
+      "name": "getWebPushSupport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
+      "type": "Symbol",
+      "name": "sanitizePushUrl",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:urlBase64ToUint8Array",
+      "type": "Symbol",
+      "name": "urlBase64ToUint8Array",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/push/fcm",
+      "type": "Subpath",
+      "package": "@abeta.dev/push",
+      "subpath": "./fcm",
+      "importPath": "@abeta.dev/push/fcm",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:FcmPushAdapter",
+      "type": "Symbol",
+      "name": "FcmPushAdapter",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/fcm",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:FirebaseMessagingLike",
+      "type": "Symbol",
+      "name": "FirebaseMessagingLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/fcm",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "type": "Subpath",
+      "package": "@abeta.dev/push",
+      "subpath": "./sw",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false,
+      "useClientRequired": false,
+      "symbolCount": 9
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:ServiceWorkerScopeLike",
+      "type": "Symbol",
+      "name": "ServiceWorkerScopeLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwClientsLike",
+      "type": "Symbol",
+      "name": "SwClientsLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwNotificationClickEventLike",
+      "type": "Symbol",
+      "name": "SwNotificationClickEventLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwPushEventLike",
+      "type": "Symbol",
+      "name": "SwPushEventLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwPushSubscriptionChangeEventLike",
+      "type": "Symbol",
+      "name": "SwPushSubscriptionChangeEventLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
+      "type": "Symbol",
+      "name": "SwRegistrationLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwWindowClientLike",
+      "type": "Symbol",
+      "name": "SwWindowClientLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:attachWebPushHandlers",
+      "type": "Symbol",
+      "name": "attachWebPushHandlers",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/push/react",
+      "type": "Subpath",
+      "package": "@abeta.dev/push",
+      "subpath": "./react",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 16
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
+      "type": "Symbol",
+      "name": "NotificationBellInbox",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationCategoryMeta",
+      "type": "Symbol",
+      "name": "NotificationCategoryMeta",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:NotificationPreferencesCard",
+      "type": "Symbol",
+      "name": "NotificationPreferencesCard",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushPermissionBanner",
+      "type": "Symbol",
+      "name": "PushPermissionBanner",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushProvider",
+      "type": "Symbol",
+      "name": "PushProvider",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:useForegroundPush",
+      "type": "Symbol",
+      "name": "useForegroundPush",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:useNotificationInbox",
+      "type": "Symbol",
+      "name": "useNotificationInbox",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:usePushClient",
+      "type": "Symbol",
+      "name": "usePushClient",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:useWebPush",
+      "type": "Symbol",
+      "name": "useWebPush",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:skill:react-libs-push",
+      "type": "AgentSkill",
+      "name": "react-libs-push",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA React 18/19 push UI using @abeta.dev/push (v0.26.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or notification bell inboxes.",
+      "path": "skills/react-libs-push/SKILL.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
     {
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -7006,7 +7549,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.25.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.26.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -7014,7 +7557,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, or @abeta.dev/analytics.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -8040,7 +8583,7 @@
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/mcp, v0.25.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.26.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -11560,7 +12103,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/india",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "optional_peer",
-      "range": "^0.25.0"
+      "range": "^0.26.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-india",
@@ -11692,7 +12235,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "depends_on",
-      "range": "^0.25.0"
+      "range": "^0.26.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",
@@ -12432,6 +12975,295 @@
     },
     {
       "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:pkg:@abeta.dev/push",
+      "relation": "contains_package"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/push",
+      "target": "urn:abeta:subpath:@abeta.dev/push",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MarkNotificationsReadInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MockPushAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushAdapterSubscription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushBackendTransport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushDeviceRecord",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushDeviceRegistration",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPayload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPermissionState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPlatform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPreferences",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPriority",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushReceiptInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushReceiptStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:UpdatePushPreferencesInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:VapidPushAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:WebPushEnvironment",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:WebPushKeys",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:WebPushSubscriptionJSON",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:urlBase64ToUint8Array",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/push",
+      "target": "urn:abeta:subpath:@abeta.dev/push/fcm",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/fcm",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FcmPushAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/fcm",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FirebaseMessagingLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/push",
+      "target": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "relation": "exports_subpath",
+      "runtime": "service-worker"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:ServiceWorkerScopeLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwClientsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwNotificationClickEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwPushEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwPushSubscriptionChangeEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwWindowClientLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:attachWebPushHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/push",
+      "target": "urn:abeta:subpath:@abeta.dev/push/react",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationCategoryMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:NotificationPreferencesCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushPermissionBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:useForegroundPush",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:useNotificationInbox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:usePushClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:useWebPush",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:skill:react-libs-push",
+      "target": "urn:abeta:pkg:@abeta.dev/push",
+      "relation": "skill_covers"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/mcp",
       "relation": "contains_package"
     },
@@ -13121,7 +13953,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.25.0"
+      "range": "0.26.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",

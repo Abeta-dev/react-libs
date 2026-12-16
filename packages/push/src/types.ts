@@ -1,0 +1,248 @@
+export type PushTransport =
+  | 'web_vapid'
+  | 'fcm_web'
+  | 'fcm_android'
+  | 'fcm_ios'
+  | 'apns_ios';
+
+export type PushPlatform =
+  | 'web_desktop'
+  | 'web_android'
+  | 'web_ios_pwa'
+  | 'android'
+  | 'ios'
+  | 'desktop';
+
+export type PushPermissionState =
+  | 'default'
+  | 'granted'
+  | 'denied'
+  | 'unsupported'
+  | 'ios-needs-install';
+
+export type PushStatus =
+  | 'idle'
+  | 'unsupported'
+  | 'ios-needs-install'
+  | 'prompt-ready'
+  | 'subscribing'
+  | 'subscribed'
+  | 'denied'
+  | 'unsubscribing'
+  | 'error';
+
+export type PushPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+
+export type PushReceiptStatus = 'delivered' | 'clicked' | 'dismissed';
+
+export interface WebPushKeys {
+  p256dh: string;
+  auth: string;
+}
+
+export interface WebPushSubscriptionJSON {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: WebPushKeys;
+}
+
+export interface PushConfig {
+  vapid_public_key: string;
+  web_push_enabled: boolean;
+  fcm_enabled: boolean;
+  inbox_sse_url: string;
+  supported_transports: PushTransport[];
+  categories: string[];
+}
+
+export interface PushDeviceRegistration {
+  device_id: string;
+  platform: PushPlatform;
+  transport: PushTransport;
+  subscription?: WebPushSubscriptionJSON;
+  token?: string;
+  locale?: string;
+  timezone?: string;
+  app_version?: string;
+  consent_version?: string;
+}
+
+export interface PushDeviceRecord {
+  device_id: string;
+  tenant_id: string;
+  user_id: string;
+  platform: PushPlatform;
+  transport: PushTransport;
+  locale?: string;
+  timezone?: string;
+  app_version?: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+  last_seen_at: string;
+}
+
+export interface PushPreferences {
+  tenant_id: string;
+  user_id: string;
+  enabled: boolean;
+  timezone: string;
+  quiet_hours_enabled: boolean;
+  quiet_hours_start: number;
+  quiet_hours_end: number;
+  categories: Record<string, boolean>;
+  updated_at: string;
+}
+
+export interface UpdatePushPreferencesInput {
+  enabled?: boolean;
+  timezone?: string;
+  quiet_hours_enabled?: boolean;
+  quiet_hours_start?: number;
+  quiet_hours_end?: number;
+  categories?: Record<string, boolean>;
+}
+
+export interface NotificationAction {
+  action: string;
+  title: string;
+  click_path?: string;
+  clickPath?: string;
+}
+
+export interface NotificationInboxItem {
+  id: string;
+  event_id: string;
+  tenant_id: string;
+  user_id: string;
+  category: string;
+  priority: PushPriority;
+  title: string;
+  body: string;
+  click_path?: string;
+  icon?: string;
+  badge?: string;
+  tag?: string;
+  data?: Record<string, string>;
+  actions?: NotificationAction[];
+  read: boolean;
+  read_at?: string;
+  created_at: string;
+}
+
+export interface NotificationInboxList {
+  items: NotificationInboxItem[];
+  unread_count: number;
+  total: number;
+}
+
+export interface MarkNotificationsReadInput {
+  ids?: string[];
+  mark_all?: boolean;
+}
+
+export interface MarkNotificationsReadResult {
+  updated: number;
+  unread_count: number;
+}
+
+export interface PushReceiptInput {
+  event_id: string;
+  device_id: string;
+  status: PushReceiptStatus;
+  timestamp_epoch_ms?: number;
+}
+
+export interface PushPayload {
+  v?: number;
+  notificationId?: string;
+  event_id?: string;
+  category?: string;
+  priority?: PushPriority;
+  title: string;
+  body: string;
+  clickPath?: string;
+  click_path?: string;
+  tag?: string;
+  iconUrl?: string;
+  imageUrl?: string;
+  badgeUrl?: string;
+  badgeCount?: number;
+  actions?: NotificationAction[];
+  data?: Record<string, string>;
+  sentAt?: string;
+  receiptToken?: string;
+}
+
+export interface PushSupportInfo {
+  supported: boolean;
+  isSecureContext: boolean;
+  hasServiceWorker: boolean;
+  hasPushManager: boolean;
+  hasNotificationApi: boolean;
+  isIOS: boolean;
+  isStandalonePWA: boolean;
+  requiresHomeScreenInstall: boolean;
+  platform: PushPlatform;
+  permission: PushPermissionState;
+  reason?: string;
+}
+
+export interface PushAdapterSubscription {
+  transport: PushTransport;
+  subscription?: WebPushSubscriptionJSON;
+  token?: string;
+}
+
+export interface PushAdapter {
+  readonly transport: PushTransport;
+  getExistingSubscription(): Promise<PushAdapterSubscription | null>;
+  subscribe(vapidPublicKey?: string): Promise<PushAdapterSubscription>;
+  unsubscribe(): Promise<void>;
+  onForegroundMessage?(listener: (payload: PushPayload) => void): () => void;
+}
+
+export interface PushBackendTransport {
+  getConfig(): Promise<PushConfig>;
+  registerDevice(registration: PushDeviceRegistration): Promise<PushDeviceRecord>;
+  revokeDevice(deviceId: string): Promise<void>;
+  listDevices(): Promise<PushDeviceRecord[]>;
+  getPreferences(): Promise<PushPreferences>;
+  updatePreferences(patch: UpdatePushPreferencesInput): Promise<PushPreferences>;
+  listInbox(options?: { unreadOnly?: boolean; limit?: number }): Promise<NotificationInboxList>;
+  markRead(input: MarkNotificationsReadInput): Promise<MarkNotificationsReadResult>;
+  recordReceipt(receipt: PushReceiptInput): Promise<void>;
+  sendTestNotification?(input?: {
+    title?: string;
+    body?: string;
+    category?: string;
+    click_path?: string;
+  }): Promise<{ inbox_item: NotificationInboxItem; unread_count: number }>;
+  getStreamUrl?(): string;
+}
+
+export interface PushSnapshot {
+  status: PushStatus;
+  permission: PushPermissionState;
+  support: PushSupportInfo;
+  deviceId: string;
+  isSubscribed: boolean;
+  device: PushDeviceRecord | null;
+  config: PushConfig | null;
+  preferences: PushPreferences | null;
+  error: string | null;
+}
+
+export interface AuthLogoutSubscribable {
+  subscribe(listener: (snapshot: { status?: string; isAuthenticated?: boolean }) => void): () => void;
+}
+
+export interface PushClientOptions {
+  adapter: PushAdapter;
+  transport: PushBackendTransport;
+  appVersion?: string;
+  consentVersion?: string;
+  deviceIdStorageKey?: string;
+  broadcastChannelName?: string;
+  onError?: (error: Error) => void;
+}

@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`)
 
-> Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises six modular scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
+> Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises seven modular scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
 
-- **Current Version**: `0.25.0`
+- **Current Version**: `0.26.0`
 - **Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
 - **Full Single-File AI Reference**: https://abeta-dev.github.io/react-libs/llms-full.txt
@@ -26,6 +26,8 @@ Install only the domain slices your application needs:
   - Entrypoints: `./core` (pure TypeScript, zero React, zero `'use client'`: `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`), `./react` (`'use client'`: `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `useAuth`, `useToken`, `useUser`, `useOAuth`), `.` (full client bundle adding `AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `TokenManager`, `MockAuthAdapter`, `useClickBackpressure`, PKCE helpers, OAuth icons), and `./core/use-click-backpressure`.
 - **`@abeta.dev/analytics`** (https://www.npmjs.com/package/@abeta.dev/analytics): Zero-bloat behavioral analytics engine with automatic PII sanitization, offline batching, and pluggable adapters.
   - Entrypoints: `.` (pure Node/RSC universal: `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`) and `./react` (`'use client'`: `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`).
+- **`@abeta.dev/push`** (https://www.npmjs.com/package/@abeta.dev/push): Zero-dependency W3C Web Push (VAPID RFC 8291/8292), isolated optional FCM Web adapter, hardened Service Worker runtime, durable Notification Inbox + live SSE stream, and WCAG 2.2 AA React 18/19 UI components (`sdui-bff@v0.6.0` & `go-app-kit@v0.11.0` 1:1 wire parity).
+  - Entrypoints: `.` (pure universal/headless: `PushClient`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, `sanitizePushUrl`), `./fcm` (`FcmPushAdapter`, optional `firebase` peer), `./sw` (`attachWebPushHandlers` + copyable `templates/sw.js` & `templates/firebase-messaging-sw.js`), and `./react` (`'use client'`: `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox`).
 - **`@abeta.dev/mcp`** (https://www.npmjs.com/package/@abeta.dev/mcp): Zero-dependency Model Context Protocol (MCP) stdio server and SDK (`npx -y @abeta.dev/mcp`) exposing 5 tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources (`abeta://llms.txt`, `abeta://registry.json`, `abeta://context-graph.json`, `abeta://rag-chunks.jsonl`).
 
 ## Styling Setup
@@ -42,6 +44,7 @@ Import `@abeta.dev/ui/theme.css` after Tailwind and register `@source` for each 
 @source "../node_modules/@abeta.dev/india";
 @source "../node_modules/@abeta.dev/talent";
 @source "../node_modules/@abeta.dev/auth";
+@source "../node_modules/@abeta.dev/push";
 ```
 
 ### Option B: Without Tailwind CSS (Vite, CRA, Tailwind v3, Plain CSS)
@@ -58,6 +61,9 @@ import "@abeta.dev/ui/style.css";
   - `@abeta.dev/ui/utils`
   - `@abeta.dev/india`
   - `@abeta.dev/auth/core`
+  - `@abeta.dev/analytics`
+  - `@abeta.dev/push`, `@abeta.dev/push/fcm`, `@abeta.dev/push/sw`
+  - `@abeta.dev/mcp`
   - `@abeta.dev/react-libs/utils`, `@abeta.dev/react-libs/india`, `@abeta.dev/react-libs/analytics`
 - **Client Components (`'use client'`)**:
   - `@abeta.dev/ui` and all component micro-bundles (`@abeta.dev/ui/button`, etc.)
@@ -65,6 +71,8 @@ import "@abeta.dev/ui/style.css";
   - `@abeta.dev/india/react`
   - `@abeta.dev/talent`
   - `@abeta.dev/auth` and `@abeta.dev/auth/react`
+  - `@abeta.dev/analytics/react`
+  - `@abeta.dev/push/react`
 - **Client-Only Worker Isolation (`'use client'`)**:
   - `@abeta.dev/ui/pdf` (`PdfViewer`) isolates `pdfjs-dist` and `react-pdf` so Node.js SSR never evaluates browser-only `DOMMatrix` or worker globals.
 
@@ -83,7 +91,7 @@ import "@abeta.dev/ui/style.css";
 - [Full AI Reference (llms-full.txt)](https://abeta-dev.github.io/react-libs/llms-full.txt): Complete API catalog, exact TypeScript props, and copy-pasteable recipes for all four packages.
 - [Live Storybook](https://abeta-dev.github.io/react-libs/): Interactive component playground, design tokens, and living enterprise workflows.
 - [README & Monorepo Hub](https://github.com/Abeta-dev/react-libs/blob/main/README.md): Package matrix, 30-second quickstarts, and full component reference.
-- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.25.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.26.0 and migrating from legacy `@abeta.dev/react-libs`.
 - [Next.js App Router Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router): Minimal Tailwind v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui` template.
 - [Vite + React 19 Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19): Zero-Tailwind `@abeta.dev/ui/style.css` + `@abeta.dev/india/react` + `@abeta.dev/talent` template.
 

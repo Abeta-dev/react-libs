@@ -1,0 +1,425 @@
+import * as React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import axe from 'axe-core';
+import {
+  PushClient,
+  MockPushAdapter,
+  createBffPushTransport,
+  getWebPushSupport,
+  urlBase64ToUint8Array,
+  sanitizePushUrl,
+  type PushBackendTransport,
+  type PushConfig,
+  type PushPreferences,
+  type NotificationInboxItem,
+} from '../index';
+import { FcmPushAdapter } from '../fcm/index';
+import { attachWebPushHandlers, type ServiceWorkerScopeLike } from '../sw/index';
+import {
+  PushProvider,
+  PushPermissionBanner,
+  NotificationPreferencesCard,
+  NotificationBellInbox,
+  useForegroundPush,
+  useWebPush,
+} from '../react/index';
+
+function createMemoryTransport(): {
+  transport: PushBackendTransport;
+  prefs: PushPreferences;
+  items: NotificationInboxItem[];
+  revoked: string[];
+  receipts: Array<{ event_id: string; status: string }>;
+} {
+  const config: PushConfig = {
+    vapid_public_key: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+    web_push_enabled: true,
+    fcm_enabled: false,
+    inbox_sse_url: '/api/v1/notifications/stream',
+    supported_transports: ['web_vapid'],
+    categories: ['orders', 'payments', 'security', 'messages', 'promotions'],
+  };
+
+  let prefs: PushPreferences = {
+    tenant_id: 'abeta-fresh',
+    user_id: 'u-1',
+    enabled: true,
+    timezone: 'Asia/Kolkata',
+    quiet_hours_enabled: false,
+    quiet_hours_start: 22,
+    quiet_hours_end: 8,
+    categories: {
+      orders: true,
+      payments: true,
+      security: true,
+      messages: true,
+      promotions: false,
+    },
+    updated_at: new Date().toISOString(),
+  };
+
+  const items: NotificationInboxItem[] = [
+    {
+      id: 'ntf_1',
+      event_id: 'evt_1',
+      tenant_id: 'abeta-fresh',
+      user_id: 'u-1',
+      category: 'orders',
+      priority: 'HIGH',
+      title: 'Order #104 Out for Delivery',
+      body: 'Your groceries will arrive in 6 minutes.',
+      click_path: '/orders/104',
+      read: false,
+      created_at: new Date().toISOString(),
+    },
+  ];
+  const revoked: string[] = [];
+  const receipts: Array<{ event_id: string; status: string }> = [];
+
+  const transport: PushBackendTransport = {
+    getConfig: async () => config,
+    registerDevice: async (reg) => ({
+      device_id: reg.device_id,
+      tenant_id: 'abeta-fresh',
+      user_id: 'u-1',
+      platform: reg.platform,
+      transport: reg.transport,
+      active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      last_seen_at: new Date().toISOString(),
+    }),
+    revokeDevice: async (id) => {
+      revoked.push(id);
+    },
+    listDevices: async () => [],
+    getPreferences: async () => prefs,
+    updatePreferences: async (patch) => {
+      prefs = {
+        ...prefs,
+        ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+        ...(patch.timezone !== undefined ? { timezone: patch.timezone } : {}),
+        ...(patch.quiet_hours_enabled !== undefined ? { quiet_hours_enabled: patch.quiet_hours_enabled } : {}),
+        ...(patch.quiet_hours_start !== undefined ? { quiet_hours_start: patch.quiet_hours_start } : {}),
+        ...(patch.quiet_hours_end !== undefined ? { quiet_hours_end: patch.quiet_hours_end } : {}),
+        categories: {
+          ...prefs.categories,
+          ...(patch.categories ?? {}),
+          security: true,
+        },
+        updated_at: new Date().toISOString(),
+      };
+      return prefs;
+    },
+    listInbox: async () => ({
+      items: items.map((i) => ({ ...i })),
+      unread_count: items.filter((i) => !i.read).length,
+      total: items.length,
+    }),
+    markRead: async (input) => {
+      let updated = 0;
+      for (const item of items) {
+        if (!item.read && (input.mark_all || input.ids?.includes(item.id))) {
+          item.read = true;
+          updated++;
+        }
+      }
+      return {
+        updated,
+        unread_count: items.filter((i) => !i.read).length,
+      };
+    },
+    recordReceipt: async (r) => {
+      receipts.push({ event_id: r.event_id, status: r.status });
+    },
+  };
+
+  return { transport, prefs, items, revoked, receipts };
+}
+
+describe('@abeta.dev/push core utilities', () => {
+  it('detects iOS non-standalone Safari vs standalone PWA vs desktop support', () => {
+    const iosBrowser = getWebPushSupport({
+      isSecureContext: true,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+      standalone: false,
+      displayModeStandalone: false,
+      hasServiceWorker: true,
+      hasPushManager: false,
+      hasNotificationApi: false,
+    });
+    expect(iosBrowser.requiresHomeScreenInstall).toBe(true);
+    expect(iosBrowser.permission).toBe('ios-needs-install');
+    expect(iosBrowser.platform).toBe('web_ios_pwa');
+
+    const iosPwa = getWebPushSupport({
+      isSecureContext: true,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+      standalone: true,
+      hasServiceWorker: true,
+      hasPushManager: true,
+      hasNotificationApi: true,
+      notificationPermission: 'default',
+    });
+    expect(iosPwa.supported).toBe(true);
+    expect(iosPwa.platform).toBe('web_ios_pwa');
+
+    const insecure = getWebPushSupport({ isSecureContext: false });
+    expect(insecure.supported).toBe(false);
+    expect(insecure.permission).toBe('unsupported');
+  });
+
+  it('decodes valid base64url VAPID keys and rejects invalid input', () => {
+    const bytes = urlBase64ToUint8Array('SGVsbG8');
+    expect(bytes.byteLength).toBe(5);
+    expect(() => urlBase64ToUint8Array('not valid $$$')).toThrow();
+  });
+
+  it('sanitizes push click URLs to block open redirects', () => {
+    expect(sanitizePushUrl('/orders/42?tab=track')).toBe('/orders/42?tab=track');
+    expect(sanitizePushUrl('https://app.abeta.dev/pay/1', 'https://app.abeta.dev')).toBe('/pay/1');
+    expect(sanitizePushUrl('https://evil.example/phish', 'https://app.abeta.dev')).toBe('/');
+    expect(sanitizePushUrl('//evil.example/phish')).toBe('/');
+    expect(sanitizePushUrl('/orders\\evil')).toBe('/');
+    expect(sanitizePushUrl('javascript:alert(1)')).toBe('/');
+  });
+
+  it('unwraps sdui-bff ginmw.Envelope responses in createBffPushTransport', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      if (target.endsWith('/api/v1/push/config')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              vapid_public_key: 'test-key',
+              web_push_enabled: true,
+              fcm_enabled: false,
+              inbox_sse_url: '/api/v1/notifications/stream',
+              supported_transports: ['web_vapid'],
+              categories: ['orders'],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false, error: 'bad request' }), { status: 400 });
+    });
+
+    const bff = createBffPushTransport({
+      baseUrl: 'https://bff.abeta.dev/',
+      fetchFn: fetchMock,
+      tenantId: 'abeta-fresh',
+    });
+    const cfg = await bff.getConfig();
+    expect(cfg.vapid_public_key).toBe('test-key');
+    expect(bff.getStreamUrl?.()).toBe('https://bff.abeta.dev/api/v1/notifications/stream');
+    await expect(bff.listDevices()).rejects.toThrow('bad request');
+  });
+});
+
+describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('manages subscribe, unsubscribe, and bindAuthLogout automatic revocation', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport, revoked } = createMemoryTransport();
+    const client = new PushClient({ adapter, transport, consentVersion: 'v1.0' });
+
+    await client.init();
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+
+    const device = await client.subscribe();
+    expect(device?.active).toBe(true);
+    expect(client.getSnapshot().status).toBe('subscribed');
+
+    let authListener: ((s: { isAuthenticated?: boolean }) => void) | null = null;
+    const unbind = client.bindAuthLogout({
+      subscribe(fn) {
+        authListener = fn;
+        return () => {
+          authListener = null;
+        };
+      },
+    });
+    authListener?.({ isAuthenticated: true });
+    authListener?.({ isAuthenticated: false });
+
+    await waitFor(() => {
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+    });
+    expect(revoked.length).toBeGreaterThanOrEqual(1);
+    unbind();
+    client.destroy();
+  });
+
+  it('supports isolated FcmPushAdapter with injected firebase/messaging functions', async () => {
+    const originalNotification = globalThis.Notification;
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: { permission: 'granted', requestPermission: vi.fn(async () => 'granted') },
+    });
+
+    const deleteToken = vi.fn(async () => true);
+    let capturedMsgCb: ((raw: { notification?: { title?: string; body?: string }; data?: Record<string, string> }) => void) | null = null;
+    const fcm = new FcmPushAdapter({
+      messaging: {},
+      messagingSdk: {
+        getToken: vi.fn(async () => 'fcm-web-token-999'),
+        deleteToken,
+        onMessage: (_m, cb) => {
+          capturedMsgCb = cb;
+          return () => {
+            capturedMsgCb = null;
+          };
+        },
+      },
+      vapidKey: 'vapid-test',
+    });
+
+    const sub = await fcm.subscribe();
+    expect(sub).toEqual({ transport: 'fcm_web', token: 'fcm-web-token-999' });
+
+    const received: string[] = [];
+    const off = fcm.onForegroundMessage((p) => received.push(p.title));
+    capturedMsgCb?.({ notification: { title: 'FCM Alert', body: 'Hello' }, data: { clickPath: '/orders/9' } });
+    expect(received).toEqual(['FCM Alert']);
+
+    await fcm.unsubscribe();
+    expect(deleteToken).toHaveBeenCalledTimes(1);
+    off();
+
+    Object.defineProperty(globalThis, 'Notification', { configurable: true, value: originalNotification });
+  });
+
+  it('attaches hardened Service Worker push & notificationclick handlers with open-redirect protection', async () => {
+    const listeners = new Map<string, (e: unknown) => void>();
+    const showNotification = vi.fn(async () => undefined);
+    const postMessage = vi.fn();
+    const openWindow = vi.fn(async () => null);
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.abeta.dev' },
+      registration: { showNotification },
+      clients: {
+        matchAll: vi.fn(async () => [{ url: 'https://app.abeta.dev/home', focus: vi.fn(async () => ({ url: 'https://app.abeta.dev/home', focus: vi.fn(), postMessage })), postMessage }]),
+        openWindow,
+      },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, {
+      receiptEndpoint: '/api/v1/push/receipts',
+      fetchFn: fetchMock,
+    });
+
+    const waitPromises: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_sw_1',
+          title: 'Payment Received',
+          body: '₹1,250 settled',
+          clickPath: 'https://evil.example/hijack',
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
+    });
+    await Promise.all(waitPromises);
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'Payment Received',
+      expect.objectContaining({
+        body: '₹1,250 settled',
+        data: expect.objectContaining({ clickPath: '/' }),
+      }),
+    );
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/push/receipts', expect.objectContaining({ keepalive: true }));
+
+    // Trigger notificationclick
+    const clickPromises: Promise<unknown>[] = [];
+    const close = vi.fn();
+    listeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/pay/receipts/1', eventId: 'evt_sw_1' }, close },
+      waitUntil: (p: Promise<unknown>) => clickPromises.push(p),
+    });
+    await Promise.all(clickPromises);
+    expect(close).toHaveBeenCalledTimes(1);
+
+    detach();
+    expect(listeners.size).toBe(0);
+  });
+});
+
+describe('@abeta.dev/push/react accessible UI components', () => {
+  it('renders PushPermissionBanner, NotificationPreferencesCard & NotificationBellInbox with 0 axe-core violations', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    const client = new PushClient({ adapter, transport });
+    const navigated: string[] = [];
+    const fgTitles: string[] = [];
+
+    function Harness() {
+      const push = useWebPush();
+      useForegroundPush((p) => fgTitles.push(p.title));
+      return (
+        <div>
+          <span data-testid="push-status">{push.status}</span>
+          <PushPermissionBanner />
+          <NotificationBellInbox enableStream={false} onNavigate={(p) => navigated.push(p)} />
+          <NotificationPreferencesCard />
+        </div>
+      );
+    }
+
+    const { container } = render(
+      <PushProvider client={client}>
+        <Harness />
+      </PushProvider>,
+    );
+
+    // Wait for initial inbox & preferences load
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Notifications \(1 unread\)/i })).toBeInTheDocument();
+    });
+
+    // Trigger foreground message listener
+    adapter.emitForegroundMessage({ title: 'Live Foreground', body: 'Hello' });
+    expect(fgTitles).toEqual(['Live Foreground']);
+
+    // Open bell inbox, click notification, verify sanitized path & mark-read
+    fireEvent.click(screen.getByRole('button', { name: /Notifications \(1 unread\)/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Order #104 Out for Delivery')).toBeInTheDocument();
+    });
+
+    // Run axe-core WCAG 2.2 AA audit on all three components simultaneously
+    const axeResults = await axe.run(container);
+    expect(axeResults.violations).toEqual([]);
+
+    fireEvent.click(screen.getByText('Order #104 Out for Delivery'));
+    expect(navigated).toEqual(['/orders/104']);
+
+    // Toggle promotions switch in NotificationPreferencesCard
+    const promoSwitch = screen.getByRole('switch', { name: 'Offers & Promotions' });
+    expect(promoSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(promoSwitch);
+    await waitFor(() => {
+      expect(promoSwitch).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // Security switch must remain locked on
+    const secSwitch = screen.getByRole('switch', { name: 'Security Alerts' });
+    expect(secSwitch).toBeDisabled();
+    expect(secSwitch).toHaveAttribute('aria-checked', 'true');
+
+    client.destroy();
+  });
+});

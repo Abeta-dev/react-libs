@@ -69,7 +69,31 @@ flowchart LR
 
 ---
 
-## 4. AI Agent Grounding & MCP Query Flow (`@abeta.dev/mcp`)
+## 4. Web Push Subscription, Service Worker & Live SSE Inbox Flow (`@abeta.dev/push`)
+
+```mermaid
+sequenceDiagram
+  participant User as Browser / PWA
+  participant Client as PushClient (@abeta.dev/push)
+  participant SW as Service Worker (@abeta.dev/push/sw)
+  participant BFF as sdui-bff@v0.6.0 (/api/v1/push/* & /notifications/*)
+
+  User->>Client: bootstrap() -> GET /api/v1/push/config + /preferences
+  User->>Client: subscribe() (explicit user click / soft-ask)
+  Client->>SW: PushManager.subscribe(VAPID) or FcmPushAdapter
+  Client->>BFF: PUT /api/v1/push/devices (endpoint/keys or FCM token)
+  BFF-->>SW: RFC 8291/8292 Web Push or FCM v1 payload
+  SW->>SW: sanitizePushUrl(clickPath) + showNotification + postMessage foreground
+  User->>BFF: GET /api/v1/notifications/stream (SSE Last-Event-ID replay)
+  BFF-->>User: Live unread badge & durable NotificationBellInbox updates
+```
+
+- **Auth Logout Coupling:** `pushClient.bindAuthLogout(authClient)` subscribes to `@abeta.dev/auth/core` transitions so signing out immediately unsubscribes the browser push token and calls `DELETE /api/v1/push/devices/:deviceId`.
+- **Open-Redirect Protection:** Both `sanitizePushUrl` and `attachWebPushHandlers` reject cross-origin, `//`, backslash, and ASCII-control-character `clickPath` targets before `clients.openWindow`/`navigate`.
+
+---
+
+## 5. AI Agent Grounding & MCP Query Flow (`@abeta.dev/mcp`)
 
 ```mermaid
 flowchart LR
@@ -84,17 +108,17 @@ flowchart LR
 
 ---
 
-## 5. Build, CI Truth Gate & Dual-Registry Release Flow
+## 6. Build, CI Truth Gate & Dual-Registry Release Flow
 
 1. **Deterministic Workspace Build Order (`npm run build:packages && npm run build`):**
-   - `@abeta.dev/ui` → `@abeta.dev/india` → `@abeta.dev/talent` → `@abeta.dev/auth` → `@abeta.dev/analytics` → `@abeta.dev/mcp` → root `@abeta.dev/react-libs` (with Tailwind CSS v4 standalone CSS compilation via `scripts/build-css.mjs`).
+   - `@abeta.dev/ui` → `@abeta.dev/india` → `@abeta.dev/talent` → `@abeta.dev/auth` → `@abeta.dev/analytics` → `@abeta.dev/push` → `@abeta.dev/mcp` → root `@abeta.dev/react-libs` (with Tailwind CSS v4 standalone CSS compilation via `scripts/build-css.mjs`).
 2. **Pull Request CI Pipeline (`.github/workflows/ci.yml` + CodeQL):**
-   - Parallel lanes: `Static Analysis & Storybook` (`tsc`, `eslint --max-warnings 0`, Storybook static build) + `Test Suite & Performance Gate` (Vitest + V8 coverage + SSR smoke + P95 render SLA `<= 750ms`) + `Build & Release Integrity` (`verify:release`, `check:exports`, `check:directives`, `check:size`, `check:types-packages` zero-`--ignore-rules` `attw`, `check:truth` Checks A–I, `verify:packed-consumers` across all 7 packed tarballs).
+   - Parallel lanes: `Static Analysis & Storybook` (`tsc`, `eslint --max-warnings 0`, Storybook static build) + `Test Suite & Performance Gate` (Vitest + V8 coverage + SSR smoke + P95 render SLA `<= 750ms`) + `Build & Release Integrity` (`verify:release`, `check:exports`, `check:directives`, `check:size`, `check:types-packages` zero-`--ignore-rules` `attw`, `check:truth` Checks A–I, `verify:packed-consumers` across all 8 packed tarballs).
    - Required `validate` gate joins all three lanes.
 3. **Merge to `main`:**
    - Automatically triggers `Deploy to GitHub Pages`, publishing Storybook + `llms.txt` + `llms-full.txt` + `context-graph.json` + `rag-chunks.jsonl` + `registry.json` + `sitemap.xml` to `https://abeta-dev.github.io/react-libs/`.
 4. **Annotated Release Tag (`v*` → `.github/workflows/publish.yml`):**
    - `gate-ci` verifies zero failed check-runs on the tagged commit.
-   - `publish` rebuilds, verifies all gates + packed consumers, publishes all 7 `@abeta.dev/*` packages to `registry.npmjs.org` with `--provenance` (Sigstore OIDC), creates the GitHub Release from `CHANGELOG.md`, and publishes all 7 remapped `@abeta-dev/*` packages to GitHub Packages.
+   - `publish` rebuilds, verifies all gates + packed consumers, publishes all 8 `@abeta.dev/*` packages to `registry.npmjs.org` with `--provenance` (Sigstore OIDC), creates the GitHub Release from `CHANGELOG.md`, and publishes all 8 remapped `@abeta-dev/*` packages to GitHub Packages.
 
 - **Next Grounding Step:** Continue to [`docs/patterns.md`](./patterns.md).

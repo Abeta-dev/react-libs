@@ -13,13 +13,14 @@ Follow the fixed repository grounding order before writing or editing code:
 
 ## 1. Project Context & Package Architecture
 
-This repository is an enterprise B2B React 19 design system and business engine organized as an npm workspace monorepo (6 modular scoped packages + legacy backward-compatible root omnibus):
+This repository is an enterprise B2B React 19 design system and business engine organized as an npm workspace monorepo (7 modular scoped packages + legacy backward-compatible root omnibus):
 
 * **`@abeta.dev/ui` (`packages/ui`)**: Accessible Tailwind CSS v4 + Radix UI component modules (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, Button, Dialog, Card, Input, DataTable, Sheet, Drawer, Tooltip, Calendar, Form, Carousel, etc.), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`, `useClickBackpressure`, etc.), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, bounded RFC 4180 `parseCsv` & `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), and A4 print utilities (`printHtmlDocument`).
 * **`@abeta.dev/india` (`packages/india`)**: Indian statutory tax/invoicing (GSTIN, PAN, IFSC, FSSAI), Lakhs/Crores formatters, NPCI UPI payment URI/QR generation, and bilingual React FinTech cards.
 * **`@abeta.dev/talent` (`packages/talent`)**: Candidate evaluation, diagnostic quizzes, checkpoint runners, and `ProofOfWorkCertificate` credential cards.
 * **`@abeta.dev/auth` (`packages/auth`)**: Headless authentication client (`@abeta.dev/auth/core`) with HttpOnly cookie refresh, CSRF protection, browser-safe JWT helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), RBAC evaluator (`createPermissionEvaluator`), and React provider (`@abeta.dev/auth/react`).
 * **`@abeta.dev/analytics` (`packages/analytics`)**: Pure RSC/Node behavioral analytics engine, offline queue, hardened `createRuntimeErrorWatchdog` (sleep-wake freeze guards, built-in secret scrubbing, re-entrancy & self-endpoint guards, `isEnabled` / `sanitizeText` / `beforeSend` hooks, sliding-window API loop detection), vendor adapters, and React bindings (`@abeta.dev/analytics/react`).
+* **`@abeta.dev/push` (`packages/push`)**: Zero-dependency W3C Web Push (RFC 8291/8292 VAPID default), isolated optional Firebase FCM adapter (`@abeta.dev/push/fcm`), Service Worker helpers & templates (`@abeta.dev/push/sw`), BFF transport (`sdui-bff@v0.6.0`), and accessible React push + SSE inbox UI (`@abeta.dev/push/react`).
 * **`@abeta.dev/mcp` (`packages/mcp`)**: Zero-dependency offline-first stdio MCP server (`npx -y @abeta.dev/mcp`) and SDK for AI agents, RAG chunks, and context-graph traversal.
 * **`@abeta.dev/react-libs` (Root `.`)**: Legacy omnibus package providing 100% backward compatibility for all existing imports (scheduled sunset `v1.0.0`).
 
@@ -99,7 +100,7 @@ import { useToast, toast } from "@abeta.dev/react-libs/hooks/use-toast";
   - `pr-reviewer` (read-only): audits `'use client'` boundaries, SSR smoke, `attw` types matrix, bundle budgets, WCAG 2.2 AA, `check:truth`, and `check:ai-artifacts`.
   - `security-auditor` (read-only): audits XSS/DOM sanitization, `@abeta.dev/auth` session/CSRF/origin-lock flows, supply chain, CodeQL, and OpenSSF Scorecard hardening.
   - `docs-sync`: synchronizes docs, Storybook stories, `llms.txt`, `CHANGELOG.md`, and `public/{context-graph.json,rag-chunks.jsonl,registry.json}`.
-  - `react-design-engineer`: builds and refines React 19 + Tailwind CSS v4 + Radix UI components across `packages/{ui,india,talent,auth,analytics,mcp}` with WCAG 2.2 AA and Storybook coverage.
+  - `react-design-engineer`: builds and refines React 19 + Tailwind CSS v4 + Radix UI components across `packages/{ui,india,talent,auth,analytics,push,mcp}` with WCAG 2.2 AA and Storybook coverage.
 * **Copilot Coding Agent Setup (`.github/workflows/copilot-setup-steps.yml`)**: Bootstraps Node.js 24, runs `npm ci`, and verifies `npm run check:types` with `contents: read` and `persist-credentials: false`.
 * **Fork-Safe AI PR Review & Issue Triage**:
   - Comment `/ai-review` on a PR (or dispatch `.github/workflows/ai-pr-review.yml`) as a maintainer with `admin`/`write` permission to run a read-only review from trusted `main` (supports `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`, and degrades cleanly with a sticky setup comment when unconfigured).

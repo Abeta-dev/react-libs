@@ -1,0 +1,13 @@
+# Changelog — `@abeta.dev/push`
+
+All notable changes to `@abeta.dev/push` are documented in this file.
+
+## [0.26.0] - 2026-12-16
+
+### Added
+- Initial release of `@abeta.dev/push` with 4 isolated tree-shakeable entrypoints:
+  - `@abeta.dev/push` (universal/headless core, zero React, zero `firebase`): `PushClient`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, `sanitizePushUrl`.
+  - `@abeta.dev/push/fcm` (isolated optional Firebase Cloud Messaging Web adapter): `FcmPushAdapter` (`firebase` strictly optional peer).
+  - `@abeta.dev/push/sw` (Service Worker runtime): `attachWebPushHandlers` plus copyable root Service Worker templates in `templates/sw.js` and `templates/firebase-messaging-sw.js`.
+  - `@abeta.dev/push/react` (`'use client'` React 18/19 bindings & WCAG 2.2 AA UI): `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `PushPermissionBanner`, `NotificationPreferencesCard`, and `NotificationBellInbox`.
+- 1:1 wire parity with `Abeta-dev/sdui-bff@v0.6.0` (`/api/v1/push/*`, `/api/v1/notifications/*`, `/api/v1/notifications/stream` SSE) and `Abeta-dev/go-app-kit@v0.11.0`.

@@ -2,8 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> **@abeta.dev Modular React 19 UI, India Compliance, Talent, Auth, Analytics & MCP Suite**  
-> **Scope:** Shared root product authority for `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy omnibus `@abeta.dev/react-libs`
+> **@abeta.dev Modular React 19 UI, India Compliance, Talent, Auth, Analytics, Push & MCP Suite**  
+> **Scope:** Shared root product authority for `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy omnibus `@abeta.dev/react-libs`
 
 ## Platform
 
@@ -20,7 +20,7 @@ web
 `@abeta.dev/react-libs` and its modular `@abeta.dev/*` scoped packages eliminate the tradeoff between fast enterprise delivery, strict SSR/RSC correctness, WCAG accessibility, and Indian statutory domain readiness.
 
 Success means teams can:
-1. Adopt only the scoped domain package they need (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`) with dual ESM/CJS exports and zero-bloat peer boundaries, while legacy `@abeta.dev/react-libs` consumers keep 100% backward compatibility.
+1. Adopt only the scoped domain package they need (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) with dual ESM/CJS exports and zero-bloat peer boundaries, while legacy `@abeta.dev/react-libs` consumers keep 100% backward compatibility.
 2. Ship both Tailwind CSS v4 (`@abeta.dev/ui/theme.css`) and zero-Tailwind (`@abeta.dev/ui/style.css` wrapped in `@layer abeta-ui`) apps cleanly without cascade collisions.
 3. Rely on automated CI truth gates so documented symbols, bundle budgets, `'use client'` directives, leaf-import isolation, deprecation windows, starter templates, TypeScript module resolution (`attw` with zero `--ignore-rules`), and AI/RAG/context-graph discovery files never drift from published artifacts.
 
@@ -35,10 +35,10 @@ Unlike general-purpose UI kits that stop at generic form controls or require hea
 
 ## Operating Context
 
-- **Monorepo Topology:** npm workspace monorepo (`packages/ui`, `packages/india`, `packages/talent`, `packages/auth`, `packages/analytics`, `packages/mcp`) plus legacy omnibus root package (`.`), orchestrated via Turborepo and `tsup`.
+- **Monorepo Topology:** npm workspace monorepo (`packages/ui`, `packages/india`, `packages/talent`, `packages/auth`, `packages/analytics`, `packages/push`, `packages/mcp`) plus legacy omnibus root package (`.`), orchestrated via Turborepo and `tsup`.
 - **Consumer Environments:** Next.js App Router (RSC + Tailwind CSS v4), Vite + React 19 (including zero-Tailwind hosts using precompiled `@layer` stylesheets), Node.js `>= 20.0.0` server/API runtimes, and MCP-compatible AI agents (`npx -y @abeta.dev/mcp`).
 - **Documentation & Evaluation Rituals:** Interactive component catalog on GitHub Pages Storybook (`https://abeta-dev.github.io/react-libs/`), runnable starter apps under `examples/nextjs-app-router` and `examples/vite-react-19`, and local/CI verification via `npm run check:truth`, `npm run check:types-packages`, `npm run check:size`, `npm run check:ssr`, `npm run check:leaf-imports`, `npm run check:deprecations`, `npm run check:examples`, and `npm run verify:packed-consumers`.
-- **Release & Supply-Chain Workflow:** Tag-driven dual publishing (`v*`) across all 7 packages to npm (with OIDC provenance) and GitHub Packages (`npm.pkg.github.com`) gated on latest green CI check-runs, CodeQL, Dependabot, and OpenSSF Scorecard.
+- **Release & Supply-Chain Workflow:** Tag-driven dual publishing (`v*`) across all 8 packages to npm (with OIDC provenance) and GitHub Packages (`npm.pkg.github.com`) gated on latest green CI check-runs, CodeQL, Dependabot, and OpenSSF Scorecard.
 
 ## Capabilities and Constraints
 
@@ -51,6 +51,7 @@ Unlike general-purpose UI kits that stop at generic form controls or require hea
 | **`@abeta.dev/talent`** | `packages/talent` | Verifiable `ProofOfWorkCertificate` (print-optimized, hydration-safe), `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge` (configurable `thresholds`), `RadarSweep`, and `SalaryRangeDisplay`. | React 18/19 Client components |
 | **`@abeta.dev/auth`** | `packages/auth` | Headless `AuthClient`, `createAuthenticatedFetch`, browser-safe JWT payload helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), RBAC `createPermissionEvaluator`, `TokenManager`, PKCE utilities, `MockAuthAdapter`, `useClickBackpressure`, React providers/hooks, and semantic-token drop-in auth UI cards/forms. | Pure TS `./core` (zero React) + client `.` and `./react` |
 | **`@abeta.dev/analytics`** | `packages/analytics` | Behavioral `AnalyticsEngine`, offline-persisted `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog` (burst-throttled runtime/API/freeze telemetry), pluggable vendor adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`), and React trackers (`AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`). | Pure Node/RSC root (`.`, optional React peers) + client `./react` |
+| **`@abeta.dev/push`** | `packages/push` | Zero-dependency W3C Web Push (VAPID default), isolated optional Firebase FCM adapter (`./fcm`), Service Worker lifecycle helpers (`./sw` + root templates), `createBffPushTransport` (`sdui-bff@v0.6.0`), and accessible React push + SSE inbox UI (`PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox`). | Universal `.`/`./fcm`/`./sw` (zero React) + client `./react` |
 | **`@abeta.dev/mcp`** | `packages/mcp` | Zero-dependency offline-first stdio MCP server (`abeta-mcp`) and SDK exposing 5 tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources. | Pure Node.js (`>= 20.0.0`) stdio CLI + ESM/CJS SDK |
 | **`@abeta.dev/react-libs`** | Root (`.`) | Legacy omnibus package preserving 100% backward-compatible re-exports across all historical subpaths (formal sunset tracked in `deprecations.json`). | Hybrid (Omnibus) |
 
@@ -71,8 +72,8 @@ Unlike general-purpose UI kits that stop at generic form controls or require hea
 
 Only verifiable repository and publication artifacts may be cited in documentation, release notes, or showcases:
 
-- **Live Documentation & AI Indexes:** GitHub Pages Storybook (`https://abeta-dev.github.io/react-libs/`), [llms.txt](llms.txt), [public/llms.txt](public/llms.txt), [public/llms-full.txt](public/llms-full.txt), [public/context-graph.json](public/context-graph.json), [public/rag-chunks.jsonl](public/rag-chunks.jsonl), [public/registry.json](public/registry.json), and 8 portable Agent Skills ([skills/react-libs/SKILL.md](skills/react-libs/SKILL.md), `skills/react-libs-{ui,india,talent,auth,analytics,mcp}/SKILL.md`, [.skills/react-libs/SKILL.md](.skills/react-libs/SKILL.md)).
-- **Published Packages:** Scoped packages on npm and GitHub Packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, `@abeta.dev/react-libs`).
+- **Live Documentation & AI Indexes:** GitHub Pages Storybook (`https://abeta-dev.github.io/react-libs/`), [llms.txt](llms.txt), [public/llms.txt](public/llms.txt), [public/llms-full.txt](public/llms-full.txt), [public/context-graph.json](public/context-graph.json), [public/rag-chunks.jsonl](public/rag-chunks.jsonl), [public/registry.json](public/registry.json), and 9 portable Agent Skills ([skills/react-libs/SKILL.md](skills/react-libs/SKILL.md), `skills/react-libs-{ui,india,talent,auth,analytics,push,mcp}/SKILL.md`, [.skills/react-libs/SKILL.md](.skills/react-libs/SKILL.md)).
+- **Published Packages:** Scoped packages on npm and GitHub Packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, `@abeta.dev/react-libs`).
 - **Runnable Starter Templates:** [examples/nextjs-app-router](examples/nextjs-app-router) (Next.js App Router + Tailwind CSS v4 + RSC `@abeta.dev/india`) and [examples/vite-react-19](examples/vite-react-19) (Vite + React 19 zero-Tailwind `@abeta.dev/ui/style.css`).
 - **Automated Verification Evidence:** Vitest test & SSR hydration suite (`src/__tests__/ssr-smoke.test.tsx`), `scripts/docs-match-tree.mjs`, `scripts/check-bundle-size.mjs`, `scripts/verify-directives.mjs`, `scripts/verify-packed-consumers.mjs`, `attw` matrices, CodeQL, and OpenSSF Scorecard.
 - **Explicit Absences (Do Not Fabricate):** No external customer logos, named enterprise case studies, user testimonials, SLA pricing tiers, or third-party benchmark comparisons are established on record. Future work must never invent them.

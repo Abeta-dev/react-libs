@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-16
+
+### Added
+- Added dedicated 8th workspace package `@abeta.dev/push` (`packages/push`) with 4 isolated tree-shakeable entrypoints aligned 1:1 with `Abeta-dev/sdui-bff@v0.6.0` and `Abeta-dev/go-app-kit@v0.11.0`:
+  - `@abeta.dev/push` (universal/RSC/browser core, zero React, zero `firebase`): `PushClient`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, and `sanitizePushUrl` with single-flight subscribe/unsubscribe concurrency guards, browser BroadcastChannel cross-tab sync, iOS Safari standalone PWA detection (`ios-needs-install`), open-redirect URL sanitization, and `bindAuthLogout` automatic shared-device revocation.
+  - `@abeta.dev/push/fcm` (isolated optional Firebase Cloud Messaging Web adapter): `FcmPushAdapter` accepting injected `firebase/messaging` SDK functions so VAPID-only consumers bundle zero Firebase code.
+  - `@abeta.dev/push/sw` (Service Worker runtime): `attachWebPushHandlers` (`push`, `notificationclick` with open-redirect guard, `pushsubscriptionchange`, foreground `postMessage`, `setAppBadge`, `keepalive` receipts) plus copyable root Service Worker templates (`packages/push/templates/sw.js` and `packages/push/templates/firebase-messaging-sw.js`).
+  - `@abeta.dev/push/react` (`'use client'` React 18/19 bindings & WCAG 2.2 AA UI): `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox` (REST + live browser SSE EventSource stream), `PushPermissionBanner` (soft-ask + iOS Add-to-Home-Screen guide + Denied browser-settings recovery), `NotificationPreferencesCard` (category switches + locked security alerts + quiet-hours window), and `NotificationBellInbox` (live `aria-live="polite"` unread badge + inbox drawer + Mark All Read), verified with Vitest, `axe-core` (0 WCAG 2.2 AA violations), and Storybook 10 stories.
+- Added end-to-end multi-platform push architecture specification in `docs/push-notifications-architecture.md` and portable Agent Skill `skills/react-libs-push/SKILL.md`.
+
+### Changed
+- Expanded CI & release truth gates (`scripts/verify-directives.mjs`, `scripts/check-leaf-imports.mjs` with zero-`firebase` leak guard, `scripts/verify-packed-consumers.mjs`, `scripts/verify-release-version.mjs`, `scripts/docs-match-tree.mjs`, `scripts/inventory-symbols.mjs`, `scripts/generate-ai-artifacts.mjs`, `vitest.config.ts`, `.storybook/main.ts`, and `.github/workflows/publish.yml`) from 7 to 8 published packages, updated `SECURITY.md` supported series to `0.26.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 8 packages to `0.26.0`.
+
 ## [0.25.0] - 2026-12-15
 
 ### Fixed

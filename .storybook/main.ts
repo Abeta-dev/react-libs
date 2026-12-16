@@ -33,6 +33,7 @@ const config: StorybookConfig = {
     (config.resolve.alias as any)["@abeta.dev/india"] = path.resolve(process.cwd(), "packages/india/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/talent"] = path.resolve(process.cwd(), "packages/talent/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/auth"] = path.resolve(process.cwd(), "packages/auth/src/index.ts");
+    (config.resolve.alias as any)["@abeta.dev/push"] = path.resolve(process.cwd(), "packages/push/src/index.ts");
 
     // Tailwind v4: inject the Vite plugin so @theme blocks are compiled into
     // proper CSS custom properties and all utility classes are generated.

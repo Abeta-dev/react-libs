@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.26.0] - 2026-12-16
+
+### Changed
+- Synchronized lockstep monorepo release to `0.26.0` alongside `@abeta.dev/push`.
+
 ## [0.25.0] - 2026-12-15
 
 ### Changed

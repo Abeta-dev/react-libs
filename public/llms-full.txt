@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`) — Full AI & Developer Reference
 
-> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.25.0).
+> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.26.0).
 
-- **Version**: `0.25.0`
+- **Version**: `0.26.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -861,7 +861,7 @@ export const watchdog = createRuntimeErrorWatchdog({
   isEnabled: () => true,
   sanitizeText: (text) => text.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]"),
   apiLoopDetection: { enabled: true, windowMs: 10000, threshold: 10 },
-  metadata: { app: "vendor-portal", release: "0.25.0" },
+  metadata: { app: "vendor-portal", release: "0.26.0" },
 });
 
 watchdog.start();
@@ -904,3 +904,21 @@ watchdog.captureError(new Error("Invoice reconciliation mismatch"), { tenantId: 
    - `ProofOfWorkCertificate`: requires `certificateId`, `recipientName`, and `projectTitle` (NOT `courseTitle`).
    - `useAuthClientSnapshot()`: user lives at `snapshot.session?.user`, NOT `snapshot.user`.
    - `useClickBackpressure(handler, opts)`: returns `{ execute, isPending, cancelCooldown, wrapHandler }`.
+
+
+---
+
+## `@abeta.dev/push` (`v0.26.0`) — Multi-Platform Web Push & Durable Notification Inbox
+
+Zero-dependency W3C Web Push (VAPID RFC 8291/8292), isolated optional FCM Web adapter (`@abeta.dev/push/fcm`), Service Worker runtime (`@abeta.dev/push/sw` + copyable `templates/sw.js`), and WCAG 2.2 AA React 18/19 UI components (`@abeta.dev/push/react`), aligned 1:1 with `Abeta-dev/sdui-bff@v0.6.0` and `Abeta-dev/go-app-kit@v0.11.0`.
+
+```tsx
+'use client';
+import { PushClient, VapidPushAdapter, createBffPushTransport } from '@abeta.dev/push';
+import { PushProvider, PushPermissionBanner, NotificationBellInbox, NotificationPreferencesCard } from '@abeta.dev/push/react';
+
+const client = new PushClient({
+  adapter: new VapidPushAdapter({ serviceWorkerUrl: '/sw.js' }),
+  transport: createBffPushTransport({ baseUrl: '/api' }),
+});
+```
