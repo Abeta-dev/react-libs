@@ -187,6 +187,19 @@ export function formatPercent(
 
 // ─── Localized Formatters (i18n-aware) ───────────────────────────────────────
 
+function formatLocalizedWithOptions(
+  date: DateValue,
+  locale: AppLocale,
+  options: Intl.DateTimeFormatOptions
+): string {
+  if (!date) return ""
+  const d = typeof date === "string" ? new Date(date) : date
+  if (!d || typeof d.getTime !== "function" || isNaN(d.getTime())) {
+    return date?.toString?.() ?? ""
+  }
+  return new Intl.DateTimeFormat(locale, options).format(d)
+}
+
 /**
  * Format a date with locale awareness.
  * @example formatLocalizedDate("2026-03-27", "fr-FR") → "27 mars 2026"
@@ -196,14 +209,11 @@ export function formatLocalizedDate(
   date: DateValue,
   locale: AppLocale = "en-US"
 ): string {
-  if (!date) return ""
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return date?.toString?.() ?? ""
-  return new Intl.DateTimeFormat(locale, {
+  return formatLocalizedWithOptions(date, locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(d)
+  })
 }
 
 /**
@@ -213,17 +223,14 @@ export function formatLocalizedDateTime(
   date: DateValue,
   locale: AppLocale = "en-US"
 ): string {
-  if (!date) return ""
-  const d = typeof date === "string" ? new Date(date) : date
-  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return date?.toString?.() ?? ""
-  return new Intl.DateTimeFormat(locale, {
+  return formatLocalizedWithOptions(date, locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-  }).format(d)
+  })
 }
 
 /**

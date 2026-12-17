@@ -1,19 +1,12 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { defineConfig } from "tsup";
+import { cleanDuplicateUseClientInFiles } from "../../scripts/tsup-helpers.mjs";
 
 const EXTERNAL = [
   /^react(\/.+)?$/,
   "clsx",
   "tailwind-merge",
 ];
-
-function stripDuplicateUseClient(content: string): string {
-  return content.replace(
-    /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?\r?\n?)/,
-    "$1"
-  );
-}
 
 export default defineConfig((options) => {
   if (!options.watch) {
@@ -49,15 +42,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        for (const file of ["hooks.js", "hooks.cjs"]) {
-          const fullPath = join("dist", file);
-          if (!existsSync(fullPath)) continue;
-          const content = readFileSync(fullPath, "utf8");
-          const cleaned = stripDuplicateUseClient(content);
-          if (cleaned !== content) {
-            writeFileSync(fullPath, cleaned, "utf8");
-          }
-        }
+        cleanDuplicateUseClientInFiles("dist", ["hooks.js", "hooks.cjs"]);
       },
     },
   ];

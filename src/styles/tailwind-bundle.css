@@ -5,3 +5,5 @@
 @source "../hooks";
 @source "../india";
 @source "../../packages/auth/src";
+@source "../../packages/ui/src/feedback/toast.tsx";
+@source "../../packages/ui/src/overlays/sheet.tsx";

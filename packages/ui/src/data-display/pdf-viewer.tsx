@@ -8,44 +8,13 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import {
   configurePdfWorker,
-  getSandboxedPdfOptions,
   PdfCanvasDocument,
-  PdfCanvasViewer,
   PdfViewerFrame,
-  SANDBOXED_PDF_DOCUMENT_OPTIONS,
-  type PdfCanvasDocumentProps,
   type PdfCanvasViewerProps,
-  type PdfDocumentSecurityOptions,
-  type PdfJsDocumentProxy,
-  type PdfJsLike,
-  type PdfJsLoadingTask,
-  type PdfJsPageProxy,
-  type PdfJsRenderTask,
-  type PdfJsViewport,
-  type PdfJsWorkerHost,
   type PdfRendererAdapter,
-  type PdfRendererAdapterProps,
 } from "./pdf-canvas-viewer";
 
-export {
-  configurePdfWorker,
-  getSandboxedPdfOptions,
-  PdfCanvasDocument,
-  PdfCanvasViewer,
-  SANDBOXED_PDF_DOCUMENT_OPTIONS,
-  type PdfCanvasDocumentProps,
-  type PdfCanvasViewerProps,
-  type PdfDocumentSecurityOptions,
-  type PdfJsDocumentProxy,
-  type PdfJsLike,
-  type PdfJsLoadingTask,
-  type PdfJsPageProxy,
-  type PdfJsRenderTask,
-  type PdfJsViewport,
-  type PdfJsWorkerHost,
-  type PdfRendererAdapter,
-  type PdfRendererAdapterProps,
-};
+export * from "./pdf-canvas-viewer";
 
 export type PdfViewerProps = PdfCanvasViewerProps;
 

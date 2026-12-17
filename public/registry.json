@@ -957,7 +957,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 19,
+          "symbolCount": 22,
           "symbols": [
             "PdfCanvasDocument",
             "PdfCanvasDocumentProps",
@@ -974,10 +974,13 @@
             "PdfRendererAdapter",
             "PdfRendererAdapterProps",
             "PdfViewer",
+            "PdfViewerFrame",
             "PdfViewerProps",
             "SANDBOXED_PDF_DOCUMENT_OPTIONS",
             "configurePdfWorker",
-            "getSandboxedPdfOptions"
+            "getSandboxedPdfOptions",
+            "triggerPdfDownload",
+            "triggerPdfPrint"
           ]
         },
         {

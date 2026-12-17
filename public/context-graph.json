@@ -31,7 +31,7 @@
   "stats": {
     "packages": 9,
     "nodes": 1096,
-    "edges": 1360,
+    "edges": 1363,
     "ragChunks": 126,
     "deprecations": 5,
     "adrs": 7,
@@ -5097,7 +5097,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 19
+      "symbolCount": 22
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
@@ -5199,6 +5199,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerFrame",
+      "type": "Symbol",
+      "name": "PdfViewerFrame",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
       "type": "Symbol",
       "name": "SANDBOXED_PDF_DOCUMENT_OPTIONS",
@@ -5217,6 +5226,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
+      "type": "Symbol",
+      "name": "triggerPdfDownload",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfPrint",
+      "type": "Symbol",
+      "name": "triggerPdfPrint",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -5226,33 +5253,6 @@
       "rscSafe": false,
       "useClientRequired": true,
       "symbolCount": 20
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerFrame",
-      "type": "Symbol",
-      "name": "PdfViewerFrame",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui/pdf-canvas",
-      "runtime": "browser-worker-client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
-      "type": "Symbol",
-      "name": "triggerPdfDownload",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui/pdf-canvas",
-      "runtime": "browser-worker-client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfPrint",
-      "type": "Symbol",
-      "name": "triggerPdfPrint",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui/pdf-canvas",
-      "runtime": "browser-worker-client",
-      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks",
@@ -13679,12 +13679,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerFrame",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:configurePdfWorker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfPrint",
       "relation": "exports_symbol"
     },
     {

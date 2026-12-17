@@ -214,8 +214,16 @@ function checkCompiledLeafBundles() {
     const fullPdf = join(ROOT, relPdf);
     if (!existsSync(fullPdf)) continue;
     const content = readFileSync(fullPdf, 'utf8');
-    if (content.includes('unpkg.com')) {
-      fail(`${relPdf} contains forbidden third-party unpkg.com CDN worker URL!`);
+    const embeddedUrls = content.match(/https?:\/\/[^\s"'`<>)]+/g) ?? [];
+    for (const rawUrl of embeddedUrls) {
+      try {
+        const host = new URL(rawUrl).hostname.toLowerCase();
+        if (host === 'unpkg.com' || host.endsWith('.unpkg.com')) {
+          fail(`${relPdf} contains forbidden third-party CDN worker URL (${host})!`);
+        }
+      } catch {
+        // Ignore non-URL strings that happen to match the rough protocol pattern
+      }
     }
     if (relPdf.includes('pdf-canvas') && (/from\s+['"]react-pdf|require\(['"]react-pdf/.test(content))) {
       fail(`${relPdf} unexpectedly imports 'react-pdf' (must stay direct pdfjs-dist adapter only)!`);
