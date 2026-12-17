@@ -7,6 +7,9 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
+      { find: /^@abeta\.dev\/core\/utils$/, replacement: path.resolve(rootDir, 'packages/core/src/utils.ts') },
+      { find: /^@abeta\.dev\/core\/hooks$/, replacement: path.resolve(rootDir, 'packages/core/src/hooks/index.ts') },
+      { find: /^@abeta\.dev\/core$/, replacement: path.resolve(rootDir, 'packages/core/src/index.ts') },
       { find: /^@abeta\.dev\/ui$/, replacement: path.resolve(rootDir, 'packages/ui/src/index.ts') },
       { find: /^@abeta\.dev\/ui\/utils$/, replacement: path.resolve(rootDir, 'packages/ui/src/utils.ts') },
       { find: /^@abeta\.dev\/ui\/hooks$/, replacement: path.resolve(rootDir, 'packages/ui/src/hooks/index.ts') },
@@ -25,6 +28,7 @@ export default defineConfig({
     include: [
       'src/**/__tests__/**/*.test.{ts,tsx}',
       'src/**/*.test.{ts,tsx}',
+      'packages/core/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/ui/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/india/src/**/__tests__/**/*.test.{ts,tsx}',
       'packages/auth/src/**/__tests__/**/*.test.{ts,tsx}',
@@ -47,6 +51,7 @@ export default defineConfig({
         'src/hooks/**',
         'src/india/**',
         'src/utils.ts',
+        'packages/core/src/**',
         'packages/ui/src/data-display/rag-badge.tsx',
         'packages/ui/src/feedback/expiry-alert-strip.tsx',
         'packages/ui/src/feedback/network-status-banner.tsx',

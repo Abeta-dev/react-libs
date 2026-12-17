@@ -21,6 +21,8 @@ const OUTPUT_CSS = join(DIST_DIR, 'style.css');
 const INDEX_CSS = join(DIST_DIR, 'index.css');
 const THEME_CSS = join(ROOT, 'src', 'styles', 'theme.css');
 const OUTPUT_THEME_CSS = join(DIST_DIR, 'theme.css');
+const TOKENS_BASE_CSS = join(ROOT, 'src', 'styles', 'tokens-base.css');
+const OUTPUT_TOKENS_BASE_CSS = join(DIST_DIR, 'tokens-base.css');
 
 async function buildCss() {
   console.log('🎨 Starting standalone CSS bundle build...');
@@ -33,6 +35,12 @@ async function buildCss() {
   if (existsSync(THEME_CSS)) {
     console.log(`🎨 Emitting modular theme tokens ${THEME_CSS} -> ${OUTPUT_THEME_CSS}...`);
     writeFileSync(OUTPUT_THEME_CSS, readFileSync(THEME_CSS, 'utf8'), 'utf8');
+  }
+
+  // Copy collision-free CSS Token Adapter
+  if (existsSync(TOKENS_BASE_CSS)) {
+    console.log(`🎨 Emitting collision-free token adapter ${TOKENS_BASE_CSS} -> ${OUTPUT_TOKENS_BASE_CSS}...`);
+    writeFileSync(OUTPUT_TOKENS_BASE_CSS, readFileSync(TOKENS_BASE_CSS, 'utf8'), 'utf8');
   }
 
   if (!existsSync(INPUT_CSS)) {

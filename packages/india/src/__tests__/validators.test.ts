@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   validateGSTIN,
+  computeGSTINCheckDigit,
+  isValidGSTINChecksum,
   validatePAN,
   validatePhoneIN,
   validateIFSC,
@@ -13,9 +15,23 @@ import {
 
 describe("India Validators Defensive & Runtime Robustness", () => {
   describe("validateGSTIN", () => {
-    it("validates correct GSTIN", () => {
-      expect(validateGSTIN("27AADCA1234D1Z5")).toBeUndefined();
-      expect(validateGSTIN("29AADCA1234D1ZA")).toBeUndefined();
+    it("validates checksum-correct GSTIN (ISO/IEC 7064 Mod-36)", () => {
+      expect(computeGSTINCheckDigit("27AAPFU0939F1Z")).toBe("V");
+      expect(computeGSTINCheckDigit("27AADCA1234D1Z")).toBe("B");
+      expect(computeGSTINCheckDigit("29AADCA1234D1Z")).toBe("7");
+      expect(isValidGSTINChecksum("27AAPFU0939F1ZV")).toBe(true);
+      expect(isValidGSTINChecksum("27AADCA1234D1ZB")).toBe(true);
+      expect(validateGSTIN("27AAPFU0939F1ZV")).toBeUndefined();
+      expect(validateGSTIN("27AADCA1234D1ZB")).toBeUndefined();
+      expect(validateGSTIN("29AADCA1234D1Z7")).toBeUndefined();
+    });
+
+    it("rejects corrupted Mod-36 check digit by default and supports verifyChecksum: false opt-out", () => {
+      expect(isValidGSTINChecksum("27AAPFU0939F1Z0")).toBe(false);
+      expect(validateGSTIN("27AAPFU0939F1Z0")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5", { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5", { verifyChecksum: false })).toBeUndefined();
     });
 
     it("returns error on invalid GSTIN", () => {

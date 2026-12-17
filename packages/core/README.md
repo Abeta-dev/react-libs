@@ -1,0 +1,45 @@
+# `@abeta.dev/core`
+
+Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.
+
+## Installation
+
+```bash
+npm install @abeta.dev/core
+```
+
+- **Pure runtime dependencies:** `clsx`, `tailwind-merge` (zero Radix UI, zero Lucide, zero optional peers).
+- **Optional peer dependency:** `react` (`^18.2.0 || ^19.0.0`, optional — not required for Node.js, Edge, or RSC utility usage).
+
+## Subpaths & Runtime Boundaries
+
+| Subpath | Runtime Tier | Directive | Contents |
+| :--- | :--- | :--- | :--- |
+| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildXlsxBlob`, bounded RFC 4180 `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue`, `getPlatformInfo`, `printHtmlDocument` |
+| `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` |
+| `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce`, `useIsMobile`, `useLocalFirstStore` |
+
+## Usage
+
+### Pure Server / RSC / Node Utilities
+
+```ts
+import { cn, safeHttpUrl, buildCsv, buildXlsxBlob } from "@abeta.dev/core";
+```
+
+### SSR-Hydration-Safe Hooks (React 18/19 + Vite SSR / Next.js)
+
+```tsx
+"use client";
+
+import {
+  initPwaInstallCapture,
+  usePWAInstall,
+  useLocalStorage,
+  usePlatform,
+  useOfflineQueue,
+} from "@abeta.dev/core/hooks";
+
+// Call once in your client entrypoint before hydrateRoot / createRoot:
+initPwaInstallCapture();
+```

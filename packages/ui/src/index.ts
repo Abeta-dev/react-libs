@@ -2,41 +2,38 @@
  * @module @abeta.dev/ui
  * Accessible, high-performance React 19 UI component primitives built with
  * Tailwind CSS v4 and Radix UI.
+ *
+ * Zero-Optional-Peer Root Guarantee:
+ * Every component exported from the `@abeta.dev/ui` root barrel requires zero
+ * optional peer dependencies (`vite build` & `vite build --ssr` succeed out of
+ * the box with no optional peers installed). Components backed by heavy optional
+ * peers are exported exclusively from their dedicated leaf subpaths:
+ * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
+ * - `@abeta.dev/ui/drawer` (`vaul`)
+ * - `@abeta.dev/ui/calendar`, `@abeta.dev/ui/date-range-picker` (`react-day-picker`)
+ * - `@abeta.dev/ui/chart` (`recharts`)
+ * - `@abeta.dev/ui/carousel` (`embla-carousel-react`)
+ * - `@abeta.dev/ui/form` (`react-hook-form`)
+ * - `@abeta.dev/ui/confetti` (`canvas-confetti`)
+ * - `@abeta.dev/ui/pdf` (`react-pdf` / `pdfjs-dist`) & `@abeta.dev/ui/pdf-canvas` (`pdfjs-dist`)
  */
 
-// ─── Utilities & Lib Helpers ─────────────────────────────────────────────────
-export * from "./utils";
-export * from "./lib/platform";
-export {
-  buildPrintDocumentHtml,
-  printHtmlDocument,
-  type PrintHtmlDocumentOptions,
-} from "./lib/print";
+// ─── Utilities & Lib Helpers (Facade over @abeta.dev/core) ───────────────────
+export * from "@abeta.dev/core";
 
-// ─── Hooks ───────────────────────────────────────────────────────────────────
-export * from "./hooks/use-mobile";
-export * from "./hooks/use-debounce";
-export * from "./hooks/use-local-storage";
+// ─── Hooks (Facade over @abeta.dev/core/hooks + local toast hook) ────────────
+export * from "@abeta.dev/core/hooks";
 export * from "./hooks/use-toast";
-export * from "./hooks/use-platform";
-export * from "./hooks/use-pwa-install";
-export * from "./hooks/use-offline-queue";
-export * from "./hooks/use-click-backpressure";
-export * from "./hooks/use-local-first-store";
-export * from "./hooks/use-focus-trap";
-export * from "./hooks/use-keyed-async-resource";
-export * from "./hooks/use-mutation-action";
 
 // ─── Forms & Inputs ──────────────────────────────────────────────────────────
-export * from "./forms/async-select";
+// Note: AsyncSelect, Combobox (`cmdk`) and Form (`react-hook-form`) are isolated to
+// `@abeta.dev/ui/async-select`, `@abeta.dev/ui/combobox`, and `@abeta.dev/ui/form`.
 export * from "./forms/button";
 export * from "./forms/button-group";
 export * from "./forms/checkbox";
-export * from "./forms/combobox";
 export * from "./forms/field";
 export * from "./forms/file-upload";
 export * from "./forms/filter-select";
-export * from "./forms/form";
 export * from "./forms/input";
 export * from "./forms/input-group";
 export * from "./forms/input-otp";
@@ -62,14 +59,14 @@ export * from "./layout/scroll-area";
 export * from "./layout/separator";
 
 // ─── Data Display & Enterprise Composites ───────────────────────────────────
+// Note: Carousel (`embla-carousel-react`), Chart (`recharts`), and PdfViewer (`react-pdf`/`pdfjs-dist`)
+// are isolated to `@abeta.dev/ui/carousel`, `@abeta.dev/ui/chart`, `@abeta.dev/ui/pdf`, and `@abeta.dev/ui/pdf-canvas`.
 export * from "./data-display/ActiveFilterBadge";
 export * from "./data-display/accordion";
 export * from "./data-display/amount-summary-card";
 export * from "./data-display/avatar";
 export * from "./data-display/badge";
 export * from "./data-display/bilingual-tooltip";
-export * from "./data-display/carousel";
-export * from "./data-display/chart";
 export * from "./data-display/collapsible";
 export * from "./data-display/data-table";
 export * from "./data-display/image-viewer";
@@ -79,7 +76,6 @@ export * from "./data-display/line-items-card";
 export * from "./data-display/match-score-gauge";
 export * from "./data-display/metric-ticker";
 export * from "./data-display/payment-ledger";
-// Note: PdfViewer is exported exclusively via '@abeta.dev/ui/pdf' to safeguard Node.js SSR environments from DOMMatrix evaluation.
 export * from "./data-display/pipeline-kanban";
 export * from "./data-display/proof-of-work-card";
 export * from "./data-display/proof-of-work-certificate";
@@ -118,14 +114,13 @@ export * from "./navigation/stepper";
 export * from "./navigation/tabs";
 
 // ─── Overlays & Drawers ──────────────────────────────────────────────────────
+// Note: Command (`cmdk`) and Drawer (`vaul`) are isolated to `@abeta.dev/ui/command` and `@abeta.dev/ui/drawer`.
 export * from "./overlays/alert-dialog";
-export * from "./overlays/command";
 export * from "./overlays/confirm-dialog";
 export * from "./overlays/context-menu";
 export * from "./overlays/create-entity-panel";
 export * from "./overlays/diagnostic-quiz";
 export * from "./overlays/dialog";
-export * from "./overlays/drawer";
 export * from "./overlays/dropdown-menu";
 export * from "./overlays/hover-card";
 export * from "./overlays/responsive-dialog";
@@ -133,6 +128,7 @@ export * from "./overlays/sheet";
 export * from "./overlays/tooltip";
 
 // ─── Feedback, Loading & Status ──────────────────────────────────────────────
+// Note: Confetti helpers (`canvas-confetti`) are isolated to `@abeta.dev/ui/confetti`.
 export * from "./feedback/alert";
 export * from "./feedback/app-splash-screen";
 export * from "./feedback/banner";
@@ -154,16 +150,20 @@ export * from "./feedback/reaction-bar";
 export * from "./feedback/role-empty-state";
 export * from "./feedback/skeleton";
 export * from "./feedback/skeleton-list";
-export { Toaster as SonnerToaster, Toaster as Sonner } from "./feedback/sonner";
+export {
+  Toaster as SonnerToaster,
+  Toaster as Sonner,
+  type SonnerTheme,
+  type ToasterProps as SonnerToasterProps,
+} from "./feedback/sonner";
 export * from "./feedback/spinner";
-export * from "./feedback/success-micro-interaction";
 export * from "./feedback/toast";
 export * from "./feedback/toaster";
 export * from "./feedback/workspace-banner";
 
 // ─── Core & Primitives ───────────────────────────────────────────────────────
-export * from "./core/calendar";
-export * from "./core/date-range-picker";
+// Note: Calendar & DatePickerWithRange (`react-day-picker`) are isolated to
+// `@abeta.dev/ui/calendar` and `@abeta.dev/ui/date-range-picker`.
 export * from "./core/item";
 export * from "./core/kbd";
 export * from "./core/language-toggle";

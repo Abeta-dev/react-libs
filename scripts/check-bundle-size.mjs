@@ -158,6 +158,54 @@ const BUDGETS = [
     maxRawKb: 185,
     maxGzipKb: 35,
   },
+  {
+    file: 'packages/core/dist/index.js',
+    label: '@abeta.dev/core Pure Utils (ESM)',
+    maxRawKb: 50,
+    maxGzipKb: 15,
+  },
+  {
+    file: 'packages/core/dist/hooks.js',
+    label: '@abeta.dev/core Hooks (ESM)',
+    maxRawKb: 55,
+    maxGzipKb: 13,
+  },
+  {
+    file: 'packages/ui/dist/index.js',
+    label: '@abeta.dev/ui Zero-Peer Root (ESM)',
+    maxRawKb: 520,
+    maxGzipKb: 105,
+  },
+  {
+    file: 'packages/ui/dist/tokens-base.css',
+    label: '@abeta.dev/ui Token Adapter CSS',
+    maxRawKb: 16,
+    maxGzipKb: 4,
+  },
+  {
+    file: 'packages/ui/dist/responsive-dialog.js',
+    label: '@abeta.dev/ui/responsive-dialog',
+    maxRawKb: 20,
+    maxGzipKb: 6,
+  },
+  {
+    file: 'packages/ui/dist/accessible-tab-bar.js',
+    label: '@abeta.dev/ui/accessible-tab-bar',
+    maxRawKb: 14,
+    maxGzipKb: 4,
+  },
+  {
+    file: 'packages/ui/dist/error-boundary.js',
+    label: '@abeta.dev/ui/error-boundary',
+    maxRawKb: 20,
+    maxGzipKb: 5,
+  },
+  {
+    file: 'packages/ui/dist/pdf-canvas.js',
+    label: '@abeta.dev/ui/pdf-canvas',
+    maxRawKb: 35,
+    maxGzipKb: 9,
+  },
 ];
 
 function formatKb(bytes) {

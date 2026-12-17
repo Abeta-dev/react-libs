@@ -1,11 +1,19 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { PdfViewer } from '../pdf-viewer';
+import {
+  PdfViewer,
+  PdfCanvasViewer,
+  SANDBOXED_PDF_DOCUMENT_OPTIONS,
+  getSandboxedPdfOptions,
+  type PdfJsLike,
+} from '../pdf-viewer';
+import { pdfjs as mockedPdfjs } from 'react-pdf';
 
 interface MockDocumentProps {
   children?: React.ReactNode;
   file?: string | File;
+  options?: Record<string, unknown>;
   onLoadSuccess?: (data: { numPages: number }) => void;
   onLoadError?: (error: Error) => void;
   loading?: React.ReactNode;
@@ -21,7 +29,7 @@ interface MockPageProps {
 // Safely mock react-pdf components structurally for JSDOM constraints.
 vi.mock('react-pdf', () => ({
   pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
-  Document: ({ children, file, onLoadSuccess, onLoadError, loading }: MockDocumentProps) => {
+  Document: ({ children, file, options, onLoadSuccess, onLoadError, loading }: MockDocumentProps) => {
     const onLoadSuccessRef = React.useRef(onLoadSuccess);
     onLoadSuccessRef.current = onLoadSuccess;
     const onLoadErrorRef = React.useRef(onLoadError);
@@ -56,7 +64,11 @@ vi.mock('react-pdf', () => ({
 
     const fileName = typeof file === 'string' ? file : file?.name;
     return (
-      <div data-testid="pdf-document" data-file={fileName}>
+      <div
+        data-testid="pdf-document"
+        data-file={fileName}
+        data-options={JSON.stringify(options ?? {})}
+      >
         {children}
       </div>
     );
@@ -357,5 +369,97 @@ describe('PdfViewer Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /print/i }));
     expect(appendChildSpy).toHaveBeenCalled();
     appendChildSpy.mockRestore();
+  });
+
+  it('never injects an unpkg.com CDN worker and enforces hardened sandboxed options by default', async () => {
+    mockedPdfjs.GlobalWorkerOptions.workerSrc = '';
+    render(
+      <PdfViewer
+        file="test.pdf"
+        workerSrc="/assets/pdf.worker.min.mjs"
+        documentOptions={{ enableScripting: true, isEvalSupported: true }}
+      />
+    );
+
+    const doc = await screen.findByTestId('pdf-document');
+    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/assets/pdf.worker.min.mjs');
+    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).not.toContain('unpkg.com');
+
+    const passedOptions = JSON.parse(doc.getAttribute('data-options') ?? '{}');
+    expect(passedOptions).toMatchObject(SANDBOXED_PDF_DOCUMENT_OPTIONS);
+    expect(passedOptions.enableScripting).toBe(false);
+    expect(passedOptions.isEvalSupported).toBe(false);
+    expect(passedOptions.disableAutoFetch).toBe(true);
+    expect(passedOptions.disableRange).toBe(true);
+    expect(getSandboxedPdfOptions(false, { disableRange: false })).toEqual({ disableRange: false });
+  });
+
+  it('renders directly via injected pdfjsLib (pdfjs-dist v5/v6) with hardened options and cleanup', async () => {
+    const destroyDoc = vi.fn();
+    const cancelRender = vi.fn();
+    const renderMock = vi.fn(() => ({ promise: Promise.resolve(), cancel: cancelRender }));
+    const getPageMock = vi.fn(async () => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+      render: renderMock,
+    }));
+    const getDocumentMock = vi.fn(() => ({
+      promise: Promise.resolve({
+        numPages: 3,
+        getPage: getPageMock,
+        destroy: destroyDoc,
+      }),
+      destroy: vi.fn(),
+    }));
+    const mockPdfjsLib: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: getDocumentMock,
+    };
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { unmount } = render(
+      <PdfCanvasViewer
+        file="https://example.com/invoice.pdf"
+        workerSrc="/workers/pdf.worker.mjs"
+        pdfjsLib={mockPdfjsLib}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
+
+    expect(mockPdfjsLib.GlobalWorkerOptions?.workerSrc).toBe('/workers/pdf.worker.mjs');
+    expect(getDocumentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://example.com/invoice.pdf',
+        enableScripting: false,
+        isEvalSupported: false,
+        disableAutoFetch: true,
+        disableRange: true,
+      })
+    );
+    expect(renderMock).toHaveBeenCalled();
+
+    unmount();
+    expect(destroyDoc).toHaveBeenCalled();
+  });
+
+  it('supports custom rendererAdapter strategy', () => {
+    render(
+      <PdfViewer
+        file="custom.pdf"
+        rendererAdapter={({ file, sandboxed }) => (
+          <div data-testid="custom-adapter" data-sandboxed={String(sandboxed)}>
+            {String(file)}
+          </div>
+        )}
+      />
+    );
+
+    const el = screen.getByTestId('custom-adapter');
+    expect(el).toHaveTextContent('custom.pdf');
+    expect(el).toHaveAttribute('data-sandboxed', 'true');
   });
 });

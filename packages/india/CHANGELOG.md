@@ -5,6 +5,18 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-17
+
+### Added
+- Added ISO/IEC 7064 Mod-36 GSTIN check-digit helpers (`GSTIN_ALPHABET`, `computeGSTINCheckDigit`, `isValidGSTINChecksum`) and enabled real Mod-36 checksum verification by default in `validateGSTIN` (with `{ verifyChecksum: false }` opt-out).
+- Added exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R barter/benefit calculator (`calculateGstTdsPaise`, `FY_2026_27_TDS_SECTIONS`, `SECTION_194R_THRESHOLD_PAISE`, `SECTION_206AA_MIN_RATE_BPS`) guaranteeing zero float drift, CBDT Circular 23/2017 TDS-never-on-GST separation, Section 206AA 20% no-PAN floor, Section 194R ₹20,000 FY cumulative catch-up, and Income-tax Act 2025 `Section 393(1)` labeling.
+
+### Fixed
+- Removed the cross-root `../../../src/lib/validators` import inside `packages/india/src/validators.ts` so `@abeta.dev/india` is 100% self-contained.
+
+### Changed
+- Updated `@abeta.dev/ui` optional peer range to `^0.28.0`, widened `lucide-react` optional peer to `>=0.450.0`, and synchronized lockstep release to `0.28.0`.
+
 ## [0.27.0] - 2026-12-17
 
 ### Added

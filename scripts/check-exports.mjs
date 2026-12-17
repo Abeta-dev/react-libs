@@ -136,17 +136,41 @@ if (existsSync(ANALYTICS_ENTRY)) {
 // ─── Scoped Monorepo Package Export Coverage (@abeta.dev/ui & @abeta.dev/india) ─
 const PKG_UI_SRC = join(ROOT, 'packages', 'ui', 'src');
 const PKG_UI_ENTRY = join(PKG_UI_SRC, 'index.ts');
+const PKG_UI_MANIFEST = join(ROOT, 'packages', 'ui', 'package.json');
 if (existsSync(PKG_UI_ENTRY)) {
   const pkgUiContent = readFileSync(PKG_UI_ENTRY, 'utf8');
+  const pkgUiManifest = JSON.parse(readFileSync(PKG_UI_MANIFEST, 'utf8'));
   const pkgUiSubdirs = ['core', 'data-display', 'feedback', 'forms', 'layout', 'navigation', 'overlays'];
-  const pkgUiExemptions = ['data-display/pdf-viewer'];
+  // Optional-peer & browser-worker modules isolated exclusively to dedicated leaf subpaths
+  // so importing `@abeta.dev/ui` root never requires any optional peer dependency.
+  const pkgUiLeafIsolated = {
+    'core/calendar': './calendar',
+    'core/date-range-picker': './date-range-picker',
+    'data-display/carousel': './carousel',
+    'data-display/chart': './chart',
+    'data-display/pdf-canvas-viewer': './pdf-canvas',
+    'data-display/pdf-viewer': './pdf',
+    'feedback/success-micro-interaction': './confetti',
+    'forms/async-select': './async-select',
+    'forms/combobox': './combobox',
+    'forms/form': './form',
+    'overlays/command': './command',
+    'overlays/drawer': './drawer',
+  };
   const missingPkgUi = [];
+
+  for (const [relMod, expectedSubpath] of Object.entries(pkgUiLeafIsolated)) {
+    if (!pkgUiManifest.exports?.[expectedSubpath]) {
+      console.error(`❌  ISOLATED OPTIONAL-PEER MODULE "${relMod}" is missing leaf export "${expectedSubpath}" in packages/ui/package.json!`);
+      process.exit(1);
+    }
+  }
 
   for (const sub of pkgUiSubdirs) {
     const subFiles = getFiles(join(PKG_UI_SRC, sub));
     for (const file of subFiles) {
       const relPath = relative(PKG_UI_SRC, file).replace(/\.tsx$/, '');
-      if (pkgUiExemptions.includes(relPath)) continue;
+      if (Object.prototype.hasOwnProperty.call(pkgUiLeafIsolated, relPath)) continue;
       const pattern = new RegExp(`^\\s*export\\s+(?:\\*|\\{[^}]+\\})\\s+from\\s+['"]\\.\\/${relPath}['"]`, 'm');
       if (!pattern.test(pkgUiContent)) {
         missingPkgUi.push(relPath);

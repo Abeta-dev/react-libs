@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-17
+
+### Changed
+- Synchronized lockstep monorepo release to `0.28.0` alongside `@abeta.dev/core`, zero-optional-peer `@abeta.dev/ui`, collision-free `tokens-base.css`, SSR-hydration-safe hooks, CSP-safe sandboxed PDF adapters, and `@abeta.dev/india` Mod-36 GSTIN checksum & FY 2026-27 integer-paise GST/TDS engine.
+
 ## [0.27.0] - 2026-12-17
 
 ### Added

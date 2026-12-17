@@ -133,6 +133,36 @@ describe('Toast', () => {
     );
     expect(screen.queryByText('Hidden toast')).not.toBeInTheDocument();
   });
+
+  it('uses semantic design tokens across status variants instead of hardcoded palette shades', () => {
+    const { container } = render(
+      <Wrapper>
+        <Toast open variant="destructive">
+          <ToastTitle>Destructive</ToastTitle>
+          <ToastClose />
+        </Toast>
+        <Toast open variant="success">
+          <ToastTitle>Success</ToastTitle>
+        </Toast>
+        <Toast open variant="warning">
+          <ToastTitle>Warning</ToastTitle>
+        </Toast>
+        <Toast open variant="info">
+          <ToastTitle>Info</ToastTitle>
+        </Toast>
+      </Wrapper>
+    );
+
+    const html = container.innerHTML;
+    expect(html).toContain('bg-destructive');
+    expect(html).toContain('bg-success');
+    expect(html).toContain('bg-warning');
+    expect(html).toContain('bg-info');
+    expect(html).not.toContain('bg-red-600');
+    expect(html).not.toContain('bg-emerald-600');
+    expect(html).not.toContain('bg-amber-500');
+    expect(html).not.toContain('bg-blue-600');
+  });
 });
 
 describe('ToastViewport', () => {

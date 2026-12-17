@@ -40,13 +40,14 @@ As a Gemini CLI or Antigravity agent operating in this repository, you must obse
 
 ## 2. Monorepo Structure & Package Invariants
 
-The repository consists of 7 domain packages under `packages/*` and an omnibus root package (8 published packages total):
+The repository consists of 8 domain packages under `packages/*` and an omnibus root package (9 published packages total):
 
 ```
 react-libs/
 ├── packages/
-│   ├── ui/        # @abeta.dev/ui (Full design system, AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, ./hooks, RSC ./utils with zero-dep buildXlsxBlob & parseCsv, ./pdf, ./hooks/use-toast, ./theme.css, ./style.css)
-│   ├── india/     # @abeta.dev/india (Zero-bloat GSTIN/PAN/IFSC/UPI domain & FinTech React cards)
+│   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
+│   ├── ui/        # @abeta.dev/ui (Zero-optional-peer root barrel, 37 leaf subpaths, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)
 │   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine, createRuntimeErrorWatchdog + 'use client' ./react hooks/trackers)
@@ -56,16 +57,16 @@ react-libs/
 │   ├── nextjs-app-router/ # Next.js App Router + Tailwind v4 (@abeta.dev/ui/theme.css) + RSC @abeta.dev/india
 │   └── vite-react-19/     # Vite + React 19 zero-Tailwind (@abeta.dev/ui/style.css) + @abeta.dev/india + @abeta.dev/talent
 ├── public/        # Static Storybook assets: llms.txt, llms-full.txt, context-graph.json, rag-chunks.jsonl, registry.json
-├── skills/        # 8 modular Agent Skills (+ .skills/react-libs/SKILL.md)
+├── skills/        # 9 modular Agent Skills (+ .skills/react-libs/SKILL.md)
 ├── src/           # Root omnibus implementation (100% backward compatibility surface)
 ├── scripts/       # Truth gates, leaf-import gate, deprecation window gate, starter check, & AI artifact generator
 └── dist/          # Production build artifacts (ESM, CJS, DTS, CSS)
 ```
 
 ### Module Directives, CSS Delivery & Universal Packaging
-* **Client Boundaries**: Every client component in `src/components/ui/` or `packages/ui/src/` that uses hooks (`useState`, `useEffect`, `useRef`), browser APIs, or Radix UI primitives must start with `'use client';` at byte 0. Browser-only workers (`PdfViewer`) live in isolated `./pdf` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/react-libs/pdf`).
-* **Universal Purity**: Modules exported as server/RSC-safe (`packages/india/src/validators.ts`, `packages/ui/src/utils.ts`, `src/utils.ts`, `packages/auth/src/core/`) must NEVER contain `'use client'` anywhere in their source or compiled bundle.
-* **CSS Delivery**: Consumers import `@abeta.dev/ui/theme.css` (with `@source "../node_modules/@abeta.dev/ui";` in Tailwind CSS v4) or `@abeta.dev/ui/style.css` (precompiled `@layer react-libs` bundle for non-Tailwind apps).
+* **Client Boundaries**: Every client component in `src/components/ui/` or `packages/ui/src/` that uses hooks (`useState`, `useEffect`, `useRef`), browser APIs, or Radix UI primitives must start with `'use client';` at byte 0. Browser-only workers (`PdfViewer`, `PdfCanvasViewer`) live in isolated `./pdf` and `./pdf-canvas` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/react-libs/pdf`).
+* **Universal Purity**: Modules exported as server/RSC-safe (`packages/core/src/utils.ts`, `packages/india/src/validators.ts`, `packages/ui/src/utils.ts`, `src/utils.ts`, `packages/auth/src/core/`) must NEVER contain `'use client'` anywhere in their source or compiled bundle.
+* **CSS Delivery**: Consumers import `@abeta.dev/ui/theme.css` (or collision-free `@abeta.dev/ui/tokens-base.css` with `@source "../node_modules/@abeta.dev/ui";` in Tailwind CSS v4) or `@abeta.dev/ui/style.css` (precompiled `@layer abeta-ui` bundle for non-Tailwind apps).
 * **Verification**: Run `npm run check:directives` and `npm run check:ssr` to verify SSR hydration safety and directive boundaries.
 
 ---

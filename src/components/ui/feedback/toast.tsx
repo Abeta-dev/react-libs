@@ -29,12 +29,11 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        // Phase 4 fix: use bg-card (theme aware) instead of hardcoded bg-white/slate-950
-        default: "border bg-card text-card-foreground px-4 py-3 pr-10",
-        destructive: "destructive group border-red-600 bg-red-600 text-white px-4 py-3 pr-10",
-        success:     "group border-emerald-600 bg-emerald-600 text-white px-4 py-3 pr-10",
-        warning:     "group border-amber-500 bg-amber-500 text-amber-950 px-4 py-3 pr-10",
-        info:        "group border-blue-600 bg-blue-600 text-white px-4 py-3 pr-10",
+        default: "border border-border bg-card text-card-foreground px-4 py-3 pr-10",
+        destructive: "destructive group border-destructive bg-destructive text-destructive-foreground px-4 py-3 pr-10",
+        success: "success group border-success bg-success text-success-foreground px-4 py-3 pr-10",
+        warning: "warning group border-warning bg-warning text-warning-foreground px-4 py-3 pr-10",
+        info: "info group border-info bg-info text-info-foreground px-4 py-3 pr-10",
       },
     },
     defaultVariants: { variant: "default" },
@@ -78,13 +77,14 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-60 transition-opacity hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-100 group-[.destructive]:hover:text-white group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600 group-[.success]:text-emerald-100 group-[.success]:hover:text-white group-[.warning]:text-amber-100 group-[.warning]:hover:text-white group-[.info]:text-blue-100 group-[.info]:hover:text-white",
+      "absolute right-2 top-2 inline-flex min-h-8 min-w-8 items-center justify-center rounded-md p-1 text-current/70 opacity-70 transition-opacity hover:text-current hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-hover:opacity-100",
       className
     )}
     toast-close=""
+    aria-label={props["aria-label"] ?? "Close"}
     {...props}
   >
-    <X className="h-4 w-4" />
+    <X className="h-4 w-4" aria-hidden="true" />
   </ToastPrimitives.Close>
 ))
 ToastClose.displayName = ToastPrimitives.Close.displayName

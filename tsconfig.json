@@ -18,7 +18,10 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": ["./src/*"],
-      "@ui/*": ["./src/components/ui/*"]
+      "@ui/*": ["./src/components/ui/*"],
+      "@abeta.dev/core": ["./packages/core/src/index.ts"],
+      "@abeta.dev/core/utils": ["./packages/core/src/utils.ts"],
+      "@abeta.dev/core/hooks": ["./packages/core/src/hooks/index.ts"]
     },
     "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
   },

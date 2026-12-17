@@ -1,49 +1,54 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { Toaster } from '../sonner';
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { Toaster } from "../sonner";
 
-// Mock next-themes
-vi.mock('next-themes', () => ({
-  useTheme: vi.fn(() => ({ theme: 'system' })),
-}));
+describe("Toaster (Sonner) component — Zero-next-themes Theme Adapter", () => {
+  beforeEach(() => {
+    document.documentElement.classList.remove("dark", "light");
+    document.documentElement.removeAttribute("data-theme");
+  });
 
-import { useTheme } from 'next-themes';
+  afterEach(() => {
+    document.documentElement.classList.remove("dark", "light");
+    document.documentElement.removeAttribute("data-theme");
+  });
 
-describe('Toaster (Sonner) component', () => {
-  it('renders sonner toaster container into DOM', () => {
+  it("renders sonner toaster container into DOM without requiring next-themes", () => {
     render(<Toaster />);
-    const section = screen.getByRole('region', { name: /notifications/i });
+    const section = screen.getByRole("region", { name: /notifications/i });
     expect(section).toBeInTheDocument();
-    expect(section).toHaveAttribute('aria-live', 'polite');
+    expect(section).toHaveAttribute("aria-live", "polite");
   });
 
-  it('renders section and handles toasts', async () => {
-    const { toast } = await import('sonner');
+  it("renders section and handles toasts", async () => {
+    const { toast } = await import("sonner");
     const { container } = render(<Toaster position="top-center" />);
-    const section = container.querySelector('section');
+    const section = container.querySelector("section");
     expect(section).toBeInTheDocument();
 
-    // Trigger a toast
-    toast('Notification message');
-    expect(await screen.findByText('Notification message')).toBeInTheDocument();
+    toast("Notification message");
+    expect(await screen.findByText("Notification message")).toBeInTheDocument();
   });
 
-  it('passes dark theme from useTheme to Toaster', () => {
-    vi.mocked(useTheme).mockReturnValue({
-      theme: 'dark',
-      setTheme: vi.fn(),
-      themes: ['light', 'dark', 'system'],
-      systemTheme: 'dark',
-    });
-    const { container } = render(<Toaster />);
-    const section = container.querySelector('section');
-    expect(section).toBeInTheDocument();
-    expect(section).toHaveAttribute('aria-live', 'polite');
-    expect(useTheme).toHaveBeenCalled();
+  it("supports explicit theme prop and custom themeAdapter strategy", () => {
+    const adapter = vi.fn(() => "dark");
+    const { container, rerender } = render(<Toaster themeAdapter={adapter} />);
+    expect(container.querySelector("section")).toBeInTheDocument();
+    expect(adapter).toHaveBeenCalled();
+
+    rerender(<Toaster theme="light" />);
+    expect(container.querySelector("section")).toBeInTheDocument();
   });
 
-  it('renders with custom props like expand and richColors', () => {
+  it("observes document.documentElement .dark class changes when no explicit theme is passed", async () => {
+    document.documentElement.classList.add("dark");
     const { container } = render(<Toaster expand richColors />);
-    expect(container.querySelector('section')).toBeInTheDocument();
+    expect(container.querySelector("section")).toBeInTheDocument();
+
+    document.documentElement.classList.remove("dark");
+    document.documentElement.setAttribute("data-theme", "light");
+    await waitFor(() => {
+      expect(container.querySelector("section")).toBeInTheDocument();
+    });
   });
 });

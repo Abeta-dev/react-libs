@@ -5,6 +5,7 @@ import { defineConfig } from "tsup";
 const EXTERNAL = [
   /^react(\/.+)?$/,
   /^react-dom(\/.+)?$/,
+  /^@abeta\.dev\/core(\/.+)?$/,
   /^date-fns(\/.+)?$/,
   /^pdfjs-dist(\/.+)?$/,
   /^react-pdf(\/.+)?$/,
@@ -15,11 +16,9 @@ const EXTERNAL = [
   "vaul",
   /^react-hook-form(\/.+)?$/,
   /^react-day-picker(\/.+)?$/,
-  "next-themes",
   /^lucide-react(\/.+)?$/,
   "sonner",
   "input-otp",
-  "qrcode",
   /^react-resizable-panels(\/.+)?$/,
   "class-variance-authority",
   "clsx",
@@ -29,7 +28,7 @@ const EXTERNAL = [
 
 function stripDuplicateUseClient(content: string): string {
   return content.replace(
-    /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?)/,
+    /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?\r?\n?)/,
     "$1"
   );
 }
@@ -45,8 +44,24 @@ export default defineConfig((options) => {
       entry: {
         index: "src/index.ts",
         pdf: "src/data-display/pdf-viewer.tsx",
+        "pdf-canvas": "src/data-display/pdf-canvas-viewer.tsx",
         button: "src/forms/button.tsx",
         dialog: "src/overlays/dialog.tsx",
+        "responsive-dialog": "src/overlays/responsive-dialog.tsx",
+        "accessible-tab-bar": "src/navigation/accessible-tab-bar.tsx",
+        "error-boundary": "src/feedback/error-boundary.tsx",
+        "empty-state": "src/feedback/empty-state.tsx",
+        "rag-badge": "src/data-display/rag-badge.tsx",
+        switch: "src/forms/switch.tsx",
+        tabs: "src/navigation/tabs.tsx",
+        slider: "src/forms/slider.tsx",
+        "copy-button": "src/feedback/copy-button.tsx",
+        "install-pwa-banner": "src/feedback/install-pwa-banner.tsx",
+        "network-status-banner": "src/feedback/network-status-banner.tsx",
+        "expiry-alert-strip": "src/feedback/expiry-alert-strip.tsx",
+        toast: "src/feedback/toast.tsx",
+        field: "src/forms/field.tsx",
+        "input-group": "src/forms/input-group.tsx",
         card: "src/layout/card.tsx",
         badge: "src/data-display/badge.tsx",
         input: "src/forms/input.tsx",
@@ -61,8 +76,11 @@ export default defineConfig((options) => {
         calendar: "src/core/calendar.tsx",
         "date-range-picker": "src/core/date-range-picker.tsx",
         command: "src/overlays/command.tsx",
+        combobox: "src/forms/combobox.tsx",
+        "async-select": "src/forms/async-select.tsx",
         chart: "src/data-display/chart.tsx",
         carousel: "src/data-display/carousel.tsx",
+        confetti: "src/feedback/success-micro-interaction.tsx",
       },
       format: ["esm", "cjs"],
       dts: true,
@@ -87,7 +105,7 @@ export default defineConfig((options) => {
         }
       },
     },
-    // 2. Lightweight Pure Hooks Subpath (zero Radix/Recharts/Lucide bloat)
+    // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)
     {
       entry: {
         hooks: "src/hooks/index.ts",
@@ -130,7 +148,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
     },
-    // 4. Universal / Server-Safe Utilities (Zero 'use client' directive)
+    // 4. Universal / Server-Safe Utilities Facade (Zero 'use client' directive)
     {
       entry: {
         utils: "src/utils.ts",

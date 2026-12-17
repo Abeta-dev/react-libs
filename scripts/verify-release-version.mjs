@@ -53,6 +53,7 @@ try {
   console.log(`✅ CHANGELOG.md top entry [${rootEntry.version}] - ${rootEntry.date} verified (non-empty).`);
 
   const scopedPackages = [
+    { manifest: 'packages/core/package.json', changelog: 'packages/core/CHANGELOG.md' },
     { manifest: 'packages/auth/package.json', changelog: 'packages/auth/CHANGELOG.md' },
     { manifest: 'packages/ui/package.json', changelog: 'packages/ui/CHANGELOG.md' },
     { manifest: 'packages/india/package.json', changelog: 'packages/india/CHANGELOG.md' },

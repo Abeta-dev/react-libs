@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -29,10 +29,10 @@
     "joinKey": "Join external app import specifiers (e.g. \"@abeta.dev/ui/button\", \"@abeta.dev/india\", \"@abeta.dev/auth/core\") directly to node.importPath or URN \"urn:abeta:subpath:<importPath>\" and \"urn:abeta:symbol:<package>:<symbol>\"."
   },
   "stats": {
-    "packages": 8,
-    "nodes": 958,
-    "edges": 1099,
-    "ragChunks": 121,
+    "packages": 9,
+    "nodes": 1096,
+    "edges": 1360,
+    "ragChunks": 126,
     "deprecations": 5,
     "adrs": 7,
     "groundingDocs": 4
@@ -42,7 +42,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -54,14 +54,817 @@
       }
     },
     {
+      "id": "urn:abeta:pkg:@abeta.dev/core",
+      "type": "Package",
+      "name": "@abeta.dev/core",
+      "version": "0.28.0",
+      "deprecated": false,
+      "deprecationNotice": null,
+      "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
+      "role": "Zero-bloat RSC/Node-safe utilities (cn, formatters, masking, HTML/URL sanitization, CWE-1236 CSV/XLSX, HTTP helpers, offline retry queue, platform/print) and SSR-hydration-safe pure React 18/19 hooks (./hooks) with zero Radix UI, Lucide, or optional-peer dependencies.",
+      "directory": "packages/core",
+      "keywords": [
+        "react",
+        "react-19",
+        "hooks",
+        "ssr",
+        "rsc",
+        "utilities",
+        "tailwind-merge",
+        "clsx",
+        "offline-queue",
+        "pwa",
+        "csv",
+        "xlsx",
+        "typescript",
+        "abeta"
+      ],
+      "engines": {
+        "node": ">=20.0.0"
+      },
+      "npmUrl": "https://www.npmjs.com/package/@abeta.dev/core",
+      "githubPackagesName": "@abeta-dev/core",
+      "docsUrl": "https://github.com/Abeta-dev/react-libs/blob/main/packages/core/README.md"
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/core",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": ".",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 71
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
+      "type": "Symbol",
+      "name": "AppLocale",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:CsvColumnSpec",
+      "type": "Symbol",
+      "name": "CsvColumnSpec",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:CsvParseError",
+      "type": "Symbol",
+      "name": "CsvParseError",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DateInput",
+      "type": "Symbol",
+      "name": "DateInput",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DateValue",
+      "type": "Symbol",
+      "name": "DateValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
+      "type": "Symbol",
+      "name": "EvaluatedExpiryItem",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ExpiryInputItem",
+      "type": "Symbol",
+      "name": "ExpiryInputItem",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ExpiryStatus",
+      "type": "Symbol",
+      "name": "ExpiryStatus",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ExpiryUrgency",
+      "type": "Symbol",
+      "name": "ExpiryUrgency",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:HapticType",
+      "type": "Symbol",
+      "name": "HapticType",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:NumericValue",
+      "type": "Symbol",
+      "name": "NumericValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryDecision",
+      "type": "Symbol",
+      "name": "OfflineRetryDecision",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEnqueueMeta",
+      "type": "Symbol",
+      "name": "OfflineRetryEnqueueMeta",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEntry",
+      "type": "Symbol",
+      "name": "OfflineRetryEntry",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryOutcome",
+      "type": "Symbol",
+      "name": "OfflineRetryOutcome",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "type": "Symbol",
+      "name": "OfflineRetryQueue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:PlatformInfo",
+      "type": "Symbol",
+      "name": "PlatformInfo",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:QueryParamValue",
+      "type": "Symbol",
+      "name": "QueryParamValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:QueryPrimitive",
+      "type": "Symbol",
+      "name": "QueryPrimitive",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:RagTone",
+      "type": "Symbol",
+      "name": "RagTone",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:RagToneOverrides",
+      "type": "Symbol",
+      "name": "RagToneOverrides",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
+      "type": "Symbol",
+      "name": "SensitiveDataType",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:StorageLike",
+      "type": "Symbol",
+      "name": "StorageLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:XLSX_MIME_TYPE",
+      "type": "Symbol",
+      "name": "XLSX_MIME_TYPE",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:XlsxSheetInput",
+      "type": "Symbol",
+      "name": "XlsxSheetInput",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:buildCsv",
+      "type": "Symbol",
+      "name": "buildCsv",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:buildPrintDocumentHtml",
+      "type": "Symbol",
+      "name": "buildPrintDocumentHtml",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:buildQueryString",
+      "type": "Symbol",
+      "name": "buildQueryString",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBlob",
+      "type": "Symbol",
+      "name": "buildXlsxBlob",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBytes",
+      "type": "Symbol",
+      "name": "buildXlsxBytes",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:classifyHttpRetryStatus",
+      "type": "Symbol",
+      "name": "classifyHttpRetryStatus",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:cn",
+      "type": "Symbol",
+      "name": "cn",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
+      "type": "Symbol",
+      "name": "createOfflineRetryQueue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:csvSafeCell",
+      "type": "Symbol",
+      "name": "csvSafeCell",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:escapeHtml",
+      "type": "Symbol",
+      "name": "escapeHtml",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:evaluateExpiryItem",
+      "type": "Symbol",
+      "name": "evaluateExpiryItem",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:extractErrorMessage",
+      "type": "Symbol",
+      "name": "extractErrorMessage",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
+      "type": "Symbol",
+      "name": "formatBytes",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatCurrency",
+      "type": "Symbol",
+      "name": "formatCurrency",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatDate",
+      "type": "Symbol",
+      "name": "formatDate",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatDateTime",
+      "type": "Symbol",
+      "name": "formatDateTime",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatFileSize",
+      "type": "Symbol",
+      "name": "formatFileSize",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDate",
+      "type": "Symbol",
+      "name": "formatLocalizedDate",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDateTime",
+      "type": "Symbol",
+      "name": "formatLocalizedDateTime",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedNumber",
+      "type": "Symbol",
+      "name": "formatLocalizedNumber",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatNumber",
+      "type": "Symbol",
+      "name": "formatNumber",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatPercent",
+      "type": "Symbol",
+      "name": "formatPercent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatQuantity",
+      "type": "Symbol",
+      "name": "formatQuantity",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatRelativeTime",
+      "type": "Symbol",
+      "name": "formatRelativeTime",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:formatWeight",
+      "type": "Symbol",
+      "name": "formatWeight",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:getPlatformInfo",
+      "type": "Symbol",
+      "name": "getPlatformInfo",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:maskSensitiveValue",
+      "type": "Symbol",
+      "name": "maskSensitiveValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:nativeShare",
+      "type": "Symbol",
+      "name": "nativeShare",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:normalizeCsvHeader",
+      "type": "Symbol",
+      "name": "normalizeCsvHeader",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
+      "type": "Symbol",
+      "name": "normalizeRagTone",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:parseContentDispositionFilename",
+      "type": "Symbol",
+      "name": "parseContentDispositionFilename",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:parseCsv",
+      "type": "Symbol",
+      "name": "parseCsv",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:printHtmlDocument",
+      "type": "Symbol",
+      "name": "printHtmlDocument",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:safeHttpUrl",
+      "type": "Symbol",
+      "name": "safeHttpUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:sanitizeSpreadsheetValue",
+      "type": "Symbol",
+      "name": "sanitizeSpreadsheetValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:triggerHaptic",
+      "type": "Symbol",
+      "name": "triggerHaptic",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": "./utils",
+      "importPath": "@abeta.dev/core/utils",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 63
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": "./hooks",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 29
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:BaseQueuedMutation",
+      "type": "Symbol",
+      "name": "BaseQueuedMutation",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:BeforeInstallPromptEvent",
+      "type": "Symbol",
+      "name": "BeforeInstallPromptEvent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:KeyedAsyncResourceState",
+      "type": "Symbol",
+      "name": "KeyedAsyncResourceState",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MutationActionState",
+      "type": "Symbol",
+      "name": "MutationActionState",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
+      "type": "Symbol",
+      "name": "OfflineQueueDropReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueState",
+      "type": "Symbol",
+      "name": "OfflineQueueState",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SSR_DEFAULT_PLATFORM_INFO",
+      "type": "Symbol",
+      "name": "SSR_DEFAULT_PLATFORM_INFO",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SyncOutcome",
+      "type": "Symbol",
+      "name": "SyncOutcome",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:initPwaInstallCapture",
+      "type": "Symbol",
+      "name": "initPwaInstallCapture",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useClickBackpressure",
+      "type": "Symbol",
+      "name": "useClickBackpressure",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useDebounce",
+      "type": "Symbol",
+      "name": "useDebounce",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useFocusTrap",
+      "type": "Symbol",
+      "name": "useFocusTrap",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useIsMobile",
+      "type": "Symbol",
+      "name": "useIsMobile",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useKeyedAsyncResource",
+      "type": "Symbol",
+      "name": "useKeyedAsyncResource",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useLocalFirstStore",
+      "type": "Symbol",
+      "name": "useLocalFirstStore",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useLocalStorage",
+      "type": "Symbol",
+      "name": "useLocalStorage",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useMutationAction",
+      "type": "Symbol",
+      "name": "useMutationAction",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useOfflineQueue",
+      "type": "Symbol",
+      "name": "useOfflineQueue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:usePWAInstall",
+      "type": "Symbol",
+      "name": "usePWAInstall",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:usePlatform",
+      "type": "Symbol",
+      "name": "usePlatform",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:skill:react-libs-core",
+      "type": "AgentSkill",
+      "name": "react-libs-core",
+      "description": "Implementation guide for @abeta.dev/core (v0.28.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils) and SSR-hydration-safe React 18/19 hooks (./hooks) including useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useKeyedAsyncResource, useMutationAction, and useFocusTrap.",
+      "path": "skills/react-libs-core/SKILL.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
+    },
+    {
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system (dual CSS delivery, RSC-safe ./utils with zero-dep XLSX/CSV/HTTP/offline-queue helpers, lightweight ./hooks subpath, isolated ./pdf viewer, 18 leaf micro-bundles).",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, ./utils & ./hooks Facades over @abeta.dev/core, and 36 leaf micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -96,7 +899,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 617
+      "symbolCount": 561
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -351,15 +1154,6 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:AsyncSelect",
-      "type": "Symbol",
-      "name": "AsyncSelect",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Avatar",
       "type": "Symbol",
       "name": "Avatar",
@@ -540,15 +1334,6 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Calendar",
-      "type": "Symbol",
-      "name": "Calendar",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Card",
       "type": "Symbol",
       "name": "Card",
@@ -606,123 +1391,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:CardTitle",
       "type": "Symbol",
       "name": "CardTitle",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Carousel",
-      "type": "Symbol",
-      "name": "Carousel",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselApi",
-      "type": "Symbol",
-      "name": "CarouselApi",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselContent",
-      "type": "Symbol",
-      "name": "CarouselContent",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselDots",
-      "type": "Symbol",
-      "name": "CarouselDots",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselItem",
-      "type": "Symbol",
-      "name": "CarouselItem",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselNext",
-      "type": "Symbol",
-      "name": "CarouselNext",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselPrevious",
-      "type": "Symbol",
-      "name": "CarouselPrevious",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartContainer",
-      "type": "Symbol",
-      "name": "ChartContainer",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartLegend",
-      "type": "Symbol",
-      "name": "ChartLegend",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartLegendContent",
-      "type": "Symbol",
-      "name": "ChartLegendContent",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartStyle",
-      "type": "Symbol",
-      "name": "ChartStyle",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltip",
-      "type": "Symbol",
-      "name": "ChartTooltip",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltipContent",
-      "type": "Symbol",
-      "name": "ChartTooltipContent",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -804,105 +1472,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleTrigger",
       "type": "Symbol",
       "name": "CollapsibleTrigger",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Combobox",
-      "type": "Symbol",
-      "name": "Combobox",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:ComboboxOption",
-      "type": "Symbol",
-      "name": "ComboboxOption",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Command",
-      "type": "Symbol",
-      "name": "Command",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandDialog",
-      "type": "Symbol",
-      "name": "CommandDialog",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandEmpty",
-      "type": "Symbol",
-      "name": "CommandEmpty",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandGroup",
-      "type": "Symbol",
-      "name": "CommandGroup",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandInput",
-      "type": "Symbol",
-      "name": "CommandInput",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandItem",
-      "type": "Symbol",
-      "name": "CommandItem",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandList",
-      "type": "Symbol",
-      "name": "CommandList",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandSeparator",
-      "type": "Symbol",
-      "name": "CommandSeparator",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandShortcut",
-      "type": "Symbol",
-      "name": "CommandShortcut",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -1143,15 +1712,6 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DatePickerWithRange",
-      "type": "Symbol",
-      "name": "DatePickerWithRange",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:DateValue",
       "type": "Symbol",
       "name": "DateValue",
@@ -1263,96 +1823,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DialogTrigger",
       "type": "Symbol",
       "name": "DialogTrigger",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Drawer",
-      "type": "Symbol",
-      "name": "Drawer",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerClose",
-      "type": "Symbol",
-      "name": "DrawerClose",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerContent",
-      "type": "Symbol",
-      "name": "DrawerContent",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerDescription",
-      "type": "Symbol",
-      "name": "DrawerDescription",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerFooter",
-      "type": "Symbol",
-      "name": "DrawerFooter",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerHeader",
-      "type": "Symbol",
-      "name": "DrawerHeader",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerOverlay",
-      "type": "Symbol",
-      "name": "DrawerOverlay",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerPortal",
-      "type": "Symbol",
-      "name": "DrawerPortal",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerTitle",
-      "type": "Symbol",
-      "name": "DrawerTitle",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerTrigger",
-      "type": "Symbol",
-      "name": "DrawerTrigger",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -1794,69 +2264,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:FilterSelect",
       "type": "Symbol",
       "name": "FilterSelect",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:Form",
-      "type": "Symbol",
-      "name": "Form",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormControl",
-      "type": "Symbol",
-      "name": "FormControl",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormDescription",
-      "type": "Symbol",
-      "name": "FormDescription",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormField",
-      "type": "Symbol",
-      "name": "FormField",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormItem",
-      "type": "Symbol",
-      "name": "FormItem",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormLabel",
-      "type": "Symbol",
-      "name": "FormLabel",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:FormMessage",
-      "type": "Symbol",
-      "name": "FormMessage",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -3132,6 +3539,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SSR_DEFAULT_PLATFORM_INFO",
+      "type": "Symbol",
+      "name": "SSR_DEFAULT_PLATFORM_INFO",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SalaryRangeBreakdown",
       "type": "Symbol",
       "name": "SalaryRangeBreakdown",
@@ -3630,6 +4046,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:Sonner",
       "type": "Symbol",
       "name": "Sonner",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SonnerTheme",
+      "type": "Symbol",
+      "name": "SonnerTheme",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4374,6 +4799,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:initPwaInstallCapture",
+      "type": "Symbol",
+      "name": "initPwaInstallCapture",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:maskSensitiveValue",
       "type": "Symbol",
       "name": "maskSensitiveValue",
@@ -4455,27 +4889,9 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:runConfettiAnimation",
-      "type": "Symbol",
-      "name": "runConfettiAnimation",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:safeHttpUrl",
       "type": "Symbol",
       "name": "safeHttpUrl",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:sanitizeCssColor",
-      "type": "Symbol",
-      "name": "sanitizeCssColor",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4509,45 +4925,9 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerEmeraldConfetti",
-      "type": "Symbol",
-      "name": "triggerEmeraldConfetti",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerGovernanceConfetti",
-      "type": "Symbol",
-      "name": "triggerGovernanceConfetti",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:triggerHaptic",
       "type": "Symbol",
       "name": "triggerHaptic",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerMicroConfetti",
-      "type": "Symbol",
-      "name": "triggerMicroConfetti",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerSuccessConfetti",
-      "type": "Symbol",
-      "name": "triggerSuccessConfetti",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4593,15 +4973,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:useFocusTrap",
       "type": "Symbol",
       "name": "useFocusTrap",
-      "package": "@abeta.dev/ui",
-      "importPath": "@abeta.dev/ui",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/ui:useFormField",
-      "type": "Symbol",
-      "name": "useFormField",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4726,7 +5097,97 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 2
+      "symbolCount": 19
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
+      "type": "Symbol",
+      "name": "PdfCanvasDocument",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
+      "type": "Symbol",
+      "name": "PdfCanvasViewer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsDocumentProxy",
+      "type": "Symbol",
+      "name": "PdfJsDocumentProxy",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLike",
+      "type": "Symbol",
+      "name": "PdfJsLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLoadingTask",
+      "type": "Symbol",
+      "name": "PdfJsLoadingTask",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsPageProxy",
+      "type": "Symbol",
+      "name": "PdfJsPageProxy",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsRenderTask",
+      "type": "Symbol",
+      "name": "PdfJsRenderTask",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsViewport",
+      "type": "Symbol",
+      "name": "PdfJsViewport",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsWorkerHost",
+      "type": "Symbol",
+      "name": "PdfJsWorkerHost",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfRendererAdapter",
+      "type": "Symbol",
+      "name": "PdfRendererAdapter",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfViewer",
@@ -4734,6 +5195,62 @@
       "name": "PdfViewer",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "type": "Symbol",
+      "name": "SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:configurePdfWorker",
+      "type": "Symbol",
+      "name": "configurePdfWorker",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./pdf-canvas",
+      "importPath": "@abeta.dev/ui/pdf-canvas",
+      "runtime": "browser-worker-client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 20
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerFrame",
+      "type": "Symbol",
+      "name": "PdfViewerFrame",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf-canvas",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
+      "type": "Symbol",
+      "name": "triggerPdfDownload",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf-canvas",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfPrint",
+      "type": "Symbol",
+      "name": "triggerPdfPrint",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf-canvas",
       "runtime": "browser-worker-client",
       "rscSafe": false
     },
@@ -4746,7 +5263,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 24
+      "symbolCount": 29
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks/use-toast",
@@ -4780,6 +5297,171 @@
       "rscSafe": false,
       "useClientRequired": true,
       "symbolCount": 0
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./responsive-dialog",
+      "importPath": "@abeta.dev/ui/responsive-dialog",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./accessible-tab-bar",
+      "importPath": "@abeta.dev/ui/accessible-tab-bar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 7
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./error-boundary",
+      "importPath": "@abeta.dev/ui/error-boundary",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 11
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/empty-state",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./empty-state",
+      "importPath": "@abeta.dev/ui/empty-state",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/rag-badge",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./rag-badge",
+      "importPath": "@abeta.dev/ui/rag-badge",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/switch",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./switch",
+      "importPath": "@abeta.dev/ui/switch",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./tabs",
+      "importPath": "@abeta.dev/ui/tabs",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/slider",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./slider",
+      "importPath": "@abeta.dev/ui/slider",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/copy-button",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./copy-button",
+      "importPath": "@abeta.dev/ui/copy-button",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./install-pwa-banner",
+      "importPath": "@abeta.dev/ui/install-pwa-banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./network-status-banner",
+      "importPath": "@abeta.dev/ui/network-status-banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./expiry-alert-strip",
+      "importPath": "@abeta.dev/ui/expiry-alert-strip",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./toast",
+      "importPath": "@abeta.dev/ui/toast",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 9
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./field",
+      "importPath": "@abeta.dev/ui/field",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 10
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./input-group",
+      "importPath": "@abeta.dev/ui/input-group",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/card",
@@ -4856,7 +5538,79 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 8
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Form",
+      "type": "Symbol",
+      "name": "Form",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormControl",
+      "type": "Symbol",
+      "name": "FormControl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormDescription",
+      "type": "Symbol",
+      "name": "FormDescription",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormField",
+      "type": "Symbol",
+      "name": "FormField",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormItem",
+      "type": "Symbol",
+      "name": "FormItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormLabel",
+      "type": "Symbol",
+      "name": "FormLabel",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FormMessage",
+      "type": "Symbol",
+      "name": "FormMessage",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useFormField",
+      "type": "Symbol",
+      "name": "useFormField",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/form",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/sheet",
@@ -4878,7 +5632,97 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 10
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Drawer",
+      "type": "Symbol",
+      "name": "Drawer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerClose",
+      "type": "Symbol",
+      "name": "DrawerClose",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerContent",
+      "type": "Symbol",
+      "name": "DrawerContent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerDescription",
+      "type": "Symbol",
+      "name": "DrawerDescription",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerFooter",
+      "type": "Symbol",
+      "name": "DrawerFooter",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerHeader",
+      "type": "Symbol",
+      "name": "DrawerHeader",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerOverlay",
+      "type": "Symbol",
+      "name": "DrawerOverlay",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerPortal",
+      "type": "Symbol",
+      "name": "DrawerPortal",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerTitle",
+      "type": "Symbol",
+      "name": "DrawerTitle",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DrawerTrigger",
+      "type": "Symbol",
+      "name": "DrawerTrigger",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/drawer",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/popover",
@@ -4911,7 +5755,16 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Calendar",
+      "type": "Symbol",
+      "name": "Calendar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/calendar",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/date-range-picker",
@@ -4922,7 +5775,16 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DatePickerWithRange",
+      "type": "Symbol",
+      "name": "DatePickerWithRange",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/date-range-picker",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/command",
@@ -4933,7 +5795,137 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 9
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Command",
+      "type": "Symbol",
+      "name": "Command",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandDialog",
+      "type": "Symbol",
+      "name": "CommandDialog",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandEmpty",
+      "type": "Symbol",
+      "name": "CommandEmpty",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandGroup",
+      "type": "Symbol",
+      "name": "CommandGroup",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandInput",
+      "type": "Symbol",
+      "name": "CommandInput",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandItem",
+      "type": "Symbol",
+      "name": "CommandItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandList",
+      "type": "Symbol",
+      "name": "CommandList",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandSeparator",
+      "type": "Symbol",
+      "name": "CommandSeparator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CommandShortcut",
+      "type": "Symbol",
+      "name": "CommandShortcut",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/command",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/combobox",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./combobox",
+      "importPath": "@abeta.dev/ui/combobox",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Combobox",
+      "type": "Symbol",
+      "name": "Combobox",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/combobox",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ComboboxOption",
+      "type": "Symbol",
+      "name": "ComboboxOption",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/combobox",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/async-select",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./async-select",
+      "importPath": "@abeta.dev/ui/async-select",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:AsyncSelect",
+      "type": "Symbol",
+      "name": "AsyncSelect",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/async-select",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/chart",
@@ -4944,7 +5936,70 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 11
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartContainer",
+      "type": "Symbol",
+      "name": "ChartContainer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartLegend",
+      "type": "Symbol",
+      "name": "ChartLegend",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartLegendContent",
+      "type": "Symbol",
+      "name": "ChartLegendContent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartStyle",
+      "type": "Symbol",
+      "name": "ChartStyle",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltip",
+      "type": "Symbol",
+      "name": "ChartTooltip",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltipContent",
+      "type": "Symbol",
+      "name": "ChartTooltipContent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:sanitizeCssColor",
+      "type": "Symbol",
+      "name": "sanitizeCssColor",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/chart",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/carousel",
@@ -4955,7 +6010,126 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 7
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Carousel",
+      "type": "Symbol",
+      "name": "Carousel",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselApi",
+      "type": "Symbol",
+      "name": "CarouselApi",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselContent",
+      "type": "Symbol",
+      "name": "CarouselContent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselDots",
+      "type": "Symbol",
+      "name": "CarouselDots",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselItem",
+      "type": "Symbol",
+      "name": "CarouselItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselNext",
+      "type": "Symbol",
+      "name": "CarouselNext",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CarouselPrevious",
+      "type": "Symbol",
+      "name": "CarouselPrevious",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/carousel",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./confetti",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:runConfettiAnimation",
+      "type": "Symbol",
+      "name": "runConfettiAnimation",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerEmeraldConfetti",
+      "type": "Symbol",
+      "name": "triggerEmeraldConfetti",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerGovernanceConfetti",
+      "type": "Symbol",
+      "name": "triggerGovernanceConfetti",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerMicroConfetti",
+      "type": "Symbol",
+      "name": "triggerMicroConfetti",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:triggerSuccessConfetti",
+      "type": "Symbol",
+      "name": "triggerSuccessConfetti",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/confetti",
+      "runtime": "client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
@@ -5002,10 +6176,32 @@
       "symbolCount": 0
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/tokens-base.css",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./tokens-base.css",
+      "importPath": "@abeta.dev/ui/tokens-base.css",
+      "runtime": "css",
+      "rscSafe": false,
+      "useClientRequired": false,
+      "symbolCount": 0
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/styles/tokens-base.css",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./styles/tokens-base.css",
+      "importPath": "@abeta.dev/ui/styles/tokens-base.css",
+      "runtime": "css",
+      "rscSafe": false,
+      "useClientRequired": false,
+      "symbolCount": 0
+    },
+    {
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.27.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, parseCsv, normalizeCsvHeader, normalizeRagTone, evaluateExpiryItem, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.28.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 37 standalone leaf subpaths, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -5013,7 +6209,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -5055,12 +6251,39 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 59
+      "symbolCount": 71
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:CASH_80G_LIMIT_PAISE",
       "type": "Symbol",
       "name": "CASH_80G_LIMIT_PAISE",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:CalculateGstTdsPaiseInput",
+      "type": "Symbol",
+      "name": "CalculateGstTdsPaiseInput",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:FY_2026_27_TDS_SECTIONS",
+      "type": "Symbol",
+      "name": "FY_2026_27_TDS_SECTIONS",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:GSTIN_ALPHABET",
+      "type": "Symbol",
+      "name": "GSTIN_ALPHABET",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -5229,6 +6452,42 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:SECTION_194R_THRESHOLD_PAISE",
+      "type": "Symbol",
+      "name": "SECTION_194R_THRESHOLD_PAISE",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:SECTION_206AA_MIN_RATE_BPS",
+      "type": "Symbol",
+      "name": "SECTION_206AA_MIN_RATE_BPS",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TdsSectionCode",
+      "type": "Symbol",
+      "name": "TdsSectionCode",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TdsSectionMetadata",
+      "type": "Symbol",
+      "name": "TdsSectionMetadata",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:VALIDATION_MESSAGES_IN",
       "type": "Symbol",
       "name": "VALIDATION_MESSAGES_IN",
@@ -5247,9 +6506,27 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:ValidationLanguage",
+      "type": "Symbol",
+      "name": "ValidationLanguage",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:calculateGSTSplit",
       "type": "Symbol",
       "name": "calculateGSTSplit",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:calculateGstTdsPaise",
+      "type": "Symbol",
+      "name": "calculateGstTdsPaise",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -5268,6 +6545,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:cleanPhoneNumber",
       "type": "Symbol",
       "name": "cleanPhoneNumber",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:computeGSTINCheckDigit",
+      "type": "Symbol",
+      "name": "computeGSTINCheckDigit",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -5385,6 +6671,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:isMetroCity",
       "type": "Symbol",
       "name": "isMetroCity",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINChecksum",
+      "type": "Symbol",
+      "name": "isValidGSTINChecksum",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -5567,7 +6862,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.27.0) — zero-bloat RSC-safe India statutory validators (GSTIN, PAN, IFSC, FSSAI, Pincode, Phone, Bank), GST/TDS tax math, timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.28.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -5575,7 +6870,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -5818,7 +7113,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.27.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.28.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -5826,7 +7121,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -6670,7 +7965,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.27.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.28.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -6678,7 +7973,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -6984,7 +8279,7 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.27.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.28.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
     },
@@ -6992,7 +8287,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/push",
       "type": "Package",
       "name": "@abeta.dev/push",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
@@ -7527,7 +8822,7 @@
       "id": "urn:abeta:skill:react-libs-push",
       "type": "AgentSkill",
       "name": "react-libs-push",
-      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA React 18/19 push UI using @abeta.dev/push (v0.27.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or notification bell inboxes.",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA React 18/19 push UI using @abeta.dev/push (v0.28.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or notification bell inboxes.",
       "path": "skills/react-libs-push/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
@@ -7535,7 +8830,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -7783,7 +9078,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.27.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.28.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -7791,7 +9086,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, or @abeta.dev/analytics.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -8814,10 +10109,32 @@
       "symbolCount": 0
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/react-libs/tokens-base.css",
+      "type": "Subpath",
+      "package": "@abeta.dev/react-libs",
+      "subpath": "./tokens-base.css",
+      "importPath": "@abeta.dev/react-libs/tokens-base.css",
+      "runtime": "css",
+      "rscSafe": false,
+      "useClientRequired": false,
+      "symbolCount": 0
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/react-libs/styles/tokens-base.css",
+      "type": "Subpath",
+      "package": "@abeta.dev/react-libs",
+      "subpath": "./styles/tokens-base.css",
+      "importPath": "@abeta.dev/react-libs/styles/tokens-base.css",
+      "runtime": "css",
+      "rscSafe": false,
+      "useClientRequired": false,
+      "symbolCount": 0
+    },
+    {
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.27.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.28.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -8991,6 +10308,709 @@
   "edges": [
     {
       "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "contains_package"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CsvColumnSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CsvParseError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DateInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryInputItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryUrgency",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:HapticType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:NumericValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryDecision",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEnqueueMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:PlatformInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:QueryParamValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:QueryPrimitive",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:RagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:RagToneOverrides",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:XLSX_MIME_TYPE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:XlsxSheetInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildCsv",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildPrintDocumentHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildQueryString",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBlob",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBytes",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:classifyHttpRetryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:cn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:csvSafeCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:escapeHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:evaluateExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:extractErrorMessage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatCurrency",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatDate",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatDateTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatFileSize",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDate",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDateTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedNumber",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatNumber",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatPercent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatQuantity",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatRelativeTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatWeight",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:getPlatformInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:maskSensitiveValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:nativeShare",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeCsvHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseContentDispositionFilename",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseCsv",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:printHtmlDocument",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeHttpUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:sanitizeSpreadsheetValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:triggerHaptic",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CsvColumnSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CsvParseError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DateInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryInputItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExpiryUrgency",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:NumericValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryDecision",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEnqueueMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:QueryParamValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:QueryPrimitive",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:RagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:RagToneOverrides",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:XLSX_MIME_TYPE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:XlsxSheetInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildCsv",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildQueryString",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBlob",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildXlsxBytes",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:classifyHttpRetryStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:cn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:csvSafeCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:escapeHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:evaluateExpiryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:extractErrorMessage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatCurrency",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatDate",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatDateTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatFileSize",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDate",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedDateTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatLocalizedNumber",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatNumber",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatPercent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatQuantity",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatRelativeTime",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:formatWeight",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:maskSensitiveValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeCsvHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseContentDispositionFilename",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseCsv",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeHttpUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:sanitizeSpreadsheetValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:BaseQueuedMutation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:BeforeInstallPromptEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:KeyedAsyncResourceState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MutationActionState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SSR_DEFAULT_PLATFORM_INFO",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SyncOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:initPwaInstallCapture",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useClickBackpressure",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useDebounce",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useFocusTrap",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useIsMobile",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useKeyedAsyncResource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useLocalFirstStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useLocalStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useMutationAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useOfflineQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:usePWAInstall",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:usePlatform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:skill:react-libs-core",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "skill_covers"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "contains_package"
     },
@@ -9142,11 +11162,6 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncSelect",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Avatar",
       "relation": "exports_symbol"
     },
@@ -9247,11 +11262,6 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Calendar",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Card",
       "relation": "exports_symbol"
     },
@@ -9283,71 +11293,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CardTitle",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Carousel",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselApi",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselContent",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselDots",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselItem",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselNext",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselPrevious",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartContainer",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartLegend",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartLegendContent",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartStyle",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltip",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltipContent",
       "relation": "exports_symbol"
     },
     {
@@ -9393,61 +11338,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleTrigger",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Combobox",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:ComboboxOption",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Command",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandDialog",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandEmpty",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandGroup",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandInput",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandItem",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandList",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandSeparator",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandShortcut",
       "relation": "exports_symbol"
     },
     {
@@ -9582,11 +11472,6 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DatePickerWithRange",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DateValue",
       "relation": "exports_symbol"
     },
@@ -9648,56 +11533,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DialogTrigger",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Drawer",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerClose",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerContent",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerDescription",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerFooter",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerHeader",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerOverlay",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerPortal",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerTitle",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerTrigger",
       "relation": "exports_symbol"
     },
     {
@@ -9943,41 +11778,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:FilterSelect",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:Form",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormControl",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormDescription",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormField",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormItem",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormLabel",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:FormMessage",
       "relation": "exports_symbol"
     },
     {
@@ -10687,6 +12487,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SSR_DEFAULT_PLATFORM_INFO",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SalaryRangeBreakdown",
       "relation": "exports_symbol"
     },
@@ -10963,6 +12768,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Sonner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SonnerTheme",
       "relation": "exports_symbol"
     },
     {
@@ -11377,6 +13187,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:initPwaInstallCapture",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:maskSensitiveValue",
       "relation": "exports_symbol"
     },
@@ -11422,17 +13237,7 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:runConfettiAnimation",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:safeHttpUrl",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:sanitizeCssColor",
       "relation": "exports_symbol"
     },
     {
@@ -11452,27 +13257,7 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerEmeraldConfetti",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerGovernanceConfetti",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:triggerHaptic",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerMicroConfetti",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerSuccessConfetti",
       "relation": "exports_symbol"
     },
     {
@@ -11498,11 +13283,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useFocusTrap",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/ui",
-      "target": "urn:abeta:symbol:@abeta.dev/ui:useFormField",
       "relation": "exports_symbol"
     },
     {
@@ -11844,7 +13624,148 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsDocumentProxy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLoadingTask",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsPageProxy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsRenderTask",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsViewport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsWorkerHost",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfRendererAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:configurePdfWorker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "relation": "exports_subpath",
+      "runtime": "browser-worker-client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsDocumentProxy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsLoadingTask",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsPageProxy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsRenderTask",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsViewport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsWorkerHost",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfRendererAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerFrame",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:configurePdfWorker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfPrint",
       "relation": "exports_symbol"
     },
     {
@@ -11885,7 +13806,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SSR_DEFAULT_PLATFORM_INFO",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SyncOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:initPwaInstallCapture",
       "relation": "exports_symbol"
     },
     {
@@ -11911,6 +13842,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useKeyedAsyncResource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useLocalFirstStore",
       "relation": "exports_symbol"
     },
     {
@@ -11973,6 +13909,361 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResponsiveDialog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResponsiveDialogSize",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getTabId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accessible-tab-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getTabPanelId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundary",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundaryLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundaryState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundaryVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FallbackRender",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PanelErrorBoundary",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useErrorBoundary",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:withErrorBoundary",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/empty-state",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty-state",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/rag-badge",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/rag-badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RagBadge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/switch",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/switch",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Switch",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Tabs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TabsContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TabsList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tabs",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TabsTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/slider",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/slider",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Slider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/copy-button",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/copy-button",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CopyButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStrip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ExpiryAlertStripLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Toast",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastActionElement",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastClose",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toast",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToastViewport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Field",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldLegend",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldSet",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FieldTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroupAddon",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroupButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroupInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroupText",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputGroupTextarea",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/card",
       "relation": "exports_subpath",
       "runtime": "client"
@@ -12014,6 +14305,46 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Form",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormControl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormField",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FormMessage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/form",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useFormField",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/sheet",
       "relation": "exports_subpath",
@@ -12024,6 +14355,56 @@
       "target": "urn:abeta:subpath:@abeta.dev/ui/drawer",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Drawer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerClose",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerOverlay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/drawer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DrawerTrigger",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -12044,10 +14425,20 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/calendar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Calendar",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/date-range-picker",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/date-range-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DatePickerWithRange",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -12056,16 +14447,189 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Command",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandDialog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandEmpty",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/command",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CommandShortcut",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/combobox",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/combobox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Combobox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/combobox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ComboboxOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/async-select",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/async-select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncSelect",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/chart",
       "relation": "exports_subpath",
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartContainer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartLegend",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartLegendContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartStyle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ChartTooltipContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/chart",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:sanitizeCssColor",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/carousel",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Carousel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselApi",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselDots",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselNext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/carousel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CarouselPrevious",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:runConfettiAnimation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerEmeraldConfetti",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerGovernanceConfetti",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerMicroConfetti",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confetti",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:triggerSuccessConfetti",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -12092,6 +14656,24 @@
       "runtime": "css"
     },
     {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/tokens-base.css",
+      "relation": "exports_subpath",
+      "runtime": "css"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/styles/tokens-base.css",
+      "relation": "exports_subpath",
+      "runtime": "css"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "depends_on",
+      "range": "^0.28.0"
+    },
+    {
       "source": "urn:abeta:skill:react-libs-ui",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "skill_covers"
@@ -12110,6 +14692,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:CASH_80G_LIMIT_PAISE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:CalculateGstTdsPaiseInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:FY_2026_27_TDS_SECTIONS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:GSTIN_ALPHABET",
       "relation": "exports_symbol"
     },
     {
@@ -12204,6 +14801,26 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:SECTION_194R_THRESHOLD_PAISE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:SECTION_206AA_MIN_RATE_BPS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TdsSectionCode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TdsSectionMetadata",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:VALIDATION_MESSAGES_IN",
       "relation": "exports_symbol"
     },
@@ -12214,7 +14831,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:ValidationLanguage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:calculateGSTSplit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:calculateGstTdsPaise",
       "relation": "exports_symbol"
     },
     {
@@ -12225,6 +14852,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:cleanPhoneNumber",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:computeGSTINCheckDigit",
       "relation": "exports_symbol"
     },
     {
@@ -12290,6 +14922,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:isMetroCity",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINChecksum",
       "relation": "exports_symbol"
     },
     {
@@ -12392,7 +15029,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/india",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "optional_peer",
-      "range": "^0.27.0"
+      "range": "^0.28.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-india",
@@ -12524,7 +15161,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "depends_on",
-      "range": "^0.27.0"
+      "range": "^0.28.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",
@@ -14380,9 +17017,21 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
+      "target": "urn:abeta:subpath:@abeta.dev/react-libs/tokens-base.css",
+      "relation": "exports_subpath",
+      "runtime": "css"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/react-libs",
+      "target": "urn:abeta:subpath:@abeta.dev/react-libs/styles/tokens-base.css",
+      "relation": "exports_subpath",
+      "runtime": "css"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.27.0"
+      "range": "0.28.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",

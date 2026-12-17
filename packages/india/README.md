@@ -59,7 +59,9 @@ All statutory validators accept an optional `{ language?: 'en' | 'hi' }` option 
 
 | Export | Signature | Description |
 | :--- | :--- | :--- |
-| `validateGSTIN` | `(value?, options?) => string \| undefined` | Validates 15-character GSTIN (`27AADCA1234D1Z5`) |
+| `validateGSTIN` | `(value?, options?) => string \| undefined` | Validates 15-character GSTIN (`27AADCA1234D1ZB`) with ISO/IEC 7064 Mod-36 checksum by default (`{ verifyChecksum?: boolean }`) |
+| `computeGSTINCheckDigit` | `(gstin14: string) => string \| null` | Computes the ISO/IEC 7064 Mod-36 15th check digit for a 14-character GSTIN prefix |
+| `isValidGSTINChecksum` | `(gstin: string) => boolean` | Verifies the 15th check character of a 15-character GSTIN |
 | `validatePAN` | `(value?, options?) => string \| undefined` | Validates 10-character PAN (`AADCA1234D`) |
 | `validateIFSC` | `(value?, options?) => string \| undefined` | Validates 11-character RBI IFSC code (`HDFC0001234`) |
 | `validateFSSAI` | `(value?, options?) => string \| undefined` | Validates optional 14-digit FSSAI license number |
@@ -75,6 +77,7 @@ Raw regex patterns (`REGEX_GSTIN`, `REGEX_PAN`, `REGEX_PHONE_IN`, `REGEX_IFSC`, 
 
 | Export | Signature | Description |
 | :--- | :--- | :--- |
+| `calculateGstTdsPaise` | `(input: CalculateGstTdsPaiseInput) => GstTdsPaiseResult` | Pure BigInt integer-paise FY 2026-27 GST/TDS & Section 194R barter/benefit engine (CBDT Circular 23/2017 TDS-never-on-GST, Sec 206AA 20% missing-PAN floor, Sec 194R ₹20,000 FY cumulative catch-up, ITA 2025 `Section 393(1)` labels) |
 | `calculateGSTSplit` | `(amount, taxRate = 18, isIntraState = true, isTaxInclusive = false) => GSTCalculationResult` | Computes `{ baseAmount, totalTax, cgstAmount, sgstAmount, igstAmount, totalPayable }` for intra-state (CGST/SGST) or inter-state (IGST) invoicing |
 | `calculateTDS` | `(baseAmount: number, tdsPercentage: number) => number` | Computes Tax Deducted at Source (TDS) under IT Act sections (e.g. 194C / 194J) |
 | `formatLakhs` | `(value: number, currencySymbol = "₹") => string` | Formats INR amounts in Lakhs (`₹2.5L`) |

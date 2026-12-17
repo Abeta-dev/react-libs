@@ -1,28 +1,30 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.27.0) — accessible React 19 Tailwind CSS v4 + Radix UI components (AccessibleTabBar, ResponsiveDialog, PanelErrorBoundary, RagBadge, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState), lightweight pure ./hooks subpath (useKeyedAsyncResource, useMutationAction, useOfflineQueue, useFocusTrap), RSC-safe ./utils (safeHttpUrl, escapeHtml, buildCsv, parseCsv, normalizeCsvHeader, normalizeRagTone, evaluateExpiryItem, zero-dep buildXlsxBlob, createOfflineRetryQueue), isolated ./pdf, micro-bundles, and ./theme.css / ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.28.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 37 standalone leaf subpaths, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.27.0`)
+# `@abeta.dev/ui` Skill (`v0.28.0`)
 
 ## Installation
 
 ```bash
-npm install @abeta.dev/ui
+npm install @abeta.dev/ui lucide-react
 ```
 
 ## Entrypoints & RSC Boundaries
 
 | Subpath | Directive | Contents |
 | :--- | :--- | :--- |
-| `@abeta.dev/ui` | `'use client'` | Full barrel: accessible UI components (`AccessibleTabBar`, `getTabPanelProps`, `ResponsiveDialog`, `ErrorBoundary` `variant`/`labels`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`, `useDebounce`, `useLocalStorage`, `useLocalFirstStore`, `useClickBackpressure`, `useIsMobile`, `useToast`, `usePlatform`, `usePWAInstall`), `printHtmlDocument` / `buildPrintDocumentHtml` / `escapeHtml`, formatters & masking |
-| `@abeta.dev/ui/utils` | **RSC / Server-Safe** | `cn`, formatters, PII masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` (zero React/DOM) |
-| `@abeta.dev/ui/hooks` | `'use client'` | Lightweight pure React hooks (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat |
-| `@abeta.dev/ui/pdf` | `'use client'` | Isolated `PdfViewer` (`file: string \| File`) keeping `pdfjs-dist` workers out of Node SSR |
+| `@abeta.dev/ui` | `'use client'` | Zero-optional-peer root barrel: accessible UI primitives (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, zero-`next-themes` `Toaster` theme adapter), facade hooks & utilities from `@abeta.dev/core` |
+| `@abeta.dev/ui/utils` | **RSC / Server-Safe** | Facade over `@abeta.dev/core/utils`: `cn`, formatters, PII masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` |
+| `@abeta.dev/ui/hooks` | `'use client'` | Facade over `@abeta.dev/core/hooks`: SSR-hydration-safe `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce`, `useIsMobile` |
+| `@abeta.dev/ui/pdf` | `'use client'` | CSP-safe sandboxed `PdfViewer` (zero `unpkg.com`, injectable `workerSrc` / `pdfjsLib` / `rendererAdapter`, default `sandboxed = true`) |
+| `@abeta.dev/ui/pdf-canvas` | `'use client'` | Zero-`react-pdf` sandboxed direct `pdfjs-dist` v4/v5/v6 canvas engine (`PdfCanvasViewer`, `PdfCanvasDocument`, `PdfViewerFrame`, `SANDBOXED_PDF_DOCUMENT_OPTIONS`, `getSandboxedPdfOptions`, `configurePdfWorker`) |
 | `@abeta.dev/ui/hooks/use-toast` | `'use client'` | Standalone imperative `useToast` and `toast` |
-| `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens, `:root` / `.dark` variables, and cascade layers |
+| `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`), `:root` / `.dark` variables, and cascade layers |
+| `@abeta.dev/ui/tokens-base.css` | CSS | Collision-free `--abeta-*` CSS token adapter for host apps with custom `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens |
 | `@abeta.dev/ui/style.css` | CSS | Precompiled `@layer abeta-ui` stylesheet for non-Tailwind apps |
-| Micro-bundles (`./button`, `./dialog`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./chart`, `./carousel`) | `'use client'` | Tree-shaken single-component bundles isolating heavy optional peers (`recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`) |
+| 37 micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, plus optional-peer subpaths `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`) | `'use client'` | Tree-shaken single-component bundles strictly isolating optional peers (`recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`, `pdfjs-dist`) |
 
 ## Key Conventions
 

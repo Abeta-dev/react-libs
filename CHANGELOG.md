@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-17
+
+### Added
+- Added new 8th scoped workspace package `@abeta.dev/core` (`packages/core`) providing zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (`@abeta.dev/core` and `@abeta.dev/core/utils`) and SSR-hydration-safe React 18/19 hooks (`@abeta.dev/core/hooks`), transparently re-exported by `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks`.
+- Added 19 standalone tree-shakeable leaf subpaths to `@abeta.dev/ui`: `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./combobox`, `./async-select`, `./confetti`, and `./pdf-canvas`.
+- Added collision-free CSS token adapter `@abeta.dev/ui/tokens-base.css` (and `@abeta.dev/react-libs/tokens-base.css`) exposing `--abeta-*` alias variables with safe fallbacks so Tailwind v4 hosts with custom `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens avoid semantic collisions while keeping `@abeta.dev/ui/theme.css` 100% backward compatible.
+- Added CSP-safe sandboxed PDF canvas engine subpath `@abeta.dev/ui/pdf-canvas` (`PdfCanvasViewer`, `PdfCanvasDocument`, `PdfViewerFrame`, `SANDBOXED_PDF_DOCUMENT_OPTIONS`, `getSandboxedPdfOptions`, `configurePdfWorker`, `PdfJsLike`, `PdfRendererAdapter`) supporting direct `pdfjs-dist` v4/v5/v6 and injectable local `workerSrc` without `react-pdf`.
+- Added pre-mount `initPwaInstallCapture` helper and iPadOS (MacIntel + touch points) detection to `usePWAInstall`, plus deterministic `SSR_DEFAULT_PLATFORM_INFO` export to `usePlatform`.
+- Added ISO/IEC 7064 Mod-36 GSTIN check-digit helpers (`GSTIN_ALPHABET`, `computeGSTINCheckDigit`, `isValidGSTINChecksum`) and pure BigInt integer-paise FY 2026-27 GST/TDS + Section 194R barter/benefit calculator (`calculateGstTdsPaise`, `FY_2026_27_TDS_SECTIONS`, `SECTION_194R_THRESHOLD_PAISE`, `SECTION_206AA_MIN_RATE_BPS`, `CalculateGstTdsPaiseInput`, `GstTdsPaiseResult`, `TdsSectionCode`, `TdsSectionMetadata`) to `@abeta.dev/india` and `@abeta.dev/react-libs/india`.
+
+### Security
+- Removed the hardcoded `unpkg.com` CDN worker URL from `PdfViewer` (`@abeta.dev/ui/pdf` and `@abeta.dev/react-libs/pdf`), added explicit `workerSrc`, direct `pdfjsLib`, and `rendererAdapter` injection, and enabled `sandboxed = true` by default (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+
+### Fixed
+- Eliminated React 19 / Vite SSR hydration mismatches in `useLocalStorage`, `usePWAInstall`, `usePlatform`, and `useOfflineQueue` by returning deterministic server-matching initial snapshots and syncing browser state inside post-mount effects, verified by a real React 19 `hydrateRoot` zero-mismatch test.
+- Replaced hardcoded white/slate palette classes in `SheetContent`, `Toast`, and `CommandDialog` with semantic design tokens (`bg-background`, `text-foreground`, `bg-popover`, `bg-success`, `bg-warning`, `bg-info`, `bg-destructive`).
+- Eliminated the cross-root source import inside `packages/india/src/validators.ts` and enabled ISO/IEC 7064 Mod-36 checksum verification by default in `validateGSTIN` (with `{ verifyChecksum: false }` opt-out).
+
+### Changed
+- Decoupled all optional peer dependencies from the `@abeta.dev/ui` root barrel (`Toaster` now uses a zero-`next-themes` theme adapter observing DOM `.dark` / `data-theme` attributes; optional-peer components live on dedicated leaf subpaths `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`, `./pdf`, `./pdf-canvas`), verified with a zero-optional-peers Vite client + SSR build smoke test in `scripts/verify-packed-consumers.mjs`.
+- Aligned `@abeta.dev/ui` and `@abeta.dev/talent` peer hygiene by moving `lucide-react` (`>=0.450.0`) to `peerDependencies`, removing unused `qrcode` and `next-themes`, widening `recharts` to `>=3.0.0 <4.0.0`, and declaring optional `pdfjs-dist` (`>=4.0.0`) peer support.
+- Updated `SECURITY.md` supported series to `0.28.x`, added `skills/react-libs-core/SKILL.md`, regenerated AI/RAG/context-graph artifacts, and synchronized all 9 packages to `0.28.0`.
+
 ## [0.27.0] - 2026-12-17
 
 ### Added

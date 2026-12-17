@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.28.0] - 2026-12-17
+
+### Changed
+- Synchronized lockstep monorepo release to `0.28.0` alongside `@abeta.dev/core`, zero-optional-peer `@abeta.dev/ui`, collision-free `tokens-base.css`, SSR-hydration-safe hooks, CSP-safe sandboxed PDF adapters, and `@abeta.dev/india` Mod-36 GSTIN checksum & FY 2026-27 integer-paise GST/TDS engine.
+
 ## [0.27.0] - 2026-12-17
 
 ### Changed

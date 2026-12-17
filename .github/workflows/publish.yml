@@ -77,31 +77,34 @@ jobs:
         run: |
           echo "🔨 Compiling monorepo packages in dependency order..."
 
-          echo "📦 [1/7] Building @abeta.dev/ui (packages/ui)..."
+          echo "📦 [1/9] Building @abeta.dev/core (packages/core)..."
+          npm run --workspace=packages/core build
+
+          echo "📦 [2/9] Building @abeta.dev/ui (packages/ui)..."
           npm run --workspace=packages/ui build
 
-          echo "📦 [2/7] Building @abeta.dev/india (packages/india)..."
+          echo "📦 [3/9] Building @abeta.dev/india (packages/india)..."
           npm run --workspace=packages/india build
 
-          echo "📦 [3/7] Building @abeta.dev/talent (packages/talent)..."
+          echo "📦 [4/9] Building @abeta.dev/talent (packages/talent)..."
           npm run --workspace=packages/talent build
 
-          echo "📦 [4/7] Building @abeta.dev/auth (packages/auth)..."
+          echo "📦 [5/9] Building @abeta.dev/auth (packages/auth)..."
           npm run --workspace=packages/auth build
 
-          echo "📦 [5/8] Building @abeta.dev/analytics (packages/analytics)..."
+          echo "📦 [6/9] Building @abeta.dev/analytics (packages/analytics)..."
           npm run --workspace=packages/analytics build
 
-          echo "📦 [6/8] Building @abeta.dev/push (packages/push)..."
+          echo "📦 [7/9] Building @abeta.dev/push (packages/push)..."
           npm run --workspace=packages/push build
 
-          echo "📦 [7/8] Building @abeta.dev/mcp (packages/mcp)..."
+          echo "📦 [8/9] Building @abeta.dev/mcp (packages/mcp)..."
           npm run --workspace=packages/mcp build
 
-          echo "📦 [8/8] Building root @abeta.dev/react-libs..."
+          echo "📦 [9/9] Building root @abeta.dev/react-libs..."
           npm run build
 
-          echo "✅ All 8 packages built successfully."
+          echo "✅ All 9 packages built successfully."
 
       - name: Verify Packed External Consumers
         run: npm run verify:packed-consumers
@@ -140,6 +143,20 @@ jobs:
         run: npm whoami --registry=https://registry.npmjs.org/
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @abeta.dev/core package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          if npm view "${CORE_NAME}@${CORE_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "ℹ️  ${CORE_NAME}@${CORE_VERSION} already exists on npm; leaving untouched."
+          else
+            echo "🚀 Publishing ${CORE_NAME}@${CORE_VERSION} to npm..."
+            npm publish -w packages/core --access public --tag latest --provenance
+            echo "✅ Successfully published ${CORE_NAME}@${CORE_VERSION} to npm."
+          fi
 
       - name: Publish @abeta.dev/ui package
         env:
@@ -290,6 +307,7 @@ jobs:
             const path = require("path");
 
             const packages = [
+              { dir: "packages/core", isWorkspace: true },
               { dir: "packages/ui", isWorkspace: true },
               { dir: "packages/india", isWorkspace: true },
               { dir: "packages/talent", isWorkspace: true },
@@ -346,7 +364,7 @@ jobs:
           # 4. @abeta-dev/auth
           # 5. @abeta-dev/react-libs (root)
 
-          PKGS=("packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
+          PKGS=("packages/core" "packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
 
           for PKG_DIR in "${PKGS[@]}"; do
             PKG_JSON="${PKG_DIR}/package.json"

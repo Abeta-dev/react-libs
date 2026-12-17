@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`)
 
-> Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises seven modular scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
+> Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises eight modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
 
-- **Current Version**: `0.27.0`
+- **Current Version**: `0.28.0`
 - **Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
 - **Full Single-File AI Reference**: https://abeta-dev.github.io/react-libs/llms-full.txt
@@ -16,10 +16,12 @@
 
 Install only the domain slices your application needs:
 
-- **`@abeta.dev/ui`** (https://www.npmjs.com/package/@abeta.dev/ui): Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner` / `NetworkRetryState`), lightweight pure `./hooks` subpath (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, bounded RFC 4180 `parseCsv` & `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), and `printHtmlDocument` A4 print utility.
-  - Entrypoints: `.` (client barrel), `./utils` (RSC-safe pure utilities), `./hooks` (lightweight pure React hooks with zero Radix/Recharts/Lucide bloat), `./pdf` (client-only `PdfViewer` isolating `pdfjs-dist`), `./hooks/use-toast` (`useToast`, `toast`), `./theme.css` (Tailwind v4 tokens), `./style.css` (precompiled zero-Tailwind CSS), plus micro-bundles (`./button`, `./dialog`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./chart`, `./carousel`).
+- **`@abeta.dev/core`** (https://www.npmjs.com/package/@abeta.dev/core): Zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities and SSR-hydration-safe React 18/19 hooks foundation.
+  - Entrypoints: `.` & `./utils` (RSC-safe pure utilities: `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument`), `./hooks` (`'use client'`, SSR-hydration-safe: `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `SSR_DEFAULT_PLATFORM_INFO`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useIsMobile`).
+- **`@abeta.dev/ui`** (https://www.npmjs.com/package/@abeta.dev/ui): Zero-optional-peer root Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner` / `NetworkRetryState`, zero-`next-themes` `Toaster` theme adapter), facade `./hooks` & RSC-safe `./utils` over `@abeta.dev/core`, and CSP-safe sandboxed PDF viewers.
+  - Entrypoints: `.` (zero-optional-peer client barrel), `./utils` (RSC-safe facade), `./hooks` (SSR-hydration-safe hooks facade), `./pdf` (CSP-safe sandboxed `PdfViewer`, zero `unpkg.com`, injectable `workerSrc` / `pdfjsLib` / `rendererAdapter`), `./pdf-canvas` (zero-`react-pdf` direct `pdfjs-dist` v4/v5/v6 `PdfCanvasViewer`), `./hooks/use-toast` (`useToast`, `toast`), `./theme.css` (Tailwind v4 tokens incl. `--success`/`--warning`/`--info`), `./tokens-base.css` (collision-free `--abeta-*` token adapter), `./style.css` (precompiled zero-Tailwind CSS), plus 37 micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, and optional-peer leaf subpaths `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`).
 - **`@abeta.dev/india`** (https://www.npmjs.com/package/@abeta.dev/india): Zero-bloat India statutory compliance, tax math, NPCI UPI payment URIs, and regional FinTech UI.
-  - Entrypoints: `.` (pure RSC/Server-safe: `validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`, `calculateGSTSplit`, `calculateTDS`, `todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`, `generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`, `formatLakhs`, `formatCrores`, `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`, WhatsApp helpers) and `./react` (`'use client'`: `AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`).
+  - Entrypoints: `.` (pure RSC/Server-safe: `validateGSTIN` with ISO/IEC 7064 Mod-36 checksum, `computeGSTINCheckDigit`, `isValidGSTINChecksum`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`, exact BigInt integer-paise `calculateGstTdsPaise` for FY 2026-27 GST/TDS & Section 194R barter/benefit, `FY_2026_27_TDS_SECTIONS`, `SECTION_194R_THRESHOLD_PAISE`, `SECTION_206AA_MIN_RATE_BPS`, `calculateGSTSplit`, `calculateTDS`, `todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`, `generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`, `formatLakhs`, `formatCrores`, `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`, WhatsApp helpers) and `./react` (`'use client'`: `AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`).
 - **`@abeta.dev/talent`** (https://www.npmjs.com/package/@abeta.dev/talent): Verifiable credentials, interactive verification runners, skill diagnostics, and hiring pipeline UI (`'use client'`).
   - Exports: `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard` (`MetricVerificationCard`), `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` (`MetricRangeDisplay`, `CompensationRangeDisplay`).
 - **`@abeta.dev/auth`** (https://www.npmjs.com/package/@abeta.dev/auth): Backend-agnostic authentication engine and accessible auth UI with HttpOnly cookie refresh, single-flight mutex, CSRF, and RFC 7636 PKCE.
@@ -32,13 +34,14 @@ Install only the domain slices your application needs:
 
 ## Styling Setup
 
-### Option A: Tailwind CSS v4 (Next.js App Router, Vite + Tailwind v4)
+### Option A: Tailwind CSS v4 (Standard or Collision-Free Adapter)
 
-Import `@abeta.dev/ui/theme.css` after Tailwind and register `@source` for each installed `@abeta.dev/*` package so Tailwind scans component classes:
+Import `@abeta.dev/ui/theme.css` (or collision-free `@abeta.dev/ui/tokens-base.css` when your host defines its own `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*`) after Tailwind and register `@source` for each installed `@abeta.dev/*` package so Tailwind scans component classes:
 
 ```css
 @import "tailwindcss";
 @import "@abeta.dev/ui/theme.css";
+/* Or collision-free adapter: @import "@abeta.dev/ui/tokens-base.css"; */
 
 @source "../node_modules/@abeta.dev/ui";
 @source "../node_modules/@abeta.dev/india";
@@ -58,6 +61,7 @@ import "@abeta.dev/ui/style.css";
 ## RSC vs `'use client'` Boundaries
 
 - **Pure Server / RSC-Safe (Zero DOM, Zero `'use client'`)**:
+  - `@abeta.dev/core`, `@abeta.dev/core/utils`
   - `@abeta.dev/ui/utils`
   - `@abeta.dev/india`
   - `@abeta.dev/auth/core`
@@ -66,32 +70,35 @@ import "@abeta.dev/ui/style.css";
   - `@abeta.dev/mcp`
   - `@abeta.dev/react-libs/utils`, `@abeta.dev/react-libs/india`, `@abeta.dev/react-libs/analytics`
 - **Client Components (`'use client'`)**:
-  - `@abeta.dev/ui` and all component micro-bundles (`@abeta.dev/ui/button`, etc.)
+  - `@abeta.dev/core/hooks`
+  - `@abeta.dev/ui` (zero-optional-peer root) and all 37 component micro-bundles (`@abeta.dev/ui/button`, etc.)
   - `@abeta.dev/ui/hooks` and `@abeta.dev/ui/hooks/use-toast`
   - `@abeta.dev/india/react`
   - `@abeta.dev/talent`
   - `@abeta.dev/auth` and `@abeta.dev/auth/react`
   - `@abeta.dev/analytics/react`
   - `@abeta.dev/push/react`
-- **Client-Only Worker Isolation (`'use client'`)**:
-  - `@abeta.dev/ui/pdf` (`PdfViewer`) isolates `pdfjs-dist` and `react-pdf` so Node.js SSR never evaluates browser-only `DOMMatrix` or worker globals.
+- **Client-Only Worker Isolation (`'use client'`, CSP-Safe Sandboxed)**:
+  - `@abeta.dev/ui/pdf` (`PdfViewer`) and `@abeta.dev/ui/pdf-canvas` (`PdfCanvasViewer`) isolate `pdfjs-dist` workers so Node.js SSR never evaluates browser-only `DOMMatrix` or worker globals, ship zero external CDN worker URLs, and default to `sandboxed = true`.
 
 ## Key Signature Notes for Code Generation
 
+- `calculateGstTdsPaise(input)` accepts exact integer `amountPaise`, `gstRatePercent`, `isIntraState`, `isTaxInclusive`, `tdsSection` (`"194J" | "194J_TECH" | "194C" | "194C_IND" | "194H" | "194R" | "none"`), `hasPan`, `barterBenefitPaise`, `priorFYBarterBenefitPaise`, `asOfDate` and computes exact BigInt paise GST, TDS (never on GST), Section 206AA floor, and Section 194R ₹20,000 catch-up.
 - `calculateGSTSplit(amount, taxRate = 18, isIntraState = true, isTaxInclusive = false)` returns `{ baseAmount, totalTax, cgstAmount, sgstAmount, igstAmount, totalPayable }`.
-- `validateGSTIN(value, { language?: 'en' | 'hi' })` (and `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`) returns `undefined` when valid, or a localized error message `string` when invalid.
+- `validateGSTIN(value, { language?: 'en' | 'hi', verifyChecksum?: boolean })` verifies ISO/IEC 7064 Mod-36 check digit by default and returns `undefined` when valid, or a localized error message `string` when invalid.
 - `validateUpiId(upiId)` returns `{ isValid: boolean, error?: string }`.
 - `generateUpiPayUri` and `UpiQrCard` accept `upiId` (not `payeeVpa`), plus optional `payeeName`, `amount`, `transactionNote`.
-- `PdfViewer` accepts `file: string | File` (not `url`) and `onLoadSuccess?: (numPages: number) => void`.
+- `PdfViewer` (`@abeta.dev/ui/pdf`) and `PdfCanvasViewer` (`@abeta.dev/ui/pdf-canvas`) accept `file: string | File`, explicit local `workerSrc?: string`, `sandboxed?: boolean` (default `true`), `pdfjsLib?`, `rendererAdapter?`, and `onLoadSuccess?: (numPages: number) => void`.
 - `ProofOfWorkCertificate` requires `certificateId`, `recipientName`, and `projectTitle`.
 - `useClickBackpressure(handler, options)` returns `{ execute, isPending, cancelCooldown, wrapHandler }`.
+- Call `initPwaInstallCapture()` from `@abeta.dev/core/hooks` (or `@abeta.dev/ui/hooks`) in your client entry file before React mounts to capture early `beforeinstallprompt` events.
 
 ## Documentation & Links
 
-- [Full AI Reference (llms-full.txt)](https://abeta-dev.github.io/react-libs/llms-full.txt): Complete API catalog, exact TypeScript props, and copy-pasteable recipes for all four packages.
+- [Full AI Reference (llms-full.txt)](https://abeta-dev.github.io/react-libs/llms-full.txt): Complete API catalog, exact TypeScript props, and copy-pasteable recipes for all packages.
 - [Live Storybook](https://abeta-dev.github.io/react-libs/): Interactive component playground, design tokens, and living enterprise workflows.
 - [README & Monorepo Hub](https://github.com/Abeta-dev/react-libs/blob/main/README.md): Package matrix, 30-second quickstarts, and full component reference.
-- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.27.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.28.0 and migrating from legacy `@abeta.dev/react-libs`.
 - [Next.js App Router Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router): Minimal Tailwind v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui` template.
 - [Vite + React 19 Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19): Zero-Tailwind `@abeta.dev/ui/style.css` + `@abeta.dev/india/react` + `@abeta.dev/talent` template.
 

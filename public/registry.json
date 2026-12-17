@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "homepage": "https://abeta-dev.github.io/react-libs/",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "groundingOrder": [
@@ -20,11 +20,225 @@
   },
   "packages": [
     {
+      "name": "@abeta.dev/core",
+      "version": "0.28.0",
+      "deprecated": false,
+      "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
+      "role": "Zero-bloat RSC/Node-safe utilities (cn, formatters, masking, HTML/URL sanitization, CWE-1236 CSV/XLSX, HTTP helpers, offline retry queue, platform/print) and SSR-hydration-safe pure React 18/19 hooks (./hooks) with zero Radix UI, Lucide, or optional-peer dependencies.",
+      "directory": "packages/core",
+      "npmUrl": "https://www.npmjs.com/package/@abeta.dev/core",
+      "githubPackagesName": "@abeta-dev/core",
+      "docsUrl": "https://github.com/Abeta-dev/react-libs/blob/main/packages/core/README.md",
+      "skillPath": "skills/react-libs-core/SKILL.md",
+      "peerDependencies": [
+        {
+          "name": "react",
+          "range": "^18.2.0 || ^19.0.0",
+          "optional": true
+        }
+      ],
+      "subpaths": [
+        {
+          "subpath": ".",
+          "importPath": "@abeta.dev/core",
+          "runtime": "rsc-universal",
+          "useClientRequired": false,
+          "rscSafe": true,
+          "symbolCount": 71,
+          "symbols": [
+            "AppLocale",
+            "BuildQueryStringOptions",
+            "CsvBuildOptions",
+            "CsvColumnSpec",
+            "CsvParseError",
+            "DateInput",
+            "DateValue",
+            "EvaluateExpiryOptions",
+            "EvaluatedExpiryItem",
+            "ExpiryInputItem",
+            "ExpiryStatus",
+            "ExpiryUrgency",
+            "HapticType",
+            "MaskOptions",
+            "NumericValue",
+            "OfflineRetryDecision",
+            "OfflineRetryEnqueueMeta",
+            "OfflineRetryEntry",
+            "OfflineRetryFlushResult",
+            "OfflineRetryOutcome",
+            "OfflineRetryPersistResult",
+            "OfflineRetryQueue",
+            "OfflineRetryQueueOptions",
+            "ParseCsvOptions",
+            "ParseCsvResult",
+            "PlatformInfo",
+            "PrintHtmlDocumentOptions",
+            "QueryParamValue",
+            "QueryPrimitive",
+            "RagTone",
+            "RagToneOverrides",
+            "SensitiveDataType",
+            "StorageLike",
+            "XLSX_MIME_TYPE",
+            "XlsxSheetInput",
+            "buildCsv",
+            "buildPrintDocumentHtml",
+            "buildQueryString",
+            "buildXlsxBlob",
+            "buildXlsxBytes",
+            "classifyHttpRetryStatus",
+            "cn",
+            "createOfflineRetryQueue",
+            "csvSafeCell",
+            "escapeHtml",
+            "evaluateExpiryItem",
+            "extractErrorMessage",
+            "formatBytes",
+            "formatCurrency",
+            "formatDate",
+            "formatDateTime",
+            "formatFileSize",
+            "formatLocalizedDate",
+            "formatLocalizedDateTime",
+            "formatLocalizedNumber",
+            "formatNumber",
+            "formatPercent",
+            "formatQuantity",
+            "formatRelativeTime",
+            "formatWeight",
+            "getPlatformInfo",
+            "maskSensitiveValue",
+            "nativeShare",
+            "normalizeCsvHeader",
+            "normalizeRagTone",
+            "parseContentDispositionFilename",
+            "parseCsv",
+            "printHtmlDocument",
+            "safeHttpUrl",
+            "sanitizeSpreadsheetValue",
+            "triggerHaptic"
+          ]
+        },
+        {
+          "subpath": "./utils",
+          "importPath": "@abeta.dev/core/utils",
+          "runtime": "rsc-universal",
+          "useClientRequired": false,
+          "rscSafe": true,
+          "symbolCount": 63,
+          "symbols": [
+            "AppLocale",
+            "BuildQueryStringOptions",
+            "CsvBuildOptions",
+            "CsvColumnSpec",
+            "CsvParseError",
+            "DateInput",
+            "DateValue",
+            "EvaluateExpiryOptions",
+            "EvaluatedExpiryItem",
+            "ExpiryInputItem",
+            "ExpiryStatus",
+            "ExpiryUrgency",
+            "MaskOptions",
+            "NumericValue",
+            "OfflineRetryDecision",
+            "OfflineRetryEnqueueMeta",
+            "OfflineRetryEntry",
+            "OfflineRetryFlushResult",
+            "OfflineRetryOutcome",
+            "OfflineRetryPersistResult",
+            "OfflineRetryQueue",
+            "OfflineRetryQueueOptions",
+            "ParseCsvOptions",
+            "ParseCsvResult",
+            "QueryParamValue",
+            "QueryPrimitive",
+            "RagTone",
+            "RagToneOverrides",
+            "SensitiveDataType",
+            "StorageLike",
+            "XLSX_MIME_TYPE",
+            "XlsxSheetInput",
+            "buildCsv",
+            "buildQueryString",
+            "buildXlsxBlob",
+            "buildXlsxBytes",
+            "classifyHttpRetryStatus",
+            "cn",
+            "createOfflineRetryQueue",
+            "csvSafeCell",
+            "escapeHtml",
+            "evaluateExpiryItem",
+            "extractErrorMessage",
+            "formatBytes",
+            "formatCurrency",
+            "formatDate",
+            "formatDateTime",
+            "formatFileSize",
+            "formatLocalizedDate",
+            "formatLocalizedDateTime",
+            "formatLocalizedNumber",
+            "formatNumber",
+            "formatPercent",
+            "formatQuantity",
+            "formatRelativeTime",
+            "formatWeight",
+            "maskSensitiveValue",
+            "normalizeCsvHeader",
+            "normalizeRagTone",
+            "parseContentDispositionFilename",
+            "parseCsv",
+            "safeHttpUrl",
+            "sanitizeSpreadsheetValue"
+          ]
+        },
+        {
+          "subpath": "./hooks",
+          "importPath": "@abeta.dev/core/hooks",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 29,
+          "symbols": [
+            "BaseQueuedMutation",
+            "BeforeInstallPromptEvent",
+            "ClickBackpressureOptions",
+            "KeyedAsyncResourceState",
+            "LocalFirstStoreOptions",
+            "LocalFirstStoreResult",
+            "MutationActionState",
+            "OfflineQueueDropReason",
+            "OfflineQueueFlushResult",
+            "OfflineQueueState",
+            "PWAInstallResult",
+            "SSR_DEFAULT_PLATFORM_INFO",
+            "SyncOutcome",
+            "UseClickBackpressureResult",
+            "UseKeyedAsyncResourceOptions",
+            "UseMutationActionOptions",
+            "UseOfflineQueueOptions",
+            "initPwaInstallCapture",
+            "useClickBackpressure",
+            "useDebounce",
+            "useFocusTrap",
+            "useIsMobile",
+            "useKeyedAsyncResource",
+            "useLocalFirstStore",
+            "useLocalStorage",
+            "useMutationAction",
+            "useOfflineQueue",
+            "usePWAInstall",
+            "usePlatform"
+          ]
+        }
+      ]
+    },
+    {
       "name": "@abeta.dev/ui",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system (dual CSS delivery, RSC-safe ./utils with zero-dep XLSX/CSV/HTTP/offline-queue helpers, lightweight ./hooks subpath, isolated ./pdf viewer, 18 leaf micro-bundles).",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, ./utils & ./hooks Facades over @abeta.dev/core, and 36 leaf micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -47,8 +261,13 @@
           "optional": true
         },
         {
-          "name": "next-themes",
-          "range": "^0.4.6",
+          "name": "lucide-react",
+          "range": ">=0.450.0",
+          "optional": false
+        },
+        {
+          "name": "pdfjs-dist",
+          "range": ">=4.0.0",
           "optional": true
         },
         {
@@ -78,7 +297,7 @@
         },
         {
           "name": "recharts",
-          "range": "^3.8.0",
+          "range": ">=3.0.0 <4.0.0",
           "optional": true
         },
         {
@@ -94,7 +313,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 617,
+          "symbolCount": 561,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarProps",
@@ -128,8 +347,6 @@
             "AppSplashScreen",
             "AppSplashScreenProps",
             "AspectRatio",
-            "AsyncSelect",
-            "AsyncSelectProps",
             "Avatar",
             "AvatarFallback",
             "AvatarGroup",
@@ -155,8 +372,6 @@
             "ButtonGroupSeparator",
             "ButtonGroupText",
             "ButtonProps",
-            "Calendar",
-            "CalendarProps",
             "Card",
             "CardContent",
             "CardDescription",
@@ -164,23 +379,6 @@
             "CardHeader",
             "CardSeparator",
             "CardTitle",
-            "Carousel",
-            "CarouselApi",
-            "CarouselContent",
-            "CarouselDots",
-            "CarouselItem",
-            "CarouselNext",
-            "CarouselPrevious",
-            "ChartConfig",
-            "ChartContainer",
-            "ChartContainerProps",
-            "ChartLegend",
-            "ChartLegendContent",
-            "ChartLegendContentProps",
-            "ChartStyle",
-            "ChartTooltip",
-            "ChartTooltipContent",
-            "ChartTooltipContentProps",
             "Checkbox",
             "CheckpointItem",
             "CheckpointRunner",
@@ -192,21 +390,8 @@
             "CollapsibleCardTrigger",
             "CollapsibleContent",
             "CollapsibleTrigger",
-            "Combobox",
-            "ComboboxOption",
-            "ComboboxProps",
-            "Command",
-            "CommandDialog",
-            "CommandEmpty",
-            "CommandGroup",
-            "CommandInput",
-            "CommandItem",
-            "CommandList",
-            "CommandSeparator",
-            "CommandShortcut",
             "CompensationRangeDisplay",
             "CompensationRangeDisplayProps",
-            "ConfettiCannonOptions",
             "ConfirmDialog",
             "ConfirmDialogProps",
             "ContextMenu",
@@ -238,8 +423,6 @@
             "DataTablePaginationProps",
             "DataTableProps",
             "DateInput",
-            "DatePickerWithRange",
-            "DatePickerWithRangeProps",
             "DateValue",
             "DetailGrid",
             "DetailGridProps",
@@ -255,16 +438,6 @@
             "DialogPortal",
             "DialogTitle",
             "DialogTrigger",
-            "Drawer",
-            "DrawerClose",
-            "DrawerContent",
-            "DrawerDescription",
-            "DrawerFooter",
-            "DrawerHeader",
-            "DrawerOverlay",
-            "DrawerPortal",
-            "DrawerTitle",
-            "DrawerTrigger",
             "DropdownMenu",
             "DropdownMenuCheckboxItem",
             "DropdownMenuContent",
@@ -322,13 +495,6 @@
             "FilterOption",
             "FilterSelect",
             "FilterSelectProps",
-            "Form",
-            "FormControl",
-            "FormDescription",
-            "FormField",
-            "FormItem",
-            "FormLabel",
-            "FormMessage",
             "HapticType",
             "HoverCard",
             "HoverCardContent",
@@ -520,6 +686,7 @@
             "ResponsiveDialogSize",
             "RoleEmptyState",
             "RoleEmptyStateProps",
+            "SSR_DEFAULT_PLATFORM_INFO",
             "SalaryRangeBreakdown",
             "SalaryRangeDisplay",
             "SalaryRangeDisplayProps",
@@ -580,7 +747,9 @@
             "SkillTagCloudProps",
             "Slider",
             "Sonner",
+            "SonnerTheme",
             "SonnerToaster",
+            "SonnerToasterProps",
             "SortDirection",
             "Spinner",
             "StandalonePaginationProps",
@@ -676,6 +845,7 @@
             "getTabId",
             "getTabPanelId",
             "getTabPanelProps",
+            "initPwaInstallCapture",
             "maskSensitiveValue",
             "nativeShare",
             "navigationMenuTriggerStyle",
@@ -685,23 +855,16 @@
             "parseCsv",
             "printHtmlDocument",
             "reducer",
-            "runConfettiAnimation",
             "safeHttpUrl",
-            "sanitizeCssColor",
             "sanitizeSpreadsheetValue",
             "toast",
             "toggleVariants",
-            "triggerEmeraldConfetti",
-            "triggerGovernanceConfetti",
             "triggerHaptic",
-            "triggerMicroConfetti",
-            "triggerSuccessConfetti",
             "typographyVariants",
             "useClickBackpressure",
             "useDebounce",
             "useErrorBoundary",
             "useFocusTrap",
-            "useFormField",
             "useIsMobile",
             "useKeyedAsyncResource",
             "useLocalFirstStore",
@@ -794,10 +957,57 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 2,
+          "symbolCount": 19,
           "symbols": [
+            "PdfCanvasDocument",
+            "PdfCanvasDocumentProps",
+            "PdfCanvasViewer",
+            "PdfCanvasViewerProps",
+            "PdfDocumentSecurityOptions",
+            "PdfJsDocumentProxy",
+            "PdfJsLike",
+            "PdfJsLoadingTask",
+            "PdfJsPageProxy",
+            "PdfJsRenderTask",
+            "PdfJsViewport",
+            "PdfJsWorkerHost",
+            "PdfRendererAdapter",
+            "PdfRendererAdapterProps",
             "PdfViewer",
-            "PdfViewerProps"
+            "PdfViewerProps",
+            "SANDBOXED_PDF_DOCUMENT_OPTIONS",
+            "configurePdfWorker",
+            "getSandboxedPdfOptions"
+          ]
+        },
+        {
+          "subpath": "./pdf-canvas",
+          "importPath": "@abeta.dev/ui/pdf-canvas",
+          "runtime": "browser-worker-client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 20,
+          "symbols": [
+            "PdfCanvasDocument",
+            "PdfCanvasDocumentProps",
+            "PdfCanvasViewer",
+            "PdfCanvasViewerProps",
+            "PdfDocumentSecurityOptions",
+            "PdfJsDocumentProxy",
+            "PdfJsLike",
+            "PdfJsLoadingTask",
+            "PdfJsPageProxy",
+            "PdfJsRenderTask",
+            "PdfJsViewport",
+            "PdfJsWorkerHost",
+            "PdfRendererAdapter",
+            "PdfRendererAdapterProps",
+            "PdfViewerFrame",
+            "SANDBOXED_PDF_DOCUMENT_OPTIONS",
+            "configurePdfWorker",
+            "getSandboxedPdfOptions",
+            "triggerPdfDownload",
+            "triggerPdfPrint"
           ]
         },
         {
@@ -806,27 +1016,32 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 24,
+          "symbolCount": 29,
           "symbols": [
             "BaseQueuedMutation",
             "BeforeInstallPromptEvent",
             "ClickBackpressureOptions",
             "KeyedAsyncResourceState",
+            "LocalFirstStoreOptions",
+            "LocalFirstStoreResult",
             "MutationActionState",
             "OfflineQueueDropReason",
             "OfflineQueueFlushResult",
             "OfflineQueueState",
             "PWAInstallResult",
+            "SSR_DEFAULT_PLATFORM_INFO",
             "SyncOutcome",
             "UseClickBackpressureResult",
             "UseKeyedAsyncResourceOptions",
             "UseMutationActionOptions",
             "UseOfflineQueueOptions",
+            "initPwaInstallCapture",
             "useClickBackpressure",
             "useDebounce",
             "useFocusTrap",
             "useIsMobile",
             "useKeyedAsyncResource",
+            "useLocalFirstStore",
             "useLocalStorage",
             "useMutationAction",
             "useOfflineQueue",
@@ -864,6 +1079,224 @@
           "rscSafe": false,
           "symbolCount": 0,
           "symbols": []
+        },
+        {
+          "subpath": "./responsive-dialog",
+          "importPath": "@abeta.dev/ui/responsive-dialog",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "ResponsiveDialog",
+            "ResponsiveDialogProps",
+            "ResponsiveDialogSize"
+          ]
+        },
+        {
+          "subpath": "./accessible-tab-bar",
+          "importPath": "@abeta.dev/ui/accessible-tab-bar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 7,
+          "symbols": [
+            "AccessibleTabBar",
+            "AccessibleTabBarProps",
+            "AccessibleTabItem",
+            "TabPanelAriaProps",
+            "getTabId",
+            "getTabPanelId",
+            "getTabPanelProps"
+          ]
+        },
+        {
+          "subpath": "./error-boundary",
+          "importPath": "@abeta.dev/ui/error-boundary",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 11,
+          "symbols": [
+            "ErrorBoundary",
+            "ErrorBoundaryLabels",
+            "ErrorBoundaryProps",
+            "ErrorBoundaryState",
+            "ErrorBoundaryVariant",
+            "FallbackProps",
+            "FallbackRender",
+            "PanelErrorBoundary",
+            "PanelErrorBoundaryProps",
+            "useErrorBoundary",
+            "withErrorBoundary"
+          ]
+        },
+        {
+          "subpath": "./empty-state",
+          "importPath": "@abeta.dev/ui/empty-state",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "EmptyState",
+            "EmptyStateProps"
+          ]
+        },
+        {
+          "subpath": "./rag-badge",
+          "importPath": "@abeta.dev/ui/rag-badge",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "RagBadge",
+            "RagBadgeProps"
+          ]
+        },
+        {
+          "subpath": "./switch",
+          "importPath": "@abeta.dev/ui/switch",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Switch"
+          ]
+        },
+        {
+          "subpath": "./tabs",
+          "importPath": "@abeta.dev/ui/tabs",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "Tabs",
+            "TabsContent",
+            "TabsList",
+            "TabsTrigger"
+          ]
+        },
+        {
+          "subpath": "./slider",
+          "importPath": "@abeta.dev/ui/slider",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Slider"
+          ]
+        },
+        {
+          "subpath": "./copy-button",
+          "importPath": "@abeta.dev/ui/copy-button",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "CopyButton",
+            "CopyButtonProps"
+          ]
+        },
+        {
+          "subpath": "./install-pwa-banner",
+          "importPath": "@abeta.dev/ui/install-pwa-banner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "InstallPwaBanner",
+            "InstallPwaBannerProps"
+          ]
+        },
+        {
+          "subpath": "./network-status-banner",
+          "importPath": "@abeta.dev/ui/network-status-banner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "NetworkRetryState",
+            "NetworkRetryStateProps",
+            "NetworkStatusBanner",
+            "NetworkStatusBannerProps"
+          ]
+        },
+        {
+          "subpath": "./expiry-alert-strip",
+          "importPath": "@abeta.dev/ui/expiry-alert-strip",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "ExpiryAlertItem",
+            "ExpiryAlertStrip",
+            "ExpiryAlertStripLabels",
+            "ExpiryAlertStripProps"
+          ]
+        },
+        {
+          "subpath": "./toast",
+          "importPath": "@abeta.dev/ui/toast",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 9,
+          "symbols": [
+            "Toast",
+            "ToastAction",
+            "ToastActionElement",
+            "ToastClose",
+            "ToastDescription",
+            "ToastProps",
+            "ToastProvider",
+            "ToastTitle",
+            "ToastViewport"
+          ]
+        },
+        {
+          "subpath": "./field",
+          "importPath": "@abeta.dev/ui/field",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 10,
+          "symbols": [
+            "Field",
+            "FieldContent",
+            "FieldDescription",
+            "FieldError",
+            "FieldGroup",
+            "FieldLabel",
+            "FieldLegend",
+            "FieldSeparator",
+            "FieldSet",
+            "FieldTitle"
+          ]
+        },
+        {
+          "subpath": "./input-group",
+          "importPath": "@abeta.dev/ui/input-group",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "InputGroup",
+            "InputGroupAddon",
+            "InputGroupButton",
+            "InputGroupInput",
+            "InputGroupText",
+            "InputGroupTextarea"
+          ]
         },
         {
           "subpath": "./card",
@@ -925,8 +1358,17 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 8,
+          "symbols": [
+            "Form",
+            "FormControl",
+            "FormDescription",
+            "FormField",
+            "FormItem",
+            "FormLabel",
+            "FormMessage",
+            "useFormField"
+          ]
         },
         {
           "subpath": "./sheet",
@@ -943,8 +1385,19 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 10,
+          "symbols": [
+            "Drawer",
+            "DrawerClose",
+            "DrawerContent",
+            "DrawerDescription",
+            "DrawerFooter",
+            "DrawerHeader",
+            "DrawerOverlay",
+            "DrawerPortal",
+            "DrawerTitle",
+            "DrawerTrigger"
+          ]
         },
         {
           "subpath": "./popover",
@@ -970,8 +1423,11 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 2,
+          "symbols": [
+            "Calendar",
+            "CalendarProps"
+          ]
         },
         {
           "subpath": "./date-range-picker",
@@ -979,8 +1435,11 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 2,
+          "symbols": [
+            "DatePickerWithRange",
+            "DatePickerWithRangeProps"
+          ]
         },
         {
           "subpath": "./command",
@@ -988,8 +1447,43 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 9,
+          "symbols": [
+            "Command",
+            "CommandDialog",
+            "CommandEmpty",
+            "CommandGroup",
+            "CommandInput",
+            "CommandItem",
+            "CommandList",
+            "CommandSeparator",
+            "CommandShortcut"
+          ]
+        },
+        {
+          "subpath": "./combobox",
+          "importPath": "@abeta.dev/ui/combobox",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "Combobox",
+            "ComboboxOption",
+            "ComboboxProps"
+          ]
+        },
+        {
+          "subpath": "./async-select",
+          "importPath": "@abeta.dev/ui/async-select",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "AsyncSelect",
+            "AsyncSelectProps"
+          ]
         },
         {
           "subpath": "./chart",
@@ -997,8 +1491,20 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 11,
+          "symbols": [
+            "ChartConfig",
+            "ChartContainer",
+            "ChartContainerProps",
+            "ChartLegend",
+            "ChartLegendContent",
+            "ChartLegendContentProps",
+            "ChartStyle",
+            "ChartTooltip",
+            "ChartTooltipContent",
+            "ChartTooltipContentProps",
+            "sanitizeCssColor"
+          ]
         },
         {
           "subpath": "./carousel",
@@ -1006,8 +1512,32 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 7,
+          "symbols": [
+            "Carousel",
+            "CarouselApi",
+            "CarouselContent",
+            "CarouselDots",
+            "CarouselItem",
+            "CarouselNext",
+            "CarouselPrevious"
+          ]
+        },
+        {
+          "subpath": "./confetti",
+          "importPath": "@abeta.dev/ui/confetti",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "ConfettiCannonOptions",
+            "runConfettiAnimation",
+            "triggerEmeraldConfetti",
+            "triggerGovernanceConfetti",
+            "triggerMicroConfetti",
+            "triggerSuccessConfetti"
+          ]
         },
         {
           "subpath": "./style.css",
@@ -1044,12 +1574,30 @@
           "rscSafe": false,
           "symbolCount": 0,
           "symbols": []
+        },
+        {
+          "subpath": "./tokens-base.css",
+          "importPath": "@abeta.dev/ui/tokens-base.css",
+          "runtime": "css",
+          "useClientRequired": false,
+          "rscSafe": false,
+          "symbolCount": 0,
+          "symbols": []
+        },
+        {
+          "subpath": "./styles/tokens-base.css",
+          "importPath": "@abeta.dev/ui/styles/tokens-base.css",
+          "runtime": "css",
+          "useClientRequired": false,
+          "rscSafe": false,
+          "symbolCount": 0,
+          "symbols": []
         }
       ]
     },
     {
       "name": "@abeta.dev/india",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
       "role": "Zero-bloat India statutory compliance engine (GSTIN, PAN, IFSC, FSSAI, Pincode, GST split, TDS, Lakhs/Crores, NPCI UPI URIs) with optional React FinTech standee cards.",
@@ -1061,12 +1609,12 @@
       "peerDependencies": [
         {
           "name": "@abeta.dev/ui",
-          "range": "^0.27.0",
+          "range": "^0.28.0",
           "optional": true
         },
         {
           "name": "lucide-react",
-          "range": "^0.577.0",
+          "range": ">=0.450.0",
           "optional": true
         },
         {
@@ -1087,12 +1635,16 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 59,
+          "symbolCount": 71,
           "symbols": [
             "CASH_80G_LIMIT_PAISE",
+            "CalculateGstTdsPaiseInput",
+            "FY_2026_27_TDS_SECTIONS",
             "FormatInrCompactOptions",
             "FormatPaiseInrOptions",
             "GSTCalculationResult",
+            "GSTIN_ALPHABET",
+            "GstTdsPaiseResult",
             "INDIAN_LANGUAGES",
             "INDIA_CITIES",
             "INDIA_STATES",
@@ -1112,13 +1664,20 @@
             "RegionCity",
             "RegionOption",
             "RegionState",
+            "SECTION_194R_THRESHOLD_PAISE",
+            "SECTION_206AA_MIN_RATE_BPS",
+            "TdsSectionCode",
+            "TdsSectionMetadata",
             "UpiPayOptions",
             "UpiValidationResult",
             "VALIDATION_MESSAGES_IN",
             "VALIDATION_MESSAGES_IN_HI",
+            "ValidationLanguage",
             "calculateGSTSplit",
+            "calculateGstTdsPaise",
             "calculateTDS",
             "cleanPhoneNumber",
+            "computeGSTINCheckDigit",
             "formatCrores",
             "formatISTDate",
             "formatInrCompact",
@@ -1134,6 +1693,7 @@
             "getStateOptions",
             "isCashDonationOver80GCap",
             "isMetroCity",
+            "isValidGSTINChecksum",
             "openWhatsApp",
             "paiseToRupees",
             "parseUpiPayUri",
@@ -1172,7 +1732,7 @@
     },
     {
       "name": "@abeta.dev/talent",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
       "role": "Talent assessment, verifiable credentials, print-optimized ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, and hiring pipeline UI.",
@@ -1186,6 +1746,11 @@
           "name": "canvas-confetti",
           "range": "^1.9.4",
           "optional": true
+        },
+        {
+          "name": "lucide-react",
+          "range": ">=0.450.0",
+          "optional": false
         },
         {
           "name": "react",
@@ -1246,7 +1811,7 @@
     },
     {
       "name": "@abeta.dev/auth",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
       "role": "Security-first headless AuthClient (HttpOnly cookie refresh mutex, CSRF, cross-tab sync, createAuthenticatedFetch) plus React bindings and auth UI forms.",
@@ -1475,7 +2040,7 @@
     },
     {
       "name": "@abeta.dev/analytics",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
       "role": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -1561,7 +2126,7 @@
     },
     {
       "name": "@abeta.dev/push",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
       "role": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 push UI components.",
@@ -1698,7 +2263,7 @@
     },
     {
       "name": "@abeta.dev/mcp",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": false,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
       "role": "Zero-dependency stdio Model Context Protocol (MCP) server and programmatic query SDK for live symbol lookup, RSC boundary checking, RAG search, and JSON-LD context graph traversal.",
@@ -1746,7 +2311,7 @@
     },
     {
       "name": "@abeta.dev/react-libs",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "deprecated": true,
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
       "role": "Legacy backward-compatible omnibus package re-exporting UI, India, Talent, Auth, and Analytics subpaths (deprecated for greenfield apps; scheduled sunset v1.0.0).",
@@ -1787,6 +2352,11 @@
           "optional": true
         },
         {
+          "name": "pdfjs-dist",
+          "range": ">=4.0.0",
+          "optional": true
+        },
+        {
           "name": "react",
           "range": "^18.2.0 || ^19.0.0",
           "optional": false
@@ -1813,7 +2383,7 @@
         },
         {
           "name": "recharts",
-          "range": "^3.8.0",
+          "range": ">=3.0.0 <4.0.0",
           "optional": true
         },
         {
@@ -2149,6 +2719,24 @@
         {
           "subpath": "./styles/theme.css",
           "importPath": "@abeta.dev/react-libs/styles/theme.css",
+          "runtime": "css",
+          "useClientRequired": false,
+          "rscSafe": false,
+          "symbolCount": 0,
+          "symbols": []
+        },
+        {
+          "subpath": "./tokens-base.css",
+          "importPath": "@abeta.dev/react-libs/tokens-base.css",
+          "runtime": "css",
+          "useClientRequired": false,
+          "rscSafe": false,
+          "symbolCount": 0,
+          "symbols": []
+        },
+        {
+          "subpath": "./styles/tokens-base.css",
+          "importPath": "@abeta.dev/react-libs/styles/tokens-base.css",
           "runtime": "css",
           "useClientRequired": false,
           "rscSafe": false,

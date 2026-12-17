@@ -194,6 +194,7 @@ export default tseslint.config(
   // ─── Scoped Workspace Leaf-Import Hygiene ───────────────────────────────────
   {
     files: [
+      'packages/core/src/**/*.{ts,tsx}',
       'packages/ui/src/**/*.{ts,tsx}',
       'packages/india/src/**/*.{ts,tsx}',
       'packages/talent/src/**/*.{ts,tsx}',
@@ -232,6 +233,7 @@ export default tseslint.config(
       'src/components/**/*.{ts,tsx}',
       'src/lib/**/*.{ts,tsx}',
       'src/india/**/*.{ts,tsx}',
+      'packages/core/**/*.{ts,tsx}',
       'packages/ui/**/*.{ts,tsx}',
       'packages/india/**/*.{ts,tsx}',
       'packages/talent/**/*.{ts,tsx}',
