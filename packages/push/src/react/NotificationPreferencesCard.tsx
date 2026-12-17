@@ -116,6 +116,43 @@ interface QuietHoursSectionProps {
   onBoundChange: (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => void;
 }
 
+const SWITCH_TOUCH_HITBOX_CLASS =
+  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] sm:after:inset-0 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+interface QuietHourInputProps {
+  id: string;
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (next: string) => void;
+  onCommit: () => void;
+}
+
+function QuietHourInput({ id, label, value, disabled, onChange, onCommit }: QuietHourInputProps) {
+  return (
+    <label htmlFor={id} className="flex flex-col gap-1 text-xs font-medium text-foreground">
+      {label}
+      <input
+        id={id}
+        type="number"
+        min={0}
+        max={23}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onCommit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onCommit();
+          }
+        }}
+        className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      />
+    </label>
+  );
+}
+
 function QuietHoursSection({
   enabled,
   startHour,
@@ -131,6 +168,35 @@ function QuietHoursSection({
 }: QuietHoursSectionProps) {
   const quietStartId = React.useId();
   const quietEndId = React.useId();
+  const [startDraft, setStartDraft] = React.useState<string>(() => String(startHour));
+  const [endDraft, setEndDraft] = React.useState<string>(() => String(endHour));
+
+  React.useEffect(() => {
+    setStartDraft(String(startHour));
+  }, [startHour]);
+
+  React.useEffect(() => {
+    setEndDraft(String(endHour));
+  }, [endHour]);
+
+  const commitDraft = (
+    field: 'quiet_hours_start' | 'quiet_hours_end',
+    draft: string,
+    persisted: number,
+    setDraft: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    if (saving) return;
+    const trimmed = draft.trim();
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!/^\d{1,2}$/.test(trimmed) || Number.isNaN(parsed) || parsed < 0 || parsed > 23) {
+      setDraft(String(persisted));
+      return;
+    }
+    setDraft(String(parsed));
+    if (parsed !== persisted) {
+      onBoundChange(field, String(parsed));
+    }
+  };
 
   return (
     <div className="mt-4 border-t border-border pt-4">
@@ -146,9 +212,7 @@ function QuietHoursSection({
           aria-label={toggleAriaLabel}
           disabled={saving}
           onClick={() => onToggle(!enabled)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-            enabled ? 'bg-primary' : 'bg-muted'
-          }`}
+          className={`${SWITCH_TOUCH_HITBOX_CLASS} ${enabled ? 'bg-primary' : 'bg-muted'}`}
         >
           <span
             aria-hidden="true"
@@ -161,32 +225,22 @@ function QuietHoursSection({
 
       {enabled && (
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <label htmlFor={quietStartId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
-            {startLabel}
-            <input
-              id={quietStartId}
-              type="number"
-              min={0}
-              max={23}
-              value={startHour}
-              disabled={saving}
-              onChange={(e) => onBoundChange('quiet_hours_start', e.target.value)}
-              className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            />
-          </label>
-          <label htmlFor={quietEndId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
-            {endLabel}
-            <input
-              id={quietEndId}
-              type="number"
-              min={0}
-              max={23}
-              value={endHour}
-              disabled={saving}
-              onChange={(e) => onBoundChange('quiet_hours_end', e.target.value)}
-              className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            />
-          </label>
+          <QuietHourInput
+            id={quietStartId}
+            label={startLabel}
+            value={startDraft}
+            disabled={saving}
+            onChange={setStartDraft}
+            onCommit={() => commitDraft('quiet_hours_start', startDraft, startHour, setStartDraft)}
+          />
+          <QuietHourInput
+            id={quietEndId}
+            label={endLabel}
+            value={endDraft}
+            disabled={saving}
+            onChange={setEndDraft}
+            onCommit={() => commitDraft('quiet_hours_end', endDraft, endHour, setEndDraft)}
+          />
         </div>
       )}
     </div>
@@ -226,7 +280,7 @@ function CategorySwitchList({
               aria-label={cat.label}
               disabled={cat.locked || saving}
               onClick={() => onToggle(cat.key, !checked)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              className={`${SWITCH_TOUCH_HITBOX_CLASS} disabled:cursor-not-allowed ${
                 checked ? 'bg-primary' : 'bg-muted'
               }`}
             >

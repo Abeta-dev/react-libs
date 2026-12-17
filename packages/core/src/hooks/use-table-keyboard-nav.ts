@@ -54,12 +54,27 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return Boolean(el.isContentEditable || el.getAttribute?.("contenteditable") === "true");
 }
 
+const NESTED_INTERACTIVE_SELECTOR = [
+  "a[href]",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "[role='button']",
+  "[role='link']",
+  "[role='listbox']",
+  "[role='slider']",
+  "[role='spinbutton']",
+  "[role='menu']",
+  "[role='combobox']",
+].join(", ");
+
 function isNestedInteractiveElement(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
   if (!target || target === currentTarget || typeof target !== "object" || !("closest" in target)) {
     return false;
   }
   const el = target as HTMLElement;
-  const closestInteractive = el.closest("a[href], button, input, select, textarea, [role='button'], [role='link']");
+  const closestInteractive = el.closest(NESTED_INTERACTIVE_SELECTOR);
   return Boolean(closestInteractive && closestInteractive !== currentTarget);
 }
 
@@ -93,16 +108,50 @@ function computeNextIndex(
   return null;
 }
 
+function isComposingKeyEvent(event: React.KeyboardEvent): boolean {
+  const native = event.nativeEvent as { isComposing?: boolean } | undefined;
+  return Boolean((event as unknown as { isComposing?: boolean }).isComposing || native?.isComposing);
+}
+
 function shouldIgnoreKeyEvent(event: React.KeyboardEvent, disabled: boolean, rowCount: number): boolean {
   return (
     disabled ||
     rowCount <= 0 ||
     event.defaultPrevented ||
+    isComposingKeyEvent(event) ||
     event.metaKey ||
     event.ctrlKey ||
     event.altKey ||
     isEditableTarget(event.target)
   );
+}
+
+function useStableRowRefs(rowCount: number) {
+  const rowNodeMapRef = React.useRef<Map<number, HTMLElement>>(new Map());
+  const refCallbacksRef = React.useRef<Map<number, (node: HTMLElement | null) => void>>(new Map());
+
+  React.useEffect(() => {
+    for (const key of rowNodeMapRef.current.keys()) {
+      if (key >= rowCount) rowNodeMapRef.current.delete(key);
+    }
+    for (const key of refCallbacksRef.current.keys()) {
+      if (key >= rowCount) refCallbacksRef.current.delete(key);
+    }
+  }, [rowCount]);
+
+  const getRowRef = React.useCallback((index: number): ((node: HTMLElement | null) => void) => {
+    let cb = refCallbacksRef.current.get(index);
+    if (!cb) {
+      cb = (node: HTMLElement | null) => {
+        if (node) rowNodeMapRef.current.set(index, node);
+        else rowNodeMapRef.current.delete(index);
+      };
+      refCallbacksRef.current.set(index, cb);
+    }
+    return cb;
+  }, []);
+
+  return { rowNodeMapRef, getRowRef };
 }
 
 /**
@@ -127,7 +176,7 @@ export function useTableKeyboardNav(
   const [uncontrolledIndex, setUncontrolledIndex] = React.useState<number>(() =>
     clampRowIndex(initialIndex, rowCount)
   );
-  const rowNodeMapRef = React.useRef<Map<number, HTMLElement>>(new Map());
+  const { rowNodeMapRef, getRowRef } = useStableRowRefs(rowCount);
   const activeIndex = clampRowIndex(isControlled ? controlledIndex : uncontrolledIndex, rowCount);
 
   React.useEffect(() => {
@@ -150,19 +199,20 @@ export function useTableKeyboardNav(
       setActiveIndex(clamped);
       rowNodeMapRef.current.get(clamped)?.focus?.();
     },
-    [rowCount, setActiveIndex]
+    [rowCount, rowNodeMapRef, setActiveIndex]
   );
 
   const handleKeyDown = React.useCallback(
     (event: React.KeyboardEvent) => {
       if (shouldIgnoreKeyEvent(event, disabled, rowCount)) return;
+      if (isNestedInteractiveElement(event.target, event.currentTarget)) return;
       const nextIndex = computeNextIndex(event.key, activeIndex, rowCount, loop, enableVimKeys);
       if (nextIndex !== null) {
         event.preventDefault();
         focusRow(nextIndex);
         return;
       }
-      if ((event.key === "Enter" || event.key === " ") && activeIndex >= 0 && !isNestedInteractiveElement(event.target, event.currentTarget)) {
+      if ((event.key === "Enter" || event.key === " ") && activeIndex >= 0) {
         event.preventDefault();
         onActivate?.(activeIndex, event);
       }
@@ -176,12 +226,9 @@ export function useTableKeyboardNav(
       "data-active-row": index === activeIndex ? "true" : undefined,
       onKeyDown: handleKeyDown,
       onFocus: () => { if (!disabled && index !== activeIndex) setActiveIndex(index); },
-      ref: (node: HTMLElement | null) => {
-        if (node) rowNodeMapRef.current.set(index, node);
-        else rowNodeMapRef.current.delete(index);
-      },
+      ref: getRowRef(index),
     }),
-    [activeIndex, disabled, handleKeyDown, setActiveIndex]
+    [activeIndex, disabled, getRowRef, handleKeyDown, setActiveIndex]
   );
 
   return { activeIndex, setActiveIndex, focusRow, handleKeyDown, getRowProps };

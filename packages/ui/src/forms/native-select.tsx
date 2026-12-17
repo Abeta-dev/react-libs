@@ -43,6 +43,19 @@ function getSizeClasses(size: NativeSelectSize): string {
   }
 }
 
+function resolveAriaInvalid(
+  isInvalid: boolean,
+  ariaInvalidProp: React.AriaAttributes["aria-invalid"]
+): React.AriaAttributes["aria-invalid"] {
+  if (!isInvalid) {
+    return undefined;
+  }
+  if (typeof ariaInvalidProp === "string" && ariaInvalidProp !== "false") {
+    return ariaInvalidProp;
+  }
+  return true;
+}
+
 /**
  * Accessible, zero-portal native `<select>` control styled with semantic design tokens,
  * custom non-interactive chevron (`aria-hidden="true"`), mobile-first `h-11 sm:h-9` height,
@@ -79,7 +92,10 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
       error ? errorId : undefined,
     ].filter(Boolean);
     const describedBy = describedByParts.length > 0 ? describedByParts.join(" ") : undefined;
-    const isInvalid = Boolean(error) || Boolean(ariaInvalidProp);
+    const isInvalid =
+      Boolean(error) ||
+      (ariaInvalidProp !== undefined && ariaInvalidProp !== false && ariaInvalidProp !== "false");
+    const resolvedAriaInvalid = resolveAriaInvalid(isInvalid, ariaInvalidProp);
 
     return (
       <div data-slot="native-select-field" className={cn("flex w-full flex-col gap-1.5", wrapperClassName)}>
@@ -99,7 +115,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
             id={selectId}
             data-slot="native-select"
             aria-describedby={describedBy}
-            aria-invalid={isInvalid ? true : undefined}
+            aria-invalid={resolvedAriaInvalid}
             className={cn(
               "w-full appearance-none rounded-md border border-input bg-background px-3 pr-9 text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               getSizeClasses(size),

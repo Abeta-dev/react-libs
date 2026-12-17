@@ -75,6 +75,36 @@ const CHUNK_ERROR_PATTERNS: ReadonlyArray<RegExp> = [
   /chunkloaderror/i,
 ];
 
+type SafeReadableKey = "payload" | "preventDefault" | "error" | "message" | "reason" | "name";
+
+function readSafeProperty(obj: unknown, key: SafeReadableKey): unknown {
+  if (!obj || typeof obj !== "object") {
+    return undefined;
+  }
+  try {
+    if (!(key in obj)) {
+      return undefined;
+    }
+    const record = obj as Partial<Record<SafeReadableKey, unknown>>;
+    switch (key) {
+      case "payload":
+        return record.payload;
+      case "preventDefault":
+        return record.preventDefault;
+      case "error":
+        return record.error;
+      case "message":
+        return record.message;
+      case "reason":
+        return record.reason;
+      case "name":
+        return record.name;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 function extractChunkErrorText(error: unknown, depth = 0): string {
   if (depth > 4 || error === null || error === undefined) {
     return "";
@@ -91,14 +121,13 @@ function extractChunkErrorText(error: unknown, depth = 0): string {
     return parts.filter(Boolean).join(" ");
   }
   if (typeof error === "object") {
-    const record = error as Record<string, unknown>;
-    const nameDesc = Object.getOwnPropertyDescriptor(record, "name");
-    const msgDesc = Object.getOwnPropertyDescriptor(record, "message");
-    const reasonDesc = Object.getOwnPropertyDescriptor(record, "reason");
+    const nameVal = readSafeProperty(error, "name");
+    const msgVal = readSafeProperty(error, "message");
+    const reasonVal = readSafeProperty(error, "reason");
     const parts = [
-      typeof nameDesc?.value === "string" ? nameDesc.value : "",
-      typeof msgDesc?.value === "string" ? msgDesc.value : "",
-      reasonDesc?.value !== undefined ? extractChunkErrorText(reasonDesc.value, depth + 1) : "",
+      typeof nameVal === "string" ? nameVal : "",
+      typeof msgVal === "string" ? msgVal : "",
+      reasonVal !== undefined ? extractChunkErrorText(reasonVal, depth + 1) : "",
     ];
     return parts.filter(Boolean).join(" ");
   }
@@ -171,22 +200,15 @@ function defaultSleep(ms: number): Promise<void> {
   });
 }
 
-function readEventProperty(event: unknown, key: string): unknown {
-  if (!event || typeof event !== "object") {
-    return undefined;
-  }
-  return Object.getOwnPropertyDescriptor(event, key)?.value;
-}
-
 function attachRecoveryEvents(
   target: ChunkEventTargetLike,
   tryRecover: (error: unknown) => ChunkRecoveryResult
 ): () => void {
   const onPreloadError = (event: unknown) => {
-    const payload = readEventProperty(event, "payload") ?? event;
+    const payload = readSafeProperty(event, "payload") ?? event;
     const result = tryRecover(payload);
     if (result.recovered) {
-      const prevent = readEventProperty(event, "preventDefault");
+      const prevent = readSafeProperty(event, "preventDefault");
       if (typeof prevent === "function") {
         (prevent as () => void).call(event);
       }
@@ -194,12 +216,12 @@ function attachRecoveryEvents(
   };
 
   const onError = (event: unknown) => {
-    const err = readEventProperty(event, "error") ?? readEventProperty(event, "message") ?? event;
+    const err = readSafeProperty(event, "error") ?? readSafeProperty(event, "message") ?? event;
     tryRecover(err);
   };
 
   const onRejection = (event: unknown) => {
-    tryRecover(readEventProperty(event, "reason") ?? event);
+    tryRecover(readSafeProperty(event, "reason") ?? event);
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);
@@ -254,7 +276,7 @@ export function createChunkRecoveryHandler(
         ? Math.max(lastAttemptMs, persistedMs)
         : (lastAttemptMs ?? persistedMs);
 
-    if (previousMs !== null && currentMs - previousMs < cooldownMs) {
+    if (previousMs !== null && currentMs >= previousMs && currentMs - previousMs < cooldownMs) {
       return { recovered: false, reason: "throttled" };
     }
     const triggerReload = resolveReload();

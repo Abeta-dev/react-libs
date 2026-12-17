@@ -269,7 +269,19 @@ export function createVersionCacheEvictor(
   const getStoredVersion = (): string | null =>
     readStoredVersionSafe(resolveStorage(), storageKey);
 
-  const evictNow = async (nextVersion?: string): Promise<VersionCacheEvictionResult> => {
+  let inFlight: Promise<VersionCacheEvictionResult> | null = null;
+  const runExclusive = (
+    task: () => Promise<VersionCacheEvictionResult>
+  ): Promise<VersionCacheEvictionResult> => {
+    if (inFlight) return inFlight;
+    const promise = task().finally(() => {
+      if (inFlight === promise) inFlight = null;
+    });
+    inFlight = promise;
+    return promise;
+  };
+
+  const performEviction = async (nextVersion?: string): Promise<VersionCacheEvictionResult> => {
     const targetVersion = (nextVersion ?? options.appVersion).trim();
     const storage = resolveStorage();
     const previousVersion = readStoredVersionSafe(storage, storageKey);
@@ -294,22 +306,26 @@ export function createVersionCacheEvictor(
     return result;
   };
 
-  const checkAndEvict = async (): Promise<VersionCacheEvictionResult> => {
-    const targetVersion = options.appVersion.trim();
-    const storage = resolveStorage();
-    if (!targetVersion || !storage) {
-      return makeNoopEvictionResult(null, targetVersion, "unavailable");
-    }
-    const previousVersion = readStoredVersionSafe(storage, storageKey);
-    if (previousVersion === targetVersion) {
-      return makeNoopEvictionResult(previousVersion, targetVersion, "unchanged");
-    }
-    if (previousVersion === null && !evictOnInitialInstall) {
-      persistVersionSafe(storage, storageKey, targetVersion);
-      return makeNoopEvictionResult(null, targetVersion, "initial_install");
-    }
-    return evictNow(targetVersion);
-  };
+  const evictNow = (nextVersion?: string): Promise<VersionCacheEvictionResult> =>
+    runExclusive(() => performEviction(nextVersion));
+
+  const checkAndEvict = (): Promise<VersionCacheEvictionResult> =>
+    runExclusive(async () => {
+      const targetVersion = options.appVersion.trim();
+      const storage = resolveStorage();
+      if (!targetVersion || !storage) {
+        return makeNoopEvictionResult(null, targetVersion, "unavailable");
+      }
+      const previousVersion = readStoredVersionSafe(storage, storageKey);
+      if (previousVersion === targetVersion) {
+        return makeNoopEvictionResult(previousVersion, targetVersion, "unchanged");
+      }
+      if (previousVersion === null && !evictOnInitialInstall) {
+        persistVersionSafe(storage, storageKey, targetVersion);
+        return makeNoopEvictionResult(null, targetVersion, "initial_install");
+      }
+      return performEviction(targetVersion);
+    });
 
   return { checkAndEvict, evictNow, getStoredVersion };
 }

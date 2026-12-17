@@ -423,6 +423,103 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     client.destroy();
   });
 
+  it('commits quiet-hours draft on blur/Enter without per-keystroke PATCH spam and expands switch touch targets', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    const updateSpy = vi.spyOn(transport, 'updatePreferences');
+    const client = new PushClient({ adapter, transport });
+
+    render(
+      <PushProvider client={client}>
+        <NotificationPreferencesCard />
+      </PushProvider>,
+    );
+
+    const quietSwitch = await screen.findByRole('switch', { name: 'Enable quiet hours' });
+    const promoSwitch = screen.getByRole('switch', { name: 'Offers & Promotions' });
+    expect(quietSwitch.className).toContain('after:-inset-y-2.5');
+    expect(promoSwitch.className).toContain('after:-inset-y-2.5');
+
+    // Enable quiet hours -> 1 patch
+    fireEvent.click(quietSwitch);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Start hour (0–23)')).toBeInTheDocument();
+    });
+    updateSpy.mockClear();
+
+    const startInput = screen.getByLabelText('Start hour (0–23)') as HTMLInputElement;
+    // Typing "2" then "23" must NOT fire PATCH on each keystroke
+    fireEvent.change(startInput, { target: { value: '2' } });
+    fireEvent.change(startInput, { target: { value: '23' } });
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Blur commits a single PATCH
+    fireEvent.blur(startInput);
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy).toHaveBeenCalledWith({ quiet_hours_start: 23 });
+
+    // Enter commits end hour once; invalid input reverts without firing PATCH
+    updateSpy.mockClear();
+    const endInput = screen.getByLabelText('End hour (0–23)') as HTMLInputElement;
+    fireEvent.change(endInput, { target: { value: '99' } });
+    fireEvent.blur(endInput);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(endInput.value).toBe('8');
+
+    fireEvent.change(endInput, { target: { value: '7' } });
+    fireEvent.keyDown(endInput, { key: 'Enter' });
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy).toHaveBeenCalledWith({ quiet_hours_end: 7 });
+
+    client.destroy();
+  });
+
+  it('usePopoverFocusTrap skips aria-hidden subtrees and includes contenteditable elements', async () => {
+    const { usePopoverFocusTrap } = await import('../react/popover-focus-trap');
+
+    function TrapHarness() {
+      const [open, setOpen] = React.useState(false);
+      const containerRef = React.useRef<HTMLDivElement>(null);
+      const panelRef = React.useRef<HTMLDivElement>(null);
+      const triggerRef = React.useRef<HTMLButtonElement>(null);
+      usePopoverFocusTrap(open, containerRef, panelRef, triggerRef, () => setOpen(false));
+
+      return (
+        <div ref={containerRef}>
+          <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+            Open trap
+          </button>
+          {open && (
+            <div ref={panelRef} role="dialog" tabIndex={-1}>
+              <div aria-hidden="true">
+                <button type="button">Hidden button</button>
+              </div>
+              <button type="button">Visible first</button>
+              <div contentEditable="true" suppressContentEditableWarning data-testid="editable-note">
+                Note
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    render(<TrapHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open trap' }));
+    const visibleFirst = screen.getByRole('button', { name: 'Visible first' });
+    const editable = screen.getByTestId('editable-note');
+    // Initial focus skips the aria-hidden button and lands on Visible first
+    expect(visibleFirst).toHaveFocus();
+
+    // Shift+Tab from first wraps to contenteditable element
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(editable).toHaveFocus();
+  });
+
   it('supports full i18n labels on PushPermissionBanner, NotificationPreferencesCard & NotificationBellInbox and traps keyboard focus with Escape restoration', async () => {
     const origSecure = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
     const origPushManager = Object.getOwnPropertyDescriptor(window, 'PushManager');
@@ -505,10 +602,30 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
       expect(dialog.contains(document.activeElement)).toBe(true);
 
+      // Header actions have touch-friendly min height & horizontal padding
+      const markAllBtn = screen.getByRole('button', { name: 'Tout marquer lu' });
+      const refreshBtn = screen.getByRole('button', { name: 'Actualiser' });
+      expect(markAllBtn.className).toContain('min-h-9');
+      expect(markAllBtn.className).toContain('px-2');
+      expect(refreshBtn.className).toContain('min-h-9');
+      expect(refreshBtn.className).toContain('px-2');
+
+      // defaultPrevented Escape must NOT dismiss the dialog
+      const cancelledEsc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+      cancelledEsc.preventDefault();
+      document.dispatchEvent(cancelledEsc);
+      expect(screen.getByRole('dialog', { name: 'Boîte de notifications' })).toBeInTheDocument();
+
       // Escape closes dialog and restores focus back to bell button
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog', { name: 'Boîte de notifications' })).not.toBeInTheDocument();
       expect(bellBtn).toHaveFocus();
+
+      // Re-open and dismiss via outside pointerdown (touch-safe)
+      fireEvent.click(bellBtn);
+      expect(await screen.findByRole('dialog', { name: 'Boîte de notifications' })).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole('dialog', { name: 'Boîte de notifications' })).not.toBeInTheDocument();
     } finally {
       client.destroy();
       if (origSecure) Object.defineProperty(window, 'isSecureContext', origSecure);

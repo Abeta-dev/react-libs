@@ -54,13 +54,18 @@ function useCountdownTimer(
   onComplete: () => void
 ): { remainingMs: number; cancel: () => boolean } {
   const [remainingMs, setRemainingMs] = React.useState<number>(safeDuration);
+  const remainingRef = React.useRef<number>(safeDuration);
   const settledRef = React.useRef<boolean>(false);
   const onCompleteRef = React.useRef(onComplete);
-  onCompleteRef.current = onComplete;
+
+  React.useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   React.useEffect(() => {
     if (open) {
       settledRef.current = false;
+      remainingRef.current = safeDuration;
       setRemainingMs(safeDuration);
     }
   }, [open, safeDuration]);
@@ -72,18 +77,17 @@ function useCountdownTimer(
       const nowMs = Date.now();
       const elapsed = Math.max(0, nowMs - lastTickMs);
       lastTickMs = nowMs;
-      setRemainingMs((prev) => {
-        const next = Math.max(0, prev - elapsed);
-        if (next === 0 && !settledRef.current) {
-          settledRef.current = true;
-          clearInterval(timer);
-          onCompleteRef.current();
-        }
-        return next;
-      });
+      const next = Math.max(0, remainingRef.current - elapsed);
+      remainingRef.current = next;
+      setRemainingMs(next);
+      if (next === 0 && !settledRef.current) {
+        settledRef.current = true;
+        clearInterval(timer);
+        onCompleteRef.current();
+      }
     }, safeTick);
     return () => clearInterval(timer);
-  }, [open, isPaused, safeTick]);
+  }, [open, isPaused, safeDuration, safeTick]);
 
   const cancel = React.useCallback((): boolean => {
     if (settledRef.current) return false;
@@ -186,7 +190,6 @@ export function CountdownUndoToast({
     <div
       role="status"
       aria-live="polite"
-      aria-atomic="true"
       data-slot="countdown-undo-toast"
       data-paused={isPaused ? "true" : "false"}
       onMouseEnter={() => { if (pauseOnHover) setHovered(true); }}
@@ -207,11 +210,13 @@ export function CountdownUndoToast({
           <div className="flex items-center gap-2 text-sm font-medium text-foreground">
             <span className="truncate">{message}</span>
             <span
+              aria-hidden="true"
               data-slot="countdown-undo-timer"
               className="shrink-0 tabular-nums text-xs font-normal text-muted-foreground"
             >
               {isPaused ? `${timeText} · ${pausedLabel}` : timeText}
             </span>
+            {isPaused ? <span className="sr-only">{pausedLabel}</span> : null}
           </div>
           {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
         </div>

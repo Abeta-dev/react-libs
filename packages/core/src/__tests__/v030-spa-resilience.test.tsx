@@ -115,7 +115,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(privateReload).toHaveBeenCalledTimes(1);
     });
 
-    it("attaches and detaches window preload/error/rejection listeners", () => {
+    it("attaches and detaches window preload/error/rejection listeners including real prototype-backed browser events", () => {
       const listeners = new Map<string, (e: unknown) => void>();
       const reload = vi.fn();
       const handler = createChunkRecoveryHandler({
@@ -129,21 +129,87 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         removeEventListener: (type) => listeners.delete(type),
       });
 
-      const preventDefault = vi.fn();
-      listeners.get("vite:preloadError")?.({
-        payload: new Error("Failed to fetch dynamically imported module"),
-        preventDefault,
+      // Real Event instance where preventDefault lives on Event.prototype and payload on prototype getter
+      const preloadEvent = new Event("vite:preloadError", { cancelable: true });
+      Object.defineProperty(preloadEvent, "payload", {
+        get: () => new Error("Failed to fetch dynamically imported module"),
+        configurable: true,
       });
+      listeners.get("vite:preloadError")?.(preloadEvent);
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(preventDefault).toHaveBeenCalledTimes(1);
+      expect(preloadEvent.defaultPrevented).toBe(true);
 
-      listeners.get("unhandledrejection")?.({
-        reason: new Error("Loading chunk 7 failed"),
+      // Real browser ErrorEvent where error/message are prototype getters
+      const errorEventWithErr = new ErrorEvent("error", {
+        error: new Error("Loading chunk 42 failed"),
       });
+      listeners.get("error")?.(errorEventWithErr);
       expect(reload).toHaveBeenCalledTimes(2);
+
+      const errorEventWithMsg = new ErrorEvent("error", {
+        message: "Importing a module script failed.",
+      });
+      listeners.get("error")?.(errorEventWithMsg);
+      expect(reload).toHaveBeenCalledTimes(3);
+
+      // Prototype-getter PromiseRejectionEvent-like object
+      const rejectionProto = {
+        get reason() {
+          return new Error("Loading chunk 7 failed");
+        },
+      };
+      listeners.get("unhandledrejection")?.(Object.create(rejectionProto));
+      expect(reload).toHaveBeenCalledTimes(4);
+
+      // Prototype-backed error & hostile getter handling
+      const protoErr = Object.create({
+        get name() {
+          return "ChunkLoadError";
+        },
+        get message() {
+          return "stale bundle";
+        },
+      });
+      expect(isChunkLoadError(protoErr)).toBe(true);
+
+      const hostileErr = Object.create({
+        get name() {
+          throw new Error("hostile getter");
+        },
+        get message() {
+          throw new Error("hostile getter");
+        },
+      });
+      expect(isChunkLoadError(hostileErr)).toBe(false);
 
       detach();
       expect(listeners.size).toBe(0);
+    });
+
+    it("does not permanently throttle when the system clock steps backward", () => {
+      const storage = createMemoryStorage();
+      let nowMs = 500_000;
+      const reload = vi.fn();
+      const handler = createChunkRecoveryHandler({
+        storage,
+        reload,
+        now: () => nowMs,
+        cooldownMs: 30_000,
+      });
+      const chunkErr = new Error("Failed to fetch dynamically imported module");
+
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // NTP step-back / future persisted timestamp must not trap recovery in throttled state
+      nowMs = 400_000;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reload).toHaveBeenCalledTimes(2);
+
+      // Normal forward cooldown still throttles after timestamp reset
+      nowMs = 410_000;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(reload).toHaveBeenCalledTimes(2);
     });
 
     it("retries dynamic imports with bounded exponential backoff and supports lazyWithRetry", async () => {
@@ -293,6 +359,38 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(res.evicted).toBe(false);
       expect(res.reason).toBe("unavailable");
     });
+
+    it("coalesces concurrent checkAndEvict() calls to prevent duplicate evictions and onEvicted callbacks", async () => {
+      const storage = createMemoryStorage();
+      storage.setItem("abeta:app-version", "1.0.0");
+
+      const cacheNames = new Set(["app-v1"]);
+      const deleteSpy = vi.fn(async (name: string) => {
+        await Promise.resolve();
+        return cacheNames.delete(name);
+      });
+      const onEvicted = vi.fn();
+      const evictor = createVersionCacheEvictor({
+        appVersion: "2.0.0",
+        storage,
+        caches: {
+          keys: async () => {
+            await Promise.resolve();
+            return Array.from(cacheNames);
+          },
+          delete: deleteSpy,
+        },
+        cachePrefixes: ["app-"],
+        onEvicted,
+      });
+
+      const [r1, r2] = await Promise.all([evictor.checkAndEvict(), evictor.checkAndEvict()]);
+      expect(r1).toBe(r2);
+      expect(r1.evicted).toBe(true);
+      expect(deleteSpy).toHaveBeenCalledTimes(1);
+      expect(onEvicted).toHaveBeenCalledTimes(1);
+      expect(evictor.getStoredVersion()).toBe("2.0.0");
+    });
   });
 
   describe("detectInAppWebView & buildAndroidIntentBreakoutUrl", () => {
@@ -322,8 +420,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
     it("builds strict https-only Android intent URLs and blocks unsafe schemes/injections", () => {
       const intentUrl = buildAndroidIntentBreakoutUrl("https://app.example.com/invite?code=42#top");
       expect(intentUrl).toBe(
-        "intent://app.example.com/invite?code=42#top#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Fapp.example.com%2Finvite%3Fcode%3D42%23top;end"
+        "intent://app.example.com/invite?code=42#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Fapp.example.com%2Finvite%3Fcode%3D42%23top;end"
       );
+      // Single `#Intent;` delimiter only (no dual-`#` malformed intent URI)
+      expect(intentUrl?.split("#")).toHaveLength(2);
 
       // Rejects http: by default, permits when explicitly enabled
       expect(buildAndroidIntentBreakoutUrl("http://app.example.com/test")).toBeNull();
@@ -331,10 +431,16 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         "scheme=http;"
       );
 
-      // Strips embedded #Intent directive injection in hash & encodes semicolons
+      // Rejects embedded userinfo credentials (prevents credential leakage into fallback URL)
+      expect(buildAndroidIntentBreakoutUrl("https://user:secret@app.example.com/path")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("https://user@app.example.com/path")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("https://:secret@app.example.com/path")).toBeNull();
+
+      // Strips embedded #Intent directive injection in hash (from both prefix and fallback URL) & encodes semicolons
       const sanitized = buildAndroidIntentBreakoutUrl("https://app.example.com/a;b#Intent;package=evil;end");
       expect(sanitized).toContain("intent://app.example.com/a%3Bb#Intent;scheme=https;package=com.android.chrome;");
       expect(sanitized).not.toContain("package=evil");
+      expect(sanitized).not.toContain("package%3Devil");
 
       // Rejects dangerous schemes, malformed URLs, and invalid package names
       expect(buildAndroidIntentBreakoutUrl("javascript:alert(1)")).toBeNull();
@@ -403,6 +509,43 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       const cleaned = normalizeDecodedDates(rawJson) as Record<string, unknown>;
       expect(Object.prototype.hasOwnProperty.call(cleaned, "__proto__")).toBe(false);
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
+    it("rejects impossible calendar dates, detects cross-realm Dates, and bounds diamond-DAG node visits", () => {
+      const crossRealmDate = {
+        [Symbol.toStringTag]: "Date",
+        getTime: () => Date.UTC(2026, 4, 1, 12, 0, 0),
+        toISOString: () => "2026-05-01T12:00:00.000Z",
+      };
+      expect(crossRealmDate instanceof Date).toBe(false);
+
+      const out = normalizeDecodedDates({
+        feb31: "2026-02-31T00:00:00Z",
+        apr31: "2026-04-31T00:00:00Z",
+        nonLeapFeb29: "2026-02-29T00:00:00Z",
+        leapFeb29: "2024-02-29T00:00:00Z",
+        badOffset: "2026-05-01T12:00:00+25:00",
+        badMinuteOffset: "2026-05-01T12:00:00+05:60",
+        crossRealm: crossRealmDate,
+      }) as Record<string, unknown>;
+
+      expect(out.feb31).toBe("2026-02-31T00:00:00Z");
+      expect(out.apr31).toBe("2026-04-31T00:00:00Z");
+      expect(out.nonLeapFeb29).toBe("2026-02-29T00:00:00Z");
+      expect(out.leapFeb29).toBe("2024-02-29T00:00:00.000Z");
+      expect(out.badOffset).toBe("2026-05-01T12:00:00+25:00");
+      expect(out.badMinuteOffset).toBe("2026-05-01T12:00:00+05:60");
+      expect(out.crossRealm).toBe("2026-05-01T12:00:00.000Z");
+
+      // Diamond DAG with 30 shared levels (2^30 paths) must terminate rapidly under maxNodes
+      let dag: Record<string, unknown> = { at: "2026-05-01T12:00:00Z" };
+      for (let i = 0; i < 30; i += 1) {
+        dag = { left: dag, right: dag };
+      }
+      const startMs = Date.now();
+      const bounded = normalizeDecodedDates(dag, { maxNodes: 200 }) as Record<string, unknown>;
+      expect(Date.now() - startMs).toBeLessThan(1000);
+      expect(bounded).toBeDefined();
     });
   });
 
@@ -505,6 +648,14 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     });
     expect(el.getAttribute("data-quality")).toBe("good");
 
+    // downlink === 0 while online must classify as "slow" (not "good")
+    act(() => {
+      connState.effectiveType = "4g";
+      connState.downlink = 0;
+      changeListeners.forEach((fn) => fn());
+    });
+    expect(el.getAttribute("data-quality")).toBe("slow");
+
     act(() => {
       Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
       window.dispatchEvent(new Event("offline"));
@@ -513,6 +664,39 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
 
     unmount();
     expect(changeListeners.size).toBe(0);
+  });
+
+  it("useConnectionQuality preserves referential stability when change events have unchanged metrics", () => {
+    const changeListeners = new Set<() => void>();
+    const connState = {
+      effectiveType: "4g",
+      saveData: false,
+      downlink: 10,
+      rtt: 50,
+      addEventListener: (_: string, fn: () => void) => changeListeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => changeListeners.delete(fn),
+    };
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    Object.defineProperty(navigator, "connection", { value: connState, configurable: true });
+
+    let renderCount = 0;
+    let lastSnapshot: ReturnType<typeof useConnectionQuality> | null = null;
+    function RenderCounter() {
+      renderCount += 1;
+      lastSnapshot = useConnectionQuality();
+      return <div data-testid="stable-conn">{lastSnapshot.quality}</div>;
+    }
+
+    render(<RenderCounter />);
+    const countAfterMount = renderCount;
+    const snapshotAfterMount = lastSnapshot;
+
+    // Dispatching change with identical attributes must NOT trigger re-render
+    act(() => {
+      changeListeners.forEach((fn) => fn());
+    });
+    expect(renderCount).toBe(countAfterMount);
+    expect(lastSnapshot).toBe(snapshotAfterMount);
   });
 
   it("useTableKeyboardNav supports ArrowUp/ArrowDown/Home/End/Enter/Space and Vim keys", () => {
@@ -571,5 +755,56 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     const nestedBtn = screen.getByRole("button", { name: "Action Alpha" });
     fireEvent.keyDown(nestedBtn, { key: "Enter" });
     expect(activated).toEqual([0, 0]);
+  });
+
+  it("useTableKeyboardNav keeps stable per-row ref identities and ignores IME composition & nested composite widgets", () => {
+    const refSnapshots: Array<Array<(node: HTMLElement | null) => void>> = [];
+
+    function StabilityDemo() {
+      const rows = ["Row 0", "Row 1"];
+      const nav = useTableKeyboardNav({ rowCount: rows.length });
+      const rowProps = rows.map((_, idx) => nav.getRowProps(idx));
+      refSnapshots.push(rowProps.map((p) => p.ref));
+
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...rowProps[idx]}>
+              <span>{label}</span>
+              <div role="listbox" aria-label={`Menu ${idx}`} tabIndex={0}>
+                Option A
+              </div>
+              <div role="slider" aria-label={`Slider ${idx}`} aria-valuenow={50} tabIndex={0} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<StabilityDemo />);
+    const items = screen.getAllByRole("listitem");
+    items[0]?.focus();
+
+    // IME composing event must be ignored
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown", isComposing: true });
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+
+    // Nested listbox and slider ArrowDown/Home/End must NOT be hijacked by row nav
+    const listbox = screen.getByRole("listbox", { name: "Menu 0" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+
+    const slider = screen.getByRole("slider", { name: "Slider 0" });
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+
+    // Move to row 1 and verify ref callbacks kept identical function references across renders
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveAttribute("tabindex", "0");
+    expect(refSnapshots.length).toBeGreaterThanOrEqual(2);
+    const firstRefs = refSnapshots[0]!;
+    const latestRefs = refSnapshots.at(-1)!;
+    expect(latestRefs[0]).toBe(firstRefs[0]);
+    expect(latestRefs[1]).toBe(firstRefs[1]);
   });
 });

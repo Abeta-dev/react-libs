@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type EffectiveConnectionType = "slow-2g" | "2g" | "3g" | "4g" | "unknown";
 export type ConnectionQualityTier = "offline" | "slow" | "good";
@@ -89,7 +89,7 @@ function readConnectionQuality(slowDownlinkMbps: number): ConnectionQualityInfo 
     (saveData ||
       effectiveType === "slow-2g" ||
       effectiveType === "2g" ||
-      (downlink !== null && downlink > 0 && downlink < slowDownlinkMbps));
+      (slowDownlinkMbps > 0 && downlink !== null && downlink >= 0 && downlink < slowDownlinkMbps));
 
   let quality: ConnectionQualityTier = "good";
   if (!online) {
@@ -109,6 +109,18 @@ function readConnectionQuality(slowDownlinkMbps: number): ConnectionQualityInfo 
   };
 }
 
+function isSameConnectionQuality(a: ConnectionQualityInfo, b: ConnectionQualityInfo): boolean {
+  return (
+    a.online === b.online &&
+    a.effectiveType === b.effectiveType &&
+    a.saveData === b.saveData &&
+    a.downlink === b.downlink &&
+    a.rtt === b.rtt &&
+    a.isSlow === b.isSlow &&
+    a.quality === b.quality
+  );
+}
+
 /**
  * SSR-hydration-safe hook tracking browser connectivity (`navigator.onLine`) and
  * Network Information API hints (`effectiveType`, `saveData`, `downlink`, `rtt`).
@@ -125,6 +137,7 @@ export function useConnectionQuality(
       : 1.5;
 
   const [info, setInfo] = useState<ConnectionQualityInfo>(SSR_DEFAULT_CONNECTION_QUALITY);
+  const infoRef = useRef<ConnectionQualityInfo>(SSR_DEFAULT_CONNECTION_QUALITY);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -132,7 +145,12 @@ export function useConnectionQuality(
     }
 
     const sync = () => {
-      setInfo(readConnectionQuality(slowDownlinkMbps));
+      const next = readConnectionQuality(slowDownlinkMbps);
+      if (isSameConnectionQuality(infoRef.current, next)) {
+        return;
+      }
+      infoRef.current = next;
+      setInfo((prev) => (isSameConnectionQuality(prev, next) ? prev : next));
     };
 
     sync();

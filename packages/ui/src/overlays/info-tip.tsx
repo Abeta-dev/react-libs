@@ -120,15 +120,22 @@ export function InfoTip({
   const suppressNextFocusRef = React.useRef<boolean>(false);
 
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+  const lastNotifiedOpenRef = React.useRef<boolean>(isOpen);
+
+  React.useEffect(() => {
+    lastNotifiedOpenRef.current = isOpen;
+  }, [isOpen]);
 
   const setOpenState = React.useCallback(
     (next: boolean, nextPinned?: boolean) => {
       if (nextPinned !== undefined) setPinned(nextPinned);
       else if (!next) setPinned(false);
+      if (next === isOpen || next === lastNotifiedOpenRef.current) return;
+      lastNotifiedOpenRef.current = next;
       if (!isControlled) setUncontrolledOpen(next);
       onOpenChange?.(next);
     },
-    [isControlled, onOpenChange]
+    [isControlled, isOpen, onOpenChange]
   );
 
   const closeTip = React.useCallback(() => setOpenState(false, false), [setOpenState]);
@@ -136,7 +143,7 @@ export function InfoTip({
 
   const handleBlur = (event: React.FocusEvent<HTMLSpanElement>) => {
     const nextTarget = event.relatedTarget as Node | null;
-    if (!pinned && (!nextTarget || !wrapperRef.current?.contains(nextTarget))) {
+    if (!nextTarget || !wrapperRef.current?.contains(nextTarget)) {
       closeTip();
     }
   };
@@ -158,8 +165,6 @@ export function InfoTip({
         ref={buttonRef}
         type="button"
         aria-label={ariaLabel}
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? tipId : undefined}
         aria-describedby={isOpen ? tipId : undefined}
         onFocus={() => {
           if (suppressNextFocusRef.current) {

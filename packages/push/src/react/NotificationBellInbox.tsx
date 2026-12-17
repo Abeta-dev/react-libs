@@ -153,12 +153,12 @@ function InboxHeader({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         {unreadCount > 0 && (
           <button
             type="button"
             onClick={onMarkAllRead}
-            className="text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-9 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-muted/60 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {markAllReadLabel}
           </button>
@@ -166,7 +166,7 @@ function InboxHeader({
         <button
           type="button"
           onClick={onRefresh}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-9 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {refreshLabel}
         </button>
@@ -174,7 +174,7 @@ function InboxHeader({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-9 min-w-9 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <svg
             width="14"

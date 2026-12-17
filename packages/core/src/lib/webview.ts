@@ -133,19 +133,24 @@ export function buildAndroidIntentBreakoutUrl(
     if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
       return null;
     }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
 
     const scheme = parsed.protocol === "https:" ? "https" : "http";
-    // Strip any embedded "#Intent" directive injection in fragments and percent-encode semicolons.
-    const rawHash = parsed.hash;
-    const safeHash =
-      rawHash && !/#intent\b/i.test(rawHash) ? rawHash.replaceAll(";", "%3B") : "";
+    // Omit raw `#` fragments from the `intent://` prefix so the URI always has a single `#Intent;`
+    // delimiter, while preserving safe hashes inside percent-encoded `S.browser_fallback_url`.
     const hostAndPath = `${parsed.host}${parsed.pathname}${parsed.search}`.replaceAll(";", "%3B");
+    const hasInjectedIntentHash = /#intent\b/i.test(parsed.hash);
+    const fallbackHref = hasInjectedIntentHash
+      ? `${parsed.origin}${parsed.pathname}${parsed.search}`
+      : parsed.href;
     const includeFallback = options?.includeFallbackUrl ?? true;
     const fallbackParam = includeFallback
-      ? `;S.browser_fallback_url=${encodeURIComponent(parsed.href)}`
+      ? `;S.browser_fallback_url=${encodeURIComponent(fallbackHref)}`
       : "";
 
-    return `intent://${hostAndPath}${safeHash}#Intent;scheme=${scheme};package=${packageName};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE${fallbackParam};end`;
+    return `intent://${hostAndPath}#Intent;scheme=${scheme};package=${packageName};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE${fallbackParam};end`;
   } catch {
     return null;
   }

@@ -14,35 +14,56 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
 
   describe("InfoTip (@abeta.dev/ui/info-tip)", () => {
     it("opens on hover, keyboard focus, and tap, dismisses on Escape/outside pointer, and passes axe", async () => {
+      const onOpenChange = vi.fn();
       const { container } = render(
         <div>
           <label htmlFor="demo-field">Tax rate</label>
-          <InfoTip content="Applied to net taxable value." ariaLabel="Tax rate help" placement="bottom" />
+          <InfoTip
+            content="Applied to net taxable value."
+            ariaLabel="Tax rate help"
+            placement="bottom"
+            onOpenChange={onOpenChange}
+          />
           <input id="demo-field" type="text" />
           <button type="button">Outside</button>
         </div>
       );
 
       const trigger = screen.getByRole("button", { name: "Tax rate help" });
-      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger).not.toHaveAttribute("aria-expanded");
+      expect(trigger).not.toHaveAttribute("aria-controls");
+      expect(trigger).not.toHaveAttribute("aria-describedby");
       expect(trigger.className).toContain("min-h-11");
 
       // Hover open + leave close
       fireEvent.mouseEnter(trigger.parentElement!);
-      expect(screen.getByRole("tooltip")).toHaveTextContent("Applied to net taxable value.");
+      const tooltip = screen.getByRole("tooltip");
+      expect(tooltip).toHaveTextContent("Applied to net taxable value.");
+      expect(trigger).toHaveAttribute("aria-describedby", tooltip.id);
       fireEvent.mouseLeave(trigger.parentElement!);
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-      // Mobile tap pin stays open on mouseLeave and passes axe-core
+      // Focus + click (tap) must invoke onOpenChange(true) only ONCE, pin on mouseLeave, and pass axe-core
+      onOpenChange.mockClear();
+      fireEvent.focus(trigger);
       fireEvent.click(trigger);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(true);
       fireEvent.mouseLeave(trigger.parentElement!);
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
-      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(trigger).not.toHaveAttribute("aria-expanded");
 
       const axeRes = await axe.run(container);
       expect(axeRes.violations).toEqual([]);
 
+      // Keyboard blur outside wrapper must close even while pinned
+      const outsideInput = screen.getByLabelText("Tax rate");
+      fireEvent.blur(trigger, { relatedTarget: outsideInput });
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
       // Escape closes and restores focus to trigger
+      fireEvent.click(trigger);
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
@@ -97,8 +118,10 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       fireEvent.keyDown(expressBtn, { key: "Delete" });
       expect(onRemove).toHaveBeenCalledTimes(1);
 
-      // Remove button click & Backspace
+      // Remove button click, Backspace, and expanded mobile touch hitbox
       const removePriority = screen.getByRole("button", { name: "Remove Priority" });
+      expect(removePriority.className).toContain("after:-inset-2");
+      expect(removePriority.className).toContain("sm:after:inset-0");
       fireEvent.keyDown(removePriority, { key: "Backspace" });
       fireEvent.click(removePriority);
       expect(onRemove).toHaveBeenCalledTimes(3);
@@ -147,6 +170,31 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       const axeRes = await axe.run(container);
       expect(axeRes.violations).toEqual([]);
     });
+
+    it("does not treat aria-invalid='false' as invalid and preserves non-false tokens", () => {
+      render(
+        <div>
+          <NativeSelect
+            label="Valid country"
+            aria-invalid="false"
+            options={[{ value: "IN", label: "India" }]}
+          />
+          <NativeSelect
+            label="Grammar check"
+            aria-invalid="grammar"
+            options={[{ value: "IN", label: "India" }]}
+          />
+        </div>
+      );
+
+      const validSelect = screen.getByLabelText("Valid country");
+      expect(validSelect).not.toHaveAttribute("aria-invalid");
+      expect(validSelect.className).not.toContain("border-destructive");
+
+      const grammarSelect = screen.getByLabelText("Grammar check");
+      expect(grammarSelect).toHaveAttribute("aria-invalid", "grammar");
+      expect(grammarSelect.className).toContain("border-destructive");
+    });
   });
 
   describe("CountdownUndoToast (@abeta.dev/ui/countdown-undo-toast)", () => {
@@ -176,6 +224,9 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
 
       const toast = screen.getByRole("status");
       expect(toast).toHaveAttribute("aria-live", "polite");
+      expect(toast).not.toHaveAttribute("aria-atomic");
+      const timerBadge = toast.querySelector('[data-slot="countdown-undo-timer"]');
+      expect(timerBadge).toHaveAttribute("aria-hidden", "true");
       expect(screen.getByRole("progressbar", { name: "Restore countdown" })).toBeInTheDocument();
 
       // Advance 1000ms -> still running
@@ -246,6 +297,53 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       );
       const axeRes = await axe.run(container);
       expect(axeRes.violations).toEqual([]);
+    });
+
+    it("safely runs parent state updates inside onCommit/onExpire under React.StrictMode without render-phase warnings", () => {
+      vi.useFakeTimers();
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      function StrictParent() {
+        const [open, setOpen] = React.useState(true);
+        const [committedCount, setCommittedCount] = React.useState(0);
+        const [expiredCount, setExpiredCount] = React.useState(0);
+
+        return (
+          <div>
+            <span data-testid="strict-counts">{`${committedCount}:${expiredCount}`}</span>
+            <CountdownUndoToast
+              open={open}
+              message="Archived"
+              durationMs={400}
+              tickIntervalMs={50}
+              onUndo={() => setOpen(false)}
+              onCommit={() => {
+                setCommittedCount((c) => c + 1);
+                setOpen(false);
+              }}
+              onExpire={() => setExpiredCount((c) => c + 1)}
+            />
+          </div>
+        );
+      }
+
+      try {
+        render(
+          <React.StrictMode>
+            <StrictParent />
+          </React.StrictMode>
+        );
+
+        act(() => {
+          vi.advanceTimersByTime(600);
+        });
+
+        expect(screen.getByTestId("strict-counts")).toHaveTextContent("1:1");
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
+        expect(consoleErrorSpy).not.toHaveBeenCalled();
+      } finally {
+        consoleErrorSpy.mockRestore();
+      }
     });
   });
 });

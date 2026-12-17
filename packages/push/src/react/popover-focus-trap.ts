@@ -8,13 +8,18 @@ const TABBABLE_QUERY = [
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
+  '[contenteditable="true"]',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
 function collectVisibleTabbables(panel: HTMLElement): HTMLElement[] {
   const nodes = Array.from(panel.querySelectorAll<HTMLElement>(TABBABLE_QUERY));
   return nodes.filter((node) => {
-    if (node.hidden || node.hasAttribute('disabled') || node.closest('[hidden], [inert]')) {
+    if (
+      node.hidden ||
+      node.hasAttribute('disabled') ||
+      node.closest('[hidden], [inert], [aria-hidden="true"]')
+    ) {
       return false;
     }
     if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
@@ -62,8 +67,11 @@ export function usePopoverFocusTrap(
   onClose: () => void
 ): void {
   const onCloseRef = React.useRef(onClose);
-  onCloseRef.current = onClose;
   const shouldRestoreFocusRef = React.useRef(false);
+
+  React.useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     if (!open || typeof document === 'undefined') {
@@ -84,6 +92,7 @@ export function usePopoverFocusTrap(
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (event.defaultPrevented || event.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
@@ -94,7 +103,7 @@ export function usePopoverFocusTrap(
       }
     };
 
-    const handleOutsidePointer = (event: MouseEvent) => {
+    const handleOutsidePointer = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
         shouldRestoreFocusRef.current = false;
@@ -103,11 +112,11 @@ export function usePopoverFocusTrap(
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleOutsidePointer);
+    document.addEventListener('pointerdown', handleOutsidePointer);
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleOutsidePointer);
+      document.removeEventListener('pointerdown', handleOutsidePointer);
       if (shouldRestoreFocusRef.current && triggerEl && triggerEl.isConnected) {
         triggerEl.focus();
       }
