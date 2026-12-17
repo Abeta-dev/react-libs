@@ -6,7 +6,9 @@
  * (`calculateGstTdsPaise`) with zero floating-point drift and zero React/DOM deps.
  */
 
-import { resolveIncomeTaxActLabel, type IstDateInput } from "./datetime-money";
+import { resolveIncomeTaxActLabel, todayIST, type IstDateInput } from "./datetime-money";
+
+const ITA_2025_EFFECTIVE_IST = "2026-04-01";
 
 export interface GSTCalculationResult {
   baseAmount: number;
@@ -99,7 +101,10 @@ export interface TdsSectionMetadata {
   defaultRateBps: number;
   section1961: string;
   section2025: string;
+  /** FY 2026-27 Income-tax Act, 2025 ITNS 281N 4-digit TRACES challan code (effective 2026-04-01 IST). */
   challanCode: string;
+  /** Legacy Income-tax Act, 1961 ITNS 281 challan code (prior to 2026-04-01 IST). */
+  legacyChallanCode: string;
 }
 
 export const FY_2026_27_TDS_SECTIONS: Readonly<
@@ -111,6 +116,7 @@ export const FY_2026_27_TDS_SECTIONS: Readonly<
     section1961: "",
     section2025: "",
     challanCode: "",
+    legacyChallanCode: "",
   }),
   "194J": Object.freeze({
     section: "194J",
@@ -118,41 +124,47 @@ export const FY_2026_27_TDS_SECTIONS: Readonly<
     section1961: "Section 194J",
     section2025: "Section 393(1)",
     challanCode: "1027",
+    legacyChallanCode: "94J",
   }),
   "194J_TECH": Object.freeze({
     section: "194J_TECH",
     defaultRateBps: 200,
     section1961: "Section 194J(1)(a)",
     section2025: "Section 393(1)",
-    challanCode: "1027",
+    challanCode: "1026",
+    legacyChallanCode: "94J",
   }),
   "194C": Object.freeze({
     section: "194C",
     defaultRateBps: 200,
     section1961: "Section 194C",
     section2025: "Section 393(1)",
-    challanCode: "1021",
+    challanCode: "1024",
+    legacyChallanCode: "94C",
   }),
   "194C_IND": Object.freeze({
     section: "194C_IND",
     defaultRateBps: 100,
     section1961: "Section 194C (Individual/HUF)",
     section2025: "Section 393(1)",
-    challanCode: "1021",
+    challanCode: "1023",
+    legacyChallanCode: "94C",
   }),
   "194H": Object.freeze({
     section: "194H",
     defaultRateBps: 200,
     section1961: "Section 194H",
     section2025: "Section 393(1)",
-    challanCode: "94H",
+    challanCode: "1006",
+    legacyChallanCode: "94H",
   }),
   "194R": Object.freeze({
     section: "194R",
     defaultRateBps: 1_000,
     section1961: "Section 194R",
     section2025: "Section 393(1)",
-    challanCode: "94R",
+    challanCode: "1033",
+    legacyChallanCode: "94R",
   }),
 });
 
@@ -203,7 +215,10 @@ export interface GstTdsPaiseResult {
   totalTdsPaise: number;
   /** Net cash payable after withholding (`Math.max(0, grossInvoicePaise - totalTdsPaise)`). */
   netCashPayablePaise: number;
+  /** Unrecovered TDS shortfall when `totalTdsPaise > grossInvoicePaise` (e.g. Section 194R catch-up exceeding cash payout). */
+  tdsShortfallPaise: number;
   statutoryLabel: string;
+  /** Date-aware challan code (4-digit ITNS 281N TRACES code on/after `2026-04-01` IST, legacy ITNS 281 code prior). */
   challanCode: string;
 }
 
@@ -227,6 +242,17 @@ function percentToBps(percent: number | undefined): number {
 function roundDivBigInt(numerator: bigint, denominator: bigint): number {
   if (denominator <= 0n || numerator <= 0n) return 0;
   return Number((numerator + denominator / 2n) / denominator);
+}
+
+function resolveChallanCode(
+  asOfDate: IstDateInput,
+  meta: Readonly<TdsSectionMetadata>
+): string {
+  const istDate = todayIST(asOfDate);
+  if (!istDate || istDate < ITA_2025_EFFECTIVE_IST) {
+    return meta.legacyChallanCode;
+  }
+  return meta.challanCode;
 }
 
 function resolveTdsSectionMetadata(section: TdsSectionCode): Readonly<TdsSectionMetadata> {
@@ -420,6 +446,7 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
 
   const totalTdsPaise = cashTdsPaise + sec194R.section194RTdsPaise;
   const netCashPayablePaise = Math.max(0, gst.grossInvoicePaise - totalTdsPaise);
+  const tdsShortfallPaise = Math.max(0, totalTdsPaise - gst.grossInvoicePaise);
 
   const labelMeta =
     tdsSection === "none" && sec194R.section194RTriggered
@@ -447,7 +474,8 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
     section194RTdsPaise: sec194R.section194RTdsPaise,
     totalTdsPaise,
     netCashPayablePaise,
+    tdsShortfallPaise,
     statutoryLabel,
-    challanCode: labelMeta.challanCode,
+    challanCode: resolveChallanCode(asOfDate, labelMeta),
   };
 }

@@ -164,6 +164,10 @@ jobs:
         run: |
           UI_NAME=$(node -p "require('./packages/ui/package.json').name")
           UI_VERSION=$(node -p "require('./packages/ui/package.json').version")
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          UI_CORE_DEP=$(node -p "require('./packages/ui/package.json').dependencies['${CORE_NAME}']")
+          test "${UI_CORE_DEP}" = "^${CORE_VERSION}" || test "${UI_CORE_DEP}" = "${CORE_VERSION}"
           if npm view "${UI_NAME}@${UI_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
             echo "ℹ️  ${UI_NAME}@${UI_VERSION} already exists on npm; leaving untouched."
           else
@@ -265,6 +269,10 @@ jobs:
           AUTH_NAME=$(node -p "require('./packages/auth/package.json').name")
           AUTH_VERSION=$(node -p "require('./packages/auth/package.json').version")
           test "$(node -p "require('./package.json').dependencies['${AUTH_NAME}']")" = "${AUTH_VERSION}"
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          UI_CORE_DEP=$(node -p "require('./packages/ui/package.json').dependencies['${CORE_NAME}']")
+          test "${UI_CORE_DEP}" = "^${CORE_VERSION}" || test "${UI_CORE_DEP}" = "${CORE_VERSION}"
           if npm view "${ROOT_NAME}@${ROOT_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
             echo "ℹ️  ${ROOT_NAME}@${ROOT_VERSION} already exists on npm; leaving untouched."
           else
@@ -357,12 +365,16 @@ jobs:
             }
           '
 
-          # Publish packages to GitHub Packages in strict dependency order:
-          # 1. @abeta-dev/ui
-          # 2. @abeta-dev/india
-          # 3. @abeta-dev/talent
-          # 4. @abeta-dev/auth
-          # 5. @abeta-dev/react-libs (root)
+          # Publish all 9 packages to GitHub Packages in strict dependency order:
+          # 1. @abeta-dev/core
+          # 2. @abeta-dev/ui
+          # 3. @abeta-dev/india
+          # 4. @abeta-dev/talent
+          # 5. @abeta-dev/auth
+          # 6. @abeta-dev/analytics
+          # 7. @abeta-dev/push
+          # 8. @abeta-dev/mcp
+          # 9. @abeta-dev/react-libs (root)
 
           PKGS=("packages/core" "packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
 

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Toaster as Sonner } from "sonner";
+import { cn } from "../lib/utils";
 
 export type SonnerTheme = "light" | "dark" | "system";
 
@@ -58,7 +59,15 @@ function resolveToasterTheme(
   return domTheme;
 }
 
-const Toaster = ({ theme, themeAdapter, ...props }: ToasterProps) => {
+const DEFAULT_TOAST_CLASS_NAMES = {
+  toast:
+    "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
+  description: "group-[.toast]:text-muted-foreground",
+  actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
+  cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+} as const;
+
+const Toaster = ({ theme, themeAdapter, className, toastOptions, ...props }: ToasterProps) => {
   // Deterministic SSR/hydration-safe default; DOM theme syncs post-mount.
   const [domTheme, setDomTheme] = React.useState<SonnerTheme>("system");
 
@@ -87,22 +96,22 @@ const Toaster = ({ theme, themeAdapter, ...props }: ToasterProps) => {
   }, [theme, themeAdapter]);
 
   const resolvedTheme = resolveToasterTheme(theme, themeAdapter, domTheme);
+  const mergedToastOptions: ToasterProps["toastOptions"] = {
+    ...toastOptions,
+    classNames: {
+      ...toastOptions?.classNames,
+      toast: cn(DEFAULT_TOAST_CLASS_NAMES.toast, toastOptions?.classNames?.toast),
+      description: cn(DEFAULT_TOAST_CLASS_NAMES.description, toastOptions?.classNames?.description),
+      actionButton: cn(DEFAULT_TOAST_CLASS_NAMES.actionButton, toastOptions?.classNames?.actionButton),
+      cancelButton: cn(DEFAULT_TOAST_CLASS_NAMES.cancelButton, toastOptions?.classNames?.cancelButton),
+    },
+  };
 
   return (
     <Sonner
       theme={resolvedTheme}
-      className="toaster group"
-      toastOptions={{
-        classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
-      }}
+      className={cn("toaster group", className)}
+      toastOptions={mergedToastOptions}
       {...props}
     />
   );

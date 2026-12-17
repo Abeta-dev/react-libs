@@ -79,29 +79,13 @@ export function resolveDataSheetLabels(
   overrides?: DataSheetLabels
 ): ResolvedDataSheetLabels {
   if (!overrides) return DEFAULT_DATA_SHEET_LABELS;
-  return {
-    searchPlaceholder: overrides.searchPlaceholder ?? DEFAULT_DATA_SHEET_LABELS.searchPlaceholder,
-    searchAriaLabel: overrides.searchAriaLabel ?? DEFAULT_DATA_SHEET_LABELS.searchAriaLabel,
-    columnsButton: overrides.columnsButton ?? DEFAULT_DATA_SHEET_LABELS.columnsButton,
-    resetLayout: overrides.resetLayout ?? DEFAULT_DATA_SHEET_LABELS.resetLayout,
-    densityCompact: overrides.densityCompact ?? DEFAULT_DATA_SHEET_LABELS.densityCompact,
-    densityComfortable: overrides.densityComfortable ?? DEFAULT_DATA_SHEET_LABELS.densityComfortable,
-    densityToggleAriaLabel:
-      overrides.densityToggleAriaLabel ?? DEFAULT_DATA_SHEET_LABELS.densityToggleAriaLabel,
-    exportCsv: overrides.exportCsv ?? DEFAULT_DATA_SHEET_LABELS.exportCsv,
-    copyTsv: overrides.copyTsv ?? DEFAULT_DATA_SHEET_LABELS.copyTsv,
-    copiedTsv: overrides.copiedTsv ?? DEFAULT_DATA_SHEET_LABELS.copiedTsv,
-    selectAllRows: overrides.selectAllRows ?? DEFAULT_DATA_SHEET_LABELS.selectAllRows,
-    selectRow: overrides.selectRow ?? DEFAULT_DATA_SHEET_LABELS.selectRow,
-    rowsSelected: overrides.rowsSelected ?? DEFAULT_DATA_SHEET_LABELS.rowsSelected,
-    emptyTitle: overrides.emptyTitle ?? DEFAULT_DATA_SHEET_LABELS.emptyTitle,
-    emptyDescription: overrides.emptyDescription ?? DEFAULT_DATA_SHEET_LABELS.emptyDescription,
-    noMatchingRows: overrides.noMatchingRows ?? DEFAULT_DATA_SHEET_LABELS.noMatchingRows,
-    totalsLabel: overrides.totalsLabel ?? DEFAULT_DATA_SHEET_LABELS.totalsLabel,
-    resizeColumnAriaLabel:
-      overrides.resizeColumnAriaLabel ?? DEFAULT_DATA_SHEET_LABELS.resizeColumnAriaLabel,
-    gridAriaLabel: overrides.gridAriaLabel ?? DEFAULT_DATA_SHEET_LABELS.gridAriaLabel,
-  };
+  const merged = new Map<string, unknown>(Object.entries(DEFAULT_DATA_SHEET_LABELS));
+  for (const [key, val] of Object.entries(overrides)) {
+    if (val !== undefined && merged.has(key)) {
+      merged.set(key, val);
+    }
+  }
+  return Object.fromEntries(merged) as ResolvedDataSheetLabels;
 }
 
 export interface DataSheetColumnMeta<TData = unknown> {

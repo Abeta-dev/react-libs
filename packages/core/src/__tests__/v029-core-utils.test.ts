@@ -31,6 +31,7 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(parseNonNeg("12.", 100)).toBe(1200);
     expect(parseNonNeg(".5", 100)).toBe(50);
     expect(parseNonNeg("1,234.56", 100)).toBe(123456);
+    expect(parseNonNeg("12,34,567.89", 100)).toBe(123456789);
     expect(parseNonNeg("42", 1)).toBe(42);
     expect(parseNonNeg("0", 100)).toBe(0);
   });
@@ -41,6 +42,10 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(parseNonNeg("1e5", 1)).toBeNull();
     expect(parseNonNeg("1,,000", 1)).toBeNull();
     expect(parseNonNeg(",500", 1)).toBeNull();
+    expect(parseNonNeg("12,50", 100)).toBeNull();
+    expect(parseNonNeg("1,234 567", 1)).toBeNull();
+    expect(parseNonNeg("1 2 3", 1)).toBeNull();
+    expect(parseNonNeg("9".repeat(80), 1)).toBeNull();
     expect(parseNonNeg("12.345", 100)).toBeNull();
     expect(parseNonNeg("12.5", 1)).toBeNull();
     expect(parseNonNeg(".", 100)).toBeNull();
@@ -89,18 +94,28 @@ describe("Multi-currency minor-unit money utilities", () => {
 
     expect(toMinor("19.99", "USD")).toBe(1999);
     expect(toMinor(19.99, "USD")).toBe(1999);
+    expect(toMinor(1.00499, "USD")).toBe(100);
+    expect(toMinor(1.005, "USD")).toBe(101);
+    expect(toMinor(1e-7, "USD")).toBe(0);
+    expect(toMinor("1,234.56", "USD")).toBe(123456);
+    expect(toMinor("12,34,567.50", "INR")).toBe(123456750);
     expect(toMinor(-10.25, "EUR")).toBe(-1025);
     expect(toMinor(500, "JPY")).toBe(500);
     expect(toMinor("1.255", "KWD")).toBe(1255);
     expect(Number.isNaN(toMinor("bad", "USD"))).toBe(true);
+    expect(Number.isNaN(toMinor("12,50", "EUR"))).toBe(true);
+    expect(Number.isNaN(toMinor("1,,,2.3,4", "USD"))).toBe(true);
 
     expect(fromMinor(1999, "USD")).toBeCloseTo(19.99, 6);
+    expect(fromMinor(-0, "USD")).toBe(0);
+    expect(Object.is(fromMinor(-0, "USD"), -0)).toBe(false);
     expect(fromMinor(500, "JPY")).toBe(500);
     expect(fromMinor(1255, "KWD")).toBeCloseTo(1.255, 6);
   });
 
   it("formats currency and unit costs cleanly", () => {
     expect(formatMinorCurrency(1999, "USD")).toBe("$19.99");
+    expect(formatMinorCurrency(-0, "USD")).toBe("$0.00");
     expect(formatMinorCurrency(500, "JPY")).toContain("500");
     expect(formatMinorCurrency(null, "USD")).toBe("—");
 
@@ -108,6 +123,7 @@ describe("Multi-currency minor-unit money utilities", () => {
       "$50.00 CPM"
     );
     expect(formatUnitCost(50000, 0, "USD")).toBe("—");
+    expect(formatUnitCost(1e15, 1e-308, "USD", { perUnits: 1e308 })).toBe("—");
   });
 });
 
@@ -133,11 +149,16 @@ describe("IANA timezone utilities", () => {
     expect(sameTimezone("Asia/Calcutta", "Asia/Kolkata")).toBe(true);
     expect(sameTimezone("UTC", "Asia/Kolkata")).toBe(false);
     expect(sameTimezone("America/Phoenix", "America/Denver")).toBe(false);
+    expect(sameTimezone("Africa/Cairo", "Europe/Athens")).toBe(false);
+    expect(sameTimezone("Asia/Jerusalem", "Europe/Athens")).toBe(false);
+    expect(sameTimezone("UTC", "Etc/UTC", new Date("invalid"))).toBe(false);
     expect(sameTimezone("Invalid/Zone", "UTC")).toBe(false);
 
     expect(utcHourLocal(10, "Asia/Kolkata")).toBe(15);
     expect(utcHourLocal(23, "UTC")).toBe(23);
     expect(Number.isNaN(utcHourLocal(25, "UTC"))).toBe(true);
+    expect(Number.isNaN(utcHourLocal(10.5, "UTC"))).toBe(true);
+    expect(Number.isNaN(utcHourLocal(10, "UTC", new Date("invalid")))).toBe(true);
   });
 });
 

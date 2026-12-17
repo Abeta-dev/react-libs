@@ -415,6 +415,7 @@ describe("usePlatform, usePWAInstall, useOfflineQueue & Platform/WhatsApp utilit
       });
 
       expect(outcomeResult?.outcome).toBe("dismissed");
+      expect(result.current.canInstall).toBe(false);
 
       // Calling promptInstall a second time should now return unsupported
       let secondOutcome: { outcome: string } | undefined;
@@ -444,6 +445,7 @@ describe("usePlatform, usePWAInstall, useOfflineQueue & Platform/WhatsApp utilit
       });
 
       expect(outcomeResult?.outcome).toBe("dismissed");
+      expect(result.current.canInstall).toBe(false);
     });
 
     it("removes beforeinstallprompt and appinstalled event listeners upon unmount", () => {

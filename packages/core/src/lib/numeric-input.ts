@@ -7,6 +7,7 @@
  */
 
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_INPUT_LENGTH = 64;
 
 function getPowerOfTenDecimals(scale: number): number | null {
   if (!Number.isSafeInteger(scale) || scale < 1) return null;
@@ -24,31 +25,6 @@ function isAsciiDigit(code: number): boolean {
   return code >= 48 && code <= 57;
 }
 
-function stripValidGrouping(segment: string): string | null {
-  let digits = "";
-  let prevWasSep = false;
-
-  for (let i = 0; i < segment.length; i += 1) {
-    const code = segment.charCodeAt(i);
-    if (isAsciiDigit(code)) {
-      digits += segment.charAt(i);
-      prevWasSep = false;
-      continue;
-    }
-    if (code === 44 || code === 32) {
-      // Reject leading separator, consecutive separators, or trailing separator
-      if (digits.length === 0 || prevWasSep || i === segment.length - 1) {
-        return null;
-      }
-      prevWasSep = true;
-      continue;
-    }
-    return null;
-  }
-
-  return digits;
-}
-
 function areAllAsciiDigits(segment: string): boolean {
   for (let i = 0; i < segment.length; i += 1) {
     if (!isAsciiDigit(segment.charCodeAt(i))) {
@@ -56,6 +32,31 @@ function areAllAsciiDigits(segment: string): boolean {
     }
   }
   return true;
+}
+
+function stripValidGrouping(segment: string): string | null {
+  const hasComma = segment.includes(",");
+  const hasSpace = segment.includes(" ");
+  if (hasComma && hasSpace) return null;
+  if (!hasComma && !hasSpace) {
+    return areAllAsciiDigits(segment) ? segment : null;
+  }
+
+  const sep = hasComma ? "," : " ";
+  const groups = segment.split(sep);
+  if (groups.some((g) => g.length === 0 || !areAllAsciiDigits(g))) {
+    return null;
+  }
+  const last = groups.at(-1);
+  if (!last || last.length !== 3) {
+    return null;
+  }
+  const first = groups.at(0) ?? "";
+  const middle = groups.slice(1, -1);
+  const isWestern = first.length <= 3 && middle.every((g) => g.length === 3);
+  const isIndian =
+    hasComma && first.length <= 2 && middle.length > 0 && middle.every((g) => g.length === 2);
+  return isWestern || isIndian ? groups.join("") : null;
 }
 
 function parseDecimalParts(
@@ -82,7 +83,7 @@ function parseDecimalParts(
  * Parses a non-negative decimal text string into an exact scaled safe integer using `BigInt`.
  *
  * - Returns `null` for empty strings, negatives, scientific notation (`1e5`),
- *   malformed separators (`1,,000`, `,5`), excess fractional precision, or `> MAX_SAFE_INTEGER`.
+ *   malformed separators (`1,,000`, `,5`, `12,50`), excess fractional precision, or `> MAX_SAFE_INTEGER`.
  * - Preserves trailing decimal drafts (`"12."` with `scale = 100` parses cleanly to `1200`).
  */
 export function parseNonNeg(raw: string, scale = 1): number | null {
@@ -90,7 +91,7 @@ export function parseNonNeg(raw: string, scale = 1): number | null {
     return null;
   }
   const trimmed = raw.trim();
-  if (trimmed.length === 0) return null;
+  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) return null;
 
   const parts = parseDecimalParts(trimmed);
   if (!parts) return null;

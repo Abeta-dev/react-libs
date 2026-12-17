@@ -271,5 +271,10 @@ describe("Sheet Component", () => {
     expect(dialog.className).toContain("text-foreground");
     expect(dialog.className).not.toContain("bg-white");
     expect(dialog.className).not.toContain("bg-slate-950");
+
+    const closeBtn = screen.getByRole("button", { name: "Close" });
+    expect(closeBtn.className).toContain("min-h-8");
+    expect(closeBtn.className).toContain("min-w-8");
+    expect(closeBtn.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 });

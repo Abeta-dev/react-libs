@@ -38,6 +38,11 @@ interface StoredSheetOverrides {
   density?: SheetDensity | undefined;
 }
 
+interface HydratedToken {
+  key: string | undefined;
+  adapter: SheetStorageAdapter | undefined;
+}
+
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 function resolveStorage(adapter?: SheetStorageAdapter): SheetStorageAdapter | null {
@@ -70,6 +75,15 @@ function sanitizeVisibilityMap(raw: unknown): VisibilityState {
     }
   }
   return Object.fromEntries(result);
+}
+
+function serializeVisibility(vis: VisibilityState | undefined): string {
+  if (!vis) return "";
+  return Object.entries(vis)
+    .filter(([k]) => !FORBIDDEN_KEYS.has(k))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}:${v ? "1" : "0"}`)
+    .join("|");
 }
 
 function buildVisibilityOverrides(
@@ -131,6 +145,25 @@ function writeStoredOverrides(
   }
 }
 
+function resolveHydratedState(
+  stored: StoredSheetOverrides | null,
+  defaultVisibility: VisibilityState,
+  defaultDensity: SheetDensity
+): { sizing: ColumnSizingState; visibility: VisibilityState; density: SheetDensity } {
+  if (!stored) {
+    return { sizing: {}, visibility: defaultVisibility, density: defaultDensity };
+  }
+  const density =
+    stored.density === "compact" || stored.density === "comfortable"
+      ? stored.density
+      : defaultDensity;
+  return {
+    sizing: sanitizeSizingMap(stored.sizing),
+    visibility: { ...defaultVisibility, ...sanitizeVisibilityMap(stored.visibility) },
+    density,
+  };
+}
+
 /**
  * Manages override-only column sizing, column visibility, and row density state
  * with SSR-hydration-safe persistence via an injectable `storageAdapter`.
@@ -139,31 +172,33 @@ export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResu
   const storageKey = options?.storageKey;
   const storageAdapter = options?.storageAdapter;
   const defaultDensity = options?.defaultDensity ?? "comfortable";
-  const defaultVisibility = React.useMemo(
-    () => options?.defaultVisibility ?? {},
-    [options?.defaultVisibility]
+  const defaultVisKey = serializeVisibility(options?.defaultVisibility);
+  const defaultVisibility = React.useMemo<VisibilityState>(
+    () => sanitizeVisibilityMap(options?.defaultVisibility),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stabilized via canonical defaultVisKey
+    [defaultVisKey]
   );
 
   const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>({});
-  const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>(defaultVisibility);
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(defaultVisibility);
   const [density, setDensityState] = React.useState<SheetDensity>(defaultDensity);
-  const hydratedRef = React.useRef(false);
+  const [hydratedToken, setHydratedToken] = React.useState<HydratedToken | null>(null);
 
   React.useEffect(() => {
     const stored = readStoredOverrides(resolveStorage(storageAdapter), storageKey);
-    if (stored) {
-      setColumnSizing(sanitizeSizingMap(stored.sizing));
-      setColumnVisibility({ ...defaultVisibility, ...sanitizeVisibilityMap(stored.visibility) });
-      if (stored.density === "compact" || stored.density === "comfortable") {
-        setDensityState(stored.density);
-      }
-    }
-    hydratedRef.current = true;
-  }, [storageAdapter, storageKey, defaultVisibility]);
+    const next = resolveHydratedState(stored, defaultVisibility, defaultDensity);
+    setColumnSizing(next.sizing);
+    setColumnVisibility(next.visibility);
+    setDensityState(next.density);
+    setHydratedToken({ key: storageKey, adapter: storageAdapter });
+  }, [storageAdapter, storageKey, defaultDensity, defaultVisibility]);
 
   React.useEffect(() => {
-    if (!hydratedRef.current) return;
+    const isHydrated =
+      Boolean(storageKey) &&
+      hydratedToken?.key === storageKey &&
+      hydratedToken?.adapter === storageAdapter;
+    if (!isHydrated) return;
     writeStoredOverrides(
       resolveStorage(storageAdapter),
       storageKey,
@@ -173,12 +208,11 @@ export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResu
       density,
       defaultDensity
     );
-  }, [columnSizing, columnVisibility, density, defaultDensity, defaultVisibility, storageAdapter, storageKey]);
+  }, [hydratedToken, columnSizing, columnVisibility, density, defaultDensity, defaultVisibility, storageAdapter, storageKey]);
 
   const onColumnSizingChange = React.useCallback((updater: Updater<ColumnSizingState>) => {
     setColumnSizing((prev) => (typeof updater === "function" ? updater(prev) : updater));
   }, []);
-
   const onColumnVisibilityChange = React.useCallback((updater: Updater<VisibilityState>) => {
     setColumnVisibility((prev) => (typeof updater === "function" ? updater(prev) : updater));
   }, []);

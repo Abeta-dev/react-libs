@@ -236,4 +236,146 @@ describe("DataSheet & Editable Cell Kit", () => {
     fireEvent.keyDown(codeInput, { key: "Enter" });
     expect(onCode).toHaveBeenCalledWith("SKU-99");
   });
+
+  it("exports accessorFn/nested columns, excludes __sheet_select__ from Ctrl+C, and avoids false Copied feedback on failure", async () => {
+    const onCopyTsv = vi.fn();
+    const onExportCsv = vi.fn();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    const execOrig = document.execCommand;
+    document.execCommand = vi.fn(() => false);
+
+    interface NestedRow {
+      id: string;
+      customer: { name: string };
+      units: number;
+    }
+    const nestedRows: NestedRow[] = [
+      { id: "n1", customer: { name: "Acme" }, units: 10 },
+      { id: "n2", customer: { name: "Globex" }, units: 25 },
+    ];
+    const nestedCols: ColumnDef<NestedRow, unknown>[] = [
+      { id: "customerName", header: "Customer", accessorFn: (r) => r.customer.name },
+      { accessorKey: "units", header: "Units" },
+    ];
+
+    try {
+      const { container } = render(
+        <DataSheet
+          columns={nestedCols}
+          data={nestedRows}
+          enableRowSelection
+          onCopyTsv={onCopyTsv}
+          onExportCsv={onExportCsv}
+        />
+      );
+
+      // Select from checkbox col 0 through col 2: __sheet_select__ must be excluded
+      const cell00 = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLTableCellElement;
+      const cell12 = container.querySelector('td[data-row="1"][data-col="2"]') as HTMLTableCellElement;
+      fireEvent.click(cell00);
+      fireEvent.click(cell12, { shiftKey: true });
+
+      await act(async () => {
+        fireEvent.keyDown(cell12, { key: "c", ctrlKey: true });
+        await Promise.resolve();
+      });
+
+      expect(onCopyTsv).toHaveBeenCalledWith("Acme\t10\nGlobex\t25");
+      // Clipboard failed => Copied feedback must NOT appear
+      expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+      expect(onExportCsv).toHaveBeenCalledTimes(1);
+      expect(onExportCsv.mock.calls[0]?.[0]).toContain('"Acme","10"');
+    } finally {
+      document.execCommand = execOrig;
+    }
+  });
+
+  it("isolates storageKey switches, clamps activeCell after filter shrink, opens accessible Columns popover with Escape return, and restores editable cell focus", async () => {
+    const storage = createMemoryStorage();
+    storage.store.set("sheet-a", JSON.stringify({ density: "compact" }));
+    storage.store.set("sheet-b", JSON.stringify({ sizing: { name: 320 } }));
+
+    const columns: ColumnDef<RowItem, unknown>[] = [
+      { accessorKey: "name", header: "Name" },
+      {
+        accessorKey: "url",
+        header: "URL",
+        cell: ({ row }) => <EditableUrlCell value={row.original.url} onCommit={vi.fn()} ariaLabel={`URL ${row.original.id}`} />,
+      },
+    ];
+
+    const { container, rerender } = render(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        storageKey="sheet-a"
+        storageAdapter={storage}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="sheet-grid-scroll"]')).toHaveAttribute("data-density", "compact");
+    });
+
+    // Switch storageKey from sheet-a to sheet-b: must NOT overwrite sheet-b with compact
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        storageKey="sheet-b"
+        storageAdapter={storage}
+      />
+    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="sheet-grid-scroll"]')).toHaveAttribute("data-density", "comfortable");
+    });
+    expect(storage.store.get("sheet-b")).toBe(JSON.stringify({ sizing: { name: 320 } }));
+
+    // Click row 1, then filter down to 1 row => grid must retain a tabbable cell (tabIndex=0)
+    const row1Cell = container.querySelector('td[data-row="1"][data-col="0"]') as HTMLTableCellElement;
+    fireEvent.click(row1Cell);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter rows" }), { target: { value: "Alpha" } });
+    expect(container.querySelector('td[tabindex="0"]')).not.toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter rows" }), { target: { value: "" } });
+
+    // Columns popover passes axe when open and Escape closes + refocuses trigger
+    const colsBtn = screen.getByRole("button", { name: "Columns" });
+    fireEvent.click(colsBtn);
+    expect(container.querySelector('[data-slot="sheet-columns-menu"]')).toBeInTheDocument();
+    const openAxe = await axe.run(container);
+    expect(openAxe.violations).toEqual([]);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(container.querySelector('[data-slot="sheet-columns-menu"]')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(colsBtn);
+
+    // EditableCodeCell handles stateful /g RegExp cleanly + Escape restores focus without committing on blur
+    const onCodeCommit = vi.fn();
+    const globalRegex = /^[A-Z0-9-]+$/g;
+    render(<EditableCodeCell value="A-1" transform="uppercase" pattern={globalRegex} onCommit={onCodeCommit} ariaLabel="Stateful code" />);
+    const trigger = screen.getByRole("button", { name: "Stateful code" });
+    fireEvent.click(trigger);
+    const input = screen.getByRole("textbox", { name: "Stateful code" });
+    fireEvent.change(input, { target: { value: "B-2" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.blur(input);
+    expect(onCodeCommit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Stateful code" }));
+
+    // Commit twice with stateful /g regex
+    fireEvent.click(screen.getByRole("button", { name: "Stateful code" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Stateful code" }), { target: { value: "C-3" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Stateful code" }), { key: "Enter" });
+    expect(onCodeCommit).toHaveBeenCalledWith("C-3");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stateful code" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Stateful code" }), { target: { value: "D-4" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Stateful code" }), { key: "Enter" });
+    expect(onCodeCommit).toHaveBeenCalledWith("D-4");
+  });
 });

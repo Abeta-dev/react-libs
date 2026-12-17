@@ -19,16 +19,17 @@ export function useDebounce<T>(
   options?: UseDebounceOptions
 ): T {
   const immediateEmpty = Boolean(options?.immediateEmpty);
+  const safeDelay = Number.isFinite(delay) && delay > 0 ? delay : 0;
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
   useEffect(() => {
-    if ((immediateEmpty && value === "") || delay <= 0) {
+    if ((immediateEmpty && value === "") || safeDelay === 0) {
       setDebouncedValue(value);
       return;
     }
-    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    const timer = setTimeout(() => setDebouncedValue(value), safeDelay);
     return () => clearTimeout(timer);
-  }, [value, delay, immediateEmpty]);
+  }, [value, safeDelay, immediateEmpty]);
 
   if (immediateEmpty && value === "") {
     return value;
@@ -47,7 +48,10 @@ export function useDebouncedCallback<TArgs extends readonly unknown[]>(
   delay = 400
 ): DebouncedCallback<TArgs> {
   const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
 
   const debounced = useMemo(
     () =>

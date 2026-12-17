@@ -28,6 +28,7 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(res.cashTdsPaise).toBe(1_000_000);
     expect(res.totalTdsPaise).toBe(1_000_000);
     expect(res.netCashPayablePaise).toBe(10_800_000);
+    expect(res.tdsShortfallPaise).toBe(0);
     expect(res.section194RTriggered).toBe(false);
     expect(res.challanCode).toBe("1027");
     expect(res.statutoryLabel).toBe("Section 393(1) (formerly Section 194J)");
@@ -58,19 +59,44 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(inclusive.cgstPaise).toBe(0);
     expect(inclusive.sgstPaise).toBe(0);
     expect(inclusive.tdsRateBps).toBe(200);
-    expect(inclusive.challanCode).toBe("1021");
+    expect(inclusive.challanCode).toBe("1024");
   });
 
-  it("supports 194C_IND (1%), 194J_TECH (2%), 194H (2%), and pre-2026-04-01 Income-tax Act 1961 labels", () => {
-    const ind = calculateGstTdsPaise({
+  it("supports verified FY 2026-27 ITNS 281N 4-digit TRACES codes and date-aware pre-2026-04-01 legacy challan codes", () => {
+    expect(FY_2026_27_TDS_SECTIONS["194C_IND"].challanCode).toBe("1023");
+    expect(FY_2026_27_TDS_SECTIONS["194C_IND"].legacyChallanCode).toBe("94C");
+    expect(FY_2026_27_TDS_SECTIONS["194C"].challanCode).toBe("1024");
+    expect(FY_2026_27_TDS_SECTIONS["194C"].legacyChallanCode).toBe("94C");
+    expect(FY_2026_27_TDS_SECTIONS["194J_TECH"].challanCode).toBe("1026");
+    expect(FY_2026_27_TDS_SECTIONS["194J_TECH"].legacyChallanCode).toBe("94J");
+    expect(FY_2026_27_TDS_SECTIONS["194J"].challanCode).toBe("1027");
+    expect(FY_2026_27_TDS_SECTIONS["194J"].legacyChallanCode).toBe("94J");
+    expect(FY_2026_27_TDS_SECTIONS["194H"].challanCode).toBe("1006");
+    expect(FY_2026_27_TDS_SECTIONS["194H"].legacyChallanCode).toBe("94H");
+    expect(FY_2026_27_TDS_SECTIONS["194R"].challanCode).toBe("1033");
+    expect(FY_2026_27_TDS_SECTIONS["194R"].legacyChallanCode).toBe("94R");
+
+    // Pre-2026-04-01 IST -> legacy 3-char ITNS 281 codes & Income-tax Act, 1961 labels
+    const indPre = calculateGstTdsPaise({
       amountPaise: 5_000_000,
       gstRatePercent: 0,
       tdsSection: "194C_IND",
       asOfDate: "2026-03-31T18:00:00Z", // 23:30 IST on 2026-03-31 (pre-ITA 2025)
     });
-    expect(ind.tdsRateBps).toBe(100);
-    expect(ind.cashTdsPaise).toBe(50_000);
-    expect(ind.statutoryLabel).toBe("Section 194C (Individual/HUF)");
+    expect(indPre.tdsRateBps).toBe(100);
+    expect(indPre.cashTdsPaise).toBe(50_000);
+    expect(indPre.statutoryLabel).toBe("Section 194C (Individual/HUF)");
+    expect(indPre.challanCode).toBe("94C");
+
+    // On/after 2026-04-01 IST -> 4-digit ITNS 281N TRACES codes & Section 393(1) labels
+    const indPost = calculateGstTdsPaise({
+      amountPaise: 5_000_000,
+      gstRatePercent: 0,
+      tdsSection: "194C_IND",
+      asOfDate: "2026-03-31T18:30:00Z", // 00:00 IST on 2026-04-01 (ITA 2025 effective)
+    });
+    expect(indPost.statutoryLabel).toBe("Section 393(1) (formerly Section 194C (Individual/HUF))");
+    expect(indPost.challanCode).toBe("1023");
 
     const tech = calculateGstTdsPaise({
       amountPaise: 5_000_000,
@@ -79,6 +105,15 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     });
     expect(tech.tdsRateBps).toBe(200);
     expect(tech.cashTdsPaise).toBe(100_000);
+    expect(tech.challanCode).toBe("1026");
+
+    const techPre = calculateGstTdsPaise({
+      amountPaise: 5_000_000,
+      gstRatePercent: 18,
+      tdsSection: "194J_TECH",
+      asOfDate: "2026-03-15",
+    });
+    expect(techPre.challanCode).toBe("94J");
 
     const comm = calculateGstTdsPaise({
       amountPaise: 5_000_000,
@@ -87,7 +122,15 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     });
     expect(comm.tdsRateBps).toBe(200);
     expect(comm.cashTdsPaise).toBe(100_000);
-    expect(FY_2026_27_TDS_SECTIONS["194H"].challanCode).toBe("94H");
+    expect(comm.challanCode).toBe("1006");
+
+    const commPre = calculateGstTdsPaise({
+      amountPaise: 5_000_000,
+      gstRatePercent: 18,
+      tdsSection: "194H",
+      asOfDate: "2026-03-15",
+    });
+    expect(commPre.challanCode).toBe("94H");
   });
 
   it("enforces Section 206AA 20% floor when hasPan is false", () => {
@@ -129,7 +172,7 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(crossing.section194RTdsPaise).toBe(250_000);
     expect(crossing.totalTdsPaise).toBe(750_000);
 
-    // 3. Prior FY already exceeded ₹20,000 -> only incremental barter taxed
+    // 3. Prior FY already exceeded ₹20,000 -> only incremental barter taxed; exposes tdsShortfallPaise when cash is ₹0
     const alreadyAbove = calculateGstTdsPaise({
       amountPaise: 0,
       gstRatePercent: 0,
@@ -139,7 +182,23 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(alreadyAbove.section194RTriggered).toBe(true);
     expect(alreadyAbove.section194RTaxablePaise).toBe(1_000_000);
     expect(alreadyAbove.section194RTdsPaise).toBe(100_000);
+    expect(alreadyAbove.netCashPayablePaise).toBe(0);
+    expect(alreadyAbove.tdsShortfallPaise).toBe(100_000);
+    expect(alreadyAbove.challanCode).toBe("1033");
     expect(alreadyAbove.statutoryLabel).toBe("Section 393(1) (formerly Section 194R)");
+
+    // 3b. Pre-2026-04-01 Section 194R catch-up shortfall with small cash invoice
+    const shortfallPre = calculateGstTdsPaise({
+      amountPaise: 100_000, // ₹1,000 cash + 0 GST = ₹1,000 gross
+      gstRatePercent: 0,
+      priorFYBarterBenefitPaise: 1_800_000,
+      barterBenefitPaise: 1_200_000, // ₹30,000 cumulative -> ₹3,000 TDS > ₹1,000 cash
+      asOfDate: "2026-03-20",
+    });
+    expect(shortfallPre.totalTdsPaise).toBe(300_000);
+    expect(shortfallPre.netCashPayablePaise).toBe(0);
+    expect(shortfallPre.tdsShortfallPaise).toBe(200_000);
+    expect(shortfallPre.challanCode).toBe("94R");
 
     // 4. Standalone tdsSection: "194R" using amountPaise as benefit value
     const standalone = calculateGstTdsPaise({
@@ -152,6 +211,8 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(standalone.section194RTdsPaise).toBe(300_000);
     expect(standalone.totalTdsPaise).toBe(300_000);
     expect(standalone.netCashPayablePaise).toBe(2_700_000);
+    expect(standalone.tdsShortfallPaise).toBe(0);
+    expect(standalone.challanCode).toBe("1033");
   });
 
   it("defensively handles zero, negative, and non-finite inputs without NaN", () => {
@@ -165,5 +226,6 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(res.totalGstPaise).toBe(0);
     expect(res.totalTdsPaise).toBe(0);
     expect(res.netCashPayablePaise).toBe(0);
+    expect(res.tdsShortfallPaise).toBe(0);
   });
 });
