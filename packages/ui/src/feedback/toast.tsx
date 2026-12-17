@@ -70,18 +70,24 @@ const ToastAction = React.forwardRef<
 ))
 ToastAction.displayName = ToastPrimitives.Action.displayName
 
+export interface ToastCloseProps
+  extends React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close> {
+  /** Localized accessible label for the close button (default: `"Close"`). */
+  closeLabel?: string | undefined
+}
+
 const ToastClose = React.forwardRef<
   React.ComponentRef<typeof ToastPrimitives.Close>,
-  React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close>
->(({ className, ...props }, ref) => (
+  ToastCloseProps
+>(({ className, closeLabel = "Close", ...props }, ref) => (
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 inline-flex min-h-8 min-w-8 items-center justify-center rounded-md p-1 text-current/70 opacity-70 transition-opacity hover:text-current hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-hover:opacity-100",
+      "absolute right-1 top-1 sm:right-2 sm:top-2 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md p-1 text-current/70 opacity-70 transition-opacity hover:text-current hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-hover:opacity-100",
       className
     )}
     toast-close=""
-    aria-label={props["aria-label"] ?? "Close"}
+    aria-label={props["aria-label"] ?? closeLabel}
     {...props}
   >
     <X className="h-4 w-4" aria-hidden="true" />

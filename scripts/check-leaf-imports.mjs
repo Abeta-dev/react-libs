@@ -34,6 +34,7 @@ const HEAVY_OPTIONAL_PEERS = [
   'next-themes',
   'react-day-picker',
   'react-hook-form',
+  '@tanstack/react-table',
 ];
 
 const UI_LEAF_BUNDLES = [
@@ -54,6 +55,8 @@ const UI_LEAF_BUNDLES = [
   { file: 'toast.js', allow: [] },
   { file: 'field.js', allow: [] },
   { file: 'input-group.js', allow: [] },
+  { file: 'range-inputs.js', allow: [] },
+  { file: 'data-sheet.js', allow: ['@tanstack/react-table'] },
   { file: 'card.js', allow: [] },
   { file: 'badge.js', allow: [] },
   { file: 'input.js', allow: [] },

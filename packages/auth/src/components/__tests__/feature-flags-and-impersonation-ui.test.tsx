@@ -314,4 +314,60 @@ describe('ImpersonationBanner', () => {
       vi.useRealTimers();
     }
   });
+
+  it('supports labels i18n, live countdown, onExpired single-fire callback, blockedMessage alert, placement, and semantic tokens', async () => {
+    const onExpired = vi.fn();
+    const { container, rerender } = render(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! - 125_000}
+        placement="bottom"
+        blockedMessage="Write actions are disabled in read-only impersonation mode."
+        onExpired={onExpired}
+        labels={{
+          ariaLabel: 'Session d’emprunt',
+          readOnly: 'Lecture seule',
+          impersonatingPrefix: 'En tant que',
+          exitLabel: 'Quitter',
+          remainingTime: (ms) => `${Math.ceil(ms / 60_000)} min restantes`,
+        }}
+        onExit={vi.fn()}
+      />
+    );
+
+    const region = screen.getByRole('region', { name: 'Session d’emprunt' });
+    expect(region).toHaveAttribute('data-placement', 'bottom');
+    expect(region.className).toContain('fixed');
+    expect(region.className).not.toContain('bg-amber-50');
+    expect(region.className).not.toContain('bg-red-50');
+
+    expect(screen.getByText('Lecture seule')).toBeInTheDocument();
+    expect(screen.getByText('3 min restantes')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Write actions are disabled in read-only impersonation mode.'
+    );
+    expect(onExpired).not.toHaveBeenCalled();
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+
+    // Transition to expired fires onExpired exactly once
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! + 1_000}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! + 2_000}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
 });

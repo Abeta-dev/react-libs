@@ -155,14 +155,14 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 185,
+    maxRawKb: 195,
     maxGzipKb: 35,
   },
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 50,
-    maxGzipKb: 15,
+    maxRawKb: 75,
+    maxGzipKb: 20,
   },
   {
     file: 'packages/core/dist/hooks.js',
@@ -205,6 +205,18 @@ const BUDGETS = [
     label: '@abeta.dev/ui/pdf-canvas',
     maxRawKb: 35,
     maxGzipKb: 9,
+  },
+  {
+    file: 'packages/ui/dist/range-inputs.js',
+    label: '@abeta.dev/ui/range-inputs',
+    maxRawKb: 16,
+    maxGzipKb: 5,
+  },
+  {
+    file: 'packages/ui/dist/data-sheet.js',
+    label: '@abeta.dev/ui/data-sheet',
+    maxRawKb: 60,
+    maxGzipKb: 16,
   },
 ];
 

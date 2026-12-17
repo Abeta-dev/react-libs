@@ -133,6 +133,8 @@ export {
 } from './components/feature-disabled-guard';
 export {
   ImpersonationBanner,
+  type ImpersonationBannerLabels,
+  type ImpersonationBannerPlacement,
   type ImpersonationBannerProps,
 } from './components/impersonation-banner';
 export {

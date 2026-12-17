@@ -3,6 +3,13 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
 
+export type AccessibleTabBarMobileLayout =
+  | "scroll"
+  | "wrap"
+  | "wrap-all"
+  | "grid-2"
+  | "grid-3";
+
 export interface AccessibleTabItem<TValue extends string = string> {
   /** Unique tab identifier passed to `onValueChange`. */
   value: TValue;
@@ -30,6 +37,21 @@ export interface AccessibleTabBarProps<TValue extends string = string>
   ariaLabel: string;
   /** Deterministic ID prefix pairing tabs and panels (`getTabPanelProps`). */
   idPrefix?: string | undefined;
+  /**
+   * Whether corresponding `role="tabpanel"` elements exist in the DOM.
+   * Defaults to `Boolean(idPrefix)` so standalone segmented filters omit dangling
+   * `aria-controls` attributes while paired tablists emit `aria-controls` automatically.
+   */
+  controlsPanels?: boolean | undefined;
+  /**
+   * Mobile layout strategy (`< 640px`):
+   * - `'scroll'` (default): single-row horizontal scroll with hidden scrollbar
+   * - `'wrap'`: wraps on mobile, horizontal scroll on `sm:+`
+   * - `'wrap-all'`: wraps across all breakpoints
+   * - `'grid-2'`: 2-column grid on mobile, inline flex row on `sm:+`
+   * - `'grid-3'`: 3-column grid on mobile, inline flex row on `sm:+`
+   */
+  mobileLayout?: AccessibleTabBarMobileLayout | undefined;
   /**
    * `'automatic'` (default) selects tabs immediately on Arrow/Home/End focus.
    * `'manual'` moves focus on Arrow/Home/End and activates on Enter/Space.
@@ -142,10 +164,33 @@ function getTabVariantClass(variant: "underline" | "pills", isSelected: boolean)
   );
 }
 
+function getMobileLayoutClass(layout: AccessibleTabBarMobileLayout): string {
+  switch (layout) {
+    case "wrap":
+      return "flex w-full max-w-full flex-wrap items-center gap-1 sm:flex-nowrap sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+    case "wrap-all":
+      return "flex w-full max-w-full flex-wrap items-center gap-1";
+    case "grid-2":
+      return "grid w-full grid-cols-2 gap-1 sm:flex sm:items-center";
+    case "grid-3":
+      return "grid w-full grid-cols-3 gap-1 sm:flex sm:items-center";
+    case "scroll":
+    default:
+      return "flex w-full max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  }
+}
+
+function scrollTabIntoView(el: HTMLButtonElement | null | undefined): void {
+  if (el && typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
 /**
  * WAI-ARIA compliant tab bar with roving `tabIndex`, `ArrowLeft`/`ArrowRight`/`Home`/`End`
- * keyboard navigation, disabled-tab skipping, `>= 44px` touch targets, horizontal mobile
- * scroll, and semantic design tokens.
+ * keyboard navigation, disabled-tab skipping, `>= 44px` touch targets, responsive mobile
+ * layouts (`scroll` | `wrap` | `wrap-all` | `grid-2` | `grid-3`), active-tab `scrollIntoView`,
+ * optional `controlsPanels` guard, and semantic design tokens.
  */
 export function AccessibleTabBar<TValue extends string = string>({
   tabs,
@@ -153,6 +198,8 @@ export function AccessibleTabBar<TValue extends string = string>({
   onValueChange,
   ariaLabel,
   idPrefix,
+  controlsPanels,
+  mobileLayout = "scroll",
   activationMode = "automatic",
   variant = "underline",
   className,
@@ -160,12 +207,17 @@ export function AccessibleTabBar<TValue extends string = string>({
 }: AccessibleTabBarProps<TValue>) {
   const generatedId = React.useId();
   const prefix = idPrefix ?? generatedId;
+  const shouldEmitControls = controlsPanels ?? Boolean(idPrefix);
 
   const buttonRefs = React.useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const enabledTabs = React.useMemo(() => tabs.filter((tab) => !tab.disabled), [tabs]);
 
   const activeIsEnabled = enabledTabs.some((tab) => tab.value === value);
   const tabbableValue = activeIsEnabled ? value : (enabledTabs.at(0)?.value ?? null);
+
+  React.useEffect(() => {
+    scrollTabIntoView(buttonRefs.current.get(value));
+  }, [value]);
 
   const handleKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -180,7 +232,9 @@ export function AccessibleTabBar<TValue extends string = string>({
       const target = getNextEnabledTab(enabledTabs, tab.value, navKey);
       if (!target) return;
       event.preventDefault();
-      buttonRefs.current.get(target.value)?.focus();
+      const targetEl = buttonRefs.current.get(target.value);
+      targetEl?.focus();
+      scrollTabIntoView(targetEl);
       if (activationMode === "automatic" && target.value !== value) {
         onValueChange(target.value);
       }
@@ -209,8 +263,9 @@ export function AccessibleTabBar<TValue extends string = string>({
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation="horizontal"
+      data-mobile-layout={mobileLayout}
       className={cn(
-        "flex w-full max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        getMobileLayoutClass(mobileLayout),
         containerVariantClass,
         className
       )}
@@ -219,7 +274,6 @@ export function AccessibleTabBar<TValue extends string = string>({
       {tabs.map((tab) => {
         const isSelected = tab.value === value;
         const isTabbable = tab.value === tabbableValue && !tab.disabled;
-
         const tabVariantClass = getTabVariantClass(variant, isSelected);
 
         return (
@@ -236,7 +290,7 @@ export function AccessibleTabBar<TValue extends string = string>({
             role="tab"
             id={getTabId(prefix, tab.value)}
             aria-selected={isSelected}
-            aria-controls={getTabPanelId(prefix, tab.value)}
+            aria-controls={shouldEmitControls ? getTabPanelId(prefix, tab.value) : undefined}
             aria-disabled={tab.disabled || undefined}
             disabled={tab.disabled}
             tabIndex={isTabbable ? 0 : -1}

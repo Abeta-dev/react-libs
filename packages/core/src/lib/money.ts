@@ -1,0 +1,251 @@
+/**
+ * Multi-currency integer minor-unit money utilities.
+ *
+ * Performs exact minor-unit conversions (`toMinor`, `fromMinor`, `minorFactor`)
+ * and locale-aware currency / unit-cost formatting (`formatMinorCurrency`, `formatUnitCost`)
+ * with zero floating-point drift and zero DOM/React dependencies.
+ */
+
+const ZERO_DECIMAL_CURRENCIES = new Set([
+  "BIF",
+  "CLP",
+  "DJF",
+  "GNF",
+  "ISK",
+  "JPY",
+  "KMF",
+  "KRW",
+  "PYG",
+  "RWF",
+  "UGX",
+  "VND",
+  "VUV",
+  "XAF",
+  "XOF",
+  "XPF",
+]);
+
+const THREE_DECIMAL_CURRENCIES = new Set([
+  "BHD",
+  "IQD",
+  "JOD",
+  "KWD",
+  "LYD",
+  "OMR",
+  "TND",
+]);
+
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function normalizeCurrencyCode(currency: string): string {
+  const code = typeof currency === "string" ? currency.trim().toUpperCase() : "";
+  return /^[A-Z]{3}$/.test(code) ? code : "USD";
+}
+
+function getCurrencyDecimals(currency: string): number {
+  const code = normalizeCurrencyCode(currency);
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) return 0;
+  if (THREE_DECIMAL_CURRENCIES.has(code)) return 3;
+  try {
+    const resolved = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+    }).resolvedOptions();
+    if (typeof resolved.maximumFractionDigits === "number") {
+      return resolved.maximumFractionDigits;
+    }
+  } catch {
+    // Fallback to standard 2-decimal currency minor units
+  }
+  return 2;
+}
+
+/**
+ * Returns the integer minor-unit multiplier for an ISO-4217 currency code
+ * (`1` for JPY/KRW/VND, `1000` for KWD/BHD/OMR, `100` for USD/EUR/GBP/INR/AED/etc.).
+ */
+export function minorFactor(currency: string): number {
+  const decimals = getCurrencyDecimals(currency);
+  if (decimals === 0) return 1;
+  if (decimals === 3) return 1000;
+  return 10 ** decimals;
+}
+
+function isOnlyAsciiDigits(segment: string): boolean {
+  for (let i = 0; i < segment.length; i += 1) {
+    const code = segment.charCodeAt(i);
+    if (code < 48 || code > 57) return false;
+  }
+  return true;
+}
+
+function parseMajorStringToMinor(raw: string, decimals: number): number {
+  const cleaned = raw.trim().replaceAll(",", "");
+  if (cleaned.length === 0) return Number.NaN;
+
+  let sign = 1n;
+  let body = cleaned;
+  const first = cleaned.charAt(0);
+  if (first === "-") {
+    sign = -1n;
+    body = cleaned.slice(1);
+  } else if (first === "+") {
+    body = cleaned.slice(1);
+  }
+
+  const dotIdx = body.indexOf(".");
+  if (dotIdx !== -1 && body.indexOf(".", dotIdx + 1) !== -1) {
+    return Number.NaN;
+  }
+
+  const intPart = dotIdx === -1 ? body : body.slice(0, dotIdx);
+  const fracPart = dotIdx === -1 ? "" : body.slice(dotIdx + 1);
+  if (
+    (intPart.length === 0 && fracPart.length === 0) ||
+    !isOnlyAsciiDigits(intPart) ||
+    !isOnlyAsciiDigits(fracPart)
+  ) {
+    return Number.NaN;
+  }
+
+  const scale = 10n ** BigInt(decimals);
+  const baseMinor = BigInt(intPart || "0") * scale;
+  const keptFrac = fracPart.slice(0, decimals).padEnd(decimals, "0");
+  const nextDigit = fracPart.length > decimals ? fracPart.charCodeAt(decimals) - 48 : 0;
+  const roundUp = nextDigit >= 5 ? 1n : 0n;
+  const magnitude = baseMinor + (decimals > 0 ? BigInt(keptFrac) : 0n) + roundUp;
+
+  if (magnitude > MAX_SAFE_BIGINT) {
+    return Number.NaN;
+  }
+  const signed = sign * magnitude;
+  return signed === 0n ? 0 : Number(signed);
+}
+
+/**
+ * Converts a major-unit currency amount (`number` or decimal `string`) to an exact
+ * integer minor-unit value (e.g. `toMinor("19.99", "USD") === 1999`, `toMinor(500, "JPY") === 500`).
+ */
+export function toMinor(major: number | string, currency = "USD"): number {
+  const decimals = getCurrencyDecimals(currency);
+  if (typeof major === "number") {
+    if (!Number.isFinite(major)) return Number.NaN;
+    return parseMajorStringToMinor(major.toFixed(decimals + 2), decimals);
+  }
+  if (typeof major === "string") {
+    return parseMajorStringToMinor(major, decimals);
+  }
+  return Number.NaN;
+}
+
+/**
+ * Converts an integer minor-unit amount back to major currency units
+ * (e.g. `fromMinor(1999, "USD") === 19.99`, `fromMinor(500, "JPY") === 500`).
+ */
+export function fromMinor(minor: number, currency = "USD"): number {
+  if (!Number.isFinite(minor)) return Number.NaN;
+  return minor / minorFactor(currency);
+}
+
+export interface FormatMinorCurrencyOptions {
+  /** BCP-47 locale string (default: `"en-US"`). */
+  locale?: string | undefined;
+  /** Compact notation e.g. `$1.2K` (default: `false`). */
+  compact?: boolean | undefined;
+  /** Force showing or hiding fractional decimals (defaults to currency standard). */
+  showDecimals?: boolean | undefined;
+}
+
+/**
+ * Formats an integer minor-unit amount as a localized currency string.
+ * Returns `"—"` for null, undefined, or non-finite inputs.
+ */
+export function formatMinorCurrency(
+  minor: number | null | undefined,
+  currency = "USD",
+  options?: FormatMinorCurrencyOptions
+): string {
+  if (minor == null || !Number.isFinite(minor)) {
+    return "—";
+  }
+
+  const code = normalizeCurrencyCode(currency);
+  const locale = options?.locale ?? "en-US";
+  const decimals = getCurrencyDecimals(code);
+  const major = minor / (decimals === 0 ? 1 : 10 ** decimals);
+
+  const fmtOptions: Intl.NumberFormatOptions = {
+    style: "currency",
+    currency: code,
+  };
+
+  if (options?.compact) {
+    fmtOptions.notation = "compact";
+    fmtOptions.maximumFractionDigits = 1;
+  } else if (options?.showDecimals === false) {
+    fmtOptions.minimumFractionDigits = 0;
+    fmtOptions.maximumFractionDigits = 0;
+  } else if (options?.showDecimals === true) {
+    fmtOptions.minimumFractionDigits = decimals;
+    fmtOptions.maximumFractionDigits = decimals;
+  }
+
+  try {
+    return new Intl.NumberFormat(locale, fmtOptions).format(major);
+  } catch {
+    return `${code} ${major.toFixed(decimals)}`;
+  }
+}
+
+export interface FormatUnitCostOptions {
+  /** BCP-47 locale string (default: `"en-US"`). */
+  locale?: string | undefined;
+  /** Batch denominator (e.g. `1` for per-unit cost, `1000` for cost per 1,000 units). Default: `1`. */
+  perUnits?: number | undefined;
+  /** Optional suffix appended to the formatted currency (e.g. `"/ 1K"` or `"/ unit"`). */
+  unitSuffix?: string | undefined;
+}
+
+/**
+ * Computes and formats unit cost from an integer minor-unit total and positive unit count.
+ * Returns `"—"` when total or units are missing, non-finite, or `units <= 0`.
+ */
+export function formatUnitCost(
+  totalMinor: number | null | undefined,
+  units: number | null | undefined,
+  currency = "USD",
+  options?: FormatUnitCostOptions
+): string {
+  if (
+    totalMinor == null ||
+    units == null ||
+    !Number.isFinite(totalMinor) ||
+    !Number.isFinite(units) ||
+    units <= 0
+  ) {
+    return "—";
+  }
+
+  const code = normalizeCurrencyCode(currency);
+  const locale = options?.locale ?? "en-US";
+  const perUnits =
+    options?.perUnits && Number.isFinite(options.perUnits) && options.perUnits > 0
+      ? options.perUnits
+      : 1;
+  const decimals = getCurrencyDecimals(code);
+  const majorPerBatch = (fromMinor(totalMinor, code) / units) * perUnits;
+
+  let formatted: string;
+  try {
+    formatted = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: Math.max(decimals, 2),
+    }).format(majorPerBatch);
+  } catch {
+    formatted = `${code} ${majorPerBatch.toFixed(Math.max(decimals, 2))}`;
+  }
+
+  return options?.unitSuffix ? `${formatted} ${options.unitSuffix}` : formatted;
+}

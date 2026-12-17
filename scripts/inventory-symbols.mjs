@@ -67,6 +67,8 @@ export function getExportedSymbols() {
     'packages/ui/src/forms/combobox.tsx',
     'packages/ui/src/forms/async-select.tsx',
     'packages/ui/src/forms/form.tsx',
+    'packages/ui/src/forms/range-inputs.tsx',
+    'packages/ui/src/data-sheet/index.ts',
     'packages/ui/src/core/calendar.tsx',
     'packages/ui/src/core/date-range-picker.tsx',
     'packages/ui/src/data-display/chart.tsx',

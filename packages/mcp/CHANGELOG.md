@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.29.0] - 2026-12-17
+
+### Changed
+- Rebuilt bundled offline knowledge artifacts (`context-graph.json`, `rag-chunks.jsonl`, `registry.json`, `llms.txt`) for `v0.29.0` including `@abeta.dev/ui/data-sheet`, `@abeta.dev/ui/range-inputs`, and expanded `@abeta.dev/core` utilities.
+
 ## [0.28.0] - 2026-12-17
 
 ### Changed

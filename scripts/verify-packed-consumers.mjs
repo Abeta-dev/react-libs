@@ -283,6 +283,8 @@ const importTargets = [
   \`\${uiPkgName}/toast\`,
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
+  \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/combobox\`,
   \`\${uiPkgName}/async-select\`,
   \`\${uiPkgName}/confetti\`,
@@ -348,6 +350,8 @@ const clientEntrypoints = [
   \`\${uiPkgName}/toast\`,
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
+  \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -434,6 +438,7 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
 
   // Verify ZERO optional peers exist in Fixture 3 node_modules
   const optionalPeers = [
+    '@tanstack/react-table',
     'canvas-confetti',
     'cmdk',
     'embla-carousel-react',
@@ -484,6 +489,7 @@ import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { ToastProvider, ToastViewport } from '@abeta.dev/ui/toast';
 import { Field, FieldLabel } from '@abeta.dev/ui/field';
 import { InputGroup } from '@abeta.dev/ui/input-group';
+import { RangeInputs } from '@abeta.dev/ui/range-inputs';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 
 export function ZeroPeerApp() {
@@ -517,6 +523,7 @@ export function ZeroPeerApp() {
       React.createElement(EmptyState, { title: 'Empty', description: 'Zero peers required' }),
       React.createElement(Field, { id: 'f1' }, React.createElement(FieldLabel, null, 'Field')),
       React.createElement(InputGroup, null, React.createElement('input', { 'aria-label': 'Grouped' })),
+      React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
       React.createElement(ResponsiveDialog, { open: false, onOpenChange: () => {}, title: 'Modal' }, 'Body'),
       React.createElement(InstallPwaBanner, null),
       React.createElement(NetworkStatusBanner, { isOnline: true, pendingCount: 0 }),

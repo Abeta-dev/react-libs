@@ -1,20 +1,73 @@
+"use client";
+
 import * as React from "react"
 
 import { cn } from "../lib/utils"
 
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+export interface InputProps extends React.ComponentProps<"input"> {
+  /** Optional leading unit, currency symbol, or icon rendered inside the input border. */
+  unitPrefix?: React.ReactNode | undefined
+  /** Optional trailing unit or suffix rendered inside the input border. */
+  unitSuffix?: React.ReactNode | undefined
+}
+
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, unitPrefix, unitSuffix, ...props }, ref) => {
+    const hasAdornment =
+      (unitPrefix !== undefined && unitPrefix !== null) ||
+      (unitSuffix !== undefined && unitSuffix !== null)
+
+    if (!hasAdornment) {
+      return (
+        <input
+          type={type}
+          className={cn(
+            "flex h-11 sm:h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+            "read-only:bg-muted/40 read-only:cursor-default read-only:focus-visible:ring-0 read-only:select-none",
+            className
+          )}
+          ref={ref}
+          {...props}
+        />
+      )
+    }
+
     return (
-      <input
-        type={type}
+      <div
+        data-slot="input-adorned-wrapper"
         className={cn(
-          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-          "read-only:bg-muted/40 read-only:cursor-default read-only:focus-visible:ring-0 read-only:select-none",
+          "flex h-11 sm:h-9 w-full items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:outline-none focus-within:ring-1 focus-within:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
           className
         )}
-        ref={ref}
-        {...props}
-      />
+      >
+        {unitPrefix !== undefined && unitPrefix !== null ? (
+          <span
+            data-slot="input-prefix"
+            className="inline-flex shrink-0 items-center pl-3 pr-1.5 text-sm text-muted-foreground select-none"
+          >
+            {unitPrefix}
+          </span>
+        ) : null}
+        <input
+          type={type}
+          className={cn(
+            "flex h-full min-w-0 flex-1 bg-transparent py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
+            "read-only:bg-muted/40 read-only:cursor-default read-only:select-none",
+            unitPrefix !== undefined && unitPrefix !== null ? "pl-1" : "pl-3",
+            unitSuffix !== undefined && unitSuffix !== null ? "pr-1" : "pr-3"
+          )}
+          ref={ref}
+          {...props}
+        />
+        {unitSuffix !== undefined && unitSuffix !== null ? (
+          <span
+            data-slot="input-suffix"
+            className="inline-flex shrink-0 items-center pl-1.5 pr-3 text-sm text-muted-foreground select-none"
+          >
+            {unitSuffix}
+          </span>
+        ) : null}
+      </div>
     )
   }
 )

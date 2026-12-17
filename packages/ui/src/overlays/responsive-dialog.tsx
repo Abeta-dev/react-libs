@@ -7,6 +7,8 @@ import { useFocusTrap } from "../hooks/use-focus-trap";
 import { cn } from "../lib/utils";
 
 export type ResponsiveDialogSize = "sm" | "md" | "lg" | "xl";
+export type ResponsiveDialogVariant = "modal" | "drawer";
+export type ResponsiveDialogHeadingLevel = "h1" | "h2" | "h3" | "h4";
 
 export interface ResponsiveDialogProps {
   /** Controlled open state. */
@@ -15,13 +17,21 @@ export interface ResponsiveDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Dialog heading rendered in the header and bound via `aria-labelledby`. */
   title?: React.ReactNode | undefined;
+  /** Optional leading icon or visual prefix rendered inline before the title. */
+  titlePrefix?: React.ReactNode | undefined;
+  /** Optional badge or status pill rendered inline after the title. */
+  titleBadge?: React.ReactNode | undefined;
+  /** Heading element tag for the title (default: `'h2'`). */
+  titleAs?: ResponsiveDialogHeadingLevel | undefined;
   /** Supporting description rendered under the title and bound via `aria-describedby`. */
   description?: React.ReactNode | undefined;
   /** Optional sticky footer (action buttons). Stacks vertically on mobile and aligns right on `sm:+`. */
   footer?: React.ReactNode | undefined;
   /** Primary scrollable dialog body. */
   children?: React.ReactNode | undefined;
-  /** Desktop modal max-width preset (default: `'md'`). */
+  /** Desktop presentation mode: centered `'modal'` (default) or right-side `'drawer'`. Mobile always renders as a bottom sheet. */
+  variant?: ResponsiveDialogVariant | undefined;
+  /** Desktop modal/drawer max-width preset (default: `'md'`). */
   size?: ResponsiveDialogSize | undefined;
   /** ARIA dialog role (default: `'dialog'`). */
   role?: "dialog" | "alertdialog" | undefined;
@@ -59,6 +69,9 @@ function getDialogSizeClass(size: ResponsiveDialogSize): string {
 
 interface ResponsiveDialogHeaderProps {
   title: React.ReactNode;
+  titlePrefix: React.ReactNode;
+  titleBadge: React.ReactNode;
+  titleAs: ResponsiveDialogHeadingLevel;
   description: React.ReactNode;
   titleId: string;
   descriptionId: string;
@@ -69,6 +82,9 @@ interface ResponsiveDialogHeaderProps {
 
 function ResponsiveDialogHeader({
   title,
+  titlePrefix,
+  titleBadge,
+  titleAs,
   description,
   titleId,
   descriptionId,
@@ -80,16 +96,30 @@ function ResponsiveDialogHeader({
     return null;
   }
 
+  const HeadingTag = titleAs;
+
   return (
     <div className="flex items-start justify-between gap-3 border-b border-border px-5 pb-3.5 pt-4 sm:px-6 sm:pt-5">
       <div className="min-w-0 flex-1 space-y-1">
         {title ? (
-          <h2
-            id={titleId}
-            className="text-base font-semibold leading-snug tracking-tight text-foreground sm:text-lg"
-          >
-            {title}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {titlePrefix ? (
+              <span data-slot="responsive-dialog-title-prefix" className="inline-flex shrink-0 items-center">
+                {titlePrefix}
+              </span>
+            ) : null}
+            <HeadingTag
+              id={titleId}
+              className="text-base font-semibold leading-snug tracking-tight text-foreground sm:text-lg"
+            >
+              {title}
+            </HeadingTag>
+            {titleBadge ? (
+              <span data-slot="responsive-dialog-title-badge" className="inline-flex shrink-0 items-center">
+                {titleBadge}
+              </span>
+            ) : null}
+          </div>
         ) : null}
         {description ? (
           <p id={descriptionId} className="text-sm text-muted-foreground">
@@ -116,43 +146,23 @@ function ResponsiveDialogHeader({
   );
 }
 
-let activeScrollLocks = 0;
-let savedBodyOverflow: string | null = null;
-
-function acquireBodyScrollLock(): () => void {
-  if (typeof document === "undefined" || !document.body) {
-    return () => {};
-  }
-  if (activeScrollLocks === 0) {
-    savedBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-  }
-  activeScrollLocks += 1;
-
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    activeScrollLocks = Math.max(0, activeScrollLocks - 1);
-    if (activeScrollLocks === 0 && typeof document !== "undefined" && document.body) {
-      document.body.style.overflow = savedBodyOverflow ?? "";
-      savedBodyOverflow = null;
-    }
-  };
-}
-
 /**
- * Focus-trapped responsive modal that renders as a centered dialog on `sm:+` viewports
- * and a thumb-friendly bottom sheet on mobile (`< 640px`) viewports, with Escape handling,
- * ref-counted body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
+ * Focus-trapped responsive modal/drawer that renders as a thumb-friendly bottom sheet
+ * on mobile (`< 640px`) and either a centered modal (`variant="modal"`) or right-side
+ * drawer (`variant="drawer"`) on `sm:+` viewports, with LIFO Escape handling, ref-counted
+ * body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
  */
 export function ResponsiveDialog({
   open,
   onOpenChange,
   title,
+  titlePrefix,
+  titleBadge,
+  titleAs = "h2",
   description,
   footer,
   children,
+  variant = "modal",
   size = "md",
   role = "dialog",
   showCloseButton = true,
@@ -177,24 +187,25 @@ export function ResponsiveDialog({
     onOpenChange(false);
   }, [onOpenChange]);
 
-  useFocusTrap(dialogRef, open, closeOnEscape ? handleClose : undefined);
-
-  React.useEffect(() => {
-    if (!open) {
-      return;
-    }
-    return acquireBodyScrollLock();
-  }, [open]);
+  useFocusTrap(dialogRef, open, closeOnEscape ? handleClose : undefined, {
+    lockBodyScroll: true,
+    stopEscapePropagation: true,
+  });
 
   if (!open) {
     return null;
   }
 
+  const isDrawer = variant === "drawer";
+  const wrapperClass = isDrawer
+    ? "fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end sm:p-0"
+    : "fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4";
+  const desktopSurfaceClass = isDrawer
+    ? "sm:h-full sm:max-h-dvh sm:rounded-none sm:rounded-l-xl sm:border-y-0 sm:border-r-0"
+    : "sm:max-h-[85dvh] sm:rounded-xl";
+
   const dialogTree = (
-    <div
-      data-slot="responsive-dialog-wrapper"
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
-    >
+    <div data-slot="responsive-dialog-wrapper" className={wrapperClass}>
       <div
         role="presentation"
         aria-hidden="true"
@@ -211,10 +222,11 @@ export function ResponsiveDialog({
         aria-label={!title ? (ariaLabel ?? "Dialog") : undefined}
         aria-describedby={description ? descriptionId : undefined}
         data-slot="responsive-dialog-surface"
+        data-variant={variant}
         className={cn(
           "relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden",
           "rounded-t-2xl border border-border bg-background text-foreground shadow-xl",
-          "sm:max-h-[85dvh] sm:rounded-xl",
+          desktopSurfaceClass,
           getDialogSizeClass(size),
           className
         )}
@@ -226,6 +238,9 @@ export function ResponsiveDialog({
 
         <ResponsiveDialogHeader
           title={title}
+          titlePrefix={titlePrefix}
+          titleBadge={titleBadge}
+          titleAs={titleAs}
           description={description}
           titleId={titleId}
           descriptionId={descriptionId}

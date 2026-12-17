@@ -11,6 +11,8 @@ export interface InstallPwaBannerProps {
   appDescription?: string;
   appIcon?: React.ReactNode;
   storageKey?: string;
+  /** Localized accessible label for the dismiss button (default: `"Dismiss banner"`). */
+  closeLabel?: string | undefined;
   className?: string;
   onInstall?: () => void;
   onDismiss?: () => void;
@@ -21,6 +23,7 @@ export function InstallPwaBanner({
   appDescription = 'Add to your home screen for quick offline access and high-speed loading.',
   appIcon,
   storageKey = 'pwa_install_banner_dismissed',
+  closeLabel = 'Dismiss banner',
   className,
   onInstall,
   onDismiss,
@@ -133,8 +136,8 @@ export function InstallPwaBanner({
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Dismiss banner"
-          className="text-muted-foreground hover:text-foreground p-1 rounded-lg transition-colors -mr-1 -mt-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          aria-label={closeLabel}
+          className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg transition-colors -mr-2 -mt-2 sm:-mr-1 sm:-mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

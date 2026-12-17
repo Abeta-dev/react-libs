@@ -1,2 +1,6 @@
 "use client";
-export { useDebounce } from "@abeta.dev/core/hooks";
+export {
+  useDebounce,
+  useDebouncedCallback,
+  type UseDebounceOptions,
+} from "@abeta.dev/core/hooks";

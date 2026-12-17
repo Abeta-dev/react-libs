@@ -1,1 +1,5 @@
-export { safeHttpUrl } from "@abeta.dev/core/utils";
+export {
+  safeAllowedHostUrl,
+  safeHttpUrl,
+  type SafeAllowedHostUrlOptions,
+} from "@abeta.dev/core/utils";

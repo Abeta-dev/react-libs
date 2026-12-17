@@ -109,6 +109,8 @@ import {
   useOfflineQueue as coreUseOfflineQueue,
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
+import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
+import { DataSheet } from "../../packages/ui/src/data-sheet/index";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -445,6 +447,32 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
             expiresAt: 1_800_000_000_000,
           }}
           nowMs={1_799_000_000_000}
+        />
+      ),
+    },
+    {
+      name: "RangeInputs",
+      element: (
+        <RangeInputs
+          legend="SSR Budget"
+          min={1000}
+          max={5000}
+          scale={100}
+          unitPrefix="$"
+          onChange={() => {}}
+        />
+      ),
+    },
+    {
+      name: "DataSheet",
+      element: (
+        <DataSheet
+          columns={[
+            { accessorKey: "name", header: "Name" },
+            { accessorKey: "amount", header: "Amount" },
+          ]}
+          data={[{ name: "SSR Plan", amount: 42 }]}
+          caption="SSR Sheet"
         />
       ),
     },

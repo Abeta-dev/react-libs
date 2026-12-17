@@ -1,2 +1,2 @@
 "use client";
-export { useFocusTrap } from "@abeta.dev/core/hooks";
+export { useFocusTrap, type UseFocusTrapOptions } from "@abeta.dev/core/hooks";

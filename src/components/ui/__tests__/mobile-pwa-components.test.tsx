@@ -22,6 +22,10 @@ vi.mock("../../../hooks/use-platform", () => ({
   usePlatform: () => mockPlatformState,
 }));
 
+vi.mock("../../../../packages/ui/src/hooks/use-platform", () => ({
+  usePlatform: () => mockPlatformState,
+}));
+
 describe("Mobile & PWA UI Components", () => {
   beforeEach(() => {
     vi.clearAllMocks();
