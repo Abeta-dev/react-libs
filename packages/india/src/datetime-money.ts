@@ -91,7 +91,7 @@ function toIstParts(date: Date): { year: number; month: number; day: number } {
 }
 
 function groupIndianInteger(whole: number): string {
-  const digits = String(whole);
+  const digits = whole >= 1e21 ? BigInt(whole).toString() : String(whole);
   if (digits.length <= 3) {
     return digits;
   }
@@ -213,17 +213,25 @@ export function formatInrCompact(rupees: number, options?: FormatInrCompactOptio
       : 2;
   const sign = rupees < 0 ? "-" : "";
   const abs = Math.abs(rupees);
+  const factor = 10 ** decimals;
+  const roundTo = (v: number): number => Math.round(v * factor) / factor;
 
-  if (abs >= 10_000_000) {
-    return `${sign}₹${formatTrimmedNumber(abs / 10_000_000, decimals)} ${isHindi ? "करोड़" : "Cr"}`;
+  let scaled = abs;
+  let suffix = "";
+  if (abs >= 10_000_000 || roundTo(abs / 100_000) >= 100) {
+    scaled = abs / 10_000_000;
+    suffix = isHindi ? " करोड़" : " Cr";
+  } else if (abs >= 100_000 || roundTo(abs / 1_000) >= 100) {
+    scaled = abs / 100_000;
+    suffix = isHindi ? " लाख" : " L";
+  } else if (abs >= 1_000 || roundTo(abs) >= 1_000) {
+    scaled = abs / 1_000;
+    suffix = isHindi ? " हज़ार" : " K";
   }
-  if (abs >= 100_000) {
-    return `${sign}₹${formatTrimmedNumber(abs / 100_000, decimals)} ${isHindi ? "लाख" : "L"}`;
-  }
-  if (abs >= 1_000) {
-    return `${sign}₹${formatTrimmedNumber(abs / 1_000, decimals)} ${isHindi ? "हज़ार" : "K"}`;
-  }
-  return `${sign}₹${formatTrimmedNumber(abs, decimals)}`;
+
+  const formatted = formatTrimmedNumber(scaled, decimals);
+  const effectiveSign = sign && formatted !== "0" ? sign : "";
+  return `${effectiveSign}₹${formatted}${suffix}`;
 }
 
 /**

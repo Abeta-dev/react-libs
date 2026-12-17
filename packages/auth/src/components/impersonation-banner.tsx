@@ -2,7 +2,11 @@
 
 import * as React from 'react';
 import { clsx } from 'clsx';
-import { isImpersonationExpired, type ImpersonationClaim } from '../core/impersonation';
+import {
+  getImpersonationRemainingMs,
+  isImpersonationExpired,
+  type ImpersonationClaim,
+} from '../core/impersonation';
 import { SpinnerIcon } from '../icons/spinner-icon';
 
 export interface ImpersonationBannerProps
@@ -60,22 +64,13 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
       const now = Date.now();
       setClientNowMs(now);
 
-      if (!Number.isFinite(expiresAt)) {
-        return undefined;
-      }
-
-      let expMs: number;
-      if (expiresAt <= 0) {
-        expMs = 0;
-      } else if (expiresAt < 1_000_000_000_000) {
-        expMs = Math.trunc(expiresAt * 1000);
-      } else {
-        expMs = Math.trunc(expiresAt);
-      }
-      const remainingMs = expMs - now;
+      const remainingMs = getImpersonationRemainingMs(
+        { actorId: '', subjectId: '', mode: 'read_only', expiresAt },
+        now
+      );
       // Guard against 32-bit signed int setTimeout overflow (~24.8 days)
       const MAX_TIMEOUT_MS = 2_147_483_647;
-      if (remainingMs <= 0 || remainingMs > MAX_TIMEOUT_MS) {
+      if (remainingMs === undefined || remainingMs <= 0 || remainingMs > MAX_TIMEOUT_MS) {
         return undefined;
       }
 
@@ -170,6 +165,8 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
           {isExpired && (
             <span
               data-slot="impersonation-expired-badge"
+              role="status"
+              aria-live="polite"
               className="inline-flex items-center rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground"
             >
               Expired

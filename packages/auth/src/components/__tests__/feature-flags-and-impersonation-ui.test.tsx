@@ -287,6 +287,8 @@ describe('ImpersonationBanner', () => {
 
       const { rerender } = render(<ImpersonationBanner claim={alreadyExpiredClaim} />);
       expect(screen.getByText('Expired')).toBeInTheDocument();
+      expect(screen.getByText('Expired')).toHaveAttribute('role', 'status');
+      expect(screen.getByText('Expired')).toHaveAttribute('aria-live', 'polite');
       expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
 
       const soonExpiringClaim: ImpersonationClaim = {
@@ -305,6 +307,8 @@ describe('ImpersonationBanner', () => {
       });
 
       expect(screen.getByText('Expired')).toBeInTheDocument();
+      expect(screen.getByText('Expired')).toHaveAttribute('role', 'status');
+      expect(screen.getByText('Expired')).toHaveAttribute('aria-live', 'polite');
       expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
     } finally {
       vi.useRealTimers();

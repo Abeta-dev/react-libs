@@ -87,6 +87,11 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatInrCompact(12_567_000, { decimals: 1 })).toBe("₹1.3 Cr");
       expect(formatInrCompact(12_567_000, { decimals: 0 })).toBe("₹1 Cr");
       expect(formatInrCompact(Number.NaN)).toBe("₹0");
+      // Boundary rollover and negative-zero suppression
+      expect(formatInrCompact(999.999, { decimals: 2 })).toBe("₹1 K");
+      expect(formatInrCompact(99_999.99, { decimals: 2 })).toBe("₹1 L");
+      expect(formatInrCompact(9_999_999, { decimals: 2 })).toBe("₹1 Cr");
+      expect(formatInrCompact(-0.001, { decimals: 2 })).toBe("₹0");
     });
   });
 

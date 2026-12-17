@@ -136,3 +136,22 @@ export function isImpersonationExpired(
   const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
   return expMs <= safeNow;
 }
+
+/**
+ * Returns milliseconds remaining until `claim.expiresAt` relative to `nowMs`,
+ * `0` if already expired or malformed, or `undefined` if `claim` has no expiration.
+ */
+export function getImpersonationRemainingMs(
+  claim: ImpersonationClaim | null | undefined,
+  nowMs: number = Date.now()
+): number | undefined {
+  if (!claim || claim.expiresAt === undefined) {
+    return undefined;
+  }
+  const expMs = toEpochMs(claim.expiresAt);
+  if (expMs === undefined) {
+    return 0;
+  }
+  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  return Math.max(0, expMs - safeNow);
+}
