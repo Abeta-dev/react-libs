@@ -9,7 +9,13 @@ import path from "node:path";
 import { cn as pureCn } from "../utils";
 import { AnalyticsEngine as PureAnalyticsEngine, ConsoleAdapter as PureConsoleAdapter } from "../lib/analytics";
 import { AnalyticsProvider as SsrAnalyticsProvider, TrackArea as SsrTrackArea } from "../lib/analytics/react";
-import { calculateGSTSplit as pureCalculateGSTSplit, validateGSTIN as pureValidateGSTIN, INDIA_STATES as pureIndiaStates } from "../india";
+import {
+  calculateGSTSplit as pureCalculateGSTSplit,
+  validateGSTIN as pureValidateGSTIN,
+  INDIA_STATES as pureIndiaStates,
+  todayIST as pureTodayIST,
+  formatPaiseInr as pureFormatPaiseInr,
+} from "../india";
 import { AmountSummaryCardIndia as SsrAmountSummaryCardIndia } from "../india/react";
 import { useToast as ssrUseToast, toast as ssrToast } from "../hooks/use-toast";
 import { PdfViewer as SsrPdfViewer } from "../components/ui/data-display/pdf-viewer";
@@ -82,6 +88,9 @@ import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dial
 import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
 import { RagBadge } from "../../packages/ui/src/data-display/rag-badge";
 import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-strip";
+import { FeatureFlagProvider } from "../../packages/auth/src/context/feature-flag-context";
+import { FeatureDisabledGuard } from "../../packages/auth/src/components/feature-disabled-guard";
+import { ImpersonationBanner } from "../../packages/auth/src/components/impersonation-banner";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -395,6 +404,32 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         />
       ),
     },
+    {
+      name: "FeatureDisabledGuard",
+      element: (
+        <FeatureFlagProvider flags={{ ssr_flag: false }}>
+          <FeatureDisabledGuard flagKey="ssr_flag">
+            <div>Hidden Feature</div>
+          </FeatureDisabledGuard>
+        </FeatureFlagProvider>
+      ),
+    },
+    {
+      name: "ImpersonationBanner",
+      element: (
+        <ImpersonationBanner
+          claim={{
+            actorId: "ops_1",
+            actorEmail: "ops@example.com",
+            subjectId: "usr_42",
+            mode: "read_only",
+            reason: "SSR audit check",
+            expiresAt: 1_800_000_000_000,
+          }}
+          nowMs={1_799_000_000_000}
+        />
+      ),
+    },
   ];
 
   for (const { name, element } of components) {
@@ -499,6 +534,8 @@ describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", ()
     expect(split.sgstAmount).toBe(90);
     expect(split.totalPayable).toBe(1180);
     expect(pureIndiaStates.length).toBeGreaterThan(20);
+    expect(pureTodayIST("2026-03-31T18:30:00.000Z")).toBe("2026-04-01");
+    expect(pureFormatPaiseInr(123_456_789)).toBe("₹12,34,567.89");
   });
 
   // 6. Export "./india/react"

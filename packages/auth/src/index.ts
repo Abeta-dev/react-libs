@@ -67,6 +67,18 @@ export {
   type PermissionEvaluator,
   type PermissionPolicy,
 } from './core/permissions';
+export {
+  isFeatureEnabled,
+  normalizeFeatureFlagMap,
+  type FeatureFlagDecision,
+  type FeatureFlagMap,
+} from './core/feature-flags';
+export {
+  isImpersonationExpired,
+  parseImpersonationClaim,
+  type ImpersonationClaim,
+  type ImpersonationMode,
+} from './core/impersonation';
 
 // Context & Hooks
 export {
@@ -89,6 +101,14 @@ export {
   useAuthClient,
   useAuthClientSnapshot,
 } from './context/auth-client-context';
+export {
+  FeatureFlagContext,
+  FeatureFlagProvider,
+  type FeatureFlagContextValue,
+  type FeatureFlagProviderProps,
+  useFeatureFlag,
+  useFeatureFlags,
+} from './context/feature-flag-context';
 
 // Icons
 export { GoogleIcon, type IconProps } from './icons/google-icon';
@@ -107,6 +127,14 @@ export { SignUpForm, type SignUpFormProps } from './components/signup-form';
 export { ForgotPasswordForm, type ForgotPasswordFormProps } from './components/forgot-password-form';
 export { OtpForm, type OtpFormProps } from './components/otp-form';
 export { AuthCard, type AuthCardProps, type AuthCardMode } from './components/auth-card';
+export {
+  FeatureDisabledGuard,
+  type FeatureDisabledGuardProps,
+} from './components/feature-disabled-guard';
+export {
+  ImpersonationBanner,
+  type ImpersonationBannerProps,
+} from './components/impersonation-banner';
 export {
   useClickBackpressure,
   type ClickBackpressureOptions,

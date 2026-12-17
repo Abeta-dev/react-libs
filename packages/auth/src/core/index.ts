@@ -29,3 +29,15 @@ export {
   type PermissionEvaluator,
   type PermissionPolicy,
 } from './permissions';
+export {
+  isFeatureEnabled,
+  normalizeFeatureFlagMap,
+  type FeatureFlagDecision,
+  type FeatureFlagMap,
+} from './feature-flags';
+export {
+  isImpersonationExpired,
+  parseImpersonationClaim,
+  type ImpersonationClaim,
+  type ImpersonationMode,
+} from './impersonation';

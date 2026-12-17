@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.27.0] - 2026-12-17
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.27.0`, indexing the new `@abeta.dev/auth` feature-flag & RFC 8693 impersonation exports and `@abeta.dev/india` IST date & exact-paise INR helpers.
+
 ## [0.26.0] - 2026-12-16
 
 ### Changed

@@ -108,7 +108,11 @@ export default defineConfig([
     sourcemap: true,
     clean: false,
     splitting: false,
+    minify: true,
     injectStyle: false,
+    esbuildOptions(options) {
+      options.charset = 'utf8';
+    },
     external: CLIENT_EXTERNAL,
   },
 ]);

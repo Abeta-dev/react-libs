@@ -1,9 +1,9 @@
 ---
 name: react-libs-auth
-description: Implementation guide for @abeta.dev/auth (v0.26.0) — headless cookie-backed AuthClient, JWT payload helpers & RBAC evaluator (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
+description: Implementation guide for @abeta.dev/auth (v0.27.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
 ---
 
-# `@abeta.dev/auth` Skill (`v0.26.0`)
+# `@abeta.dev/auth` Skill (`v0.27.0`)
 
 ## Installation
 
@@ -15,9 +15,9 @@ npm install @abeta.dev/auth
 
 | Subpath | Directive | Contents |
 | :--- | :--- | :--- |
-| `@abeta.dev/auth/core` | **Pure TS (Zero React, Zero `'use client'`)** | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, browser-safe JWT helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), and RBAC/feature-flag `createPermissionEvaluator` — in-memory access token snapshots, single-flight HttpOnly cookie refresh mutex, monotonic epoch invalidation across tabs, CSRF header injection, fail-closed `reauth_required`. |
-| `@abeta.dev/auth/react` | `'use client'` | `AuthClientProvider` (StrictMode-safe caller-owned client), `useAuthClient`, `useAuthClientSnapshot` (`useSyncExternalStore`), plus `AuthProvider`, `useAuth`, `useToken`, `useUser`, `useOAuth`. |
-| `@abeta.dev/auth` | `'use client'` | Full bundle adding accessible UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`), `TokenManager`, `MockAuthAdapter`, RFC 7636 PKCE helpers, JWT/RBAC helpers, and `useClickBackpressure`. |
+| `@abeta.dev/auth/core` | **Pure TS (Zero React, Zero `'use client'`)** | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, browser-safe JWT helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), RBAC `createPermissionEvaluator`, feature-flag helpers (`isFeatureEnabled`, `normalizeFeatureFlagMap`, `FeatureFlagDecision`, `FeatureFlagMap`), and RFC 8693 impersonation helpers (`parseImpersonationClaim`, `isImpersonationExpired`, `ImpersonationClaim`, `ImpersonationMode`) — in-memory access token snapshots, single-flight HttpOnly cookie refresh mutex, monotonic epoch invalidation across tabs, CSRF header injection, fail-closed `reauth_required`. |
+| `@abeta.dev/auth/react` | `'use client'` | `AuthClientProvider` (StrictMode-safe caller-owned client), `useAuthClient`, `useAuthClientSnapshot` (`useSyncExternalStore`), `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`, plus `AuthProvider`, `useAuth`, `useToken`, `useUser`, `useOAuth`. |
+| `@abeta.dev/auth` | `'use client'` | Full bundle adding accessible UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`), `TokenManager`, `MockAuthAdapter`, RFC 7636 PKCE helpers, JWT/RBAC/feature-flag/impersonation helpers, and `useClickBackpressure`. |
 | `@abeta.dev/auth/core/use-click-backpressure` | `'use client'` | Standalone button/form submission backpressure hook (`{ execute, isPending, cancelCooldown, wrapHandler }`). |
 
 ## Security Invariants (Never Violate)
@@ -26,3 +26,4 @@ npm install @abeta.dev/auth
 - `decodeJwtPayload` parses Web-standard Base64URL claims without verifying cryptographic signatures — never treat decoded payload claims as server-trusted authorization.
 - Always pass a caller-owned `AuthClient` instance into `AuthClientProvider` so React 19 StrictMode remounts never duplicate initialization or teardown.
 - `createAuthenticatedFetch` enforces same-origin safety, `redirect: 'error'`, and a single guarded retry on `ACCESS_EXPIRED` (fail-closed thereafter).
+- `parseImpersonationClaim` always fails closed to `"read_only"` mode unless `"full"` is explicitly present in the RFC 8693 `act` claim and clamps `expiresAt` to the tighter of `act.exp` and outer JWT `exp`. Render `ImpersonationBanner` as non-dismissible with a deterministic `nowMs` prop during SSR.

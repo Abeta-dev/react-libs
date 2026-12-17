@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.27.0] - 2026-12-17
+
+### Changed
+- Synchronized lockstep monorepo release to `0.27.0` alongside `@abeta.dev/auth` feature flags / impersonation primitives and `@abeta.dev/india` IST date & exact-paise INR helpers.
+
 ## [0.26.0] - 2026-12-16
 
 ### Added

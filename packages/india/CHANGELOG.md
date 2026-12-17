@@ -5,6 +5,14 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe IST date, exact-paise integer INR formatting, and Indian statutory helpers: `todayIST`, `formatISTDate` (`en-IN` / `hi-IN`), `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr` (exact Indian `3-2-2` integer grouping), `formatInrCompact` (Crore / Lakh / Thousand in English & Hindi), `CASH_80G_LIMIT_PAISE` (`200_000`), `isCashDonationOver80GCap`, and `resolveIncomeTaxActLabel` (`2026-04-01` IST cutoff).
+
+### Changed
+- Updated `@abeta.dev/ui` optional peer range to `^0.27.0` and synchronized lockstep monorepo release to `0.27.0`.
+
 ## [0.26.0] - 2026-12-16
 
 ### Changed

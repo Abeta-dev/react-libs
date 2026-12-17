@@ -5,6 +5,13 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe feature-flag helpers (`FeatureFlagDecision`, `FeatureFlagMap`, `isFeatureEnabled`, `normalizeFeatureFlagMap`) and RFC 8693 `act` impersonation claim utilities (`ImpersonationMode`, `ImpersonationClaim`, `parseImpersonationClaim` with fail-closed `read_only` default, `isImpersonationExpired`) to `@abeta.dev/auth/core`.
+- Added abort-safe `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, and `useFeatureFlag` to `@abeta.dev/auth/react` and `@abeta.dev/auth`.
+- Added WCAG 2.2 AA semantic-token UI components `FeatureDisabledGuard` (`data-slot="feature-disabled-guard"`) and non-dismissible `ImpersonationBanner` (`role="region"`, read-only vs. full-access badges, `>= 44px` End Session button) with Vitest + `axe-core` tests and Storybook 10 stories.
+
 ## [0.26.0] - 2026-12-16
 
 ### Changed

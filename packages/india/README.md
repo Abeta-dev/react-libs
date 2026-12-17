@@ -33,7 +33,7 @@ npm install @abeta.dev/india @abeta.dev/ui lucide-react react react-dom
 
 | Entrypoint | Runtime | `'use client'` | Purpose |
 | :--- | :--- | :---: | :--- |
-| `@abeta.dev/india` | Node.js, RSC, Edge, Browser | No | Statutory validators, GST/TDS tax split, NPCI UPI URIs, Lakhs/Crores formatters, Indian states/cities, WhatsApp links |
+| `@abeta.dev/india` | Node.js, RSC, Edge, Browser | No | Statutory validators, GST/TDS tax split, IST date & exact-paise INR helpers, NPCI UPI URIs, Lakhs/Crores formatters, Indian states/cities, WhatsApp links |
 | `@abeta.dev/india/react` | Browser / React 18 & 19 | Yes | Interactive FinTech & bilingual React components (`UpiQrCard`, `AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) |
 
 ---
@@ -79,6 +79,15 @@ Raw regex patterns (`REGEX_GSTIN`, `REGEX_PAN`, `REGEX_PHONE_IN`, `REGEX_IFSC`, 
 | `calculateTDS` | `(baseAmount: number, tdsPercentage: number) => number` | Computes Tax Deducted at Source (TDS) under IT Act sections (e.g. 194C / 194J) |
 | `formatLakhs` | `(value: number, currencySymbol = "₹") => string` | Formats INR amounts in Lakhs (`₹2.5L`) |
 | `formatCrores` | `(value: number, currencySymbol = "₹") => string` | Formats INR amounts in Crores (`₹1.25Cr`) |
+| `todayIST` | `(referenceDate?: Date \| number \| string) => string` | Returns timezone-independent `YYYY-MM-DD` date in IST (`UTC+05:30`) |
+| `formatISTDate` | `(input: Date \| number \| string, locale?: "en-IN" \| "hi-IN") => string` | Deterministically formats IST dates (`"01 Apr 2026"` / `"01 अप्रैल 2026"`) |
+| `rupeesToPaise` | `(rupees: number) => number` | Integer-safe `Math.round(rupees * 100)` returning `0` for non-finite inputs |
+| `paiseToRupees` | `(paise: number) => number` | Exact `Math.trunc(paise) / 100` returning `0` for non-finite inputs |
+| `formatPaiseInr` | `(paise: number, options?: { showZeroDecimals?: boolean }) => string` | Exact Indian `3-2-2` grouping (`₹12,34,567.89`, `-₹500`) in pure integer arithmetic |
+| `formatInrCompact` | `(rupees: number, options?: { locale?: "en-IN" \| "hi-IN"; decimals?: number }) => string` | Compact `Cr` / `L` / `K` (or Hindi `करोड़` / `लाख` / `हज़ार`) INR formatting |
+| `CASH_80G_LIMIT_PAISE` | `200_000` (`number`) | Statutory `₹2,000` cash donation cap under s.80G(5D) / ITA 2025 s.133 |
+| `isCashDonationOver80GCap` | `(mode: string, amountPaise: number) => boolean` | Returns `true` for cash donations strictly exceeding `₹2,000` (`200_000` paise) |
+| `resolveIncomeTaxActLabel` | `(asOfDate, section1961, section2025) => string` | Returns `section2025` referencing `section1961` on/after `2026-04-01` IST, else `section1961` |
 
 ### 3. NPCI UPI Utilities (`@abeta.dev/india`)
 

@@ -1,8 +1,8 @@
 # Abeta React Ecosystem (`@abeta.dev/*`) — Full AI & Developer Reference
 
-> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.26.0).
+> Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.27.0).
 
-- **Version**: `0.26.0`
+- **Version**: `0.27.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -16,9 +16,9 @@
 | Package | Install Command | RSC / Server Entrypoints | Client Entrypoints (`'use client'`) | Primary Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
 | **`@abeta.dev/ui`** | `npm i @abeta.dev/ui` | `./utils` | `.`, `./hooks`, `./pdf`, `./hooks/use-toast`, micro-bundles (`./button`, `./card`, `./dialog`, etc.) | Accessible Tailwind v4 + Radix UI components (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), lightweight pure `./hooks` (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useOfflineQueue`), zero-dep RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `escapeHtml`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`), A4 print (`printHtmlDocument`), PDF viewer, CSS theme & precompiled bundle |
-| **`@abeta.dev/india`** | `npm i @abeta.dev/india` | `.` (zero-bloat pure TS) | `./react` | GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, NPCI UPI URIs, `AmountSummaryCardIndia`, `UpiQrCard` |
+| **`@abeta.dev/india`** | `npm i @abeta.dev/india` | `.` (zero-bloat pure TS) | `./react` | GSTIN/PAN/IFSC/FSSAI/Pincode validators, `calculateGSTSplit`, `calculateTDS`, IST dates & exact-paise INR (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`), NPCI UPI URIs, `AmountSummaryCardIndia`, `UpiQrCard` |
 | **`@abeta.dev/talent`** | `npm i @abeta.dev/talent` | — | `.` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
-| **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
+| **`@abeta.dev/auth`** | `npm i @abeta.dev/auth` | `./core` (zero React) | `.`, `./react`, `./core/use-click-backpressure` | Headless `AuthClient` (HttpOnly cookie refresh, single-flight mutex, CSRF, epochs), `createAuthenticatedFetch`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, feature flags (`isFeatureEnabled`, `normalizeFeatureFlagMap`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`, `FeatureDisabledGuard`), RFC 8693 impersonation (`parseImpersonationClaim`, `isImpersonationExpired`, `ImpersonationBanner`), `AuthClientProvider`, `AuthCard`, forms, OAuth PKCE |
 | **`@abeta.dev/analytics`** | `npm i @abeta.dev/analytics` | `.` (zero React) | `./react` | `AnalyticsEngine`, `initAnalytics`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, PII sanitization, `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker` |
 | **`@abeta.dev/mcp`** | `npx -y @abeta.dev/mcp` | `.` (zero-dep Node MCP) | — | Offline-first stdio MCP server & SDK exposing `abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph` |
 | **`@abeta.dev/react-libs`** *(deprecated)* | `npm i @abeta.dev/react-libs` | `./utils`, `./india`, `./analytics` | `.`, `./india/react`, `./analytics/react`, `./pdf`, `./auth`, `./hooks/use-toast`, micro-bundles | 100% backward-compatible legacy omnibus re-export package (scheduled sunset `v1.0.0`) |
@@ -443,7 +443,13 @@ All validators return `undefined` when valid, or an error message `string` when 
   - `UpiPayOptions`: `{ upiId: string; payeeName?: string; amount?: number; transactionNote?: string; currency?: string; transactionRef?: string; merchantCode?: string; refUrl?: string }`
 - `parseUpiPayUri(uri: string): UpiPayOptions | null`
 
-#### Currency Units, Locations & WhatsApp Helpers
+#### Currency Units, IST Dates, Exact-Paise INR, Locations & WhatsApp Helpers
+- `todayIST(referenceDate?: Date | number | string): string` — timezone-independent `YYYY-MM-DD` in IST (`UTC+05:30`)
+- `formatISTDate(input: Date | number | string, locale?: "en-IN" | "hi-IN"): string` — deterministic IST date (`"01 Apr 2026"` / `"01 अप्रैल 2026"`)
+- `rupeesToPaise(rupees: number): number` & `paiseToRupees(paise: number): number`
+- `formatPaiseInr(paise: number, options?: { showZeroDecimals?: boolean }): string` — exact Indian `3-2-2` integer grouping (`₹12,34,567.89`, `-₹500`)
+- `formatInrCompact(rupees: number, options?: { locale?: "en-IN" | "hi-IN"; decimals?: number }): string` (`₹1.25 Cr`, `₹4.5 L`, `₹12 K`, or Hindi `करोड़`/`लाख`/`हज़ार`)
+- `CASH_80G_LIMIT_PAISE = 200_000`, `isCashDonationOver80GCap(mode: string, amountPaise: number): boolean`, `resolveIncomeTaxActLabel(asOfDate, section1961, section2025): string` (`2026-04-01` IST cutoff)
 - `formatLakhs(value: number, currencySymbol = "₹"): string` (e.g. `₹3.5L`)
 - `formatCrores(value: number, currencySymbol = "₹"): string` (e.g. `₹1.25Cr`)
 - `INDIAN_LANGUAGES` (`IndianLanguageOption[]`), `INDIA_STATES` (`IndiaState[]`), `INDIA_CITIES` (`IndiaCity[]`)
@@ -656,12 +662,14 @@ export function TalentDemo() {
   - `createAuthenticatedFetch<TUser>(auth, allowedOrigin, fetchImpl?)`: Origin-locked Bearer fetch wrapper with `redirect: 'error'` and at-most-once eligible retry on explicit `isAccessExpired(response)` + `replay()`.
   - Browser-safe JWT inspection *(client-side Base64URL claim parsing only — does NOT verify cryptographic signatures)*: `decodeJwtPayload<T>(token)`, `isTokenExpired(token, skewSeconds?, nowMs?)`, `getTokenSecondsRemaining(token, nowMs?)`, and `JwtClaims`.
   - Pure RBAC & feature-flag evaluator: `createPermissionEvaluator(policy)` returning `{ can, canAny, canAll, hasRole, hasFeature, getGrantedPermissions }` with wildcard `*` / `prefix:*` support, `Map`-backed role lookups, and strict `deny` precedence (`PermissionPolicy`, `PermissionEvaluator`).
+  - Feature-flag & RFC 8693 impersonation primitives: `isFeatureEnabled(flags, flagKey, fallback?)`, `normalizeFeatureFlagMap(input)`, `FeatureFlagDecision`, `FeatureFlagMap`, `parseImpersonationClaim(jwtPayload)` (fail-closed `read_only` default mode, tighter `expiresAt` clamping), `isImpersonationExpired(claim, nowMs?)`, `ImpersonationClaim`, `ImpersonationMode`.
   - `AuthClientError` + types (`AuthClientOptions`, `AuthClientAdapter`, `AuthClientSession`, `AuthClientSnapshot`, `AuthClientStatus`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `AuthCapabilities`, `AuthenticatedFetchClient`, `AuthenticatedFetchOptions`).
 - **`@abeta.dev/auth/react`** *(`'use client'`)*:
   - Headless client bindings: `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`.
+  - Feature-flag bindings: `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`.
   - Adapter-backed context & hooks: `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth`.
 - **`@abeta.dev/auth`** *(`'use client'`, full package)*:
-  - Re-exports core + React hooks + UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`), `TokenManager`, `MockAuthAdapter`, `DEFAULT_MOCK_PASSWORD`, PKCE utilities (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`), `useClickBackpressure`, and OAuth icons (`GoogleIcon`, `LinkedInIcon`, `GitHubIcon`, `AppleIcon`, `MicrosoftIcon`, `EyeIcon`, `EyeOffIcon`, `SpinnerIcon`).
+  - Re-exports core + React hooks + UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`), `TokenManager`, `MockAuthAdapter`, `DEFAULT_MOCK_PASSWORD`, PKCE utilities (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`), `useClickBackpressure`, and OAuth icons (`GoogleIcon`, `LinkedInIcon`, `GitHubIcon`, `AppleIcon`, `MicrosoftIcon`, `EyeIcon`, `EyeOffIcon`, `SpinnerIcon`).
 - **`@abeta.dev/auth/core/use-click-backpressure`**: Standalone `useClickBackpressure` hook.
 
 ### Recipe 1: Headless Cookie-Backed `AuthClient` + `createAuthenticatedFetch` + React Provider
