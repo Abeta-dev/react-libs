@@ -93,6 +93,25 @@ describe('FeatureFlagProvider, hooks & FeatureDisabledGuard', () => {
     expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
   });
 
+  it('respects FeatureFlagProvider fallback when useFeatureFlag omits override and lets explicit override win', () => {
+    render(
+      <FeatureFlagProvider flags={{ explicit_off: false }} fallback={true}>
+        <FlagConsumer flagKey="missing_flag" />
+      </FeatureFlagProvider>
+    );
+    expect(screen.getByTestId('flag-state')).toHaveTextContent('enabled');
+
+    render(
+      <FeatureFlagProvider flags={{}} fallback={true}>
+        <div data-testid="override-wrap">
+          <FlagConsumer flagKey="missing_flag" fallback={false} />
+        </div>
+      </FeatureFlagProvider>
+    );
+    const states = screen.getAllByTestId('flag-state');
+    expect(states[1]).toHaveTextContent('disabled');
+  });
+
   it('throws in useFeatureFlags outside provider and fails closed in useFeatureFlag', () => {
     function OutsideFlag() {
       const value = useFeatureFlag('some_flag');
@@ -251,5 +270,44 @@ describe('ImpersonationBanner', () => {
     await waitFor(() => {
       expect(exitButton).not.toBeDisabled();
     });
+  });
+
+  it('evaluates expiry on client mount and via timer when nowMs is omitted', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-17T00:00:00.000Z'));
+      const baseNow = Date.now();
+
+      const alreadyExpiredClaim: ImpersonationClaim = {
+        actorId: 'ops_10',
+        subjectId: 'usr_10',
+        mode: 'read_only',
+        expiresAt: baseNow - 1_000,
+      };
+
+      const { rerender } = render(<ImpersonationBanner claim={alreadyExpiredClaim} />);
+      expect(screen.getByText('Expired')).toBeInTheDocument();
+      expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
+
+      const soonExpiringClaim: ImpersonationClaim = {
+        actorId: 'ops_10',
+        subjectId: 'usr_10',
+        mode: 'read_only',
+        expiresAt: baseNow + 5_000,
+      };
+
+      rerender(<ImpersonationBanner claim={soonExpiringClaim} />);
+      expect(screen.queryByText('Expired')).not.toBeInTheDocument();
+      expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'false');
+
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+
+      expect(screen.getByText('Expired')).toBeInTheDocument();
+      expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

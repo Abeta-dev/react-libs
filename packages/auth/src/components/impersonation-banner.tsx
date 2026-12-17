@@ -47,13 +47,53 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
     ref
   ) {
     const [pendingExit, setPendingExit] = React.useState(false);
+    const [clientNowMs, setClientNowMs] = React.useState<number | undefined>(undefined);
     const busy = isExiting || pendingExit;
+    const expiresAt = claim.expiresAt;
 
+    React.useEffect(() => {
+      if (nowMs !== undefined || expiresAt === undefined) {
+        setClientNowMs(undefined);
+        return undefined;
+      }
+
+      const now = Date.now();
+      setClientNowMs(now);
+
+      if (!Number.isFinite(expiresAt)) {
+        return undefined;
+      }
+
+      let expMs: number;
+      if (expiresAt <= 0) {
+        expMs = 0;
+      } else if (expiresAt < 1_000_000_000_000) {
+        expMs = Math.trunc(expiresAt * 1000);
+      } else {
+        expMs = Math.trunc(expiresAt);
+      }
+      const remainingMs = expMs - now;
+      // Guard against 32-bit signed int setTimeout overflow (~24.8 days)
+      const MAX_TIMEOUT_MS = 2_147_483_647;
+      if (remainingMs <= 0 || remainingMs > MAX_TIMEOUT_MS) {
+        return undefined;
+      }
+
+      const timerId = globalThis.setTimeout(() => {
+        setClientNowMs(Date.now());
+      }, remainingMs);
+
+      return () => {
+        globalThis.clearTimeout(timerId);
+      };
+    }, [nowMs, expiresAt]);
+
+    const effectiveNowMs = nowMs ?? clientNowMs;
     const isFullAccess = claim.mode === 'full';
     const isExpired =
-      nowMs !== undefined &&
-      claim.expiresAt !== undefined &&
-      isImpersonationExpired(claim, nowMs);
+      effectiveNowMs !== undefined &&
+      expiresAt !== undefined &&
+      isImpersonationExpired(claim, effectiveNowMs);
 
     const displaySubject = subjectLabel?.trim() || claim.subjectId;
     const displayActor = actorLabel?.trim() || claim.actorEmail || claim.actorId;

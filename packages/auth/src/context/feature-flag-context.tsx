@@ -150,12 +150,13 @@ export function useFeatureFlags(): FeatureFlagContextValue {
 
 /**
  * Evaluates a single feature flag from the nearest `<FeatureFlagProvider>`.
- * Fails closed to `fallback` (default `false`) when called outside a provider.
+ * When `fallback` is omitted, uses the provider's configured `fallback`
+ * (default `false`), and fails closed to `fallback ?? false` outside a provider.
  */
-export function useFeatureFlag(flagKey: string, fallback = false): boolean {
+export function useFeatureFlag(flagKey: string, fallback?: boolean): boolean {
   const context = React.useContext(FeatureFlagContext);
   if (!context) {
-    return fallback;
+    return fallback ?? false;
   }
   return context.isEnabled(flagKey, fallback);
 }

@@ -98,12 +98,11 @@ export function isFeatureEnabled(
     return fallback;
   }
 
-  for (const [key, rawValue] of Object.entries(flags)) {
-    if (key === flagKey) {
-      const boolVal = extractDecisionBoolean(rawValue);
-      return boolVal ?? fallback;
-    }
+  const descriptor = Object.getOwnPropertyDescriptor(flags, flagKey);
+  if (!descriptor || !descriptor.enumerable) {
+    return fallback;
   }
 
-  return fallback;
+  const boolVal = extractDecisionBoolean(descriptor.value);
+  return boolVal ?? fallback;
 }
