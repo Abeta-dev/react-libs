@@ -5,7 +5,7 @@ description: Discover, import, build, and verify @abeta.dev React 19 UI primitiv
 
 # react-libs Agent Skill
 
-Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.26.0). This covers the seven modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
+Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.27.0). This covers the seven modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
 
 - **AI Reference Docs**: `public/llms.txt` (`https://abeta-dev.github.io/react-libs/llms.txt`) and `public/llms-full.txt` (`https://abeta-dev.github.io/react-libs/llms-full.txt`).
 - **Starter Templates**: `examples/nextjs-app-router` (Next.js App Router + Tailwind v4) and `examples/vite-react-19` (Vite + React 19 zero-Tailwind).
@@ -24,11 +24,11 @@ Select the most focused package to avoid unnecessary bundle bloat:
 | **Isolated PDF Viewer (`PdfViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` (Client-only, isolates `pdfjs-dist`) |
 | **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |
 | **Tailwind v4 Tokens / Zero-Tailwind CSS** | `@abeta.dev/ui` | `@abeta.dev/ui/theme.css` / `@abeta.dev/ui/style.css` |
-| **Zero-Bloat GSTIN, PAN, IFSC, Tax Splits, UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
+| **Zero-Bloat GSTIN, PAN, IFSC, Tax Splits, IST Dates, Exact-Paise INR & UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
 | **UPI QR Standee Card, GST Summary Card** | `@abeta.dev/india` | `@abeta.dev/india/react` (`'use client'`) |
 | **Certificates, Checkpoints, Diagnostic Quiz, Kanban** | `@abeta.dev/talent` | `@abeta.dev/talent` (`'use client'`) |
-| **Headless Auth Client, Cookie Refresh, JWT Helpers & RBAC Policy** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`) |
-| **React Auth Providers, Hooks, AuthCard & Forms** | `@abeta.dev/auth` | `@abeta.dev/auth/react` & `@abeta.dev/auth` (`'use client'`) |
+| **Headless Auth Client, Cookie Refresh, JWT, RBAC, Feature Flags & Impersonation** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`) |
+| **React Auth Providers, Hooks, AuthCard, Forms, FeatureDisabledGuard & ImpersonationBanner** | `@abeta.dev/auth` | `@abeta.dev/auth/react` & `@abeta.dev/auth` (`'use client'`) |
 | **Behavioral Analytics Engine & Runtime Error Watchdog** | `@abeta.dev/analytics` | `@abeta.dev/analytics` (RSC/Node-safe: `initAnalytics`, `createRuntimeErrorWatchdog`) & `@abeta.dev/analytics/react` (`'use client'`) |
 | **W3C Web Push (VAPID/FCM), SW & SSE Notification Inbox** | `@abeta.dev/push` | `@abeta.dev/push` (universal), `@abeta.dev/push/fcm`, `@abeta.dev/push/sw`, `@abeta.dev/push/react` (`'use client'`) |
 | **Offline-First AI MCP Server & Context Graph SDK** | `@abeta.dev/mcp` | `npx -y @abeta.dev/mcp` (stdio CLI) & `@abeta.dev/mcp` (Node SDK) |

@@ -36,7 +36,7 @@ sequenceDiagram
 - **Mutations (`login`, `signup`, `inspectActivation`):** Wrapped in `withCsrf(...)` to attach CSRF headers/tokens via the configured `CsrfProvider`.
 - **Epoch Guard:** Every state transition increments `epoch`. Any in-flight async call whose captured `epoch` is stale is discarded (`STALE_OPERATION`), preventing race conditions across logout or cross-tab invalidation.
 - **Origin Lock:** `createAuthenticatedFetch` rejects cross-origin targets (`TypeError`) and disables automatic redirects (`redirect: 'error'`) so Bearer tokens are never forwarded off-origin.
-- **Client-Side Token Inspection & RBAC Policy (`packages/auth/src/core/{jwt,permissions}.ts`):** `decodeJwtPayload`, `isTokenExpired`, and `getTokenSecondsRemaining` parse Web-standard Base64URL JWT claims without Node `crypto` (never substituting for server signature verification); `createPermissionEvaluator` evaluates role grants, wildcard `*` / `prefix:*` rules, deny-precedence overrides, and feature flags via `Map` lookup (prototype-pollution safe).
+- **Client-Side Token Inspection, RBAC, Feature Flags & RFC 8693 Impersonation (`packages/auth/src/core/{jwt,permissions,feature-flags,impersonation}.ts`):** `decodeJwtPayload`, `isTokenExpired`, and `getTokenSecondsRemaining` parse Web-standard Base64URL JWT claims without Node `crypto` (never substituting for server signature verification); `createPermissionEvaluator` evaluates role grants, wildcard `*` / `prefix:*` rules, deny-precedence overrides, and feature flags via `Map` lookup (prototype-pollution safe); `isFeatureEnabled` & `normalizeFeatureFlagMap` power abort-safe `FeatureFlagProvider` / `useFeatureFlags` / `useFeatureFlag` (`@abeta.dev/auth/react`) and `FeatureDisabledGuard`; `parseImpersonationClaim` parses RFC 8693 `act` claims fail-closed to `"read_only"` (clamping `expiresAt` to the tighter of `act.exp` and outer JWT `exp`), paired with `isImpersonationExpired` and non-dismissible `ImpersonationBanner`.
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
 
 1. **Pure Server / RSC / Node Computation (`@abeta.dev/india`):**
    - Validate inputs offline via checksum validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`).
-   - Compute deterministic tax splits (`calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`) and regional currency formatting (`formatLakhs`, `formatCrores`).
+   - Compute deterministic tax splits (`calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`), timezone-safe IST dates (`todayIST`, `formatISTDate`), exact integer-paise INR strings (`rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`), statutory checks (`CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel` with `2026-04-01` IST cutoff), and regional currency formatting (`formatLakhs`, `formatCrores`).
    - Build validated NPCI UPI payment links via `generateUpiPayUri` / `validateUpiId` / `parseUpiPayUri` and resolve locations from `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`.
 2. **Interactive Client Presentation (`@abeta.dev/india/react` & `@abeta.dev/ui`):**
    - Pass pre-validated server props into `'use client'` cards (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`). Optional peer dependency on `@abeta.dev/ui` guarantees backend Node consumers never install React or UI code.

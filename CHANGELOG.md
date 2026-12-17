@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe feature-flag evaluation and RFC 8693 impersonation claim helpers to `@abeta.dev/auth/core` (and re-exported from `@abeta.dev/auth` and `@abeta.dev/react-libs/auth`): `FeatureFlagDecision`, `FeatureFlagMap`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `ImpersonationMode`, `ImpersonationClaim`, `parseImpersonationClaim` (fail-closed `read_only` default mode and tighter expiry clamping), and `isImpersonationExpired`.
+- Added abort-safe React feature-flag context and hooks (`FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`) to `@abeta.dev/auth/react` and `@abeta.dev/auth`, plus accessible WCAG 2.2 AA semantic-token UI components `FeatureDisabledGuard` and non-dismissible `ImpersonationBanner` (`>= 44px` End Session target, `React.forwardRef`, Storybook 10 stories, and Vitest + `axe-core` tests) to `@abeta.dev/auth` and `@abeta.dev/react-libs/auth`.
+- Added pure timezone-safe IST date, exact-paise integer INR formatting, and Indian statutory helpers (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`) to `@abeta.dev/india` and legacy `@abeta.dev/react-libs/india`.
+
+### Changed
+- Enabled UTF-8 minification for root universal domain bundles (`dist/india/index.js` and `dist/analytics/index.js`) in `tsup.config.ts` to keep `dist/india/index.js` well under its 25 KB raw / 8 KB gzip budget, updated `SECURITY.md` supported series to `0.27.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 8 packages to `0.27.0`.
+
 ## [0.26.0] - 2026-12-16
 
 ### Added

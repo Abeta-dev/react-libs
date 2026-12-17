@@ -1,0 +1,255 @@
+import * as React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import axe from 'axe-core';
+import {
+  FeatureFlagProvider,
+  useFeatureFlag,
+  useFeatureFlags,
+} from '../../context/feature-flag-context';
+import { FeatureDisabledGuard } from '../feature-disabled-guard';
+import { ImpersonationBanner } from '../impersonation-banner';
+import type { ImpersonationClaim } from '../../core/impersonation';
+
+function FlagConsumer({ flagKey, fallback }: { flagKey: string; fallback?: boolean | undefined }) {
+  const { loading, error, refresh } = useFeatureFlags();
+  const enabled = useFeatureFlag(flagKey, fallback);
+  return (
+    <div>
+      <span data-testid="flag-state">{enabled ? 'enabled' : 'disabled'}</span>
+      <span data-testid="flag-loading">{loading ? 'loading' : 'ready'}</span>
+      <span data-testid="flag-error">{error ? error.message : 'none'}</span>
+      <button type="button" onClick={() => void refresh()}>
+        Refresh
+      </button>
+    </div>
+  );
+}
+
+describe('FeatureFlagProvider, hooks & FeatureDisabledGuard', () => {
+  it('evaluates static flags and fails closed for unknown flags', () => {
+    render(
+      <FeatureFlagProvider flags={{ billing_v2: true, reports_beta: { key: 'reports_beta', enabled: false } }}>
+        <FlagConsumer flagKey="billing_v2" />
+      </FeatureFlagProvider>
+    );
+
+    expect(screen.getByTestId('flag-state')).toHaveTextContent('enabled');
+    expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
+    expect(screen.getByTestId('flag-error')).toHaveTextContent('none');
+  });
+
+  it('fetches async flags, supports refresh(), and aborts in-flight requests on unmount', async () => {
+    let callCount = 0;
+    const signals: AbortSignal[] = [];
+
+    const fetcher = vi.fn(async (signal: AbortSignal) => {
+      signals.push(signal);
+      callCount += 1;
+      if (callCount === 1) {
+        return [{ key: 'audit_export', enabled: false }];
+      }
+      return [{ key: 'audit_export', enabled: true }];
+    });
+
+    const { unmount } = render(
+      <FeatureFlagProvider fetcher={fetcher}>
+        <FlagConsumer flagKey="audit_export" />
+      </FeatureFlagProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
+    });
+    expect(screen.getByTestId('flag-state')).toHaveTextContent('disabled');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('flag-state')).toHaveTextContent('enabled');
+    });
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(signals[0]?.aborted).toBe(true);
+
+    unmount();
+    expect(signals[1]?.aborted).toBe(true);
+  });
+
+  it('captures fetcher errors without crashing and preserves initial flags', async () => {
+    const fetcher = vi.fn(async () => {
+      throw new Error('Network offline');
+    });
+
+    render(
+      <FeatureFlagProvider flags={{ fallback_flag: true }} fetcher={fetcher}>
+        <FlagConsumer flagKey="fallback_flag" />
+      </FeatureFlagProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flag-error')).toHaveTextContent('Network offline');
+    });
+    expect(screen.getByTestId('flag-state')).toHaveTextContent('enabled');
+    expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
+  });
+
+  it('throws in useFeatureFlags outside provider and fails closed in useFeatureFlag', () => {
+    function OutsideFlag() {
+      const value = useFeatureFlag('some_flag');
+      return <span data-testid="outside-flag">{String(value)}</span>;
+    }
+
+    render(<OutsideFlag />);
+    expect(screen.getByTestId('outside-flag')).toHaveTextContent('false');
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function OutsideFlagsContext() {
+      useFeatureFlags();
+      return null;
+    }
+    expect(() => render(<OutsideFlagsContext />)).toThrow(
+      'useFeatureFlags must be used within a <FeatureFlagProvider>.'
+    );
+    consoleSpy.mockRestore();
+  });
+
+  it('renders children when enabled, custom fallback or accessible default guard when disabled, and passes axe', async () => {
+    const ref = React.createRef<HTMLDivElement>();
+
+    const { container, rerender } = render(
+      <FeatureFlagProvider flags={{ webhooks: false, exports: true }}>
+        <FeatureDisabledGuard
+          ref={ref}
+          flagKey="webhooks"
+          title="Webhooks disabled"
+          description="Enable webhook delivery in workspace settings."
+        >
+          <div>Secret webhook controls</div>
+        </FeatureDisabledGuard>
+        <FeatureDisabledGuard flagKey="exports">
+          <div>Export panel</div>
+        </FeatureDisabledGuard>
+        <FeatureDisabledGuard flagKey="webhooks" fallback={<div>Custom fallback</div>}>
+          <div>Hidden</div>
+        </FeatureDisabledGuard>
+      </FeatureFlagProvider>
+    );
+
+    expect(screen.queryByText('Secret webhook controls')).not.toBeInTheDocument();
+    expect(screen.getByText('Webhooks disabled')).toBeInTheDocument();
+    expect(screen.getByText('Export panel')).toBeInTheDocument();
+    expect(screen.getByText('Custom fallback')).toBeInTheDocument();
+    expect(ref.current?.getAttribute('data-slot')).toBe('feature-disabled-guard');
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+
+    rerender(
+      <FeatureDisabledGuard enabled={true}>
+        <div>Explicitly enabled</div>
+      </FeatureDisabledGuard>
+    );
+    expect(screen.getByText('Explicitly enabled')).toBeInTheDocument();
+  });
+});
+
+describe('ImpersonationBanner', () => {
+  const readOnlyClaim: ImpersonationClaim = {
+    actorId: 'ops_42',
+    actorEmail: 'ops@example.com',
+    subjectId: 'usr_target_100',
+    mode: 'read_only',
+    reason: 'Investigating invoice discrepancy #4812',
+    expiresAt: 1_800_000_000_000,
+  };
+
+  const fullClaim: ImpersonationClaim = {
+    actorId: 'ops_99',
+    subjectId: 'usr_target_200',
+    mode: 'full',
+    expiresAt: 1_700_000_000_000,
+  };
+
+  it('renders non-dismissible read-only banner with actor, subject, reason, >= 44px exit button, and passes axe', async () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const onExit = vi.fn();
+
+    const { container } = render(
+      <ImpersonationBanner
+        ref={ref}
+        claim={readOnlyClaim}
+        onExit={onExit}
+        nowMs={1_799_999_000_000}
+      />
+    );
+
+    const region = screen.getByRole('region', { name: 'Active impersonation session' });
+    expect(region).toHaveAttribute('data-slot', 'impersonation-banner');
+    expect(region).toHaveAttribute('data-mode', 'read_only');
+    expect(region).toHaveAttribute('data-expired', 'false');
+    expect(ref.current).toBe(region);
+
+    expect(screen.getByText('Read-only')).toBeInTheDocument();
+    expect(screen.getByText('usr_target_100')).toBeInTheDocument();
+    expect(screen.getByText(/ops@example\.com/)).toBeInTheDocument();
+    expect(screen.getByText(/Investigating invoice discrepancy #4812/)).toBeInTheDocument();
+
+    const exitButton = screen.getByRole('button', { name: 'End Session' });
+    expect(exitButton.className).toContain('min-h-[44px]');
+    expect(exitButton.className).toContain('min-w-[44px]');
+
+    // Non-dismissible: only 1 button (End Session), no close/dismiss button
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+
+    await act(async () => {
+      fireEvent.click(exitButton);
+    });
+    expect(onExit).toHaveBeenCalledTimes(1);
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
+  it('renders full-access expired banner, handles async onExit busy state, and passes axe', async () => {
+    let resolveExit: (() => void) | undefined;
+    const onExit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveExit = resolve;
+        })
+    );
+
+    const { container } = render(
+      <ImpersonationBanner
+        claim={fullClaim}
+        subjectLabel="Workspace Owner"
+        onExit={onExit}
+        nowMs={1_750_000_000_000}
+      />
+    );
+
+    expect(screen.getByText('Full access')).toBeInTheDocument();
+    expect(screen.getByText('Expired')).toBeInTheDocument();
+    expect(screen.getByText('Workspace Owner')).toBeInTheDocument();
+    expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
+
+    const exitButton = screen.getByRole('button', { name: 'End Session' });
+    fireEvent.click(exitButton);
+    fireEvent.click(exitButton); // guarded while pending
+
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(exitButton).toBeDisabled();
+    expect(exitButton).toHaveAttribute('aria-busy', 'true');
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+
+    await act(async () => {
+      resolveExit?.();
+    });
+
+    await waitFor(() => {
+      expect(exitButton).not.toBeDisabled();
+    });
+  });
+});

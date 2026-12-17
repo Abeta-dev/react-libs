@@ -1,9 +1,9 @@
 ---
 name: react-libs-analytics
-description: Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.26.0).
+description: Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.27.0).
 ---
 
-# `@abeta.dev/analytics` (`v0.26.0`)
+# `@abeta.dev/analytics` (`v0.27.0`)
 
 ## Install
 

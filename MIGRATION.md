@@ -29,6 +29,18 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.27.0
+
+1. **Zero Breaking Changes:** Drop-in minor release across all 8 `@abeta.dev/*` packages (`0.26.0` -> `0.27.0`).
+2. **Feature Flags & RFC 8693 Impersonation (`@abeta.dev/auth`):**
+   - Pure RSC/Node-safe `@abeta.dev/auth/core`: import `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim` (fail-closed `read_only` default), and `isImpersonationExpired` (plus `FeatureFlagDecision`, `FeatureFlagMap`, `ImpersonationClaim`, `ImpersonationMode`).
+   - React bindings (`@abeta.dev/auth/react` & `@abeta.dev/auth`): wrap subtrees in `FeatureFlagProvider` (static map or abort-safe async `fetcher`) and consume via `useFeatureFlags()` / `useFeatureFlag(flagKey, fallback)`.
+   - Accessible UI (`@abeta.dev/auth` & `@abeta.dev/react-libs/auth`): guard feature surfaces with `FeatureDisabledGuard` and render non-dismissible impersonation warnings with `ImpersonationBanner` (`role="region"`, `>= 44px` End Session button, semantic Tailwind v4 tokens).
+3. **Timezone-Safe IST Date & Exact-Paise INR Helpers (`@abeta.dev/india` & `@abeta.dev/react-libs/india`):**
+   - Pure RSC/Node-safe helpers with zero React/DOM dependencies: `todayIST`, `formatISTDate` (`en-IN` / `hi-IN`), `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr` (exact Indian `3-2-2` integer grouping), `formatInrCompact`, `CASH_80G_LIMIT_PAISE` (`200_000`), `isCashDonationOver80GCap`, and `resolveIncomeTaxActLabel` (`2026-04-01` IST cutoff).
+
+---
+
 ## Upgrading to v0.26.0
 
 1. **Zero Breaking Changes:** Drop-in minor release across all 8 `@abeta.dev/*` packages (`0.25.0` -> `0.26.0`).

@@ -1,9 +1,9 @@
 ---
 name: react-libs-india
-description: Implementation guide for @abeta.dev/india (v0.26.0) — zero-bloat RSC-safe India statutory validators (GSTIN, PAN, IFSC, FSSAI, Pincode, Phone, Bank), GST/TDS tax math, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
+description: Implementation guide for @abeta.dev/india (v0.27.0) — zero-bloat RSC-safe India statutory validators (GSTIN, PAN, IFSC, FSSAI, Pincode, Phone, Bank), GST/TDS tax math, timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
 ---
 
-# `@abeta.dev/india` Skill (`v0.26.0`)
+# `@abeta.dev/india` Skill (`v0.27.0`)
 
 ## Installation
 
@@ -19,7 +19,7 @@ npm install @abeta.dev/india @abeta.dev/ui lucide-react
 
 1. **`@abeta.dev/india` (Zero-DOM, RSC & Server-Safe, Zero `'use client'`)**:
    - **Statutory Validators** (return `undefined` when valid, or localized `string` error message when invalid): `validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`. Accept `{ language?: "en" | "hi" }`.
-   - **Tax & Currency**: `calculateGSTSplit(amount, taxRate = 18, isIntraState = true, isTaxInclusive = false)` → `{ baseAmount, totalTax, cgstAmount, sgstAmount, igstAmount, totalPayable }`; `calculateTDS`; `formatLakhs`; `formatCrores`.
+   - **Tax, IST Dates & Exact-Paise INR**: `calculateGSTSplit(amount, taxRate = 18, isIntraState = true, isTaxInclusive = false)` → `{ baseAmount, totalTax, cgstAmount, sgstAmount, igstAmount, totalPayable }`; `calculateTDS`; `todayIST`; `formatISTDate` (`en-IN` / `hi-IN`); `rupeesToPaise`; `paiseToRupees`; `formatPaiseInr` (exact Indian `3-2-2` integer grouping); `formatInrCompact`; `CASH_80G_LIMIT_PAISE` (`200_000`); `isCashDonationOver80GCap`; `resolveIncomeTaxActLabel` (`2026-04-01` IST cutoff); `formatLakhs`; `formatCrores`.
    - **NPCI UPI**: `generateUpiPayUri({ upiId, payeeName, amount, transactionNote })`, `validateUpiId(upiId)` → `{ isValid, error? }`, `parseUpiPayUri(uri)`.
    - **Regional Data & WhatsApp**: `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`, WhatsApp deep-link builders.
 

@@ -30,9 +30,9 @@ npm install react@^19.0.0 react-dom@^19.0.0
 
 | Entrypoint | Runtime | `'use client'` | Exports |
 | :--- | :--- | :---: | :--- |
-| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`) |
-| `@abeta.dev/auth/react` | React 18 & 19 | Yes | `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth` |
-| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT & permission utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`) |
+| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `createAuthenticatedFetch`, `AuthClientError`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`, `FeatureFlagDecision`, `FeatureFlagMap`, `ImpersonationClaim`, `ImpersonationMode`) |
+| `@abeta.dev/auth/react` | React 18 & 19 | Yes | `AuthClientProvider`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth`, `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag` |
+| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT/permission/feature-flag/impersonation utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`) |
 | `@abeta.dev/auth/core/use-click-backpressure` | React 18 & 19 | Yes | Standalone `useClickBackpressure` hook preventing double-submits and rapid click bursts |
 
 ---
