@@ -24,8 +24,9 @@ export interface UseFocusTrapOptions {
    */
   lockBodyScroll?: boolean | undefined;
   /**
-   * Calls `event.stopPropagation()` when Escape is handled by the active topmost trap
-   * so outer keydown listeners do not also react. Default: `false`.
+   * Calls `event.stopPropagation()` and `event.stopImmediatePropagation()` when Escape
+   * is handled by the active topmost trap so outer keydown listeners do not also react.
+   * Default: `false`.
    */
   stopEscapePropagation?: boolean | undefined;
 }
@@ -98,6 +99,23 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return candidates.filter((el) => isElementFocusable(el, container));
 }
 
+function focusInitialTrapTarget(container: HTMLElement): boolean {
+  const initialFocusables = getFocusableElements(container);
+  if (initialFocusables.length > 0) {
+    if (!container.contains(document.activeElement)) {
+      initialFocusables.at(0)?.focus();
+    }
+    return false;
+  }
+  let addedTabIndex = false;
+  if (!container.hasAttribute("tabindex")) {
+    container.setAttribute("tabindex", "-1");
+    addedTabIndex = true;
+  }
+  container.focus();
+  return addedTabIndex;
+}
+
 function handleTrapTabKey(event: KeyboardEvent, container: HTMLElement): void {
   const focusables = getFocusableElements(container);
   if (focusables.length === 0) {
@@ -108,9 +126,7 @@ function handleTrapTabKey(event: KeyboardEvent, container: HTMLElement): void {
 
   const first = focusables.at(0);
   const last = focusables.at(-1);
-  if (!first || !last) {
-    return;
-  }
+  if (!first || !last) return;
 
   const activeElement = document.activeElement;
   const isInside = activeElement instanceof HTMLElement && container.contains(activeElement);
@@ -123,6 +139,35 @@ function handleTrapTabKey(event: KeyboardEvent, container: HTMLElement): void {
   } else if (!isInside || activeElement === last) {
     event.preventDefault();
     first.focus();
+  }
+}
+
+function handleTrapKeyDown(
+  event: KeyboardEvent,
+  container: HTMLElement,
+  onEscapeRef: { readonly current: (() => void) | undefined },
+  stopEscapeRef: { readonly current: boolean }
+): void {
+  // In nested/stacked overlays, only the topmost active trap handles keyboard events.
+  if (activeTrapStack.at(-1) !== container) {
+    return;
+  }
+
+  if (event.key === "Escape") {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (onEscapeRef.current) {
+      event.preventDefault();
+      if (stopEscapeRef.current) {
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+      }
+      onEscapeRef.current();
+    }
+    return;
+  }
+
+  if (event.key === "Tab") {
+    handleTrapTabKey(event, container);
   }
 }
 
@@ -139,79 +184,39 @@ export function useFocusTrap(
   options?: UseFocusTrapOptions
 ): void {
   const onEscapeRef = React.useRef(onEscape);
-  onEscapeRef.current = onEscape;
-
   const stopEscapeRef = React.useRef(Boolean(options?.stopEscapePropagation));
-  stopEscapeRef.current = Boolean(options?.stopEscapePropagation);
-
   const lockBodyScroll = Boolean(options?.lockBodyScroll);
   const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
-    if (!active || typeof document === "undefined") {
-      return;
-    }
+    onEscapeRef.current = onEscape;
+  }, [onEscape]);
 
+  React.useEffect(() => {
+    stopEscapeRef.current = Boolean(options?.stopEscapePropagation);
+  }, [options?.stopEscapePropagation]);
+
+  React.useEffect(() => {
+    if (!active || typeof document === "undefined") return;
     const container = containerRef.current;
-    if (!container) {
-      return;
-    }
+    if (!container) return;
 
     activeTrapStack.push(container);
     const releaseScrollLock = lockBodyScroll ? acquireBodyScrollLock() : null;
-
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const addedTabIndex = focusInitialTrapTarget(container);
 
-    const initialFocusables = getFocusableElements(container);
-    let addedTabIndex = false;
-
-    if (initialFocusables.length > 0) {
-      if (!container.contains(document.activeElement)) {
-        initialFocusables.at(0)?.focus();
-      }
-    } else {
-      if (!container.hasAttribute("tabindex")) {
-        container.setAttribute("tabindex", "-1");
-        addedTabIndex = true;
-      }
-      container.focus();
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (activeTrapStack.at(-1) !== container) {
-        return;
-      }
-      if (event.key === "Escape") {
-        if (event.defaultPrevented || event.isComposing) {
-          return;
-        }
-        if (onEscapeRef.current) {
-          event.preventDefault();
-          if (stopEscapeRef.current) {
-            event.stopPropagation();
-          }
-          onEscapeRef.current();
-        }
-        return;
-      }
-      if (event.key === "Tab") {
-        handleTrapTabKey(event, container);
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
+    const onKeyDown = (event: KeyboardEvent) =>
+      handleTrapKeyDown(event, container, onEscapeRef, stopEscapeRef);
+    document.addEventListener("keydown", onKeyDown);
 
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
       releaseScrollLock?.();
       const stackIdx = activeTrapStack.lastIndexOf(container);
-      if (stackIdx !== -1) {
-        activeTrapStack.splice(stackIdx, 1);
-      }
-      if (addedTabIndex) {
-        container.removeAttribute("tabindex");
-      }
+      if (stackIdx !== -1) activeTrapStack.splice(stackIdx, 1);
+      if (addedTabIndex) container.removeAttribute("tabindex");
       const previous = previouslyFocusedRef.current;
       previouslyFocusedRef.current = null;
       if (previous && previous.isConnected && typeof previous.focus === "function") {

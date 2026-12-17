@@ -51,4 +51,23 @@ describe("Toaster (Sonner) component — Zero-next-themes Theme Adapter", () => 
       expect(container.querySelector("section")).toBeInTheDocument();
     });
   });
+
+  it("deep-merges caller toastOptions and classNames with Abeta semantic defaults", async () => {
+    const { toast } = await import("sonner");
+    render(
+      <Toaster
+        toastOptions={{
+          duration: 6000,
+          classNames: { toast: "custom-host-toast" },
+        }}
+      />
+    );
+
+    toast("Merged options toast");
+    const toastText = await screen.findByText("Merged options toast");
+    const toastEl = toastText.closest("[data-sonner-toast]");
+    expect(toastEl).not.toBeNull();
+    expect(toastEl?.className).toContain("custom-host-toast");
+    expect(toastEl?.className).toContain("group-[.toaster]:bg-background");
+  });
 });

@@ -7,6 +7,22 @@
 
 const DATE_INPUT_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+// Transition-sensitive annual probes (covers Jan/Jul solstices plus Mar/Apr/Sep/Oct/Nov DST windows)
+const DST_PROBE_DATES: ReadonlyArray<readonly [number, number]> = [
+  [0, 15],
+  [2, 1],
+  [2, 15],
+  [2, 28],
+  [3, 10],
+  [3, 25],
+  [6, 15],
+  [8, 15],
+  [9, 10],
+  [9, 28],
+  [10, 5],
+  [10, 15],
+];
+
 function parseValidDate(value: Date | string | number | null | undefined): Date | null {
   if (value == null) return null;
   if (value instanceof Date) {
@@ -82,16 +98,15 @@ function extractWallClockParts(
 function getTimeZoneOffsetMs(utcMs: number, timeZone: string): number | null {
   const parts = extractWallClockParts(new Date(utcMs), timeZone);
   if (!parts) return null;
-  const wallUtc = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
+  const wallDate = new Date(0);
+  wallDate.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+  wallDate.setUTCHours(
     parts.hour,
     parts.minute,
     parts.second,
     utcMs - Math.floor(utcMs / 1000) * 1000
   );
-  return wallUtc - utcMs;
+  return wallDate.getTime() - utcMs;
 }
 
 /**
@@ -138,7 +153,8 @@ export function dateInputToEndOfDayISO(
   const month = Number(match[2]);
   const day = Number(match[3]);
 
-  const probe = new Date(Date.UTC(year, month - 1, day));
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
   if (
     probe.getUTCFullYear() !== year ||
     probe.getUTCMonth() !== month - 1 ||
@@ -147,7 +163,8 @@ export function dateInputToEndOfDayISO(
     return null;
   }
 
-  const targetWallUtc = Date.UTC(year, month - 1, day, 23, 59, 59, 999);
+  probe.setUTCHours(23, 59, 59, 999);
+  const targetWallUtc = probe.getTime();
   const off1 = getTimeZoneOffsetMs(targetWallUtc, timeZone);
   if (off1 === null) return null;
   const guess1 = targetWallUtc - off1;
@@ -172,13 +189,16 @@ function resolveCanonicalTimeZone(timeZone: string | null | undefined): string |
 
 /**
  * Returns `true` if two IANA timezone identifiers represent the same timezone or
- * observe identical UTC offsets across winter, summer, and `referenceDate` instants.
+ * observe identical UTC offsets across annual DST transition probes and `referenceDate`.
  */
 export function sameTimezone(
   tzA: string | null | undefined,
   tzB: string | null | undefined,
   referenceDate?: Date
 ): boolean {
+  if (referenceDate !== undefined && Number.isNaN(referenceDate.getTime())) {
+    return false;
+  }
   const canonA = resolveCanonicalTimeZone(tzA);
   const canonB = resolveCanonicalTimeZone(tzB);
   if (!canonA || !canonB) return false;
@@ -187,8 +207,7 @@ export function sameTimezone(
   const ref = referenceDate ?? new Date(Date.UTC(2026, 0, 15));
   const year = ref.getUTCFullYear();
   const sampleInstants = [
-    Date.UTC(year, 0, 15, 12, 0, 0),
-    Date.UTC(year, 6, 15, 12, 0, 0),
+    ...DST_PROBE_DATES.map(([m, d]) => Date.UTC(year, m, d, 12, 0, 0)),
     ref.getTime(),
   ];
 
@@ -203,21 +222,24 @@ export function sameTimezone(
 }
 
 /**
- * Maps a UTC hour (`0..23`) on `referenceDate` (default: `2026-01-15 UTC`) to the
+ * Maps an integer UTC hour (`0..23`) on `referenceDate` (default: `2026-01-15 UTC`) to the
  * corresponding local 24-hour clock hour (`0..23`) in the given IANA timezone.
- * Returns `NaN` if `utcHour` is out of range or `timeZone` is invalid.
+ * Returns `NaN` if `utcHour` is out of range, non-integer, `referenceDate` is invalid, or `timeZone` is invalid.
  */
 export function utcHourLocal(
   utcHour: number,
   timeZone: string,
   referenceDate?: Date
 ): number {
-  if (!Number.isFinite(utcHour) || utcHour < 0 || utcHour > 23) {
+  if (!Number.isInteger(utcHour) || utcHour < 0 || utcHour > 23) {
+    return Number.NaN;
+  }
+  if (referenceDate !== undefined && Number.isNaN(referenceDate.getTime())) {
     return Number.NaN;
   }
   const ref = referenceDate ?? new Date(Date.UTC(2026, 0, 15));
   const instant = new Date(
-    Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), Math.floor(utcHour), 0, 0)
+    Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), utcHour, 0, 0)
   );
   const parts = extractWallClockParts(instant, timeZone);
   return parts ? parts.hour : Number.NaN;

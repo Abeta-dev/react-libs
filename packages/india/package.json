@@ -111,7 +111,7 @@
     }
   },
   "devDependencies": {
-    "@abeta.dev/ui": "^0.28.0",
+    "@abeta.dev/ui": "^0.30.0",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

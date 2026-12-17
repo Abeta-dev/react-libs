@@ -57,7 +57,9 @@ function ColumnVisibilityMenu<TData>({
   labels,
 }: ColumnVisibilityMenuProps<TData>) {
   const [colsOpen, setColsOpen] = React.useState(false);
+  const panelId = React.useId();
   const menuContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
 
   React.useEffect(() => {
     if (!colsOpen) return;
@@ -70,16 +72,29 @@ function ColumnVisibilityMenu<TData>({
         setColsOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setColsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [colsOpen]);
 
   return (
     <div ref={menuContainerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={colsOpen}
-        aria-haspopup="menu"
+        aria-controls={colsOpen ? panelId : undefined}
         onClick={() => setColsOpen((prev) => !prev)}
         className={btnClass}
       >
@@ -89,7 +104,9 @@ function ColumnVisibilityMenu<TData>({
 
       {colsOpen ? (
         <div
-          role="menu"
+          id={panelId}
+          role="group"
+          aria-label={labels.columnsButton}
           data-slot="sheet-columns-menu"
           className="absolute right-0 z-30 mt-1.5 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
         >
@@ -115,6 +132,7 @@ function ColumnVisibilityMenu<TData>({
               onClick={() => {
                 onResetLayout();
                 setColsOpen(false);
+                triggerRef.current?.focus();
               }}
               className="mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
             >

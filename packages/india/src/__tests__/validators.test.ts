@@ -3,6 +3,7 @@ import {
   validateGSTIN,
   computeGSTINCheckDigit,
   isValidGSTINChecksum,
+  isValidGSTINStateCode,
   validatePAN,
   validatePhoneIN,
   validateIFSC,
@@ -32,6 +33,32 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateGSTIN("27AADCA1234D1Z5")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
       expect(validateGSTIN("27AADCA1234D1Z5", { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.gstinChecksum);
       expect(validateGSTIN("27AADCA1234D1Z5", { verifyChecksum: false })).toBeUndefined();
+    });
+
+    it("rejects invalid 2-digit GST state codes (e.g. 00, 39, 50, 98) while allowing 01–38, 97, and 99", () => {
+      expect(isValidGSTINStateCode("01")).toBe(true);
+      expect(isValidGSTINStateCode("27")).toBe(true);
+      expect(isValidGSTINStateCode("38")).toBe(true);
+      expect(isValidGSTINStateCode("97")).toBe(true);
+      expect(isValidGSTINStateCode("99")).toBe(true);
+      expect(isValidGSTINStateCode("00")).toBe(false);
+      expect(isValidGSTINStateCode("39")).toBe(false);
+      expect(isValidGSTINStateCode("50")).toBe(false);
+      expect(isValidGSTINStateCode("98")).toBe(false);
+
+      const bad00 = `00AAPFU0939F1Z${computeGSTINCheckDigit("00AAPFU0939F1Z")}`;
+      const bad50 = `50AAPFU0939F1Z${computeGSTINCheckDigit("50AAPFU0939F1Z")}`;
+      const ok97 = `97AAPFU0939F1Z${computeGSTINCheckDigit("97AAPFU0939F1Z")}`;
+      const ok99 = `99AAPFU0939F1Z${computeGSTINCheckDigit("99AAPFU0939F1Z")}`;
+
+      expect(isValidGSTINChecksum(bad00)).toBe(false);
+      expect(isValidGSTINChecksum(bad50)).toBe(false);
+      expect(validateGSTIN(bad00)).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad50)).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad50, { verifyChecksum: false })).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad00, { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.gstin);
+      expect(validateGSTIN(ok97)).toBeUndefined();
+      expect(validateGSTIN(ok99)).toBeUndefined();
     });
 
     it("returns error on invalid GSTIN", () => {

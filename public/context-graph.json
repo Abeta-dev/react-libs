@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1270,
-    "edges": 1651,
+    "nodes": 1277,
+    "edges": 1663,
     "ragChunks": 126,
     "deprecations": 6,
     "adrs": 7,
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 134
+      "symbolCount": 136
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -566,6 +566,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:classifyThrownOfflineError",
+      "type": "Symbol",
+      "name": "classifyThrownOfflineError",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:cn",
       "type": "Symbol",
       "name": "cn",
@@ -944,6 +953,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:normalizeOfflineOutcome",
+      "type": "Symbol",
+      "name": "normalizeOfflineOutcome",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
       "type": "Symbol",
       "name": "normalizeRagTone",
@@ -1096,7 +1114,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 126
+      "symbolCount": 128
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1412,7 +1430,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 653
+      "symbolCount": 655
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -5420,6 +5438,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:classifyThrownOfflineError",
+      "type": "Symbol",
+      "name": "classifyThrownOfflineError",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:cn",
       "type": "Symbol",
       "name": "cn",
@@ -5843,6 +5870,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeOfflineOutcome",
+      "type": "Symbol",
+      "name": "normalizeOfflineOutcome",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
       "type": "Symbol",
       "name": "normalizeRagTone",
@@ -6193,7 +6229,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 126
+      "symbolCount": 128
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -6204,7 +6240,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 22
+      "symbolCount": 23
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
@@ -6333,6 +6369,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
+      "type": "Symbol",
+      "name": "isSafePdfUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
       "type": "Symbol",
       "name": "triggerPdfDownload",
@@ -6359,7 +6404,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 20
+      "symbolCount": 21
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks",
@@ -7775,7 +7820,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 71
+      "symbolCount": 73
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:CASH_80G_LIMIT_PAISE",
@@ -8030,6 +8075,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:VALID_GSTIN_STATE_CODES",
+      "type": "Symbol",
+      "name": "VALID_GSTIN_STATE_CODES",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:ValidationLanguage",
       "type": "Symbol",
       "name": "ValidationLanguage",
@@ -8204,6 +8258,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINChecksum",
       "type": "Symbol",
       "name": "isValidGSTINChecksum",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINStateCode",
+      "type": "Symbol",
+      "name": "isValidGSTINStateCode",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -10657,7 +10720,7 @@
       "name": "@abeta.dev/react-libs",
       "version": "0.30.0",
       "deprecated": true,
-      "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, or @abeta.dev/analytics.",
+      "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, or @abeta.dev/mcp.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
       "role": "Legacy backward-compatible omnibus package re-exporting UI, India, Talent, Auth, and Analytics subpaths (deprecated for greenfield apps; scheduled sunset v1.0.0).",
       "directory": ".",
@@ -12159,6 +12222,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:classifyThrownOfflineError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:cn",
       "relation": "exports_symbol"
     },
@@ -12365,6 +12433,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:normalizeDecodedDates",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeOfflineOutcome",
       "relation": "exports_symbol"
     },
     {
@@ -12700,6 +12773,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:classifyThrownOfflineError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:cn",
       "relation": "exports_symbol"
     },
@@ -12896,6 +12974,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:normalizeDecodedDates",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:normalizeOfflineOutcome",
       "relation": "exports_symbol"
     },
     {
@@ -15357,6 +15440,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:classifyThrownOfflineError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:cn",
       "relation": "exports_symbol"
     },
@@ -15588,6 +15676,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeDecodedDates",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeOfflineOutcome",
       "relation": "exports_symbol"
     },
     {
@@ -16033,6 +16126,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:classifyThrownOfflineError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:cn",
       "relation": "exports_symbol"
     },
@@ -16233,6 +16331,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeOfflineOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
       "relation": "exports_symbol"
     },
@@ -16379,6 +16482,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:triggerPdfDownload",
       "relation": "exports_symbol"
     },
@@ -16456,6 +16564,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:configurePdfWorker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
       "relation": "exports_symbol"
     },
     {
@@ -17842,6 +17955,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:VALID_GSTIN_STATE_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:ValidationLanguage",
       "relation": "exports_symbol"
     },
@@ -17938,6 +18056,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINChecksum",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:isValidGSTINStateCode",
       "relation": "exports_symbol"
     },
     {

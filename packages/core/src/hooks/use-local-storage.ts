@@ -2,17 +2,35 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 
-type ReadStoredResult<T> = { found: true; value: T } | { found: false };
+type ReadStoredResult<T> =
+  | { found: true; raw: string; value: T }
+  | { found: false; raw: null };
 
 function readFromStorage<T>(key: string): ReadStoredResult<T> {
-  if (typeof window === "undefined") return { found: false };
+  if (typeof window === "undefined") return { found: false, raw: null };
   try {
     const item = window.localStorage.getItem(key);
-    if (item === null) return { found: false };
-    return { found: true, value: JSON.parse(item) as T };
+    if (item === null) return { found: false, raw: null };
+    return { found: true, raw: item, value: JSON.parse(item) as T };
   } catch {
-    return { found: false };
+    return { found: false, raw: null };
   }
+}
+
+function resolveCurrentStoredValue<T>(key: string, storedFallback: T, initialFallback: T): T {
+  if (typeof window === "undefined") return storedFallback;
+  const result = readFromStorage<T>(key);
+  return result.found ? result.value : initialFallback;
+}
+
+function isMatchingLocalStorageEvent(e: Event, key: string): boolean {
+  if (e instanceof CustomEvent && e.detail && typeof e.detail === "object") {
+    const eventKey = (e.detail as { key?: unknown }).key;
+    if (typeof eventKey === "string") {
+      return eventKey === key;
+    }
+  }
+  return true;
 }
 
 /**
@@ -30,37 +48,31 @@ function readFromStorage<T>(key: string): ReadStoredResult<T> {
  */
 export function useLocalStorage<T>(key: string, initialValue: T) {
   const initialValueRef = useRef<T>(initialValue);
-  useEffect(() => {
-    initialValueRef.current = initialValue;
-  }, [initialValue]);
-
-  const readValue = useCallback((): T => {
-    const result = readFromStorage<T>(key);
-    return result.found ? result.value : initialValueRef.current;
-  }, [key]);
-
-  // Deterministic initial state: identical on SSR and initial client hydration pass.
   const [storedValue, setStoredValue] = useState<T>(initialValue);
   const storedValueRef = useRef<T>(storedValue);
+  const lastRawRef = useRef<string | null>(null);
 
   useEffect(() => {
+    initialValueRef.current = initialValue;
     storedValueRef.current = storedValue;
-  }, [storedValue]);
+  }, [initialValue, storedValue]);
 
   const setValue = useCallback(
     (value: T | ((prev: T) => T)) => {
       try {
-        const current = typeof window === "undefined" ? storedValueRef.current : readValue();
+        const current = resolveCurrentStoredValue(key, storedValueRef.current, initialValueRef.current);
         const newValue =
           typeof value === "function" ? (value as (prev: T) => T)(current) : value;
+        const serialized = JSON.stringify(newValue);
 
-        setStoredValue(newValue);
         storedValueRef.current = newValue;
+        lastRawRef.current = serialized;
+        setStoredValue(newValue);
 
         if (typeof window !== "undefined") {
           try {
-            window.localStorage.setItem(key, JSON.stringify(newValue));
-            window.dispatchEvent(new Event("local-storage"));
+            window.localStorage.setItem(key, serialized);
+            window.dispatchEvent(new CustomEvent("local-storage", { detail: { key } }));
           } catch (err) {
             console.warn(`useLocalStorage: could not persist "${key}"`, err);
           }
@@ -69,33 +81,35 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
         console.warn(`useLocalStorage: could not set "${key}"`, err);
       }
     },
-    [key, readValue]
+    [key]
   );
 
   // Hydrate persisted value post-mount and sync across tabs & within-window events.
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    const applyRead = (result: ReadStoredResult<T>) => {
+      lastRawRef.current = result.raw;
+      const next = result.found ? result.value : initialValueRef.current;
+      storedValueRef.current = next;
+      setStoredValue(next);
+    };
+
     const initialResult = readFromStorage<T>(key);
-    if (initialResult.found) {
-      setStoredValue(initialResult.value);
-      storedValueRef.current = initialResult.value;
-    } else if (!Object.is(storedValueRef.current, initialValueRef.current)) {
-      setStoredValue(initialValueRef.current);
-      storedValueRef.current = initialValueRef.current;
+    lastRawRef.current = initialResult.raw;
+    if (initialResult.found || !Object.is(storedValueRef.current, initialValueRef.current)) {
+      applyRead(initialResult);
     }
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === key || e.key === null) {
-        const next = readValue();
-        setStoredValue(next);
-        storedValueRef.current = next;
-      }
+    const syncIfChanged = () => {
+      const result = readFromStorage<T>(key);
+      if (result.raw !== lastRawRef.current) applyRead(result);
     };
-    const handleLocalStorage = () => {
-      const next = readValue();
-      setStoredValue(next);
-      storedValueRef.current = next;
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === key || e.key === null) syncIfChanged();
+    };
+    const handleLocalStorage = (e: Event) => {
+      if (isMatchingLocalStorageEvent(e, key)) syncIfChanged();
     };
 
     window.addEventListener("storage", handleStorage);
@@ -104,7 +118,7 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("local-storage", handleLocalStorage);
     };
-  }, [key, readValue]);
+  }, [key]);
 
   return [storedValue, setValue] as const;
 }

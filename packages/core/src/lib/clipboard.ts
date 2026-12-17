@@ -40,7 +40,7 @@ export async function copyTextSafe(text: string): Promise<boolean> {
 
   document.body.appendChild(textarea);
   try {
-    textarea.focus();
+    textarea.focus({ preventScroll: true });
     textarea.select();
     textarea.setSelectionRange(0, text.length);
     return typeof document.execCommand === "function" && document.execCommand("copy");
@@ -49,7 +49,7 @@ export async function copyTextSafe(text: string): Promise<boolean> {
   } finally {
     textarea.remove();
     if (previousActive && previousActive.isConnected) {
-      previousActive.focus();
+      previousActive.focus({ preventScroll: true });
     }
   }
 }

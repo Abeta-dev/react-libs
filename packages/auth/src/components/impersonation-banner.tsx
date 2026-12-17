@@ -62,8 +62,6 @@ export interface ImpersonationBannerProps
   placement?: ImpersonationBannerPlacement | undefined;
 }
 
-const MAX_TIMEOUT_MS = 2_147_483_647;
-
 function formatDefaultRemainingTime(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
   if (totalSec < 60) {
@@ -97,9 +95,12 @@ function useImpersonationClock(
 ): { isExpired: boolean; remainingMs: number | undefined } {
   const [clientNowMs, setClientNowMs] = React.useState<number | undefined>(undefined);
   const onExpiredRef = React.useRef(onExpired);
-  onExpiredRef.current = onExpired;
   const expiredNotifiedForRef = React.useRef<number | null>(null);
   const expiresAt = claim.expiresAt;
+
+  React.useEffect(() => {
+    onExpiredRef.current = onExpired;
+  }, [onExpired]);
 
   React.useEffect(() => {
     if (nowMs !== undefined || expiresAt === undefined) {
@@ -118,7 +119,7 @@ function useImpersonationClock(
         { actorId: '', subjectId: '', mode: 'read_only', expiresAt },
         now
       );
-      if (rem === undefined || rem <= 0 || rem > MAX_TIMEOUT_MS) {
+      if (rem === undefined || rem <= 0) {
         return;
       }
       const nextDelay = rem <= 60_000 ? Math.min(rem, 1_000) : Math.min(rem, 30_000);
@@ -280,6 +281,8 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
       setPendingExit(true);
       try {
         await onExit();
+      } catch {
+        // Prevent unhandled click-handler rejections; callers manage error feedback.
       } finally {
         setPendingExit(false);
       }
@@ -372,7 +375,9 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
                   : 'border-border bg-card text-foreground hover:bg-muted'
               )}
             >
-              {busy ? <SpinnerIcon size={16} className="motion-reduce:animate-none" /> : null}
+              {busy ? (
+                <SpinnerIcon size={16} className="animate-spin motion-reduce:animate-none" />
+              ) : null}
               <span>{copy.resolvedExitLabel}</span>
             </button>
           ) : null}

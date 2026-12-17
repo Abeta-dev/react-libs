@@ -36,6 +36,7 @@ const THREE_DECIMAL_CURRENCIES = new Set([
 ]);
 
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_INPUT_LENGTH = 64;
 
 function normalizeCurrencyCode(currency: string): string {
   const code = typeof currency === "string" ? currency.trim().toUpperCase() : "";
@@ -79,18 +80,60 @@ function isOnlyAsciiDigits(segment: string): boolean {
   return true;
 }
 
+function stripValidCommaGrouping(intPart: string): string | null {
+  if (!intPart.includes(",")) {
+    return isOnlyAsciiDigits(intPart) ? intPart : null;
+  }
+  const groups = intPart.split(",");
+  if (groups.some((g) => g.length === 0 || !isOnlyAsciiDigits(g))) {
+    return null;
+  }
+  const last = groups.at(-1);
+  if (!last || last.length !== 3) {
+    return null;
+  }
+  const first = groups.at(0) ?? "";
+  const middle = groups.slice(1, -1);
+  const isWestern = first.length <= 3 && middle.every((g) => g.length === 3);
+  const isIndian = first.length <= 2 && middle.length > 0 && middle.every((g) => g.length === 2);
+  return isWestern || isIndian ? groups.join("") : null;
+}
+
+function expandFiniteNumberString(value: number): string {
+  if (value === 0) return "0";
+  const str = String(value);
+  const expIdx = str.search(/[eE]/);
+  if (expIdx === -1) return str;
+
+  const sign = str.startsWith("-") ? "-" : "";
+  const mantissa = sign ? str.slice(1, expIdx) : str.slice(0, expIdx);
+  const exp = Number.parseInt(str.slice(expIdx + 1), 10);
+  const dotIdx = mantissa.indexOf(".");
+  const digits = dotIdx === -1 ? mantissa : mantissa.slice(0, dotIdx) + mantissa.slice(dotIdx + 1);
+  const intLen = dotIdx === -1 ? mantissa.length : dotIdx;
+  const newPoint = intLen + exp;
+
+  if (newPoint <= 0) {
+    return `${sign}0.${"0".repeat(-newPoint)}${digits}`;
+  }
+  if (newPoint >= digits.length) {
+    return `${sign}${digits}${"0".repeat(newPoint - digits.length)}`;
+  }
+  return `${sign}${digits.slice(0, newPoint)}.${digits.slice(newPoint)}`;
+}
+
 function parseMajorStringToMinor(raw: string, decimals: number): number {
-  const cleaned = raw.trim().replaceAll(",", "");
-  if (cleaned.length === 0) return Number.NaN;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) return Number.NaN;
 
   let sign = 1n;
-  let body = cleaned;
-  const first = cleaned.charAt(0);
+  let body = trimmed;
+  const first = trimmed.charAt(0);
   if (first === "-") {
     sign = -1n;
-    body = cleaned.slice(1);
+    body = trimmed.slice(1);
   } else if (first === "+") {
-    body = cleaned.slice(1);
+    body = trimmed.slice(1);
   }
 
   const dotIdx = body.indexOf(".");
@@ -98,18 +141,19 @@ function parseMajorStringToMinor(raw: string, decimals: number): number {
     return Number.NaN;
   }
 
-  const intPart = dotIdx === -1 ? body : body.slice(0, dotIdx);
+  const intRaw = dotIdx === -1 ? body : body.slice(0, dotIdx);
   const fracPart = dotIdx === -1 ? "" : body.slice(dotIdx + 1);
+  const intDigits = intRaw.length === 0 ? "" : stripValidCommaGrouping(intRaw);
   if (
-    (intPart.length === 0 && fracPart.length === 0) ||
-    !isOnlyAsciiDigits(intPart) ||
+    intDigits === null ||
+    (intDigits.length === 0 && fracPart.length === 0) ||
     !isOnlyAsciiDigits(fracPart)
   ) {
     return Number.NaN;
   }
 
   const scale = 10n ** BigInt(decimals);
-  const baseMinor = BigInt(intPart || "0") * scale;
+  const baseMinor = BigInt(intDigits || "0") * scale;
   const keptFrac = fracPart.slice(0, decimals).padEnd(decimals, "0");
   const nextDigit = fracPart.length > decimals ? fracPart.charCodeAt(decimals) - 48 : 0;
   const roundUp = nextDigit >= 5 ? 1n : 0n;
@@ -130,7 +174,7 @@ export function toMinor(major: number | string, currency = "USD"): number {
   const decimals = getCurrencyDecimals(currency);
   if (typeof major === "number") {
     if (!Number.isFinite(major)) return Number.NaN;
-    return parseMajorStringToMinor(major.toFixed(decimals + 2), decimals);
+    return parseMajorStringToMinor(expandFiniteNumberString(major), decimals);
   }
   if (typeof major === "string") {
     return parseMajorStringToMinor(major, decimals);
@@ -144,7 +188,8 @@ export function toMinor(major: number | string, currency = "USD"): number {
  */
 export function fromMinor(minor: number, currency = "USD"): number {
   if (!Number.isFinite(minor)) return Number.NaN;
-  return minor / minorFactor(currency);
+  const result = minor / minorFactor(currency);
+  return result === 0 ? 0 : result;
 }
 
 export interface FormatMinorCurrencyOptions {
@@ -172,7 +217,8 @@ export function formatMinorCurrency(
   const code = normalizeCurrencyCode(currency);
   const locale = options?.locale ?? "en-US";
   const decimals = getCurrencyDecimals(code);
-  const major = minor / (decimals === 0 ? 1 : 10 ** decimals);
+  const rawMajor = minor / (decimals === 0 ? 1 : 10 ** decimals);
+  const major = rawMajor === 0 ? 0 : rawMajor;
 
   const fmtOptions: Intl.NumberFormatOptions = {
     style: "currency",
@@ -233,7 +279,11 @@ export function formatUnitCost(
       ? options.perUnits
       : 1;
   const decimals = getCurrencyDecimals(code);
-  const majorPerBatch = (fromMinor(totalMinor, code) / units) * perUnits;
+  const rawMajorPerBatch = (fromMinor(totalMinor, code) / units) * perUnits;
+  if (!Number.isFinite(rawMajorPerBatch)) {
+    return "—";
+  }
+  const majorPerBatch = rawMajorPerBatch === 0 ? 0 : rawMajorPerBatch;
 
   let formatted: string;
   try {

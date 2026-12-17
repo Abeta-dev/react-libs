@@ -109,11 +109,81 @@ function RangeBoundField({
         aria-describedby={errorId}
         className={cn(
           "tabular-nums",
-          invalid && "border-destructive focus-visible:ring-destructive"
+          invalid && "border-destructive focus-visible:ring-destructive focus-within:ring-destructive"
         )}
       />
     </div>
   );
+}
+
+function useRangeInputsDrafts({
+  min,
+  max,
+  scale,
+  resetKey,
+  onChange,
+  onValidationChange,
+}: {
+  min: number | null | undefined;
+  max: number | null | undefined;
+  scale: number;
+  resetKey: string | number | undefined;
+  onChange: (next: RangeInputsValue) => void;
+  onValidationChange: ((hasError: boolean) => void) | undefined;
+}) {
+  const [minText, setMinText] = React.useState<string>(() => formatScaled(min, scale));
+  const [maxText, setMaxText] = React.useState<string>(() => formatScaled(max, scale));
+  const prevResetKeyRef = React.useRef(resetKey);
+  const onValidationRef = React.useRef(onValidationChange);
+
+  React.useEffect(() => {
+    onValidationRef.current = onValidationChange;
+  }, [onValidationChange]);
+
+  React.useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setMinText(formatScaled(min, scale));
+      setMaxText(formatScaled(max, scale));
+      return;
+    }
+    setMinText((prev) => syncRangeText(prev, min, scale));
+    setMaxText((prev) => syncRangeText(prev, max, scale));
+  }, [min, max, scale, resetKey]);
+
+  const validation = isRangeTextInvalid(minText, maxText, scale);
+  const hasError = validation.minInvalid || validation.maxInvalid || validation.orderInvalid;
+
+  React.useEffect(() => {
+    onValidationRef.current?.(hasError);
+  }, [hasError]);
+
+  const updateBound = (bound: "min" | "max", nextRaw: string) => {
+    if (bound === "min") setMinText(nextRaw);
+    else setMaxText(nextRaw);
+
+    const trimmed = nextRaw.trim();
+    const sibling =
+      bound === "min"
+        ? resolveSiblingBound(maxText, max, scale)
+        : resolveSiblingBound(minText, min, scale);
+
+    if (trimmed.length === 0) {
+      onChange(bound === "min" ? { min: null, max: sibling } : { min: sibling, max: null });
+      return;
+    }
+    const parsed = parseNonNeg(trimmed, scale);
+    if (parsed === null) return;
+    if (bound === "min") {
+      if (sibling !== null && parsed > sibling) return;
+      onChange({ min: parsed, max: sibling });
+    } else {
+      if (sibling !== null && sibling > parsed) return;
+      onChange({ min: sibling, max: parsed });
+    }
+  };
+
+  return { minText, maxText, validation, updateBound };
 }
 
 /**
@@ -141,62 +211,21 @@ export function RangeInputs({
   const maxId = React.useId();
   const errorId = React.useId();
 
-  const [minText, setMinText] = React.useState<string>(() => formatScaled(min, scale));
-  const [maxText, setMaxText] = React.useState<string>(() => formatScaled(max, scale));
-  const prevResetKeyRef = React.useRef(resetKey);
-
-  React.useEffect(() => {
-    if (prevResetKeyRef.current !== resetKey) {
-      prevResetKeyRef.current = resetKey;
-      setMinText(formatScaled(min, scale));
-      setMaxText(formatScaled(max, scale));
-      return;
-    }
-    setMinText((prev) => syncRangeText(prev, min, scale));
-    setMaxText((prev) => syncRangeText(prev, max, scale));
-  }, [min, max, scale, resetKey]);
-
-  const { minInvalid, maxInvalid, orderInvalid } = isRangeTextInvalid(minText, maxText, scale);
-  const hasError = minInvalid || maxInvalid || orderInvalid;
-
-  const onValidationRef = React.useRef(onValidationChange);
-  onValidationRef.current = onValidationChange;
-
-  React.useEffect(() => {
-    onValidationRef.current?.(hasError);
-  }, [hasError]);
+  const { minText, maxText, validation, updateBound } = useRangeInputsDrafts({
+    min,
+    max,
+    scale,
+    resetKey,
+    onChange,
+    onValidationChange,
+  });
 
   let errorMessage: string | null = null;
-  if (minInvalid || maxInvalid) {
+  if (validation.minInvalid || validation.maxInvalid) {
     errorMessage = labels?.invalidNumber ?? "Enter a valid non-negative number.";
-  } else if (orderInvalid) {
+  } else if (validation.orderInvalid) {
     errorMessage = labels?.minExceedsMax ?? "Minimum cannot exceed maximum.";
   }
-
-  const updateBound = (bound: "min" | "max", nextRaw: string) => {
-    if (bound === "min") setMinText(nextRaw);
-    else setMaxText(nextRaw);
-
-    const trimmed = nextRaw.trim();
-    const sibling =
-      bound === "min"
-        ? resolveSiblingBound(maxText, max, scale)
-        : resolveSiblingBound(minText, min, scale);
-
-    if (trimmed.length === 0) {
-      onChange(bound === "min" ? { min: null, max: sibling } : { min: sibling, max: null });
-      return;
-    }
-    const parsed = parseNonNeg(trimmed, scale);
-    if (parsed === null) return;
-    if (bound === "min") {
-      if (sibling !== null && parsed > sibling) return;
-      onChange({ min: parsed, max: sibling });
-    } else {
-      if (sibling !== null && sibling > parsed) return;
-      onChange({ min: sibling, max: parsed });
-    }
-  };
 
   const inputMode = scale > 1 ? "decimal" : "numeric";
   const describedBy = errorMessage ? errorId : undefined;
@@ -215,7 +244,7 @@ export function RangeInputs({
           value={minText}
           inputMode={inputMode}
           disabled={disabled}
-          invalid={minInvalid || orderInvalid}
+          invalid={validation.minInvalid || validation.orderInvalid}
           errorId={describedBy}
           unitPrefix={unitPrefix}
           unitSuffix={unitSuffix}
@@ -233,7 +262,7 @@ export function RangeInputs({
           value={maxText}
           inputMode={inputMode}
           disabled={disabled}
-          invalid={maxInvalid || orderInvalid}
+          invalid={validation.maxInvalid || validation.orderInvalid}
           errorId={describedBy}
           unitPrefix={unitPrefix}
           unitSuffix={unitSuffix}
@@ -246,6 +275,7 @@ export function RangeInputs({
           id={errorId}
           role="alert"
           aria-live="polite"
+          aria-atomic="true"
           data-slot="range-inputs-error"
           className="mt-1.5 text-xs font-medium text-destructive"
         >

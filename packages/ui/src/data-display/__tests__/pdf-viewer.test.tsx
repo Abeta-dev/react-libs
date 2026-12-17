@@ -6,6 +6,9 @@ import {
   PdfCanvasViewer,
   SANDBOXED_PDF_DOCUMENT_OPTIONS,
   getSandboxedPdfOptions,
+  isSafePdfUrl,
+  triggerPdfDownload,
+  triggerPdfPrint,
   type PdfJsLike,
 } from '../pdf-viewer';
 import { pdfjs as mockedPdfjs } from 'react-pdf';
@@ -169,6 +172,7 @@ describe('PdfViewer Component', () => {
     expect(clickedAnchor).not.toBeNull();
     expect((clickedAnchor as HTMLAnchorElement | null)?.download).toBe('sample-invoice.pdf');
     expect((clickedAnchor as HTMLAnchorElement | null)?.href).toContain('sample-invoice.pdf');
+    expect((clickedAnchor as HTMLAnchorElement | null)?.rel).toBe('noopener noreferrer');
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -461,5 +465,124 @@ describe('PdfViewer Component', () => {
     const el = screen.getByTestId('custom-adapter');
     expect(el).toHaveTextContent('custom.pdf');
     expect(el).toHaveAttribute('data-sandboxed', 'true');
+  });
+
+  it('rejects protocol-relative, javascript:, data:, and control-char URLs in isSafePdfUrl, download, and print', () => {
+    expect(isSafePdfUrl('https://example.com/a.pdf')).toBe(true);
+    expect(isSafePdfUrl('http://example.com/a.pdf')).toBe(true);
+    expect(isSafePdfUrl('blob:https://example.com/123')).toBe(true);
+    expect(isSafePdfUrl('/documents/report.pdf')).toBe(true);
+
+    expect(isSafePdfUrl('//evil.com/phish.pdf')).toBe(false);
+    expect(isSafePdfUrl('/\\evil.com/phish.pdf')).toBe(false);
+    expect(isSafePdfUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafePdfUrl('data:application/pdf;base64,JVBERi0=')).toBe(false);
+    expect(isSafePdfUrl('https://example.com/a.pdf\nX-Injected: 1')).toBe(false);
+    expect(isSafePdfUrl('   ')).toBe(false);
+
+    const createElementSpy = vi.spyOn(document, 'createElement');
+    triggerPdfDownload('//evil.com/phish.pdf');
+    triggerPdfDownload('javascript:alert(1)');
+    triggerPdfDownload('data:text/html,<script>alert(1)</script>');
+    triggerPdfPrint('//evil.com/phish.pdf');
+    triggerPdfPrint('data:application/pdf;base64,JVBERi0=');
+    expect(createElementSpy).not.toHaveBeenCalled();
+  });
+
+  it('cleans up print iframe on afterprint and avoids premature 1s teardown', async () => {
+    vi.useFakeTimers();
+    try {
+      const listeners = new Map<string, EventListener>();
+      const printSpy = vi.fn();
+      const revokeSpy = vi.fn();
+      window.URL.createObjectURL = vi.fn(() => 'blob:afterprint-test');
+      window.URL.revokeObjectURL = revokeSpy;
+
+      let createdIframe: HTMLIFrameElement | null = null;
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
+        const el = origCreateElement(tagName, ...args);
+        if (tagName === 'iframe') {
+          createdIframe = el as HTMLIFrameElement;
+          Object.defineProperty(el, 'contentWindow', {
+            value: {
+              print: printSpy,
+              addEventListener: (evt: string, fn: EventListener) => listeners.set(evt, fn),
+              removeEventListener: (evt: string) => listeners.delete(evt),
+            },
+            configurable: true,
+          });
+        }
+        return el;
+      });
+
+      const file = new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' });
+      triggerPdfPrint(file);
+      expect(createdIframe).not.toBeNull();
+      (createdIframe as unknown as HTMLIFrameElement).onload?.(new Event('load'));
+      vi.advanceTimersByTime(100);
+      expect(printSpy).toHaveBeenCalledTimes(1);
+
+      // Still attached after 5s while user interacts with print dialog
+      vi.advanceTimersByTime(5000);
+      expect((createdIframe as unknown as HTMLIFrameElement).parentNode).toBe(document.body);
+      expect(revokeSpy).not.toHaveBeenCalled();
+
+      // Immediate removal upon afterprint, deferred blob revoke
+      listeners.get('afterprint')?.(new Event('afterprint'));
+      expect((createdIframe as unknown as HTMLIFrameElement).parentNode).toBeNull();
+      vi.advanceTimersByTime(1000);
+      expect(revokeSpy).toHaveBeenCalledWith('blob:afterprint-test');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stabilizes inline documentOptions across re-renders so PdfCanvasDocument does not reload in a loop', async () => {
+    const getDocumentMock = vi.fn(() => ({
+      promise: Promise.resolve({
+        numPages: 2,
+        getPage: vi.fn(async () => ({
+          getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+          render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+        })),
+        destroy: vi.fn(),
+      }),
+      destroy: vi.fn(),
+    }));
+    const mockPdfjsLib: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: getDocumentMock,
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { rerender } = render(
+      <PdfCanvasViewer
+        file="https://example.com/stable.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={{ withCredentials: true }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+    expect(getDocumentMock).toHaveBeenCalledTimes(1);
+
+    // Rerender with brand-new inline object with identical contents
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/stable.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={{ withCredentials: true }}
+      />
+    );
+    expect(getDocumentMock).toHaveBeenCalledTimes(1);
+
+    // Verify WCAG attributes on toolbar & pagination
+    const zoomIn = screen.getByRole('button', { name: /zoom in/i });
+    expect(zoomIn).toHaveAttribute('type', 'button');
+    expect(zoomIn.className).toContain('min-h-9');
+    expect(screen.getByText('Page 1 of 2')).toHaveAttribute('aria-live', 'polite');
   });
 });

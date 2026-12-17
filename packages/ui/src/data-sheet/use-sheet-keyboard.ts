@@ -34,10 +34,30 @@ function clampCoord(coord: SheetCellCoord, rowCount: number, colCount: number): 
   };
 }
 
+function clampRange(
+  range: SheetSelectionRange | null,
+  rowCount: number,
+  colCount: number
+): SheetSelectionRange | null {
+  if (!range || rowCount === 0 || colCount === 0) return null;
+  return {
+    anchor: clampCoord(range.anchor, rowCount, colCount),
+    focus: clampCoord(range.focus, rowCount, colCount),
+  };
+}
+
 function isEditingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+function isInteractiveDescendant(event: React.KeyboardEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target === event.currentTarget) {
+    return false;
+  }
+  return Boolean(target.closest('button, a[href], [role="button"], [role="link"], summary'));
 }
 
 function computeNextCoord(
@@ -102,17 +122,37 @@ function handleSpecialKeys(
     resetRange({ anchor: coord, focus: coord });
     return true;
   }
-  if (event.key === "F2" || event.key === "Enter") {
+  if (event.key === "F2") {
+    event.preventDefault();
+    callbacks.onStartEdit?.(coord);
+    return true;
+  }
+  if (event.key === "Enter") {
+    if (isInteractiveDescendant(event)) return false;
     event.preventDefault();
     callbacks.onStartEdit?.(coord);
     return true;
   }
   if (event.key === " ") {
+    if (isInteractiveDescendant(event)) return false;
     event.preventDefault();
     callbacks.onToggleRowSelection?.(coord.row);
     return true;
   }
   return false;
+}
+
+function nextRangeAfterMove(
+  prev: SheetSelectionRange | null,
+  from: SheetCellCoord,
+  to: SheetCellCoord,
+  extend: boolean,
+  rowCount: number,
+  colCount: number
+): SheetSelectionRange {
+  if (!extend) return { anchor: to, focus: to };
+  const clampedPrev = clampRange(prev, rowCount, colCount);
+  return { anchor: clampedPrev?.anchor ?? from, focus: to };
 }
 
 /**
@@ -127,8 +167,17 @@ export function useSheetKeyboard({
   onCopyRange,
   onFocusCell,
 }: UseSheetKeyboardOptions): UseSheetKeyboardResult {
-  const [activeCell, setActiveCellState] = React.useState<SheetCellCoord | null>(null);
-  const [selectionRange, setSelectionRange] = React.useState<SheetSelectionRange | null>(null);
+  const [rawActiveCell, setActiveCellState] = React.useState<SheetCellCoord | null>(null);
+  const [rawSelectionRange, setSelectionRange] = React.useState<SheetSelectionRange | null>(null);
+
+  const activeCell = React.useMemo(
+    () => (rawActiveCell && rowCount > 0 && colCount > 0 ? clampCoord(rawActiveCell, rowCount, colCount) : null),
+    [rawActiveCell, rowCount, colCount]
+  );
+  const selectionRange = React.useMemo(
+    () => clampRange(rawSelectionRange, rowCount, colCount),
+    [rawSelectionRange, rowCount, colCount]
+  );
 
   const setActiveCell = React.useCallback(
     (coord: SheetCellCoord | null) => {
@@ -152,9 +201,7 @@ export function useSheetKeyboard({
       const clamped = clampCoord(coord, rowCount, colCount);
       setActiveCellState(clamped);
       setSelectionRange((prev) =>
-        event.shiftKey && activeCell
-          ? { anchor: prev?.anchor ?? activeCell, focus: clamped }
-          : { anchor: clamped, focus: clamped }
+        nextRangeAfterMove(prev, activeCell ?? clamped, clamped, Boolean(event.shiftKey && activeCell), rowCount, colCount)
       );
     },
     [activeCell, rowCount, colCount]
@@ -163,27 +210,15 @@ export function useSheetKeyboard({
   const handleCellKeyDown = React.useCallback(
     (coord: SheetCellCoord, event: React.KeyboardEvent) => {
       if (rowCount === 0 || colCount === 0 || isEditingTarget(event.target)) return;
-      if (
-        handleSpecialKeys(
-          coord,
-          event,
-          selectionRange,
-          { onCopyRange, onStartEdit, onToggleRowSelection },
-          setSelectionRange
-        )
-      ) {
+      const clamped = clampCoord(coord, rowCount, colCount);
+      if (handleSpecialKeys(clamped, event, selectionRange, { onCopyRange, onStartEdit, onToggleRowSelection }, setSelectionRange)) {
         return;
       }
-
-      const nextCoord = computeNextCoord(coord, event, rowCount, colCount);
+      const nextCoord = computeNextCoord(clamped, event, rowCount, colCount);
       if (!nextCoord) return;
       event.preventDefault();
       setActiveCellState(nextCoord);
-      setSelectionRange((prev) =>
-        event.shiftKey
-          ? { anchor: prev?.anchor ?? coord, focus: nextCoord }
-          : { anchor: nextCoord, focus: nextCoord }
-      );
+      setSelectionRange((prev) => nextRangeAfterMove(prev, clamped, nextCoord, event.shiftKey, rowCount, colCount));
       onFocusCell?.(nextCoord);
     },
     [rowCount, colCount, selectionRange, onCopyRange, onStartEdit, onToggleRowSelection, onFocusCell]
@@ -194,13 +229,5 @@ export function useSheetKeyboard({
     [selectionRange]
   );
 
-  return {
-    activeCell,
-    selectionRange,
-    setActiveCell,
-    clearSelection,
-    handleCellClick,
-    handleCellKeyDown,
-    isCellSelected,
-  };
+  return { activeCell, selectionRange, setActiveCell, clearSelection, handleCellClick, handleCellKeyDown, isCellSelected };
 }

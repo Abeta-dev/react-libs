@@ -102,4 +102,22 @@ describe("useLocalStorage", () => {
     rerender({ initVal: [] });
     expect(result.current[1]).toBe(firstSetValue);
   });
+
+  it("ignores local-storage custom events for unrelated keys without re-rendering", () => {
+    let renderCount = 0;
+    const { result: watched } = renderHook(() => {
+      renderCount += 1;
+      return useLocalStorage("key-a", "a0");
+    });
+    const { result: other } = renderHook(() => useLocalStorage("key-b", "b0"));
+
+    const baselineRenders = renderCount;
+    act(() => {
+      other.current[1]("b1");
+      other.current[1]("b2");
+    });
+
+    expect(watched.current[0]).toBe("a0");
+    expect(renderCount).toBe(baselineRenders);
+  });
 });

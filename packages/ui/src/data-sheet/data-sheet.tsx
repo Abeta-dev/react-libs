@@ -8,6 +8,7 @@ import {
   useReactTable,
   type Column,
   type ColumnDef,
+  type Row,
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
@@ -18,6 +19,7 @@ import {
   copySheetTsv,
   exportSheetCsv,
   formatSelectionTsv,
+  normalizeSelectionRange,
   type SheetExportColumn,
 } from "./sheet-export";
 import { SheetGrid } from "./sheet-grid";
@@ -66,9 +68,15 @@ function buildSelectionColumn<TData>(
   };
 }
 
-function readRowValue<TData>(row: TData, columnId: string): unknown {
-  if (row !== null && typeof row === "object") {
-    const desc = Object.getOwnPropertyDescriptor(row, columnId);
+function readRowCellValue<TData>(row: Row<TData>, col: Column<TData, unknown>): unknown {
+  const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
+  if (meta?.exportValue) {
+    return meta.exportValue(row.original);
+  }
+  const value = row.getValue(col.id);
+  if (value !== undefined) return value;
+  if (row.original !== null && typeof row.original === "object") {
+    const desc = Object.getOwnPropertyDescriptor(row.original, col.id);
     if (desc !== undefined) return desc.value;
   }
   return undefined;
@@ -76,7 +84,7 @@ function readRowValue<TData>(row: TData, columnId: string): unknown {
 
 function toExportColumns<TData>(
   columns: ReadonlyArray<Column<TData, unknown>>
-): SheetExportColumn<TData>[] {
+): SheetExportColumn<Row<TData>>[] {
   return columns
     .filter((col) => col.id !== SELECT_COLUMN_ID)
     .map((col) => {
@@ -87,10 +95,30 @@ function toExportColumns<TData>(
       return {
         id: col.id,
         header,
-        getValue: (row: TData) =>
-          meta?.exportValue ? meta.exportValue(row) : readRowValue(row, col.id),
+        getValue: (row: Row<TData>) => readRowCellValue(row, col),
       };
     });
+}
+
+function buildSelectedRangeTsv<TData>(
+  rows: ReadonlyArray<Row<TData>>,
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>,
+  range: SheetSelectionRange
+): string | null {
+  const { minRow, maxRow, minCol, maxCol } = normalizeSelectionRange(range);
+  const selectedCols = visibleColumns
+    .slice(minCol, maxCol + 1)
+    .filter((col) => col.id !== SELECT_COLUMN_ID);
+  if (selectedCols.length === 0) return null;
+
+  const slicedRows = rows.slice(minRow, maxRow + 1);
+  if (slicedRows.length === 0) return null;
+
+  const matrix = slicedRows.map((r) => selectedCols.map((col) => readRowCellValue(r, col)));
+  return formatSelectionTsv(matrix, {
+    anchor: { row: 0, col: 0 },
+    focus: { row: matrix.length - 1, col: selectedCols.length - 1 },
+  });
 }
 
 function useControlledRowSelection(
@@ -129,44 +157,88 @@ function useTransientCopiedFlag(): [boolean, () => void] {
   return [copiedFeedback, flash];
 }
 
-/**
- * Interactive Excel-like data sheet powered by optional `@tanstack/react-table` v8.
- *
- * Supports frozen left columns (auto-unpinned `< sm`), override-only persisted column
- * resizing & visibility, density toggle (`compact` | `comfortable`), sticky totals footer,
- * keyboard grid navigation (`Arrow*`, `Home`/`End`, `F2`/`Enter`, `Space`, `Ctrl/Cmd+C`),
- * `Shift+Click` range selection, IME-safe inline cell editing, and CWE-1236-safe TSV/CSV export.
- */
-export function DataSheet<TData>({
-  columns,
-  data,
-  getRowId,
-  readOnly = false,
-  storageKey,
-  storageAdapter,
-  defaultDensity = "comfortable",
-  initialSorting = [],
-  enableSearch = true,
-  enableExport = true,
-  exportFilename = "sheet-export.csv",
-  enableColumnVisibility = true,
-  enableColumnResizing = true,
-  enableRowSelection = false,
-  rowSelection: controlledSelection,
-  onRowSelectionChange,
-  bulkActions,
-  toolbarEnd,
-  caption,
-  labels: labelOverrides,
+interface UseSheetIoOptions<TData> {
+  rows: ReadonlyArray<Row<TData>>;
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>;
+  exportFilename: string;
+  readOnly: boolean;
+  cellRefs: React.MutableRefObject<Map<string, HTMLTableCellElement>>;
+  flashCopied: () => void;
+  onCopyTsv?: ((tsv: string) => void) | undefined;
+  onExportCsv?: ((csv: string) => void) | undefined;
+}
+
+function useSheetIoHandlers<TData>({
+  rows,
+  visibleColumns,
+  exportFilename,
+  readOnly,
+  cellRefs,
+  flashCopied,
   onCopyTsv,
   onExportCsv,
-  maxHeightClassName = "max-h-[70vh]",
-  className,
-}: DataSheetProps<TData>) {
-  const labels = React.useMemo(
-    () => resolveDataSheetLabels(labelOverrides),
-    [labelOverrides]
+}: UseSheetIoOptions<TData>) {
+  const exportCols = React.useMemo(() => toExportColumns(visibleColumns), [visibleColumns]);
+
+  const handleCopyRange = React.useCallback(
+    (range: SheetSelectionRange) => {
+      const tsv = buildSelectedRangeTsv(rows, visibleColumns, range);
+      if (tsv === null) return;
+      void copyTextSafe(tsv).then((copied) => {
+        if (copied) flashCopied();
+      });
+      onCopyTsv?.(tsv);
+    },
+    [flashCopied, onCopyTsv, rows, visibleColumns]
   );
+
+  const handleCopyAllTsv = React.useCallback(() => {
+    void copySheetTsv(rows, exportCols).then(({ tsv, copied }) => {
+      if (copied) flashCopied();
+      onCopyTsv?.(tsv);
+    });
+  }, [exportCols, flashCopied, onCopyTsv, rows]);
+
+  const handleExportCsv = React.useCallback(() => {
+    const { csv } = exportSheetCsv(exportFilename, rows, exportCols);
+    onExportCsv?.(csv);
+  }, [exportCols, exportFilename, onExportCsv, rows]);
+
+  const handleStartEdit = React.useCallback(
+    (coord: SheetCellCoord) => {
+      if (readOnly) return;
+      cellRefs.current
+        .get(`${coord.row}:${coord.col}`)
+        ?.querySelector<HTMLButtonElement>('[data-sheet-edit-trigger="true"]')
+        ?.click();
+    },
+    [cellRefs, readOnly]
+  );
+
+  return { handleCopyRange, handleCopyAllTsv, handleExportCsv, handleStartEdit };
+}
+
+function useDataSheetController<TData>(props: DataSheetProps<TData>) {
+  const {
+    columns,
+    data,
+    getRowId,
+    readOnly = false,
+    storageKey,
+    storageAdapter,
+    defaultDensity = "comfortable",
+    initialSorting = [],
+    exportFilename = "sheet-export.csv",
+    enableColumnResizing = true,
+    enableRowSelection = false,
+    rowSelection: controlledSelection,
+    onRowSelectionChange,
+    labels: labelOverrides,
+    onCopyTsv,
+    onExportCsv,
+  } = props;
+
+  const labels = React.useMemo(() => resolveDataSheetLabels(labelOverrides), [labelOverrides]);
   const sheetState = useSheetState({ storageKey, storageAdapter, defaultDensity });
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
   const [globalFilter, setGlobalFilter] = React.useState("");
@@ -206,42 +278,56 @@ export function DataSheet<TData>({
 
   const rows = table.getRowModel().rows;
   const visibleColumns = table.getVisibleLeafColumns();
-
-  const handleCopyRange = React.useCallback(
-    (range: SheetSelectionRange) => {
-      const matrix = rows.map((r) =>
-        visibleColumns.map((col) => {
-          const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
-          return meta?.exportValue ? meta.exportValue(r.original) : readRowValue(r.original, col.id);
-        })
-      );
-      const tsv = formatSelectionTsv(matrix, range);
-      void copyTextSafe(tsv).then(() => flashCopied());
-      onCopyTsv?.(tsv);
-    },
-    [flashCopied, onCopyTsv, rows, visibleColumns]
-  );
-
-  const handleStartEdit = React.useCallback(
-    (coord: SheetCellCoord) => {
-      if (readOnly) return;
-      cellRefs.current.get(`${coord.row}:${coord.col}`)?.querySelector<HTMLButtonElement>('[data-sheet-edit-trigger="true"]')?.click();
-    },
-    [readOnly]
-  );
+  const io = useSheetIoHandlers({
+    rows,
+    visibleColumns,
+    exportFilename,
+    readOnly,
+    cellRefs,
+    flashCopied,
+    onCopyTsv,
+    onExportCsv,
+  });
 
   const keyboard = useSheetKeyboard({
     rowCount: rows.length,
     colCount: visibleColumns.length,
-    onStartEdit: handleStartEdit,
+    onStartEdit: io.handleStartEdit,
     onToggleRowSelection: enableRowSelection ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
-    onCopyRange: handleCopyRange,
+    onCopyRange: io.handleCopyRange,
     onFocusCell: (coord) => cellRefs.current.get(`${coord.row}:${coord.col}`)?.focus(),
   });
 
-  const exportCols = toExportColumns(visibleColumns);
-  const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original);
-  const toggleableColumns = table.getAllLeafColumns().filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
+  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, cellRefs, table, io, keyboard };
+}
+
+/**
+ * Interactive Excel-like data sheet powered by optional `@tanstack/react-table` v8.
+ *
+ * Supports frozen left columns (auto-unpinned `< sm`), override-only persisted column
+ * resizing & visibility, density toggle (`compact` | `comfortable`), sticky totals footer,
+ * keyboard grid navigation (`Arrow*`, `Home`/`End`, `F2`/`Enter`, `Space`, `Ctrl/Cmd+C`),
+ * `Shift+Click` range selection, IME-safe inline cell editing, and CWE-1236-safe TSV/CSV export.
+ */
+export function DataSheet<TData>(props: DataSheetProps<TData>) {
+  const {
+    readOnly = false,
+    enableSearch = true,
+    enableExport = true,
+    enableColumnVisibility = true,
+    enableColumnResizing = true,
+    bulkActions,
+    toolbarEnd,
+    caption,
+    maxHeightClassName = "max-h-[70vh]",
+    className,
+  } = props;
+
+  const ctrl = useDataSheetController(props);
+  const selectedRows = ctrl.table.getSelectedRowModel().rows.map((r) => r.original);
+  const toggleableColumns = ctrl.table
+    .getAllLeafColumns()
+    .filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
 
   return (
     <div
@@ -250,45 +336,37 @@ export function DataSheet<TData>({
       className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}
     >
       <SheetToolbar
-        globalFilter={globalFilter}
-        onGlobalFilterChange={setGlobalFilter}
+        globalFilter={ctrl.globalFilter}
+        onGlobalFilterChange={ctrl.setGlobalFilter}
         enableSearch={enableSearch}
-        density={sheetState.density}
-        onDensityChange={sheetState.setDensity}
+        density={ctrl.sheetState.density}
+        onDensityChange={ctrl.sheetState.setDensity}
         enableColumnVisibility={enableColumnVisibility}
         toggleableColumns={toggleableColumns}
-        hasLayoutOverrides={sheetState.hasOverrides}
-        onResetLayout={sheetState.resetLayout}
+        hasLayoutOverrides={ctrl.sheetState.hasOverrides}
+        onResetLayout={ctrl.sheetState.resetLayout}
         enableExport={enableExport}
-        onCopyTsv={() => {
-          void copySheetTsv(rows.map((r) => r.original), exportCols).then(({ tsv }) => {
-            flashCopied();
-            onCopyTsv?.(tsv);
-          });
-        }}
-        onExportCsv={() => {
-          const { csv } = exportSheetCsv(exportFilename, rows.map((r) => r.original), exportCols);
-          onExportCsv?.(csv);
-        }}
-        copiedFeedback={copiedFeedback}
+        onCopyTsv={ctrl.io.handleCopyAllTsv}
+        onExportCsv={ctrl.io.handleExportCsv}
+        copiedFeedback={ctrl.copiedFeedback}
         selectedCount={selectedRows.length}
         bulkActionsNode={bulkActions ? bulkActions(selectedRows) : null}
         toolbarEnd={toolbarEnd}
-        labels={labels}
+        labels={ctrl.labels}
       />
       <SheetGrid
-        table={table}
-        density={sheetState.density}
+        table={ctrl.table}
+        density={ctrl.sheetState.density}
         enableColumnResizing={enableColumnResizing}
-        activeCell={keyboard.activeCell}
-        isCellSelected={keyboard.isCellSelected}
-        onCellClick={keyboard.handleCellClick}
-        onCellKeyDown={keyboard.handleCellKeyDown}
-        cellRefs={cellRefs}
+        activeCell={ctrl.keyboard.activeCell}
+        isCellSelected={ctrl.keyboard.isCellSelected}
+        onCellClick={ctrl.keyboard.handleCellClick}
+        onCellKeyDown={ctrl.keyboard.handleCellKeyDown}
+        cellRefs={ctrl.cellRefs}
         caption={caption}
         maxHeightClassName={maxHeightClassName}
-        hasFilter={globalFilter.trim().length > 0}
-        labels={labels}
+        hasFilter={ctrl.globalFilter.trim().length > 0}
+        labels={ctrl.labels}
       />
     </div>
   );

@@ -146,15 +146,15 @@ function ResponsiveDialogHeader({
   );
 }
 
-/**
- * Focus-trapped responsive modal/drawer that renders as a thumb-friendly bottom sheet
- * on mobile (`< 640px`) and either a centered modal (`variant="modal"`) or right-side
- * drawer (`variant="drawer"`) on `sm:+` viewports, with LIFO Escape handling, ref-counted
- * body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
- */
-export function ResponsiveDialog({
-  open,
-  onOpenChange,
+interface ResponsiveDialogSurfaceProps extends ResponsiveDialogProps {
+  dialogRef: React.RefObject<HTMLDivElement | null>;
+  titleId: string;
+  descriptionId: string;
+  onClose: () => void;
+}
+
+function ResponsiveDialogSurface({
+  dialogRef,
   title,
   titlePrefix,
   titleBadge,
@@ -168,34 +168,13 @@ export function ResponsiveDialog({
   showCloseButton = true,
   closeLabel = "Close dialog",
   closeOnBackdropClick = true,
-  closeOnEscape = true,
-  portal = true,
   ariaLabel,
   className,
   contentClassName,
-}: ResponsiveDialogProps) {
-  const dialogRef = React.useRef<HTMLDivElement>(null);
-  const titleId = React.useId();
-  const descriptionId = React.useId();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const handleClose = React.useCallback(() => {
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  useFocusTrap(dialogRef, open, closeOnEscape ? handleClose : undefined, {
-    lockBodyScroll: true,
-    stopEscapePropagation: true,
-  });
-
-  if (!open) {
-    return null;
-  }
-
+  titleId,
+  descriptionId,
+  onClose,
+}: ResponsiveDialogSurfaceProps) {
   const isDrawer = variant === "drawer";
   const wrapperClass = isDrawer
     ? "fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end sm:p-0"
@@ -204,14 +183,14 @@ export function ResponsiveDialog({
     ? "sm:h-full sm:max-h-dvh sm:rounded-none sm:rounded-l-xl sm:border-y-0 sm:border-r-0"
     : "sm:max-h-[85dvh] sm:rounded-xl";
 
-  const dialogTree = (
+  return (
     <div data-slot="responsive-dialog-wrapper" className={wrapperClass}>
       <div
         role="presentation"
         aria-hidden="true"
         data-testid="responsive-dialog-backdrop"
         className="fixed inset-0 bg-black/60 backdrop-blur-[2px] transition-opacity dark:bg-black/75"
-        onClick={closeOnBackdropClick ? handleClose : undefined}
+        onClick={closeOnBackdropClick ? onClose : undefined}
       />
 
       <div
@@ -246,7 +225,7 @@ export function ResponsiveDialog({
           descriptionId={descriptionId}
           showCloseButton={showCloseButton}
           closeLabel={closeLabel}
-          onClose={handleClose}
+          onClose={onClose}
         />
 
         <div className={cn("flex-1 overflow-y-auto px-5 py-4 sm:px-6", contentClassName)}>
@@ -261,10 +240,54 @@ export function ResponsiveDialog({
       </div>
     </div>
   );
+}
 
-  if (portal && mounted && typeof document !== "undefined" && document.body) {
-    return createPortal(dialogTree, document.body);
+/**
+ * Focus-trapped responsive modal/drawer that renders as a thumb-friendly bottom sheet
+ * on mobile (`< 640px`) and either a centered modal (`variant="modal"`) or right-side
+ * drawer (`variant="drawer"`) on `sm:+` viewports, with LIFO Escape handling, ref-counted
+ * body scroll lock, semantic tokens, and a WCAG 2.2 `>= 44px` close button.
+ */
+export function ResponsiveDialog(props: ResponsiveDialogProps) {
+  const { open, onOpenChange, closeOnEscape = true, portal = true } = props;
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const handleClose = React.useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  // Activate trap only once the target container (portaled or inline) is mounted so
+  // conditional <ResponsiveDialog open portal> never binds to the temporary Render-1 inline node.
+  const trapActive = open && (!portal || mounted);
+  useFocusTrap(dialogRef, trapActive, closeOnEscape ? handleClose : undefined, {
+    lockBodyScroll: true,
+    stopEscapePropagation: true,
+  });
+
+  if (!open) {
+    return null;
   }
 
-  return dialogTree;
+  const surface = (
+    <ResponsiveDialogSurface
+      {...props}
+      dialogRef={dialogRef}
+      titleId={titleId}
+      descriptionId={descriptionId}
+      onClose={handleClose}
+    />
+  );
+
+  if (portal && mounted && typeof document !== "undefined" && document.body) {
+    return createPortal(surface, document.body);
+  }
+
+  return surface;
 }

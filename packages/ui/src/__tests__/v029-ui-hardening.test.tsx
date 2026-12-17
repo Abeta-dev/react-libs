@@ -54,6 +54,9 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     expect(
       screen.getByLabelText("Price").closest('[data-slot="input-adorned-wrapper"]')?.className
     ).toContain("h-11");
+    expect(
+      screen.getByLabelText("Price").closest('[data-slot="input-adorned-wrapper"]')?.className
+    ).toContain("has-[[aria-invalid=true]]:border-destructive");
   });
 
   it("enforces 44px mobile close targets and closeLabel i18n on Dialog, Sheet, and ToastClose", () => {
@@ -180,12 +183,28 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     expect(results.violations).toEqual([]);
   });
 
-  it("upgrades AccessibleTabBar with mobileLayout, scrollIntoView, and optional controlsPanels (zero dangling aria-controls)", async () => {
+  it("binds ResponsiveDialog focus trap to the live portaled DOM node on conditional mount", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <ResponsiveDialog open onOpenChange={onOpenChange} title="Portaled Modal" portal>
+        <button type="button">First action</button>
+        <button type="button">Second action</button>
+      </ResponsiveDialog>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Portaled Modal" });
+    expect(document.body.contains(dialog)).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("upgrades AccessibleTabBar with mobileLayout, non-yanking mount scroll, active-change scrollIntoView, and optional controlsPanels", async () => {
     const origScroll = HTMLElement.prototype.scrollIntoView;
     const scrollSpy = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollSpy;
     try {
-      const { container } = render(
+      const { container, rerender } = render(
         <AccessibleTabBar
           tabs={[
             { value: "all", label: "All" },
@@ -204,7 +223,24 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
       const allTab = screen.getByRole("tab", { name: "All" });
       // Omitted idPrefix => no dangling aria-controls
       expect(allTab).not.toHaveAttribute("aria-controls");
-      expect(scrollSpy).toHaveBeenCalled();
+      // Initial mount must NOT yank viewport scroll via scrollIntoView
+      expect(scrollSpy).not.toHaveBeenCalled();
+
+      // Changing active value scrolls newly selected tab into view
+      rerender(
+        <AccessibleTabBar
+          tabs={[
+            { value: "all", label: "All" },
+            { value: "open", label: "Open" },
+            { value: "closed", label: "Closed" },
+          ]}
+          value="open"
+          onValueChange={vi.fn()}
+          ariaLabel="Filter status"
+          mobileLayout="grid-3"
+        />
+      );
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
 
       const results = await axe.run(container);
       expect(results.violations).toEqual([]);
@@ -230,8 +266,8 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
 
   it("upgrades useFocusTrap with ref-counted lockBodyScroll, stopEscapePropagation, and hidden-ancestor checks", () => {
     const onEscape = vi.fn();
-    const outerKeyListener = vi.fn();
-    document.addEventListener("keydown", outerKeyListener);
+    const afterTrapListener = vi.fn();
+    const windowListener = vi.fn();
 
     function Harness({ active }: { active: boolean }) {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -250,15 +286,23 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     }
 
     const { rerender } = render(<Harness active />);
-    expect(document.body.style.overflow).toBe("hidden");
-    expect(document.activeElement).toBe(screen.getByTestId("visible-btn"));
+    document.addEventListener("keydown", afterTrapListener);
+    window.addEventListener("keydown", windowListener);
+    try {
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(document.activeElement).toBe(screen.getByTestId("visible-btn"));
 
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(onEscape).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(onEscape).toHaveBeenCalledTimes(1);
+      expect(afterTrapListener).not.toHaveBeenCalled();
+      expect(windowListener).not.toHaveBeenCalled();
 
-    rerender(<Harness active={false} />);
-    expect(document.body.style.overflow).toBe("");
-    document.removeEventListener("keydown", outerKeyListener);
+      rerender(<Harness active={false} />);
+      expect(document.body.style.overflow).toBe("");
+    } finally {
+      document.removeEventListener("keydown", afterTrapListener);
+      window.removeEventListener("keydown", windowListener);
+    }
   });
 
   it("supports useDebounce immediateEmpty option and useDebouncedCallback with cancel/flush", () => {

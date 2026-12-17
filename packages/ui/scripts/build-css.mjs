@@ -146,6 +146,14 @@ async function buildCss() {
     console.error('❌ Verification failed: dist/tokens-base.css @theme inline must NOT override colliding host tokens (--color-accent, --font-sans, --font-display, --color-chart-*)!');
     process.exit(1);
   }
+  if (/hsl\(\s*var\(--/.test(tokensBaseContent)) {
+    console.error('❌ Verification failed: dist/tokens-base.css must NOT wrap host variables in hsl(var(--...)), which breaks oklch/hex hosts!');
+    process.exit(1);
+  }
+  if (!tokensBaseContent.includes('@layer abeta-ui {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer abeta-ui!');
+    process.exit(1);
+  }
 
   if (styleStats.size < 10000) {
     console.error(`❌ Verification failed: dist/style.css size is suspiciously small (${styleSizeKb} KB)`);

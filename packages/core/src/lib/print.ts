@@ -58,6 +58,66 @@ function writeAndPrintDocument(targetWindow: Window, targetDocument: Document, h
   }
 }
 
+const PRINT_IFRAME_FALLBACK_CLEANUP_MS = 60_000;
+
+function printViaHiddenIframe(html: string): boolean {
+  if (!document.body) {
+    return false;
+  }
+
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.style.opacity = "0";
+  iframe.style.pointerEvents = "none";
+  document.body.appendChild(iframe);
+
+  let cleaned = false;
+  let fallbackTimer: number | null = null;
+  const frameWin = iframe.contentWindow;
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (fallbackTimer !== null && typeof window.clearTimeout === "function") {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    frameWin?.removeEventListener?.("afterprint", cleanup);
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  };
+
+  const frameDoc = iframe.contentDocument ?? frameWin?.document;
+  if (!frameWin || !frameDoc) {
+    cleanup();
+    return false;
+  }
+
+  if (typeof frameWin.addEventListener === "function") {
+    frameWin.addEventListener("afterprint", cleanup, { once: true });
+  }
+
+  try {
+    writeAndPrintDocument(frameWin, frameDoc, html);
+  } catch {
+    cleanup();
+    return false;
+  }
+
+  if (typeof window.setTimeout === "function") {
+    fallbackTimer = window.setTimeout(cleanup, PRINT_IFRAME_FALLBACK_CLEANUP_MS);
+  }
+
+  return true;
+}
+
 /**
  * Prints an HTML document in a clean A4 `@media print` layout using a popup window,
  * automatically falling back to a hidden iframe if popups are blocked.
@@ -87,59 +147,5 @@ export function printHtmlDocument(options: PrintHtmlDocumentOptions): boolean {
     }
   }
 
-  if (!document.body) {
-    return false;
-  }
-
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  iframe.style.opacity = "0";
-  iframe.style.pointerEvents = "none";
-
-  document.body.appendChild(iframe);
-
-  let cleaned = false;
-  let fallbackTimer: number | null = null;
-
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    if (fallbackTimer !== null && typeof window.clearTimeout === "function") {
-      window.clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-    if (iframe.parentNode) {
-      iframe.parentNode.removeChild(iframe);
-    }
-  };
-
-  const frameWin = iframe.contentWindow;
-  const frameDoc = iframe.contentDocument ?? frameWin?.document;
-  if (!frameWin || !frameDoc) {
-    cleanup();
-    return false;
-  }
-
-  if (typeof frameWin.addEventListener === "function") {
-    frameWin.addEventListener("afterprint", cleanup, { once: true });
-  }
-
-  try {
-    writeAndPrintDocument(frameWin, frameDoc, html);
-  } catch {
-    cleanup();
-    return false;
-  }
-
-  if (typeof window.setTimeout === "function") {
-    fallbackTimer = window.setTimeout(cleanup, 1000);
-  }
-
-  return true;
+  return printViaHiddenIframe(html);
 }

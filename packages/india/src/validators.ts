@@ -22,7 +22,23 @@ export function cleanPhoneNumber(phone: string): string {
 
 export const GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-export const REGEX_GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/;
+/**
+ * Official 2-digit Indian GST jurisdiction state/UT codes:
+ * `01`–`38` (States & Union Territories), `97` (Other Territory), `99` (Centre Jurisdiction).
+ */
+export const VALID_GSTIN_STATE_CODES: ReadonlySet<string> = new Set([
+  "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+  "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+  "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
+  "31", "32", "33", "34", "35", "36", "37", "38", "97", "99",
+]);
+
+export function isValidGSTINStateCode(stateCode: string): boolean {
+  return typeof stateCode === "string" && VALID_GSTIN_STATE_CODES.has(stateCode.trim());
+}
+
+export const REGEX_GSTIN =
+  /^(?:0[1-9]|[12]\d|3[0-8]|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/;
 export const REGEX_PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
 export const REGEX_PHONE_IN = /^[6-9]\d{9}$/;
 export const REGEX_IFSC = /^[A-Z]{4}0[A-Z\d]{6}$/;
@@ -92,7 +108,7 @@ export function computeGSTINCheckDigit(prefix14: string): string | null {
  */
 export function isValidGSTINChecksum(value?: string | null): boolean {
   const v = typeof value === "string" ? value.trim().toUpperCase() : "";
-  if (!REGEX_GSTIN.test(v)) return false;
+  if (!REGEX_GSTIN.test(v) || !isValidGSTINStateCode(v.slice(0, 2))) return false;
   const expected = computeGSTINCheckDigit(v.slice(0, 14));
   return expected !== null && v.charAt(14) === expected;
 }
@@ -104,7 +120,7 @@ export function validateGSTIN(
   const v = typeof value === "string" ? value.trim().toUpperCase() : "";
   const lang = options.language ?? "en";
   if (!v) return lang === "hi" ? "GST नंबर आवश्यक है" : "GST Number is required";
-  if (!REGEX_GSTIN.test(v)) {
+  if (!REGEX_GSTIN.test(v) || !isValidGSTINStateCode(v.slice(0, 2))) {
     return lang === "hi" ? VALIDATION_MESSAGES_IN_HI.gstin : VALIDATION_MESSAGES_IN.gstin;
   }
   if (options.verifyChecksum !== false && !isValidGSTINChecksum(v)) {

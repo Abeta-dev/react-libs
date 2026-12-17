@@ -259,6 +259,9 @@ describe('ImpersonationBanner', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(exitButton).toBeDisabled();
     expect(exitButton).toHaveAttribute('aria-busy', 'true');
+    const spinner = exitButton.querySelector('svg');
+    expect(spinner?.getAttribute('class')).toContain('animate-spin');
+    expect(spinner?.getAttribute('class')).toContain('motion-reduce:animate-none');
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);

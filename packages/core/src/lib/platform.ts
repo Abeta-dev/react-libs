@@ -36,9 +36,11 @@ export function getPlatformInfo(): PlatformInfo {
   const platform = (navigator as unknown as { platform?: string }).platform || '';
 
   // Detect iOS (including iPadOS desktop Safari mode spoofing MacIntel with touch points)
+  const isMSStream = Boolean((window as unknown as { MSStream?: unknown }).MSStream);
   const isIOS =
-    /iPad|iPhone|iPod/.test(userAgent) ||
-    (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    (/iPad|iPhone|iPod/.test(userAgent) ||
+      (platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)) &&
+    !isMSStream;
 
   // Detect Android
   const isAndroid = /Android/.test(userAgent);

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { classifyHttpRetryStatus } from "../lib/offline-retry-queue";
+import {
+  classifyThrownOfflineError,
+  normalizeOfflineOutcome,
+} from "../lib/offline-retry-queue";
 
 export interface BaseQueuedMutation {
   id: string;
@@ -77,7 +80,6 @@ function openDB(dbName: string, storeName: string): Promise<IDBDatabase> {
     if (!isIndexedDBAvailable()) {
       return reject(new Error("IndexedDB unavailable"));
     }
-
     try {
       const req = window.indexedDB.open(dbName, 1);
       req.onupgradeneeded = () => {
@@ -108,9 +110,7 @@ function getLocalFallback<T>(key: string): T[] {
 
 function setLocalFallback<T>(key: string, items: T[]): { persisted: boolean; error?: Error | undefined } {
   try {
-    if (typeof localStorage === "undefined") {
-      return { persisted: false };
-    }
+    if (typeof localStorage === "undefined") return { persisted: false };
     localStorage.setItem(key, JSON.stringify(items));
     return { persisted: true };
   } catch (err) {
@@ -124,58 +124,13 @@ async function fetchItemsFromDB<T>(dbName: string, storeName: string): Promise<T
   try {
     return await new Promise<T[]>((resolve, reject) => {
       const tx = db.transaction(storeName, "readonly");
-      const store = tx.objectStore(storeName);
-      const req = store.getAll();
+      const req = tx.objectStore(storeName).getAll();
       req.onsuccess = () => resolve((req.result as T[]) || []);
       req.onerror = () => reject(req.error || new Error("Failed to read store"));
     });
   } finally {
     db.close();
   }
-}
-
-function isOffline(): boolean {
-  return typeof navigator !== "undefined" && !navigator.onLine;
-}
-
-function normalizeSyncOutcome(outcome: SyncOutcome): {
-  decision: "ok" | "retry" | "drop";
-  detail?: string | undefined;
-} {
-  if (outcome === true || outcome === "ok") {
-    return { decision: "ok" };
-  }
-  if (outcome === false || outcome === "retry") {
-    return { decision: "retry" };
-  }
-  if (outcome === "drop") {
-    return { decision: "drop" };
-  }
-  if (outcome.status === "ok") {
-    return { decision: "ok" };
-  }
-  if (outcome.status === "drop") {
-    return { decision: "drop", detail: outcome.reason };
-  }
-  return { decision: "retry", detail: outcome.error };
-}
-
-function classifyThrownSyncError(err: unknown): {
-  decision: "retry" | "drop";
-  detail: string;
-} {
-  const detail = err instanceof Error ? err.message : String(err);
-  if (err && typeof err === "object") {
-    const status = new Map(Object.entries(err as Record<string, unknown>)).get("status");
-    if (typeof status === "number" && Number.isFinite(status)) {
-      const classified = classifyHttpRetryStatus(status);
-      return {
-        decision: classified === "drop" ? "drop" : "retry",
-        detail,
-      };
-    }
-  }
-  return { decision: "retry", detail };
 }
 
 function applyDedupeAndBound<T extends BaseQueuedMutation>(
@@ -193,117 +148,317 @@ function applyDedupeAndBound<T extends BaseQueuedMutation>(
       item.dedupeKey !== undefined &&
       item.dedupeKey === incoming.dedupeKey;
     if (sameId || sameDedupe) {
-      if (!sameId) {
-        replacedIds.push(item.id);
-      }
+      if (!sameId) replacedIds.push(item.id);
       continue;
     }
     filtered.push(item);
   }
-
   filtered.push(incoming);
 
-  const evicted: T[] = [];
   if (maxItems !== undefined && maxItems > 0 && filtered.length > maxItems) {
     const ordered = [...filtered].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
-    const overflowCount = ordered.length - maxItems;
-    evicted.push(...ordered.slice(0, overflowCount));
+    const evicted = ordered.slice(0, ordered.length - maxItems);
     const evictedIds = new Set(evicted.map((x) => x.id));
-    return {
-      next: filtered.filter((x) => !evictedIds.has(x.id)),
-      evicted,
-      replacedIds,
-    };
+    return { next: filtered.filter((x) => !evictedIds.has(x.id)), evicted, replacedIds };
   }
 
-  return { next: filtered, evicted, replacedIds };
+  return { next: filtered, evicted: [], replacedIds };
 }
 
-async function deleteIdsFromDB(db: IDBDatabase, storeName: string, ids: readonly string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(storeName, "readwrite");
-    const store = tx.objectStore(storeName);
-    for (const id of ids) {
-      store.delete(id);
-    }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error("Failed to delete items from IndexedDB"));
-  });
+/**
+ * Atomically reads existing records, deletes replaced/evicted IDs, and puts the new item
+ * inside a single `readwrite` IndexedDB transaction on one DB connection.
+ */
+async function enqueueItemInDB<T extends BaseQueuedMutation>(
+  dbName: string,
+  storeName: string,
+  fullItem: T,
+  maxItems: number | undefined
+): Promise<{ items: T[]; evicted: T[] }> {
+  const db = await openDB(dbName, storeName);
+  try {
+    return await new Promise<{ items: T[]; evicted: T[] }>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const getReq = store.getAll();
+      let outcome: { items: T[]; evicted: T[] } = { items: [], evicted: [] };
+
+      getReq.onsuccess = () => {
+        const existing = (getReq.result as T[]) || [];
+        const { next, evicted, replacedIds } = applyDedupeAndBound(existing, fullItem, maxItems);
+        outcome = { items: next, evicted };
+        for (const id of replacedIds) store.delete(id);
+        for (const dropped of evicted) store.delete(dropped.id);
+        store.put(fullItem);
+      };
+      getReq.onerror = () => reject(getReq.error || new Error("Failed to read store"));
+      tx.oncomplete = () => resolve(outcome);
+      tx.onerror = () => reject(tx.error || new Error("Failed to enqueue item in IndexedDB"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB enqueue transaction aborted"));
+    });
+  } finally {
+    db.close();
+  }
 }
 
-async function handleRetryFailure<T extends BaseQueuedMutation>(
+async function runSimpleWriteInDB(
+  dbName: string,
+  storeName: string,
+  mutate: (store: IDBObjectStore) => IDBRequest
+): Promise<void> {
+  const db = await openDB(dbName, storeName);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      const req = mutate(tx.objectStore(storeName));
+      req.onerror = () => reject(req.error || new Error("IndexedDB write failed"));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function isOffline(): boolean {
+  return typeof navigator !== "undefined" && !navigator.onLine;
+}
+
+interface OfflineQueueStoreContext<T extends BaseQueuedMutation> {
+  dbName: string;
+  storeName: string;
+  fallbackKey: string;
+  safeMaxItems: number | undefined;
+  safeMaxRetries: number;
+  mountedRef: { readonly current: boolean };
+  hasMutatedRef: { current: boolean };
+  queueRef: { current: T[] };
+  storageFallbackActiveRef: { current: boolean };
+  dedupeKeyRef: { readonly current: ((item: T) => string | undefined) | undefined };
+  onStorageErrorRef: { readonly current: ((error: Error) => void) | undefined };
+  onItemDroppedRef: {
+    readonly current: ((item: T, reason: OfflineQueueDropReason, detail?: string) => void) | undefined;
+  };
+  setQueue: (next: T[]) => void;
+  setStorageError: (err: Error | null) => void;
+}
+
+function commitQueueItems<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  nextItems: T[]
+): void {
+  ctx.queueRef.current = nextItems;
+  if (ctx.mountedRef.current) ctx.setQueue(nextItems);
+}
+
+function reportFallbackPersist<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  result: { persisted: boolean; error?: Error | undefined }
+): void {
+  if (result.error) {
+    ctx.storageFallbackActiveRef.current = true;
+    if (ctx.mountedRef.current) ctx.setStorageError(result.error);
+    ctx.onStorageErrorRef.current?.(result.error);
+  } else if (result.persisted) {
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+  }
+}
+
+async function refreshQueueFromStorage<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>
+): Promise<T[]> {
+  try {
+    const items = await fetchItemsFromDB<T>(ctx.dbName, ctx.storeName);
+    ctx.storageFallbackActiveRef.current = false;
+    commitQueueItems(ctx, items);
+    return items;
+  } catch {
+    const fallback = ctx.storageFallbackActiveRef.current
+      ? [...ctx.queueRef.current]
+      : getLocalFallback<T>(ctx.fallbackKey);
+    commitQueueItems(ctx, fallback);
+    return fallback;
+  }
+}
+
+async function persistFallbackAndSync<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  next: T[]
+): Promise<void> {
+  const result = setLocalFallback(ctx.fallbackKey, next);
+  reportFallbackPersist(ctx, result);
+  if (result.persisted) {
+    await refreshQueueFromStorage(ctx);
+  } else {
+    commitQueueItems(ctx, next);
+  }
+}
+
+async function enqueueIntoStore<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>
+): Promise<void> {
+  ctx.hasMutatedRef.current = true;
+  const candidate = {
+    ...item,
+    timestamp: item.timestamp || Date.now(),
+    retryCount: item.retryCount || 0,
+  } as T;
+  const resolvedDedupeKey = candidate.dedupeKey ?? ctx.dedupeKeyRef.current?.(candidate);
+  const fullItem: T =
+    resolvedDedupeKey !== undefined
+      ? ({ ...candidate, dedupeKey: resolvedDedupeKey } as T)
+      : candidate;
+
+  try {
+    const { items, evicted } = await enqueueItemInDB(
+      ctx.dbName,
+      ctx.storeName,
+      fullItem,
+      ctx.safeMaxItems
+    );
+    for (const dropped of evicted) ctx.onItemDroppedRef.current?.(dropped, "max_items");
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+    commitQueueItems(ctx, items);
+  } catch {
+    const existing = ctx.storageFallbackActiveRef.current
+      ? [...ctx.queueRef.current]
+      : getLocalFallback<T>(ctx.fallbackKey);
+    const { next, evicted } = applyDedupeAndBound(existing, fullItem, ctx.safeMaxItems);
+    for (const dropped of evicted) ctx.onItemDroppedRef.current?.(dropped, "max_items");
+    await persistFallbackAndSync(ctx, next);
+  }
+}
+
+async function removeFromStore<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  id: string
+): Promise<void> {
+  ctx.hasMutatedRef.current = true;
+  try {
+    await runSimpleWriteInDB(ctx.dbName, ctx.storeName, (store) => store.delete(id));
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+    await refreshQueueFromStorage(ctx);
+  } catch {
+    const existing = ctx.storageFallbackActiveRef.current
+      ? [...ctx.queueRef.current]
+      : getLocalFallback<T>(ctx.fallbackKey);
+    await persistFallbackAndSync(ctx, existing.filter((x) => x.id !== id));
+  }
+}
+
+async function clearStore<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>
+): Promise<void> {
+  ctx.hasMutatedRef.current = true;
+  try {
+    await runSimpleWriteInDB(ctx.dbName, ctx.storeName, (store) => store.clear());
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+    await refreshQueueFromStorage(ctx);
+  } catch {
+    await persistFallbackAndSync(ctx, []);
+  }
+}
+
+async function processSingleItem<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
   item: T,
-  maxRetries: number,
-  remove: (id: string) => Promise<void>,
-  enqueue: (item: T) => Promise<void>,
-  onDropped?: (item: T, reason: OfflineQueueDropReason, detail?: string) => void,
-  detail?: string
-): Promise<"retried" | "dropped"> {
+  activeHandler: (queued: T) => Promise<SyncOutcome> | SyncOutcome
+): Promise<"ok" | "retried" | "dropped"> {
+  let outcome: { status: "ok" | "retry" | "drop"; detail?: string | undefined };
+  try {
+    outcome = normalizeOfflineOutcome(await activeHandler(item));
+  } catch (err) {
+    outcome = classifyThrownOfflineError(err);
+  }
+
+  if (outcome.status === "ok") {
+    await removeFromStore(ctx, item.id);
+    return "ok";
+  }
+  if (outcome.status === "drop") {
+    await removeFromStore(ctx, item.id);
+    ctx.onItemDroppedRef.current?.(item, "non_retryable", outcome.detail);
+    return "dropped";
+  }
+
   const nextRetryCount = (item.retryCount || 0) + 1;
   const updatedItem: T = { ...item, retryCount: nextRetryCount };
   try {
-    if (nextRetryCount >= maxRetries) {
-      await remove(item.id);
-      onDropped?.(updatedItem, "max_retries", detail);
+    if (nextRetryCount >= ctx.safeMaxRetries) {
+      await removeFromStore(ctx, item.id);
+      ctx.onItemDroppedRef.current?.(updatedItem, "max_retries", outcome.detail);
       return "dropped";
     }
-    await enqueue(updatedItem);
+    await enqueueIntoStore(ctx, updatedItem);
     return "retried";
   } catch {
     return "retried";
   }
 }
 
-export function useOfflineQueue<T extends BaseQueuedMutation>(
-  options: UseOfflineQueueOptions<T> = {}
-): OfflineQueueState<T> {
-  const {
-    dbName = "react_libs_offline",
-    storeName = "mutation_queue",
-    syncHandler,
-    maxRetries = 5,
-    maxItems,
-    dedupeKey,
-    autoSyncOnOnline = true,
-    onStorageError,
-    onItemDropped,
-  } = options;
+async function flushQueuedItems<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  activeHandler: (queued: T) => Promise<SyncOutcome> | SyncOutcome
+): Promise<OfflineQueueFlushResult> {
+  const currentItems = await refreshQueueFromStorage(ctx);
+  let successCount = 0;
+  let failedCount = 0;
+  let retriedCount = 0;
+  let droppedCount = 0;
 
-  const safeMaxRetries = Number.isFinite(maxRetries) ? Math.max(1, Math.floor(maxRetries)) : 5;
+  for (const item of currentItems) {
+    const result = await processSingleItem(ctx, item, activeHandler);
+    if (result === "ok") {
+      successCount += 1;
+    } else if (result === "dropped") {
+      droppedCount += 1;
+      failedCount += 1;
+    } else {
+      retriedCount += 1;
+      failedCount += 1;
+    }
+  }
+  return { successCount, failedCount, retriedCount, droppedCount };
+}
+
+function useOfflineQueueContext<T extends BaseQueuedMutation>(
+  options: UseOfflineQueueOptions<T>,
+  setQueue: (next: T[]) => void,
+  setStorageError: (err: Error | null) => void
+) {
+  const dbName = options.dbName ?? "react_libs_offline";
+  const storeName = options.storeName ?? "mutation_queue";
+  const fallbackKey = `${dbName}_${storeName}_fallback`;
+  const safeMaxRetries =
+    options.maxRetries !== undefined && Number.isFinite(options.maxRetries)
+      ? Math.max(1, Math.floor(options.maxRetries))
+      : 5;
   const safeMaxItems =
-    maxItems !== undefined && Number.isFinite(maxItems) && maxItems > 0
-      ? Math.floor(maxItems)
+    options.maxItems !== undefined && Number.isFinite(options.maxItems) && options.maxItems > 0
+      ? Math.floor(options.maxItems)
       : undefined;
 
-  const fallbackKey = `${dbName}_${storeName}_fallback`;
-
-  // Deterministic SSR/hydration-safe default; real navigator.onLine syncs post-mount in useEffect.
-  const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [queue, setQueue] = useState<T[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [storageError, setStorageError] = useState<Error | null>(null);
-
-  const isSyncingRef = useRef(false);
   const mountedRef = useRef(true);
   const hasMutatedRef = useRef(false);
   const queueRef = useRef<T[]>([]);
   const storageFallbackActiveRef = useRef(false);
-  const syncHandlerRef = useRef(syncHandler);
-  syncHandlerRef.current = syncHandler;
-  const dedupeKeyRef = useRef(dedupeKey);
-  dedupeKeyRef.current = dedupeKey;
-  const onStorageErrorRef = useRef(onStorageError);
-  onStorageErrorRef.current = onStorageError;
-  const onItemDroppedRef = useRef(onItemDropped);
-  onItemDroppedRef.current = onItemDropped;
+  const syncHandlerRef = useRef(options.syncHandler);
+  const dedupeKeyRef = useRef(options.dedupeKey);
+  const onStorageErrorRef = useRef(options.onStorageError);
+  const onItemDroppedRef = useRef(options.onItemDropped);
 
-  const updateQueueState = useCallback((nextItems: T[]) => {
-    queueRef.current = nextItems;
-    if (mountedRef.current) {
-      setQueue(nextItems);
-    }
-  }, []);
+  useEffect(() => {
+    syncHandlerRef.current = options.syncHandler;
+    dedupeKeyRef.current = options.dedupeKey;
+    onStorageErrorRef.current = options.onStorageError;
+    onItemDroppedRef.current = options.onItemDropped;
+  }, [options.syncHandler, options.dedupeKey, options.onStorageError, options.onItemDropped]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -312,277 +467,108 @@ export function useOfflineQueue<T extends BaseQueuedMutation>(
     };
   }, []);
 
-  const reportStorageResult = useCallback((result: { persisted: boolean; error?: Error | undefined }) => {
-    if (result.error) {
-      storageFallbackActiveRef.current = true;
-      if (mountedRef.current) setStorageError(result.error);
-      onStorageErrorRef.current?.(result.error);
-    } else if (result.persisted) {
-      storageFallbackActiveRef.current = false;
-      if (mountedRef.current) setStorageError(null);
-    }
-  }, []);
-
-  const refreshQueue = useCallback(async () => {
-    try {
-      const items = await fetchItemsFromDB<T>(dbName, storeName);
-      storageFallbackActiveRef.current = false;
-      updateQueueState(items);
-    } catch {
-      if (storageFallbackActiveRef.current) {
-        updateQueueState([...queueRef.current]);
-      } else {
-        updateQueueState(getLocalFallback<T>(fallbackKey));
-      }
-    }
-  }, [dbName, storeName, fallbackKey, updateQueueState]);
+  const getCtx = useCallback(
+    (): OfflineQueueStoreContext<T> => ({
+      dbName,
+      storeName,
+      fallbackKey,
+      safeMaxItems,
+      safeMaxRetries,
+      mountedRef,
+      hasMutatedRef,
+      queueRef,
+      storageFallbackActiveRef,
+      dedupeKeyRef,
+      onStorageErrorRef,
+      onItemDroppedRef,
+      setQueue,
+      setStorageError,
+    }),
+    [dbName, storeName, fallbackKey, safeMaxItems, safeMaxRetries, setQueue, setStorageError]
+  );
 
   useEffect(() => {
     let active = true;
+    const ctx = getCtx();
     fetchItemsFromDB<T>(dbName, storeName)
       .then((items) => {
-        if (active && !hasMutatedRef.current) updateQueueState(items);
+        if (active && !hasMutatedRef.current) commitQueueItems(ctx, items);
       })
       .catch(() => {
-        if (active && !hasMutatedRef.current) updateQueueState(getLocalFallback<T>(fallbackKey));
+        if (active && !hasMutatedRef.current) {
+          commitQueueItems(ctx, getLocalFallback<T>(fallbackKey));
+        }
       });
-
     return () => {
       active = false;
     };
-  }, [dbName, storeName, fallbackKey, updateQueueState]);
+  }, [dbName, storeName, fallbackKey, getCtx]);
+
+  return { getCtx, mountedRef, syncHandlerRef };
+}
+
+function useOnlineAutoSync(autoSyncOnOnline: boolean, flushQueue: () => Promise<OfflineQueueFlushResult>): boolean {
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (typeof navigator !== "undefined") setIsOnline(navigator.onLine);
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (autoSyncOnOnline) void flushQueue();
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [autoSyncOnOnline, flushQueue]);
+
+  return isOnline;
+}
+
+export function useOfflineQueue<T extends BaseQueuedMutation>(
+  options: UseOfflineQueueOptions<T> = {}
+): OfflineQueueState<T> {
+  const [queue, setQueue] = useState<T[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [storageError, setStorageError] = useState<Error | null>(null);
+  const isSyncingRef = useRef(false);
+
+  const { getCtx, mountedRef, syncHandlerRef } = useOfflineQueueContext(
+    options,
+    setQueue,
+    setStorageError
+  );
 
   const enqueue = useCallback(
-    async (item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>) => {
-      hasMutatedRef.current = true;
-      const candidate: T = {
-        ...item,
-        timestamp: item.timestamp || Date.now(),
-        retryCount: item.retryCount || 0,
-      } as T;
-
-      const resolvedDedupeKey = candidate.dedupeKey ?? dedupeKeyRef.current?.(candidate);
-      const fullItem: T =
-        resolvedDedupeKey !== undefined
-          ? ({ ...candidate, dedupeKey: resolvedDedupeKey } as T)
-          : candidate;
-
-      try {
-        const db = await openDB(dbName, storeName);
-        try {
-          const existing = await fetchItemsFromDB<T>(dbName, storeName);
-          const { evicted, replacedIds } = applyDedupeAndBound(existing, fullItem, safeMaxItems);
-          await deleteIdsFromDB(db, storeName, [...replacedIds, ...evicted.map((x) => x.id)]);
-
-          await new Promise<void>((resolve, reject) => {
-            const tx = db.transaction(storeName, "readwrite");
-            const store = tx.objectStore(storeName);
-            const req = store.put(fullItem);
-            req.onsuccess = () => resolve();
-            req.onerror = () => reject(req.error);
-          });
-
-          for (const dropped of evicted) {
-            onItemDroppedRef.current?.(dropped, "max_items");
-          }
-          storageFallbackActiveRef.current = false;
-          if (mountedRef.current) setStorageError(null);
-        } finally {
-          db.close();
-        }
-        await refreshQueue();
-      } catch {
-        const existing = storageFallbackActiveRef.current
-          ? [...queueRef.current]
-          : getLocalFallback<T>(fallbackKey);
-        const { next, evicted } = applyDedupeAndBound(existing, fullItem, safeMaxItems);
-        const result = setLocalFallback(fallbackKey, next);
-        reportStorageResult(result);
-        for (const dropped of evicted) {
-          onItemDroppedRef.current?.(dropped, "max_items");
-        }
-        if (result.persisted) {
-          await refreshQueue();
-        } else {
-          updateQueueState(next);
-        }
-      }
-    },
-    [dbName, storeName, fallbackKey, safeMaxItems, refreshQueue, reportStorageResult, updateQueueState]
+    (item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>) =>
+      enqueueIntoStore(getCtx(), item),
+    [getCtx]
   );
-
-  const remove = useCallback(
-    async (id: string) => {
-      hasMutatedRef.current = true;
-      try {
-        const db = await openDB(dbName, storeName);
-        try {
-          await new Promise<void>((resolve, reject) => {
-            const tx = db.transaction(storeName, "readwrite");
-            const store = tx.objectStore(storeName);
-            const req = store.delete(id);
-            req.onsuccess = () => resolve();
-            req.onerror = () => reject(req.error);
-          });
-          storageFallbackActiveRef.current = false;
-          if (mountedRef.current) setStorageError(null);
-        } finally {
-          db.close();
-        }
-        await refreshQueue();
-      } catch {
-        const existing = storageFallbackActiveRef.current
-          ? [...queueRef.current]
-          : getLocalFallback<T>(fallbackKey);
-        const next = existing.filter((x) => x.id !== id);
-        const result = setLocalFallback(fallbackKey, next);
-        reportStorageResult(result);
-        if (result.persisted) {
-          await refreshQueue();
-        } else {
-          updateQueueState(next);
-        }
-      }
-    },
-    [dbName, storeName, fallbackKey, refreshQueue, reportStorageResult, updateQueueState]
-  );
-
-  const clear = useCallback(async () => {
-    hasMutatedRef.current = true;
-    try {
-      const db = await openDB(dbName, storeName);
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(storeName, "readwrite");
-          const store = tx.objectStore(storeName);
-          const req = store.clear();
-          req.onsuccess = () => resolve();
-          req.onerror = () => reject(req.error);
-        });
-        storageFallbackActiveRef.current = false;
-        if (mountedRef.current) setStorageError(null);
-      } finally {
-        db.close();
-      }
-      await refreshQueue();
-    } catch {
-      const result = setLocalFallback(fallbackKey, []);
-      reportStorageResult(result);
-      if (result.persisted) {
-        await refreshQueue();
-      } else {
-        updateQueueState([]);
-      }
-    }
-  }, [dbName, storeName, fallbackKey, refreshQueue, reportStorageResult, updateQueueState]);
-
-  const loadItemsForFlush = useCallback(async (): Promise<T[]> => {
-    try {
-      return await fetchItemsFromDB<T>(dbName, storeName);
-    } catch {
-      return storageFallbackActiveRef.current
-        ? [...queueRef.current]
-        : getLocalFallback<T>(fallbackKey);
-    }
-  }, [dbName, storeName, fallbackKey]);
-
-  const processSingleQueuedItem = useCallback(
-    async (
-      item: T,
-      activeHandler: (queued: T) => Promise<SyncOutcome> | SyncOutcome
-    ): Promise<"ok" | "retried" | "dropped"> => {
-      let normalized: { decision: "ok" | "retry" | "drop"; detail?: string | undefined };
-      try {
-        normalized = normalizeSyncOutcome(await activeHandler(item));
-      } catch (err) {
-        normalized = classifyThrownSyncError(err);
-      }
-
-      if (normalized.decision === "ok") {
-        await remove(item.id);
-        return "ok";
-      }
-      if (normalized.decision === "drop") {
-        await remove(item.id);
-        onItemDroppedRef.current?.(item, "non_retryable", normalized.detail);
-        return "dropped";
-      }
-      return handleRetryFailure(
-        item,
-        safeMaxRetries,
-        remove,
-        enqueue,
-        onItemDroppedRef.current,
-        normalized.detail
-      );
-    },
-    [safeMaxRetries, remove, enqueue]
-  );
+  const remove = useCallback((id: string) => removeFromStore(getCtx(), id), [getCtx]);
+  const clear = useCallback(() => clearStore(getCtx()), [getCtx]);
 
   const flushQueue = useCallback(async (): Promise<OfflineQueueFlushResult> => {
     const activeHandler = syncHandlerRef.current;
     if (!activeHandler || isSyncingRef.current || isOffline()) {
       return { successCount: 0, failedCount: 0, retriedCount: 0, droppedCount: 0 };
     }
-
+    const ctx = getCtx();
     isSyncingRef.current = true;
     if (mountedRef.current) setIsSyncing(true);
-
-    let successCount = 0;
-    let failedCount = 0;
-    let retriedCount = 0;
-    let droppedCount = 0;
-
     try {
-      const currentItems = await loadItemsForFlush();
-
-      for (const item of currentItems) {
-        const outcome = await processSingleQueuedItem(item, activeHandler);
-        if (outcome === "ok") {
-          successCount += 1;
-        } else if (outcome === "dropped") {
-          droppedCount += 1;
-          failedCount += 1;
-        } else {
-          retriedCount += 1;
-          failedCount += 1;
-        }
-      }
+      return await flushQueuedItems(ctx, activeHandler);
     } finally {
       isSyncingRef.current = false;
       if (mountedRef.current) setIsSyncing(false);
-      await refreshQueue();
+      await refreshQueueFromStorage(ctx);
     }
+  }, [getCtx, mountedRef, syncHandlerRef]);
 
-    return { successCount, failedCount, retriedCount, droppedCount };
-  }, [loadItemsForFlush, processSingleQueuedItem, refreshQueue]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    if (typeof navigator !== "undefined") {
-      setIsOnline(navigator.onLine);
-    }
-
-    const handleOnline = () => {
-      setIsOnline(true);
-      if (autoSyncOnOnline) {
-        void flushQueue();
-      }
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, [autoSyncOnOnline, flushQueue]);
+  const isOnline = useOnlineAutoSync(options.autoSyncOnOnline ?? true, flushQueue);
 
   return {
     isOnline,

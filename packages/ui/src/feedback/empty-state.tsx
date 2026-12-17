@@ -62,7 +62,10 @@ export function EmptyState({
         className
       )}
     >
-      <div className="flex items-center justify-center w-14 h-14 rounded-full bg-muted mb-4 text-muted-foreground">
+      <div
+        aria-hidden="true"
+        className="flex items-center justify-center w-14 h-14 rounded-full bg-muted mb-4 text-muted-foreground"
+      >
         {renderIcon()}
       </div>
 
