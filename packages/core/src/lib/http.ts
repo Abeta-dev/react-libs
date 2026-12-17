@@ -12,8 +12,13 @@ export interface BuildQueryStringOptions {
   skipEmptyStrings?: boolean | undefined;
 }
 
+function readOwnValue(record: Record<string, unknown>, key: string): unknown {
+  if (!Object.hasOwn(record, key)) return undefined;
+  return Object.getOwnPropertyDescriptor(record, key)?.value;
+}
+
 function readStringField(record: Record<string, unknown>, key: string): string | null {
-  const value = new Map(Object.entries(record)).get(key);
+  const value = readOwnValue(record, key);
   if (typeof value === "string" && value.trim().length > 0) {
     return value.trim();
   }
@@ -43,14 +48,13 @@ function extractNestedErrorField(record: Record<string, unknown>): string | null
     return direct;
   }
 
-  const entries = new Map(Object.entries(record));
-  const nestedError = entries.get("error");
+  const nestedError = readOwnValue(record, "error");
   if (nestedError && typeof nestedError === "object") {
     const msg = readStringField(nestedError as Record<string, unknown>, "message");
     if (msg) return msg;
   }
 
-  const list = entries.get("detail") ?? entries.get("errors");
+  const list = readOwnValue(record, "detail") ?? readOwnValue(record, "errors");
   return Array.isArray(list) ? extractArrayErrorMessage(list) : null;
 }
 

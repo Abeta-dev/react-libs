@@ -231,6 +231,78 @@ function exceedsUtf8Bytes(s: string, cap: number): boolean {
 
 type AddCsvError = (row: number, code: CsvParseError["code"], message: string) => void;
 
+interface CsvScanState {
+  s: string;
+  delim: string;
+  maxCols: number;
+  row: string[];
+  parts: string[];
+  segStart: number;
+  line: number;
+  quoted: boolean;
+  hasCell: boolean;
+  i: number;
+  commit: (row: string[], line: number) => boolean;
+  addErr: AddCsvError;
+}
+
+function pushCsvCell(st: CsvScanState, end: number): boolean {
+  if (st.row.length >= st.maxCols) {
+    st.addErr(st.line, "MAX_COLUMNS_EXCEEDED", `Exceeds maxColumns (${st.maxCols})`);
+    return true;
+  }
+  if (end > st.segStart) st.parts.push(st.s.slice(st.segStart, end));
+  st.row.push(st.parts.length <= 1 ? (st.parts[0] ?? "") : st.parts.join(""));
+  st.parts = [];
+  return false;
+}
+
+function stepCsvQuoted(st: CsvScanState): void {
+  const ch = st.s.charAt(st.i);
+  if (ch !== '"') {
+    if (ch === "\n" || (ch === "\r" && st.s.charAt(st.i + 1) !== "\n")) st.line += 1;
+    st.i += 1;
+    return;
+  }
+  if (st.s.charAt(st.i + 1) === '"') {
+    st.parts.push(st.s.slice(st.segStart, st.i + 1));
+    st.i += 2;
+  } else {
+    if (st.i > st.segStart) st.parts.push(st.s.slice(st.segStart, st.i));
+    st.quoted = false;
+    st.i += 1;
+  }
+  st.segStart = st.i;
+}
+
+function stepCsvPlain(st: CsvScanState): boolean {
+  const ch = st.s.charAt(st.i);
+  if (ch === '"' && !st.hasCell) {
+    st.quoted = true;
+    st.hasCell = true;
+    st.segStart = ++st.i;
+    return false;
+  }
+  if (ch === st.delim) {
+    if (pushCsvCell(st, st.i)) return true;
+    st.hasCell = false;
+    st.segStart = ++st.i;
+    return false;
+  }
+  if (ch === "\r" || ch === "\n") {
+    if (pushCsvCell(st, st.i) || st.commit(st.row, st.line)) return true;
+    st.row = [];
+    st.hasCell = false;
+    st.line += 1;
+    st.i += ch === "\r" && st.s.charAt(st.i + 1) === "\n" ? 2 : 1;
+    st.segStart = st.i;
+    return false;
+  }
+  st.hasCell = true;
+  st.i += 1;
+  return false;
+}
+
 function scanCsvRows(
   s: string,
   delim: string,
@@ -238,79 +310,29 @@ function scanCsvRows(
   commit: (row: string[], line: number) => boolean,
   addErr: AddCsvError
 ): boolean {
-  let row: string[] = [];
-  let parts: string[] = [];
-  let segStart = 0;
-  let line = 1;
-  let quoted = false;
-  let hasCell = false;
-  let i = 0;
-
-  const pushCell = (end: number): boolean => {
-    if (row.length >= maxCols) {
-      addErr(line, "MAX_COLUMNS_EXCEEDED", `Exceeds maxColumns (${maxCols})`);
-      return true;
-    }
-    if (end > segStart) parts.push(s.slice(segStart, end));
-    row.push(parts.length <= 1 ? (parts[0] ?? "") : parts.join(""));
-    parts = [];
-    return false;
+  const st: CsvScanState = {
+    s,
+    delim,
+    maxCols,
+    row: [],
+    parts: [],
+    segStart: 0,
+    line: 1,
+    quoted: false,
+    hasCell: false,
+    i: 0,
+    commit,
+    addErr,
   };
 
-  const stepQuoted = (): void => {
-    const ch = s.charAt(i);
-    if (ch !== '"') {
-      if (ch === "\n" || (ch === "\r" && s.charAt(i + 1) !== "\n")) line += 1;
-      i += 1;
-      return;
-    }
-    if (s.charAt(i + 1) === '"') {
-      parts.push(s.slice(segStart, i + 1));
-      i += 2;
-    } else {
-      if (i > segStart) parts.push(s.slice(segStart, i));
-      quoted = false;
-      i += 1;
-    }
-    segStart = i;
-  };
-
-  const stepPlain = (): boolean => {
-    const ch = s.charAt(i);
-    if (ch === '"' && !hasCell) {
-      quoted = true;
-      hasCell = true;
-      segStart = ++i;
-      return false;
-    }
-    if (ch === delim) {
-      if (pushCell(i)) return true;
-      hasCell = false;
-      segStart = ++i;
-      return false;
-    }
-    if (ch === "\r" || ch === "\n") {
-      if (pushCell(i) || commit(row, line)) return true;
-      row = [];
-      hasCell = false;
-      line += 1;
-      i += ch === "\r" && s.charAt(i + 1) === "\n" ? 2 : 1;
-      segStart = i;
-      return false;
-    }
-    hasCell = true;
-    i += 1;
-    return false;
-  };
-
-  while (i < s.length) {
-    if (quoted) stepQuoted();
-    else if (stepPlain()) return true;
+  while (st.i < st.s.length) {
+    if (st.quoted) stepCsvQuoted(st);
+    else if (stepCsvPlain(st)) return true;
   }
 
-  if (quoted) addErr(line, "UNTERMINATED_QUOTE", "Unterminated quote");
-  if (hasCell || row.length > 0) {
-    return pushCell(s.length) || commit(row, line);
+  if (st.quoted) st.addErr(st.line, "UNTERMINATED_QUOTE", "Unterminated quote");
+  if (st.hasCell || st.row.length > 0) {
+    return pushCsvCell(st, st.s.length) || st.commit(st.row, st.line);
   }
   return false;
 }

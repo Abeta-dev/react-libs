@@ -39,12 +39,8 @@ interface InternalResourceState<T> {
 }
 
 function isAbortLikeError(error: unknown, signal: AbortSignal): boolean {
-  if (signal.aborted) {
-    return true;
-  }
-  if (error instanceof Error && error.name === "AbortError") {
-    return true;
-  }
+  if (signal.aborted) return true;
+  if (error instanceof Error && error.name === "AbortError") return true;
   if (typeof DOMException !== "undefined" && error instanceof DOMException && error.name === "AbortError") {
     return true;
   }
@@ -53,6 +49,147 @@ function isAbortLikeError(error: unknown, signal: AbortSignal): boolean {
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(extractErrorMessage(error));
+}
+
+function createInitialResourceState<T>(
+  normalizedKey: string | null,
+  initialData: T | undefined
+): InternalResourceState<T> {
+  if (initialData !== undefined && normalizedKey !== null) {
+    return {
+      requestKey: normalizedKey,
+      dataKey: normalizedKey,
+      data: initialData,
+      error: null,
+      status: "success",
+    };
+  }
+  return {
+    requestKey: null,
+    dataKey: null,
+    data: undefined,
+    error: null,
+    status: "idle",
+  };
+}
+
+function transitionResourceState<T>(
+  prev: InternalResourceState<T>,
+  normalizedKey: string,
+  keepPreviousData: boolean,
+  status: "loading" | "error",
+  error: Error | null
+): InternalResourceState<T> {
+  const preserveData = prev.dataKey === normalizedKey || keepPreviousData;
+  return {
+    requestKey: normalizedKey,
+    dataKey: preserveData ? prev.dataKey : null,
+    data: preserveData ? prev.data : undefined,
+    error,
+    status,
+  };
+}
+
+function deriveExposedResource<T>(
+  state: InternalResourceState<T>,
+  normalizedKey: string | null,
+  enabled: boolean,
+  keepPreviousData: boolean,
+  skipInitialFetch: boolean
+): Omit<KeyedAsyncResourceState<T>, "refetch" | "setData"> {
+  const isRequestKeyMatched = normalizedKey !== null && state.requestKey === normalizedKey;
+  const isDataKeyMatched = normalizedKey !== null && state.dataKey === normalizedKey;
+  const exposedData =
+    normalizedKey === null || (!isDataKeyMatched && !keepPreviousData) ? undefined : state.data;
+  const isPendingFetch =
+    enabled &&
+    normalizedKey !== null &&
+    ((isRequestKeyMatched && state.status === "loading") ||
+      (!isRequestKeyMatched && !skipInitialFetch));
+  const hasVisibleData = exposedData !== undefined;
+
+  return {
+    data: exposedData,
+    error: isRequestKeyMatched ? state.error : null,
+    isLoading: isPendingFetch && !hasVisibleData,
+    isRefreshing: isPendingFetch && hasVisibleData,
+    resolvedKey: hasVisibleData ? state.dataKey : null,
+  };
+}
+
+interface FetchEffectRefs<T> {
+  requestSeqRef: { current: number };
+  fetcherRef: { readonly current: (signal: AbortSignal) => Promise<T> };
+  onErrorRef: { readonly current: ((error: Error) => void) | undefined };
+  keepPreviousDataRef: { readonly current: boolean };
+  initialKeyRef: { readonly current: string | null };
+  skipInitialFetchRef: { current: boolean };
+}
+
+function startKeyedFetch<T>(
+  normalizedKey: string,
+  refs: FetchEffectRefs<T>,
+  setState: React.Dispatch<React.SetStateAction<InternalResourceState<T>>>
+): () => void {
+  const seq = refs.requestSeqRef.current + 1;
+  refs.requestSeqRef.current = seq;
+  const controller = new AbortController();
+
+  setState((prev) =>
+    transitionResourceState(prev, normalizedKey, refs.keepPreviousDataRef.current, "loading", null)
+  );
+
+  let requestPromise: Promise<T>;
+  try {
+    requestPromise = Promise.resolve(refs.fetcherRef.current(controller.signal));
+  } catch (syncErr: unknown) {
+    requestPromise = Promise.reject(syncErr);
+  }
+
+  requestPromise.then(
+    (result) => {
+      if (seq !== refs.requestSeqRef.current || controller.signal.aborted) return;
+      setState({
+        requestKey: normalizedKey,
+        dataKey: normalizedKey,
+        data: result,
+        error: null,
+        status: "success",
+      });
+    },
+    (err: unknown) => {
+      if (seq !== refs.requestSeqRef.current || isAbortLikeError(err, controller.signal)) return;
+      const normalized = toError(err);
+      setState((prev) =>
+        transitionResourceState(prev, normalizedKey, refs.keepPreviousDataRef.current, "error", normalized)
+      );
+      refs.onErrorRef.current?.(normalized);
+    }
+  );
+
+  return () => {
+    refs.requestSeqRef.current += 1;
+    controller.abort();
+  };
+}
+
+function applyOptimisticDataUpdate<T>(
+  prev: InternalResourceState<T>,
+  normalizedKey: string | null,
+  updater: React.SetStateAction<T | undefined>
+): InternalResourceState<T> {
+  const currentValue = prev.dataKey === normalizedKey ? prev.data : undefined;
+  const nextValue =
+    typeof updater === "function"
+      ? (updater as (prevState: T | undefined) => T | undefined)(currentValue)
+      : updater;
+  return {
+    requestKey: normalizedKey,
+    dataKey: nextValue === undefined ? null : normalizedKey,
+    data: nextValue,
+    error: null,
+    status: nextValue === undefined ? "idle" : "success",
+  };
 }
 
 /**
@@ -65,47 +202,28 @@ export function useKeyedAsyncResource<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   options: UseKeyedAsyncResourceOptions<T> = {}
 ): KeyedAsyncResourceState<T> {
-  const {
-    initialData,
-    enabled = true,
-    keepPreviousData = false,
-    onError,
-  } = options;
-
+  const { initialData, enabled = true, keepPreviousData = false, onError } = options;
   const normalizedKey = resourceKey ?? null;
   const hasInitialData = initialData !== undefined && normalizedKey !== null;
 
   const [state, setState] = React.useState<InternalResourceState<T>>(() =>
-    hasInitialData
-      ? {
-          requestKey: normalizedKey,
-          dataKey: normalizedKey,
-          data: initialData,
-          error: null,
-          status: "success",
-        }
-      : {
-          requestKey: null,
-          dataKey: null,
-          data: undefined,
-          error: null,
-          status: "idle",
-        }
+    createInitialResourceState(normalizedKey, initialData)
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const requestSeqRef = React.useRef(0);
   const fetcherRef = React.useRef(fetcher);
-  fetcherRef.current = fetcher;
-
   const onErrorRef = React.useRef(onError);
-  onErrorRef.current = onError;
-
   const keepPreviousDataRef = React.useRef(keepPreviousData);
-  keepPreviousDataRef.current = keepPreviousData;
-
   const initialKeyRef = React.useRef<string | null>(hasInitialData ? normalizedKey : null);
   const skipInitialFetchRef = React.useRef<boolean>(hasInitialData);
+
+  // Sync callback/option refs before the fetch effect runs (effects run in declaration order).
+  React.useEffect(() => {
+    fetcherRef.current = fetcher;
+    onErrorRef.current = onError;
+    keepPreviousDataRef.current = keepPreviousData;
+  }, [fetcher, onError, keepPreviousData]);
 
   const refetch = React.useCallback(() => {
     skipInitialFetchRef.current = false;
@@ -113,143 +231,32 @@ export function useKeyedAsyncResource<T>(
   }, []);
 
   const setData: React.Dispatch<React.SetStateAction<T | undefined>> = React.useCallback(
-    (updater) => {
-      setState((prev) => {
-        const currentValue = prev.dataKey === normalizedKey ? prev.data : undefined;
-        const nextValue =
-          typeof updater === "function"
-            ? (updater as (prevState: T | undefined) => T | undefined)(currentValue)
-            : updater;
-        return {
-          requestKey: normalizedKey,
-          dataKey: nextValue === undefined ? null : normalizedKey,
-          data: nextValue,
-          error: null,
-          status: nextValue === undefined ? "idle" : "success",
-        };
-      });
-    },
+    (updater) => setState((prev) => applyOptimisticDataUpdate(prev, normalizedKey, updater)),
     [normalizedKey]
   );
 
   React.useEffect(() => {
     if (!enabled || normalizedKey === null) {
       requestSeqRef.current += 1;
-      setState((prev) =>
-        prev.status === "loading" ? { ...prev, status: "idle" } : prev
-      );
+      setState((prev) => (prev.status === "loading" ? { ...prev, status: "idle" } : prev));
       return;
     }
-
-    // StrictMode-safe initialData guard: do not auto-fetch on initial mount for the initial key
-    // while `reloadNonce === 0`, even across React StrictMode double-invocations.
-    if (
-      skipInitialFetchRef.current &&
-      reloadNonce === 0 &&
-      normalizedKey === initialKeyRef.current
-    ) {
+    if (skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current) {
       return;
     }
-
     if (normalizedKey !== initialKeyRef.current) {
       skipInitialFetchRef.current = false;
     }
-
-    const seq = requestSeqRef.current + 1;
-    requestSeqRef.current = seq;
-    const controller = new AbortController();
-
-    setState((prev) => {
-      const sameDataKey = prev.dataKey === normalizedKey;
-      const preserveData = sameDataKey || keepPreviousDataRef.current;
-      return {
-        requestKey: normalizedKey,
-        dataKey: preserveData ? prev.dataKey : null,
-        data: preserveData ? prev.data : undefined,
-        error: null,
-        status: "loading",
-      };
-    });
-
-    let requestPromise: Promise<T>;
-    try {
-      requestPromise = Promise.resolve(fetcherRef.current(controller.signal));
-    } catch (syncErr: unknown) {
-      requestPromise = Promise.reject(syncErr);
-    }
-
-    requestPromise.then(
-      (result) => {
-        if (seq !== requestSeqRef.current || controller.signal.aborted) {
-          return;
-        }
-        setState({
-          requestKey: normalizedKey,
-          dataKey: normalizedKey,
-          data: result,
-          error: null,
-          status: "success",
-        });
-      },
-      (err: unknown) => {
-        if (seq !== requestSeqRef.current || isAbortLikeError(err, controller.signal)) {
-          return;
-        }
-        const normalized = toError(err);
-        setState((prev) => {
-          const sameDataKey = prev.dataKey === normalizedKey;
-          const preserveData = sameDataKey || keepPreviousDataRef.current;
-          return {
-            requestKey: normalizedKey,
-            dataKey: preserveData ? prev.dataKey : null,
-            data: preserveData ? prev.data : undefined,
-            error: normalized,
-            status: "error",
-          };
-        });
-        onErrorRef.current?.(normalized);
-      }
+    return startKeyedFetch(
+      normalizedKey,
+      { requestSeqRef, fetcherRef, onErrorRef, keepPreviousDataRef, initialKeyRef, skipInitialFetchRef },
+      setState
     );
-
-    return () => {
-      requestSeqRef.current += 1;
-      controller.abort();
-    };
   }, [normalizedKey, enabled, reloadNonce]);
 
-  const isRequestKeyMatched = normalizedKey !== null && state.requestKey === normalizedKey;
-  const isDataKeyMatched = normalizedKey !== null && state.dataKey === normalizedKey;
-  const shouldHideMismatch = !isDataKeyMatched && !keepPreviousData;
+  const skipInitial =
+    skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current;
+  const exposed = deriveExposedResource(state, normalizedKey, enabled, keepPreviousData, skipInitial);
 
-  let exposedData: T | undefined;
-  if (normalizedKey === null) {
-    exposedData = undefined;
-  } else if (shouldHideMismatch) {
-    exposedData = undefined;
-  } else {
-    exposedData = state.data;
-  }
-
-  const exposedError = isRequestKeyMatched ? state.error : null;
-
-  const isPendingFetch =
-    enabled &&
-    normalizedKey !== null &&
-    ((isRequestKeyMatched && state.status === "loading") ||
-      (!isRequestKeyMatched &&
-        !(skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current)));
-
-  const hasVisibleData = exposedData !== undefined;
-  const isLoading = isPendingFetch && !hasVisibleData;
-  const isRefreshing = isPendingFetch && hasVisibleData;
-
-  return {
-    data: exposedData,
-    error: exposedError,
-    isLoading,
-    isRefreshing,
-    resolvedKey: hasVisibleData ? state.dataKey : null,
-    refetch,
-    setData,
-  };
+  return { ...exposed, refetch, setData };
 }

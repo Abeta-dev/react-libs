@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { getPlatformInfo } from "../lib/platform";
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -40,30 +41,11 @@ function notifyPwaSubscribers(): void {
   }
 }
 
-function detectStandaloneMode(): boolean {
-  if (typeof window === "undefined") return false;
-  const standaloneMedia =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone =
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  const androidTwa =
-    typeof document !== "undefined" && document.referrer.includes("android-app://");
-  return standaloneMedia || iosStandalone || androidTwa;
-}
-
-function detectIosDevice(): boolean {
-  if (typeof window === "undefined" || typeof window.navigator === "undefined") {
-    return false;
+function clearCapturedPrompt(prompt: BeforeInstallPromptEvent): void {
+  if (pwaCaptureState.deferredPrompt === prompt) {
+    pwaCaptureState.deferredPrompt = null;
+    notifyPwaSubscribers();
   }
-  const ua = (window.navigator.userAgent || "").toLowerCase();
-  const platform = (window.navigator as unknown as { platform?: string }).platform || "";
-  const maxTouchPoints = window.navigator.maxTouchPoints ?? 0;
-  const isMSStream = Boolean((window as unknown as { MSStream?: unknown }).MSStream);
-  const isClassicIos = /iphone|ipad|ipod/.test(ua);
-  // iPadOS 13+ Safari reports platform "MacIntel" with multi-touch support.
-  const isIpadOs = platform === "MacIntel" && maxTouchPoints > 1;
-  return (isClassicIos || isIpadOs) && !isMSStream;
 }
 
 /**
@@ -116,7 +98,8 @@ export function initPwaInstallCapture(): () => void {
  *
  * Initializes deterministically (`canInstall: false`, `isInstalled: false`, `isIOS: false`)
  * during SSR and initial client hydration, then syncs standalone display mode, iOS/iPadOS
- * detection, and any pre-mount `beforeinstallprompt` captured via `initPwaInstallCapture()`.
+ * detection via `getPlatformInfo()`, and any pre-mount `beforeinstallprompt` captured via
+ * `initPwaInstallCapture()`.
  */
 export function usePWAInstall(): PWAInstallResult {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -128,13 +111,14 @@ export function usePWAInstall(): PWAInstallResult {
     if (typeof window === "undefined") return;
 
     const syncFromEnvironment = () => {
-      const standalone = detectStandaloneMode() || pwaCaptureState.installed;
+      const platform = getPlatformInfo();
+      const standalone = platform.isStandalone || pwaCaptureState.installed;
       setIsInstalled(standalone);
-      setIsIOS(detectIosDevice());
+      setIsIOS(platform.isIOS);
       if (pwaCaptureState.deferredPrompt && !standalone) {
         setDeferredPrompt(pwaCaptureState.deferredPrompt);
         setCanInstall(true);
-      } else if (standalone) {
+      } else {
         setDeferredPrompt(null);
         setCanInstall(false);
       }
@@ -145,8 +129,7 @@ export function usePWAInstall(): PWAInstallResult {
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      const promptEvent = e as BeforeInstallPromptEvent;
-      setDeferredPrompt(promptEvent);
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
       setCanInstall(true);
     };
 
@@ -160,7 +143,6 @@ export function usePWAInstall(): PWAInstallResult {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
-
     return () => {
       pwaCaptureState.subscribers.delete(syncFromEnvironment);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
@@ -173,31 +155,18 @@ export function usePWAInstall(): PWAInstallResult {
     if (!activePrompt) {
       return { outcome: "unsupported" as const };
     }
-
     try {
       await activePrompt.prompt();
       const choiceResult = await activePrompt.userChoice;
-      if (choiceResult.outcome === "accepted") {
-        setCanInstall(false);
-      }
-      if (pwaCaptureState.deferredPrompt === activePrompt) {
-        pwaCaptureState.deferredPrompt = null;
-      }
-      setDeferredPrompt(null);
       return { outcome: choiceResult.outcome };
     } catch {
-      if (pwaCaptureState.deferredPrompt === activePrompt) {
-        pwaCaptureState.deferredPrompt = null;
-      }
-      setDeferredPrompt(null);
       return { outcome: "dismissed" as const };
+    } finally {
+      setCanInstall(false);
+      setDeferredPrompt(null);
+      clearCapturedPrompt(activePrompt);
     }
   }, [deferredPrompt]);
 
-  return {
-    canInstall,
-    isInstalled,
-    isIOS,
-    promptInstall,
-  };
+  return { canInstall, isInstalled, isIOS, promptInstall };
 }

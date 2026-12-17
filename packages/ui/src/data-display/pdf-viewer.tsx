@@ -46,9 +46,6 @@ export function PdfViewer({
       if (pdfjsLib) {
         return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
       }
-      if (engineProps.workerSrc) {
-        configurePdfWorker(engineProps.workerSrc, pdfjs);
-      }
       return (
         <Document
           file={engineProps.file}
@@ -56,7 +53,11 @@ export function PdfViewer({
           onLoadSuccess={engineProps.onLoadSuccess}
           onLoadError={engineProps.onLoadError}
           loading={
-            <div className="h-64 flex flex-col items-center justify-center space-y-4">
+            <div
+              role="status"
+              aria-live="polite"
+              className="h-64 flex flex-col items-center justify-center space-y-4"
+            >
               <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
               <p className="text-sm text-muted-foreground">Loading Document...</p>
             </div>
