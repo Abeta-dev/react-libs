@@ -203,6 +203,9 @@ export default tseslint.config(
     ],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', '**/*.stories.{ts,tsx}'],
     rules: {
+      // Clean Code & Cohesion guardrails (Abeta-dev/abeta-aidlc LINTER_STANDARDS.md)
+      'max-depth': ['error', 4],
+      'max-nested-callbacks': ['error', 3],
       'no-restricted-imports': [
         'error',
         {
