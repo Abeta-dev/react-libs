@@ -7,7 +7,38 @@ export interface NotificationCategoryMeta {
   key: string;
   label: string;
   description: string;
-  locked?: boolean;
+  locked?: boolean | undefined;
+}
+
+export interface NotificationPreferencesCardLabels {
+  /** Card heading (default: `'Notification Preferences'`). */
+  heading?: string | undefined;
+  /** Subtitle beneath the heading. */
+  description?: string | undefined;
+  /** Button label when device push is disabled. */
+  enableDevice?: string | undefined;
+  /** Button label when device push is active. */
+  disableDevice?: string | undefined;
+  /** Button label while toggling device subscription. */
+  updatingDevice?: string | undefined;
+  /** Accessible `aria-label` on the category switch list. */
+  categoriesAriaLabel?: string | undefined;
+  /** Quiet-hours section heading (default: `'Quiet Hours'`). */
+  quietHoursHeading?: string | undefined;
+  /** Quiet-hours description formatter receiving the user's IANA timezone string. */
+  quietHoursDescription?: ((timezone: string) => string) | undefined;
+  /** Accessible `aria-label` on the quiet-hours switch. */
+  quietHoursToggleAriaLabel?: string | undefined;
+  /** Label for the quiet-hours start hour input (default: `'Start hour (0–23)'`). */
+  quietStartLabel?: string | undefined;
+  /** Label for the quiet-hours end hour input (default: `'End hour (0–23)'`). */
+  quietEndLabel?: string | undefined;
+  /** Fallback error text when saving a category toggle fails. */
+  categorySaveError?: string | undefined;
+  /** Fallback error text when saving the quiet-hours toggle fails. */
+  quietHoursSaveError?: string | undefined;
+  /** Fallback error text when saving quiet-hours bounds fails. */
+  quietWindowSaveError?: string | undefined;
 }
 
 const DEFAULT_CATEGORY_META: NotificationCategoryMeta[] = [
@@ -41,17 +72,186 @@ const DEFAULT_CATEGORY_META: NotificationCategoryMeta[] = [
 
 export interface NotificationPreferencesCardProps {
   /** Override category metadata labels and descriptions. */
-  categories?: NotificationCategoryMeta[];
+  categories?: NotificationCategoryMeta[] | undefined;
+  /** Optional full i18n label map for all card copy, controls, and fallback error messages. */
+  labels?: NotificationPreferencesCardLabels | undefined;
   /** Optional class name. */
-  className?: string;
+  className?: string | undefined;
+}
+
+function resolvePreferencesLabels(labels: NotificationPreferencesCardLabels | undefined, timezone: string) {
+  return {
+    heading: labels?.heading ?? 'Notification Preferences',
+    description:
+      labels?.description ??
+      'Manage push delivery on this device, alert categories, and quiet hours.',
+    enableDevice: labels?.enableDevice ?? 'Enable push on this device',
+    disableDevice: labels?.disableDevice ?? 'Disable on this device',
+    updatingDevice: labels?.updatingDevice ?? 'Updating…',
+    categoriesAriaLabel: labels?.categoriesAriaLabel ?? 'Notification categories',
+    quietHoursHeading: labels?.quietHoursHeading ?? 'Quiet Hours',
+    quietHoursDescription: labels?.quietHoursDescription
+      ? labels.quietHoursDescription(timezone)
+      : `Defer non-urgent push notifications overnight (${timezone}). High-priority and security alerts still deliver immediately.`,
+    quietHoursToggleAriaLabel: labels?.quietHoursToggleAriaLabel ?? 'Enable quiet hours',
+    quietStartLabel: labels?.quietStartLabel ?? 'Start hour (0–23)',
+    quietEndLabel: labels?.quietEndLabel ?? 'End hour (0–23)',
+    categorySaveError: labels?.categorySaveError ?? 'Unable to save category preference.',
+    quietHoursSaveError: labels?.quietHoursSaveError ?? 'Unable to save quiet-hours setting.',
+    quietWindowSaveError: labels?.quietWindowSaveError ?? 'Unable to update quiet-hours window.',
+  };
+}
+
+interface QuietHoursSectionProps {
+  enabled: boolean;
+  startHour: number;
+  endHour: number;
+  saving: boolean;
+  heading: string;
+  description: string;
+  toggleAriaLabel: string;
+  startLabel: string;
+  endLabel: string;
+  onToggle: (next: boolean) => void;
+  onBoundChange: (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => void;
+}
+
+function QuietHoursSection({
+  enabled,
+  startHour,
+  endHour,
+  saving,
+  heading,
+  description,
+  toggleAriaLabel,
+  startLabel,
+  endLabel,
+  onToggle,
+  onBoundChange,
+}: QuietHoursSectionProps) {
+  const quietStartId = React.useId();
+  const quietEndId = React.useId();
+
+  return (
+    <div className="mt-4 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <span className="text-sm font-medium text-foreground">{heading}</span>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label={toggleAriaLabel}
+          disabled={saving}
+          onClick={() => onToggle(!enabled)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+            enabled ? 'bg-primary' : 'bg-muted'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block h-4 w-4 rounded-full bg-background shadow-sm transition-transform ${
+              enabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+
+      {enabled && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label htmlFor={quietStartId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
+            {startLabel}
+            <input
+              id={quietStartId}
+              type="number"
+              min={0}
+              max={23}
+              value={startHour}
+              disabled={saving}
+              onChange={(e) => onBoundChange('quiet_hours_start', e.target.value)}
+              className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            />
+          </label>
+          <label htmlFor={quietEndId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
+            {endLabel}
+            <input
+              id={quietEndId}
+              type="number"
+              min={0}
+              max={23}
+              value={endHour}
+              disabled={saving}
+              onChange={(e) => onBoundChange('quiet_hours_end', e.target.value)}
+              className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface CategorySwitchListProps {
+  categories: NotificationCategoryMeta[];
+  categoryStates: Record<string, boolean> | undefined;
+  ariaLabel: string;
+  saving: boolean;
+  onToggle: (key: string, nextValue: boolean) => void;
+}
+
+function CategorySwitchList({
+  categories,
+  categoryStates,
+  ariaLabel,
+  saving,
+  onToggle,
+}: CategorySwitchListProps) {
+  return (
+    <ul className="divide-y divide-border pt-2" aria-label={ariaLabel}>
+      {categories.map((cat) => {
+        const stored = categoryStates ? Object.getOwnPropertyDescriptor(categoryStates, cat.key)?.value : undefined;
+        const checked = cat.locked ? true : Boolean(stored ?? cat.key !== 'promotions');
+        return (
+          <li key={cat.key} className="flex items-center justify-between gap-4 py-3">
+            <div className="space-y-0.5">
+              <span className="text-sm font-medium text-foreground">{cat.label}</span>
+              <p className="text-xs text-muted-foreground">{cat.description}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={checked}
+              aria-label={cat.label}
+              disabled={cat.locked || saving}
+              onClick={() => onToggle(cat.key, !checked)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                checked ? 'bg-primary' : 'bg-muted'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-4 w-4 rounded-full bg-background shadow-sm transition-transform ${
+                  checked ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /**
  * Accessible push & inbox preferences card controlling device subscription,
- * per-category opt-in toggles (with locked security alerts), and quiet-hours deferral.
+ * per-category opt-in toggles (with locked security alerts), quiet-hours deferral,
+ * and full optional `labels` i18n customization.
  */
 export function NotificationPreferencesCard({
   categories = DEFAULT_CATEGORY_META,
+  labels,
   className = '',
 }: NotificationPreferencesCardProps) {
   const {
@@ -66,59 +266,34 @@ export function NotificationPreferencesCard({
   const [saving, setSaving] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
   const headingId = React.useId();
-  const quietStartId = React.useId();
-  const quietEndId = React.useId();
 
-  const toggleCategory = async (key: string, nextValue: boolean) => {
+  const copy = resolvePreferencesLabels(labels, preferences?.timezone ?? 'UTC');
+
+  const runPreferencePatch = async (
+    patch: Parameters<typeof updatePreferences>[0],
+    fallbackError: string
+  ) => {
     setSaving(true);
     setLocalError(null);
     try {
-      await updatePreferences({ categories: { [key]: nextValue } });
+      await updatePreferences(patch);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Unable to save category preference.');
+      setLocalError(err instanceof Error ? err.message : fallbackError);
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleQuietHours = async (enabled: boolean) => {
-    setSaving(true);
-    setLocalError(null);
-    try {
-      await updatePreferences({ quiet_hours_enabled: enabled });
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Unable to save quiet-hours setting.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const updateQuietHourBound = async (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => {
+  const updateQuietHourBound = (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => {
     const parsed = Number.parseInt(raw, 10);
     if (Number.isNaN(parsed) || parsed < 0 || parsed > 23) return;
-    setSaving(true);
-    setLocalError(null);
-    try {
-      await updatePreferences({ [field]: parsed });
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Unable to update quiet-hours window.');
-    } finally {
-      setSaving(false);
-    }
+    void runPreferencePatch({ [field]: parsed }, copy.quietWindowSaveError);
   };
 
   const activeError = localError ?? error;
-  let deviceToggleLabel = 'Enable push on this device';
-  if (isBusy) {
-    deviceToggleLabel = 'Updating…';
-  } else if (isSubscribed) {
-    deviceToggleLabel = 'Disable on this device';
-  }
-
-  const handleToggleDevice = () => {
-    const task = isSubscribed ? unsubscribe() : subscribe();
-    task.catch(() => undefined);
-  };
+  let deviceToggleLabel = copy.enableDevice;
+  if (isBusy) deviceToggleLabel = copy.updatingDevice;
+  else if (isSubscribed) deviceToggleLabel = copy.disableDevice;
 
   return (
     <section
@@ -128,17 +303,15 @@ export function NotificationPreferencesCard({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h2 id={headingId} className="text-base font-semibold text-foreground">
-            Notification Preferences
+            {copy.heading}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Manage push delivery on this device, alert categories, and quiet hours.
-          </p>
+          <p className="text-xs text-muted-foreground">{copy.description}</p>
         </div>
         <button
           type="button"
           disabled={isBusy}
-          aria-busy={isBusy}
-          onClick={handleToggleDevice}
+          aria-busy={isBusy || undefined}
+          onClick={() => void (isSubscribed ? unsubscribe() : subscribe()).catch(() => undefined)}
           className={`min-h-10 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
             isSubscribed
               ? 'border border-border bg-background text-foreground hover:bg-muted'
@@ -155,97 +328,29 @@ export function NotificationPreferencesCard({
         </p>
       )}
 
-      <ul className="divide-y divide-border pt-2" aria-label="Notification categories">
-        {categories.map((cat) => {
-          const checked = cat.locked ? true : Boolean(preferences?.categories?.[cat.key] ?? cat.key !== 'promotions');
-          return (
-            <li key={cat.key} className="flex items-center justify-between gap-4 py-3">
-              <div className="space-y-0.5">
-                <span className="text-sm font-medium text-foreground">{cat.label}</span>
-                <p className="text-xs text-muted-foreground">{cat.description}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
-                aria-label={cat.label}
-                disabled={cat.locked || saving}
-                onClick={() => void toggleCategory(cat.key, !checked)}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  checked ? 'bg-primary' : 'bg-muted'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`inline-block h-4 w-4 rounded-full bg-background shadow-sm transition-transform ${
-                    checked ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <CategorySwitchList
+        categories={categories}
+        categoryStates={preferences?.categories}
+        ariaLabel={copy.categoriesAriaLabel}
+        saving={saving}
+        onToggle={(key, nextValue) =>
+          void runPreferencePatch({ categories: { [key]: nextValue } }, copy.categorySaveError)
+        }
+      />
 
-      <div className="mt-4 border-t border-border pt-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <span className="text-sm font-medium text-foreground">Quiet Hours</span>
-            <p className="text-xs text-muted-foreground">
-              Defer non-urgent push notifications overnight ({preferences?.timezone ?? 'UTC'}). High-priority and security alerts still deliver immediately.
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={Boolean(preferences?.quiet_hours_enabled)}
-            aria-label="Enable quiet hours"
-            disabled={saving}
-            onClick={() => void toggleQuietHours(!preferences?.quiet_hours_enabled)}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              preferences?.quiet_hours_enabled ? 'bg-primary' : 'bg-muted'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-4 w-4 rounded-full bg-background shadow-sm transition-transform ${
-                preferences?.quiet_hours_enabled ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-
-        {preferences?.quiet_hours_enabled && (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <label htmlFor={quietStartId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
-              Start hour (0–23)
-              <input
-                id={quietStartId}
-                type="number"
-                min={0}
-                max={23}
-                value={preferences.quiet_hours_start}
-                disabled={saving}
-                onChange={(e) => void updateQuietHourBound('quiet_hours_start', e.target.value)}
-                className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              />
-            </label>
-            <label htmlFor={quietEndId} className="flex flex-col gap-1 text-xs font-medium text-foreground">
-              End hour (0–23)
-              <input
-                id={quietEndId}
-                type="number"
-                min={0}
-                max={23}
-                value={preferences.quiet_hours_end}
-                disabled={saving}
-                onChange={(e) => void updateQuietHourBound('quiet_hours_end', e.target.value)}
-                className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              />
-            </label>
-          </div>
-        )}
-      </div>
+      <QuietHoursSection
+        enabled={Boolean(preferences?.quiet_hours_enabled)}
+        startHour={preferences?.quiet_hours_start ?? 22}
+        endHour={preferences?.quiet_hours_end ?? 8}
+        saving={saving}
+        heading={copy.quietHoursHeading}
+        description={copy.quietHoursDescription}
+        toggleAriaLabel={copy.quietHoursToggleAriaLabel}
+        startLabel={copy.quietStartLabel}
+        endLabel={copy.quietEndLabel}
+        onToggle={(next) => void runPreferencePatch({ quiet_hours_enabled: next }, copy.quietHoursSaveError)}
+        onBoundChange={updateQuietHourBound}
+      />
     </section>
   );
 }

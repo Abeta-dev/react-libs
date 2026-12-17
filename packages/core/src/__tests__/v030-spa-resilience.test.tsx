@@ -1,0 +1,575 @@
+import * as React from "react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import {
+  isChunkLoadError,
+  createChunkRecoveryHandler,
+  importWithRetry,
+  createVersionCacheEvictor,
+  detectInAppWebView,
+  buildAndroidIntentBreakoutUrl,
+  normalizeDecodedDates,
+  createServerClockOffsetTracker,
+  type ChunkRecoveryStorageLike,
+  type VersionCacheStorageLike,
+  type CacheStorageLike,
+} from "../utils";
+import {
+  lazyWithRetry,
+  useConnectionQuality,
+  SSR_DEFAULT_CONNECTION_QUALITY,
+  useTableKeyboardNav,
+} from "../hooks/index";
+
+function createMemoryStorage(): VersionCacheStorageLike & ChunkRecoveryStorageLike & { map: Map<string, string> } {
+  const map = new Map<string, string>();
+  return {
+    map,
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+    keys: () => Array.from(map.keys()),
+  };
+}
+
+describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
+  describe("chunkRecovery & lazyWithRetry", () => {
+    it("detects Vite, Safari, Webpack, CSS, and nested cause chunk-load errors", () => {
+      expect(isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: /assets/app.js"))).toBe(true);
+      expect(isChunkLoadError(new Error("Importing a module script failed."))).toBe(true);
+      expect(isChunkLoadError(new Error("error loading dynamically imported module"))).toBe(true);
+      expect(isChunkLoadError(new Error("Loading chunk 19 failed."))).toBe(true);
+      expect(isChunkLoadError(new Error("Loading CSS chunk styles failed"))).toBe(true);
+      expect(isChunkLoadError(new Error("Unable to preload CSS for /assets/x.css"))).toBe(true);
+      expect(isChunkLoadError({ name: "ChunkLoadError", message: "timeout" })).toBe(true);
+      expect(
+        isChunkLoadError(new Error("outer", { cause: new Error("Failed to fetch dynamically imported module") }))
+      ).toBe(true);
+
+      expect(isChunkLoadError(new Error("Network timeout 504"))).toBe(false);
+      expect(isChunkLoadError(null)).toBe(false);
+      expect(isChunkLoadError(undefined)).toBe(false);
+    });
+
+    it("throttles hard reloads within cooldown window and survives storage failures", () => {
+      const storage = createMemoryStorage();
+      let nowMs = 100_000;
+      const reload = vi.fn();
+      const onRecover = vi.fn();
+
+      const handler = createChunkRecoveryHandler({
+        storage,
+        reload,
+        now: () => nowMs,
+        cooldownMs: 30_000,
+        onRecover,
+      });
+
+      const chunkErr = new Error("Failed to fetch dynamically imported module");
+      expect(handler.tryRecover(new Error("regular error"))).toEqual({
+        recovered: false,
+        reason: "not_chunk_error",
+      });
+
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(onRecover).toHaveBeenCalledTimes(1);
+
+      // Inside cooldown window -> throttled
+      nowMs += 10_000;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // After cooldown window -> allowed again
+      nowMs += 25_000;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reload).toHaveBeenCalledTimes(2);
+
+      // Clear throttle allows immediate retry
+      handler.clearThrottle();
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reload).toHaveBeenCalledTimes(3);
+
+      // Privacy-mode throwing storage still throttles via in-memory timestamp
+      const brokenStorage: ChunkRecoveryStorageLike = {
+        getItem: () => {
+          throw new Error("SecurityError");
+        },
+        setItem: () => {
+          throw new Error("SecurityError");
+        },
+      };
+      const privateReload = vi.fn();
+      const privateHandler = createChunkRecoveryHandler({
+        storage: brokenStorage,
+        reload: privateReload,
+        now: () => nowMs,
+        cooldownMs: 30_000,
+      });
+      expect(privateHandler.tryRecover(chunkErr).recovered).toBe(true);
+      expect(privateHandler.tryRecover(chunkErr).reason).toBe("throttled");
+      expect(privateReload).toHaveBeenCalledTimes(1);
+    });
+
+    it("attaches and detaches window preload/error/rejection listeners", () => {
+      const listeners = new Map<string, (e: unknown) => void>();
+      const reload = vi.fn();
+      const handler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload,
+        cooldownMs: 0,
+      });
+
+      const detach = handler.attachWindowListeners({
+        addEventListener: (type, fn) => listeners.set(type, fn),
+        removeEventListener: (type) => listeners.delete(type),
+      });
+
+      const preventDefault = vi.fn();
+      listeners.get("vite:preloadError")?.({
+        payload: new Error("Failed to fetch dynamically imported module"),
+        preventDefault,
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+
+      listeners.get("unhandledrejection")?.({
+        reason: new Error("Loading chunk 7 failed"),
+      });
+      expect(reload).toHaveBeenCalledTimes(2);
+
+      detach();
+      expect(listeners.size).toBe(0);
+    });
+
+    it("retries dynamic imports with bounded exponential backoff and supports lazyWithRetry", async () => {
+      const delays: number[] = [];
+      let calls = 0;
+      const value = await importWithRetry(
+        async () => {
+          calls += 1;
+          if (calls < 3) {
+            throw new Error("Failed to fetch dynamically imported module");
+          }
+          return "loaded-module";
+        },
+        {
+          retries: 2,
+          baseDelayMs: 100,
+          maxDelayMs: 500,
+          sleep: async (ms) => {
+            delays.push(ms);
+          },
+        }
+      );
+
+      expect(value).toBe("loaded-module");
+      expect(calls).toBe(3);
+      expect(delays).toEqual([100, 200]);
+
+      // Exhausted retries trigger recoveryHandler
+      const reload = vi.fn();
+      const recoveryHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload,
+      });
+      await expect(
+        importWithRetry(
+          async () => {
+            throw new Error("Loading chunk 99 failed");
+          },
+          { retries: 1, baseDelayMs: 0, recoveryHandler }
+        )
+      ).rejects.toThrow("Loading chunk 99 failed");
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // Non-chunk error does NOT retry
+      let nonChunkCalls = 0;
+      await expect(
+        importWithRetry(
+          async () => {
+            nonChunkCalls += 1;
+            throw new Error("Application syntax error");
+          },
+          { retries: 3, baseDelayMs: 0 }
+        )
+      ).rejects.toThrow("Application syntax error");
+      expect(nonChunkCalls).toBe(1);
+
+      // lazyWithRetry renders recovered component inside Suspense
+      let lazyCalls = 0;
+      const LazyGreeting = lazyWithRetry(
+        async () => {
+          lazyCalls += 1;
+          if (lazyCalls === 1) {
+            throw new Error("Failed to fetch dynamically imported module");
+          }
+          const Comp = ({ name }: { name: string }) => <div>Hello {name}</div>;
+          return { default: Comp };
+        },
+        { retries: 2, baseDelayMs: 0, autoRecover: false }
+      );
+
+      render(
+        <React.Suspense fallback={<div>Loading...</div>}>
+          <LazyGreeting name="World" />
+        </React.Suspense>
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Hello World")).toBeInTheDocument();
+      });
+      expect(lazyCalls).toBe(2);
+    });
+  });
+
+  describe("createVersionCacheEvictor", () => {
+    it("records initial install without evicting and evicts matching prefixes on version bump", async () => {
+      const storage = createMemoryStorage();
+      storage.setItem("app:cache:profile", "v1-data");
+      storage.setItem("user:theme", "dark");
+
+      const cacheNames = new Set(["app-static-v1", "app-api-v1", "other-cache"]);
+      const caches: CacheStorageLike = {
+        keys: async () => Array.from(cacheNames),
+        delete: async (name) => cacheNames.delete(name),
+      };
+      const unregister = vi.fn(async () => true);
+
+      // Initial install
+      const evictorV1 = createVersionCacheEvictor({
+        appVersion: "1.0.0",
+        storage,
+        caches,
+        cachePrefixes: ["app-"],
+        storageKeyPrefixes: ["app:cache:"],
+      });
+      const first = await evictorV1.checkAndEvict();
+      expect(first.evicted).toBe(false);
+      expect(first.reason).toBe("initial_install");
+      expect(evictorV1.getStoredVersion()).toBe("1.0.0");
+      expect(cacheNames.size).toBe(3);
+
+      // Unchanged version
+      const same = await evictorV1.checkAndEvict();
+      expect(same.evicted).toBe(false);
+      expect(same.reason).toBe("unchanged");
+
+      // Version bump -> evicts matching caches, matching storage keys, and SW registrations
+      const onEvicted = vi.fn();
+      const evictorV2 = createVersionCacheEvictor({
+        appVersion: "1.1.0",
+        storage,
+        caches,
+        cachePrefixes: ["app-"],
+        storageKeyPrefixes: ["app:cache:"],
+        unregisterServiceWorkers: true,
+        serviceWorker: {
+          getRegistrations: async () => [{ unregister }],
+        },
+        onEvicted,
+      });
+
+      const bumped = await evictorV2.checkAndEvict();
+      expect(bumped.evicted).toBe(true);
+      expect(bumped.reason).toBe("version_changed");
+      expect(bumped.previousVersion).toBe("1.0.0");
+      expect(bumped.currentVersion).toBe("1.1.0");
+      expect(bumped.deletedCaches.sort()).toEqual(["app-api-v1", "app-static-v1"]);
+      expect(bumped.deletedStorageKeys).toEqual(["app:cache:profile"]);
+      expect(bumped.unregisteredWorkers).toBe(1);
+      expect(cacheNames.has("other-cache")).toBe(true);
+      expect(storage.getItem("user:theme")).toBe("dark");
+      expect(evictorV2.getStoredVersion()).toBe("1.1.0");
+      expect(onEvicted).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns unavailable when storage adapter is null", async () => {
+      const evictor = createVersionCacheEvictor({ appVersion: "2.0.0", storage: null });
+      const res = await evictor.checkAndEvict();
+      expect(res.evicted).toBe(false);
+      expect(res.reason).toBe("unavailable");
+    });
+  });
+
+  describe("detectInAppWebView & buildAndroidIntentBreakoutUrl", () => {
+    it("identifies major social/messaging WebViews and standard browsers accurately", () => {
+      const cases: Array<[string, string | null, boolean, boolean]> = [
+        ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Instagram 320.0.0.0", "instagram", true, true],
+        ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile/15E148 [FBAN/FBIOS;FBAV/450.0]", "facebook", true, false],
+        ["Mozilla/5.0 (Linux; Android 13) LinkedInApp/4.1", "linkedin", true, true],
+        ["Mozilla/5.0 (Linux; Android 13) Line/14.0.0", "line", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) BytedanceWebview/d8a21c6", "tiktok", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) WhatsApp/2.24", "whatsapp", true, true],
+        ["Mozilla/5.0 (iPhone) Snapchat/12.80", "snapchat", true, false],
+        ["Mozilla/5.0 (Linux; Android 14) TwitterAndroid/10.0", "twitter", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) MicroMessenger/8.0", "wechat", true, true],
+        ["Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36", "unknown", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0.0.0 Mobile Safari/537.36", null, false, false],
+      ];
+
+      for (const [ua, expectedApp, expectedWebView, expectedBreakout] of cases) {
+        const info = detectInAppWebView(ua);
+        expect(info.app).toBe(expectedApp);
+        expect(info.isInAppWebView).toBe(expectedWebView);
+        expect(info.canAndroidIntentBreakout).toBe(expectedBreakout);
+      }
+    });
+
+    it("builds strict https-only Android intent URLs and blocks unsafe schemes/injections", () => {
+      const intentUrl = buildAndroidIntentBreakoutUrl("https://app.example.com/invite?code=42#top");
+      expect(intentUrl).toBe(
+        "intent://app.example.com/invite?code=42#top#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Fapp.example.com%2Finvite%3Fcode%3D42%23top;end"
+      );
+
+      // Rejects http: by default, permits when explicitly enabled
+      expect(buildAndroidIntentBreakoutUrl("http://app.example.com/test")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("http://app.example.com/test", { allowHttp: true })).toContain(
+        "scheme=http;"
+      );
+
+      // Strips embedded #Intent directive injection in hash & encodes semicolons
+      const sanitized = buildAndroidIntentBreakoutUrl("https://app.example.com/a;b#Intent;package=evil;end");
+      expect(sanitized).toContain("intent://app.example.com/a%3Bb#Intent;scheme=https;package=com.android.chrome;");
+      expect(sanitized).not.toContain("package=evil");
+
+      // Rejects dangerous schemes, malformed URLs, and invalid package names
+      expect(buildAndroidIntentBreakoutUrl("javascript:alert(1)")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("data:text/html,hi")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("intent://evil.example#Intent;end")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("file:///etc/passwd")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("//evil.example/path")).toBeNull();
+      expect(buildAndroidIntentBreakoutUrl("/relative/path")).toBeNull();
+      expect(
+        buildAndroidIntentBreakoutUrl("https://app.example.com", { packageName: "bad;package" })
+      ).toBeNull();
+    });
+  });
+
+  describe("normalizeDecodedDates", () => {
+    it("normalizes Date instances, ISO strings, and opted-in timestampKeys immutably", () => {
+      const input = {
+        createdAt: new Date("2026-05-01T12:00:00.000Z"),
+        updatedAt: "2026-05-01T17:30:00+05:30",
+        expiresAt: 1700000000000,
+        amount: 1700000000000,
+        invalidDate: new Date("invalid"),
+        nested: [{ at: new Date("2026-01-02T00:00:00Z") }],
+      };
+
+      const normalized = normalizeDecodedDates(input, { timestampKeys: ["expiresAt"] }) as Record<string, unknown>;
+      expect(normalized.createdAt).toBe("2026-05-01T12:00:00.000Z");
+      expect(normalized.updatedAt).toBe("2026-05-01T12:00:00.000Z");
+      expect(normalized.expiresAt).toBe("2023-11-14T22:13:20.000Z");
+      expect(normalized.amount).toBe(1700000000000);
+      expect(normalized.invalidDate).toBeNull();
+      expect((normalized.nested as Array<{ at: string }>)[0]?.at).toBe("2026-01-02T00:00:00.000Z");
+      // Input remains untouched
+      expect(input.createdAt instanceof Date).toBe(true);
+
+      // Date output mode
+      const asDates = normalizeDecodedDates(
+        { ts: "2026-05-01T12:00:00.000Z" },
+        { output: "date" }
+      ) as { ts: Date };
+      expect(asDates.ts instanceof Date).toBe(true);
+      expect(asDates.ts.toISOString()).toBe("2026-05-01T12:00:00.000Z");
+    });
+
+    it("guards against circular references, deep nesting DoS, and prototype pollution", () => {
+      const shared = { at: new Date("2026-01-01T00:00:00Z") };
+      const cyclic: Record<string, unknown> = { a: shared, b: shared };
+      cyclic.self = cyclic;
+
+      const safe = normalizeDecodedDates(cyclic) as Record<string, unknown>;
+      expect((safe.a as { at: string }).at).toBe("2026-01-01T00:00:00.000Z");
+      expect((safe.b as { at: string }).at).toBe("2026-01-01T00:00:00.000Z");
+      expect(safe.self).toBeNull();
+
+      expect(() => normalizeDecodedDates(cyclic, { onCycle: "throw" })).toThrow(TypeError);
+
+      // Deep nesting bounded by maxDepth
+      let deep: Record<string, unknown> = { leaf: new Date("2026-01-01T00:00:00Z") };
+      for (let i = 0; i < 40; i += 1) {
+        deep = { child: deep };
+      }
+      expect(() => normalizeDecodedDates(deep, { maxDepth: 10 })).not.toThrow();
+
+      // Prototype-pollution keys stripped
+      const rawJson = JSON.parse('{"__proto__":{"polluted":true},"ok":"2026-01-01T00:00:00Z"}');
+      const cleaned = normalizeDecodedDates(rawJson) as Record<string, unknown>;
+      expect(Object.prototype.hasOwnProperty.call(cleaned, "__proto__")).toBe(false);
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+  });
+
+  describe("createServerClockOffsetTracker", () => {
+    it("parses HTTP Date headers, smooths clock skew, and clamps outliers", () => {
+      const localMs = Date.parse("2026-06-01T10:00:00.000Z");
+      const tracker = createServerClockOffsetTracker({
+        now: () => localMs,
+        smoothingFactor: 0.5,
+        maxAbsOffsetMs: 60_000,
+      });
+
+      expect(tracker.getOffsetMs()).toBe(0);
+      expect(tracker.updateFromHttpDate("not-a-date")).toBeNull();
+      expect(tracker.updateFromHttpDate(null)).toBeNull();
+
+      // First sample: server is +4000ms ahead
+      const first = tracker.updateFromHttpDate("Mon, 01 Jun 2026 10:00:04 GMT", localMs);
+      expect(first).toBe(4000);
+      expect(tracker.serverNowMs(localMs)).toBe(localMs + 4000);
+
+      // Second sample: server is +6000ms ahead -> EMA alpha 0.5 -> +5000ms
+      const second = tracker.updateFromHttpDate("Mon, 01 Jun 2026 10:00:06 GMT", localMs);
+      expect(second).toBe(5000);
+
+      // Extreme outlier (+10 days) clamped to maxAbsOffsetMs (+60_000ms) -> EMA: 5000 + 0.5*(60000-5000) = 32500
+      const outlier = tracker.updateFromHttpDate("Thu, 11 Jun 2026 10:00:00 GMT", localMs);
+      expect(outlier).toBe(32_500);
+      expect(tracker.getSnapshot().sampleCount).toBe(3);
+
+      tracker.reset();
+      expect(tracker.getOffsetMs()).toBe(0);
+      expect(tracker.getSnapshot().sampleCount).toBe(0);
+    });
+  });
+});
+
+describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
+  const originalConnection = Object.getOwnPropertyDescriptor(navigator, "connection");
+  const originalOnLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
+
+  afterEach(() => {
+    if (originalConnection) {
+      Object.defineProperty(navigator, "connection", originalConnection);
+    } else {
+      Reflect.deleteProperty(navigator, "connection");
+    }
+    if (originalOnLine) {
+      Object.defineProperty(navigator, "onLine", originalOnLine);
+    }
+  });
+
+  it("useConnectionQuality reads navigator.connection & online/offline reactively", () => {
+    expect(SSR_DEFAULT_CONNECTION_QUALITY).toEqual({
+      online: true,
+      effectiveType: "unknown",
+      saveData: false,
+      downlink: null,
+      rtt: null,
+      isSlow: false,
+      quality: "good",
+    });
+
+    const changeListeners = new Set<() => void>();
+    const connState = {
+      effectiveType: "2g",
+      saveData: false,
+      downlink: 0.5,
+      rtt: 400,
+      addEventListener: (_: string, fn: () => void) => changeListeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => changeListeners.delete(fn),
+    };
+
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    Object.defineProperty(navigator, "connection", { value: connState, configurable: true });
+
+    function Probe() {
+      const info = useConnectionQuality();
+      return (
+        <div
+          data-testid="conn"
+          data-online={String(info.online)}
+          data-type={info.effectiveType}
+          data-quality={info.quality}
+          data-savedata={String(info.saveData)}
+        />
+      );
+    }
+
+    const { unmount } = render(<Probe />);
+    const el = screen.getByTestId("conn");
+    expect(el.getAttribute("data-online")).toBe("true");
+    expect(el.getAttribute("data-type")).toBe("2g");
+    expect(el.getAttribute("data-quality")).toBe("slow");
+
+    act(() => {
+      connState.effectiveType = "4g";
+      connState.downlink = 10;
+      changeListeners.forEach((fn) => fn());
+    });
+    expect(el.getAttribute("data-quality")).toBe("good");
+
+    act(() => {
+      Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(el.getAttribute("data-quality")).toBe("offline");
+
+    unmount();
+    expect(changeListeners.size).toBe(0);
+  });
+
+  it("useTableKeyboardNav supports ArrowUp/ArrowDown/Home/End/Enter/Space and Vim keys", () => {
+    const activated: number[] = [];
+
+    function ListDemo({ enableVimKeys = false }: { enableVimKeys?: boolean }) {
+      const rows = ["Alpha", "Beta", "Gamma"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        loop: true,
+        enableVimKeys,
+        onActivate: (idx) => activated.push(idx),
+      });
+
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+              <button type="button">Action {label}</button>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<ListDemo enableVimKeys />);
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+    expect(items[1]).toHaveAttribute("tabindex", "-1");
+
+    items[0]?.focus();
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    expect(items[1]).toHaveAttribute("tabindex", "0");
+
+    fireEvent.keyDown(items[1]!, { key: "End" });
+    expect(items[2]).toHaveFocus();
+
+    // Wrap around with loop: true
+    fireEvent.keyDown(items[2]!, { key: "ArrowDown" });
+    expect(items[0]).toHaveFocus();
+
+    // Vim j/k navigation
+    fireEvent.keyDown(items[0]!, { key: "j" });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(items[1]!, { key: "k" });
+    expect(items[0]).toHaveFocus();
+
+    // Home & Enter / Space activation
+    fireEvent.keyDown(items[0]!, { key: "Enter" });
+    fireEvent.keyDown(items[0]!, { key: " " });
+    expect(activated).toEqual([0, 0]);
+
+    // Pressing Enter on nested button must NOT hijack nested button activation
+    const nestedBtn = screen.getByRole("button", { name: "Action Alpha" });
+    fireEvent.keyDown(nestedBtn, { key: "Enter" });
+    expect(activated).toEqual([0, 0]);
+  });
+});

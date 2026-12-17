@@ -161,14 +161,14 @@ const BUDGETS = [
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 75,
-    maxGzipKb: 20,
+    maxRawKb: 95,
+    maxGzipKb: 25,
   },
   {
     file: 'packages/core/dist/hooks.js',
     label: '@abeta.dev/core Hooks (ESM)',
-    maxRawKb: 55,
-    maxGzipKb: 13,
+    maxRawKb: 72,
+    maxGzipKb: 17,
   },
   {
     file: 'packages/ui/dist/index.js',
@@ -217,6 +217,30 @@ const BUDGETS = [
     label: '@abeta.dev/ui/data-sheet',
     maxRawKb: 60,
     maxGzipKb: 16,
+  },
+  {
+    file: 'packages/ui/dist/info-tip.js',
+    label: '@abeta.dev/ui/info-tip',
+    maxRawKb: 10,
+    maxGzipKb: 3.5,
+  },
+  {
+    file: 'packages/ui/dist/chip.js',
+    label: '@abeta.dev/ui/chip',
+    maxRawKb: 12,
+    maxGzipKb: 4,
+  },
+  {
+    file: 'packages/ui/dist/native-select.js',
+    label: '@abeta.dev/ui/native-select',
+    maxRawKb: 10,
+    maxGzipKb: 3.5,
+  },
+  {
+    file: 'packages/ui/dist/countdown-undo-toast.js',
+    label: '@abeta.dev/ui/countdown-undo-toast',
+    maxRawKb: 12,
+    maxGzipKb: 4,
   },
 ];
 

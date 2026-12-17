@@ -14,11 +14,18 @@ export type {
   UseNotificationInboxResult,
 } from './context';
 export { PushPermissionBanner } from './PushPermissionBanner';
-export type { PushPermissionBannerProps } from './PushPermissionBanner';
+export type {
+  PushPermissionBannerLabels,
+  PushPermissionBannerProps,
+} from './PushPermissionBanner';
 export { NotificationPreferencesCard } from './NotificationPreferencesCard';
 export type {
   NotificationCategoryMeta,
+  NotificationPreferencesCardLabels,
   NotificationPreferencesCardProps,
 } from './NotificationPreferencesCard';
 export { NotificationBellInbox } from './NotificationBellInbox';
-export type { NotificationBellInboxProps } from './NotificationBellInbox';
+export type {
+  NotificationBellInboxLabels,
+  NotificationBellInboxProps,
+} from './NotificationBellInbox';

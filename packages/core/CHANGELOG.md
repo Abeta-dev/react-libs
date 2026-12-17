@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe SPA resilience and WebView utilities to `@abeta.dev/core` and `@abeta.dev/core/utils`: `isChunkLoadError`, `createChunkRecoveryHandler` (storage + in-memory throttled hard-reload recovery with injectable adapters), `importWithRetry`, `createVersionCacheEvictor` (version-gated Cache Storage, storage prefix, and Service Worker eviction), `detectInAppWebView`, `buildAndroidIntentBreakoutUrl` (strict `https:`-only `new URL(...)` validated Android Chrome `intent://` builder), `normalizeDecodedDates` (recursive immutable cycle-safe & `maxDepth`-bounded ISO/Date normalizer), and `createServerClockOffsetTracker` (HTTP `Date` EMA clock-skew tracker with outlier clamping).
+- Added SSR-hydration-safe SPA hooks to `@abeta.dev/core/hooks`: `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), and `useTableKeyboardNav`.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

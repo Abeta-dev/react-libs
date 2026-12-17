@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe SPA resilience and in-app WebView utilities to `@abeta.dev/core` / `@abeta.dev/core/utils` (re-exported via `@abeta.dev/ui/utils`): `isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl` (strict `https:`-only `new URL(...)` validation), `normalizeDecodedDates` (recursive immutable cycle-safe & `maxDepth`-bounded normalizer), and `createServerClockOffsetTracker` (EMA-smoothed HTTP Date skew tracker with outlier clamping).
+- Added SSR-hydration-safe SPA hooks to `@abeta.dev/core/hooks` (re-exported via `@abeta.dev/ui/hooks`): `lazyWithRetry` (bounded exponential backoff + throttled chunk recovery), `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY` deterministic SSR snapshot synced post-mount), and `useTableKeyboardNav` (roving ArrowUp/ArrowDown/Home/End/Enter/Space + opt-in `j`/`k` navigation).
+- Added 4 standalone zero-optional-peer WCAG 2.2 AA leaf subpaths to `@abeta.dev/ui` (keeping the `@abeta.dev/ui` root barrel lean): `@abeta.dev/ui/info-tip` (`InfoTip`, `InfoTipProps`), `@abeta.dev/ui/chip` (`Chip`, `ChipGroup`, `ChipProps`, `ChipGroupProps`), `@abeta.dev/ui/native-select` (`NativeSelect`, `NativeSelectProps`), and `@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`, `CountdownUndoToastProps`, `CountdownUndoToastLabels`), with Storybook 10 stories, Vitest + `axe-core` coverage, and SSR smoke verification.
+- Added full optional i18n `labels` customization (`PushPermissionBannerLabels`, `NotificationBellInboxLabels`, `NotificationPreferencesCardLabels`) to `@abeta.dev/push/react` (`PushPermissionBanner`, `NotificationBellInbox`, `NotificationPreferencesCard`) while maintaining 100% backward compatibility and zero runtime dependencies.
+- Added accessible keyboard focus trapping (Tab/Shift+Tab), `aria-haspopup="dialog"`, Escape dismiss, and trigger focus restoration to `NotificationBellInbox` in `@abeta.dev/push/react`.
+
+### Changed
+- Split `packages/ui/tsup.config.ts` into bounded DTS batches to eliminate Node worker OOMs across all 43 `@abeta.dev/ui` leaf micro-bundles.
+- Updated `SECURITY.md` supported series to `0.30.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 9 workspace packages to `0.30.0`.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

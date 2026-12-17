@@ -422,4 +422,102 @@ describe('@abeta.dev/push/react accessible UI components', () => {
 
     client.destroy();
   });
+
+  it('supports full i18n labels on PushPermissionBanner, NotificationPreferencesCard & NotificationBellInbox and traps keyboard focus with Escape restoration', async () => {
+    const origSecure = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+    const origPushManager = Object.getOwnPropertyDescriptor(window, 'PushManager');
+    const origNotification = Object.getOwnPropertyDescriptor(window, 'Notification');
+    const origServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(window, 'PushManager', { value: function PushManager() {}, configurable: true });
+    Object.defineProperty(window, 'Notification', {
+      value: { permission: 'default', requestPermission: vi.fn(async () => 'granted') },
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {},
+      configurable: true,
+    });
+
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    const client = new PushClient({ adapter, transport });
+
+    try {
+      const { container } = render(
+        <PushProvider client={client}>
+          <PushPermissionBanner
+            labels={{
+              title: 'Restez informé',
+              description: 'Recevez des alertes instantanées.',
+              enable: 'Activer',
+              dismiss: 'Plus tard',
+            }}
+          />
+          <NotificationBellInbox
+            enableStream={false}
+            labels={{
+              bellAriaLabel: (n) => `Alertes (${n} non lues)`,
+              panelAriaLabel: 'Boîte de notifications',
+              heading: 'Alertes',
+              markAllRead: 'Tout marquer lu',
+              refresh: 'Actualiser',
+              close: 'Fermer les alertes',
+            }}
+          />
+          <NotificationPreferencesCard
+            labels={{
+              heading: 'Préférences',
+              description: 'Gérez vos alertes.',
+              enableDevice: 'Activer sur cet appareil',
+              quietHoursHeading: 'Heures calmes',
+              quietHoursToggleAriaLabel: 'Activer les heures calmes',
+              quietHoursDescription: (tz) => `Différer la nuit (${tz}).`,
+            }}
+          />
+        </PushProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Alertes (1 non lues)' })).toBeInTheDocument();
+        expect(screen.getByText('Restez informé')).toBeInTheDocument();
+      });
+
+      expect(screen.getByRole('button', { name: 'Activer' })).toBeInTheDocument();
+      expect(screen.getByText('Préférences')).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Activer les heures calmes' })).toBeInTheDocument();
+
+      // Open NotificationBellInbox -> focus enters dialog, Tab cycles inside, Escape closes & restores focus to bell button
+      const bellBtn = screen.getByRole('button', { name: 'Alertes (1 non lues)' });
+      expect(bellBtn).toHaveAttribute('aria-haspopup', 'dialog');
+      bellBtn.focus();
+      fireEvent.click(bellBtn);
+
+      const dialog = await screen.findByRole('dialog', { name: 'Boîte de notifications' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      // Run axe-core with dialog open and localized labels
+      const axeResults = await axe.run(container);
+      expect(axeResults.violations).toEqual([]);
+
+      // Shift+Tab from first focusable wraps to last focusable inside panel
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      // Escape closes dialog and restores focus back to bell button
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Boîte de notifications' })).not.toBeInTheDocument();
+      expect(bellBtn).toHaveFocus();
+    } finally {
+      client.destroy();
+      if (origSecure) Object.defineProperty(window, 'isSecureContext', origSecure);
+      if (origPushManager) Object.defineProperty(window, 'PushManager', origPushManager);
+      else Reflect.deleteProperty(window, 'PushManager');
+      if (origNotification) Object.defineProperty(window, 'Notification', origNotification);
+      else Reflect.deleteProperty(window, 'Notification');
+      if (origServiceWorker) Object.defineProperty(navigator, 'serviceWorker', origServiceWorker);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
 });

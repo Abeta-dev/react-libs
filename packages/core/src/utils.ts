@@ -23,3 +23,8 @@ export * from "./lib/numeric-input";
 export * from "./lib/money";
 export * from "./lib/timezone";
 export * from "./lib/clipboard";
+export * from "./lib/chunk-recovery";
+export * from "./lib/version-cache-evictor";
+export * from "./lib/webview";
+export * from "./lib/date-normalizer";
+export * from "./lib/clock-skew";

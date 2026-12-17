@@ -4,26 +4,208 @@ import * as React from 'react';
 import { sanitizePushUrl } from '../support';
 import type { NotificationInboxItem } from '../types';
 import { useNotificationInbox, usePushClient } from './context';
+import { usePopoverFocusTrap } from './popover-focus-trap';
+
+export interface NotificationBellInboxLabels {
+  /** Dynamic accessible label for the bell trigger button. */
+  bellAriaLabel?: ((unreadCount: number) => string) | undefined;
+  /** Accessible label for the inbox dialog panel (default: `'Notification Inbox'`). */
+  panelAriaLabel?: string | undefined;
+  /** Heading rendered at the top of the panel (default: `'Notifications'`). */
+  heading?: string | undefined;
+  /** Live SSE indicator badge text (default: `'Live'`). */
+  liveBadge?: string | undefined;
+  /** Action label to mark all notifications read (default: `'Mark all read'`). */
+  markAllRead?: string | undefined;
+  /** Action label to manually refresh notifications (default: `'Refresh'`). */
+  refresh?: string | undefined;
+  /** Accessible label for the close button inside the panel header (default: `'Close notifications'`). */
+  close?: string | undefined;
+  /** Loading status text while fetching initial items (default: `'Loading notifications…'`). */
+  loading?: string | undefined;
+  /** Empty state message when there are zero notifications. */
+  empty?: string | undefined;
+}
 
 export interface NotificationBellInboxProps {
   /** Custom navigation callback invoked when clicking a notification item. Receives a sanitized relative path. */
-  onNavigate?: (safePath: string, item: NotificationInboxItem) => void;
+  onNavigate?: ((safePath: string, item: NotificationInboxItem) => void) | undefined;
   /** Enable real-time SSE stream (`/api/v1/notifications/stream`). Default: `true`. */
-  enableStream?: boolean;
+  enableStream?: boolean | undefined;
   /** Maximum inbox items displayed in the dropdown panel. Default: `25`. */
-  limit?: number;
+  limit?: number | undefined;
+  /** Optional full i18n label map for all visible copy and ARIA labels. */
+  labels?: NotificationBellInboxLabels | undefined;
   /** Optional wrapper class name. */
-  className?: string;
+  className?: string | undefined;
+}
+
+function formatDefaultBellLabel(unreadCount: number): string {
+  return unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications (no unread)';
+}
+
+function resolveInboxLabels(labels: NotificationBellInboxLabels | undefined, unreadCount: number) {
+  return {
+    bellAriaLabel: labels?.bellAriaLabel
+      ? labels.bellAriaLabel(unreadCount)
+      : formatDefaultBellLabel(unreadCount),
+    panelAriaLabel: labels?.panelAriaLabel ?? 'Notification Inbox',
+    heading: labels?.heading ?? 'Notifications',
+    liveBadge: labels?.liveBadge ?? 'Live',
+    markAllRead: labels?.markAllRead ?? 'Mark all read',
+    refresh: labels?.refresh ?? 'Refresh',
+    close: labels?.close ?? 'Close notifications',
+    loading: labels?.loading ?? 'Loading notifications…',
+    empty: labels?.empty ?? 'You are all caught up. No notifications yet.',
+  };
+}
+
+interface InboxItemsBodyProps {
+  items: NotificationInboxItem[];
+  isLoading: boolean;
+  loadingLabel: string;
+  emptyLabel: string;
+  onSelect: (item: NotificationInboxItem) => void;
+}
+
+function InboxItemsBody({
+  items,
+  isLoading,
+  loadingLabel,
+  emptyLabel,
+  onSelect,
+}: InboxItemsBodyProps) {
+  if (isLoading && items.length === 0) {
+    return (
+      <p className="px-4 py-6 text-center text-xs text-muted-foreground">{loadingLabel}</p>
+    );
+  }
+  if (!isLoading && items.length === 0) {
+    return (
+      <p className="px-4 py-8 text-center text-xs text-muted-foreground">{emptyLabel}</p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-border">
+      {items.map((item) => (
+        <li key={item.id}>
+          <button
+            type="button"
+            onClick={() => onSelect(item)}
+            className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+              item.read ? 'opacity-75' : 'bg-primary/5'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                item.read ? 'bg-transparent' : 'bg-primary'
+              }`}
+            />
+            <span className="min-w-0 flex-1 space-y-0.5">
+              <span className="block truncate text-sm font-medium text-foreground">
+                {item.title}
+              </span>
+              <span className="block text-xs text-muted-foreground">{item.body}</span>
+              <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">
+                {item.category}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface InboxHeaderProps {
+  heading: string;
+  liveBadge: string;
+  markAllReadLabel: string;
+  refreshLabel: string;
+  closeLabel: string;
+  isStreamConnected: boolean;
+  unreadCount: number;
+  onMarkAllRead: () => void;
+  onRefresh: () => void;
+  onClose: () => void;
+}
+
+function InboxHeader({
+  heading,
+  liveBadge,
+  markAllReadLabel,
+  refreshLabel,
+  closeLabel,
+  isStreamConnected,
+  unreadCount,
+  onMarkAllRead,
+  onRefresh,
+  onClose,
+}: InboxHeaderProps) {
+  return (
+    <header className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-foreground">{heading}</h2>
+        {isStreamConnected && (
+          <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+            {liveBadge}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            className="text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {markAllReadLabel}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {refreshLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    </header>
+  );
 }
 
 /**
- * Accessible Notification Bell button with live unread counter (`aria-live="polite"`)
- * and durable Notification Inbox panel backed by REST + SSE.
+ * Accessible Notification Bell button with live unread counter (`aria-live="polite"`),
+ * keyboard focus-trapped popover inbox dialog with `Escape` dismiss and focus restoration,
+ * durable REST + SSE synchronization, and full optional `labels` i18n customization.
  */
 export function NotificationBellInbox({
   onNavigate,
   enableStream = true,
   limit = 25,
+  labels,
   className = '',
 }: NotificationBellInboxProps) {
   const client = usePushClient();
@@ -33,52 +215,32 @@ export function NotificationBellInbox({
   const [open, setOpen] = React.useState(false);
   const panelId = React.useId();
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [open]);
+  const closePanel = React.useCallback(() => setOpen(false), []);
+  usePopoverFocusTrap(open, containerRef, panelRef, triggerRef, closePanel);
 
-  const handleSelectItem = async (item: NotificationInboxItem) => {
-    if (!item.read) {
-      void markRead([item.id]);
-    }
+  const copy = resolveInboxLabels(labels, unreadCount);
+
+  const handleSelectItem = (item: NotificationInboxItem) => {
+    if (!item.read) void markRead([item.id]);
     void client.recordReceipt(item.event_id, 'clicked').catch(() => undefined);
     const safePath = sanitizePushUrl(item.click_path);
     setOpen(false);
-    if (onNavigate) {
-      onNavigate(safePath, item);
-    } else if (typeof window !== 'undefined' && safePath !== '/') {
-      window.location.assign(safePath);
-    }
+    if (onNavigate) onNavigate(safePath, item);
+    else if (typeof window !== 'undefined' && safePath !== '/') window.location.assign(safePath);
   };
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`.trim()}>
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={
-          unreadCount > 0
-            ? `Notifications (${unreadCount} unread)`
-            : 'Notifications (no unread)'
-        }
+        aria-controls={open ? panelId : undefined}
+        aria-label={copy.bellAriaLabel}
         onClick={() => setOpen((prev) => !prev)}
         className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
@@ -109,92 +271,42 @@ export function NotificationBellInbox({
       </button>
 
       {open && (
-        <section
+        <div
+          ref={panelRef}
           id={panelId}
-          aria-label="Notification Inbox"
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg sm:w-96"
+          role="dialog"
+          aria-modal="false"
+          aria-label={copy.panelAriaLabel}
+          tabIndex={-1}
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg focus-visible:outline-none sm:w-96"
         >
-          <header className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
-              {isStreamConnected && (
-                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                  Live
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void markAllRead()}
-                  className="text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  Mark all read
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void refresh()}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Refresh
-              </button>
-            </div>
-          </header>
-
+          <InboxHeader
+            heading={copy.heading}
+            liveBadge={copy.liveBadge}
+            markAllReadLabel={copy.markAllRead}
+            refreshLabel={copy.refresh}
+            closeLabel={copy.close}
+            isStreamConnected={isStreamConnected}
+            unreadCount={unreadCount}
+            onMarkAllRead={() => void markAllRead()}
+            onRefresh={() => void refresh()}
+            onClose={closePanel}
+          />
           {error && (
             <div role="alert" className="border-b border-border bg-destructive/10 px-4 py-2 text-xs text-destructive">
               {error}
             </div>
           )}
-
           <div className="max-h-96 overflow-y-auto">
-            {isLoading && items.length === 0 && (
-              <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                Loading notifications…
-              </p>
-            )}
-            {!isLoading && items.length === 0 && (
-              <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-                You are all caught up. No notifications yet.
-              </p>
-            )}
-            {items.length > 0 && (
-              <ul className="divide-y divide-border">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectItem(item)}
-                      className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
-                        item.read ? 'opacity-75' : 'bg-primary/5'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                          item.read ? 'bg-transparent' : 'bg-primary'
-                        }`}
-                      />
-                      <span className="min-w-0 flex-1 space-y-0.5">
-                        <span className="block truncate text-sm font-medium text-foreground">
-                          {item.title}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {item.body}
-                        </span>
-                        <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">
-                          {item.category}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <InboxItemsBody
+              items={items}
+              isLoading={isLoading}
+              loadingLabel={copy.loading}
+              emptyLabel={copy.empty}
+              onSelect={handleSelectItem}
+            />
           </div>
-        </section>
+        </div>
       )}
     </div>
   );

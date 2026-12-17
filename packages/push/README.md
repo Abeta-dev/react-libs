@@ -17,7 +17,7 @@ npm install @abeta.dev/push
 | `@abeta.dev/push` | Universal / RSC / Browser | `PushClient`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, `sanitizePushUrl` |
 | `@abeta.dev/push/fcm` | Browser (Optional `firebase` peer) | `FcmPushAdapter` (isolated FCM Web SDK bridge) |
 | `@abeta.dev/push/sw` | Service Worker (`ServiceWorkerGlobalScope`) | `attachWebPushHandlers` + copyable `templates/sw.js` and `templates/firebase-messaging-sw.js` |
-| `@abeta.dev/push/react` | React Client (`'use client'`) | `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox` |
+| `@abeta.dev/push/react` | React Client (`'use client'`) | `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `PushPermissionBanner` (full `labels` i18n), `NotificationPreferencesCard` (full `labels` i18n), `NotificationBellInbox` (full `labels` i18n + keyboard focus trap & `Escape` restoration) |
 
 ## Quickstart (W3C VAPID + `sdui-bff` Inbox & SSE)
 

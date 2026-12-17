@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added full optional i18n `labels` maps (`PushPermissionBannerLabels`, `NotificationBellInboxLabels`, `NotificationPreferencesCardLabels`) across `PushPermissionBanner`, `NotificationBellInbox`, and `NotificationPreferencesCard` in `@abeta.dev/push/react` with clean English defaults (100% backward compatible).
+- Added zero-dependency keyboard focus trapping (`Tab`/`Shift+Tab`), `aria-haspopup="dialog"`, `role="dialog"`, `Escape` dismiss, accessible close control, and trigger focus restoration to `NotificationBellInbox`.
+
 ## [0.29.0] - 2026-12-17
 
 ### Changed
