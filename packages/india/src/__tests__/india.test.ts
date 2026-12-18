@@ -73,7 +73,7 @@ describe("@abeta.dev/react-libs/india", () => {
 
     it("validates FSSAI numbers correctly", () => {
       expect(REGEX_FSSAI.test("12345678901234")).toBe(true);
-      expect(validateFSSAI("")).toBeUndefined(); // optional
+      expect(validateFSSAI("")).toBe("FSSAI license number is required");
       expect(validateFSSAI("12345678901234")).toBeUndefined();
       expect(validateFSSAI("123")).toBe(VALIDATION_MESSAGES_IN.fssai);
     });

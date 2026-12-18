@@ -2,6 +2,41 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useOfflineQueue } from "../use-offline-queue";
 
+function createMockIndexedDB(
+  storedRecords: Map<string, { id: string; timestamp: number; action: string }>,
+  putSpy: ReturnType<typeof vi.fn>,
+  deleteSpy: ReturnType<typeof vi.fn>
+) {
+  const makeGetAll = (tx: Record<string, unknown>) => () => {
+    const getReq: Record<string, unknown> = {};
+    queueMicrotask(() => {
+      getReq.result = Array.from(storedRecords.values());
+      (getReq.onsuccess as (() => void) | undefined)?.();
+      queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+    });
+    return getReq;
+  };
+  const makeTransaction = () => {
+    const tx: Record<string, unknown> = {};
+    tx.objectStore = () => ({ getAll: makeGetAll(tx), put: putSpy, delete: deleteSpy });
+    return tx;
+  };
+  return {
+    open: () => {
+      const req: Record<string, unknown> = {};
+      queueMicrotask(() => {
+        req.result = {
+          objectStoreNames: { contains: () => true },
+          close: vi.fn(),
+          transaction: makeTransaction,
+        };
+        (req.onsuccess as (() => void) | undefined)?.();
+      });
+      return req;
+    },
+  };
+}
+
 describe("useOfflineQueue Hook", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -452,6 +487,119 @@ describe("useOfflineQueue Hook", () => {
 
       expect(syncHandler).not.toHaveBeenCalled();
       expect(result.current.pendingCount).toBe(1);
+    });
+
+    it("does not resurrect an evicted incoming item via store.put in IndexedDB when maxItems evicts it", async () => {
+      const storedRecords = new Map<string, { id: string; timestamp: number; action: string }>([
+        ["newer-1", { id: "newer-1", timestamp: 2000, action: "keep-1" }],
+        ["newer-2", { id: "newer-2", timestamp: 3000, action: "keep-2" }],
+      ]);
+      const putSpy = vi.fn((rec: { id: string; timestamp: number; action: string }) => {
+        storedRecords.set(rec.id, rec);
+      });
+      const deleteSpy = vi.fn((id: string) => {
+        storedRecords.delete(id);
+      });
+
+      const originalIDB = window.indexedDB;
+      Object.defineProperty(window, "indexedDB", {
+        configurable: true,
+        value: createMockIndexedDB(storedRecords, putSpy, deleteSpy),
+      });
+
+      try {
+        const onItemDropped = vi.fn();
+        const { result } = renderHook(() =>
+          useOfflineQueue<{ id: string; action: string }>({
+            dbName: "idb_evict_db",
+            storeName: "idb_evict_store",
+            maxItems: 2,
+            onItemDropped,
+          })
+        );
+
+        await act(async () => {
+          await result.current.enqueue({
+            id: "stale-incoming",
+            timestamp: 1000, // older than both existing items -> immediately evicted
+            action: "drop-me",
+          });
+        });
+
+        expect(putSpy).not.toHaveBeenCalledWith(expect.objectContaining({ id: "stale-incoming" }));
+        expect(storedRecords.has("stale-incoming")).toBe(false);
+        expect(onItemDropped).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "stale-incoming" }),
+          "max_items"
+        );
+      } finally {
+        Object.defineProperty(window, "indexedDB", {
+          configurable: true,
+          value: originalIDB,
+        });
+      }
+    });
+
+    it("preserves a newer entry sharing dedupeKey when an older in-flight item retries", async () => {
+      Object.defineProperty(navigator, "onLine", {
+        get: () => true,
+        configurable: true,
+      });
+      let resolveFirstFlush!: (val: "retry") => void;
+      const syncHandler = vi.fn().mockImplementation(
+        () =>
+          new Promise<"retry">((resolve) => {
+            resolveFirstFlush = resolve;
+          })
+      );
+
+      const { result } = renderHook(() =>
+        useOfflineQueue<{ id: string; payload: string }>({
+          dbName: "test_retry_dedupe_db",
+          storeName: "test_retry_dedupe_store",
+          syncHandler,
+          maxRetries: 3,
+        })
+      );
+
+      await act(async () => {
+        await result.current.enqueue({
+          id: "order-v1",
+          dedupeKey: "order-42",
+          payload: "old-v1",
+          timestamp: 1000,
+        });
+      });
+
+      let flushPromise!: Promise<unknown>;
+      act(() => {
+        flushPromise = result.current.flushQueue();
+      });
+
+      // Wait until syncHandler is invoked for order-v1
+      await vi.waitFor(() => {
+        expect(syncHandler).toHaveBeenCalledTimes(1);
+      });
+
+      // While order-v1 is in-flight, user enqueues newer order-v2 with same dedupeKey
+      await act(async () => {
+        await result.current.enqueue({
+          id: "order-v2",
+          dedupeKey: "order-42",
+          payload: "new-v2",
+          timestamp: 2000,
+        });
+      });
+
+      // Now order-v1 fails with retry: must NOT overwrite order-v2!
+      await act(async () => {
+        resolveFirstFlush("retry");
+        await flushPromise;
+      });
+
+      expect(result.current.queue).toHaveLength(1);
+      expect(result.current.queue[0]?.id).toBe("order-v2");
+      expect(result.current.queue[0]?.payload).toBe("new-v2");
     });
   });
 });

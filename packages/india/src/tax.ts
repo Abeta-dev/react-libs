@@ -6,7 +6,13 @@
  * (`calculateGstTdsPaise`) with zero floating-point drift and zero React/DOM deps.
  */
 
-import { resolveIncomeTaxActLabel, todayIST, type IstDateInput } from "./datetime-money";
+import {
+  paiseToRupees,
+  resolveIncomeTaxActLabel,
+  rupeesToPaise,
+  todayIST,
+  type IstDateInput,
+} from "./datetime-money";
 
 const ITA_2025_EFFECTIVE_IST = "2026-04-01";
 
@@ -33,45 +39,28 @@ export function calculateGSTSplit(
   isIntraState: boolean = true,
   isTaxInclusive: boolean = false
 ): GSTCalculationResult {
-  const rate = Math.max(0, taxRate);
-  let baseAmount = 0;
-  let totalTax = 0;
-
-  if (isTaxInclusive) {
-    baseAmount = amount / (1 + rate / 100);
-    totalTax = amount - baseAmount;
-  } else {
-    baseAmount = amount;
-    totalTax = amount * (rate / 100);
-  }
-
-  let cgstAmount = 0;
-  let sgstAmount = 0;
-  let igstAmount = 0;
-
-  if (isIntraState) {
-    cgstAmount = totalTax / 2;
-    sgstAmount = totalTax / 2;
-  } else {
-    igstAmount = totalTax;
-  }
+  const rawAmountPaise = Math.max(0, rupeesToPaise(amount));
+  const gstRateBps = percentToBps(taxRate);
+  const gst = decomposeGstPaise(rawAmountPaise, gstRateBps, isIntraState, isTaxInclusive);
 
   return {
-    baseAmount,
-    totalTax,
-    cgstAmount,
-    sgstAmount,
-    igstAmount,
-    totalPayable: baseAmount + totalTax,
+    baseAmount: paiseToRupees(gst.basePaise),
+    totalTax: paiseToRupees(gst.totalGstPaise),
+    cgstAmount: paiseToRupees(gst.cgstPaise),
+    sgstAmount: paiseToRupees(gst.sgstPaise),
+    igstAmount: paiseToRupees(gst.igstPaise),
+    totalPayable: paiseToRupees(gst.grossInvoicePaise),
   };
 }
 
 /**
- * Calculates Tax Deducted at Source (TDS) on base amount.
+ * Calculates Tax Deducted at Source (TDS) on base amount using exact BigInt paise arithmetic.
  */
 export function calculateTDS(baseAmount: number, tdsPercentage: number): number {
-  if (tdsPercentage <= 0) return 0;
-  return baseAmount * (tdsPercentage / 100);
+  const basePaise = Math.max(0, rupeesToPaise(baseAmount));
+  const rateBps = percentToBps(tdsPercentage);
+  if (basePaise <= 0 || rateBps <= 0) return 0;
+  return paiseToRupees(computeBpsTaxPaise(basePaise, rateBps));
 }
 
 // ─── Exact Integer-Paise FY 2026-27 GST / TDS & Section 194R Engine ─────────
@@ -86,19 +75,40 @@ export const SECTION_194R_THRESHOLD_PAISE = 2_000_000;
 /** Statutory Section 206AA higher TDS rate (20% = 2,000 bps) when PAN is absent. */
 export const SECTION_206AA_MIN_RATE_BPS = 2_000;
 
-export type TdsSectionCode =
+/**
+ * Statutory Section 206AA(1) second-proviso reduced non-PAN TDS rate (5% = 500 bps)
+ * for Sections 194O (e-commerce) and 194Q (purchase of goods).
+ */
+export const SECTION_206AA_194OQ_MIN_RATE_BPS = 500;
+
+/**
+ * Canonical cross-repo TDS section wire enum aligned 1:1 with `go-fintech-india`.
+ */
+export type CanonicalTdsSectionCode =
   | "none"
-  | "194J"
-  | "194J_TECH"
-  | "194C"
   | "194C_IND"
+  | "194C_OTH"
+  | "194J_TECH"
+  | "194J_PROF"
   | "194H"
+  | "194I_PLANT"
+  | "194I_LAND"
+  | "194Q"
+  | "194O"
   | "194R";
 
+/**
+ * Accepted TDS section inputs, including backward-compatible aliases
+ * (`"194C"` -> `"194C_OTH"`, `"194J"` -> `"194J_PROF"`).
+ */
+export type TdsSectionCode = CanonicalTdsSectionCode | "194C" | "194J";
+
 export interface TdsSectionMetadata {
-  section: TdsSectionCode;
-  /** Rate in integer basis points (`1000` = 10%, `200` = 2%, `100` = 1%). */
+  section: CanonicalTdsSectionCode;
+  /** Rate in integer basis points (`1000` = 10%, `200` = 2%, `100` = 1%, `10` = 0.1%). */
   defaultRateBps: number;
+  /** Section 206AA / ITA 2025 s.397(2) higher rate floor in bps when PAN is absent (`500` for 194O/194Q, `2000` for others). */
+  noPanMinRateBps: number;
   section1961: string;
   section2025: string;
   /** FY 2026-27 Income-tax Act, 2025 ITNS 281N 4-digit TRACES challan code (effective 2026-04-01 IST). */
@@ -107,60 +117,109 @@ export interface TdsSectionMetadata {
   legacyChallanCode: string;
 }
 
+const META_194C_OTH: Readonly<TdsSectionMetadata> = Object.freeze({
+  section: "194C_OTH",
+  defaultRateBps: 200,
+  noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+  section1961: "Section 194C",
+  section2025: "Section 393(1)",
+  challanCode: "1024",
+  legacyChallanCode: "94C",
+});
+
+const META_194J_PROF: Readonly<TdsSectionMetadata> = Object.freeze({
+  section: "194J_PROF",
+  defaultRateBps: 1_000,
+  noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+  section1961: "Section 194J",
+  section2025: "Section 393(1)",
+  challanCode: "1027",
+  legacyChallanCode: "94J",
+});
+
 export const FY_2026_27_TDS_SECTIONS: Readonly<
   Record<TdsSectionCode, Readonly<TdsSectionMetadata>>
 > = Object.freeze({
   none: Object.freeze({
     section: "none",
     defaultRateBps: 0,
+    noPanMinRateBps: 0,
     section1961: "",
     section2025: "",
     challanCode: "",
     legacyChallanCode: "",
   }),
-  "194J": Object.freeze({
-    section: "194J",
-    defaultRateBps: 1_000,
-    section1961: "Section 194J",
-    section2025: "Section 393(1)",
-    challanCode: "1027",
-    legacyChallanCode: "94J",
-  }),
-  "194J_TECH": Object.freeze({
-    section: "194J_TECH",
-    defaultRateBps: 200,
-    section1961: "Section 194J(1)(a)",
-    section2025: "Section 393(1)",
-    challanCode: "1026",
-    legacyChallanCode: "94J",
-  }),
-  "194C": Object.freeze({
-    section: "194C",
-    defaultRateBps: 200,
-    section1961: "Section 194C",
-    section2025: "Section 393(1)",
-    challanCode: "1024",
-    legacyChallanCode: "94C",
-  }),
   "194C_IND": Object.freeze({
     section: "194C_IND",
     defaultRateBps: 100,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
     section1961: "Section 194C (Individual/HUF)",
     section2025: "Section 393(1)",
     challanCode: "1023",
     legacyChallanCode: "94C",
   }),
+  "194C_OTH": META_194C_OTH,
+  "194C": META_194C_OTH,
+  "194J_TECH": Object.freeze({
+    section: "194J_TECH",
+    defaultRateBps: 200,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+    section1961: "Section 194J(1)(a)",
+    section2025: "Section 393(1)",
+    challanCode: "1026",
+    legacyChallanCode: "94J",
+  }),
+  "194J_PROF": META_194J_PROF,
+  "194J": META_194J_PROF,
   "194H": Object.freeze({
     section: "194H",
     defaultRateBps: 200,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
     section1961: "Section 194H",
     section2025: "Section 393(1)",
     challanCode: "1006",
     legacyChallanCode: "94H",
   }),
+  "194I_PLANT": Object.freeze({
+    section: "194I_PLANT",
+    defaultRateBps: 200,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+    section1961: "Section 194I(a)",
+    section2025: "Section 393(1)",
+    challanCode: "1008",
+    legacyChallanCode: "94I",
+  }),
+  "194I_LAND": Object.freeze({
+    section: "194I_LAND",
+    defaultRateBps: 1_000,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+    section1961: "Section 194I(b)",
+    section2025: "Section 393(1)",
+    challanCode: "1009",
+    legacyChallanCode: "94I",
+  }),
+  "194Q": Object.freeze({
+    section: "194Q",
+    defaultRateBps: 10,
+    noPanMinRateBps: SECTION_206AA_194OQ_MIN_RATE_BPS,
+    section1961: "Section 194Q",
+    section2025: "Section 393(1)",
+    challanCode: "1031",
+    legacyChallanCode: "94Q",
+  }),
+  "194O": Object.freeze({
+    section: "194O",
+    defaultRateBps: 10,
+    noPanMinRateBps: SECTION_206AA_194OQ_MIN_RATE_BPS,
+    section1961: "Section 194O",
+    section2025: "Section 393(1)",
+    challanCode: "1035",
+    legacyChallanCode: "94O",
+  }),
   "194R": Object.freeze({
     section: "194R",
     defaultRateBps: 1_000,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
     section1961: "Section 194R",
     section2025: "Section 393(1)",
     challanCode: "1033",
@@ -200,7 +259,7 @@ export interface GstTdsPaiseResult {
   igstPaise: number;
   /** Always strictly equals `basePaise + totalGstPaise`. */
   grossInvoicePaise: number;
-  tdsSection: TdsSectionCode;
+  tdsSection: CanonicalTdsSectionCode;
   /** Effective cash TDS rate in integer basis points (never applied to GST). */
   tdsRateBps: number;
   /** TDS deducted strictly on `basePaise` (CBDT Circular 23/2017 invariant). */
@@ -255,23 +314,16 @@ function resolveChallanCode(
   return meta.challanCode;
 }
 
+const TDS_SECTION_REGISTRY: ReadonlyMap<string, Readonly<TdsSectionMetadata>> = new Map(
+  Object.entries(FY_2026_27_TDS_SECTIONS)
+);
+
 function resolveTdsSectionMetadata(section: TdsSectionCode): Readonly<TdsSectionMetadata> {
-  switch (section) {
-    case "194J":
-      return FY_2026_27_TDS_SECTIONS["194J"];
-    case "194J_TECH":
-      return FY_2026_27_TDS_SECTIONS["194J_TECH"];
-    case "194C":
-      return FY_2026_27_TDS_SECTIONS["194C"];
-    case "194C_IND":
-      return FY_2026_27_TDS_SECTIONS["194C_IND"];
-    case "194H":
-      return FY_2026_27_TDS_SECTIONS["194H"];
-    case "194R":
-      return FY_2026_27_TDS_SECTIONS["194R"];
-    default:
-      return FY_2026_27_TDS_SECTIONS.none;
+  const meta = TDS_SECTION_REGISTRY.get(section);
+  if (!meta) {
+    throw new RangeError(`Unsupported TDS section: "${String(section)}"`);
   }
+  return meta;
 }
 
 interface DecomposedGstPaise {
@@ -294,11 +346,13 @@ function decomposeGstPaise(
 
   if (gstRateBps > 0 && rawAmountPaise > 0) {
     if (isTaxInclusive) {
-      basePaise = roundDivBigInt(
-        BigInt(rawAmountPaise) * BPS_DENOMINATOR,
+      // CGST Rule 35 parity with go-fintech-india CalculateTaxableFromInclusive:
+      // totalGstPaise = round_half_up(gross * rateBps / (10000 + rateBps)), base = gross - totalGstPaise
+      totalGstPaise = roundDivBigInt(
+        BigInt(rawAmountPaise) * BigInt(gstRateBps),
         BPS_DENOMINATOR + BigInt(gstRateBps)
       );
-      totalGstPaise = rawAmountPaise - basePaise;
+      basePaise = rawAmountPaise - totalGstPaise;
     } else {
       totalGstPaise = roundDivBigInt(
         BigInt(rawAmountPaise) * BigInt(gstRateBps),
@@ -321,23 +375,27 @@ function decomposeGstPaise(
   };
 }
 
-function applySection206AAFloor(rateBps: number, hasPan: boolean): number {
+function applySection206AAFloor(
+  rateBps: number,
+  hasPan: boolean,
+  noPanMinRateBps: number = SECTION_206AA_MIN_RATE_BPS
+): number {
   if (hasPan) {
     return rateBps;
   }
-  return Math.max(rateBps, SECTION_206AA_MIN_RATE_BPS);
+  return Math.max(rateBps, noPanMinRateBps);
 }
 
 function resolveEffectiveCashTdsBps(
-  tdsSection: TdsSectionCode,
-  isStandalone194R: boolean,
+  tdsSection: CanonicalTdsSectionCode,
   configuredBps: number,
-  hasPan: boolean
+  hasPan: boolean,
+  noPanMinRateBps: number
 ): number {
-  if (tdsSection === "none" || isStandalone194R) {
+  if (tdsSection === "none" || tdsSection === "194R") {
     return 0;
   }
-  return applySection206AAFloor(configuredBps, hasPan);
+  return applySection206AAFloor(configuredBps, hasPan, noPanMinRateBps);
 }
 
 function computeBpsTaxPaise(taxablePaise: number, rateBps: number): number {
@@ -359,7 +417,7 @@ interface Section194RCalculation {
 function calculateSection194RPaise(
   input: CalculateGstTdsPaiseInput,
   basePaise: number,
-  tdsSection: TdsSectionCode,
+  tdsSection: CanonicalTdsSectionCode,
   isStandalone194R: boolean,
   configuredBps: number,
   hasPan: boolean
@@ -415,12 +473,13 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
   const gstRateBps = percentToBps(input.gstRatePercent ?? 18);
   const isIntraState = input.isIntraState ?? true;
   const isTaxInclusive = input.isTaxInclusive ?? false;
-  const tdsSection: TdsSectionCode = input.tdsSection ?? "none";
+  const rawTdsSection: TdsSectionCode = input.tdsSection ?? "none";
   const hasPan = input.hasPan ?? true;
   const asOfDate: IstDateInput = input.asOfDate ?? "2026-04-01";
 
   const gst = decomposeGstPaise(rawAmountPaise, gstRateBps, isIntraState, isTaxInclusive);
-  const meta = resolveTdsSectionMetadata(tdsSection);
+  const meta = resolveTdsSectionMetadata(rawTdsSection);
+  const tdsSection: CanonicalTdsSectionCode = meta.section;
   const configuredBps =
     input.tdsRatePercentOverride !== undefined
       ? percentToBps(input.tdsRatePercentOverride)
@@ -429,9 +488,9 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
   const isStandalone194R = tdsSection === "194R" && input.barterBenefitPaise === undefined;
   const effectiveCashTdsBps = resolveEffectiveCashTdsBps(
     tdsSection,
-    isStandalone194R,
     configuredBps,
-    hasPan
+    hasPan,
+    meta.noPanMinRateBps
   );
   const cashTdsPaise = computeBpsTaxPaise(gst.basePaise, effectiveCashTdsBps);
 
@@ -456,6 +515,11 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
     ? resolveIncomeTaxActLabel(asOfDate, labelMeta.section1961, labelMeta.section2025)
     : "";
 
+  let reportedTdsRateBps = effectiveCashTdsBps;
+  if (tdsSection === "194R") {
+    reportedTdsRateBps = sec194R.section194RTriggered ? sec194R.section194RRateBps : 0;
+  }
+
   return {
     basePaise: gst.basePaise,
     gstRateBps,
@@ -465,7 +529,7 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
     igstPaise: gst.igstPaise,
     grossInvoicePaise: gst.grossInvoicePaise,
     tdsSection,
-    tdsRateBps: isStandalone194R ? sec194R.section194RRateBps : effectiveCashTdsBps,
+    tdsRateBps: reportedTdsRateBps,
     cashTdsPaise,
     barterBenefitPaise: sec194R.barterBenefitPaise,
     cumulativeFYBarterPaise: sec194R.cumulativeFYBarterPaise,

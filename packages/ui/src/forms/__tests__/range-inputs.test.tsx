@@ -91,4 +91,36 @@ describe("RangeInputs", () => {
     rerender(<RangeInputs min={null} max={null} scale={1} resetKey={1} onChange={vi.fn()} />);
     expect(minInput.value).toBe("");
   });
+
+  it("does not emit stale sibling values when the sibling input contains invalid non-numeric text and wires unitPrefix/unitSuffix via aria-describedby", () => {
+    const onChange = vi.fn();
+    render(
+      <RangeInputs
+        legend="Unit price"
+        min={500}
+        max={1000}
+        scale={100}
+        unitPrefix="$"
+        unitSuffix="USD"
+        onChange={onChange}
+      />
+    );
+
+    const minInput = screen.getByLabelText("Minimum");
+    const maxInput = screen.getByLabelText("Maximum");
+
+    // Prefix and suffix IDs are wired to aria-describedby
+    const minDescribedBy = minInput.getAttribute("aria-describedby") ?? "";
+    expect(minDescribedBy.trim().split(/\s+/).length).toBeGreaterThanOrEqual(2);
+
+    // Type invalid non-numeric text into max, then edit or clear min => must NOT emit stale max=1000
+    fireEvent.change(maxInput, { target: { value: "abc" } });
+    fireEvent.change(minInput, { target: { value: "6" } });
+    fireEvent.change(minInput, { target: { value: "" } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Once max is repaired to a valid value, editing emits cleanly
+    fireEvent.change(maxInput, { target: { value: "12" } });
+    expect(onChange).toHaveBeenCalledWith({ min: null, max: 1200 });
+  });
 });

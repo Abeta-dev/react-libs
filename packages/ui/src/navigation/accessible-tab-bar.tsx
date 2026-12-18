@@ -193,12 +193,15 @@ function scrollTabHorizontallyWithinContainer(
   if (!tablist || !tabEl || tablist.scrollWidth <= tablist.clientWidth) {
     return;
   }
-  const left = tabEl.offsetLeft;
-  const right = left + tabEl.offsetWidth;
-  if (left < tablist.scrollLeft) {
-    tablist.scrollLeft = left;
-  } else if (right > tablist.scrollLeft + tablist.clientWidth) {
-    tablist.scrollLeft = right - tablist.clientWidth;
+  const listRect = tablist.getBoundingClientRect();
+  const tabRect = tabEl.getBoundingClientRect();
+  if (listRect.width === 0 && tabRect.width === 0) {
+    return;
+  }
+  if (tabRect.left < listRect.left) {
+    tablist.scrollLeft += tabRect.left - listRect.left;
+  } else if (tabRect.right > listRect.right) {
+    tablist.scrollLeft += tabRect.right - listRect.right;
   }
 }
 

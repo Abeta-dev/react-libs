@@ -116,6 +116,35 @@ function RangeBoundField({
   );
 }
 
+function resolveNextRangeChange(
+  bound: "min" | "max",
+  nextRaw: string,
+  siblingText: string,
+  siblingProp: number | null | undefined,
+  scale: number
+): RangeInputsValue | null {
+  const siblingTrimmed = siblingText.trim();
+  if (siblingTrimmed.length > 0 && parseNonNeg(siblingTrimmed, scale) === null) {
+    return null;
+  }
+
+  const trimmed = nextRaw.trim();
+  const sibling = resolveSiblingBound(siblingText, siblingProp, scale);
+  if (trimmed.length === 0) {
+    return bound === "min" ? { min: null, max: sibling } : { min: sibling, max: null };
+  }
+
+  const parsed = parseNonNeg(trimmed, scale);
+  if (parsed === null) return null;
+
+  const nextMin = bound === "min" ? parsed : sibling;
+  const nextMax = bound === "min" ? sibling : parsed;
+  if (nextMin !== null && nextMax !== null && nextMin > nextMax) {
+    return null;
+  }
+  return { min: nextMin, max: nextMax };
+}
+
 function useRangeInputsDrafts({
   min,
   max,
@@ -162,24 +191,15 @@ function useRangeInputsDrafts({
     if (bound === "min") setMinText(nextRaw);
     else setMaxText(nextRaw);
 
-    const trimmed = nextRaw.trim();
-    const sibling =
-      bound === "min"
-        ? resolveSiblingBound(maxText, max, scale)
-        : resolveSiblingBound(minText, min, scale);
-
-    if (trimmed.length === 0) {
-      onChange(bound === "min" ? { min: null, max: sibling } : { min: sibling, max: null });
-      return;
-    }
-    const parsed = parseNonNeg(trimmed, scale);
-    if (parsed === null) return;
-    if (bound === "min") {
-      if (sibling !== null && parsed > sibling) return;
-      onChange({ min: parsed, max: sibling });
-    } else {
-      if (sibling !== null && sibling > parsed) return;
-      onChange({ min: sibling, max: parsed });
+    const next = resolveNextRangeChange(
+      bound,
+      nextRaw,
+      bound === "min" ? maxText : minText,
+      bound === "min" ? max : min,
+      scale
+    );
+    if (next) {
+      onChange(next);
     }
   };
 
@@ -274,7 +294,6 @@ export function RangeInputs({
         <p
           id={errorId}
           role="alert"
-          aria-live="polite"
           aria-atomic="true"
           data-slot="range-inputs-error"
           className="mt-1.5 text-xs font-medium text-destructive"

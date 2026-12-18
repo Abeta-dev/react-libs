@@ -97,6 +97,13 @@ describe("Multi-currency minor-unit money utilities", () => {
     expect(toMinor(1.00499, "USD")).toBe(100);
     expect(toMinor(1.005, "USD")).toBe(101);
     expect(toMinor(1e-7, "USD")).toBe(0);
+    expect(toMinor(1e-20, "USD")).toBe(0);
+    expect(toMinor(1e-65, "USD")).toBe(0);
+    expect(toMinor(-1e-65, "USD")).toBe(0);
+    expect(Object.is(toMinor(-1e-65, "USD"), -0)).toBe(false);
+    expect(toMinor(Number.MIN_VALUE, "USD")).toBe(0);
+    expect(Number.isNaN(toMinor(Number.POSITIVE_INFINITY, "USD"))).toBe(true);
+    expect(Number.isNaN(toMinor(Number.NaN, "USD"))).toBe(true);
     expect(toMinor("1,234.56", "USD")).toBe(123456);
     expect(toMinor("12,34,567.50", "INR")).toBe(123456750);
     expect(toMinor(-10.25, "EUR")).toBe(-1025);
@@ -113,15 +120,19 @@ describe("Multi-currency minor-unit money utilities", () => {
     expect(fromMinor(1255, "KWD")).toBeCloseTo(1.255, 6);
   });
 
-  it("formats currency and unit costs cleanly", () => {
+  it("formats currency and unit costs cleanly without negative-zero artifacts", () => {
     expect(formatMinorCurrency(1999, "USD")).toBe("$19.99");
     expect(formatMinorCurrency(-0, "USD")).toBe("$0.00");
+    expect(formatMinorCurrency(-49, "USD", { showDecimals: false })).toBe("$0");
+    expect(formatMinorCurrency(-50, "USD", { showDecimals: false })).toBe("-$1");
+    expect(formatMinorCurrency(-4, "USD", { compact: true })).toBe("$0");
     expect(formatMinorCurrency(500, "JPY")).toContain("500");
     expect(formatMinorCurrency(null, "USD")).toBe("—");
 
     expect(formatUnitCost(50000, 10000, "USD", { perUnits: 1000, unitSuffix: "CPM" })).toBe(
       "$50.00 CPM"
     );
+    expect(formatUnitCost(-1, 10000, "USD")).toBe("$0.00");
     expect(formatUnitCost(50000, 0, "USD")).toBe("—");
     expect(formatUnitCost(1e15, 1e-308, "USD", { perUnits: 1e308 })).toBe("—");
   });
@@ -141,6 +152,16 @@ describe("IANA timezone utilities", () => {
       "2026-03-15T18:29:59.999Z"
     );
     expect(dateInputToEndOfDayISO("2026-03-15", "UTC")).toBe("2026-03-15T23:59:59.999Z");
+    // Midnight DST fall-back day (America/Santiago 2026-04-04 ends at 2026-04-05T03:59:59.999Z, not 02:59:59.999Z)
+    const santiagoFallbackEnd = dateInputToEndOfDayISO("2026-04-04", "America/Santiago");
+    expect(santiagoFallbackEnd).toBe("2026-04-05T03:59:59.999Z");
+    expect(isoToDateInput(santiagoFallbackEnd, "America/Santiago")).toBe("2026-04-04");
+    expect(isoToDateInput(new Date(Date.parse(santiagoFallbackEnd!) + 1), "America/Santiago")).toBe("2026-04-05");
+    // Midnight DST spring-forward next-day gap (America/Santiago 2026-09-05 -> 2026-09-06 skips 00:00)
+    const santiagoSpringEnd = dateInputToEndOfDayISO("2026-09-05", "America/Santiago");
+    expect(santiagoSpringEnd).toBe("2026-09-06T03:59:59.999Z");
+    expect(isoToDateInput(santiagoSpringEnd, "America/Santiago")).toBe("2026-09-05");
+    expect(isoToDateInput(new Date(Date.parse(santiagoSpringEnd!) + 1), "America/Santiago")).toBe("2026-09-06");
     // Rollover invalid date rejected
     expect(dateInputToEndOfDayISO("2026-02-30", "UTC")).toBeNull();
   });
@@ -151,6 +172,7 @@ describe("IANA timezone utilities", () => {
     expect(sameTimezone("America/Phoenix", "America/Denver")).toBe(false);
     expect(sameTimezone("Africa/Cairo", "Europe/Athens")).toBe(false);
     expect(sameTimezone("Asia/Jerusalem", "Europe/Athens")).toBe(false);
+    expect(sameTimezone("Asia/Gaza", "Asia/Jerusalem")).toBe(false);
     expect(sameTimezone("UTC", "Etc/UTC", new Date("invalid"))).toBe(false);
     expect(sameTimezone("Invalid/Zone", "UTC")).toBe(false);
 
@@ -179,7 +201,17 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     );
   });
 
-  it("enforces exact hostname allowlist in safeAllowedHostUrl", () => {
+  it("enforces exact hostname allowlist and rejects userinfo credentials in safeHttpUrl and safeAllowedHostUrl", async () => {
+    const { safeHttpUrl } = await import("../utils");
+    expect(safeHttpUrl("https://trusted.com@evil.com/")).toBeNull();
+    expect(safeHttpUrl("https://user:pass@example.com/a")).toBeNull();
+    expect(safeHttpUrl("https://@example.com/")).toBeNull();
+    expect(safeHttpUrl("https://example.com/path?email=a@b.com")).toBe(
+      "https://example.com/path?email=a@b.com"
+    );
+
+    expect(safeAllowedHostUrl("https://evil.com@example.com/", ["example.com"])).toBeNull();
+    expect(safeAllowedHostUrl("https://user:secret@cdn.example.com/a.png", ["cdn.example.com"])).toBeNull();
     expect(safeAllowedHostUrl("https://cdn.example.com/a.png", ["cdn.example.com"])).toBe(
       "https://cdn.example.com/a.png"
     );
@@ -202,7 +234,7 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     ).toBe("http://cdn.example.com/a.png");
   });
 
-  it("runs downloadCsv with BOM and revokes object URL cleanly", () => {
+  it("runs downloadCsv with BOM and defers object URL revocation for Safari/Firefox", () => {
     const createObjectURL = vi.fn(() => "blob:mock-csv");
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", {
@@ -215,6 +247,13 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(downloadCsv("report", "a,b\n1,2")).toBe(true);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    // Must NOT revoke synchronously (breaks Safari/Firefox downloads)
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(999);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-csv");
   });
 

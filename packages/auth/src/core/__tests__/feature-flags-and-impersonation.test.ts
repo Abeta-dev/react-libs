@@ -6,6 +6,9 @@ import {
   type FeatureFlagMap,
 } from "../feature-flags";
 import {
+  IMPERSONATION_ERROR_CODES,
+  IMPERSONATION_HEADERS,
+  getImpersonationRemainingMs,
   isImpersonationExpired,
   parseImpersonationClaim,
   type ImpersonationClaim,
@@ -190,5 +193,66 @@ describe("RFC 8693 impersonation claim utilities", () => {
     expect(isImpersonationExpired(expired, nowMs)).toBe(true);
     expect(isImpersonationExpired(noExpiry, nowMs)).toBe(false);
     expect(isImpersonationExpired(malformedExpiry, nowMs)).toBe(true);
+  });
+
+  it("maintains wire parity with go-libs/impersonation: RFC 3339 expires_at, session_id, tenant_id, headers & error codes", () => {
+    const rfc3339Exp = "2026-12-18T12:30:00Z";
+    const expectedMs = Date.parse(rfc3339Exp);
+
+    const claim = parseImpersonationClaim({
+      sub: "usr_target_77",
+      exp: Math.floor(expectedMs / 1000) + 3600,
+      act: {
+        sub: "ops_go_1",
+        email: "ops@abeta.dev",
+        session_id: "imp_sess_987",
+        tenant_id: "tnt_acme_01",
+        mode: "read_only",
+        reason: "Go BFF ticket #74",
+        expires_at: rfc3339Exp,
+      },
+    });
+
+    expect(claim).toEqual({
+      sessionId: "imp_sess_987",
+      actorId: "ops_go_1",
+      actorEmail: "ops@abeta.dev",
+      subjectId: "usr_target_77",
+      tenantId: "tnt_acme_01",
+      mode: "read_only",
+      reason: "Go BFF ticket #74",
+      expiresAt: expectedMs,
+    });
+    expect(isImpersonationExpired(claim, expectedMs - 1_000)).toBe(false);
+    expect(isImpersonationExpired(claim, expectedMs)).toBe(true);
+    expect(getImpersonationRemainingMs(claim, expectedMs - 5_000)).toBe(5_000);
+
+    // Offset RFC 3339 timestamps (+05:30) and invalid non-RFC3339 strings
+    const offsetClaim = parseImpersonationClaim({
+      sub: "usr_2",
+      tenant_id: "tnt_outer_02",
+      act: {
+        sub: "ops_2",
+        expires_at: "2026-12-18T18:00:00+05:30",
+      },
+    });
+    expect(offsetClaim?.expiresAt).toBe(expectedMs);
+    expect(offsetClaim?.tenantId).toBe("tnt_outer_02");
+
+    const badExpClaim = parseImpersonationClaim({
+      sub: "usr_3",
+      act: { sub: "ops_3", expires_at: "1" },
+    });
+    expect(badExpClaim?.expiresAt).toBeUndefined();
+
+    // Canonical Go wire constants
+    expect(IMPERSONATION_HEADERS).toEqual({
+      active: "X-Impersonation-Active",
+      mode: "X-Impersonation-Mode",
+    });
+    expect(IMPERSONATION_ERROR_CODES).toEqual({
+      expired: "IMPERSONATION_EXPIRED",
+      blocked: "IMPERSONATION_BLOCKED",
+    });
   });
 });

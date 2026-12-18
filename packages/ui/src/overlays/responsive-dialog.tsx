@@ -271,7 +271,7 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
     stopEscapePropagation: true,
   });
 
-  if (!open) {
+  if (!open || (portal && !mounted)) {
     return null;
   }
 
@@ -285,7 +285,7 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
     />
   );
 
-  if (portal && mounted && typeof document !== "undefined" && document.body) {
+  if (portal && typeof document !== "undefined" && document.body) {
     return createPortal(surface, document.body);
   }
 

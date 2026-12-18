@@ -4,7 +4,7 @@
  * without requiring expensive third-party messaging gateway quotas.
  */
 
-import { cleanPhoneNumber } from "../../../src/lib/validators";
+import { cleanPhoneNumber } from "./validators";
 
 /**
  * Normalizes any phone number into an international format ready for WhatsApp.

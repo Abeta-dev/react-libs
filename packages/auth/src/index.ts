@@ -74,9 +74,13 @@ export {
   type FeatureFlagMap,
 } from './core/feature-flags';
 export {
+  IMPERSONATION_ERROR_CODES,
+  IMPERSONATION_HEADERS,
+  getImpersonationRemainingMs,
   isImpersonationExpired,
   parseImpersonationClaim,
   type ImpersonationClaim,
+  type ImpersonationErrorCode,
   type ImpersonationMode,
 } from './core/impersonation';
 

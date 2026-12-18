@@ -82,6 +82,17 @@
   --color-badge-outline: var(--abeta-badge-outline);
 }
 
+/*
+ * Default accent mappings (`@theme default inline`) so UI primitives using
+ * `bg-accent` / `text-accent-foreground` render crisp hover/selected states
+ * out of the box while allowing any host `@theme { --color-accent: ... }`
+ * declaration to take precedence without collision.
+ */
+@theme default inline {
+  --color-accent: var(--abeta-accent-hover);
+  --color-accent-foreground: var(--abeta-accent-hover-foreground);
+}
+
 /* ─── Accessibility: Reduced Motion (WCAG 2.2) ─────────────────────────── */
 @layer base {
   @media (prefers-reduced-motion: reduce) {
@@ -117,7 +128,7 @@
     --abeta-secondary-border: hsl(214.3 31.8% 85%);
 
     --abeta-muted: hsl(210 40% 96.1%);
-    --abeta-muted-foreground: hsl(215.4 16.3% 46.9%);
+    --abeta-muted-foreground: hsl(215.4 16.3% 40%);
 
     --abeta-accent-hover: hsl(210 40% 96.1%);
     --abeta-accent-hover-foreground: hsl(222.2 47.4% 11.2%);

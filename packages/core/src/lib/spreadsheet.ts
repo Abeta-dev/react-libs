@@ -229,16 +229,24 @@ export function downloadCsv(
   anchor.download = safeName;
   anchor.style.display = "none";
 
+  let downloaded = false;
   document.body.appendChild(anchor);
   try {
     anchor.click();
+    downloaded = true;
     return true;
   } catch {
     return false;
   } finally {
     anchor.remove();
     if (typeof URL.revokeObjectURL === "function") {
-      URL.revokeObjectURL(objectUrl);
+      if (downloaded) {
+        globalThis.setTimeout(() => {
+          URL.revokeObjectURL(objectUrl);
+        }, 1000);
+      } else {
+        URL.revokeObjectURL(objectUrl);
+      }
     }
   }
 }

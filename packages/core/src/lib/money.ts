@@ -174,6 +174,10 @@ export function toMinor(major: number | string, currency = "USD"): number {
   const decimals = getCurrencyDecimals(currency);
   if (typeof major === "number") {
     if (!Number.isFinite(major)) return Number.NaN;
+    const halfMinor = 0.5 / (decimals === 0 ? 1 : 10 ** decimals);
+    if (Math.abs(major) < halfMinor) {
+      return 0;
+    }
     return parseMajorStringToMinor(expandFiniteNumberString(major), decimals);
   }
   if (typeof major === "string") {
@@ -201,6 +205,12 @@ export interface FormatMinorCurrencyOptions {
   showDecimals?: boolean | undefined;
 }
 
+function normalizeDisplayZero(value: number, maxFractionDigits: number): number {
+  if (value === 0) return 0;
+  const halfStep = 0.5 / (maxFractionDigits === 0 ? 1 : 10 ** maxFractionDigits);
+  return Math.abs(value) < halfStep ? 0 : value;
+}
+
 /**
  * Formats an integer minor-unit amount as a localized currency string.
  * Returns `"—"` for null, undefined, or non-finite inputs.
@@ -218,28 +228,32 @@ export function formatMinorCurrency(
   const locale = options?.locale ?? "en-US";
   const decimals = getCurrencyDecimals(code);
   const rawMajor = minor / (decimals === 0 ? 1 : 10 ** decimals);
-  const major = rawMajor === 0 ? 0 : rawMajor;
 
   const fmtOptions: Intl.NumberFormatOptions = {
     style: "currency",
     currency: code,
   };
 
+  let targetMaxFractionDigits = decimals;
   if (options?.compact) {
     fmtOptions.notation = "compact";
     fmtOptions.maximumFractionDigits = 1;
+    targetMaxFractionDigits = 1;
   } else if (options?.showDecimals === false) {
     fmtOptions.minimumFractionDigits = 0;
     fmtOptions.maximumFractionDigits = 0;
+    targetMaxFractionDigits = 0;
   } else if (options?.showDecimals === true) {
     fmtOptions.minimumFractionDigits = decimals;
     fmtOptions.maximumFractionDigits = decimals;
   }
 
+  const major = normalizeDisplayZero(rawMajor, targetMaxFractionDigits);
+
   try {
     return new Intl.NumberFormat(locale, fmtOptions).format(major);
   } catch {
-    return `${code} ${major.toFixed(decimals)}`;
+    return `${code} ${major.toFixed(targetMaxFractionDigits)}`;
   }
 }
 
@@ -283,7 +297,8 @@ export function formatUnitCost(
   if (!Number.isFinite(rawMajorPerBatch)) {
     return "—";
   }
-  const majorPerBatch = rawMajorPerBatch === 0 ? 0 : rawMajorPerBatch;
+  const maxFrac = Math.max(decimals, 2);
+  const majorPerBatch = normalizeDisplayZero(rawMajorPerBatch, maxFrac);
 
   let formatted: string;
   try {
@@ -291,10 +306,10 @@ export function formatUnitCost(
       style: "currency",
       currency: code,
       minimumFractionDigits: decimals,
-      maximumFractionDigits: Math.max(decimals, 2),
+      maximumFractionDigits: maxFrac,
     }).format(majorPerBatch);
   } catch {
-    formatted = `${code} ${majorPerBatch.toFixed(Math.max(decimals, 2))}`;
+    formatted = `${code} ${majorPerBatch.toFixed(maxFrac)}`;
   }
 
   return options?.unitSuffix ? `${formatted} ${options.unitSuffix}` : formatted;

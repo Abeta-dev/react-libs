@@ -62,6 +62,43 @@ export interface ButtonProps
   onBlocked?: ((reason: 'in_flight' | 'cooldown') => void) | undefined
 }
 
+function resolveDebounceSec(debounceSec: number | boolean | undefined): number | false {
+  if (debounceSec === true) return 1
+  if (typeof debounceSec === "number" && debounceSec > 0) return debounceSec
+  return false
+}
+
+function renderButtonContent(
+  children: React.ReactNode,
+  isEffectiveLoading: boolean,
+  loadingText: string | undefined,
+  canRenderAsSlot: boolean
+): React.ReactNode {
+  if (!isEffectiveLoading) return children
+  const spinner = (
+    <Loader2
+      className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
+      aria-hidden="true"
+    />
+  )
+  if (canRenderAsSlot && React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    return React.cloneElement(
+      children,
+      undefined,
+      <>
+        {spinner}
+        {loadingText ?? children.props.children}
+      </>
+    )
+  }
+  return (
+    <>
+      {spinner}
+      {loadingText ?? children}
+    </>
+  )
+}
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -80,15 +117,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    let effectiveDebounceSec: number | false
-    if (debounceSec === true) {
-      effectiveDebounceSec = 1
-    } else if (typeof debounceSec === "number" && debounceSec > 0) {
-      effectiveDebounceSec = debounceSec
-    } else {
-      effectiveDebounceSec = false
-    }
-
+    const effectiveDebounceSec = resolveDebounceSec(debounceSec)
     const isDebounceDisabled = effectiveDebounceSec === false
 
     const { execute: debouncedOnClick, isPending } = useClickBackpressure(onClick, {
@@ -98,7 +127,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     })
 
     const isEffectiveLoading = isLoading || (!isDebounceDisabled && isPending)
-    const Comp = asChild ? Slot : "button"
+    const canRenderAsSlot = asChild && React.isValidElement<{ children?: React.ReactNode }>(children)
+    const Comp = canRenderAsSlot ? Slot : "button"
 
     let handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined = undefined
     if (onClick) {
@@ -107,26 +137,24 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         : (e) => { void debouncedOnClick(e) }
     }
 
+    const renderedContent = renderButtonContent(
+      children,
+      isEffectiveLoading,
+      loadingText,
+      canRenderAsSlot
+    )
+
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || isEffectiveLoading}
         aria-busy={isEffectiveLoading ? true : undefined}
+        aria-disabled={canRenderAsSlot ? disabled || isEffectiveLoading : undefined}
         onClick={handleClick}
         {...props}
       >
-        {isEffectiveLoading ? (
-          <>
-            <Loader2
-              aria-hidden="true"
-              className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
-            />
-            {loadingText ?? children}
-          </>
-        ) : (
-          children
-        )}
+        {renderedContent}
       </Comp>
     )
   }

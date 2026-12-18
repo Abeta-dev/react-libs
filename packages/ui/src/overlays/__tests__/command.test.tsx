@@ -134,8 +134,8 @@ describe('Command Component', () => {
     expect(onSelect).toHaveBeenCalled();
   });
 
-  it('renders CommandInput with correct type', () => {
-    render(
+  it('renders CommandInput with correct type and aria-hidden decorative search icon', () => {
+    const { container } = render(
       <Command>
         <CommandInput placeholder="Search commands..." />
         <CommandList />
@@ -143,5 +143,7 @@ describe('Command Component', () => {
     );
     const input = screen.getByPlaceholderText('Search commands...');
     expect(input).toBeInTheDocument();
+    const searchIcon = container.querySelector('svg');
+    expect(searchIcon).toHaveAttribute('aria-hidden', 'true');
   });
 });

@@ -397,7 +397,7 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
     {
       name: "ResponsiveDialog",
       element: (
-        <ResponsiveDialog open={true} onOpenChange={() => {}} title="SSR Dialog">
+        <ResponsiveDialog open={true} portal={false} onOpenChange={() => {}} title="SSR Dialog">
           <p>Dialog body</p>
         </ResponsiveDialog>
       ),
@@ -612,8 +612,8 @@ describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", ()
   // 5. Export "./india"
   it("subpath './india' has NO 'use client' and executes pure domain calculations server-side without throwing", () => {
     assertDirective("india/index.js", "pure");
-    expect(pureValidateGSTIN("29ABCDE1234F1ZW")).toBeUndefined();
-    expect(pureValidateGSTIN("29ABCDE1234F1Z5")).toBeDefined();
+    expect(pureValidateGSTIN("29AADCA1234D1Z7")).toBeUndefined();
+    expect(pureValidateGSTIN("29AADCA1234D1Z5")).toBeDefined();
     expect(pureValidateGSTIN("invalid")).toBeDefined();
     const split = pureCalculateGSTSplit(1000, 18, true);
     expect(split.cgstAmount).toBe(90);

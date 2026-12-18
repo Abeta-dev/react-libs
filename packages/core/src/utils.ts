@@ -28,3 +28,8 @@ export * from "./lib/version-cache-evictor";
 export * from "./lib/webview";
 export * from "./lib/date-normalizer";
 export * from "./lib/clock-skew";
+export {
+  buildPrintDocumentHtml,
+  printHtmlDocument,
+  type PrintHtmlDocumentOptions,
+} from "./lib/print";

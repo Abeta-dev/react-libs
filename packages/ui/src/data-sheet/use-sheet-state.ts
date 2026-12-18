@@ -38,11 +38,6 @@ interface StoredSheetOverrides {
   density?: SheetDensity | undefined;
 }
 
-interface HydratedToken {
-  key: string | undefined;
-  adapter: SheetStorageAdapter | undefined;
-}
-
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 function resolveStorage(adapter?: SheetStorageAdapter): SheetStorageAdapter | null {
@@ -164,13 +159,89 @@ function resolveHydratedState(
   };
 }
 
+interface SheetPersistenceArgs {
+  storageKey: string | undefined;
+  storageAdapter: SheetStorageAdapter | undefined;
+  defaultDensity: SheetDensity;
+  defaultVisibility: VisibilityState;
+  columnSizing: ColumnSizingState;
+  columnVisibility: VisibilityState;
+  density: SheetDensity;
+  setColumnSizingState: React.Dispatch<React.SetStateAction<ColumnSizingState>>;
+  setColumnVisibilityState: React.Dispatch<React.SetStateAction<VisibilityState>>;
+  setDensityState: React.Dispatch<React.SetStateAction<SheetDensity>>;
+  hasUserMutatedRef: React.MutableRefObject<boolean>;
+}
+
+function useSheetStatePersistence({
+  storageKey,
+  storageAdapter,
+  defaultDensity,
+  defaultVisibility,
+  columnSizing,
+  columnVisibility,
+  density,
+  setColumnSizingState,
+  setColumnVisibilityState,
+  setDensityState,
+  hasUserMutatedRef,
+}: SheetPersistenceArgs): () => void {
+  const storageAdapterRef = React.useRef<SheetStorageAdapter | undefined>(storageAdapter);
+  const defaultDensityRef = React.useRef<SheetDensity>(defaultDensity);
+  const defaultVisibilityRef = React.useRef<VisibilityState>(defaultVisibility);
+  const hydratedKeyRef = React.useRef<string | undefined>(undefined);
+
+  React.useEffect(() => {
+    storageAdapterRef.current = storageAdapter;
+    defaultDensityRef.current = defaultDensity;
+    defaultVisibilityRef.current = defaultVisibility;
+  }, [storageAdapter, defaultDensity, defaultVisibility]);
+
+  React.useEffect(() => {
+    if (!storageKey) {
+      hydratedKeyRef.current = undefined;
+      hasUserMutatedRef.current = false;
+      return;
+    }
+    const stored = readStoredOverrides(resolveStorage(storageAdapterRef.current), storageKey);
+    const next = resolveHydratedState(stored, defaultVisibilityRef.current, defaultDensityRef.current);
+    hasUserMutatedRef.current = false;
+    hydratedKeyRef.current = storageKey;
+    setColumnSizingState(next.sizing);
+    setColumnVisibilityState(next.visibility);
+    setDensityState(next.density);
+  }, [storageKey, hasUserMutatedRef, setColumnSizingState, setColumnVisibilityState, setDensityState]);
+
+  React.useEffect(() => {
+    if (!storageKey || hydratedKeyRef.current !== storageKey || !hasUserMutatedRef.current) {
+      return;
+    }
+    writeStoredOverrides(
+      resolveStorage(storageAdapterRef.current),
+      storageKey,
+      columnSizing,
+      columnVisibility,
+      defaultVisibility,
+      density,
+      defaultDensity
+    );
+  }, [columnSizing, columnVisibility, density, defaultDensity, defaultVisibility, hasUserMutatedRef, storageKey]);
+
+  return React.useCallback(() => {
+    try {
+      if (storageKey) resolveStorage(storageAdapterRef.current)?.removeItem?.(storageKey);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [storageKey]);
+}
+
 /**
  * Manages override-only column sizing, column visibility, and row density state
  * with SSR-hydration-safe persistence via an injectable `storageAdapter`.
  */
 export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResult {
   const storageKey = options?.storageKey;
-  const storageAdapter = options?.storageAdapter;
   const defaultDensity = options?.defaultDensity ?? "comfortable";
   const defaultVisKey = serializeVisibility(options?.defaultVisibility);
   const defaultVisibility = React.useMemo<VisibilityState>(
@@ -179,54 +250,54 @@ export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResu
     [defaultVisKey]
   );
 
-  const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>({});
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(defaultVisibility);
+  const [columnSizing, setColumnSizingState] = React.useState<ColumnSizingState>({});
+  const [columnVisibility, setColumnVisibilityState] = React.useState<VisibilityState>(defaultVisibility);
   const [density, setDensityState] = React.useState<SheetDensity>(defaultDensity);
-  const [hydratedToken, setHydratedToken] = React.useState<HydratedToken | null>(null);
+  const hasUserMutatedRef = React.useRef(false);
 
-  React.useEffect(() => {
-    const stored = readStoredOverrides(resolveStorage(storageAdapter), storageKey);
-    const next = resolveHydratedState(stored, defaultVisibility, defaultDensity);
-    setColumnSizing(next.sizing);
-    setColumnVisibility(next.visibility);
-    setDensityState(next.density);
-    setHydratedToken({ key: storageKey, adapter: storageAdapter });
-  }, [storageAdapter, storageKey, defaultDensity, defaultVisibility]);
+  const clearPersisted = useSheetStatePersistence({
+    storageKey,
+    storageAdapter: options?.storageAdapter,
+    defaultDensity,
+    defaultVisibility,
+    columnSizing,
+    columnVisibility,
+    density,
+    setColumnSizingState,
+    setColumnVisibilityState,
+    setDensityState,
+    hasUserMutatedRef,
+  });
 
-  React.useEffect(() => {
-    const isHydrated =
-      Boolean(storageKey) &&
-      hydratedToken?.key === storageKey &&
-      hydratedToken?.adapter === storageAdapter;
-    if (!isHydrated) return;
-    writeStoredOverrides(
-      resolveStorage(storageAdapter),
-      storageKey,
-      columnSizing,
-      columnVisibility,
-      defaultVisibility,
-      density,
-      defaultDensity
-    );
-  }, [hydratedToken, columnSizing, columnVisibility, density, defaultDensity, defaultVisibility, storageAdapter, storageKey]);
-
-  const onColumnSizingChange = React.useCallback((updater: Updater<ColumnSizingState>) => {
-    setColumnSizing((prev) => (typeof updater === "function" ? updater(prev) : updater));
+  const setColumnSizing = React.useCallback<React.Dispatch<React.SetStateAction<ColumnSizingState>>>((u) => {
+    hasUserMutatedRef.current = true;
+    setColumnSizingState(u);
   }, []);
-  const onColumnVisibilityChange = React.useCallback((updater: Updater<VisibilityState>) => {
-    setColumnVisibility((prev) => (typeof updater === "function" ? updater(prev) : updater));
+  const setColumnVisibility = React.useCallback<React.Dispatch<React.SetStateAction<VisibilityState>>>((u) => {
+    hasUserMutatedRef.current = true;
+    setColumnVisibilityState(u);
   }, []);
+  const setDensity = React.useCallback((nextDensity: SheetDensity) => {
+    hasUserMutatedRef.current = true;
+    setDensityState(nextDensity);
+  }, []);
+
+  const onColumnSizingChange = React.useCallback(
+    (updater: Updater<ColumnSizingState>) => setColumnSizing((p) => (typeof updater === "function" ? updater(p) : updater)),
+    [setColumnSizing]
+  );
+  const onColumnVisibilityChange = React.useCallback(
+    (updater: Updater<VisibilityState>) => setColumnVisibility((p) => (typeof updater === "function" ? updater(p) : updater)),
+    [setColumnVisibility]
+  );
 
   const resetLayout = React.useCallback(() => {
-    setColumnSizing({});
-    setColumnVisibility(defaultVisibility);
+    hasUserMutatedRef.current = false;
+    setColumnSizingState({});
+    setColumnVisibilityState(defaultVisibility);
     setDensityState(defaultDensity);
-    try {
-      if (storageKey) resolveStorage(storageAdapter)?.removeItem?.(storageKey);
-    } catch {
-      // Ignore storage errors
-    }
-  }, [defaultDensity, defaultVisibility, storageAdapter, storageKey]);
+    clearPersisted();
+  }, [clearPersisted, defaultDensity, defaultVisibility]);
 
   const visDiffCount = Object.keys(buildVisibilityOverrides(columnVisibility, defaultVisibility)).length;
   const hasOverrides = Object.keys(columnSizing).length > 0 || visDiffCount > 0 || density !== defaultDensity;
@@ -239,7 +310,7 @@ export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResu
     setColumnVisibility,
     onColumnVisibilityChange,
     density,
-    setDensity: setDensityState,
+    setDensity,
     resetLayout,
     hasOverrides,
   };

@@ -90,6 +90,9 @@ export default defineConfig([
     },
     injectStyle: false,
     external: CLIENT_EXTERNAL,
+    async onSuccess() {
+      cleanDuplicateUseClientInDir('dist', ['utils.js', 'utils.cjs']);
+    },
   },
   // 3. Universal / Server-Safe Utilities (Pure Utilities, Zero Directive, Minified for strict <= 20 KB / 6 KB gzip budget)
   {

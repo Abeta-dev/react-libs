@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
+  calculateGSTSplit,
   calculateGstTdsPaise,
   FY_2026_27_TDS_SECTIONS,
   SECTION_194R_THRESHOLD_PAISE,
+  SECTION_206AA_194OQ_MIN_RATE_BPS,
   SECTION_206AA_MIN_RATE_BPS,
+  type TdsSectionCode,
 } from "../tax";
 
 describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R Engine", () => {
@@ -227,5 +230,119 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(res.totalTdsPaise).toBe(0);
     expect(res.netCashPayablePaise).toBe(0);
     expect(res.tdsShortfallPaise).toBe(0);
+  });
+
+  it("never deducts cash TDS or bypasses ₹20,000 threshold when tdsSection is 194R with barterBenefitPaise: 0", () => {
+    const res = calculateGstTdsPaise({
+      amountPaise: 1_000_000,
+      gstRatePercent: 18,
+      tdsSection: "194R",
+      barterBenefitPaise: 0,
+    });
+    expect(res.tdsSection).toBe("194R");
+    expect(res.tdsRateBps).toBe(0);
+    expect(res.cashTdsPaise).toBe(0);
+    expect(res.section194RTriggered).toBe(false);
+    expect(res.section194RTdsPaise).toBe(0);
+    expect(res.totalTdsPaise).toBe(0);
+    expect(res.netCashPayablePaise).toBe(res.grossInvoicePaise);
+  });
+
+  it("matches go-fintech-india CGST Rule 35 tax-inclusive decomposition to the exact paisa", () => {
+    // ₹100 @ 28% inclusive -> base 7812 paise, GST 2188 paise
+    const r28 = calculateGstTdsPaise({
+      amountPaise: 10_000,
+      gstRatePercent: 28,
+      isIntraState: false,
+      isTaxInclusive: true,
+    });
+    expect(r28.basePaise).toBe(7_812);
+    expect(r28.totalGstPaise).toBe(2_188);
+    expect(r28.basePaise + r28.totalGstPaise).toBe(10_000);
+
+    // ₹100.10 @ 12% inclusive -> base 8937 paise, GST 1073 paise
+    const r12 = calculateGstTdsPaise({
+      amountPaise: 10_010,
+      gstRatePercent: 12,
+      isIntraState: true,
+      isTaxInclusive: true,
+    });
+    expect(r12.basePaise).toBe(8_937);
+    expect(r12.totalGstPaise).toBe(1_073);
+    expect(r12.cgstPaise).toBe(536);
+    expect(r12.sgstPaise).toBe(537);
+    expect(r12.basePaise + r12.totalGstPaise).toBe(10_010);
+
+    // Legacy rupee wrapper calculateGSTSplit routes through BigInt paise with identical parity
+    const split28 = calculateGSTSplit(100, 28, false, true);
+    expect(Math.round(split28.baseAmount * 100)).toBe(7_812);
+    expect(Math.round(split28.totalTax * 100)).toBe(2_188);
+    expect(Math.round(split28.totalPayable * 100)).toBe(10_000);
+
+    const split12 = calculateGSTSplit(100.1, 12, true, true);
+    expect(Math.round(split12.baseAmount * 100)).toBe(8_937);
+    expect(Math.round(split12.totalTax * 100)).toBe(1_073);
+    expect(Math.round(split12.cgstAmount * 100)).toBe(536);
+    expect(Math.round(split12.sgstAmount * 100)).toBe(537);
+    expect(Math.round(split12.totalPayable * 100)).toBe(10_010);
+  });
+
+  it("supports all go-fintech-india canonical TDS wire enums, 5% s.206AA cap for 194O/194Q, alias normalization, and fail-closed RangeError", () => {
+    expect(SECTION_206AA_194OQ_MIN_RATE_BPS).toBe(500);
+
+    // Aliases normalize to canonical Go wire enums
+    const cAlias = calculateGstTdsPaise({ amountPaise: 1_000_000, gstRatePercent: 0, tdsSection: "194C" });
+    expect(cAlias.tdsSection).toBe("194C_OTH");
+    expect(cAlias.tdsRateBps).toBe(200);
+    expect(cAlias.challanCode).toBe("1024");
+
+    const jAlias = calculateGstTdsPaise({ amountPaise: 1_000_000, gstRatePercent: 0, tdsSection: "194J" });
+    expect(jAlias.tdsSection).toBe("194J_PROF");
+    expect(jAlias.tdsRateBps).toBe(1000);
+    expect(jAlias.challanCode).toBe("1027");
+
+    // 194I_PLANT (2% / 1008) & 194I_LAND (10% / 1009)
+    const plant = calculateGstTdsPaise({ amountPaise: 1_000_000, gstRatePercent: 0, tdsSection: "194I_PLANT" });
+    expect(plant.tdsRateBps).toBe(200);
+    expect(plant.cashTdsPaise).toBe(20_000);
+    expect(plant.challanCode).toBe("1008");
+
+    const land = calculateGstTdsPaise({ amountPaise: 1_000_000, gstRatePercent: 0, tdsSection: "194I_LAND" });
+    expect(land.tdsRateBps).toBe(1000);
+    expect(land.cashTdsPaise).toBe(100_000);
+    expect(land.challanCode).toBe("1009");
+
+    // 194Q (0.1% / 1031) & 194O (0.1% / 1035) with 5% s.206AA non-PAN cap
+    const qWithPan = calculateGstTdsPaise({ amountPaise: 10_000_000, gstRatePercent: 0, tdsSection: "194Q" });
+    expect(qWithPan.tdsRateBps).toBe(10);
+    expect(qWithPan.cashTdsPaise).toBe(10_000);
+    expect(qWithPan.challanCode).toBe("1031");
+
+    const qNoPan = calculateGstTdsPaise({
+      amountPaise: 10_000_000,
+      gstRatePercent: 0,
+      tdsSection: "194Q",
+      hasPan: false,
+    });
+    expect(qNoPan.tdsRateBps).toBe(500);
+    expect(qNoPan.cashTdsPaise).toBe(500_000);
+
+    const oNoPan = calculateGstTdsPaise({
+      amountPaise: 10_000_000,
+      gstRatePercent: 0,
+      tdsSection: "194O",
+      hasPan: false,
+    });
+    expect(oNoPan.tdsRateBps).toBe(500);
+    expect(oNoPan.cashTdsPaise).toBe(500_000);
+    expect(oNoPan.challanCode).toBe("1035");
+
+    // Fail closed on unknown section strings instead of silently returning 0%
+    expect(() =>
+      calculateGstTdsPaise({
+        amountPaise: 1_000_000,
+        tdsSection: "UNKNOWN_SECTION" as TdsSectionCode,
+      })
+    ).toThrow(RangeError);
   });
 });

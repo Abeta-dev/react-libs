@@ -79,5 +79,47 @@ describe("India UPI Utilities (NPCI Standards)", () => {
       expect(parseUpiPayUri("upi://invalid")).toBeNull();
       expect(parseUpiPayUri("")).toBeNull();
     });
+
+    it("supports alphanumeric PSP handles, rejects edge/consecutive dots, CRLF, non-finite amounts, unsafe refUrl, and parses upi://pay/?...", () => {
+      expect(validateUpiId("merchant@sbi2").isValid).toBe(true);
+      expect(validateUpiId("merchant@bank123").isValid).toBe(true);
+      expect(validateUpiId(".merchant@okaxis").isValid).toBe(false);
+      expect(validateUpiId("merchant.@okaxis").isValid).toBe(false);
+      expect(validateUpiId("first..last@okaxis").isValid).toBe(false);
+
+      expect(() =>
+        generateUpiPayUri({ upiId: "merchant@okaxis", amount: Number.POSITIVE_INFINITY })
+      ).toThrow(RangeError);
+      expect(() =>
+        generateUpiPayUri({ upiId: "merchant@okaxis", amount: Number.NaN })
+      ).toThrow(RangeError);
+      expect(() =>
+        generateUpiPayUri({ upiId: "merchant@okaxis", refUrl: "javascript:alert(1)" })
+      ).toThrow(RangeError);
+      expect(() =>
+        generateUpiPayUri({ upiId: "merchant@okaxis", payeeName: "Evil\r\nInject" })
+      ).toThrow(RangeError);
+
+      const safeUri = generateUpiPayUri({
+        upiId: "merchant@sbi2",
+        amount: 250,
+        refUrl: "https://example.com/receipt/123",
+      });
+      expect(safeUri).toContain("url=https%3A%2F%2Fexample.com%2Freceipt%2F123");
+
+      const slashParsed = parseUpiPayUri(
+        "upi://pay/?pa=merchant%40sbi2&am=250.50&cu=INR&url=https%3A%2F%2Fexample.com%2Fpay"
+      );
+      expect(slashParsed).not.toBeNull();
+      expect(slashParsed?.upiId).toBe("merchant@sbi2");
+      expect(slashParsed?.amount).toBe(250.5);
+      expect(slashParsed?.refUrl).toBe("https://example.com/pay");
+
+      const unsafeParsed = parseUpiPayUri(
+        "upi://pay?pa=merchant%40sbi2&url=javascript%3Aalert(1)"
+      );
+      expect(unsafeParsed?.refUrl).toBeUndefined();
+      expect(parseUpiPayUri("upi://pay?pa=merchant%40sbi2\r\n")).toBeNull();
+    });
   });
 });

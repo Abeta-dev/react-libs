@@ -54,10 +54,12 @@ export function useMutationAction<TArgs extends unknown[] = [], TResult = void>(
   const mountedRef = React.useRef(true);
 
   const actionRef = React.useRef(action);
-  actionRef.current = action;
-
   const optionsRef = React.useRef(options);
-  optionsRef.current = options;
+
+  React.useEffect(() => {
+    actionRef.current = action;
+    optionsRef.current = options;
+  }, [action, options]);
 
   React.useEffect(() => {
     mountedRef.current = true;

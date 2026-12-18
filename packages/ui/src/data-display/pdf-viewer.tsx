@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { Loader2 } from "lucide-react";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
 import {
   configurePdfWorker,
   PdfCanvasDocument,
+  PdfLoadingState,
   PdfViewerFrame,
   type PdfCanvasViewerProps,
   type PdfRendererAdapter,
@@ -32,11 +32,21 @@ export function PdfViewer({
   rendererAdapter,
   ...props
 }: PdfViewerProps) {
+  const trimmedWorkerSrc = typeof workerSrc === "string" ? workerSrc.trim() : "";
+  const targetPdfjs = pdfjsLib ?? pdfjs;
+  const [readyWorkerSrc, setReadyWorkerSrc] = React.useState<string>("");
+
   React.useEffect(() => {
-    if (workerSrc) {
-      configurePdfWorker(workerSrc, pdfjsLib ?? pdfjs);
-    }
-  }, [workerSrc, pdfjsLib]);
+    if (!trimmedWorkerSrc) return;
+    configurePdfWorker(trimmedWorkerSrc, targetPdfjs);
+    setReadyWorkerSrc(trimmedWorkerSrc);
+  }, [trimmedWorkerSrc, targetPdfjs]);
+
+  const isWorkerReady =
+    !trimmedWorkerSrc ||
+    readyWorkerSrc === trimmedWorkerSrc ||
+    (typeof window !== "undefined" &&
+      targetPdfjs?.GlobalWorkerOptions?.workerSrc === trimmedWorkerSrc);
 
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {
@@ -46,22 +56,16 @@ export function PdfViewer({
       if (pdfjsLib) {
         return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
       }
+      if (!isWorkerReady) {
+        return <PdfLoadingState />;
+      }
       return (
         <Document
           file={engineProps.file}
           options={engineProps.documentOptions}
           onLoadSuccess={engineProps.onLoadSuccess}
           onLoadError={engineProps.onLoadError}
-          loading={
-            <div
-              role="status"
-              aria-live="polite"
-              className="h-64 flex flex-col items-center justify-center space-y-4"
-            >
-              <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">Loading Document...</p>
-            </div>
-          }
+          loading={<PdfLoadingState />}
           error={null}
           className="shadow-sm border border-border"
         >
@@ -77,7 +81,7 @@ export function PdfViewer({
         </Document>
       );
     },
-    [pdfjsLib, rendererAdapter]
+    [pdfjsLib, rendererAdapter, isWorkerReady]
   );
 
   return (

@@ -373,4 +373,51 @@ describe('ImpersonationBanner', () => {
     );
     expect(onExpired).toHaveBeenCalledTimes(1);
   });
+
+  it('guards synchronous same-tick double-clicks with inFlightRef and wakes at the 60s countdown boundary without jumping to 30s', async () => {
+    vi.useFakeTimers();
+    try {
+      const baseNow = Date.parse('2026-12-18T12:00:00.000Z');
+      vi.setSystemTime(baseNow);
+
+      let resolveExit: (() => void) | undefined;
+      const onExit = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveExit = resolve;
+          })
+      );
+
+      // 60.5s remaining: must wake after 500ms at 60s, NOT sleep 30s and jump to 30s
+      const boundaryClaim: ImpersonationClaim = {
+        actorId: 'ops_boundary',
+        subjectId: 'usr_boundary',
+        mode: 'read_only',
+        expiresAt: baseNow + 60_500,
+      };
+
+      render(<ImpersonationBanner claim={boundaryClaim} onExit={onExit} />);
+      expect(screen.getByText('2m left')).toBeInTheDocument();
+
+      // Advance 500ms -> hits exact 60_000ms threshold; next tick 1s later shows 59s left (not 30s)
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(screen.getByText('59s left')).toBeInTheDocument();
+
+      // Same-tick synchronous double-click inside a single act() before disabled prop commits
+      const exitButton = screen.getByRole('button', { name: 'End Session' });
+      act(() => {
+        exitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        exitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(onExit).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolveExit?.();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

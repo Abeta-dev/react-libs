@@ -122,7 +122,8 @@ function useImpersonationClock(
       if (rem === undefined || rem <= 0) {
         return;
       }
-      const nextDelay = rem <= 60_000 ? Math.min(rem, 1_000) : Math.min(rem, 30_000);
+      const nextDelay =
+        rem <= 60_000 ? Math.min(rem, 1_000) : Math.min(rem - 60_000, 30_000);
       timerId = globalThis.setTimeout(tick, Math.max(1, nextDelay));
     };
 
@@ -261,6 +262,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
     ref
   ) {
     const [pendingExit, setPendingExit] = React.useState(false);
+    const inFlightRef = React.useRef(false);
     const busy = isExiting || pendingExit;
     const { isExpired, remainingMs } = useImpersonationClock(claim, nowMs, onExpired);
     const isFullAccess = claim.mode === 'full';
@@ -275,15 +277,17 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
     );
 
     const handleExit = async () => {
-      if (!onExit || busy) {
+      if (!onExit || busy || inFlightRef.current) {
         return;
       }
+      inFlightRef.current = true;
       setPendingExit(true);
       try {
         await onExit();
       } catch {
         // Prevent unhandled click-handler rejections; callers manage error feedback.
       } finally {
+        inFlightRef.current = false;
         setPendingExit(false);
       }
     };
