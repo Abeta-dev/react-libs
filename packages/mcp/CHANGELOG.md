@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.28.0] - 2026-12-17
+
+### Changed
+- Updated bundled offline `context-graph.json`, `rag-chunks.jsonl`, `registry.json`, and `llms.txt` to `0.28.0`, indexing the new 8th scoped package `@abeta.dev/core`, 19 new `@abeta.dev/ui` leaf subpaths, `@abeta.dev/ui/tokens-base.css`, `@abeta.dev/ui/pdf-canvas`, `initPwaInstallCapture`, GSTIN Mod-36 checksum helpers, and `calculateGstTdsPaise`.
+
 ## [0.27.0] - 2026-12-17
 
 ### Changed

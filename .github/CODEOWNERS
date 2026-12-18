@@ -6,6 +6,12 @@
 * @umesh0492
 
 # ------------------------------------------------------------------------------
+# 0. @abeta.dev/core (skills/react-libs-core/SKILL.md)
+#    Zero-Radix pure RSC utilities & SSR-hydration-safe React hooks
+# ------------------------------------------------------------------------------
+/packages/core/               @umesh0492
+
+# ------------------------------------------------------------------------------
 # 1. @abeta.dev/ui (skills/react-libs-ui/SKILL.md)
 #    Core UI primitives, Tailwind CSS v4 tokens, hooks & RSC utilities
 # ------------------------------------------------------------------------------

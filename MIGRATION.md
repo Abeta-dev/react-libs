@@ -1,6 +1,6 @@
 # Migration Guide
 
-This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs`).
+This guide documents architectural evolutions, modular package adoption, and version-by-version upgrade steps across the `@abeta.dev/*` React ecosystem (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs`).
 
 ---
 
@@ -26,6 +26,34 @@ This guide documents architectural evolutions, modular package adoption, and ver
 | **Talent & Verification** | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/react-libs"` | `import { ProofOfWorkCertificate, CheckpointRunner } from "@abeta.dev/talent"` |
 | **Authentication & Roles** | `import { useAuth, AuthProvider } from "@abeta.dev/react-libs/auth"` | `import { useAuth, AuthProvider } from "@abeta.dev/auth"` |
 | **Behavioral Analytics (Core & React)** | `import { initAnalytics } from "@abeta.dev/react-libs/analytics"` | `import { initAnalytics } from "@abeta.dev/analytics"` (`./react` for hooks) |
+
+---
+
+## Upgrading to v0.28.0
+
+1. **New `@abeta.dev/core` Workspace Package:** Pure RSC utilities (`@abeta.dev/core`, `@abeta.dev/core/utils`) and SSR-hydration-safe React 18/19 hooks (`@abeta.dev/core/hooks`) now ship in a zero-Radix, zero-Lucide standalone package. Existing `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks` imports remain 100% backward compatible via facade re-exports.
+2. **Zero-Optional-Peer `@abeta.dev/ui` Root Barrel & 19 New Leaf Subpaths:**
+   - Importing `@abeta.dev/ui` root no longer statically imports any optional peer dependency (`canvas-confetti`, `cmdk`, `embla-carousel-react`, `next-themes`, `react-day-picker`, `react-hook-form`, `recharts`, `vaul`, `react-pdf`, `pdfjs-dist`).
+   - `Toaster` (`SonnerToaster`) now uses a zero-`next-themes` theme adapter (explicit `theme` prop, optional `themeAdapter`, or automatic post-mount `<html class="dark">` / `data-theme` observation).
+   - If you previously imported optional-peer components (`Command`, `Combobox`, `AsyncSelect`, `Drawer`, `Calendar`, `DateRangePicker`, `ChartContainer`, `Carousel`, `Form`, `SuccessMicroInteraction` / `triggerSuccessConfetti`) from the `@abeta.dev/ui` root barrel, switch to their dedicated leaf subpaths: `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select`, `@abeta.dev/ui/drawer`, `@abeta.dev/ui/calendar`, `@abeta.dev/ui/date-range-picker`, `@abeta.dev/ui/chart`, `@abeta.dev/ui/carousel`, `@abeta.dev/ui/form`, and `@abeta.dev/ui/confetti`. (Legacy `@abeta.dev/react-libs` root re-exports remain 100% backward compatible.)
+   - Standalone leaf subpaths were also added for `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, and `./pdf-canvas`.
+3. **Peer Dependency Hygiene (`lucide-react` & `recharts`):**
+   - `lucide-react` (`>=0.450.0`) is now a peer dependency of `@abeta.dev/ui` and `@abeta.dev/talent` instead of a bundled dependency (npm v7+ installs peers automatically; ensure `lucide-react` is in your app's `dependencies`).
+   - `recharts` optional peer widened to `>=3.0.0 <4.0.0`, unused `qrcode` and `next-themes` removed from `@abeta.dev/ui`, and optional `pdfjs-dist` (`>=4.0.0`) added.
+4. **Collision-Free CSS Token Adapter (`@abeta.dev/ui/tokens-base.css`):**
+   - Existing `@import "@abeta.dev/ui/theme.css";` consumers see zero breaking changes (plus new `--success`, `--warning`, `--info` semantic tokens).
+   - Apps with their own Tailwind v4 `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` design tokens can import `@abeta.dev/ui/tokens-base.css` instead of `theme.css` to bind `--abeta-*` alias variables with zero token collisions.
+   - `SheetContent`, `Toast`, and `CommandDialog` now use semantic surface tokens (`bg-background`, `bg-popover`, `bg-success`, `bg-warning`, `bg-info`, `bg-destructive`) instead of hardcoded white/slate classes.
+5. **React 19 / Vite SSR Hydration-Safe Hooks:**
+   - `useLocalStorage`, `usePWAInstall`, `usePlatform`, and `useOfflineQueue` now return deterministic server-matching initial snapshots and sync browser state inside post-mount `useEffect` hooks (zero `hydrateRoot` mismatches).
+   - Call `initPwaInstallCapture()` in your client entry module (`src/main.tsx`) before React mounts to avoid missing early `beforeinstallprompt` events; `usePWAInstall` also detects iPadOS (`MacIntel` with touch points).
+6. **CSP-Safe Sandboxed PDF Viewer (`@abeta.dev/ui/pdf` & `@abeta.dev/ui/pdf-canvas`):**
+   - `PdfViewer` no longer loads a worker script from `https://unpkg.com/...`. Pass a local bundled `workerSrc` (e.g. `import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"`) or a custom `rendererAdapter`.
+   - `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+   - For consumers migrating off `react-pdf`, import `PdfCanvasViewer` from `@abeta.dev/ui/pdf-canvas` directly with `pdfjs-dist` v4/v5/v6.
+7. **`@abeta.dev/india` ISO/IEC 7064 Mod-36 GSTIN Checksum & FY 2026-27 Paise Engine:**
+   - `validateGSTIN` now verifies the 15th-character ISO/IEC 7064 Mod-36 check digit by default (`computeGSTINCheckDigit` / `isValidGSTINChecksum`). If legacy test fixtures contain synthetic check digits, update them to real Mod-36 GSTINs (e.g. `27AADCA1234D1ZB`) or pass `{ verifyChecksum: false }` explicitly.
+   - Use `calculateGstTdsPaise(...)` for exact BigInt integer-paise FY 2026-27 GST, TDS (`194J`, `194J_TECH`, `194C`, `194C_IND`, `194H`, `194R`, Sec 206AA 20% missing-PAN floor), and Section 194R ₹20,000 FY cumulative barter/benefit calculations.
 
 ---
 

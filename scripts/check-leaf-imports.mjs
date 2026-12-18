@@ -31,17 +31,35 @@ const HEAVY_OPTIONAL_PEERS = [
   'embla-carousel',
   'cmdk',
   'vaul',
+  'next-themes',
+  'react-day-picker',
+  'react-hook-form',
 ];
 
 const UI_LEAF_BUNDLES = [
   { file: 'button.js', allow: [] },
   { file: 'dialog.js', allow: [] },
+  { file: 'responsive-dialog.js', allow: [] },
+  { file: 'accessible-tab-bar.js', allow: [] },
+  { file: 'error-boundary.js', allow: [] },
+  { file: 'empty-state.js', allow: [] },
+  { file: 'rag-badge.js', allow: [] },
+  { file: 'switch.js', allow: [] },
+  { file: 'tabs.js', allow: [] },
+  { file: 'slider.js', allow: [] },
+  { file: 'copy-button.js', allow: [] },
+  { file: 'install-pwa-banner.js', allow: [] },
+  { file: 'network-status-banner.js', allow: [] },
+  { file: 'expiry-alert-strip.js', allow: [] },
+  { file: 'toast.js', allow: [] },
+  { file: 'field.js', allow: [] },
+  { file: 'input-group.js', allow: [] },
   { file: 'card.js', allow: [] },
   { file: 'badge.js', allow: [] },
   { file: 'input.js', allow: [] },
   { file: 'table.js', allow: [] },
   { file: 'select.js', allow: [] },
-  { file: 'form.js', allow: [] },
+  { file: 'form.js', allow: ['react-hook-form'] },
   { file: 'sheet.js', allow: [] },
   { file: 'drawer.js', allow: ['vaul'] },
   { file: 'popover.js', allow: [] },
@@ -51,6 +69,10 @@ const UI_LEAF_BUNDLES = [
 ];
 
 const SERVER_PURE_BUNDLES = [
+  'packages/core/dist/index.js',
+  'packages/core/dist/index.cjs',
+  'packages/core/dist/utils.js',
+  'packages/core/dist/utils.cjs',
   'packages/ui/dist/utils.js',
   'packages/ui/dist/utils.cjs',
   'packages/india/dist/index.js',
@@ -111,6 +133,7 @@ function checkSourceImports() {
   console.log('🔍 [1/2] Checking Source Leaf-Import Hygiene across packages/* and examples/*...');
 
   const workspaceDirs = [
+    'packages/core/src',
     'packages/ui/src',
     'packages/india/src',
     'packages/talent/src',
@@ -171,9 +194,50 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify lightweight @abeta.dev/ui/hooks subpath stays free of Radix UI, Recharts, and Lucide bloat
+  // Verify @abeta.dev/ui root barrel imports ZERO optional peers (Vite zero-peer safety)
+  for (const relUiRoot of ['packages/ui/dist/index.js', 'packages/ui/dist/index.cjs']) {
+    const fullUiRoot = join(ROOT, relUiRoot);
+    if (!existsSync(fullUiRoot)) continue;
+    const content = readFileSync(fullUiRoot, 'utf8');
+    const leaked = HEAVY_OPTIONAL_PEERS.filter((peer) => {
+      const esmRe = new RegExp(`from\\s+['"]${peer}(?:[/'"])`);
+      const cjsRe = new RegExp(`require\\(['"]${peer}(?:[/'"])`);
+      return esmRe.test(content) || cjsRe.test(content);
+    });
+    if (leaked.length > 0) {
+      fail(`${relUiRoot} statically imports optional peer(s): ${leaked.join(', ')}. Keep optional-peer components strictly on dedicated leaf subpaths.`);
+    }
+  }
+
+  // Verify CSP-safe PDF viewer bundles never embed third-party CDN worker URLs, and pdf-canvas has zero react-pdf
+  for (const relPdf of ['packages/ui/dist/pdf.js', 'packages/ui/dist/pdf.cjs', 'packages/ui/dist/pdf-canvas.js', 'packages/ui/dist/pdf-canvas.cjs', 'dist/pdf.js', 'dist/pdf.cjs']) {
+    const fullPdf = join(ROOT, relPdf);
+    if (!existsSync(fullPdf)) continue;
+    const content = readFileSync(fullPdf, 'utf8');
+    const embeddedUrls = content.match(/https?:\/\/[^\s"'`<>)]+/g) ?? [];
+    for (const rawUrl of embeddedUrls) {
+      try {
+        const host = new URL(rawUrl).hostname.toLowerCase();
+        if (host === 'unpkg.com' || host.endsWith('.unpkg.com')) {
+          fail(`${relPdf} contains forbidden third-party CDN worker URL (${host})!`);
+        }
+      } catch {
+        // Ignore non-URL strings that happen to match the rough protocol pattern
+      }
+    }
+    if (relPdf.includes('pdf-canvas') && (/from\s+['"]react-pdf|require\(['"]react-pdf/.test(content))) {
+      fail(`${relPdf} unexpectedly imports 'react-pdf' (must stay direct pdfjs-dist adapter only)!`);
+    }
+  }
+
+  // Verify lightweight @abeta.dev/core/hooks and @abeta.dev/ui/hooks subpaths stay free of Radix UI, Recharts, and Lucide bloat
   const hooksForbidden = ['@radix-ui/', 'recharts', 'lucide-react', 'sonner'];
-  for (const relHooks of ['packages/ui/dist/hooks.js', 'packages/ui/dist/hooks.cjs']) {
+  for (const relHooks of [
+    'packages/core/dist/hooks.js',
+    'packages/core/dist/hooks.cjs',
+    'packages/ui/dist/hooks.js',
+    'packages/ui/dist/hooks.cjs',
+  ]) {
     const fullHooks = join(ROOT, relHooks);
     if (!existsSync(fullHooks)) continue;
     const content = readFileSync(fullHooks, 'utf8');

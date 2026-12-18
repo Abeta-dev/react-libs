@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-17
+
+### Changed
+- Moved `lucide-react` (`>=0.450.0`) from `dependencies` to `peerDependencies` to prevent duplicate icon runtime copies across React 18/19 consumer apps, updated `@abeta.dev/ui` dependency range to `^0.28.0`, and synchronized lockstep monorepo release to `0.28.0`.
+
 ## [0.27.0] - 2026-12-17
 
 ### Changed

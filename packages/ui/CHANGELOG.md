@@ -5,6 +5,24 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-17
+
+### Added
+- Added 19 standalone leaf subpaths: `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./combobox`, `./async-select`, `./confetti`, and `./pdf-canvas`.
+- Added collision-free `@abeta.dev/ui/tokens-base.css` (and `./styles/tokens-base.css`) CSS token adapter exposing `--abeta-*` alias variables while preserving 100% backward-compatible `@abeta.dev/ui/theme.css` (extended with `--success`, `--warning`, and `--info` tokens).
+- Added CSP-safe zero-`react-pdf` `@abeta.dev/ui/pdf-canvas` (`PdfCanvasViewer`, `PdfCanvasDocument`, `PdfViewerFrame`, `SANDBOXED_PDF_DOCUMENT_OPTIONS`, `getSandboxedPdfOptions`, `configurePdfWorker`) supporting direct `pdfjs-dist` v4/v5/v6 and local `workerSrc`.
+- Backed `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks` via facade re-exports over `@abeta.dev/core` with SSR-hydration-safe `useLocalStorage`, `usePWAInstall` (with `initPwaInstallCapture` & iPadOS detection), `usePlatform` (`SSR_DEFAULT_PLATFORM_INFO`), and `useOfflineQueue`.
+
+### Security
+- Removed hardcoded `unpkg.com` CDN worker URL from `PdfViewer`, enabled `sandboxed = true` by default (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`), and added injectable `workerSrc`, `pdfjsLib`, and `rendererAdapter` props.
+
+### Fixed
+- Replaced hardcoded white/slate palette utilities in `SheetContent`, `Toast`, and `CommandDialog` with semantic design tokens.
+
+### Changed
+- Decoupled all optional peers from `@abeta.dev/ui` root barrel (`Toaster` uses a zero-`next-themes` theme adapter; optional-peer modules live strictly on dedicated leaf subpaths `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`, `./pdf`, `./pdf-canvas`).
+- Moved `lucide-react` (`>=0.450.0`) to `peerDependencies`, dropped unused `qrcode` and `next-themes`, widened `recharts` to `>=3.0.0 <4.0.0`, added optional `pdfjs-dist` (`>=4.0.0`), and synchronized lockstep release to `0.28.0`.
+
 ## [0.27.0] - 2026-12-17
 
 ### Changed

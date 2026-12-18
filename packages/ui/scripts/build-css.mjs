@@ -24,6 +24,8 @@ const OUTPUT_CSS = join(DIST_DIR, 'style.css');
 const INDEX_CSS = join(DIST_DIR, 'index.css');
 const THEME_CSS = join(PKG_ROOT, 'src', 'styles', 'theme.css');
 const OUTPUT_THEME_CSS = join(DIST_DIR, 'theme.css');
+const TOKENS_BASE_CSS = join(PKG_ROOT, 'src', 'styles', 'tokens-base.css');
+const OUTPUT_TOKENS_BASE_CSS = join(DIST_DIR, 'tokens-base.css');
 
 async function buildCss() {
   console.log('🎨 Starting @abeta.dev/ui CSS bundle build...');
@@ -39,6 +41,14 @@ async function buildCss() {
   }
   console.log(`🎨 Emitting modular theme tokens ${THEME_CSS} -> ${OUTPUT_THEME_CSS}...`);
   writeFileSync(OUTPUT_THEME_CSS, readFileSync(THEME_CSS, 'utf8'), 'utf8');
+
+  // 1b. Copy collision-free CSS Token Adapter (tokens-base.css)
+  if (!existsSync(TOKENS_BASE_CSS)) {
+    console.error(`❌ Collision-free token adapter file not found at ${TOKENS_BASE_CSS}`);
+    process.exit(1);
+  }
+  console.log(`🎨 Emitting collision-free token adapter ${TOKENS_BASE_CSS} -> ${OUTPUT_TOKENS_BASE_CSS}...`);
+  writeFileSync(OUTPUT_TOKENS_BASE_CSS, readFileSync(TOKENS_BASE_CSS, 'utf8'), 'utf8');
 
   if (!existsSync(INPUT_CSS)) {
     console.error(`❌ Input CSS file not found at ${INPUT_CSS}`);
@@ -121,6 +131,27 @@ async function buildCss() {
   const missingTheme = themeChecks.filter((token) => !themeContent.includes(token));
   if (missingTheme.length > 0) {
     console.error(`❌ Verification failed: dist/theme.css missing expected tokens (${missingTheme.join(', ')})`);
+    process.exit(1);
+  }
+
+  const tokensBaseContent = readFileSync(OUTPUT_TOKENS_BASE_CSS, 'utf8');
+  const tokensBaseChecks = ['--abeta-surface', '--abeta-accent-hover', '--abeta-font-sans', '--abeta-chart-1'];
+  const missingTokensBase = tokensBaseChecks.filter((token) => !tokensBaseContent.includes(token));
+  if (missingTokensBase.length > 0) {
+    console.error(`❌ Verification failed: dist/tokens-base.css missing expected adapter tokens (${missingTokensBase.join(', ')})`);
+    process.exit(1);
+  }
+  const themeBlockMatch = /@theme\s+inline\s*\{([\s\S]*?)\}/.exec(tokensBaseContent);
+  if (!themeBlockMatch || /\s--color-accent\s*:|\s--font-sans\s*:|\s--font-display\s*:|\s--color-chart-1\s*:/.test(themeBlockMatch[1])) {
+    console.error('❌ Verification failed: dist/tokens-base.css @theme inline must NOT override colliding host tokens (--color-accent, --font-sans, --font-display, --color-chart-*)!');
+    process.exit(1);
+  }
+  if (/hsl\(\s*var\(--/.test(tokensBaseContent)) {
+    console.error('❌ Verification failed: dist/tokens-base.css must NOT wrap host variables in hsl(var(--...)), which breaks oklch/hex hosts!');
+    process.exit(1);
+  }
+  if (!tokensBaseContent.includes('@layer abeta-ui {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer abeta-ui!');
     process.exit(1);
   }
 

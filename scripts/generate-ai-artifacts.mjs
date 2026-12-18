@@ -30,18 +30,68 @@ const REPO_BLOB_BASE = 'https://github.com/Abeta-dev/react-libs/blob/main';
 
 const PACKAGE_DEFS = [
   {
+    key: 'core',
+    dir: 'packages/core',
+    manifest: 'packages/core/package.json',
+    readme: 'packages/core/README.md',
+    skill: 'skills/react-libs-core/SKILL.md',
+    role: 'Zero-bloat RSC/Node-safe utilities (cn, formatters, masking, HTML/URL sanitization, CWE-1236 CSV/XLSX, HTTP helpers, offline retry queue, platform/print) and SSR-hydration-safe pure React 18/19 hooks (./hooks) with zero Radix UI, Lucide, or optional-peer dependencies.',
+    barrels: [
+      { subpath: '.', file: 'packages/core/src/index.ts' },
+      { subpath: './utils', file: 'packages/core/src/utils.ts' },
+      { subpath: './hooks', file: 'packages/core/src/hooks/index.ts' },
+    ],
+  },
+  {
     key: 'ui',
     dir: 'packages/ui',
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system (dual CSS delivery, RSC-safe ./utils with zero-dep XLSX/CSV/HTTP/offline-queue helpers, lightweight ./hooks subpath, isolated ./pdf viewer, 18 leaf micro-bundles).',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, ./utils & ./hooks Facades over @abeta.dev/core, and 36 leaf micro-bundles.',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
       { subpath: './hooks', file: 'packages/ui/src/hooks/index.ts' },
       { subpath: './pdf', file: 'packages/ui/src/data-display/pdf-viewer.tsx' },
+      { subpath: './pdf-canvas', file: 'packages/ui/src/data-display/pdf-canvas-viewer.tsx' },
       { subpath: './hooks/use-toast', file: 'packages/ui/src/hooks/use-toast.ts' },
+      { subpath: './button', file: 'packages/ui/src/forms/button.tsx' },
+      { subpath: './dialog', file: 'packages/ui/src/overlays/dialog.tsx' },
+      { subpath: './responsive-dialog', file: 'packages/ui/src/overlays/responsive-dialog.tsx' },
+      { subpath: './accessible-tab-bar', file: 'packages/ui/src/navigation/accessible-tab-bar.tsx' },
+      { subpath: './error-boundary', file: 'packages/ui/src/feedback/error-boundary.tsx' },
+      { subpath: './empty-state', file: 'packages/ui/src/feedback/empty-state.tsx' },
+      { subpath: './rag-badge', file: 'packages/ui/src/data-display/rag-badge.tsx' },
+      { subpath: './switch', file: 'packages/ui/src/forms/switch.tsx' },
+      { subpath: './tabs', file: 'packages/ui/src/navigation/tabs.tsx' },
+      { subpath: './slider', file: 'packages/ui/src/forms/slider.tsx' },
+      { subpath: './copy-button', file: 'packages/ui/src/feedback/copy-button.tsx' },
+      { subpath: './install-pwa-banner', file: 'packages/ui/src/feedback/install-pwa-banner.tsx' },
+      { subpath: './network-status-banner', file: 'packages/ui/src/feedback/network-status-banner.tsx' },
+      { subpath: './expiry-alert-strip', file: 'packages/ui/src/feedback/expiry-alert-strip.tsx' },
+      { subpath: './toast', file: 'packages/ui/src/feedback/toast.tsx' },
+      { subpath: './field', file: 'packages/ui/src/forms/field.tsx' },
+      { subpath: './input-group', file: 'packages/ui/src/forms/input-group.tsx' },
+      { subpath: './card', file: 'packages/ui/src/layout/card.tsx' },
+      { subpath: './badge', file: 'packages/ui/src/data-display/badge.tsx' },
+      { subpath: './input', file: 'packages/ui/src/forms/input.tsx' },
+      { subpath: './data-table', file: 'packages/ui/src/data-display/data-table.tsx' },
+      { subpath: './table', file: 'packages/ui/src/data-display/table.tsx' },
+      { subpath: './select', file: 'packages/ui/src/forms/select.tsx' },
+      { subpath: './sheet', file: 'packages/ui/src/overlays/sheet.tsx' },
+      { subpath: './popover', file: 'packages/ui/src/core/popover.tsx' },
+      { subpath: './tooltip', file: 'packages/ui/src/overlays/tooltip.tsx' },
+      { subpath: './command', file: 'packages/ui/src/overlays/command.tsx' },
+      { subpath: './combobox', file: 'packages/ui/src/forms/combobox.tsx' },
+      { subpath: './async-select', file: 'packages/ui/src/forms/async-select.tsx' },
+      { subpath: './drawer', file: 'packages/ui/src/overlays/drawer.tsx' },
+      { subpath: './calendar', file: 'packages/ui/src/core/calendar.tsx' },
+      { subpath: './date-range-picker', file: 'packages/ui/src/core/date-range-picker.tsx' },
+      { subpath: './chart', file: 'packages/ui/src/data-display/chart.tsx' },
+      { subpath: './carousel', file: 'packages/ui/src/data-display/carousel.tsx' },
+      { subpath: './form', file: 'packages/ui/src/forms/form.tsx' },
+      { subpath: './confetti', file: 'packages/ui/src/feedback/success-micro-interaction.tsx' },
     ],
   },
   {
@@ -139,12 +189,13 @@ function readJson(rel) {
 
 function inferSubpathRuntime(pkgName, subpath) {
   if (subpath.endsWith('.css')) return 'css';
-  if (subpath === './pdf') return 'browser-worker-client';
+  if (subpath === './pdf' || subpath === './pdf-canvas') return 'browser-worker-client';
   if (pkgName === '@abeta.dev/push' && subpath === './sw') return 'service-worker';
   if (
     subpath === './utils' ||
     subpath === './core' ||
     subpath === './analytics' ||
+    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils')) ||
     (pkgName === '@abeta.dev/india' && subpath === '.') ||
     (pkgName === '@abeta.dev/analytics' && subpath === '.') ||
     (pkgName === '@abeta.dev/push' && (subpath === '.' || subpath === './fcm')) ||
@@ -193,11 +244,24 @@ function extractExportedSymbols(relFile, visited = new Set()) {
     symbols.add(m[1]);
   }
 
-  // Star re-exports: export * from './validators'
-  const starRe = /export\s+\*\s+from\s+['"](\.[^'"]+)['"]/g;
+  // Star re-exports: export * from './validators' or Facade workspace re-exports '@abeta.dev/core*'
+  const WORKSPACE_FACADE_MAP = {
+    '@abeta.dev/core': 'packages/core/src/index.ts',
+    '@abeta.dev/core/utils': 'packages/core/src/utils.ts',
+    '@abeta.dev/core/hooks': 'packages/core/src/hooks/index.ts',
+  };
+  const starRe = /export\s+\*\s+from\s+['"]([^'"]+)['"]/g;
   while ((m = starRe.exec(content)) !== null) {
+    const spec = m[1];
+    if (WORKSPACE_FACADE_MAP[spec]) {
+      for (const sym of extractExportedSymbols(WORKSPACE_FACADE_MAP[spec], visited)) {
+        symbols.add(sym);
+      }
+      continue;
+    }
+    if (!spec.startsWith('.')) continue;
     const dir = relFile.includes('/') ? relFile.slice(0, relFile.lastIndexOf('/')) : '.';
-    const targetBase = join(dir, m[1]);
+    const targetBase = join(dir, spec);
     for (const candidate of [`${targetBase}.ts`, `${targetBase}.tsx`, `${targetBase}/index.ts`, `${targetBase}/index.tsx`]) {
       if (existsSync(join(ROOT, candidate))) {
         for (const sym of extractExportedSymbols(candidate, visited)) {

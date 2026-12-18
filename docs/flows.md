@@ -60,8 +60,8 @@ flowchart LR
 ## 3. India Statutory Compliance & FinTech Rendering Flow (`@abeta.dev/india`)
 
 1. **Pure Server / RSC / Node Computation (`@abeta.dev/india`):**
-   - Validate inputs offline via checksum validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`).
-   - Compute deterministic tax splits (`calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`), timezone-safe IST dates (`todayIST`, `formatISTDate`), exact integer-paise INR strings (`rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`), statutory checks (`CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel` with `2026-04-01` IST cutoff), and regional currency formatting (`formatLakhs`, `formatCrores`).
+   - Validate inputs offline via checksum validators (`validateGSTIN` with ISO/IEC 7064 Mod-36 checksum / `computeGSTINCheckDigit` / `isValidGSTINChecksum`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`).
+   - Compute deterministic tax splits (`calculateGstTdsPaise` pure BigInt integer-paise FY 2026-27 GST/TDS & Section 194R barter/benefit engine; `calculateGSTSplit` → intra-state CGST/SGST vs. inter-state IGST; `calculateTDS`), timezone-safe IST dates (`todayIST`, `formatISTDate`), exact integer-paise INR strings (`rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`), statutory checks (`CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel` with `2026-04-01` IST cutoff), and regional currency formatting (`formatLakhs`, `formatCrores`).
    - Build validated NPCI UPI payment links via `generateUpiPayUri` / `validateUpiId` / `parseUpiPayUri` and resolve locations from `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`.
 2. **Interactive Client Presentation (`@abeta.dev/india/react` & `@abeta.dev/ui`):**
    - Pass pre-validated server props into `'use client'` cards (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`). Optional peer dependency on `@abeta.dev/ui` guarantees backend Node consumers never install React or UI code.
@@ -111,9 +111,9 @@ flowchart LR
 ## 6. Build, CI Truth Gate & Dual-Registry Release Flow
 
 1. **Deterministic Workspace Build Order (`npm run build:packages && npm run build`):**
-   - `@abeta.dev/ui` → `@abeta.dev/india` → `@abeta.dev/talent` → `@abeta.dev/auth` → `@abeta.dev/analytics` → `@abeta.dev/push` → `@abeta.dev/mcp` → root `@abeta.dev/react-libs` (with Tailwind CSS v4 standalone CSS compilation via `scripts/build-css.mjs`).
+   - `@abeta.dev/core` → `@abeta.dev/ui` → `@abeta.dev/india` → `@abeta.dev/talent` → `@abeta.dev/auth` → `@abeta.dev/analytics` → `@abeta.dev/push` → `@abeta.dev/mcp` → root `@abeta.dev/react-libs` (with Tailwind CSS v4 standalone CSS + `tokens-base.css` compilation via `scripts/build-css.mjs`).
 2. **Pull Request CI Pipeline (`.github/workflows/ci.yml` + CodeQL):**
-   - Parallel lanes: `Static Analysis & Storybook` (`tsc`, `eslint --max-warnings 0`, Storybook static build) + `Test Suite & Performance Gate` (Vitest + V8 coverage + SSR smoke + P95 render SLA `<= 750ms`) + `Build & Release Integrity` (`verify:release`, `check:exports`, `check:directives`, `check:size`, `check:types-packages` zero-`--ignore-rules` `attw`, `check:truth` Checks A–I, `verify:packed-consumers` across all 8 packed tarballs).
+   - Parallel lanes: `Static Analysis & Storybook` (`tsc`, `eslint --max-warnings 0`, Storybook static build) + `Test Suite & Performance Gate` (Vitest + V8 coverage + SSR `hydrateRoot` smoke + P95 render SLA `<= 750ms`) + `Build & Release Integrity` (`verify:release`, `check:exports`, `check:directives`, `check:size`, `check:types-packages` zero-`--ignore-rules` `attw`, `check:truth` Checks A–I, `verify:packed-consumers` across all 9 packed tarballs + zero-optional-peers Vite client & SSR smoke).
    - Required `validate` gate joins all three lanes.
 3. **Merge to `main`:**
    - Automatically triggers `Deploy to GitHub Pages`, publishing Storybook + `llms.txt` + `llms-full.txt` + `context-graph.json` + `rag-chunks.jsonl` + `registry.json` + `sitemap.xml` to `https://abeta-dev.github.io/react-libs/`.

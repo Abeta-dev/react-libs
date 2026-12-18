@@ -25,11 +25,12 @@ import {
 describe("@abeta.dev/react-libs/india", () => {
   describe("Validators & Regex", () => {
     it("validates GSTIN correctly", () => {
-      expect(REGEX_GSTIN.test("27AADCA1234D1Z5")).toBe(true);
-      expect(REGEX_GSTIN.test("29AADCA1234D1ZA")).toBe(true);
+      expect(REGEX_GSTIN.test("27AAPFU0939F1ZV")).toBe(true);
+      expect(REGEX_GSTIN.test("29AADCA1234D1Z7")).toBe(true);
       expect(REGEX_GSTIN.test("INVALID")).toBe(false);
 
-      expect(validateGSTIN("27AADCA1234D1Z5")).toBeUndefined();
+      expect(validateGSTIN("27AAPFU0939F1ZV")).toBeUndefined();
+      expect(validateGSTIN("27AAPFU0939F1Z0")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
       expect(validateGSTIN("")).toBe("GST Number is required");
       expect(validateGSTIN("INVALID")).toBe(VALIDATION_MESSAGES_IN.gstin);
     });
@@ -72,7 +73,7 @@ describe("@abeta.dev/react-libs/india", () => {
 
     it("validates FSSAI numbers correctly", () => {
       expect(REGEX_FSSAI.test("12345678901234")).toBe(true);
-      expect(validateFSSAI("")).toBeUndefined(); // optional
+      expect(validateFSSAI("")).toBe("FSSAI license number is required");
       expect(validateFSSAI("12345678901234")).toBeUndefined();
       expect(validateFSSAI("123")).toBe(VALIDATION_MESSAGES_IN.fssai);
     });

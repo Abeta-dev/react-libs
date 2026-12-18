@@ -26,7 +26,7 @@ Before writing or editing code, follow the repository's fixed grounding sequence
 # Build root omnibus library and compile Tailwind CSS v4
 npm run build
 
-# Build all seven scoped workspace packages (@abeta.dev/{ui,india,talent,auth,analytics,push,mcp})
+# Build all eight scoped workspace packages (@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp})
 npm run build:packages
 
 # Rebuild only Tailwind CSS v4 theme and utility bundle

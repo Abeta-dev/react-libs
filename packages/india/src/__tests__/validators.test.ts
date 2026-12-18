@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   validateGSTIN,
+  computeGSTINCheckDigit,
+  isValidGSTINChecksum,
+  isValidGSTINStateCode,
   validatePAN,
   validatePhoneIN,
   validateIFSC,
@@ -13,9 +16,49 @@ import {
 
 describe("India Validators Defensive & Runtime Robustness", () => {
   describe("validateGSTIN", () => {
-    it("validates correct GSTIN", () => {
-      expect(validateGSTIN("27AADCA1234D1Z5")).toBeUndefined();
-      expect(validateGSTIN("29AADCA1234D1ZA")).toBeUndefined();
+    it("validates checksum-correct GSTIN (ISO/IEC 7064 Mod-36)", () => {
+      expect(computeGSTINCheckDigit("27AAPFU0939F1Z")).toBe("V");
+      expect(computeGSTINCheckDigit("27AADCA1234D1Z")).toBe("B");
+      expect(computeGSTINCheckDigit("29AADCA1234D1Z")).toBe("7");
+      expect(isValidGSTINChecksum("27AAPFU0939F1ZV")).toBe(true);
+      expect(isValidGSTINChecksum("27AADCA1234D1ZB")).toBe(true);
+      expect(validateGSTIN("27AAPFU0939F1ZV")).toBeUndefined();
+      expect(validateGSTIN("27AADCA1234D1ZB")).toBeUndefined();
+      expect(validateGSTIN("29AADCA1234D1Z7")).toBeUndefined();
+    });
+
+    it("rejects corrupted Mod-36 check digit by default and supports verifyChecksum: false opt-out", () => {
+      expect(isValidGSTINChecksum("27AAPFU0939F1Z0")).toBe(false);
+      expect(validateGSTIN("27AAPFU0939F1Z0")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5")).toBe(VALIDATION_MESSAGES_IN.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5", { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.gstinChecksum);
+      expect(validateGSTIN("27AADCA1234D1Z5", { verifyChecksum: false })).toBeUndefined();
+    });
+
+    it("rejects invalid 2-digit GST state codes (e.g. 00, 39, 50, 98) while allowing 01–38, 97, and 99", () => {
+      expect(isValidGSTINStateCode("01")).toBe(true);
+      expect(isValidGSTINStateCode("27")).toBe(true);
+      expect(isValidGSTINStateCode("38")).toBe(true);
+      expect(isValidGSTINStateCode("97")).toBe(true);
+      expect(isValidGSTINStateCode("99")).toBe(true);
+      expect(isValidGSTINStateCode("00")).toBe(false);
+      expect(isValidGSTINStateCode("39")).toBe(false);
+      expect(isValidGSTINStateCode("50")).toBe(false);
+      expect(isValidGSTINStateCode("98")).toBe(false);
+
+      const bad00 = `00AAPFU0939F1Z${computeGSTINCheckDigit("00AAPFU0939F1Z")}`;
+      const bad50 = `50AAPFU0939F1Z${computeGSTINCheckDigit("50AAPFU0939F1Z")}`;
+      const ok97 = `97AAPFU0939F1Z${computeGSTINCheckDigit("97AAPFU0939F1Z")}`;
+      const ok99 = `99AAPFU0939F1Z${computeGSTINCheckDigit("99AAPFU0939F1Z")}`;
+
+      expect(isValidGSTINChecksum(bad00)).toBe(false);
+      expect(isValidGSTINChecksum(bad50)).toBe(false);
+      expect(validateGSTIN(bad00)).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad50)).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad50, { verifyChecksum: false })).toBe(VALIDATION_MESSAGES_IN.gstin);
+      expect(validateGSTIN(bad00, { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.gstin);
+      expect(validateGSTIN(ok97)).toBeUndefined();
+      expect(validateGSTIN(ok99)).toBeUndefined();
     });
 
     it("returns error on invalid GSTIN", () => {
@@ -33,8 +76,14 @@ describe("India Validators Defensive & Runtime Robustness", () => {
   });
 
   describe("validatePAN", () => {
-    it("validates correct PAN", () => {
+    it("validates correct PAN and enforces official ITD 4th-character entity codes", () => {
       expect(validatePAN("AADCA1234D")).toBeUndefined();
+      expect(validatePAN("ABCPA1234D")).toBeUndefined();
+      expect(validatePAN("AAATA1234D")).toBeUndefined();
+      // 'Z' is not a valid ITD PAN entity type code
+      expect(validatePAN("AADZA1234D")).toBe(VALIDATION_MESSAGES_IN.pan);
+      const badEntityGstin = `27AADZA1234D1Z${computeGSTINCheckDigit("27AADZA1234D1Z")}`;
+      expect(validateGSTIN(badEntityGstin)).toBe(VALIDATION_MESSAGES_IN.gstin);
     });
 
     it("returns error on invalid PAN", () => {
@@ -100,8 +149,9 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateBankAccountIN("1234 5678 9012")).toBeUndefined();
     });
 
-    it("returns error on invalid bank accounts", () => {
+    it("returns error on invalid bank accounts including all-zero numbers", () => {
       expect(validateBankAccountIN("1234")).toBe(VALIDATION_MESSAGES_IN.bankAccount);
+      expect(validateBankAccountIN("000000000000")).toBe(VALIDATION_MESSAGES_IN.bankAccount);
       expect(validateBankAccountIN("1234", { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.bankAccount);
     });
 
@@ -119,11 +169,12 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateFSSAI("12345678901234")).toBeUndefined();
     });
 
-    it("returns undefined for empty, null, or undefined as FSSAI is optional", () => {
-      expect(validateFSSAI("")).toBeUndefined();
-      expect(validateFSSAI("   ")).toBeUndefined();
-      expect(validateFSSAI(null as unknown as string)).toBeUndefined();
-      expect(validateFSSAI(undefined)).toBeUndefined();
+    it("returns required error for empty, null, or undefined FSSAI consistently with other validators", () => {
+      expect(validateFSSAI("")).toBe("FSSAI license number is required");
+      expect(validateFSSAI("   ")).toBe("FSSAI license number is required");
+      expect(validateFSSAI(null as unknown as string)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined, { language: "hi" })).toBe("FSSAI लाइसेंस संख्या आवश्यक है");
     });
 
     it("returns error on invalid FSSAI numbers", () => {

@@ -14,7 +14,7 @@
 ## Installation
 
 ```bash
-npm install @abeta.dev/ui
+npm install @abeta.dev/ui lucide-react
 ```
 
 Ensure React 18 or 19 is installed in your project:
@@ -23,7 +23,7 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Optional peer dependencies**: Heavy domain features (`recharts`, `cmdk`, `vaul`, `embla-carousel-react`, `react-day-picker`, `react-hook-form`, `react-pdf`, `next-themes`, `canvas-confetti`) are declared as **optional** peer dependencies. Install only the ones backing the components you use.
+> **Zero-optional-peer root barrel (`v0.28.0`)**: Importing `@abeta.dev/ui` root pulls **zero** optional peers! Heavy domain features (`recharts`, `cmdk`, `vaul`, `embla-carousel-react`, `react-day-picker`, `react-hook-form`, `react-pdf`, `pdfjs-dist`, `canvas-confetti`) are strictly isolated on their dedicated leaf subpaths (`./chart`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./carousel`, `./calendar`, `./date-range-picker`, `./form`, `./pdf`, `./pdf-canvas`, `./confetti`). `Toaster` uses a built-in zero-`next-themes` DOM theme adapter.
 
 ---
 
@@ -41,7 +41,17 @@ Import `@abeta.dev/ui/theme.css` in your global stylesheet (e.g. `app/globals.cs
 @source "../node_modules/@abeta.dev/ui";
 ```
 
-This registers all semantic CSS tokens (`--primary`, `--background`, `--card`, `--muted`, `--destructive`, `--border`, `--chart-1..5`, `--sidebar-*`) with Tailwind v4's `@theme inline` directive and ships Radix UI overlay animations and `prefers-reduced-motion` accessibility rules.
+This registers all semantic CSS tokens (`--primary`, `--background`, `--card`, `--muted`, `--destructive`, `--success`, `--warning`, `--info`, `--border`, `--chart-1..5`, `--sidebar-*`) with Tailwind v4's `@theme inline` directive and ships Radix UI overlay animations and `prefers-reduced-motion` accessibility rules.
+
+### Option 1B: Tailwind CSS v4 Collision-Free Token Adapter (`@abeta.dev/ui/tokens-base.css`)
+
+If your host app already defines its own `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens, import `@abeta.dev/ui/tokens-base.css` instead of `theme.css` to expose `--abeta-*` alias variables with safe fallbacks and zero host token collisions:
+
+```css
+@import "tailwindcss";
+@import "@abeta.dev/ui/tokens-base.css";
+@source "../node_modules/@abeta.dev/ui";
+```
 
 ### Option 2: Zero-Tailwind / Tailwind v3 / Plain CSS
 

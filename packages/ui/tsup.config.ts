@@ -1,10 +1,14 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { defineConfig } from "tsup";
+import {
+  cleanDuplicateUseClientInDir,
+  cleanDuplicateUseClientInFiles,
+} from "../../scripts/tsup-helpers.mjs";
 
 const EXTERNAL = [
   /^react(\/.+)?$/,
   /^react-dom(\/.+)?$/,
+  /^@abeta\.dev\/core(\/.+)?$/,
   /^date-fns(\/.+)?$/,
   /^pdfjs-dist(\/.+)?$/,
   /^react-pdf(\/.+)?$/,
@@ -15,24 +19,15 @@ const EXTERNAL = [
   "vaul",
   /^react-hook-form(\/.+)?$/,
   /^react-day-picker(\/.+)?$/,
-  "next-themes",
   /^lucide-react(\/.+)?$/,
   "sonner",
   "input-otp",
-  "qrcode",
   /^react-resizable-panels(\/.+)?$/,
   "class-variance-authority",
   "clsx",
   "tailwind-merge",
   /^@radix-ui\/.+/,
 ];
-
-function stripDuplicateUseClient(content: string): string {
-  return content.replace(
-    /^('use client';\r?\n(?:"use strict";\r?\n)?)(?:["']use client["'];?)/,
-    "$1"
-  );
-}
 
 export default defineConfig((options) => {
   if (!options.watch) {
@@ -45,8 +40,24 @@ export default defineConfig((options) => {
       entry: {
         index: "src/index.ts",
         pdf: "src/data-display/pdf-viewer.tsx",
+        "pdf-canvas": "src/data-display/pdf-canvas-viewer.tsx",
         button: "src/forms/button.tsx",
         dialog: "src/overlays/dialog.tsx",
+        "responsive-dialog": "src/overlays/responsive-dialog.tsx",
+        "accessible-tab-bar": "src/navigation/accessible-tab-bar.tsx",
+        "error-boundary": "src/feedback/error-boundary.tsx",
+        "empty-state": "src/feedback/empty-state.tsx",
+        "rag-badge": "src/data-display/rag-badge.tsx",
+        switch: "src/forms/switch.tsx",
+        tabs: "src/navigation/tabs.tsx",
+        slider: "src/forms/slider.tsx",
+        "copy-button": "src/feedback/copy-button.tsx",
+        "install-pwa-banner": "src/feedback/install-pwa-banner.tsx",
+        "network-status-banner": "src/feedback/network-status-banner.tsx",
+        "expiry-alert-strip": "src/feedback/expiry-alert-strip.tsx",
+        toast: "src/feedback/toast.tsx",
+        field: "src/forms/field.tsx",
+        "input-group": "src/forms/input-group.tsx",
         card: "src/layout/card.tsx",
         badge: "src/data-display/badge.tsx",
         input: "src/forms/input.tsx",
@@ -61,8 +72,11 @@ export default defineConfig((options) => {
         calendar: "src/core/calendar.tsx",
         "date-range-picker": "src/core/date-range-picker.tsx",
         command: "src/overlays/command.tsx",
+        combobox: "src/forms/combobox.tsx",
+        "async-select": "src/forms/async-select.tsx",
         chart: "src/data-display/chart.tsx",
         carousel: "src/data-display/carousel.tsx",
+        confetti: "src/feedback/success-micro-interaction.tsx",
       },
       format: ["esm", "cjs"],
       dts: true,
@@ -75,19 +89,10 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        for (const file of readdirSync("dist")) {
-          if (!file.endsWith(".js") && !file.endsWith(".cjs")) continue;
-          if (file === "utils.js" || file === "utils.cjs") continue;
-          const fullPath = join("dist", file);
-          const content = readFileSync(fullPath, "utf8");
-          const cleaned = stripDuplicateUseClient(content);
-          if (cleaned !== content) {
-            writeFileSync(fullPath, cleaned, "utf8");
-          }
-        }
+        cleanDuplicateUseClientInDir("dist", ["utils.js", "utils.cjs"]);
       },
     },
-    // 2. Lightweight Pure Hooks Subpath (zero Radix/Recharts/Lucide bloat)
+    // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)
     {
       entry: {
         hooks: "src/hooks/index.ts",
@@ -103,15 +108,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        for (const file of ["hooks.js", "hooks.cjs"]) {
-          const fullPath = join("dist", file);
-          if (!existsSync(fullPath)) continue;
-          const content = readFileSync(fullPath, "utf8");
-          const cleaned = stripDuplicateUseClient(content);
-          if (cleaned !== content) {
-            writeFileSync(fullPath, cleaned, "utf8");
-          }
-        }
+        cleanDuplicateUseClientInFiles("dist", ["hooks.js", "hooks.cjs"]);
       },
     },
     // 3. Dedicated Hook Entry Point (Isolated build eliminates shared DTS chunks e.g. use-toast-[hash].d.ts)
@@ -130,7 +127,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
     },
-    // 4. Universal / Server-Safe Utilities (Zero 'use client' directive)
+    // 4. Universal / Server-Safe Utilities Facade (Zero 'use client' directive)
     {
       entry: {
         utils: "src/utils.ts",

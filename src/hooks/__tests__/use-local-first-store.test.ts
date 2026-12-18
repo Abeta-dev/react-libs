@@ -179,4 +179,26 @@ describe("useLocalFirstStore", () => {
     expect(success).toBe(true);
     expect(result.current.data).toEqual({ name: "imported" });
   });
+
+  it("resets state to initialValue when switching key to an unpopulated localStorage key", () => {
+    window.localStorage.setItem(
+      "tenant-a",
+      JSON.stringify({ _v: 1, _data: { name: "Tenant A Secret" } })
+    );
+
+    const { result, rerender } = renderHook(
+      ({ storeKey }: { storeKey: string }) =>
+        useLocalFirstStore({
+          key: storeKey,
+          initialValue: { name: "empty" },
+        }),
+      { initialProps: { storeKey: "tenant-a" } }
+    );
+
+    expect(result.current.data).toEqual({ name: "Tenant A Secret" });
+
+    // Switch to an unpopulated key: must NOT leak Tenant A's data
+    rerender({ storeKey: "tenant-b-unpopulated" });
+    expect(result.current.data).toEqual({ name: "empty" });
+  });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/ui",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
   "keywords": [
     "react",
@@ -83,6 +83,16 @@
         "default": "./dist/pdf.cjs"
       }
     },
+    "./pdf-canvas": {
+      "import": {
+        "types": "./dist/pdf-canvas.d.ts",
+        "default": "./dist/pdf-canvas.js"
+      },
+      "require": {
+        "types": "./dist/pdf-canvas.d.cts",
+        "default": "./dist/pdf-canvas.cjs"
+      }
+    },
     "./hooks": {
       "import": {
         "types": "./dist/hooks.d.ts",
@@ -121,6 +131,156 @@
       "require": {
         "types": "./dist/dialog.d.cts",
         "default": "./dist/dialog.cjs"
+      }
+    },
+    "./responsive-dialog": {
+      "import": {
+        "types": "./dist/responsive-dialog.d.ts",
+        "default": "./dist/responsive-dialog.js"
+      },
+      "require": {
+        "types": "./dist/responsive-dialog.d.cts",
+        "default": "./dist/responsive-dialog.cjs"
+      }
+    },
+    "./accessible-tab-bar": {
+      "import": {
+        "types": "./dist/accessible-tab-bar.d.ts",
+        "default": "./dist/accessible-tab-bar.js"
+      },
+      "require": {
+        "types": "./dist/accessible-tab-bar.d.cts",
+        "default": "./dist/accessible-tab-bar.cjs"
+      }
+    },
+    "./error-boundary": {
+      "import": {
+        "types": "./dist/error-boundary.d.ts",
+        "default": "./dist/error-boundary.js"
+      },
+      "require": {
+        "types": "./dist/error-boundary.d.cts",
+        "default": "./dist/error-boundary.cjs"
+      }
+    },
+    "./empty-state": {
+      "import": {
+        "types": "./dist/empty-state.d.ts",
+        "default": "./dist/empty-state.js"
+      },
+      "require": {
+        "types": "./dist/empty-state.d.cts",
+        "default": "./dist/empty-state.cjs"
+      }
+    },
+    "./rag-badge": {
+      "import": {
+        "types": "./dist/rag-badge.d.ts",
+        "default": "./dist/rag-badge.js"
+      },
+      "require": {
+        "types": "./dist/rag-badge.d.cts",
+        "default": "./dist/rag-badge.cjs"
+      }
+    },
+    "./switch": {
+      "import": {
+        "types": "./dist/switch.d.ts",
+        "default": "./dist/switch.js"
+      },
+      "require": {
+        "types": "./dist/switch.d.cts",
+        "default": "./dist/switch.cjs"
+      }
+    },
+    "./tabs": {
+      "import": {
+        "types": "./dist/tabs.d.ts",
+        "default": "./dist/tabs.js"
+      },
+      "require": {
+        "types": "./dist/tabs.d.cts",
+        "default": "./dist/tabs.cjs"
+      }
+    },
+    "./slider": {
+      "import": {
+        "types": "./dist/slider.d.ts",
+        "default": "./dist/slider.js"
+      },
+      "require": {
+        "types": "./dist/slider.d.cts",
+        "default": "./dist/slider.cjs"
+      }
+    },
+    "./copy-button": {
+      "import": {
+        "types": "./dist/copy-button.d.ts",
+        "default": "./dist/copy-button.js"
+      },
+      "require": {
+        "types": "./dist/copy-button.d.cts",
+        "default": "./dist/copy-button.cjs"
+      }
+    },
+    "./install-pwa-banner": {
+      "import": {
+        "types": "./dist/install-pwa-banner.d.ts",
+        "default": "./dist/install-pwa-banner.js"
+      },
+      "require": {
+        "types": "./dist/install-pwa-banner.d.cts",
+        "default": "./dist/install-pwa-banner.cjs"
+      }
+    },
+    "./network-status-banner": {
+      "import": {
+        "types": "./dist/network-status-banner.d.ts",
+        "default": "./dist/network-status-banner.js"
+      },
+      "require": {
+        "types": "./dist/network-status-banner.d.cts",
+        "default": "./dist/network-status-banner.cjs"
+      }
+    },
+    "./expiry-alert-strip": {
+      "import": {
+        "types": "./dist/expiry-alert-strip.d.ts",
+        "default": "./dist/expiry-alert-strip.js"
+      },
+      "require": {
+        "types": "./dist/expiry-alert-strip.d.cts",
+        "default": "./dist/expiry-alert-strip.cjs"
+      }
+    },
+    "./toast": {
+      "import": {
+        "types": "./dist/toast.d.ts",
+        "default": "./dist/toast.js"
+      },
+      "require": {
+        "types": "./dist/toast.d.cts",
+        "default": "./dist/toast.cjs"
+      }
+    },
+    "./field": {
+      "import": {
+        "types": "./dist/field.d.ts",
+        "default": "./dist/field.js"
+      },
+      "require": {
+        "types": "./dist/field.d.cts",
+        "default": "./dist/field.cjs"
+      }
+    },
+    "./input-group": {
+      "import": {
+        "types": "./dist/input-group.d.ts",
+        "default": "./dist/input-group.js"
+      },
+      "require": {
+        "types": "./dist/input-group.d.cts",
+        "default": "./dist/input-group.cjs"
       }
     },
     "./card": {
@@ -263,6 +423,26 @@
         "default": "./dist/command.cjs"
       }
     },
+    "./combobox": {
+      "import": {
+        "types": "./dist/combobox.d.ts",
+        "default": "./dist/combobox.js"
+      },
+      "require": {
+        "types": "./dist/combobox.d.cts",
+        "default": "./dist/combobox.cjs"
+      }
+    },
+    "./async-select": {
+      "import": {
+        "types": "./dist/async-select.d.ts",
+        "default": "./dist/async-select.js"
+      },
+      "require": {
+        "types": "./dist/async-select.d.cts",
+        "default": "./dist/async-select.cjs"
+      }
+    },
     "./chart": {
       "import": {
         "types": "./dist/chart.d.ts",
@@ -283,10 +463,22 @@
         "default": "./dist/carousel.cjs"
       }
     },
+    "./confetti": {
+      "import": {
+        "types": "./dist/confetti.d.ts",
+        "default": "./dist/confetti.js"
+      },
+      "require": {
+        "types": "./dist/confetti.d.cts",
+        "default": "./dist/confetti.cjs"
+      }
+    },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
     "./theme.css": "./dist/theme.css",
-    "./styles/theme.css": "./dist/theme.css"
+    "./styles/theme.css": "./dist/theme.css",
+    "./tokens-base.css": "./dist/tokens-base.css",
+    "./styles/tokens-base.css": "./dist/tokens-base.css"
   },
   "typesVersions": {
     "*": {
@@ -295,6 +487,9 @@
       ],
       "pdf": [
         "./dist/pdf.d.ts"
+      ],
+      "pdf-canvas": [
+        "./dist/pdf-canvas.d.ts"
       ],
       "hooks": [
         "./dist/hooks.d.ts"
@@ -307,6 +502,51 @@
       ],
       "dialog": [
         "./dist/dialog.d.ts"
+      ],
+      "responsive-dialog": [
+        "./dist/responsive-dialog.d.ts"
+      ],
+      "accessible-tab-bar": [
+        "./dist/accessible-tab-bar.d.ts"
+      ],
+      "error-boundary": [
+        "./dist/error-boundary.d.ts"
+      ],
+      "empty-state": [
+        "./dist/empty-state.d.ts"
+      ],
+      "rag-badge": [
+        "./dist/rag-badge.d.ts"
+      ],
+      "switch": [
+        "./dist/switch.d.ts"
+      ],
+      "tabs": [
+        "./dist/tabs.d.ts"
+      ],
+      "slider": [
+        "./dist/slider.d.ts"
+      ],
+      "copy-button": [
+        "./dist/copy-button.d.ts"
+      ],
+      "install-pwa-banner": [
+        "./dist/install-pwa-banner.d.ts"
+      ],
+      "network-status-banner": [
+        "./dist/network-status-banner.d.ts"
+      ],
+      "expiry-alert-strip": [
+        "./dist/expiry-alert-strip.d.ts"
+      ],
+      "toast": [
+        "./dist/toast.d.ts"
+      ],
+      "field": [
+        "./dist/field.d.ts"
+      ],
+      "input-group": [
+        "./dist/input-group.d.ts"
       ],
       "card": [
         "./dist/card.d.ts"
@@ -350,11 +590,20 @@
       "command": [
         "./dist/command.d.ts"
       ],
+      "combobox": [
+        "./dist/combobox.d.ts"
+      ],
+      "async-select": [
+        "./dist/async-select.d.ts"
+      ],
       "chart": [
         "./dist/chart.d.ts"
       ],
       "carousel": [
         "./dist/carousel.d.ts"
+      ],
+      "confetti": [
+        "./dist/confetti.d.ts"
       ]
     }
   },
@@ -365,6 +614,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
+    "@abeta.dev/core": "^0.28.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -396,8 +646,6 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "input-otp": "^1.4.2",
-    "lucide-react": "^0.577.0",
-    "qrcode": "^1.5.4",
     "react-resizable-panels": "^4.7.5",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0"
@@ -406,13 +654,14 @@
     "canvas-confetti": "^1.9.4",
     "cmdk": "^1.1.1",
     "embla-carousel-react": "^8.6.0",
-    "next-themes": "^0.4.6",
+    "lucide-react": ">=0.450.0",
+    "pdfjs-dist": ">=4.0.0",
     "react": "^18.2.0 || ^19.0.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^18.2.0 || ^19.0.0",
     "react-hook-form": "^7.72.0",
     "react-pdf": "^10.0.0",
-    "recharts": "^3.8.0",
+    "recharts": ">=3.0.0 <4.0.0",
     "vaul": "^1.1.2"
   },
   "peerDependenciesMeta": {
@@ -425,7 +674,7 @@
     "embla-carousel-react": {
       "optional": true
     },
-    "next-themes": {
+    "pdfjs-dist": {
       "optional": true
     },
     "react-day-picker": {

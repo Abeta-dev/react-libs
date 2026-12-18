@@ -1,0 +1,25 @@
+/**
+ * @module @abeta.dev/core/utils
+ *
+ * Pure RSC/Node-safe utilities: class merging (`cn`), formatters, masking,
+ * HTML/URL sanitization, CWE-1236 CSV/XLSX builders & bounded RFC 4180 CSV parser,
+ * RAG status/expiry evaluators, HTTP helpers, and headless offline retry queue.
+ *
+ * 100% Pure: Zero React, zero Radix UI, zero Lucide, and zero `'use client'` directive.
+ */
+
+export { cn } from "./lib/utils";
+export * from "./lib/formatters";
+export * from "./lib/masking";
+export * from "./lib/html";
+export * from "./lib/url";
+export * from "./lib/spreadsheet";
+export * from "./lib/status-helpers";
+export * from "./lib/xlsx-writer";
+export * from "./lib/http";
+export * from "./lib/offline-retry-queue";
+export {
+  buildPrintDocumentHtml,
+  printHtmlDocument,
+  type PrintHtmlDocumentOptions,
+} from "./lib/print";

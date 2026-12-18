@@ -58,12 +58,16 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
     const upiUri = React.useMemo(() => {
       if (!validation.isValid) return "";
-      return generateUpiPayUri({
-        upiId,
-        payeeName,
-        amount,
-        transactionNote,
-      });
+      try {
+        return generateUpiPayUri({
+          upiId,
+          payeeName,
+          amount: typeof amount === "number" && Number.isFinite(amount) ? amount : undefined,
+          transactionNote,
+        });
+      } catch {
+        return "";
+      }
     }, [upiId, payeeName, amount, transactionNote, validation.isValid]);
 
     React.useEffect(() => {

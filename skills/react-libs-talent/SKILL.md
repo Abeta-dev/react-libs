@@ -1,14 +1,14 @@
 ---
 name: react-libs-talent
-description: Implementation guide for @abeta.dev/talent (v0.27.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
+description: Implementation guide for @abeta.dev/talent (v0.28.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
 ---
 
-# `@abeta.dev/talent` Skill (`v0.27.0`)
+# `@abeta.dev/talent` Skill (`v0.28.0`)
 
 ## Installation
 
 ```bash
-npm install @abeta.dev/talent @abeta.dev/ui
+npm install @abeta.dev/talent @abeta.dev/ui lucide-react
 ```
 
 Add `@source "../node_modules/@abeta.dev/talent";` to your Tailwind CSS v4 stylesheet (or import `@abeta.dev/ui/style.css` without Tailwind).

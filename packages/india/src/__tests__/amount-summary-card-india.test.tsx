@@ -64,6 +64,23 @@ describe("AmountSummaryCardIndia & Locations Test Suite", () => {
 
       expect(html).toContain("Priority Clearance");
     });
+
+    it("reconciles fractional-paise CGST Rule 35 tax-inclusive lines accurately", () => {
+      const html = renderToString(
+        <AmountSummaryCardIndia
+          baseAmount={100.1}
+          gstRate={12}
+          isIntraState={true}
+          isTaxInclusive={true}
+        />
+      );
+
+      // 89.37 + 5.36 + 5.37 === 100.10 (exact paise conservation)
+      expect(html).toContain("₹89.37");
+      expect(html).toContain("₹5.36");
+      expect(html).toContain("₹5.37");
+      expect(html).toContain("₹100.10");
+    });
   });
 
   describe("Locations Utilities", () => {

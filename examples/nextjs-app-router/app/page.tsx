@@ -9,7 +9,7 @@ import { VendorCheckout } from "../components/vendor-checkout";
 export default function HomePage() {
   // Runs purely on the server (React Server Component) — zero client JS for statutory logic.
   const vendorName = "Abeta Logistics Pvt Ltd";
-  const gstin = "27AADCA1234D1Z5";
+  const gstin = "27AAPFU0939F1ZV";
   const gstinError = validateGSTIN(gstin);
   const baseAmount = 125000;
   const gstRate = 18;

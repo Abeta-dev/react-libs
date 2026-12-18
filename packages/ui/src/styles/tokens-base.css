@@ -1,0 +1,370 @@
+/*
+ * @abeta.dev/ui — Collision-Free CSS Token Adapter (`tokens-base.css`)
+ *
+ * Designed for host applications using Tailwind CSS v4 with their own
+ * `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*`
+ * tokens (including oklch/hex/rgb host variables). All Abeta internal surfaces,
+ * hover states, charts, and typography bind through `--abeta-*` adapter
+ * variables defined directly as valid CSS colors in `@layer base`, with
+ * component animations/helpers encapsulated in `@layer abeta-ui`.
+ *
+ * Usage in your app's CSS:
+ *   @import "tailwindcss";
+ *   @import "@abeta.dev/ui/tokens-base.css";
+ *   @source "../node_modules/@abeta.dev/ui";
+ *
+ * Host customization (accepts hex, rgb, hsl, or oklch directly on --abeta-*):
+ *   :root {
+ *     --abeta-surface: #ffffff;
+ *     --abeta-primary: oklch(0.55 0.14 185);
+ *     --abeta-accent-hover: #f1f5f9;
+ *   }
+ */
+
+@layer reset, base, abeta-ui, react-libs, components, utilities, overrides;
+
+@theme inline {
+  --spacing-page: var(--abeta-page-padding);
+  --radius-sm: calc(var(--abeta-radius) - 4px);
+  --radius-md: calc(var(--abeta-radius) - 2px);
+  --radius-lg: var(--abeta-radius);
+  --radius-xl: calc(var(--abeta-radius) + 4px);
+
+  /* Core Semantic Surfaces (non-colliding --abeta-* adapter bindings) */
+  --color-background: var(--abeta-surface);
+  --color-foreground: var(--abeta-surface-foreground);
+  --color-card: var(--abeta-card);
+  --color-card-foreground: var(--abeta-card-foreground);
+  --color-popover: var(--abeta-popover);
+  --color-popover-foreground: var(--abeta-popover-foreground);
+  --color-primary: var(--abeta-primary);
+  --color-primary-foreground: var(--abeta-primary-foreground);
+  --color-secondary: var(--abeta-secondary);
+  --color-secondary-foreground: var(--abeta-secondary-foreground);
+  --color-muted: var(--abeta-muted);
+  --color-muted-foreground: var(--abeta-muted-foreground);
+  --color-destructive: var(--abeta-destructive);
+  --color-destructive-foreground: var(--abeta-destructive-foreground);
+  --color-success: var(--abeta-success);
+  --color-success-foreground: var(--abeta-success-foreground);
+  --color-warning: var(--abeta-warning);
+  --color-warning-foreground: var(--abeta-warning-foreground);
+  --color-info: var(--abeta-info);
+  --color-info-foreground: var(--abeta-info-foreground);
+  --color-border: var(--abeta-border);
+  --color-primary-border: var(--abeta-primary-border);
+  --color-accent-border: var(--abeta-accent-border);
+  --color-card-border: var(--abeta-card-border);
+  --color-input: var(--abeta-input);
+  --color-ring: var(--abeta-ring);
+
+  /* Namespaced Hover, Chart & Typography Adapters (never clobber host --color-accent / --font-* / --color-chart-*) */
+  --color-abeta-accent-hover: var(--abeta-accent-hover);
+  --color-abeta-accent-hover-foreground: var(--abeta-accent-hover-foreground);
+  --color-abeta-chart-1: var(--abeta-chart-1);
+  --color-abeta-chart-2: var(--abeta-chart-2);
+  --color-abeta-chart-3: var(--abeta-chart-3);
+  --color-abeta-chart-4: var(--abeta-chart-4);
+  --color-abeta-chart-5: var(--abeta-chart-5);
+  --font-abeta-sans: var(--abeta-font-sans);
+  --font-abeta-display: var(--abeta-font-display);
+
+  /* Sidebar & Outline Controls */
+  --color-sidebar: var(--abeta-sidebar);
+  --color-sidebar-foreground: var(--abeta-sidebar-foreground);
+  --color-sidebar-primary: var(--abeta-sidebar-primary);
+  --color-sidebar-primary-foreground: var(--abeta-sidebar-primary-foreground);
+  --color-sidebar-accent: var(--abeta-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--abeta-sidebar-accent-foreground);
+  --color-sidebar-border: var(--abeta-sidebar-border);
+  --color-sidebar-ring: var(--abeta-sidebar-ring);
+  --color-button-outline: var(--abeta-button-outline);
+  --color-badge-outline: var(--abeta-badge-outline);
+}
+
+/*
+ * Default accent mappings (`@theme default inline`) so UI primitives using
+ * `bg-accent` / `text-accent-foreground` render crisp hover/selected states
+ * out of the box while allowing any host `@theme { --color-accent: ... }`
+ * declaration to take precedence without collision.
+ */
+@theme default inline {
+  --color-accent: var(--abeta-accent-hover);
+  --color-accent-foreground: var(--abeta-accent-hover-foreground);
+}
+
+/* ─── Accessibility: Reduced Motion (WCAG 2.2) ─────────────────────────── */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* ─── Light Mode Adapter Defaults (valid CSS colors; override --abeta-* directly) ─ */
+  :root {
+    --abeta-surface: hsl(210 20% 98%);
+    --abeta-surface-foreground: hsl(222.2 84% 4.9%);
+
+    --abeta-card: hsl(0 0% 100%);
+    --abeta-card-foreground: hsl(222.2 84% 4.9%);
+    --abeta-card-border: hsl(214.3 31.8% 91.4%);
+
+    --abeta-popover: hsl(0 0% 100%);
+    --abeta-popover-foreground: hsl(222.2 84% 4.9%);
+    --abeta-popover-border: hsl(214.3 31.8% 91.4%);
+
+    --abeta-primary: hsl(142.1 76.2% 28%);
+    --abeta-primary-foreground: hsl(355.7 100% 97.3%);
+    --abeta-primary-border: hsl(142.1 76.2% 22%);
+
+    --abeta-secondary: hsl(210 40% 96.1%);
+    --abeta-secondary-foreground: hsl(222.2 47.4% 11.2%);
+    --abeta-secondary-border: hsl(214.3 31.8% 85%);
+
+    --abeta-muted: hsl(210 40% 96.1%);
+    --abeta-muted-foreground: hsl(215.4 16.3% 40%);
+
+    --abeta-accent-hover: hsl(210 40% 96.1%);
+    --abeta-accent-hover-foreground: hsl(222.2 47.4% 11.2%);
+    --abeta-accent-border: hsl(214.3 31.8% 85%);
+
+    --abeta-destructive: hsl(0 84% 45%);
+    --abeta-destructive-foreground: hsl(210 40% 98%);
+    --abeta-destructive-border: hsl(0 84% 38%);
+
+    --abeta-success: hsl(160 84% 28%);
+    --abeta-success-foreground: hsl(0 0% 100%);
+
+    --abeta-warning: hsl(38 92% 50%);
+    --abeta-warning-foreground: hsl(24 80% 10%);
+
+    --abeta-info: hsl(217 91% 45%);
+    --abeta-info-foreground: hsl(0 0% 100%);
+
+    --abeta-border: hsl(214.3 31.8% 91.4%);
+    --abeta-input: hsl(214.3 31.8% 91.4%);
+    --abeta-ring: hsl(142.1 76.2% 28%);
+
+    /* Okabe-Ito Colorblind-Safe Chart Palette (namespaced) */
+    --abeta-chart-1: hsl(210 100% 35%);
+    --abeta-chart-2: hsl(38 100% 45%);
+    --abeta-chart-3: hsl(164 100% 31%);
+    --abeta-chart-4: hsl(26 100% 42%);
+    --abeta-chart-5: hsl(202 80% 63%);
+
+    /* Sidebar */
+    --abeta-sidebar: hsl(0 0% 100%);
+    --abeta-sidebar-foreground: hsl(222.2 84% 4.9%);
+    --abeta-sidebar-primary: hsl(142.1 76.2% 28%);
+    --abeta-sidebar-primary-foreground: hsl(355.7 100% 97.3%);
+    --abeta-sidebar-accent: hsl(210 40% 96.1%);
+    --abeta-sidebar-accent-foreground: hsl(222.2 47.4% 11.2%);
+    --abeta-sidebar-border: hsl(214.3 31.8% 91.4%);
+    --abeta-sidebar-ring: hsl(142.1 76.2% 36.3%);
+
+    /* Typography & Layout (inherit host font stack when defined) */
+    --abeta-font-sans: var(--font-sans, ui-sans-serif, system-ui, -apple-system, sans-serif);
+    --abeta-font-display: var(--font-display, var(--abeta-font-sans));
+    --abeta-radius: var(--radius, 0.5rem);
+    --abeta-page-padding: var(--page-padding, 1.5rem);
+
+    --abeta-button-outline: hsl(214.3 31.8% 80%);
+    --abeta-badge-outline: hsl(214.3 31.8% 85%);
+  }
+
+  /* ─── Dark Mode Adapter Defaults ─────────────────────────────────────── */
+  .dark {
+    --abeta-surface: hsl(222.2 84% 4.9%);
+    --abeta-surface-foreground: hsl(210 40% 98%);
+
+    --abeta-card: hsl(222.2 84% 4.9%);
+    --abeta-card-foreground: hsl(210 40% 98%);
+    --abeta-card-border: hsl(217.2 32.6% 17.5%);
+
+    --abeta-popover: hsl(222.2 84% 4.9%);
+    --abeta-popover-foreground: hsl(210 40% 98%);
+    --abeta-popover-border: hsl(217.2 32.6% 17.5%);
+
+    --abeta-primary: hsl(142.1 70.6% 45.3%);
+    --abeta-primary-foreground: hsl(144.9 80.4% 10%);
+    --abeta-primary-border: hsl(142.1 70.6% 35%);
+
+    --abeta-secondary: hsl(217.2 32.6% 17.5%);
+    --abeta-secondary-foreground: hsl(210 40% 98%);
+    --abeta-secondary-border: hsl(217.2 32.6% 25%);
+
+    --abeta-muted: hsl(217.2 32.6% 17.5%);
+    --abeta-muted-foreground: hsl(215 20.2% 65.1%);
+
+    --abeta-accent-hover: hsl(217.2 32.6% 17.5%);
+    --abeta-accent-hover-foreground: hsl(210 40% 98%);
+    --abeta-accent-border: hsl(217.2 32.6% 25%);
+
+    --abeta-destructive: hsl(0 84.2% 60.2%);
+    --abeta-destructive-foreground: hsl(222.2 84% 4.9%);
+    --abeta-destructive-border: hsl(0 84.2% 50%);
+
+    --abeta-success: hsl(160 72% 40%);
+    --abeta-success-foreground: hsl(156 80% 8%);
+
+    --abeta-warning: hsl(38 92% 56%);
+    --abeta-warning-foreground: hsl(24 80% 10%);
+
+    --abeta-info: hsl(213 94% 62%);
+    --abeta-info-foreground: hsl(222.2 84% 4.9%);
+
+    --abeta-border: hsl(217.2 32.6% 17.5%);
+    --abeta-input: hsl(217.2 32.6% 17.5%);
+    --abeta-ring: hsl(142.1 70.6% 45.3%);
+
+    --abeta-chart-1: hsl(205 100% 65%);
+    --abeta-chart-2: hsl(38 100% 55%);
+    --abeta-chart-3: hsl(164 80% 50%);
+    --abeta-chart-4: hsl(26 100% 60%);
+    --abeta-chart-5: hsl(202 90% 70%);
+
+    --abeta-sidebar: hsl(222.2 84% 4.9%);
+    --abeta-sidebar-foreground: hsl(210 40% 98%);
+    --abeta-sidebar-primary: hsl(142.1 70.6% 45.3%);
+    --abeta-sidebar-primary-foreground: hsl(144.9 80.4% 10%);
+    --abeta-sidebar-accent: hsl(217.2 32.6% 17.5%);
+    --abeta-sidebar-accent-foreground: hsl(210 40% 98%);
+    --abeta-sidebar-border: hsl(217.2 32.6% 17.5%);
+    --abeta-sidebar-ring: hsl(142.1 70.6% 45.3%);
+
+    --abeta-button-outline: hsl(217.2 32.6% 30%);
+    --abeta-badge-outline: hsl(217.2 32.6% 25%);
+  }
+}
+
+/* ─── Radix UI Primitives Keyframes ────────────────────────────────────── */
+@keyframes radix-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes radix-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes radix-content-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes radix-content-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -48%) scale(0.95); }
+}
+@keyframes radix-popup-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes radix-popup-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}
+@keyframes radix-sheet-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes radix-sheet-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes radix-sheet-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes radix-sheet-out-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@keyframes radix-sheet-in-top {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+@keyframes radix-sheet-out-top {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+@keyframes radix-sheet-in-bottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes radix-sheet-out-bottom {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+/* ─── Layered Elevation & Radix Primitives Animations (never beat @layer utilities) ─ */
+@layer abeta-ui {
+  .hover-elevate {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .hover-elevate:hover {
+    transform: translateY(-1px);
+  }
+  .active-elevate-2:active {
+    transform: translateY(0);
+  }
+
+  [data-radix-dialog-overlay][data-state=open],
+  [data-radix-alert-dialog-overlay][data-state=open] {
+    animation: radix-overlay-in 0.15s ease-out;
+  }
+  [data-radix-dialog-overlay][data-state=closed],
+  [data-radix-alert-dialog-overlay][data-state=closed] {
+    animation: radix-overlay-out 0.15s ease-in;
+  }
+  [data-radix-dialog-content][data-state=open],
+  [data-radix-alert-dialog-content][data-state=open] {
+    animation: radix-content-in 0.2s ease-out;
+  }
+  [data-radix-dialog-content][data-state=closed],
+  [data-radix-alert-dialog-content][data-state=closed] {
+    animation: radix-content-out 0.15s ease-in;
+  }
+  [data-radix-dropdown-menu-content][data-state=open],
+  [data-radix-select-content][data-state=open],
+  [data-radix-popover-content][data-state=open],
+  [data-radix-tooltip-content][data-state=open],
+  [data-radix-context-menu-content][data-state=open] {
+    animation: radix-popup-in 0.15s ease-out;
+  }
+  [data-radix-dropdown-menu-content][data-state=closed],
+  [data-radix-select-content][data-state=closed],
+  [data-radix-popover-content][data-state=closed],
+  [data-radix-tooltip-content][data-state=closed],
+  [data-radix-context-menu-content][data-state=closed] {
+    animation: radix-popup-out 0.1s ease-in;
+  }
+  [data-radix-dialog-content][data-side=right][data-state=open] {
+    animation: radix-sheet-in-right 0.3s ease-out;
+  }
+  [data-radix-dialog-content][data-side=right][data-state=closed] {
+    animation: radix-sheet-out-right 0.25s ease-in;
+  }
+  [data-radix-dialog-content][data-side=left][data-state=open] {
+    animation: radix-sheet-in-left 0.3s ease-out;
+  }
+  [data-radix-dialog-content][data-side=left][data-state=closed] {
+    animation: radix-sheet-out-left 0.25s ease-in;
+  }
+  [data-radix-dialog-content][data-side=top][data-state=open] {
+    animation: radix-sheet-in-top 0.3s ease-out;
+  }
+  [data-radix-dialog-content][data-side=top][data-state=closed] {
+    animation: radix-sheet-out-top 0.25s ease-in;
+  }
+  [data-radix-dialog-content][data-side=bottom][data-state=open] {
+    animation: radix-sheet-in-bottom 0.3s ease-out;
+  }
+  [data-radix-dialog-content][data-side=bottom][data-state=closed] {
+    animation: radix-sheet-out-bottom 0.25s ease-in;
+  }
+}

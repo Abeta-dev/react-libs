@@ -5,7 +5,7 @@ description: Discover, import, build, and verify @abeta.dev React 19 UI primitiv
 
 # react-libs Agent Skill
 
-Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.27.0). This covers the seven modular packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
+Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.28.0). This covers the eight modular packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
 
 - **AI Reference Docs**: `public/llms.txt` (`https://abeta-dev.github.io/react-libs/llms.txt`) and `public/llms-full.txt` (`https://abeta-dev.github.io/react-libs/llms-full.txt`).
 - **Starter Templates**: `examples/nextjs-app-router` (Next.js App Router + Tailwind v4) and `examples/vite-react-19` (Vite + React 19 zero-Tailwind).
@@ -18,13 +18,14 @@ Select the most focused package to avoid unnecessary bundle bloat:
 
 | Feature Needed | Recommended Package | Subpath / Entrypoint |
 | :--- | :--- | :--- |
-| **Buttons, Dialogs, Tabs, Status/Expiry, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | `@abeta.dev/ui` (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, `printHtmlDocument`) or micro-bundles like `@abeta.dev/ui/button`, `@abeta.dev/ui/card` |
-| **RSC Pure Utilities & Zero-Dep CSV/XLSX (`buildXlsxBlob`, `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe) |
-| **Lightweight Pure React Hooks (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks` (`'use client'`, zero Radix/Recharts/Lucide bloat) |
-| **Isolated PDF Viewer (`PdfViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` (Client-only, isolates `pdfjs-dist`) |
+| **Zero-Radix Pure Utilities & SSR-Safe Hooks** | `@abeta.dev/core` | `@abeta.dev/core` / `./utils` (RSC-safe) and `@abeta.dev/core/hooks` (`'use client'`, zero Radix/Lucide) |
+| **Buttons, Dialogs, Tabs, Status/Expiry, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | Zero-optional-peer `@abeta.dev/ui` root or 37 micro-bundles (`./button`, `./responsive-dialog`, `./accessible-tab-bar`, `./command`, `./chart`, etc.) |
+| **RSC Pure Utilities & Zero-Dep CSV/XLSX (`buildXlsxBlob`, `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe facade over `@abeta.dev/core/utils`) |
+| **Lightweight Pure React Hooks (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`, `useLocalStorage`, `usePWAInstall`, `usePlatform`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks` (`'use client'`, SSR-hydration-safe facade over `@abeta.dev/core/hooks`) |
+| **CSP-Safe Sandboxed PDF Viewer (`PdfViewer`, `PdfCanvasViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` & `@abeta.dev/ui/pdf-canvas` (zero `unpkg.com`, default `sandboxed = true`, direct `pdfjs-dist` v4/v5/v6) |
 | **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |
-| **Tailwind v4 Tokens / Zero-Tailwind CSS** | `@abeta.dev/ui` | `@abeta.dev/ui/theme.css` / `@abeta.dev/ui/style.css` |
-| **Zero-Bloat GSTIN, PAN, IFSC, Tax Splits, IST Dates, Exact-Paise INR & UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
+| **Tailwind v4 Tokens / Collision-Free Adapter / Zero-Tailwind CSS** | `@abeta.dev/ui` | `@abeta.dev/ui/theme.css` / `@abeta.dev/ui/tokens-base.css` / `@abeta.dev/ui/style.css` |
+| **Zero-Bloat Mod-36 GSTIN, PAN, IFSC, FY 2026-27 Paise GST/TDS/194R (`calculateGstTdsPaise`), IST Dates & UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
 | **UPI QR Standee Card, GST Summary Card** | `@abeta.dev/india` | `@abeta.dev/india/react` (`'use client'`) |
 | **Certificates, Checkpoints, Diagnostic Quiz, Kanban** | `@abeta.dev/talent` | `@abeta.dev/talent` (`'use client'`) |
 | **Headless Auth Client, Cookie Refresh, JWT, RBAC, Feature Flags & Impersonation** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`) |

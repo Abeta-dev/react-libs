@@ -1,7 +1,7 @@
 # AGENTS.md — Master Agent & Engineering Handbook
 
 > **Universal Multi-Agent Engineering Architecture & CI Invariant Standards**  
-> **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`)  
+> **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`)  
 > **Target Framework:** React 19 / React 18, Tailwind CSS v4, Radix UI Primitives, Node.js `>= 20.0.0`
 
 ---
@@ -17,7 +17,7 @@ AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → Co
 | Step | Source | What to Establish Before Proceeding |
 | :---: | :--- | :--- |
 | **1** | [`AGENTS.md`](./AGENTS.md) | Package ownership, CI invariants (zero `--ignore-rules` `attw`, directive boundaries, bundle budgets), and operational commands. |
-| **2** | [`docs/architecture.md`](./docs/architecture.md) | 8-package workspace DAG, three-tier RSC/client/worker boundaries, dual CSS delivery, and authoritative ADRs (`docs/adr/0001`–`0007`). |
+| **2** | [`docs/architecture.md`](./docs/architecture.md) | 9-package workspace DAG (`@abeta.dev/core` + 7 domain packages + legacy omnibus), three-tier RSC/client/worker boundaries, triple CSS delivery (`theme.css`, `tokens-base.css`, `style.css`), and authoritative ADRs (`docs/adr/0001`–`0007`). |
 | **3** | [`docs/flows.md`](./docs/flows.md) | End-to-end runtime dataflows (Auth refresh/CSRF/origin-locked fetch, Analytics queue/flush, Web Push VAPID/FCM + SSE inbox, India GST/UPI, MCP stdio/remote, CI/release pipelines). |
 | **4** | [`docs/patterns.md`](./docs/patterns.md) | Mandatory implementation guardrails (directive discipline, leaf-import isolation, semantic design tokens, `exactOptionalPropertyTypes`, WCAG 2.2 AA, deprecation windows). |
 | **5** | **CodeGraph / MCP Symbols** | Query [`public/context-graph.json`](./public/context-graph.json) & [`public/registry.json`](./public/registry.json) (or `@abeta.dev/mcp` tools `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_traverse_context_graph`, `abeta_search_rag`, plus local `graphify-out/graph.json` when present) to resolve exact export paths, URNs, and call/import neighbors. |
@@ -29,7 +29,7 @@ AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → Co
 
 ## 1. Executive Architecture Overview
 
-This repository is organized as a high-performance **npm workspace monorepo** containing seven domain-scoped modular packages plus a legacy omnibus root package (8 published packages total). Every AI coding agent (Claude Code, Gemini CLI, Cursor, GitHub Copilot, Antigravity) must adhere to the structural boundaries, export maps, and quality invariants established below.
+This repository is organized as a high-performance **npm workspace monorepo** containing eight domain-scoped modular packages plus a legacy omnibus root package (9 published packages total). Every AI coding agent (Claude Code, Gemini CLI, Cursor, GitHub Copilot, Antigravity) must adhere to the structural boundaries, export maps, and quality invariants established below.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -70,24 +70,32 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ## 2. Monorepo Package Topology
 
+### 0. `@abeta.dev/core` (`packages/core`)
+* **Role**: Zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities and SSR-hydration-safe React 18/19 hooks foundation (transparently re-exported by `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks`).
+* **Subpaths**:
+  * `.` & `./utils` — **RSC & Server-Safe**: `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument` / `buildPrintDocumentHtml`.
+  * `./hooks` — **Client (`'use client'`, SSR-hydration-safe)**: `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture` (iPadOS-aware), `usePlatform` (`SSR_DEFAULT_PLATFORM_INFO`), `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useIsMobile`.
+
 ### 1. `@abeta.dev/ui` (`packages/ui`)
-* **Role**: Primary UI design system layer.
-* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), 12 hooks (`useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, upgraded `useOfflineQueue`), RSC-safe `./utils` (`safeHttpUrl`, `escapeHtml`, CWE-1236 `buildCsv` & zero-dep `buildXlsxBlob`, bounded RFC 4180 `parseCsv` & `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, headless `createOfflineRetryQueue`), A4 print helpers (`printHtmlDocument` / `buildPrintDocumentHtml`), formatters, and masking.
+* **Role**: Primary UI design system layer with zero optional peers in root `.`.
+* **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), facade re-exports over `@abeta.dev/core` (`./utils` & `./hooks`), zero-`next-themes` `Toaster` theme adapter, CSP-safe sandboxed PDF adapters (`./pdf` & `./pdf-canvas`), and semantic design tokens.
 * **Exports**:
-  * `.` — Full UI component library barrel (`'use client'`).
-  * `./utils` — Pure RSC/Node-safe utilities (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`).
-  * `./hooks` — Lightweight pure hooks subpath (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix/Recharts/Lucide bloat.
-  * `./pdf` — Isolated client-only `PdfViewer` subpath keeping `pdfjs-dist` workers out of SSR.
+  * `.` — Zero-optional-peer UI component barrel (`'use client'`). Optional-peer components (`Command`, `Combobox`, `AsyncSelect`, `Drawer`, `Calendar`, `DateRangePicker`, `Chart`, `Carousel`, `Form`, `SuccessMicroInteraction` / `confetti`, `PdfViewer`, `PdfCanvasViewer`) are strictly isolated on their dedicated leaf subpaths.
+  * `./utils` — Pure RSC/Node-safe utilities (facade re-export of `@abeta.dev/core/utils`).
+  * `./hooks` — Lightweight SSR-hydration-safe pure React hooks (facade re-export of `@abeta.dev/core/hooks`).
+  * `./pdf` — Isolated client-only CSP-safe sandboxed `PdfViewer` subpath (zero `unpkg.com` worker URL; injectable `workerSrc` / `pdfjsLib` / `rendererAdapter`, default `sandboxed = true`).
+  * `./pdf-canvas` — Zero-`react-pdf` sandboxed direct `pdfjs-dist` v4/v5/v6 canvas engine (`PdfCanvasViewer`, `PdfCanvasDocument`, `PdfViewerFrame`, `SANDBOXED_PDF_DOCUMENT_OPTIONS`, `getSandboxedPdfOptions`, `configurePdfWorker`).
   * `./hooks/use-toast` — Standalone imperative toast hook (`useToast`, `toast`).
-  * `./theme.css` — Tailwind CSS v4 `@theme` design tokens and cascade layer ordering preset.
-  * `./style.css` — Precompiled standalone stylesheet (`@layer react-libs`) for zero-Tailwind applications.
-  * Standalone micro-bundles: `./button`, `./dialog`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./chart`, `./carousel`.
-* **Styling**: For Tailwind CSS v4 projects, import `@abeta.dev/ui/theme.css` and register `@source "../node_modules/@abeta.dev/ui";` (plus other installed `@abeta.dev/*` packages). For non-Tailwind projects, import `@abeta.dev/ui/style.css` once at the app entry point.
+  * `./theme.css` — Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`) and cascade layer ordering preset.
+  * `./tokens-base.css` — Collision-free `--abeta-*` CSS token adapter for Tailwind v4 apps with custom host `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens.
+  * `./style.css` — Precompiled standalone stylesheet (`@layer abeta-ui`) for zero-Tailwind applications.
+  * 37 standalone micro-bundles: `./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./combobox`, `./async-select`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas`.
+* **Styling**: For Tailwind CSS v4 projects, import `@abeta.dev/ui/theme.css` (or collision-free `@abeta.dev/ui/tokens-base.css`) and register `@source "../node_modules/@abeta.dev/ui";` (plus other installed `@abeta.dev/*` packages). For non-Tailwind projects, import `@abeta.dev/ui/style.css` once at the app entry point.
 
 ### 2. `@abeta.dev/india` (`packages/india`)
 * **Role**: Zero-bloat India statutory compliance, invoicing, tax calculation, and regional FinTech components.
 * **Subpaths**:
-  * `.` (`@abeta.dev/india`) — **RSC & Server-Safe (Zero UI/React Bloat)**: Zero-DOM statutory validators (`validateGSTIN`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`), tax calculators (`calculateGSTSplit`, `calculateTDS`), timezone-safe IST dates & exact-paise INR helpers (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`), Indian currency formatters (`formatLakhs`, `formatCrores`), regional datasets (`INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`), WhatsApp helpers, and NPCI UPI payment URI generators (`generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`).
+  * `.` (`@abeta.dev/india`) — **RSC & Server-Safe (Zero UI/React Bloat)**: Zero-DOM statutory validators (`validateGSTIN` with ISO/IEC 7064 Mod-36 checksum, `computeGSTINCheckDigit`, `isValidGSTINChecksum`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R barter/benefit engine (`calculateGstTdsPaise`, `FY_2026_27_TDS_SECTIONS`, `SECTION_194R_THRESHOLD_PAISE`, `SECTION_206AA_MIN_RATE_BPS`), legacy tax calculators (`calculateGSTSplit`, `calculateTDS`), timezone-safe IST dates & exact-paise INR helpers (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`), Indian currency formatters (`formatLakhs`, `formatCrores`), regional datasets (`INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`), WhatsApp helpers, and NPCI UPI payment URI generators (`generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`).
   * `./react` (`@abeta.dev/india/react`) — **Client Components** (`'use client'`): Interactive regional components (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`).
 
 ### 3. `@abeta.dev/talent` (`packages/talent`)

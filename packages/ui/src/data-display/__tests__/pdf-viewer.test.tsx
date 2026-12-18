@@ -1,11 +1,22 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { PdfViewer } from '../pdf-viewer';
+import {
+  PdfViewer,
+  PdfCanvasViewer,
+  SANDBOXED_PDF_DOCUMENT_OPTIONS,
+  getSandboxedPdfOptions,
+  isSafePdfUrl,
+  triggerPdfDownload,
+  triggerPdfPrint,
+  type PdfJsLike,
+} from '../pdf-viewer';
+import { pdfjs as mockedPdfjs } from 'react-pdf';
 
 interface MockDocumentProps {
   children?: React.ReactNode;
   file?: string | File;
+  options?: Record<string, unknown>;
   onLoadSuccess?: (data: { numPages: number }) => void;
   onLoadError?: (error: Error) => void;
   loading?: React.ReactNode;
@@ -18,61 +29,74 @@ interface MockPageProps {
   width?: number;
 }
 
+const documentMountWorkerSrcHistory: string[] = [];
+
 // Safely mock react-pdf components structurally for JSDOM constraints.
-vi.mock('react-pdf', () => ({
-  pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
-  Document: ({ children, file, onLoadSuccess, onLoadError, loading }: MockDocumentProps) => {
-    const onLoadSuccessRef = React.useRef(onLoadSuccess);
-    onLoadSuccessRef.current = onLoadSuccess;
-    const onLoadErrorRef = React.useRef(onLoadError);
-    onLoadErrorRef.current = onLoadError;
+vi.mock('react-pdf', () => {
+  const mockedPdfjs = { GlobalWorkerOptions: { workerSrc: '' } };
+  return {
+    pdfjs: mockedPdfjs,
+    Document: ({ children, file, options, onLoadSuccess, onLoadError, loading }: MockDocumentProps) => {
+      const onLoadSuccessRef = React.useRef(onLoadSuccess);
+      onLoadSuccessRef.current = onLoadSuccess;
+      const onLoadErrorRef = React.useRef(onLoadError);
+      onLoadErrorRef.current = onLoadError;
 
-    if (file === 'loading.pdf') {
-      return <div data-testid="pdf-loading">{loading}</div>;
-    }
+      React.useEffect(() => {
+        documentMountWorkerSrcHistory.push(mockedPdfjs.GlobalWorkerOptions.workerSrc);
+      }, [file]);
 
-    if (file === 'boundary-error.pdf') {
-      throw new Error('Crash in Document tree');
-    }
+      if (file === 'loading.pdf') {
+        return <div data-testid="pdf-loading">{loading}</div>;
+      }
 
-    if (file === 'error.pdf') {
+      if (file === 'boundary-error.pdf') {
+        throw new Error('Crash in Document tree');
+      }
+
+      if (file === 'error.pdf') {
+        React.useEffect(() => {
+          const timer = setTimeout(() => {
+            onLoadErrorRef.current?.(new Error('Network error: Document unreachable'));
+          }, 10);
+          return () => clearTimeout(timer);
+        }, [file]);
+
+        return null;
+      }
+
+      // Simulate async document load once mounted per file.
       React.useEffect(() => {
         const timer = setTimeout(() => {
-          onLoadErrorRef.current?.(new Error('Network error: Document unreachable'));
+          onLoadSuccessRef.current?.({ numPages: 5 });
         }, 10);
         return () => clearTimeout(timer);
       }, [file]);
 
-      return null;
-    }
-
-    // Simulate async document load once mounted per file.
-    React.useEffect(() => {
-      const timer = setTimeout(() => {
-        onLoadSuccessRef.current?.({ numPages: 5 });
-      }, 10);
-      return () => clearTimeout(timer);
-    }, [file]);
-
-    const fileName = typeof file === 'string' ? file : file?.name;
-    return (
-      <div data-testid="pdf-document" data-file={fileName}>
-        {children}
+      const fileName = typeof file === 'string' ? file : file?.name;
+      return (
+        <div
+          data-testid="pdf-document"
+          data-file={fileName}
+          data-options={JSON.stringify(options ?? {})}
+        >
+          {children}
+        </div>
+      );
+    },
+    Page: ({ pageNumber, scale, rotate, width }: MockPageProps) => (
+      <div
+        data-testid="pdf-page"
+        data-page={pageNumber}
+        data-scale={scale}
+        data-rotate={rotate}
+        data-width={width}
+      >
+        Page {pageNumber} simulated.
       </div>
-    );
-  },
-  Page: ({ pageNumber, scale, rotate, width }: MockPageProps) => (
-    <div
-      data-testid="pdf-page"
-      data-page={pageNumber}
-      data-scale={scale}
-      data-rotate={rotate}
-      data-width={width}
-    >
-      Page {pageNumber} simulated.
-    </div>
-  ),
-}));
+    ),
+  };
+});
 
 describe('PdfViewer Component', () => {
   beforeEach(() => {
@@ -157,6 +181,7 @@ describe('PdfViewer Component', () => {
     expect(clickedAnchor).not.toBeNull();
     expect((clickedAnchor as HTMLAnchorElement | null)?.download).toBe('sample-invoice.pdf');
     expect((clickedAnchor as HTMLAnchorElement | null)?.href).toContain('sample-invoice.pdf');
+    expect((clickedAnchor as HTMLAnchorElement | null)?.rel).toBe('noopener noreferrer');
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -357,5 +382,397 @@ describe('PdfViewer Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /print/i }));
     expect(appendChildSpy).toHaveBeenCalled();
     appendChildSpy.mockRestore();
+  });
+
+  it('never injects an unpkg.com CDN worker and enforces hardened sandboxed options by default', async () => {
+    mockedPdfjs.GlobalWorkerOptions.workerSrc = '';
+    render(
+      <PdfViewer
+        file="test.pdf"
+        workerSrc="/assets/pdf.worker.min.mjs"
+        documentOptions={{ enableScripting: true, isEvalSupported: true }}
+      />
+    );
+
+    const doc = await screen.findByTestId('pdf-document');
+    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/assets/pdf.worker.min.mjs');
+    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).not.toContain('unpkg.com');
+
+    const passedOptions = JSON.parse(doc.getAttribute('data-options') ?? '{}');
+    expect(passedOptions).toMatchObject(SANDBOXED_PDF_DOCUMENT_OPTIONS);
+    expect(passedOptions.enableScripting).toBe(false);
+    expect(passedOptions.isEvalSupported).toBe(false);
+    expect(passedOptions.disableAutoFetch).toBe(true);
+    expect(passedOptions.disableRange).toBe(true);
+    expect(getSandboxedPdfOptions(false, { disableRange: false })).toEqual({ disableRange: false });
+  });
+
+  it('renders directly via injected pdfjsLib (pdfjs-dist v5/v6) with hardened options and cleanup', async () => {
+    const destroyDoc = vi.fn();
+    const cancelRender = vi.fn();
+    const renderMock = vi.fn(() => ({ promise: Promise.resolve(), cancel: cancelRender }));
+    const getPageMock = vi.fn(async () => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+      render: renderMock,
+    }));
+    const getDocumentMock = vi.fn(() => ({
+      promise: Promise.resolve({
+        numPages: 3,
+        getPage: getPageMock,
+        destroy: destroyDoc,
+      }),
+      destroy: vi.fn(),
+    }));
+    const mockPdfjsLib: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: getDocumentMock,
+    };
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { unmount } = render(
+      <PdfCanvasViewer
+        file="https://example.com/invoice.pdf"
+        workerSrc="/workers/pdf.worker.mjs"
+        pdfjsLib={mockPdfjsLib}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
+
+    expect(mockPdfjsLib.GlobalWorkerOptions?.workerSrc).toBe('/workers/pdf.worker.mjs');
+    expect(getDocumentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://example.com/invoice.pdf',
+        enableScripting: false,
+        isEvalSupported: false,
+        disableAutoFetch: true,
+        disableRange: true,
+      })
+    );
+    expect(renderMock).toHaveBeenCalled();
+
+    unmount();
+    expect(destroyDoc).toHaveBeenCalled();
+  });
+
+  it('supports custom rendererAdapter strategy', () => {
+    render(
+      <PdfViewer
+        file="custom.pdf"
+        rendererAdapter={({ file, sandboxed }) => (
+          <div data-testid="custom-adapter" data-sandboxed={String(sandboxed)}>
+            {String(file)}
+          </div>
+        )}
+      />
+    );
+
+    const el = screen.getByTestId('custom-adapter');
+    expect(el).toHaveTextContent('custom.pdf');
+    expect(el).toHaveAttribute('data-sandboxed', 'true');
+  });
+
+  it('rejects protocol-relative, javascript:, data:, and control-char URLs in isSafePdfUrl, download, and print', () => {
+    expect(isSafePdfUrl('https://example.com/a.pdf')).toBe(true);
+    expect(isSafePdfUrl('http://example.com/a.pdf')).toBe(true);
+    expect(isSafePdfUrl('blob:https://example.com/123')).toBe(true);
+    expect(isSafePdfUrl('/documents/report.pdf')).toBe(true);
+
+    expect(isSafePdfUrl('//evil.com/phish.pdf')).toBe(false);
+    expect(isSafePdfUrl('/\\evil.com/phish.pdf')).toBe(false);
+    expect(isSafePdfUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafePdfUrl('data:application/pdf;base64,JVBERi0=')).toBe(false);
+    expect(isSafePdfUrl('https://example.com/a.pdf\nX-Injected: 1')).toBe(false);
+    expect(isSafePdfUrl('   ')).toBe(false);
+
+    const createElementSpy = vi.spyOn(document, 'createElement');
+    triggerPdfDownload('//evil.com/phish.pdf');
+    triggerPdfDownload('javascript:alert(1)');
+    triggerPdfDownload('data:text/html,<script>alert(1)</script>');
+    triggerPdfPrint('//evil.com/phish.pdf');
+    triggerPdfPrint('data:application/pdf;base64,JVBERi0=');
+    expect(createElementSpy).not.toHaveBeenCalled();
+  });
+
+  it('cleans up print iframe on afterprint and avoids premature 1s teardown', async () => {
+    vi.useFakeTimers();
+    try {
+      const listeners = new Map<string, EventListener>();
+      const printSpy = vi.fn();
+      const revokeSpy = vi.fn();
+      window.URL.createObjectURL = vi.fn(() => 'blob:afterprint-test');
+      window.URL.revokeObjectURL = revokeSpy;
+
+      let createdIframe: HTMLIFrameElement | null = null;
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
+        const el = origCreateElement(tagName, ...args);
+        if (tagName === 'iframe') {
+          createdIframe = el as HTMLIFrameElement;
+          Object.defineProperty(el, 'contentWindow', {
+            value: {
+              print: printSpy,
+              addEventListener: (evt: string, fn: EventListener) => listeners.set(evt, fn),
+              removeEventListener: (evt: string) => listeners.delete(evt),
+            },
+            configurable: true,
+          });
+        }
+        return el;
+      });
+
+      const file = new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' });
+      triggerPdfPrint(file);
+      expect(createdIframe).not.toBeNull();
+      (createdIframe as unknown as HTMLIFrameElement).onload?.(new Event('load'));
+      vi.advanceTimersByTime(100);
+      expect(printSpy).toHaveBeenCalledTimes(1);
+
+      // Still attached after 5s while user interacts with print dialog
+      vi.advanceTimersByTime(5000);
+      expect((createdIframe as unknown as HTMLIFrameElement).parentNode).toBe(document.body);
+      expect(revokeSpy).not.toHaveBeenCalled();
+
+      // Immediate removal upon afterprint, deferred blob revoke
+      listeners.get('afterprint')?.(new Event('afterprint'));
+      expect((createdIframe as unknown as HTMLIFrameElement).parentNode).toBeNull();
+      vi.advanceTimersByTime(1000);
+      expect(revokeSpy).toHaveBeenCalledWith('blob:afterprint-test');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stabilizes inline documentOptions across re-renders so PdfCanvasDocument does not reload in a loop', async () => {
+    const getDocumentMock = vi.fn(() => ({
+      promise: Promise.resolve({
+        numPages: 2,
+        getPage: vi.fn(async () => ({
+          getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+          render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+        })),
+        destroy: vi.fn(),
+      }),
+      destroy: vi.fn(),
+    }));
+    const mockPdfjsLib: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: getDocumentMock,
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { rerender } = render(
+      <PdfCanvasViewer
+        file="https://example.com/stable.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={{ withCredentials: true }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+    expect(getDocumentMock).toHaveBeenCalledTimes(1);
+
+    // Rerender with brand-new inline object with identical contents
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/stable.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={{ withCredentials: true }}
+      />
+    );
+    expect(getDocumentMock).toHaveBeenCalledTimes(1);
+
+    // Verify WCAG attributes on toolbar & pagination
+    const zoomIn = screen.getByRole('button', { name: /zoom in/i });
+    expect(zoomIn).toHaveAttribute('type', 'button');
+    expect(zoomIn.className).toContain('min-h-11');
+    expect(zoomIn.className).toContain('min-w-11');
+    expect(zoomIn.className).toContain('sm:min-h-9');
+    expect(screen.getByText('Page 1 of 2')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('img', { name: 'PDF page 1' })).toBeInTheDocument();
+  });
+
+  it('gates child <Document> mount until useEffect configures GlobalWorkerOptions.workerSrc (zero render-phase mutation)', async () => {
+    documentMountWorkerSrcHistory.length = 0;
+    mockedPdfjs.GlobalWorkerOptions.workerSrc = '';
+
+    render(<PdfViewer file="worker-order.pdf" workerSrc="/assets/sync-check.worker.mjs" />);
+
+    await screen.findByTestId('pdf-document');
+    expect(documentMountWorkerSrcHistory).toEqual(['/assets/sync-check.worker.mjs']);
+  });
+
+  it('rejects blob:javascript: and blob:data: URLs while allowing valid-origin blob: URLs', () => {
+    expect(isSafePdfUrl('blob:https://example.com/123')).toBe(true);
+    expect(isSafePdfUrl('blob:http://localhost:3000/abc')).toBe(true);
+    expect(isSafePdfUrl('blob:null/550e8400-e29b-41d4-a716-446655440000')).toBe(true);
+    expect(isSafePdfUrl('blob:javascript:alert(1)')).toBe(false);
+    expect(isSafePdfUrl('blob:data:text/html,<script>alert(1)</script>')).toBe(false);
+    expect(isSafePdfUrl('blob:file:///etc/passwd')).toBe(false);
+  });
+
+  it('appends download anchor to document.body before click and strips query/hash from filename', () => {
+    let wasConnectedDuringClick = false;
+    let clickedAnchor: HTMLAnchorElement | null = null;
+    const origCreateElement = document.createElement.bind(document);
+
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
+      const el = origCreateElement(tagName, ...args);
+      if (tagName === 'a') {
+        clickedAnchor = el as HTMLAnchorElement;
+        el.click = vi.fn(() => {
+          wasConnectedDuringClick = el.isConnected;
+        });
+      }
+      return el;
+    });
+
+    triggerPdfDownload('https://example.com/files/invoice-2026.pdf?sig=abc123#page=2');
+    expect(wasConnectedDuringClick).toBe(true);
+    expect((clickedAnchor as HTMLAnchorElement | null)?.download).toBe('invoice-2026.pdf');
+    expect((clickedAnchor as HTMLAnchorElement | null)?.isConnected).toBe(false);
+  });
+
+  it('cleans up print iframe when onload never fires and falls back to window.open on cross-origin SecurityError', () => {
+    vi.useFakeTimers();
+    const originalOpen = window.open;
+    try {
+      const revokeSpy = vi.fn();
+      window.URL.createObjectURL = vi.fn(() => 'blob:https://example.com/never-loads');
+      window.URL.revokeObjectURL = revokeSpy;
+
+      let neverLoadedIframe: HTMLIFrameElement | null = null;
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
+        const el = origCreateElement(tagName, ...args);
+        if (tagName === 'iframe') {
+          neverLoadedIframe = el as HTMLIFrameElement;
+        }
+        return el;
+      });
+
+      const file = new File(['pdf'], 'stalled.pdf', { type: 'application/pdf' });
+      triggerPdfPrint(file);
+      expect(neverLoadedIframe).not.toBeNull();
+      expect((neverLoadedIframe as unknown as HTMLIFrameElement).style.display).not.toBe('none');
+      expect((neverLoadedIframe as unknown as HTMLIFrameElement).style.position).toBe('fixed');
+      expect((neverLoadedIframe as unknown as HTMLIFrameElement).isConnected).toBe(true);
+
+      // Even without onload ever firing, fallback cleanup removes iframe & revokes blob
+      vi.advanceTimersByTime(60_000);
+      expect((neverLoadedIframe as unknown as HTMLIFrameElement).isConnected).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(revokeSpy).toHaveBeenCalledWith('blob:https://example.com/never-loads');
+
+      // Cross-origin SecurityError falls back to window.open without leaking iframe
+      const openSpy = vi.fn(() => ({}) as Window);
+      window.open = openSpy;
+      let crossOriginIframe: HTMLIFrameElement | null = null;
+      vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
+        const el = origCreateElement(tagName, ...args);
+        if (tagName === 'iframe') {
+          crossOriginIframe = el as HTMLIFrameElement;
+          Object.defineProperty(el, 'contentWindow', {
+            value: {
+              addEventListener: () => {
+                throw new DOMException('Blocked cross-origin frame', 'SecurityError');
+              },
+              removeEventListener: () => {
+                throw new DOMException('Blocked cross-origin frame', 'SecurityError');
+              },
+              print: () => {
+                throw new DOMException('Blocked cross-origin frame', 'SecurityError');
+              },
+            },
+            configurable: true,
+          });
+        }
+        return el;
+      });
+
+      triggerPdfPrint('https://cdn.example.org/protected.pdf');
+      (crossOriginIframe as unknown as HTMLIFrameElement).onload?.(new Event('load'));
+      vi.advanceTimersByTime(100);
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://cdn.example.org/protected.pdf',
+        '_blank',
+        'noopener,noreferrer'
+      );
+      expect((crossOriginIframe as unknown as HTMLIFrameElement).isConnected).toBe(false);
+    } finally {
+      window.open = originalOpen;
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves non-plain documentOptions (Headers, ArrayBuffer, AbortSignal, URL) and resets rotation on file change', async () => {
+    let capturedSource: Record<string, unknown> | null = null;
+    const getDocumentMock = vi.fn((source: Record<string, unknown>) => {
+      capturedSource = source;
+      return {
+        promise: Promise.resolve({
+          numPages: 2,
+          getPage: vi.fn(async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+            render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+          })),
+          destroy: vi.fn(),
+        }),
+        destroy: vi.fn(),
+      };
+    });
+    const mockPdfjsLib: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: getDocumentMock,
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const headers = new Headers({ 'X-Custom': '1' });
+    const cMapBuffer = new ArrayBuffer(8);
+    const controller = new AbortController();
+    const baseUrl = new URL('https://example.com/cmaps/');
+    const options = {
+      httpHeaders: headers,
+      cMapData: cMapBuffer,
+      signal: controller.signal,
+      cMapUrlObj: baseUrl,
+    };
+
+    const { rerender } = render(
+      <PdfCanvasViewer
+        file="https://example.com/first.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={options}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+    expect(capturedSource?.httpHeaders).toBe(headers);
+    expect(capturedSource?.cMapData).toBe(cMapBuffer);
+    expect(capturedSource?.signal).toBe(controller.signal);
+    expect(capturedSource?.cMapUrlObj).toBe(baseUrl);
+
+    // Rotate 90 degrees, then switch file and assert rotation resets to 0
+    fireEvent.click(screen.getByRole('button', { name: /rotate/i }));
+    expect(screen.getByTestId('pdf-canvas-document')).toHaveAttribute('data-rotate', '90');
+
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/second.pdf"
+        pdfjsLib={mockPdfjsLib}
+        documentOptions={options}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toHaveAttribute('data-rotate', '0');
+    });
   });
 });

@@ -22,19 +22,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Verifying that commit ${{ github.sha }} has no failed CI check-runs..."
-          # Query GitHub API check-runs for this commit
-          FAILED_CHECKS=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.name | test("publish|gate[- ]?ci|pages|deploy"; "i") | not)] | group_by(.name) | map(max_by(.started_at)) | .[] | select(.conclusion == "failure") | .name') || {
+          echo "Verifying that commit ${{ github.sha }} has a passing 'validate' CI check-run and zero failing/incomplete CI checks..."
+          CHECKS_JSON=$(gh api --paginate "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" --jq '.check_runs' | jq -s 'add // []') || {
             echo "❌ Failed to query GitHub Check Runs API for commit ${{ github.sha }}" >&2
             exit 1
           }
-          if [ -n "$FAILED_CHECKS" ]; then
-            echo "❌ Cannot release: One or more CI check-runs failed on commit ${{ github.sha }}:" >&2
-            echo "$FAILED_CHECKS" >&2
+          LATEST_CI=$(echo "$CHECKS_JSON" | jq '[.[] | select(.name | test("publish|gate[- ]?ci|pages|deploy"; "i") | not)] | group_by(.name) | map(max_by(.started_at))')
+          VALIDATE_STATUS=$(echo "$LATEST_CI" | jq -r 'map(select(.name == "validate")) | .[0] | if . == null then "MISSING" else "\(.status):\(.conclusion // "none")" end')
+          if [ "$VALIDATE_STATUS" != "completed:success" ]; then
+            echo "❌ Cannot release: required 'validate' CI check-run must exist with status=completed and conclusion=success on commit ${{ github.sha }} (got: ${VALIDATE_STATUS})." >&2
             exit 1
           fi
-          echo "✅ No failed CI check-runs found on commit ${{ github.sha }}."
+          BAD_CHECKS=$(echo "$LATEST_CI" | jq -r '.[] | select(.status != "completed" or ((.conclusion // "") | IN("success", "neutral", "skipped") | not)) | "\(.name) (status=\(.status), conclusion=\(.conclusion // "none"))"')
+          if [ -n "$BAD_CHECKS" ]; then
+            echo "❌ Cannot release: one or more CI check-runs did not succeed on commit ${{ github.sha }}:" >&2
+            echo "$BAD_CHECKS" >&2
+            exit 1
+          fi
+          echo "✅ Verified required 'validate' check-run succeeded and all CI checks passed on commit ${{ github.sha }}."
 
   publish:
     name: Publish Packages
@@ -77,31 +82,34 @@ jobs:
         run: |
           echo "🔨 Compiling monorepo packages in dependency order..."
 
-          echo "📦 [1/7] Building @abeta.dev/ui (packages/ui)..."
+          echo "📦 [1/9] Building @abeta.dev/core (packages/core)..."
+          npm run --workspace=packages/core build
+
+          echo "📦 [2/9] Building @abeta.dev/ui (packages/ui)..."
           npm run --workspace=packages/ui build
 
-          echo "📦 [2/7] Building @abeta.dev/india (packages/india)..."
+          echo "📦 [3/9] Building @abeta.dev/india (packages/india)..."
           npm run --workspace=packages/india build
 
-          echo "📦 [3/7] Building @abeta.dev/talent (packages/talent)..."
+          echo "📦 [4/9] Building @abeta.dev/talent (packages/talent)..."
           npm run --workspace=packages/talent build
 
-          echo "📦 [4/7] Building @abeta.dev/auth (packages/auth)..."
+          echo "📦 [5/9] Building @abeta.dev/auth (packages/auth)..."
           npm run --workspace=packages/auth build
 
-          echo "📦 [5/8] Building @abeta.dev/analytics (packages/analytics)..."
+          echo "📦 [6/9] Building @abeta.dev/analytics (packages/analytics)..."
           npm run --workspace=packages/analytics build
 
-          echo "📦 [6/8] Building @abeta.dev/push (packages/push)..."
+          echo "📦 [7/9] Building @abeta.dev/push (packages/push)..."
           npm run --workspace=packages/push build
 
-          echo "📦 [7/8] Building @abeta.dev/mcp (packages/mcp)..."
+          echo "📦 [8/9] Building @abeta.dev/mcp (packages/mcp)..."
           npm run --workspace=packages/mcp build
 
-          echo "📦 [8/8] Building root @abeta.dev/react-libs..."
+          echo "📦 [9/9] Building root @abeta.dev/react-libs..."
           npm run build
 
-          echo "✅ All 8 packages built successfully."
+          echo "✅ All 9 packages built successfully."
 
       - name: Verify Packed External Consumers
         run: npm run verify:packed-consumers
@@ -141,12 +149,30 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      - name: Publish @abeta.dev/core package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          if npm view "${CORE_NAME}@${CORE_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "ℹ️  ${CORE_NAME}@${CORE_VERSION} already exists on npm; leaving untouched."
+          else
+            echo "🚀 Publishing ${CORE_NAME}@${CORE_VERSION} to npm..."
+            npm publish -w packages/core --access public --tag latest --provenance
+            echo "✅ Successfully published ${CORE_NAME}@${CORE_VERSION} to npm."
+          fi
+
       - name: Publish @abeta.dev/ui package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           UI_NAME=$(node -p "require('./packages/ui/package.json').name")
           UI_VERSION=$(node -p "require('./packages/ui/package.json').version")
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          UI_CORE_DEP=$(node -p "require('./packages/ui/package.json').dependencies['${CORE_NAME}']")
+          test "${UI_CORE_DEP}" = "^${CORE_VERSION}" || test "${UI_CORE_DEP}" = "${CORE_VERSION}"
           if npm view "${UI_NAME}@${UI_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
             echo "ℹ️  ${UI_NAME}@${UI_VERSION} already exists on npm; leaving untouched."
           else
@@ -248,6 +274,10 @@ jobs:
           AUTH_NAME=$(node -p "require('./packages/auth/package.json').name")
           AUTH_VERSION=$(node -p "require('./packages/auth/package.json').version")
           test "$(node -p "require('./package.json').dependencies['${AUTH_NAME}']")" = "${AUTH_VERSION}"
+          CORE_NAME=$(node -p "require('./packages/core/package.json').name")
+          CORE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          UI_CORE_DEP=$(node -p "require('./packages/ui/package.json').dependencies['${CORE_NAME}']")
+          test "${UI_CORE_DEP}" = "^${CORE_VERSION}" || test "${UI_CORE_DEP}" = "${CORE_VERSION}"
           if npm view "${ROOT_NAME}@${ROOT_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
             echo "ℹ️  ${ROOT_NAME}@${ROOT_VERSION} already exists on npm; leaving untouched."
           else
@@ -290,6 +320,7 @@ jobs:
             const path = require("path");
 
             const packages = [
+              { dir: "packages/core", isWorkspace: true },
               { dir: "packages/ui", isWorkspace: true },
               { dir: "packages/india", isWorkspace: true },
               { dir: "packages/talent", isWorkspace: true },
@@ -339,14 +370,18 @@ jobs:
             }
           '
 
-          # Publish packages to GitHub Packages in strict dependency order:
-          # 1. @abeta-dev/ui
-          # 2. @abeta-dev/india
-          # 3. @abeta-dev/talent
-          # 4. @abeta-dev/auth
-          # 5. @abeta-dev/react-libs (root)
+          # Publish all 9 packages to GitHub Packages in strict dependency order:
+          # 1. @abeta-dev/core
+          # 2. @abeta-dev/ui
+          # 3. @abeta-dev/india
+          # 4. @abeta-dev/talent
+          # 5. @abeta-dev/auth
+          # 6. @abeta-dev/analytics
+          # 7. @abeta-dev/push
+          # 8. @abeta-dev/mcp
+          # 9. @abeta-dev/react-libs (root)
 
-          PKGS=("packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
+          PKGS=("packages/core" "packages/ui" "packages/india" "packages/talent" "packages/auth" "packages/analytics" "packages/push" "packages/mcp" ".")
 
           for PKG_DIR in "${PKGS[@]}"; do
             PKG_JSON="${PKG_DIR}/package.json"

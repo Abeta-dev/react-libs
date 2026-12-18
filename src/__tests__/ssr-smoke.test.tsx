@@ -1,9 +1,19 @@
 // @vitest-environment node
 import * as React from "react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+
+interface JsdomInstance {
+  window: Window & typeof globalThis & { close: () => void };
+}
+const requireNode = createRequire(import.meta.url);
+const { JSDOM } = requireNode("jsdom") as {
+  JSDOM: new (html: string, options?: { url?: string }) => JsdomInstance;
+};
 
 // Subpath Entry Imports for SSR Verification
 import { cn as pureCn } from "../utils";
@@ -11,6 +21,7 @@ import { AnalyticsEngine as PureAnalyticsEngine, ConsoleAdapter as PureConsoleAd
 import { AnalyticsProvider as SsrAnalyticsProvider, TrackArea as SsrTrackArea } from "../lib/analytics/react";
 import {
   calculateGSTSplit as pureCalculateGSTSplit,
+  calculateGstTdsPaise as pureCalculateGstTdsPaise,
   validateGSTIN as pureValidateGSTIN,
   INDIA_STATES as pureIndiaStates,
   todayIST as pureTodayIST,
@@ -91,6 +102,13 @@ import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-st
 import { FeatureFlagProvider } from "../../packages/auth/src/context/feature-flag-context";
 import { FeatureDisabledGuard } from "../../packages/auth/src/components/feature-disabled-guard";
 import { ImpersonationBanner } from "../../packages/auth/src/components/impersonation-banner";
+import {
+  useLocalStorage as coreUseLocalStorage,
+  usePWAInstall as coreUsePWAInstall,
+  usePlatform as coreUsePlatform,
+  useOfflineQueue as coreUseOfflineQueue,
+} from "../../packages/core/src/hooks/index";
+import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -527,12 +545,21 @@ describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", ()
   // 5. Export "./india"
   it("subpath './india' has NO 'use client' and executes pure domain calculations server-side without throwing", () => {
     assertDirective("india/index.js", "pure");
-    expect(pureValidateGSTIN("29ABCDE1234F1Z5")).toBeUndefined();
+    expect(pureValidateGSTIN("29AADCA1234D1Z7")).toBeUndefined();
+    expect(pureValidateGSTIN("29AADCA1234D1Z5")).toBeDefined();
     expect(pureValidateGSTIN("invalid")).toBeDefined();
     const split = pureCalculateGSTSplit(1000, 18, true);
     expect(split.cgstAmount).toBe(90);
     expect(split.sgstAmount).toBe(90);
     expect(split.totalPayable).toBe(1180);
+    const paiseTax = pureCalculateGstTdsPaise({
+      amountPaise: 10_000_000,
+      gstRatePercent: 18,
+      isIntraState: true,
+      tdsSection: "194J",
+    });
+    expect(paiseTax.cashTdsPaise).toBe(1_000_000);
+    expect(paiseTax.netCashPayablePaise).toBe(10_800_000);
     expect(pureIndiaStates.length).toBeGreaterThan(20);
     expect(pureTodayIST("2026-03-31T18:30:00.000Z")).toBe("2026-04-01");
     expect(pureFormatPaiseInr(123_456_789)).toBe("₹12,34,567.89");
@@ -578,6 +605,156 @@ describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", ()
       expect(html).toBeDefined();
       expect(html.length).toBeGreaterThan(0);
     }).not.toThrow();
+  });
+});
+
+describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydration)", () => {
+  function HydrationHarness() {
+    const [stored] = coreUseLocalStorage("ssr-hydration-key", "server-default");
+    const pwa = coreUsePWAInstall();
+    const platform = coreUsePlatform();
+    const offline = coreUseOfflineQueue({
+      dbName: "ssr_hydrate_db",
+      storeName: "ssr_hydrate_store",
+    });
+
+    return (
+      <div
+        data-testid="hydration-root"
+        data-stored={stored}
+        data-platform={platform.platformName}
+        data-mobile={String(platform.isMobile)}
+        data-ios={String(pwa.isIOS)}
+        data-installed={String(pwa.isInstalled)}
+        data-online={String(offline.isOnline)}
+      >
+        <span>{stored}</span>
+        <span>{platform.platformName}</span>
+        <span>{offline.isOnline ? "online" : "offline"}</span>
+        <CoreSonnerToaster />
+      </div>
+    );
+  }
+
+  it("hydrates useLocalStorage, usePWAInstall, usePlatform, useOfflineQueue, and SonnerToaster with zero React 19 hydration mismatches", async () => {
+    // 1. Render on true Node server (typeof window === 'undefined')
+    expect(typeof window).toBe("undefined");
+    const ssrHtml = renderToString(<HydrationHarness />);
+    expect(ssrHtml).toContain('data-stored="server-default"');
+    expect(ssrHtml).toContain('data-platform="desktop"');
+    expect(ssrHtml).toContain('data-online="true"');
+
+    // 2. Construct JSDOM client with maximally divergent browser state
+    const dom = new JSDOM(`<!doctype html><html><body class="dark"><div id="app">${ssrHtml}</div></body></html>`, {
+      url: "https://app.example.com/",
+    });
+    dom.window.document.documentElement.classList.add("dark");
+    dom.window.localStorage.setItem("ssr-hydration-key", JSON.stringify("client-persisted"));
+    Object.defineProperty(dom.window, "innerWidth", { value: 390, configurable: true });
+    Object.defineProperty(dom.window, "matchMedia", {
+      value: (query: string) => ({
+        matches: query.includes("standalone"),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+      configurable: true,
+    });
+    Object.defineProperty(dom.window.navigator, "userAgent", {
+      value: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+      configurable: true,
+    });
+    Object.defineProperty(dom.window.navigator, "platform", {
+      value: "iPhone",
+      configurable: true,
+    });
+    Object.defineProperty(dom.window.navigator, "maxTouchPoints", {
+      value: 5,
+      configurable: true,
+    });
+    Object.defineProperty(dom.window.navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+
+    const savedGlobals: Record<string, PropertyDescriptor | undefined> = {};
+    const keys = [
+      "window",
+      "document",
+      "navigator",
+      "HTMLElement",
+      "Element",
+      "Node",
+      "Event",
+      "StorageEvent",
+      "MutationObserver",
+      "localStorage",
+      "IS_REACT_ACT_ENVIRONMENT",
+    ] as const;
+
+    for (const k of keys) {
+      savedGlobals[k] = Object.getOwnPropertyDescriptor(globalThis, k);
+    }
+
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const recoverableErrors: unknown[] = [];
+
+    try {
+      Object.defineProperty(globalThis, "window", { value: dom.window, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "document", { value: dom.window.document, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLElement", { value: dom.window.HTMLElement, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "Element", { value: dom.window.Element, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "Node", { value: dom.window.Node, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "Event", { value: dom.window.Event, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "StorageEvent", { value: dom.window.StorageEvent, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "MutationObserver", { value: dom.window.MutationObserver, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStorage, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true, writable: true });
+
+      const container = dom.window.document.getElementById("app")!;
+      let root: ReturnType<typeof hydrateRoot> | null = null;
+
+      await React.act(async () => {
+        root = hydrateRoot(container, <HydrationHarness />, {
+          onRecoverableError: (err) => {
+            recoverableErrors.push(err);
+          },
+        });
+      });
+
+      // Zero React 19 hydration mismatches!
+      expect(recoverableErrors).toEqual([]);
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+      // Post-hydration effects synced divergent client state cleanly!
+      const el = container.querySelector('[data-testid="hydration-root"]')!;
+      expect(el.getAttribute("data-stored")).toBe("client-persisted");
+      expect(el.getAttribute("data-platform")).toBe("ios");
+      expect(el.getAttribute("data-mobile")).toBe("true");
+      expect(el.getAttribute("data-ios")).toBe("true");
+      expect(el.getAttribute("data-installed")).toBe("true");
+      expect(el.getAttribute("data-online")).toBe("false");
+
+      await React.act(async () => {
+        root?.unmount();
+      });
+    } finally {
+      consoleErrorSpy.mockRestore();
+      for (const k of keys) {
+        const desc = savedGlobals[k];
+        if (desc) {
+          Object.defineProperty(globalThis, k, desc);
+        } else {
+          Reflect.deleteProperty(globalThis, k);
+        }
+      }
+      dom.window.close();
+    }
   });
 });
 
