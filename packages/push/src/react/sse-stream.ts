@@ -68,6 +68,27 @@ function drainSseBuffer(
   return remaining;
 }
 
+async function readSseBody(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  isStopped: () => boolean,
+  onFrame: (frame: ParsedSseFrame) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (!isStopped() && !signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      buffer = drainSseBuffer(buffer, onFrame);
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+  }
+}
+
 /**
  * Opens an authenticated `fetch`-based SSE stream (sending custom `Authorization`,
  * `X-Tenant-ID`, `X-User-ID`, and `Last-Event-ID` headers that native `EventSource`
@@ -96,14 +117,13 @@ export function startAuthenticatedSseStream(
     try {
       const init = await getInit();
       if (stopped || controller.signal.aborted) return;
-      const headers: Record<string, string> = {
-        Accept: 'text/event-stream',
-        ...init.headers,
-        ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}),
-      };
       const res = await init.fetchFn(init.url, {
         method: 'GET',
-        headers,
+        headers: {
+          Accept: 'text/event-stream',
+          ...init.headers,
+          ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}),
+        },
         credentials: init.credentials,
         signal: controller.signal,
       });
@@ -114,23 +134,10 @@ export function startAuthenticatedSseStream(
       }
 
       handlers.onOpen?.();
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      try {
-        while (!stopped && !controller.signal.aborted) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          buffer = drainSseBuffer(buffer, (frame) => {
-            if (frame.id !== null) lastEventId = frame.id;
-            handlers.onEvent(frame.eventName, frame.data);
-          });
-        }
-      } finally {
-        void reader.cancel().catch(() => undefined);
-      }
+      await readSseBody(res.body, controller.signal, () => stopped, (frame) => {
+        if (frame.id !== null) lastEventId = frame.id;
+        handlers.onEvent(frame.eventName, frame.data);
+      });
 
       if (!stopped && !controller.signal.aborted) {
         handlers.onError?.();

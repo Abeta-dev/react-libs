@@ -141,8 +141,8 @@ if (existsSync(PKG_UI_ENTRY)) {
   const pkgUiContent = readFileSync(PKG_UI_ENTRY, 'utf8');
   const pkgUiManifest = JSON.parse(readFileSync(PKG_UI_MANIFEST, 'utf8'));
   const pkgUiSubdirs = ['core', 'data-display', 'feedback', 'forms', 'layout', 'navigation', 'overlays'];
-  // Optional-peer & browser-worker modules isolated exclusively to dedicated leaf subpaths
-  // so importing `@abeta.dev/ui` root never requires any optional peer dependency.
+  // Optional-peer, browser-worker, and standalone leaf-only modules isolated exclusively
+  // to dedicated leaf subpaths so importing `@abeta.dev/ui` root stays lean and zero-optional-peer.
   const pkgUiLeafIsolated = {
     'core/calendar': './calendar',
     'core/date-range-picker': './date-range-picker',
@@ -150,12 +150,16 @@ if (existsSync(PKG_UI_ENTRY)) {
     'data-display/chart': './chart',
     'data-display/pdf-canvas-viewer': './pdf-canvas',
     'data-display/pdf-viewer': './pdf',
+    'feedback/countdown-undo-toast': './countdown-undo-toast',
     'feedback/success-micro-interaction': './confetti',
     'forms/async-select': './async-select',
+    'forms/chip': './chip',
     'forms/combobox': './combobox',
     'forms/form': './form',
+    'forms/native-select': './native-select',
     'overlays/command': './command',
     'overlays/drawer': './drawer',
+    'overlays/info-tip': './info-tip',
   };
   const missingPkgUi = [];
 
