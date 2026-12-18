@@ -48,4 +48,22 @@ describe('CSS Layer Encapsulation (@layer react-libs)', () => {
       distContent.includes('@layer reset,react-libs,overrides;');
     expect(hasLayerOrder).toBe(true);
   });
+
+  it('enforces WCAG AA light muted-foreground, theme-orange CTA contrast, and collision-free accent defaults in tokens-base.css', () => {
+    const rootTheme = readFileSync(join(ROOT, 'src', 'styles', 'theme.css'), 'utf8');
+    const uiTheme = readFileSync(join(ROOT, 'packages', 'ui', 'src', 'styles', 'theme.css'), 'utf8');
+    const rootTokens = readFileSync(join(ROOT, 'src', 'styles', 'tokens-base.css'), 'utf8');
+    const uiTokens = readFileSync(join(ROOT, 'packages', 'ui', 'src', 'styles', 'tokens-base.css'), 'utf8');
+
+    expect(rootTheme).toContain('--muted-foreground: 215.4 16.3% 40%;');
+    expect(uiTheme).toContain('--muted-foreground: 215.4 16.3% 40%;');
+    expect(rootTheme).toContain('--primary: 24.6 95% 36%;');
+    expect(uiTheme).toContain('--primary: 24.6 95% 36%;');
+
+    expect(uiTokens).toBe(rootTokens);
+    expect(uiTokens).toContain('--abeta-muted-foreground: hsl(215.4 16.3% 40%);');
+    expect(uiTokens).toContain('@theme default inline');
+    expect(uiTokens).toContain('--color-accent: var(--abeta-accent-hover);');
+    expect(uiTokens).toContain('--color-accent-foreground: var(--abeta-accent-hover-foreground);');
+  });
 });

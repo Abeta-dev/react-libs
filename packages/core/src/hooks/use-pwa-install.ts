@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { getPlatformInfo } from "../lib/platform";
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -23,6 +23,7 @@ interface PwaCaptureState {
   deferredPrompt: BeforeInstallPromptEvent | null;
   installed: boolean;
   initialized: boolean;
+  prompting: boolean;
   teardown: (() => void) | null;
   subscribers: Set<() => void>;
 }
@@ -31,6 +32,7 @@ const pwaCaptureState: PwaCaptureState = {
   deferredPrompt: null,
   installed: false,
   initialized: false,
+  prompting: false,
   teardown: null,
   subscribers: new Set(),
 };
@@ -65,6 +67,7 @@ export function initPwaInstallCapture(): () => void {
 
   const handleBeforeInstallPrompt = (event: Event) => {
     event.preventDefault();
+    pwaCaptureState.installed = false;
     pwaCaptureState.deferredPrompt = event as BeforeInstallPromptEvent;
     notifyPwaSubscribers();
   };
@@ -85,12 +88,44 @@ export function initPwaInstallCapture(): () => void {
     pwaCaptureState.initialized = false;
     pwaCaptureState.deferredPrompt = null;
     pwaCaptureState.installed = false;
+    pwaCaptureState.prompting = false;
     pwaCaptureState.teardown = null;
     notifyPwaSubscribers();
   };
 
   pwaCaptureState.teardown = teardown;
   return teardown;
+}
+
+function subscribePwaWindowEvents(syncFromEnvironment: () => void): () => void {
+  syncFromEnvironment();
+  pwaCaptureState.subscribers.add(syncFromEnvironment);
+
+  const handleBeforeInstallPrompt = (e: Event) => {
+    e.preventDefault();
+    const promptEvent = e as BeforeInstallPromptEvent;
+    if (pwaCaptureState.deferredPrompt !== promptEvent || pwaCaptureState.installed) {
+      pwaCaptureState.installed = false;
+      pwaCaptureState.deferredPrompt = promptEvent;
+      notifyPwaSubscribers();
+    }
+  };
+
+  const handleAppInstalled = () => {
+    if (!pwaCaptureState.installed || pwaCaptureState.deferredPrompt !== null) {
+      pwaCaptureState.installed = true;
+      pwaCaptureState.deferredPrompt = null;
+      notifyPwaSubscribers();
+    }
+  };
+
+  window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+  window.addEventListener("appinstalled", handleAppInstalled);
+  return () => {
+    pwaCaptureState.subscribers.delete(syncFromEnvironment);
+    window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.removeEventListener("appinstalled", handleAppInstalled);
+  };
 }
 
 /**
@@ -106,6 +141,7 @@ export function usePWAInstall(): PWAInstallResult {
   const [canInstall, setCanInstall] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const promptInFlightRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -115,7 +151,7 @@ export function usePWAInstall(): PWAInstallResult {
       const standalone = platform.isStandalone || pwaCaptureState.installed;
       setIsInstalled(standalone);
       setIsIOS(platform.isIOS);
-      if (pwaCaptureState.deferredPrompt && !standalone) {
+      if (pwaCaptureState.deferredPrompt && !pwaCaptureState.installed) {
         setDeferredPrompt(pwaCaptureState.deferredPrompt);
         setCanInstall(true);
       } else {
@@ -124,37 +160,19 @@ export function usePWAInstall(): PWAInstallResult {
       }
     };
 
-    syncFromEnvironment();
-    pwaCaptureState.subscribers.add(syncFromEnvironment);
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setCanInstall(true);
-    };
-
-    const handleAppInstalled = () => {
-      pwaCaptureState.installed = true;
-      pwaCaptureState.deferredPrompt = null;
-      setIsInstalled(true);
-      setCanInstall(false);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    return () => {
-      pwaCaptureState.subscribers.delete(syncFromEnvironment);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
+    return subscribePwaWindowEvents(syncFromEnvironment);
   }, []);
 
   const promptInstall = useCallback(async () => {
+    if (promptInFlightRef.current || pwaCaptureState.prompting) {
+      return { outcome: "unsupported" as const };
+    }
     const activePrompt = deferredPrompt ?? pwaCaptureState.deferredPrompt;
     if (!activePrompt) {
       return { outcome: "unsupported" as const };
     }
+    promptInFlightRef.current = true;
+    pwaCaptureState.prompting = true;
     try {
       await activePrompt.prompt();
       const choiceResult = await activePrompt.userChoice;
@@ -162,6 +180,8 @@ export function usePWAInstall(): PWAInstallResult {
     } catch {
       return { outcome: "dismissed" as const };
     } finally {
+      promptInFlightRef.current = false;
+      pwaCaptureState.prompting = false;
       setCanInstall(false);
       setDeferredPrompt(null);
       clearCapturedPrompt(activePrompt);

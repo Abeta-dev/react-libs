@@ -102,7 +102,7 @@
   --secondary-border: 214.3 31.8% 85%;
 
   --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
+  --muted-foreground: 215.4 16.3% 40%;
 
   --accent: 210 40% 96.1%;
   --accent-foreground: 222.2 47.4% 11.2%;
@@ -218,13 +218,20 @@
 }
 
 /* ─── Branded Themes ───────────────────────────────────────────────────── */
-/* Accent (Orange) */
+/* Accent (Orange — WCAG 2.2 AA >= 5.0:1 light CTA & >= 6.2:1 dark CTA) */
 .theme-orange {
-  --primary: 24.6 95% 53.1%;
+  --primary: 24.6 95% 36%;
   --primary-foreground: 60 9.1% 97.8%;
+  --primary-border: 24.6 95% 28%;
+  --ring: 24.6 95% 36%;
+  --radius: 0.75rem;
+}
+.dark .theme-orange,
+.theme-orange.dark {
+  --primary: 24.6 95% 53.1%;
+  --primary-foreground: 20 14.3% 10%;
   --primary-border: 24.6 95% 43%;
   --ring: 24.6 95% 53.1%;
-  --radius: 0.75rem;
 }
 
 /* ─── Elevation & Micro-interactions ───────────────────────────────────── */

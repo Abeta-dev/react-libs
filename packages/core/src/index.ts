@@ -10,8 +10,3 @@
 
 export * from "./utils";
 export * from "./lib/platform";
-export {
-  buildPrintDocumentHtml,
-  printHtmlDocument,
-  type PrintHtmlDocumentOptions,
-} from "./lib/print";

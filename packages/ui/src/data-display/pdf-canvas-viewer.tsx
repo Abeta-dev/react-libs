@@ -15,8 +15,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "../forms/button";
-import { Card } from "../layout/card";
-import { ErrorBoundary } from "../feedback/error-boundary";
 import { cn } from "../lib/utils";
 import {
   buildPdfJsSource,
@@ -173,6 +171,19 @@ function usePdfJsDocument(
   return { pdfDoc, loading };
 }
 
+export function PdfLoadingState() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="h-64 flex flex-col items-center justify-center space-y-4"
+    >
+      <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
+      <p className="text-sm text-muted-foreground">Loading Document...</p>
+    </div>
+  );
+}
+
 /**
  * Direct `pdfjs-dist` (v4/v5/v6) sandboxed canvas renderer with zero `react-pdf` dependency.
  */
@@ -240,16 +251,7 @@ export function PdfCanvasDocument({
   }, [pdfDoc, pageNumber, scale, rotation, maxWidth]);
 
   if (loading) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="h-64 flex flex-col items-center justify-center space-y-4"
-      >
-        <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">Loading Document...</p>
-      </div>
-    );
+    return <PdfLoadingState />;
   }
 
   return (
@@ -261,7 +263,7 @@ export function PdfCanvasDocument({
       data-width={maxWidth}
       className="shadow-sm border border-border bg-background"
     >
-      <canvas ref={canvasRef} aria-label={`PDF page ${pageNumber}`} />
+      <canvas ref={canvasRef} role="img" aria-label={`PDF page ${pageNumber}`} />
     </div>
   );
 }
@@ -307,16 +309,32 @@ function useStablePdfOptions(
   documentOptions?: Record<string, unknown>
 ): Record<string, unknown> {
   const serializedKey = serializeStablePdfOptionsKey(documentOptions);
-  const nonSerializableOptions = serializedKey === null ? documentOptions : undefined;
+  const [cached, setCached] = React.useState<{
+    key: string | null;
+    options: Record<string, unknown> | undefined;
+  }>(() => ({
+    key: serializedKey,
+    options: serializedKey !== null ? documentOptions : undefined,
+  }));
 
-  return React.useMemo(() => {
-    if (serializedKey === null) {
-      return getSandboxedPdfOptions(sandboxed, nonSerializableOptions);
+  const activeOptions =
+    serializedKey !== null && cached.key === serializedKey
+      ? cached.options
+      : documentOptions;
+
+  React.useEffect(() => {
+    if (serializedKey !== cached.key) {
+      setCached({
+        key: serializedKey,
+        options: serializedKey !== null ? documentOptions : undefined,
+      });
     }
-    const parsedEntries = JSON.parse(serializedKey) as Array<[string, unknown]>;
-    const rebuilt: Record<string, unknown> = Object.fromEntries(parsedEntries);
-    return getSandboxedPdfOptions(sandboxed, rebuilt);
-  }, [sandboxed, serializedKey, nonSerializableOptions]);
+  }, [serializedKey, cached.key, documentOptions]);
+
+  return React.useMemo(
+    () => getSandboxedPdfOptions(sandboxed, activeOptions),
+    [sandboxed, activeOptions]
+  );
 }
 
 function PdfErrorState({ title, message }: { title: string; message: string }) {
@@ -334,6 +352,28 @@ function PdfErrorState({ title, message }: { title: string; message: string }) {
   );
 }
 
+class PdfRenderErrorBoundary extends React.Component<
+  { onError: (error: Error) => void; children: React.ReactNode },
+  { error: Error | null }
+> {
+  override state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error): void {
+    this.props.onError(error);
+  }
+
+  override render(): React.ReactNode {
+    if (this.state.error) {
+      return <PdfErrorState title="Failed to load PDF" message={this.state.error.message} />;
+    }
+    return this.props.children;
+  }
+}
+
 interface PdfToolbarProps {
   file: string | File;
   showDownload: boolean;
@@ -344,9 +384,8 @@ interface PdfToolbarProps {
   onRotate: () => void;
 }
 
-const TOOLBAR_BTN_CLASS = "h-9 w-9 min-h-9 min-w-9";
-const TOOLBAR_ACTION_BTN_CLASS =
-  "h-9 w-9 min-h-9 min-w-9 text-primary hover:text-primary hover:bg-primary/10";
+const TOOLBAR_BTN_CLASS = "h-11 w-11 min-h-11 min-w-11 sm:h-9 sm:w-9 sm:min-h-9 sm:min-w-9";
+const TOOLBAR_ACTION_BTN_CLASS = `${TOOLBAR_BTN_CLASS} text-primary hover:text-primary hover:bg-primary/10`;
 
 function PdfToolbar({
   file,
@@ -357,26 +396,27 @@ function PdfToolbar({
   onZoomIn,
   onRotate,
 }: PdfToolbarProps) {
+  const controls: Array<[string, string, () => void, React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>]> = [
+    ["Zoom Out", "Zoom Out", onZoomOut, ZoomOut],
+    ["Reset Zoom", "Fit Page", onResetZoom, Maximize],
+    ["Zoom In", "Zoom In", onZoomIn, ZoomIn],
+    ["Rotate", "Rotate", onRotate, RotateCw],
+  ];
   return (
     <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-background/80 backdrop-blur-md p-1 rounded-md border shadow-sm">
-      <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onZoomOut} className={TOOLBAR_BTN_CLASS} aria-label="Zoom Out" title="Zoom Out">
-        <ZoomOut className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onResetZoom} className={TOOLBAR_BTN_CLASS} aria-label="Reset Zoom" title="Fit Page">
-        <Maximize className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onZoomIn} className={TOOLBAR_BTN_CLASS} aria-label="Zoom In" title="Zoom In">
-        <ZoomIn className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      <div className="w-px h-4 bg-border mx-1" />
-      <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onRotate} className={TOOLBAR_BTN_CLASS} aria-label="Rotate" title="Rotate">
-        <RotateCw className="h-4 w-4" aria-hidden="true" />
-      </Button>
+      {controls.map(([label, title, onClick, Icon], i) => (
+        <React.Fragment key={label}>
+          {i === 3 && <div className="w-px h-4 bg-border mx-1" />}
+          <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onClick} className={TOOLBAR_BTN_CLASS} aria-label={label} title={title}>
+            <Icon className="h-4 w-4" aria-hidden={true} />
+          </Button>
+        </React.Fragment>
+      ))}
       {showDownload && (
         <>
           <div className="w-px h-4 bg-border mx-1" />
           <Button type="button" variant="ghost" size="icon" onClick={() => triggerPdfDownload(file)} className={TOOLBAR_ACTION_BTN_CLASS} aria-label="Download" title="Download">
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="h-4 w-4" aria-hidden={true} />
           </Button>
         </>
       )}
@@ -384,7 +424,7 @@ function PdfToolbar({
         <>
           {!showDownload && <div className="w-px h-4 bg-border mx-1" />}
           <Button type="button" variant="ghost" size="icon" onClick={() => triggerPdfPrint(file)} className={TOOLBAR_ACTION_BTN_CLASS} aria-label="Print" title="Print">
-            <Printer className="h-4 w-4" aria-hidden="true" />
+            <Printer className="h-4 w-4" aria-hidden={true} />
           </Button>
         </>
       )}
@@ -444,6 +484,7 @@ export function PdfViewerFrame({
     if (prevFileRef.current !== file) {
       prevFileRef.current = file;
       setPageNumber(1);
+      setRotation(0);
       setError(null);
       setNumPages(null);
     }
@@ -470,7 +511,12 @@ export function PdfViewerFrame({
   );
 
   return (
-    <Card className={cn("relative flex flex-col items-center overflow-hidden bg-muted/20", className)}>
+    <div
+      className={cn(
+        "rounded-xl border bg-card text-card-foreground shadow relative flex flex-col items-center overflow-hidden bg-muted/20",
+        className
+      )}
+    >
       {!error && (
         <PdfToolbar
           file={file}
@@ -486,10 +532,7 @@ export function PdfViewerFrame({
         {error ? (
           <PdfErrorState title="Failed to load PDF" message={error.message} />
         ) : (
-          <ErrorBoundary
-            onError={handleDocumentLoadError}
-            fallback={({ error: err }) => <PdfErrorState title="Failed to load PDF" message={err.message} />}
-          >
+          <PdfRenderErrorBoundary onError={handleDocumentLoadError}>
             {renderEngine({
               file,
               pageNumber,
@@ -502,7 +545,7 @@ export function PdfViewerFrame({
               onLoadSuccess: handleDocumentLoadSuccess,
               onLoadError: handleDocumentLoadError,
             })}
-          </ErrorBoundary>
+          </PdfRenderErrorBoundary>
         )}
       </div>
       {numPages && numPages > 1 && !error && (
@@ -513,7 +556,7 @@ export function PdfViewerFrame({
           onNext={() => setPageNumber((p) => Math.min(p + 1, numPages))}
         />
       )}
-    </Card>
+    </div>
   );
 }
 

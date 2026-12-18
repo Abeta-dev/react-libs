@@ -127,7 +127,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 65,
+          "symbolCount": 68,
           "symbols": [
             "AppLocale",
             "BuildQueryStringOptions",
@@ -153,6 +153,7 @@
             "OfflineRetryQueueOptions",
             "ParseCsvOptions",
             "ParseCsvResult",
+            "PrintHtmlDocumentOptions",
             "QueryParamValue",
             "QueryPrimitive",
             "RagTone",
@@ -162,6 +163,7 @@
             "XLSX_MIME_TYPE",
             "XlsxSheetInput",
             "buildCsv",
+            "buildPrintDocumentHtml",
             "buildQueryString",
             "buildXlsxBlob",
             "buildXlsxBytes",
@@ -192,6 +194,7 @@
             "normalizeRagTone",
             "parseContentDispositionFilename",
             "parseCsv",
+            "printHtmlDocument",
             "safeHttpUrl",
             "sanitizeSpreadsheetValue"
           ]
@@ -890,7 +893,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 65,
+          "symbolCount": 68,
           "symbols": [
             "AppLocale",
             "BuildQueryStringOptions",
@@ -916,6 +919,7 @@
             "OfflineRetryQueueOptions",
             "ParseCsvOptions",
             "ParseCsvResult",
+            "PrintHtmlDocumentOptions",
             "QueryParamValue",
             "QueryPrimitive",
             "RagTone",
@@ -925,6 +929,7 @@
             "XLSX_MIME_TYPE",
             "XlsxSheetInput",
             "buildCsv",
+            "buildPrintDocumentHtml",
             "buildQueryString",
             "buildXlsxBlob",
             "buildXlsxBytes",
@@ -955,6 +960,7 @@
             "normalizeRagTone",
             "parseContentDispositionFilename",
             "parseCsv",
+            "printHtmlDocument",
             "safeHttpUrl",
             "sanitizeSpreadsheetValue"
           ]
@@ -965,7 +971,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 23,
+          "symbolCount": 24,
           "symbols": [
             "PdfCanvasDocument",
             "PdfCanvasDocumentProps",
@@ -979,6 +985,7 @@
             "PdfJsRenderTask",
             "PdfJsViewport",
             "PdfJsWorkerHost",
+            "PdfLoadingState",
             "PdfRendererAdapter",
             "PdfRendererAdapterProps",
             "PdfViewer",
@@ -998,7 +1005,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 21,
+          "symbolCount": 22,
           "symbols": [
             "PdfCanvasDocument",
             "PdfCanvasDocumentProps",
@@ -1012,6 +1019,7 @@
             "PdfJsRenderTask",
             "PdfJsViewport",
             "PdfJsWorkerHost",
+            "PdfLoadingState",
             "PdfRendererAdapter",
             "PdfRendererAdapterProps",
             "PdfViewerFrame",
@@ -1081,8 +1089,12 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 3,
+          "symbols": [
+            "Button",
+            "ButtonProps",
+            "buttonVariants"
+          ]
         },
         {
           "subpath": "./dialog",
@@ -1090,8 +1102,19 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 10,
+          "symbols": [
+            "Dialog",
+            "DialogClose",
+            "DialogContent",
+            "DialogDescription",
+            "DialogFooter",
+            "DialogHeader",
+            "DialogOverlay",
+            "DialogPortal",
+            "DialogTitle",
+            "DialogTrigger"
+          ]
         },
         {
           "subpath": "./responsive-dialog",
@@ -1317,8 +1340,18 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 9,
+          "symbols": [
+            "Card",
+            "CardContent",
+            "CardDescription",
+            "CardFooter",
+            "CardHeader",
+            "CardSeparator",
+            "CardTitle",
+            "StandardCard",
+            "StandardCardProps"
+          ]
         },
         {
           "subpath": "./badge",
@@ -1326,8 +1359,12 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 3,
+          "symbols": [
+            "Badge",
+            "BadgeProps",
+            "badgeVariants"
+          ]
         },
         {
           "subpath": "./input",
@@ -1335,8 +1372,10 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 1,
+          "symbols": [
+            "Input"
+          ]
         },
         {
           "subpath": "./data-table",
@@ -1344,8 +1383,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 5,
+          "symbols": [
+            "DataTable",
+            "DataTableColumn",
+            "DataTablePaginationProps",
+            "DataTableProps",
+            "SortDirection"
+          ]
         },
         {
           "subpath": "./table",
@@ -1353,8 +1398,17 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 8,
+          "symbols": [
+            "Table",
+            "TableBody",
+            "TableCaption",
+            "TableCell",
+            "TableFooter",
+            "TableHead",
+            "TableHeader",
+            "TableRow"
+          ]
         },
         {
           "subpath": "./select",
@@ -1362,8 +1416,19 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 10,
+          "symbols": [
+            "Select",
+            "SelectContent",
+            "SelectGroup",
+            "SelectItem",
+            "SelectLabel",
+            "SelectScrollDownButton",
+            "SelectScrollUpButton",
+            "SelectSeparator",
+            "SelectTrigger",
+            "SelectValue"
+          ]
         },
         {
           "subpath": "./form",
@@ -1389,8 +1454,19 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 10,
+          "symbols": [
+            "Sheet",
+            "SheetClose",
+            "SheetContent",
+            "SheetDescription",
+            "SheetFooter",
+            "SheetHeader",
+            "SheetOverlay",
+            "SheetPortal",
+            "SheetTitle",
+            "SheetTrigger"
+          ]
         },
         {
           "subpath": "./drawer",
@@ -1418,8 +1494,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 5,
+          "symbols": [
+            "Popover",
+            "PopoverAnchor",
+            "PopoverClose",
+            "PopoverContent",
+            "PopoverTrigger"
+          ]
         },
         {
           "subpath": "./tooltip",
@@ -1427,8 +1509,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 5,
+          "symbols": [
+            "Tooltip",
+            "TooltipArrow",
+            "TooltipContent",
+            "TooltipProvider",
+            "TooltipTrigger"
+          ]
         },
         {
           "subpath": "./calendar",
@@ -1648,10 +1736,11 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 73,
+          "symbolCount": 75,
           "symbols": [
             "CASH_80G_LIMIT_PAISE",
             "CalculateGstTdsPaiseInput",
+            "CanonicalTdsSectionCode",
             "FY_2026_27_TDS_SECTIONS",
             "FormatInrCompactOptions",
             "FormatPaiseInrOptions",
@@ -1678,6 +1767,7 @@
             "RegionOption",
             "RegionState",
             "SECTION_194R_THRESHOLD_PAISE",
+            "SECTION_206AA_194OQ_MIN_RATE_BPS",
             "SECTION_206AA_MIN_RATE_BPS",
             "TdsSectionCode",
             "TdsSectionMetadata",

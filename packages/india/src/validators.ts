@@ -38,8 +38,8 @@ export function isValidGSTINStateCode(stateCode: string): boolean {
 }
 
 export const REGEX_GSTIN =
-  /^(?:0[1-9]|[12]\d|3[0-8]|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/;
-export const REGEX_PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
+  /^(?:0[1-9]|[12]\d|3[0-8]|97|99)[A-Z]{3}[ABCFGHLJPT][A-Z]\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/;
+export const REGEX_PAN = /^[A-Z]{3}[ABCFGHLJPT][A-Z]\d{4}[A-Z]$/;
 export const REGEX_PHONE_IN = /^[6-9]\d{9}$/;
 export const REGEX_IFSC = /^[A-Z]{4}0[A-Z\d]{6}$/;
 export const REGEX_BANK_ACCOUNT_IN = /^\d{9,18}$/;
@@ -179,7 +179,7 @@ export function validateBankAccountIN(
   const v = typeof value === "string" ? value.trim().replace(/\s/g, "") : "";
   const lang = options.language ?? "en";
   if (!v) return lang === "hi" ? "बैंक खाता संख्या आवश्यक है" : "Account number is required";
-  if (!REGEX_BANK_ACCOUNT_IN.test(v)) {
+  if (!REGEX_BANK_ACCOUNT_IN.test(v) || /^0+$/.test(v)) {
     return lang === "hi"
       ? VALIDATION_MESSAGES_IN_HI.bankAccount
       : VALIDATION_MESSAGES_IN.bankAccount;
@@ -192,8 +192,12 @@ export function validateFSSAI(
   options: IndiaValidationOptions = {}
 ): string | undefined {
   const v = typeof value === "string" ? value.trim() : "";
-  if (!v) return undefined;
   const lang = options.language ?? "en";
+  if (!v) {
+    return lang === "hi"
+      ? "FSSAI लाइसेंस संख्या आवश्यक है"
+      : "FSSAI license number is required";
+  }
   if (!REGEX_FSSAI.test(v)) {
     return lang === "hi" ? VALIDATION_MESSAGES_IN_HI.fssai : VALIDATION_MESSAGES_IN.fssai;
   }

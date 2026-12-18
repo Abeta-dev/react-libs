@@ -18,3 +18,8 @@ export * from "./lib/status-helpers";
 export * from "./lib/xlsx-writer";
 export * from "./lib/http";
 export * from "./lib/offline-retry-queue";
+export {
+  buildPrintDocumentHtml,
+  printHtmlDocument,
+  type PrintHtmlDocumentOptions,
+} from "./lib/print";

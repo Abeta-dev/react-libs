@@ -130,11 +130,12 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateFSSAI("12345678901234")).toBeUndefined();
     });
 
-    it("returns undefined for empty, null, or undefined as FSSAI is optional", () => {
-      expect(validateFSSAI("")).toBeUndefined();
-      expect(validateFSSAI("   ")).toBeUndefined();
-      expect(validateFSSAI(null as unknown as string)).toBeUndefined();
-      expect(validateFSSAI(undefined)).toBeUndefined();
+    it("returns required error for empty, null, or undefined FSSAI consistently with other validators", () => {
+      expect(validateFSSAI("")).toBe("FSSAI license number is required");
+      expect(validateFSSAI("   ")).toBe("FSSAI license number is required");
+      expect(validateFSSAI(null as unknown as string)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined, { language: "hi" })).toBe("FSSAI लाइसेंस संख्या आवश्यक है");
     });
 
     it("returns error on invalid FSSAI numbers", () => {

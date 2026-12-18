@@ -463,6 +463,52 @@ describe("usePlatform, usePWAInstall, useOfflineQueue & Platform/WhatsApp utilit
         expect.any(Function)
       );
     });
+
+    it("syncs beforeinstallprompt across multiple usePWAInstall instances and blocks concurrent double-click promptInstall", async () => {
+      const { result: instA } = renderHook(() => usePWAInstall());
+      const { result: instB } = renderHook(() => usePWAInstall());
+
+      let resolvePrompt!: () => void;
+      const promptMock = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvePrompt = resolve;
+          })
+      );
+      const mockEvent = Object.assign(new Event("beforeinstallprompt"), {
+        platforms: ["web"],
+        prompt: promptMock,
+        userChoice: Promise.resolve({ outcome: "accepted" as const, platform: "web" }),
+      });
+
+      act(() => {
+        window.dispatchEvent(mockEvent);
+      });
+
+      expect(instA.current.canInstall).toBe(true);
+      expect(instB.current.canInstall).toBe(true);
+
+      // Fire two rapid synchronous calls to promptInstall (double-click)
+      let p1!: Promise<{ outcome: string }>;
+      let p2!: Promise<{ outcome: string }>;
+      act(() => {
+        p1 = instA.current.promptInstall();
+        p2 = instA.current.promptInstall();
+      });
+
+      const secondOutcome = await p2;
+      expect(secondOutcome.outcome).toBe("unsupported");
+      expect(promptMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolvePrompt();
+        const firstOutcome = await p1;
+        expect(firstOutcome.outcome).toBe("accepted");
+      });
+
+      expect(instA.current.canInstall).toBe(false);
+      expect(instB.current.canInstall).toBe(false);
+    });
   });
 
   describe("useOfflineQueue", () => {

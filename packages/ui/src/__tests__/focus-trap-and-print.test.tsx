@@ -231,6 +231,58 @@ describe("printHtmlDocument", () => {
     expect(createdIframe).not.toBeNull();
     expect(createdIframe!.isConnected).toBe(false);
   });
+
+  it("emits escaped styleNonce attribute and attaches afterprint AFTER document.close() and BEFORE window.print()", async () => {
+    const html = buildPrintDocumentHtml({
+      title: "CSP Print",
+      bodyHtml: "<p>Secure</p>",
+      styleNonce: 'nonce-"xyz"',
+    });
+    expect(html).toContain('<style nonce="nonce-&quot;xyz&quot;">');
+
+    // Verify @abeta.dev/core/utils exports print helpers
+    const coreUtils = await import("../../../core/src/utils");
+    expect(typeof coreUtils.printHtmlDocument).toBe("function");
+    expect(typeof coreUtils.buildPrintDocumentHtml).toBe("function");
+
+    const callOrder: string[] = [];
+    window.open = vi.fn().mockReturnValue(null) as unknown as typeof window.open;
+    const origCreateElement = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === "iframe") {
+        Object.defineProperty(el, "contentWindow", {
+          configurable: true,
+          value: {
+            addEventListener: (evt: string) => callOrder.push(`addEventListener:${evt}`),
+            focus: () => callOrder.push("focus"),
+            print: () => callOrder.push("print"),
+          },
+        });
+        Object.defineProperty(el, "contentDocument", {
+          configurable: true,
+          value: {
+            open: () => callOrder.push("open"),
+            write: () => callOrder.push("write"),
+            close: () => callOrder.push("close"),
+          },
+        });
+      }
+      return el;
+    });
+
+    const ok = printHtmlDocument({ title: "Order Check", bodyHtml: "<p>Hi</p>" });
+    createSpy.mockRestore();
+    expect(ok).toBe(true);
+    expect(callOrder).toEqual([
+      "open",
+      "write",
+      "close",
+      "addEventListener:afterprint",
+      "focus",
+      "print",
+    ]);
+  });
 });
 
 describe("NetworkStatusBanner & NetworkRetryState", () => {
