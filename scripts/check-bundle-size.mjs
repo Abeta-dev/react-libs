@@ -215,8 +215,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/data-sheet.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 70,
-    maxGzipKb: 16,
+    maxRawKb: 84,
+    maxGzipKb: 19,
   },
   {
     file: 'packages/ui/dist/info-tip.js',

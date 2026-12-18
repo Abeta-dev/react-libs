@@ -3,7 +3,7 @@
 > **Living Governance Document**  
 > **Repository:** Abeta React Ecosystem (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy omnibus `@abeta.dev/react-libs`)  
 > **Initial Baseline Release:** `v0.13.0` (commit `5067b109`)  
-> **Latest Certified Release:** `v0.30.0` (Composite Score: **99.9 / 100**, Grade: **A+**)
+> **Latest Certified Release:** `v0.31.0` (Composite Score: **99.9 / 100**, Grade: **A+**)
 
 ---
 

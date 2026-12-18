@@ -6,6 +6,7 @@ import type {
   Updater,
   VisibilityState,
 } from "@tanstack/react-table";
+import { parseSheetPrefs, SHEET_PREFS_VERSION } from "./prefs-migration";
 import type { SheetDensity, SheetStorageAdapter } from "./types";
 
 export interface UseSheetStateOptions {
@@ -103,11 +104,8 @@ function readStoredOverrides(
 ): StoredSheetOverrides | null {
   if (!storage || !key) return null;
   try {
-    const raw = storage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredSheetOverrides;
-    if (!parsed || typeof parsed !== "object") return null;
-    return parsed;
+    const parsed = parseSheetPrefs(storage.getItem(key));
+    return parsed ? parsed.prefs : null;
   } catch {
     return null;
   }
@@ -124,13 +122,13 @@ function writeStoredOverrides(
 ): void {
   if (!storage || !storageKey) return;
   const visOverrides = buildVisibilityOverrides(columnVisibility, defaultVisibility);
-  const payload: StoredSheetOverrides = {};
+  const payload: StoredSheetOverrides & { v?: number } = { v: SHEET_PREFS_VERSION };
   if (Object.keys(columnSizing).length > 0) payload.sizing = columnSizing;
   if (Object.keys(visOverrides).length > 0) payload.visibility = visOverrides;
   if (density !== defaultDensity) payload.density = density;
 
   try {
-    if (Object.keys(payload).length === 0) {
+    if (Object.keys(payload).length === 1) {
       storage.removeItem?.(storageKey);
     } else {
       storage.setItem(storageKey, JSON.stringify(payload));

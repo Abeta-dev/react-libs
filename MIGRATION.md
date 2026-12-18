@@ -29,6 +29,31 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.31.0
+
+100% additive and backward-compatible minor release for `@abeta.dev/ui/data-sheet` — zero breaking API, CSS, or storage changes.
+
+1. **`createSheetColumns` adapter.** Describe columns as `SheetColumn<T>` (`id`, `header`, `accessor` key or getter, `width`/`minWidth`/`maxWidth`, `align`, `pin: "left"`, `sortable` (opt-in), `hideable`, `render(value, row, index)`, `exportValue`, `footer`, `editable`) and pass `createSheetColumns(columns)` (memoise it) to `<DataSheet columns>`. It emits TanStack `ColumnDef[]` plus `DataSheetColumnMeta`; duplicate ids throw.
+2. **Append-on-demand.** `loadMore` + `hasMore` (+ optional controlled `isLoadingMore`) render a 44px "Load more rows" button, mark the grid `aria-busy`, announce progress through a persistent polite live region, and also fire once from ArrowDown / PageDown / Ctrl+End on the last row. Localise via `labels.loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`.
+3. **Row tone.** `getRowTone(row, index)` returns `"success" | "warning" | "danger" | "info" | "neutral"`. Each tone has a distinct inline-start border style (solid / dashed / double / dotted) and screen-reader text (`labels.rowTone`), so it never relies on color alone.
+4. **`selection` shorthand.** `selection` (`true` or `{ value, onChange }`) replaces `enableRowSelection` + `rowSelection` + `onRowSelectionChange`; the legacy props still win when both are set.
+5. **Versioned prefs + `migrateLegacyPrefs(key, adapter, storage?)`.** Persisted prefs are now written as `{ "v": 1, ... }`; unversioned payloads written by `0.29.x`/`0.30.x` keep loading, and payloads from a newer schema version are ignored. Call `migrateLegacyPrefs` once before mounting to convert a consumer-specific legacy shape (`status`: `migrated` | `upgraded` | `current` | `none` | `invalid` | `unavailable`).
+
+> [!NOTE]
+> Rolling back to `0.30.x` after `0.31.0` has written `{ "v": 1 }` prefs is safe: older readers ignore the extra `v` key.
+
+### Replacing a bespoke DataSheet (consumer notes)
+
+| Bespoke prop | `@abeta.dev/ui/data-sheet` |
+| :--- | :--- |
+| `SheetColumn<T>[]` | `createSheetColumns(cols)` |
+| `loadMore` / `hasMore` | `loadMore` / `hasMore` (+ `isLoadingMore`) |
+| row tone / variant | `getRowTone` |
+| `storageKey` prefs | `storageKey` (+ `migrateLegacyPrefs` for the old shape) |
+| pinned columns, range-copy (TSV), keyboard grid, column picker, density | built in (`pin: "left"`, `Ctrl/Cmd+C`, arrow keys, Columns menu, density toggle) |
+
+---
+
 ## Upgrading to v0.30.0
 
 100% additive and backward-compatible minor release across all 9 packages — zero breaking API or CSS changes.

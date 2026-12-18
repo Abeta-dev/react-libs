@@ -2,7 +2,7 @@
 
 > Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.30.0).
 
-- **Version**: `0.30.0`
+- **Version**: `0.31.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -935,3 +935,29 @@ const client = new PushClient({
   transport: createBffPushTransport({ baseUrl: '/api' }),
 });
 ```
+
+
+## `@abeta.dev/ui/data-sheet` (`v0.31.0`) — adapter, append-on-demand, row tone, versioned prefs
+
+```tsx
+import { DataSheet, createSheetColumns, migrateLegacyPrefs } from "@abeta.dev/ui/data-sheet";
+
+const columns = createSheetColumns<Invoice>([
+  { accessor: "number", header: "No.", pin: "left", width: 120, sortable: true },
+  { id: "amount", accessor: (r) => r.amountPaise, header: "Amount", align: "right", render: (v) => formatInr(Number(v)) },
+]);
+
+<DataSheet
+  columns={columns}
+  data={rows}
+  selection
+  loadMore={fetchNextPage}
+  hasMore={hasNextPage}
+  getRowTone={(r) => (r.overdue ? "danger" : undefined)}
+  storageKey="invoices"
+/>;
+```
+
+- `loadMore` / `hasMore` / `isLoadingMore`: 44px button, `aria-busy`, polite live region; ArrowDown / PageDown / Ctrl+End on the last row triggers one append.
+- `getRowTone`: border-style cue plus screen-reader text, never color alone.
+- `migrateLegacyPrefs(key, adapter, storage?)`: one-time, idempotent conversion of a legacy prefs shape into the versioned `{ v: 1 }` payload; SSR-safe.

@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '**@abeta.dev React Ecosystem (`v0.30.0`)** — 8 modular scoped packages ' +
+          '**@abeta.dev React Ecosystem (`v0.31.0`)** — 8 modular scoped packages ' +
           '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 44 UI micro-bundles · ' +
           'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
@@ -151,7 +151,7 @@ function QuickLink({
 
 // ─── Main Story ────────────────────────────────────────────────────────────────
 
-/** Component directory, modular scoped package architecture, and v0.30.0 enterprise guide. */
+/** Component directory, modular scoped package architecture, and v0.31.0 enterprise guide. */
 export const ComponentDirectory: Story = {
   render: () => (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-10 font-sans transition-colors duration-200">
@@ -174,7 +174,7 @@ export const ComponentDirectory: Story = {
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
             {[
-              { label: 'v0.30.0', accent: true },
+              { label: 'v0.31.0', accent: true },
               { label: '8 Scoped Packages' },
               { label: '44 UI Micro-Bundles' },
               { label: 'WCAG 2.2 AA' },

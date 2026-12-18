@@ -15,6 +15,7 @@ import { cn } from "../lib/utils";
 import { normalizeSelectionRange } from "./sheet-export";
 import type {
   DataSheetColumnMeta,
+  DataSheetRowTone,
   ResolvedDataSheetLabels,
   SheetCellCoord,
   SheetDensity,
@@ -35,7 +36,18 @@ export interface SheetGridProps<TData> {
   maxHeightClassName: string;
   hasFilter: boolean;
   labels: ResolvedDataSheetLabels;
+  /** Maps a row to a tone (border-style cue + screen-reader text; never color alone). */
+  getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
+  /** Marks the grid `aria-busy` while rows are being appended. */
+  busy?: boolean | undefined;
 }
+
+const TONE_CELL_CLASS = new Map<DataSheetRowTone, string>([
+  ["success", "border-s-4 border-s-success [border-inline-start-style:solid] bg-success/5"],
+  ["warning", "border-s-4 border-s-warning [border-inline-start-style:dashed] bg-warning/10"],
+  ["danger", "border-s-4 border-s-destructive [border-inline-start-style:double] bg-destructive/5"],
+  ["info", "border-s-4 border-s-info [border-inline-start-style:dotted] bg-info/5"],
+]);
 
 function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string {
   if (align === "right") return "text-right";
@@ -171,6 +183,8 @@ interface SheetBodyRowProps<TData> {
   columnSizing: ColumnSizingState;
   columnVisibility: VisibilityState;
   cellPadClass: string;
+  tone?: DataSheetRowTone | undefined;
+  toneLabel?: string | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
 }
@@ -186,15 +200,19 @@ function SheetBodyRowInner<TData>({
   selectedMaxCol,
   pinnedOffsets,
   cellPadClass,
+  tone,
+  toneLabel,
   onCellClick,
   onCellKeyDown,
 }: SheetBodyRowProps<TData>) {
   const cells = row.getVisibleCells();
+  const activeTone = tone && tone !== "neutral" ? tone : undefined;
 
   return (
     <tr
       aria-rowindex={ariaRowIndex}
       data-state={isRowSelected ? "selected" : undefined}
+      data-tone={activeTone}
       className={cn(
         "border-b border-border/70 transition-colors hover:bg-muted/40",
         isRowSelected && "bg-primary/5"
@@ -230,10 +248,12 @@ function SheetBodyRowInner<TData>({
               cellPadClass,
               getColumnAlignClass(meta?.align),
               pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0_var(--border)]",
+              colIndex === 0 && activeTone && TONE_CELL_CLASS.get(activeTone),
               inRange && "bg-primary/10",
               isActive && "ring-2 ring-inset ring-primary"
             )}
           >
+            {colIndex === 0 && activeTone && toneLabel ? <span className="sr-only">{toneLabel}: </span> : null}
             {flexRender(cell.column.columnDef.cell, cell.getContext())}
           </td>
         );
@@ -359,6 +379,7 @@ interface SheetBodySectionProps<TData> {
   cellPadClass: string;
   hasFilter: boolean;
   labels: ResolvedDataSheetLabels;
+  getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
 }
@@ -377,6 +398,7 @@ function SheetBodySection<TData>({
   cellPadClass,
   hasFilter,
   labels,
+  getRowTone,
   onCellClick,
   onCellKeyDown,
 }: SheetBodySectionProps<TData>) {
@@ -397,9 +419,12 @@ function SheetBodySection<TData>({
             normalizedRange,
             isCellSelected
           );
+          const tone = getRowTone?.(row.original, rowIndex);
           return (
             <SheetBodyRow
               key={row.id}
+              tone={tone}
+              toneLabel={tone ? labels.rowTone(tone) : undefined}
               row={row}
               rowIndex={rowIndex}
               ariaRowIndex={headerRowCount + rowIndex + 1}
@@ -440,6 +465,8 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
     maxHeightClassName,
     hasFilter,
     labels,
+    getRowTone,
+    busy,
   } = props;
   const { columnSizing, columnVisibility } = table.getState();
   const visibleColumns = table.getVisibleLeafColumns();
@@ -481,6 +508,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
         role="grid"
         aria-label={caption ?? labels.gridAriaLabel}
         aria-multiselectable="true"
+        aria-busy={busy ? true : undefined}
         aria-rowcount={totalAriaRows}
         aria-colcount={visibleColumns.length}
         style={{ minWidth: table.getTotalSize() }}
@@ -514,6 +542,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
           cellPadClass={cellPadClass}
           hasFilter={hasFilter}
           labels={labels}
+          getRowTone={getRowTone}
           onCellClick={onCellClick}
           onCellKeyDown={onCellKeyDown}
         />

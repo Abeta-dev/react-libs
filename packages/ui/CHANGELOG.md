@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-18
+
+### Added
+- Added to `@abeta.dev/ui/data-sheet` (additive, fully backward compatible): `loadMore` / `hasMore` / `isLoadingMore` append-on-demand (44px button, `aria-busy`, persistent polite live region, once-only ArrowDown / PageDown / Ctrl+End on the last row), `getRowTone` (`DataSheetRowTone`; border-style cue + screen-reader text, never color alone), the `selection` shorthand (`DataSheetSelection`, `resolveSelectionProps`), the `createSheetColumns` adapter with `SheetColumn<T>`, versioned persisted prefs (`{ v: 1, ... }`, newer schema versions are ignored) and the `migrateLegacyPrefs` / `normalizeSheetPrefs` / `parseSheetPrefs` / `serializeSheetPrefs` helpers, plus new `DataSheetLabels` keys (`loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`, `rowTone`).
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

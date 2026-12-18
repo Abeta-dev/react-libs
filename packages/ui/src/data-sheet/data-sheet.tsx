@@ -23,16 +23,19 @@ import {
   type SheetExportColumn,
 } from "./sheet-export";
 import { SheetGrid } from "./sheet-grid";
+import { SheetLoadMoreFooter } from "./sheet-load-more";
 import { SheetToolbar } from "./sheet-toolbar";
 import {
   resolveDataSheetLabels,
   type DataSheetColumnMeta,
   type DataSheetProps,
+  type DataSheetSelection,
   type ResolvedDataSheetLabels,
   type SheetCellCoord,
   type SheetSelectionRange,
 } from "./types";
 import { useSheetKeyboard } from "./use-sheet-keyboard";
+import { useSheetLoadMore } from "./use-sheet-load-more";
 import { useSheetState } from "./use-sheet-state";
 
 const SELECT_COLUMN_ID = "__sheet_select__";
@@ -134,6 +137,23 @@ function buildSelectedRangeTsv<TData>(
     anchor: { row: 0, col: 0 },
     focus: { row: matrix.length - 1, col: selectedCols.length - 1 },
   });
+}
+
+/** Pure: resolves the `selection` shorthand against the explicit legacy props (explicit wins). */
+export function resolveSelectionProps(
+  props: Pick<DataSheetProps<unknown>, "selection" | "enableRowSelection" | "rowSelection" | "onRowSelectionChange">
+): {
+  enabled: boolean;
+  value: RowSelectionState | undefined;
+  onChange: ((next: RowSelectionState) => void) | undefined;
+} {
+  const shorthand: DataSheetSelection | undefined = props.selection;
+  const obj = typeof shorthand === "object" ? shorthand : undefined;
+  return {
+    enabled: props.enableRowSelection ?? (shorthand === true || obj !== undefined),
+    value: props.rowSelection ?? obj?.value,
+    onChange: props.onRowSelectionChange ?? obj?.onChange,
+  };
 }
 
 function useControlledRowSelection(
@@ -248,13 +268,18 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     initialSorting = [],
     exportFilename = "sheet-export.csv",
     enableColumnResizing = true,
-    enableRowSelection = false,
-    rowSelection: controlledSelection,
-    onRowSelectionChange,
     labels: labelOverrides,
     onCopyTsv,
     onExportCsv,
+    loadMore,
+    hasMore,
+    isLoadingMore,
   } = props;
+  const {
+    enabled: enableRowSelection,
+    value: controlledSelection,
+    onChange: onRowSelectionChange,
+  } = resolveSelectionProps(props);
 
   const labels = React.useMemo(() => resolveDataSheetLabels(labelOverrides), [labelOverrides]);
   const sheetState = useSheetState({ storageKey, storageAdapter, defaultDensity });
@@ -311,6 +336,14 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     findGridCell(gridRef.current, coord)?.focus();
   }, []);
 
+  const loadState = useSheetLoadMore({
+    loadMore,
+    hasMore,
+    isLoadingMore,
+    loadedCount: data.length,
+    labels,
+  });
+
   const keyboard = useSheetKeyboard({
     rowCount: rows.length,
     colCount: visibleColumns.length,
@@ -318,9 +351,10 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     onToggleRowSelection: enableRowSelection ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
     onCopyRange: io.handleCopyRange,
     onFocusCell: handleFocusCell,
+    onReachEnd: loadState.canLoadMore ? loadState.trigger : undefined,
   });
 
-  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, gridRef, table, io, keyboard };
+  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, gridRef, table, io, keyboard, loadState };
 }
 
 /**
@@ -343,6 +377,9 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
     caption,
     maxHeightClassName = "max-h-[70vh]",
     className,
+    getRowTone,
+    hasMore = false,
+    loadMore,
   } = props;
 
   const ctrl = useDataSheetController(props);
@@ -389,7 +426,19 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
         maxHeightClassName={maxHeightClassName}
         hasFilter={ctrl.globalFilter.trim().length > 0}
         labels={ctrl.labels}
+        getRowTone={getRowTone}
+        busy={ctrl.loadState.busy}
       />
+      {loadMore ? (
+        <SheetLoadMoreFooter
+          busy={ctrl.loadState.busy}
+          hasMore={hasMore}
+          showAllLoaded={ctrl.loadState.hasAppended && !hasMore}
+          announcement={ctrl.loadState.announcement}
+          onLoadMore={ctrl.loadState.trigger}
+          labels={ctrl.labels}
+        />
+      ) : null}
     </div>
   );
 }

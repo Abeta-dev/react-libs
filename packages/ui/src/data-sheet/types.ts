@@ -47,7 +47,20 @@ export interface DataSheetLabels {
   totalsLabel?: string | undefined;
   resizeColumnAriaLabel?: ((columnLabel: string) => string) | undefined;
   gridAriaLabel?: string | undefined;
+  /** Label of the "load more" button (default: `"Load more rows"`). */
+  loadMore?: string | undefined;
+  /** Busy status text announced while appending rows (default: `"Loading more rows…"`). */
+  loadingMore?: string | undefined;
+  /** Polite announcement after appended rows arrive. */
+  rowsLoaded?: ((count: number) => string) | undefined;
+  /** Status text shown when `hasMore` is `false` after at least one append. */
+  allRowsLoaded?: string | undefined;
+  /** Screen-reader text for a row tone (non-color cue). Return `""` for neutral. */
+  rowTone?: ((tone: DataSheetRowTone) => string) | undefined;
 }
+
+/** Semantic row tone. Always paired with a non-color cue (border style + screen-reader text). */
+export type DataSheetRowTone = "neutral" | "success" | "warning" | "danger" | "info";
 
 export type ResolvedDataSheetLabels = {
   [K in keyof DataSheetLabels]-?: NonNullable<DataSheetLabels[K]>;
@@ -73,6 +86,17 @@ export const DEFAULT_DATA_SHEET_LABELS: ResolvedDataSheetLabels = {
   totalsLabel: "Total",
   resizeColumnAriaLabel: (columnLabel: string) => `Resize ${columnLabel} column`,
   gridAriaLabel: "Interactive data sheet",
+  loadMore: "Load more rows",
+  loadingMore: "Loading more rows\u2026",
+  rowsLoaded: (count: number) => `${count} more ${count === 1 ? "row" : "rows"} loaded`,
+  allRowsLoaded: "All rows loaded",
+  rowTone: (tone: DataSheetRowTone) =>
+    new Map<DataSheetRowTone, string>([
+      ["success", "Success"],
+      ["warning", "Warning"],
+      ["danger", "Error"],
+      ["info", "Information"],
+    ]).get(tone) ?? "",
 };
 
 export function resolveDataSheetLabels(
@@ -109,6 +133,16 @@ export interface SheetPersistedState {
   density: SheetDensity;
 }
 
+/** Row-selection shorthand accepted by `DataSheetProps.selection`. */
+export type DataSheetSelection =
+  | boolean
+  | {
+      /** Controlled selection state. */
+      value?: RowSelectionState | undefined;
+      /** Fired when selection changes. */
+      onChange?: ((next: RowSelectionState) => void) | undefined;
+    };
+
 export interface DataSheetProps<TData> {
   /** TanStack Table v8 column definitions (supports `meta` typed as `DataSheetColumnMeta<TData>`). */
   columns: ColumnDef<TData, unknown>[];
@@ -138,6 +172,20 @@ export interface DataSheetProps<TData> {
   enableColumnResizing?: boolean | undefined;
   /** Enable row selection checkboxes and Spacebar toggling (default: `false`). */
   enableRowSelection?: boolean | undefined;
+  /**
+   * Shorthand for `enableRowSelection` + `rowSelection` + `onRowSelectionChange`.
+   * `true` enables uncontrolled selection; an object makes it controlled.
+   * Explicit legacy props win over the shorthand when both are provided.
+   */
+  selection?: DataSheetSelection | undefined;
+  /** Append rows on demand. Invoked by the button, or by ArrowDown/PageDown/Ctrl+End on the last row. */
+  loadMore?: (() => void | Promise<unknown>) | undefined;
+  /** Whether more rows can be loaded (default: `false`; the load-more footer only renders when `true` or loading). */
+  hasMore?: boolean | undefined;
+  /** Externally controlled loading flag; when omitted it is derived from the `loadMore` promise. */
+  isLoadingMore?: boolean | undefined;
+  /** Maps a row to a tone. Rendered with a border-style cue and screen-reader text, never color alone. */
+  getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Controlled row selection state. */
   rowSelection?: RowSelectionState | undefined;
   /** Callback fired when row selection changes. */
