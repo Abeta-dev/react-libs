@@ -23,3 +23,8 @@ export * from "./lib/numeric-input";
 export * from "./lib/money";
 export * from "./lib/timezone";
 export * from "./lib/clipboard";
+export {
+  buildPrintDocumentHtml,
+  printHtmlDocument,
+  type PrintHtmlDocumentOptions,
+} from "./lib/print";

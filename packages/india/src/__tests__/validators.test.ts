@@ -76,8 +76,14 @@ describe("India Validators Defensive & Runtime Robustness", () => {
   });
 
   describe("validatePAN", () => {
-    it("validates correct PAN", () => {
+    it("validates correct PAN and enforces official ITD 4th-character entity codes", () => {
       expect(validatePAN("AADCA1234D")).toBeUndefined();
+      expect(validatePAN("ABCPA1234D")).toBeUndefined();
+      expect(validatePAN("AAATA1234D")).toBeUndefined();
+      // 'Z' is not a valid ITD PAN entity type code
+      expect(validatePAN("AADZA1234D")).toBe(VALIDATION_MESSAGES_IN.pan);
+      const badEntityGstin = `27AADZA1234D1Z${computeGSTINCheckDigit("27AADZA1234D1Z")}`;
+      expect(validateGSTIN(badEntityGstin)).toBe(VALIDATION_MESSAGES_IN.gstin);
     });
 
     it("returns error on invalid PAN", () => {
@@ -143,8 +149,9 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateBankAccountIN("1234 5678 9012")).toBeUndefined();
     });
 
-    it("returns error on invalid bank accounts", () => {
+    it("returns error on invalid bank accounts including all-zero numbers", () => {
       expect(validateBankAccountIN("1234")).toBe(VALIDATION_MESSAGES_IN.bankAccount);
+      expect(validateBankAccountIN("000000000000")).toBe(VALIDATION_MESSAGES_IN.bankAccount);
       expect(validateBankAccountIN("1234", { language: "hi" })).toBe(VALIDATION_MESSAGES_IN_HI.bankAccount);
     });
 
@@ -162,11 +169,12 @@ describe("India Validators Defensive & Runtime Robustness", () => {
       expect(validateFSSAI("12345678901234")).toBeUndefined();
     });
 
-    it("returns undefined for empty, null, or undefined as FSSAI is optional", () => {
-      expect(validateFSSAI("")).toBeUndefined();
-      expect(validateFSSAI("   ")).toBeUndefined();
-      expect(validateFSSAI(null as unknown as string)).toBeUndefined();
-      expect(validateFSSAI(undefined)).toBeUndefined();
+    it("returns required error for empty, null, or undefined FSSAI consistently with other validators", () => {
+      expect(validateFSSAI("")).toBe("FSSAI license number is required");
+      expect(validateFSSAI("   ")).toBe("FSSAI license number is required");
+      expect(validateFSSAI(null as unknown as string)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined)).toBe("FSSAI license number is required");
+      expect(validateFSSAI(undefined, { language: "hi" })).toBe("FSSAI लाइसेंस संख्या आवश्यक है");
     });
 
     it("returns error on invalid FSSAI numbers", () => {

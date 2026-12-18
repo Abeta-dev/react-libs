@@ -12,6 +12,8 @@ export interface PrintHtmlDocumentOptions {
   bodyHtml: string;
   /** Optional CSS rules appended inside `<style>` (`</style` sequences are neutralized). */
   styles?: string | undefined;
+  /** Optional CSP nonce emitted as `<style nonce="...">` for strict Content-Security-Policy apps. */
+  styleNonce?: string | undefined;
 }
 
 /** Builds a self-contained A4 print-ready HTML document string. */
@@ -19,16 +21,19 @@ export function buildPrintDocumentHtml({
   title,
   bodyHtml,
   styles,
+  styleNonce,
 }: PrintHtmlDocumentOptions): string {
   const safeTitle = escapeHtml(title);
   const safeStyles = styles ? styles.replace(/<\/style/gi, "<\\/style") : "";
+  const safeNonce = styleNonce ? escapeHtml(styleNonce.trim()) : "";
+  const styleOpenTag = safeNonce ? `<style nonce="${safeNonce}">` : "<style>";
   return [
     "<!DOCTYPE html>",
     '<html lang="en">',
     "<head>",
     '<meta charset="utf-8" />',
     `<title>${safeTitle}</title>`,
-    "<style>",
+    styleOpenTag,
     "@page { size: A4; margin: 16mm; }",
     "* { box-sizing: border-box; }",
     "html, body { margin: 0; padding: 0; background: white; color: black; font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; }",
@@ -46,10 +51,19 @@ export function buildPrintDocumentHtml({
     .join("\n");
 }
 
-function writeAndPrintDocument(targetWindow: Window, targetDocument: Document, html: string): void {
+function writeAndPrintDocument(
+  targetWindow: Window,
+  targetDocument: Document,
+  html: string,
+  onAfterPrint?: () => void
+): void {
   targetDocument.open();
   targetDocument.write(html);
   targetDocument.close();
+  // Attach afterprint AFTER document.close() because document.open() clears prior window listeners.
+  if (onAfterPrint && typeof targetWindow.addEventListener === "function") {
+    targetWindow.addEventListener("afterprint", onAfterPrint, { once: true });
+  }
   if (typeof targetWindow.focus === "function") {
     targetWindow.focus();
   }
@@ -100,12 +114,8 @@ function printViaHiddenIframe(html: string): boolean {
     return false;
   }
 
-  if (typeof frameWin.addEventListener === "function") {
-    frameWin.addEventListener("afterprint", cleanup, { once: true });
-  }
-
   try {
-    writeAndPrintDocument(frameWin, frameDoc, html);
+    writeAndPrintDocument(frameWin, frameDoc, html, cleanup);
   } catch {
     cleanup();
     return false;

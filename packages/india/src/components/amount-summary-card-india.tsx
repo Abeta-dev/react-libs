@@ -5,7 +5,8 @@ import { Coins, Sparkles, ShieldCheck } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@abeta.dev/ui/card";
 import { Badge } from "@abeta.dev/ui/badge";
 import { cn } from "@abeta.dev/ui/utils";
-import { calculateGSTSplit, calculateTDS } from "../tax";
+import { calculateGstTdsPaise, calculateTDS } from "../tax";
+import { formatPaiseInr, paiseToRupees, rupeesToPaise } from "../datetime-money";
 import { formatLakhs, formatCrores } from "../constants";
 
 export interface AmountSummaryCardIndiaProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -31,10 +32,6 @@ export interface AmountSummaryCardIndiaProps extends React.HTMLAttributes<HTMLDi
   size?: "sm" | "default";
 }
 
-function formatINRCurrency(value: number): string {
-  return "₹" + Math.round(value).toLocaleString("en-IN");
-}
-
 export const AmountSummaryCardIndia = React.forwardRef<HTMLDivElement, AmountSummaryCardIndiaProps>(
   (
     {
@@ -55,30 +52,48 @@ export const AmountSummaryCardIndia = React.forwardRef<HTMLDivElement, AmountSum
   ) => {
     const isSm = size === "sm";
 
-    const gst = React.useMemo(() => {
-      return calculateGSTSplit(baseAmount, gstRate, isIntraState, isTaxInclusive);
-    }, [baseAmount, gstRate, isIntraState, isTaxInclusive]);
+    const summary = React.useMemo(() => {
+      const amountPaise = Math.max(0, rupeesToPaise(baseAmount));
+      const transportPaise = Math.max(0, rupeesToPaise(transportCost));
+      const gst = calculateGstTdsPaise({
+        amountPaise,
+        gstRatePercent: gstRate,
+        isIntraState,
+        isTaxInclusive,
+        tdsSection: "none",
+      });
+      const tdsPaise = Math.max(
+        0,
+        rupeesToPaise(calculateTDS(paiseToRupees(gst.basePaise), tdsPercentage))
+      );
+      const calculatedPayablePaise = Math.max(
+        0,
+        gst.basePaise + gst.totalGstPaise + transportPaise - tdsPaise
+      );
+      const totalPayablePaise =
+        netPayableOverride !== undefined
+          ? Math.max(0, rupeesToPaise(netPayableOverride))
+          : calculatedPayablePaise;
 
-    const tdsAmount = React.useMemo(() => {
-      return calculateTDS(gst.baseAmount, tdsPercentage);
-    }, [gst.baseAmount, tdsPercentage]);
-
-    const calculatedPayable = Math.max(
-      0,
-      gst.baseAmount + gst.totalTax + transportCost - tdsAmount
-    );
-    const totalPayable = netPayableOverride !== undefined ? netPayableOverride : calculatedPayable;
+      return {
+        gst,
+        transportPaise,
+        tdsPaise,
+        totalPayablePaise,
+        totalPayableRupees: paiseToRupees(totalPayablePaise),
+      };
+    }, [baseAmount, gstRate, isIntraState, isTaxInclusive, transportCost, tdsPercentage, netPayableOverride]);
 
     // Lakhs/Crore high-value contextual hint
     const highValueHint = React.useMemo(() => {
-      if (totalPayable >= 10000000) {
-        return formatCrores(totalPayable);
+      if (summary.totalPayableRupees >= 10000000) {
+        return formatCrores(summary.totalPayableRupees);
       }
-      if (totalPayable >= 100000) {
-        return formatLakhs(totalPayable);
+      if (summary.totalPayableRupees >= 100000) {
+        return formatLakhs(summary.totalPayableRupees);
       }
       return null;
-    }, [totalPayable]);
+    }, [summary.totalPayableRupees]);
 
     return (
       <Card
@@ -112,7 +127,7 @@ export const AmountSummaryCardIndia = React.forwardRef<HTMLDivElement, AmountSum
           {/* Base Amount */}
           <div className="flex items-center justify-between text-muted-foreground">
             <span>Taxable Value (Base)</span>
-            <span className="font-medium text-foreground">{formatINRCurrency(gst.baseAmount)}</span>
+            <span className="font-medium text-foreground">{formatPaiseInr(summary.gst.basePaise)}</span>
           </div>
 
           {/* GST Breakdown */}
@@ -120,36 +135,36 @@ export const AmountSummaryCardIndia = React.forwardRef<HTMLDivElement, AmountSum
             <>
               <div className="flex items-center justify-between pl-2 text-muted-foreground/90 text-xs">
                 <span>{`CGST (${gstRate / 2}%)`}</span>
-                <span>{formatINRCurrency(gst.cgstAmount)}</span>
+                <span>{formatPaiseInr(summary.gst.cgstPaise)}</span>
               </div>
               <div className="flex items-center justify-between pl-2 text-muted-foreground/90 text-xs">
                 <span>{`SGST (${gstRate / 2}%)`}</span>
-                <span>{formatINRCurrency(gst.sgstAmount)}</span>
+                <span>{formatPaiseInr(summary.gst.sgstPaise)}</span>
               </div>
             </>
           ) : (
             <div className="flex items-center justify-between pl-2 text-muted-foreground/90 text-xs">
               <span>{`IGST (${gstRate}%)`}</span>
-              <span>{formatINRCurrency(gst.igstAmount)}</span>
+              <span>{formatPaiseInr(summary.gst.igstPaise)}</span>
             </div>
           )}
 
           {/* Transport / Freight */}
-          {transportCost > 0 && (
+          {summary.transportPaise > 0 && (
             <div className="flex items-center justify-between text-muted-foreground">
               <span>Freight / Transport Charges</span>
-              <span className="font-medium text-foreground">{formatINRCurrency(transportCost)}</span>
+              <span className="font-medium text-foreground">{formatPaiseInr(summary.transportPaise)}</span>
             </div>
           )}
 
           {/* TDS Deduction */}
-          {tdsAmount > 0 && (
+          {summary.tdsPaise > 0 && (
             <div className="flex items-center justify-between text-destructive">
               <span className="flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{`Less: TDS u/s IT Act (${tdsPercentage}%)`}</span>
               </span>
-              <span className="font-medium">{`-${formatINRCurrency(tdsAmount)}`}</span>
+              <span className="font-medium">{`-${formatPaiseInr(summary.tdsPaise)}`}</span>
             </div>
           )}
 
@@ -165,7 +180,7 @@ export const AmountSummaryCardIndia = React.forwardRef<HTMLDivElement, AmountSum
             </div>
             <div className="text-right">
               <div className="text-base sm:text-lg font-bold tracking-tight text-primary font-mono">
-                {formatINRCurrency(totalPayable)}
+                {formatPaiseInr(summary.totalPayablePaise)}
               </div>
             </div>
           </div>

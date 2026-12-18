@@ -182,4 +182,19 @@ describe('Button Comprehensive Interaction Suite', () => {
         expect(btn.className).toContain('focus-visible:ring-ring');
         expect(btn.className).toContain('focus-visible:ring-offset-2');
     });
+
+    it('should render <Button asChild isLoading> cleanly without crashing Radix Slot', () => {
+        render(
+            <Button asChild isLoading loadingText="Submitting...">
+                <a href="https://example.com/next" data-testid="loading-link">Continue</a>
+            </Button>
+        );
+        const link = screen.getByTestId('loading-link');
+        expect(link.tagName.toLowerCase()).toBe('a');
+        expect(link).toHaveAttribute('href', 'https://example.com/next');
+        expect(link).toHaveAttribute('aria-busy', 'true');
+        expect(link).toHaveAttribute('aria-disabled', 'true');
+        expect(link).toHaveTextContent('Submitting...');
+        expect(link.querySelector('.animate-spin')).toBeInTheDocument();
+    });
 });

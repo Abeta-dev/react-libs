@@ -122,8 +122,6 @@ interface FetchEffectRefs<T> {
   fetcherRef: { readonly current: (signal: AbortSignal) => Promise<T> };
   onErrorRef: { readonly current: ((error: Error) => void) | undefined };
   keepPreviousDataRef: { readonly current: boolean };
-  initialKeyRef: { readonly current: string | null };
-  skipInitialFetchRef: { current: boolean };
 }
 
 function startKeyedFetch<T>(
@@ -210,13 +208,14 @@ export function useKeyedAsyncResource<T>(
     createInitialResourceState(normalizedKey, initialData)
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const [initialSkipKey, setInitialSkipKey] = React.useState<string | null>(() =>
+    hasInitialData ? normalizedKey : null
+  );
 
   const requestSeqRef = React.useRef(0);
   const fetcherRef = React.useRef(fetcher);
   const onErrorRef = React.useRef(onError);
   const keepPreviousDataRef = React.useRef(keepPreviousData);
-  const initialKeyRef = React.useRef<string | null>(hasInitialData ? normalizedKey : null);
-  const skipInitialFetchRef = React.useRef<boolean>(hasInitialData);
 
   // Sync callback/option refs before the fetch effect runs (effects run in declaration order).
   React.useEffect(() => {
@@ -226,7 +225,7 @@ export function useKeyedAsyncResource<T>(
   }, [fetcher, onError, keepPreviousData]);
 
   const refetch = React.useCallback(() => {
-    skipInitialFetchRef.current = false;
+    setInitialSkipKey(null);
     setReloadNonce((n) => n + 1);
   }, []);
 
@@ -235,27 +234,28 @@ export function useKeyedAsyncResource<T>(
     [normalizedKey]
   );
 
+  const skipInitial =
+    initialSkipKey !== null && reloadNonce === 0 && normalizedKey === initialSkipKey;
+
   React.useEffect(() => {
     if (!enabled || normalizedKey === null) {
       requestSeqRef.current += 1;
       setState((prev) => (prev.status === "loading" ? { ...prev, status: "idle" } : prev));
       return;
     }
-    if (skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current) {
+    if (skipInitial) {
       return;
     }
-    if (normalizedKey !== initialKeyRef.current) {
-      skipInitialFetchRef.current = false;
+    if (initialSkipKey !== null && normalizedKey !== initialSkipKey) {
+      setInitialSkipKey(null);
     }
     return startKeyedFetch(
       normalizedKey,
-      { requestSeqRef, fetcherRef, onErrorRef, keepPreviousDataRef, initialKeyRef, skipInitialFetchRef },
+      { requestSeqRef, fetcherRef, onErrorRef, keepPreviousDataRef },
       setState
     );
-  }, [normalizedKey, enabled, reloadNonce]);
+  }, [normalizedKey, enabled, reloadNonce, skipInitial, initialSkipKey]);
 
-  const skipInitial =
-    skipInitialFetchRef.current && reloadNonce === 0 && normalizedKey === initialKeyRef.current;
   const exposed = deriveExposedResource(state, normalizedKey, enabled, keepPreviousData, skipInitial);
 
   return { ...exposed, refetch, setData };

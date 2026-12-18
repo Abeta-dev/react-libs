@@ -165,6 +165,27 @@ function applyDedupeAndBound<T extends BaseQueuedMutation>(
   return { next: filtered, evicted: [], replacedIds };
 }
 
+function hasSupersededEntry<T extends BaseQueuedMutation>(
+  existing: T[],
+  candidate: T
+): boolean {
+  const candidateTs = candidate.timestamp ?? 0;
+  return existing.some((item) => {
+    if (item.id === candidate.id) {
+      return (item.timestamp ?? 0) > candidateTs;
+    }
+    return (
+      candidate.dedupeKey !== undefined &&
+      item.dedupeKey !== undefined &&
+      item.dedupeKey === candidate.dedupeKey
+    );
+  });
+}
+
+function isItemEvicted<T extends BaseQueuedMutation>(evicted: T[], itemId: string): boolean {
+  return evicted.some((dropped) => dropped.id === itemId);
+}
+
 /**
  * Atomically reads existing records, deletes replaced/evicted IDs, and puts the new item
  * inside a single `readwrite` IndexedDB transaction on one DB connection.
@@ -173,7 +194,8 @@ async function enqueueItemInDB<T extends BaseQueuedMutation>(
   dbName: string,
   storeName: string,
   fullItem: T,
-  maxItems: number | undefined
+  maxItems: number | undefined,
+  preserveSuperseded: boolean = false
 ): Promise<{ items: T[]; evicted: T[] }> {
   const db = await openDB(dbName, storeName);
   try {
@@ -185,11 +207,17 @@ async function enqueueItemInDB<T extends BaseQueuedMutation>(
 
       getReq.onsuccess = () => {
         const existing = (getReq.result as T[]) || [];
+        if (preserveSuperseded && hasSupersededEntry(existing, fullItem)) {
+          outcome = { items: existing, evicted: [] };
+          return;
+        }
         const { next, evicted, replacedIds } = applyDedupeAndBound(existing, fullItem, maxItems);
         outcome = { items: next, evicted };
         for (const id of replacedIds) store.delete(id);
         for (const dropped of evicted) store.delete(dropped.id);
-        store.put(fullItem);
+        if (!isItemEvicted(evicted, fullItem.id)) {
+          store.put(fullItem);
+        }
       };
       getReq.onerror = () => reject(getReq.error || new Error("Failed to read store"));
       tx.oncomplete = () => resolve(outcome);
@@ -298,7 +326,8 @@ async function persistFallbackAndSync<T extends BaseQueuedMutation>(
 
 async function enqueueIntoStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
-  item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>
+  item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>,
+  preserveSuperseded: boolean = false
 ): Promise<void> {
   ctx.hasMutatedRef.current = true;
   const candidate = {
@@ -317,7 +346,8 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
       ctx.dbName,
       ctx.storeName,
       fullItem,
-      ctx.safeMaxItems
+      ctx.safeMaxItems,
+      preserveSuperseded
     );
     for (const dropped of evicted) ctx.onItemDroppedRef.current?.(dropped, "max_items");
     ctx.storageFallbackActiveRef.current = false;
@@ -327,6 +357,10 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
     const existing = ctx.storageFallbackActiveRef.current
       ? [...ctx.queueRef.current]
       : getLocalFallback<T>(ctx.fallbackKey);
+    if (preserveSuperseded && hasSupersededEntry(existing, fullItem)) {
+      commitQueueItems(ctx, existing);
+      return;
+    }
     const { next, evicted } = applyDedupeAndBound(existing, fullItem, ctx.safeMaxItems);
     for (const dropped of evicted) ctx.onItemDroppedRef.current?.(dropped, "max_items");
     await persistFallbackAndSync(ctx, next);
@@ -395,7 +429,7 @@ async function processSingleItem<T extends BaseQueuedMutation>(
       ctx.onItemDroppedRef.current?.(updatedItem, "max_retries", outcome.detail);
       return "dropped";
     }
-    await enqueueIntoStore(ctx, updatedItem);
+    await enqueueIntoStore(ctx, updatedItem, true);
     return "retried";
   } catch {
     return "retried";

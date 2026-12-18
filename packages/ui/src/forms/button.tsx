@@ -98,7 +98,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     })
 
     const isEffectiveLoading = isLoading || (!isDebounceDisabled && isPending)
-    const Comp = asChild ? Slot : "button"
+    const canRenderAsSlot = asChild && React.isValidElement<{ children?: React.ReactNode }>(children)
+    const Comp = canRenderAsSlot ? Slot : "button"
 
     let handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined = undefined
     if (onClick) {
@@ -107,26 +108,39 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         : (e) => { void debouncedOnClick(e) }
     }
 
+    let renderedContent: React.ReactNode = children
+    if (isEffectiveLoading) {
+      if (canRenderAsSlot) {
+        const childEl = children
+        renderedContent = React.cloneElement(
+          childEl,
+          undefined,
+          <>
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
+            {loadingText ?? childEl.props.children}
+          </>
+        )
+      } else {
+        renderedContent = (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
+            {loadingText ?? children}
+          </>
+        )
+      }
+    }
+
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || isEffectiveLoading}
         aria-busy={isEffectiveLoading ? true : undefined}
+        aria-disabled={canRenderAsSlot ? disabled || isEffectiveLoading : undefined}
         onClick={handleClick}
         {...props}
       >
-        {isEffectiveLoading ? (
-          <>
-            <Loader2
-              aria-hidden="true"
-              className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
-            />
-            {loadingText ?? children}
-          </>
-        ) : (
-          children
-        )}
+        {renderedContent}
       </Comp>
     )
   }

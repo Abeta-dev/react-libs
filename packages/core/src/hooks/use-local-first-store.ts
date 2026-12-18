@@ -157,9 +157,14 @@ export function useLocalFirstStore<T>({
     if (typeof window === "undefined") return;
     try {
       const result = readInitialLocalFirstValue<T>(key, version, onMigrateRef.current);
-      if (result.found) applyValue(result.value);
+      if (result.found) {
+        applyValue(result.value);
+      } else {
+        applyValue(initialValueRef.current);
+      }
     } catch (e) {
       console.warn(`[useLocalFirstStore] Failed to read key "${key}":`, e);
+      applyValue(initialValueRef.current);
     } finally {
       setIsHydrated(true);
     }
