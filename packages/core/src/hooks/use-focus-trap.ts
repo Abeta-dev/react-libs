@@ -9,10 +9,11 @@ const FOCUSABLE_SELECTOR = [
   "input:not([disabled]):not([type='hidden'])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  "summary",
   "iframe",
   "object",
   "embed",
-  "[contenteditable='true']",
+  "[contenteditable]:not([contenteditable='false'])",
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
@@ -84,9 +85,35 @@ function isNodeOrAncestorHidden(el: HTMLElement, boundary: HTMLElement): boolean
   return false;
 }
 
-function isElementFocusable(el: HTMLElement, container: HTMLElement): boolean {
-  if (el.hasAttribute("disabled")) {
+const FORM_CONTROL_TAGS = new Set(["BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
+
+function isDisabledByFieldset(el: HTMLElement): boolean {
+  if (!FORM_CONTROL_TAGS.has(el.tagName)) {
     return false;
+  }
+  let parent = el.parentElement;
+  while (parent) {
+    if (parent.tagName === "FIELDSET" && parent.hasAttribute("disabled")) {
+      const firstLegend = Array.from(parent.children).find((c) => c.tagName === "LEGEND");
+      if (!firstLegend || !firstLegend.contains(el)) {
+        return true;
+      }
+    }
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
+function isElementFocusable(el: HTMLElement, container: HTMLElement): boolean {
+  if (el.hasAttribute("disabled") || isDisabledByFieldset(el)) {
+    return false;
+  }
+  try {
+    if (typeof el.matches === "function" && el.matches(":disabled")) {
+      return false;
+    }
+  } catch {
+    // Ignore unsupported pseudo-class in minimal DOM shims
   }
   if (typeof el.closest === "function" && el.closest("[hidden], [inert]")) {
     return false;
@@ -142,6 +169,28 @@ function handleTrapTabKey(event: KeyboardEvent, container: HTMLElement): void {
   }
 }
 
+function handleTrapCaptureKeyDown(
+  event: KeyboardEvent,
+  container: HTMLElement,
+  onEscapeRef: { readonly current: (() => void) | undefined },
+  stopEscapeRef: { readonly current: boolean }
+): void {
+  if (
+    activeTrapStack.at(-1) !== container ||
+    event.key !== "Escape" ||
+    !stopEscapeRef.current
+  ) {
+    return;
+  }
+  if (event.defaultPrevented || event.isComposing) return;
+  if (onEscapeRef.current) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    onEscapeRef.current();
+  }
+}
+
 function handleTrapKeyDown(
   event: KeyboardEvent,
   container: HTMLElement,
@@ -154,13 +203,9 @@ function handleTrapKeyDown(
   }
 
   if (event.key === "Escape") {
-    if (event.defaultPrevented || event.isComposing) return;
+    if (stopEscapeRef.current || event.defaultPrevented || event.isComposing) return;
     if (onEscapeRef.current) {
       event.preventDefault();
-      if (stopEscapeRef.current) {
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-      }
       onEscapeRef.current();
     }
     return;
@@ -207,11 +252,16 @@ export function useFocusTrap(
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const addedTabIndex = focusInitialTrapTarget(container);
 
+    const captureTarget: EventTarget = typeof window !== "undefined" ? window : document;
+    const onCaptureKeyDown = (event: Event) =>
+      handleTrapCaptureKeyDown(event as KeyboardEvent, container, onEscapeRef, stopEscapeRef);
     const onKeyDown = (event: KeyboardEvent) =>
       handleTrapKeyDown(event, container, onEscapeRef, stopEscapeRef);
+    captureTarget.addEventListener("keydown", onCaptureKeyDown, true);
     document.addEventListener("keydown", onKeyDown);
 
     return () => {
+      captureTarget.removeEventListener("keydown", onCaptureKeyDown, true);
       document.removeEventListener("keydown", onKeyDown);
       releaseScrollLock?.();
       const stackIdx = activeTrapStack.lastIndexOf(container);

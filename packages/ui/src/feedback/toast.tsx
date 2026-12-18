@@ -79,16 +79,16 @@ export interface ToastCloseProps
 const ToastClose = React.forwardRef<
   React.ComponentRef<typeof ToastPrimitives.Close>,
   ToastCloseProps
->(({ className, closeLabel = "Close", ...props }, ref) => (
+>(({ className, closeLabel = "Close", "aria-label": ariaLabel, ...props }, ref) => (
   <ToastPrimitives.Close
+    {...props}
     ref={ref}
     className={cn(
       "absolute right-1 top-1 sm:right-2 sm:top-2 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md p-1 text-current/70 opacity-70 transition-opacity hover:text-current hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-hover:opacity-100",
       className
     )}
     toast-close=""
-    aria-label={props["aria-label"] ?? closeLabel}
-    {...props}
+    aria-label={ariaLabel ?? closeLabel}
   >
     <X className="h-4 w-4" aria-hidden="true" />
   </ToastPrimitives.Close>

@@ -391,7 +391,7 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
     {
       name: "ResponsiveDialog",
       element: (
-        <ResponsiveDialog open={true} onOpenChange={() => {}} title="SSR Dialog">
+        <ResponsiveDialog open={true} portal={false} onOpenChange={() => {}} title="SSR Dialog">
           <p>Dialog body</p>
         </ResponsiveDialog>
       ),

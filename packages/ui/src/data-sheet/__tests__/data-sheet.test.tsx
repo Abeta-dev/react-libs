@@ -1,6 +1,6 @@
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, renderHook } from "@testing-library/react";
 import type { ColumnDef } from "@tanstack/react-table";
 import axe from "axe-core";
 import {
@@ -10,6 +10,7 @@ import {
   EditableMoneyCell,
   EditableTextCell,
   EditableUrlCell,
+  useSheetState,
   type DataSheetColumnMeta,
   type SheetStorageAdapter,
 } from "../index";
@@ -237,12 +238,13 @@ describe("DataSheet & Editable Cell Kit", () => {
     expect(onCode).toHaveBeenCalledWith("SKU-99");
   });
 
-  it("exports accessorFn/nested columns, excludes __sheet_select__ from Ctrl+C, and avoids false Copied feedback on failure", async () => {
+  it("exports accessorFn/nested columns, excludes __sheet_select__ from Ctrl+C, and fires onCopyTsv only on clipboard success", async () => {
     const onCopyTsv = vi.fn();
     const onExportCsv = vi.fn();
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+      value: { writeText },
     });
     const execOrig = document.execCommand;
     document.execCommand = vi.fn(() => false);
@@ -251,14 +253,20 @@ describe("DataSheet & Editable Cell Kit", () => {
       id: string;
       customer: { name: string };
       units: number;
+      hiddenComputed?: string;
+      secretDisplay?: string;
     }
     const nestedRows: NestedRow[] = [
-      { id: "n1", customer: { name: "Acme" }, units: 10 },
-      { id: "n2", customer: { name: "Globex" }, units: 25 },
+      { id: "n1", customer: { name: "Acme" }, units: 10, hiddenComputed: "LEAK_1", secretDisplay: "SECRET_1" },
+      { id: "n2", customer: { name: "Globex" }, units: 25, hiddenComputed: "LEAK_2", secretDisplay: "SECRET_2" },
     ];
     const nestedCols: ColumnDef<NestedRow, unknown>[] = [
       { id: "customerName", header: "Customer", accessorFn: (r) => r.customer.name },
       { accessorKey: "units", header: "Units" },
+      // Explicit accessorFn returning undefined must NOT fall back to row.original.hiddenComputed
+      { id: "hiddenComputed", header: "Computed", accessorFn: () => undefined },
+      // Display column with no accessorKey/accessorFn must NOT leak row.original.secretDisplay
+      { id: "secretDisplay", header: "Badge", cell: () => <span>OK</span> },
     ];
 
     try {
@@ -283,13 +291,25 @@ describe("DataSheet & Editable Cell Kit", () => {
         await Promise.resolve();
       });
 
-      expect(onCopyTsv).toHaveBeenCalledWith("Acme\t10\nGlobex\t25");
-      // Clipboard failed => Copied feedback must NOT appear
+      // Clipboard failed => neither Copied feedback nor onCopyTsv should fire
+      expect(onCopyTsv).not.toHaveBeenCalled();
       expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+
+      // When clipboard succeeds, onCopyTsv fires with exact TSV
+      writeText.mockResolvedValueOnce(undefined);
+      await act(async () => {
+        fireEvent.keyDown(cell12, { key: "c", ctrlKey: true });
+        await Promise.resolve();
+      });
+      expect(onCopyTsv).toHaveBeenCalledTimes(1);
+      expect(onCopyTsv).toHaveBeenCalledWith("Acme\t10\nGlobex\t25");
 
       fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
       expect(onExportCsv).toHaveBeenCalledTimes(1);
-      expect(onExportCsv.mock.calls[0]?.[0]).toContain('"Acme","10"');
+      const csv = onExportCsv.mock.calls[0]?.[0] as string;
+      expect(csv).toContain('"Acme","10"');
+      expect(csv).not.toContain("LEAK_1");
+      expect(csv).not.toContain("SECRET_1");
     } finally {
       document.execCommand = execOrig;
     }
@@ -377,5 +397,180 @@ describe("DataSheet & Editable Cell Kit", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Stateful code" }), { target: { value: "D-4" } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Stateful code" }), { key: "Enter" });
     expect(onCodeCommit).toHaveBeenCalledWith("D-4");
+  });
+
+  it("hardens EditableCells: no-op EditableDateCell blur/Enter, settledRef single-commit, readOnly exit, date .select() skip, 44px link target, and clean role=alert", () => {
+    const onDate = vi.fn();
+    const onText = vi.fn();
+    const selectSpy = vi.spyOn(HTMLInputElement.prototype, "select");
+
+    try {
+      const { rerender } = render(
+        <div>
+          <EditableDateCell
+            valueIso="2026-05-10T10:30:00.000Z"
+            timeZone="UTC"
+            onCommit={onDate}
+            ariaLabel="Midday date"
+          />
+          <EditableTextCell value="Initial" onCommit={onText} ariaLabel="Double commit guard" />
+          <EditableUrlCell value="https://example.com" onCommit={vi.fn()} ariaLabel="Mobile url" />
+        </div>
+      );
+
+      // EditableDateCell: clicking + blurring without changing value must NOT mutate midday timestamp, and must NOT call .select()
+      selectSpy.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Midday date" }));
+      const dateInput = screen.getByLabelText("Midday date");
+      expect(selectSpy).not.toHaveBeenCalled();
+      fireEvent.blur(dateInput);
+      expect(onDate).not.toHaveBeenCalled();
+
+      // Enter without change is also a no-op
+      fireEvent.click(screen.getByRole("button", { name: "Midday date" }));
+      fireEvent.keyDown(screen.getByLabelText("Midday date"), { key: "Enter" });
+      expect(onDate).not.toHaveBeenCalled();
+
+      // Enter followed immediately by blur must commit ONCE (settledRef)
+      fireEvent.click(screen.getByRole("button", { name: "Double commit guard" }));
+      const textInput = screen.getByRole("textbox", { name: "Double commit guard" });
+      fireEvent.change(textInput, { target: { value: "Committed Once" } });
+      fireEvent.keyDown(textInput, { key: "Enter" });
+      fireEvent.blur(textInput);
+      expect(onText).toHaveBeenCalledTimes(1);
+      expect(onText).toHaveBeenCalledWith("Committed Once");
+
+      // Turning readOnly=true while editing exits edit mode cleanly
+      fireEvent.click(screen.getByRole("button", { name: "Double commit guard" }));
+      expect(screen.getByRole("textbox", { name: "Double commit guard" })).toBeInTheDocument();
+      rerender(
+        <div>
+          <EditableDateCell
+            valueIso="2026-05-10T10:30:00.000Z"
+            timeZone="UTC"
+            onCommit={onDate}
+            ariaLabel="Midday date"
+          />
+          <EditableTextCell value="Initial" readOnly onCommit={onText} ariaLabel="Double commit guard" />
+          <EditableUrlCell value="https://example.com" onCommit={vi.fn()} ariaLabel="Mobile url" />
+        </div>
+      );
+      expect(screen.queryByRole("textbox", { name: "Double commit guard" })).not.toBeInTheDocument();
+
+      // EditableUrlCell external link has 44px mobile touch target and role="alert" omits redundant aria-live="polite"
+      const externalLink = screen.getByRole("link", { name: /Open https:\/\/example\.com/i });
+      expect(externalLink.className).toContain("min-h-11");
+      expect(externalLink.className).toContain("min-w-11");
+
+      fireEvent.click(screen.getByRole("button", { name: "Mobile url" }));
+      const urlInput = screen.getByLabelText("Mobile url");
+      fireEvent.change(urlInput, { target: { value: "not-a-url" } });
+      fireEvent.keyDown(urlInput, { key: "Enter" });
+      const alertEl = screen.getByRole("alert");
+      expect(alertEl).not.toHaveAttribute("aria-live");
+    } finally {
+      selectSpy.mockRestore();
+    }
+  });
+
+  it("hardens useSheetState against inline storageAdapter loops, defaultDensity wiping without storageKey, and initial mount removeItem", () => {
+    const getItem = vi.fn(() => null);
+    const setItem = vi.fn();
+    const removeItem = vi.fn();
+
+    // (a) Inline storageAdapter object on every render must NOT re-hydrate infinitely, and (c) mount must NOT call removeItem
+    const { rerender } = renderHook(
+      () =>
+        useSheetState({
+          storageKey: "inline-adapter-key",
+          storageAdapter: { getItem, setItem, removeItem },
+        })
+    );
+    rerender();
+    rerender();
+    expect(getItem).toHaveBeenCalledTimes(1);
+    expect(removeItem).not.toHaveBeenCalled();
+
+    // (b) Without storageKey, changing defaultDensity must preserve in-memory columnSizing
+    const { result: memResult, rerender: memRerender } = renderHook(
+      ({ density }: { density: "compact" | "comfortable" }) =>
+        useSheetState({ defaultDensity: density }),
+      { initialProps: { density: "comfortable" as "compact" | "comfortable" } }
+    );
+    act(() => {
+      memResult.current.setColumnSizing({ name: 280 });
+    });
+    expect(memResult.current.columnSizing).toEqual({ name: 280 });
+
+    memRerender({ density: "compact" });
+    expect(memResult.current.columnSizing).toEqual({ name: 280 });
+  });
+
+  it("hardens SheetGrid/useSheetKeyboard: aria-multiselectable, insetInlineStart, RTL arrow inversion, native text selection on Ctrl+C, and memoized rows", () => {
+    const onCopyTsv = vi.fn();
+    let row0RenderCount = 0;
+    let row2RenderCount = 0;
+    const threeRows: RowItem[] = [
+      ...SAMPLE_ROWS,
+      {
+        id: "r3",
+        name: "Gamma Plan",
+        sku: "SKU-003",
+        amountMinor: 300000,
+        dueIso: "2026-07-01T23:59:59.999Z",
+        url: "https://example.com/gamma",
+      },
+    ];
+    const columns: ColumnDef<RowItem, unknown>[] = [
+      {
+        accessorKey: "name",
+        header: "Name",
+        meta: { pinned: "left" } satisfies DataSheetColumnMeta<RowItem>,
+        cell: ({ row }) => {
+          if (row.index === 0) row0RenderCount += 1;
+          if (row.index === 2) row2RenderCount += 1;
+          return <span>{row.original.name}</span>;
+        },
+      },
+      { accessorKey: "sku", header: "SKU" },
+    ];
+
+    const { container } = render(
+      <div dir="rtl">
+        <DataSheet columns={columns} data={threeRows} getRowId={(r) => r.id} onCopyTsv={onCopyTsv} />
+      </div>
+    );
+
+    // aria-multiselectable on role="grid" and CSS logical insetInlineStart on pinned cell
+    const grid = screen.getByRole("grid");
+    expect(grid).toHaveAttribute("aria-multiselectable", "true");
+    const pinnedCell = container.querySelector('td[data-pinned="left"]') as HTMLTableCellElement;
+    expect(pinnedCell.style.insetInlineStart).toBe("0px");
+
+    // RTL ArrowLeft moves from col 0 -> col 1, ArrowRight moves back to col 0
+    const cell00 = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLTableCellElement;
+    const cell01 = container.querySelector('td[data-row="0"][data-col="1"]') as HTMLTableCellElement;
+    fireEvent.click(cell00);
+    const row2BeforeNav = row2RenderCount;
+    fireEvent.keyDown(cell00, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(cell01);
+    fireEvent.keyDown(cell01, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(cell00);
+    // Moving focus on row 0 must NOT re-render untouched row 2
+    expect(row0RenderCount).toBeGreaterThan(1);
+    expect(row2RenderCount).toBe(row2BeforeNav);
+
+    // Native browser text selection must NOT be hijacked by Ctrl+C
+    const selSpy = vi.spyOn(window, "getSelection").mockReturnValue({
+      toString: () => "Alpha",
+    } as Selection);
+    try {
+      const evt = new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true, cancelable: true });
+      cell00.dispatchEvent(evt);
+      expect(evt.defaultPrevented).toBe(false);
+      expect(onCopyTsv).not.toHaveBeenCalled();
+    } finally {
+      selSpy.mockRestore();
+    }
   });
 });

@@ -48,14 +48,23 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     expect(screen.getByLabelText("Plain").className).toContain("h-11");
     expect(screen.getByLabelText("Plain").className).toContain("sm:h-9");
 
-    rerender(<Input aria-label="Price" unitPrefix="$" unitSuffix="USD" />);
-    expect(screen.getByText("$")).toBeInTheDocument();
-    expect(screen.getByText("USD")).toBeInTheDocument();
+    rerender(<Input aria-label="Price" unitPrefix="$" unitSuffix="USD" aria-describedby="custom-hint" />);
+    const priceInput = screen.getByLabelText("Price");
+    const prefixEl = screen.getByText("$");
+    const suffixEl = screen.getByText("USD");
+    expect(prefixEl).toBeInTheDocument();
+    expect(suffixEl).toBeInTheDocument();
+    expect(prefixEl.id).toBeTruthy();
+    expect(suffixEl.id).toBeTruthy();
+    const describedBy = priceInput.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("custom-hint");
+    expect(describedBy).toContain(prefixEl.id);
+    expect(describedBy).toContain(suffixEl.id);
     expect(
-      screen.getByLabelText("Price").closest('[data-slot="input-adorned-wrapper"]')?.className
+      priceInput.closest('[data-slot="input-adorned-wrapper"]')?.className
     ).toContain("h-11");
     expect(
-      screen.getByLabelText("Price").closest('[data-slot="input-adorned-wrapper"]')?.className
+      priceInput.closest('[data-slot="input-adorned-wrapper"]')?.className
     ).toContain("has-[[aria-invalid=true]]:border-destructive");
   });
 
@@ -94,12 +103,13 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
       <ToastProvider>
         <Toast open>
           <ToastTitle>Saved</ToastTitle>
-          <ToastClose closeLabel="Dismiss notice" />
+          <ToastClose closeLabel="Dismiss notice" aria-label={undefined} />
         </Toast>
         <ToastViewport />
       </ToastProvider>
     );
     const toastClose = screen.getByRole("button", { name: "Dismiss notice" });
+    expect(toastClose).toHaveAttribute("toast-close", "");
     expect(toastClose.className).toContain("min-h-11");
     expect(toastClose.className).toContain("min-w-11");
     expect(toastClose.className).toContain("sm:min-h-8");
@@ -183,17 +193,26 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     expect(results.violations).toEqual([]);
   });
 
-  it("binds ResponsiveDialog focus trap to the live portaled DOM node on conditional mount", () => {
+  it("binds ResponsiveDialog focus trap to the live portaled DOM node without double-mounting children", () => {
     const onOpenChange = vi.fn();
+    let mountCount = 0;
+    function ChildMountCounter() {
+      React.useEffect(() => {
+        mountCount += 1;
+      }, []);
+      return <button type="button">First action</button>;
+    }
+
     render(
       <ResponsiveDialog open onOpenChange={onOpenChange} title="Portaled Modal" portal>
-        <button type="button">First action</button>
+        <ChildMountCounter />
         <button type="button">Second action</button>
       </ResponsiveDialog>
     );
 
     const dialog = screen.getByRole("dialog", { name: "Portaled Modal" });
     expect(document.body.contains(dialog)).toBe(true);
+    expect(mountCount).toBe(1);
     expect(dialog.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -249,6 +268,77 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     }
   });
 
+  it("scrolls AccessibleTabBar horizontally via getBoundingClientRect deltas for non-positioned containers and RTL", () => {
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    const origScrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    try {
+      Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.getAttribute("role") === "tablist" ? 600 : 0;
+        },
+      });
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.getAttribute("role") === "tablist" ? 200 : 0;
+        },
+      });
+      const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute("role") === "tablist") {
+          return { left: 120, right: 320, top: 0, bottom: 44, width: 200, height: 44, x: 120, y: 0, toJSON: () => ({}) };
+        }
+        if (this.getAttribute("role") === "tab" && this.textContent === "Three") {
+          // Overflows left edge of non-positioned RTL container (40 < 120 => delta = -80)
+          return { left: 40, right: 140, top: 0, bottom: 44, width: 100, height: 44, x: 40, y: 0, toJSON: () => ({}) };
+        }
+        if (this.getAttribute("role") === "tab" && this.textContent === "RightOverflow") {
+          // Overflows right edge of non-positioned LTR container (410 > 320 => delta = +90)
+          return { left: 310, right: 410, top: 0, bottom: 44, width: 100, height: 44, x: 310, y: 0, toJSON: () => ({}) };
+        }
+        return origGetRect.call(this);
+      });
+
+      const { container: rtlMount } = render(
+        <div dir="rtl">
+          <AccessibleTabBar
+            tabs={[
+              { value: "one", label: "One" },
+              { value: "two", label: "Two" },
+              { value: "three", label: "Three" },
+            ]}
+            value="three"
+            onValueChange={vi.fn()}
+            ariaLabel="RTL mount tabs"
+          />
+        </div>
+      );
+      const rtlTablist = rtlMount.querySelector('[role="tablist"]') as HTMLDivElement;
+      expect(rtlTablist.scrollLeft).toBe(-80);
+
+      const { container: ltrMount } = render(
+        <AccessibleTabBar
+          tabs={[
+            { value: "a", label: "A" },
+            { value: "b", label: "RightOverflow" },
+          ]}
+          value="b"
+          onValueChange={vi.fn()}
+          ariaLabel="LTR mount tabs"
+        />
+      );
+      const ltrTablist = ltrMount.querySelector('[role="tablist"]') as HTMLDivElement;
+      expect(ltrTablist.scrollLeft).toBe(90);
+
+      rectSpy.mockRestore();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origGetRect;
+      if (origScrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", origScrollWidth);
+      if (origClientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", origClientWidth);
+    }
+  });
+
   it("upgrades EmptyState with align='left', headingAs='h2', and custom action slot", () => {
     const { container } = render(
       <EmptyState
@@ -264,10 +354,13 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     expect(screen.getByRole("link", { name: "Create custom" })).toBeInTheDocument();
   });
 
-  it("upgrades useFocusTrap with ref-counted lockBodyScroll, stopEscapePropagation, and hidden-ancestor checks", () => {
+  it("upgrades useFocusTrap with ref-counted lockBodyScroll, capture-phase stopEscapePropagation (blocking pre-existing document listeners), <fieldset disabled>, summary, and contenteditable", () => {
     const onEscape = vi.fn();
+    const preExistingDocListener = vi.fn();
     const afterTrapListener = vi.fn();
     const windowListener = vi.fn();
+
+    document.addEventListener("keydown", preExistingDocListener);
 
     function Harness({ active }: { active: boolean }) {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -277,10 +370,18 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
       });
       return (
         <div ref={ref}>
+          <fieldset disabled>
+            <button type="button" data-testid="fieldset-disabled-btn">Disabled by fieldset</button>
+          </fieldset>
           <div style={{ display: "none" }}>
             <button type="button" data-testid="hidden-ancestor-btn">Hidden</button>
           </div>
-          <button type="button" data-testid="visible-btn">Visible</button>
+          <details>
+            <summary data-testid="summary-el">More details</summary>
+          </details>
+          <div contentEditable suppressContentEditableWarning data-testid="editable-el">
+            Editable region
+          </div>
         </div>
       );
     }
@@ -290,16 +391,38 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
     window.addEventListener("keydown", windowListener);
     try {
       expect(document.body.style.overflow).toBe("hidden");
-      expect(document.activeElement).toBe(screen.getByTestId("visible-btn"));
+      // Skips <fieldset disabled> button and focuses <summary>
+      const summaryEl = screen.getByTestId("summary-el");
+      const editableEl = screen.getByTestId("editable-el");
+      expect(document.activeElement).toBe(summaryEl);
 
+      // Shift+Tab wraps to contenteditable element
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(editableEl);
+
+      // Reset listener counts after Tab check so only Escape propagation is asserted
+      preExistingDocListener.mockClear();
+      afterTrapListener.mockClear();
+      windowListener.mockClear();
+
+      // Capture-phase Escape blocks BOTH pre-existing AND post-mount document/window listeners
       fireEvent.keyDown(document, { key: "Escape" });
       expect(onEscape).toHaveBeenCalledTimes(1);
+      expect(preExistingDocListener).not.toHaveBeenCalled();
+      expect(afterTrapListener).not.toHaveBeenCalled();
+      expect(windowListener).not.toHaveBeenCalled();
+
+      // Also verify when Escape originates from a focused element inside the trap
+      fireEvent.keyDown(summaryEl, { key: "Escape" });
+      expect(onEscape).toHaveBeenCalledTimes(2);
+      expect(preExistingDocListener).not.toHaveBeenCalled();
       expect(afterTrapListener).not.toHaveBeenCalled();
       expect(windowListener).not.toHaveBeenCalled();
 
       rerender(<Harness active={false} />);
       expect(document.body.style.overflow).toBe("");
     } finally {
+      document.removeEventListener("keydown", preExistingDocListener);
       document.removeEventListener("keydown", afterTrapListener);
       window.removeEventListener("keydown", windowListener);
     }

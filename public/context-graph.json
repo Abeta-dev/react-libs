@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1199,
-    "edges": 1600,
+    "nodes": 1203,
+    "edges": 1608,
     "ragChunks": 126,
     "deprecations": 6,
     "adrs": 7,
@@ -8065,7 +8065,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 108
+      "symbolCount": 112
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -8401,6 +8401,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "type": "Symbol",
+      "name": "IMPERSONATION_ERROR_CODES",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "type": "Symbol",
+      "name": "IMPERSONATION_HEADERS",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
       "type": "Symbol",
       "name": "ImpersonationBanner",
@@ -8431,6 +8449,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
       "type": "Symbol",
       "name": "ImpersonationClaim",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
+      "type": "Symbol",
+      "name": "ImpersonationErrorCode",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -8707,6 +8734,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
+      "type": "Symbol",
+      "name": "getImpersonationRemainingMs",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:getTokenSecondsRemaining",
       "type": "Symbol",
       "name": "getTokenSecondsRemaining",
@@ -8859,7 +8895,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 35
+      "symbolCount": 39
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -17486,6 +17522,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
       "relation": "exports_symbol"
     },
@@ -17502,6 +17548,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
       "relation": "exports_symbol"
     },
     {
@@ -17652,6 +17703,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
     {
@@ -17817,7 +17873,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
       "relation": "exports_symbol"
     },
     {
@@ -17873,6 +17944,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:decodeJwtPayload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
     {

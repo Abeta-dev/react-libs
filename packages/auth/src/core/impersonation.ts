@@ -9,13 +9,38 @@
 
 export type ImpersonationMode = "read_only" | "full";
 
+/**
+ * Canonical HTTP response headers stamped on impersonated responses
+ * (wire-parity with `go-libs/impersonation` and `impersonation-wire-v1`).
+ */
+export const IMPERSONATION_HEADERS = {
+  active: "X-Impersonation-Active",
+  mode: "X-Impersonation-Mode",
+} as const;
+
+/**
+ * Canonical fail-closed error codes returned by impersonation middleware
+ * (wire-parity with `go-libs/impersonation` and `impersonation-wire-v1`).
+ */
+export const IMPERSONATION_ERROR_CODES = {
+  expired: "IMPERSONATION_EXPIRED",
+  blocked: "IMPERSONATION_BLOCKED",
+} as const;
+
+export type ImpersonationErrorCode =
+  (typeof IMPERSONATION_ERROR_CODES)[keyof typeof IMPERSONATION_ERROR_CODES];
+
 export interface ImpersonationClaim {
+  /** Optional impersonation session identifier (`act.session_id` / `act.sessionId`). */
+  sessionId?: string | undefined;
   /** Subject identifier (`act.sub`) of the acting operator performing impersonation. */
   actorId: string;
   /** Optional operator email (`act.email` / `act.actor_email`). */
   actorEmail?: string | undefined;
   /** Target subject identifier (`sub`) being impersonated. */
   subjectId: string;
+  /** Optional tenant identifier (`act.tenant_id` / `act.tenantId` / `jwt.tenant_id`). */
+  tenantId?: string | undefined;
   /** Impersonation privilege level; always defaults fail-closed to `"read_only"`. */
   mode: ImpersonationMode;
   /** Optional audit reason or ticket reference recorded in the claim. */
@@ -25,6 +50,24 @@ export interface ImpersonationClaim {
 }
 
 const MILLISECOND_THRESHOLD = 1_000_000_000_000;
+const RFC3339_DATE_TIME_PREFIX_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/i;
+const RFC3339_OFFSET_SUFFIX_RE = /^(?:Z|[+-]\d{2}:\d{2})$/i;
+
+function isRfc3339Timestamp(value: string): boolean {
+  if (!RFC3339_DATE_TIME_PREFIX_RE.test(value)) {
+    return false;
+  }
+  let rest = value.slice(19);
+  if (rest.startsWith(".")) {
+    let end = 1;
+    while (end < rest.length && rest.charCodeAt(end) >= 48 && rest.charCodeAt(end) <= 57) {
+      end += 1;
+    }
+    if (end === 1) return false;
+    rest = rest.slice(end);
+  }
+  return RFC3339_OFFSET_SUFFIX_RE.test(rest);
+}
 
 function readNonEmptyString(...candidates: unknown[]): string | undefined {
   for (const value of candidates) {
@@ -39,6 +82,17 @@ function readNonEmptyString(...candidates: unknown[]): string | undefined {
 }
 
 function toEpochMs(value: unknown): number | undefined {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!isRfc3339Timestamp(trimmed)) {
+      return undefined;
+    }
+    const parsed = Date.parse(trimmed);
+    if (!Number.isFinite(parsed)) {
+      return undefined;
+    }
+    return parsed <= 0 ? 0 : Math.trunc(parsed);
+  }
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return undefined;
   }
@@ -89,6 +143,18 @@ export function parseImpersonationClaim(
     return null;
   }
 
+  const sessionId = readNonEmptyString(
+    act.session_id,
+    act.sessionId,
+    jwtPayload.session_id,
+    jwtPayload.sessionId
+  );
+  const tenantId = readNonEmptyString(
+    act.tenant_id,
+    act.tenantId,
+    jwtPayload.tenant_id,
+    jwtPayload.tenantId
+  );
   const actorEmail = readNonEmptyString(act.email, act.actor_email, act.actorEmail);
   const reason = readNonEmptyString(act.reason, jwtPayload.impersonation_reason);
   const mode = resolveImpersonationMode(
@@ -101,8 +167,14 @@ export function parseImpersonationClaim(
     subjectId,
     mode,
   };
+  if (sessionId !== undefined) {
+    claim.sessionId = sessionId;
+  }
   if (actorEmail !== undefined) {
     claim.actorEmail = actorEmail;
+  }
+  if (tenantId !== undefined) {
+    claim.tenantId = tenantId;
   }
   if (reason !== undefined) {
     claim.reason = reason;

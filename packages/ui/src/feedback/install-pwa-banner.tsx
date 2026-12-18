@@ -4,7 +4,7 @@ import * as React from "react";
 import { Smartphone, Download, X, Share, PlusSquare, Sparkles } from "lucide-react";
 import { Button } from "../forms/button";
 import { usePlatform } from "../hooks/use-platform";
-import type { BeforeInstallPromptEvent } from "../hooks/use-pwa-install";
+import { usePWAInstall } from "../hooks/use-pwa-install";
 import { triggerHaptic } from "../lib/platform";
 import { cn } from "../lib/utils";
 
@@ -20,15 +20,11 @@ export interface InstallPwaBannerProps {
   onDismiss?: () => void;
 }
 
-function useInstallPwaBannerState(
+function useInstallPwaDismissal(
   storageKey: string,
-  isIOS: boolean,
-  onInstall?: () => void,
   onDismiss?: () => void
 ) {
-  const [deferredPrompt, setDeferredPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [isDismissed, setIsDismissed] = React.useState(false);
-  const [showIosGuide, setShowIosGuide] = React.useState(false);
 
   React.useEffect(() => {
     try {
@@ -38,33 +34,9 @@ function useInstallPwaBannerState(
     } catch {
       // Storage unavailable
     }
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    };
   }, [storageKey]);
 
-  const handleInstall = async () => {
-    triggerHaptic("medium");
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === "accepted") {
-        setDeferredPrompt(null);
-        onInstall?.();
-      }
-    } else if (isIOS) {
-      setShowIosGuide((prev) => !prev);
-    }
-  };
-
-  const handleDismiss = () => {
+  const handleDismiss = React.useCallback(() => {
     triggerHaptic("light");
     setIsDismissed(true);
     try {
@@ -75,9 +47,9 @@ function useInstallPwaBannerState(
       // Storage unavailable
     }
     onDismiss?.();
-  };
+  }, [onDismiss, storageKey]);
 
-  return { deferredPrompt, isDismissed, showIosGuide, handleInstall, handleDismiss };
+  return { isDismissed, handleDismiss };
 }
 
 function IosInstallGuide() {
@@ -115,17 +87,32 @@ export function InstallPwaBanner({
   onInstall,
   onDismiss,
 }: InstallPwaBannerProps) {
-  const { isIOS, isStandalone } = usePlatform();
-  const { deferredPrompt, isDismissed, showIosGuide, handleInstall, handleDismiss } =
-    useInstallPwaBannerState(storageKey, isIOS, onInstall, onDismiss);
+  const { isIOS: platformIsIOS, isStandalone } = usePlatform();
+  const { canInstall, isInstalled, isIOS: pwaIsIOS, promptInstall } = usePWAInstall();
+  const { isDismissed, handleDismiss } = useInstallPwaDismissal(storageKey, onDismiss);
+  const [showIosGuide, setShowIosGuide] = React.useState(false);
 
-  if (isStandalone || isDismissed) return null;
-  if (!deferredPrompt && !isIOS) return null;
+  const isIOS = platformIsIOS || pwaIsIOS;
+  const alreadyInstalled = isStandalone || isInstalled;
+
+  const handleInstall = async () => {
+    triggerHaptic("medium");
+    if (canInstall && !isIOS) {
+      const { outcome } = await promptInstall();
+      if (outcome === "accepted") {
+        onInstall?.();
+      }
+    } else if (isIOS) {
+      setShowIosGuide((prev) => !prev);
+    }
+  };
+
+  if (alreadyInstalled || isDismissed) return null;
+  if (!canInstall && !isIOS) return null;
 
   return (
     <aside
       role="region"
-      aria-live="polite"
       aria-label={`Install ${appName} Banner`}
       className={cn(
         "fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-40",
@@ -143,7 +130,7 @@ export function InstallPwaBanner({
 
         <div className="flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5">
-            <h4 className="text-sm font-bold text-foreground leading-tight">Install {appName}</h4>
+            <p className="text-sm font-bold text-foreground leading-tight">Install {appName}</p>
             <span className="text-[10px] bg-primary/15 text-primary font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
               <Sparkles aria-hidden="true" className="w-2.5 h-2.5" /> PWA
             </span>

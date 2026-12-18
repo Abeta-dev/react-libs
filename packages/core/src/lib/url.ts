@@ -8,12 +8,21 @@ function containsControlChar(value: string): boolean {
   return false;
 }
 
+function hasAuthorityUserinfo(trimmedUrl: string): boolean {
+  const schemeEnd = trimmedUrl.indexOf("://");
+  if (schemeEnd === -1) return false;
+  const afterScheme = trimmedUrl.slice(schemeEnd + 3);
+  const pathStart = afterScheme.search(/[/?#\\]/);
+  const authority = pathStart === -1 ? afterScheme : afterScheme.slice(0, pathStart);
+  return authority.includes("@");
+}
+
 /**
  * Validates and normalizes an untrusted URL, permitting only explicit `http:` or `https:` URLs.
  *
  * Rejects `javascript:`, `data:`, `vbscript:`, `file:`, `blob:`, protocol-relative (`//`),
- * backslash-prefixed (`\\`, `/\`), extra-slash (`https:///`, `https://\`), control-character-obfuscated,
- * and relative URLs.
+ * backslash-prefixed (`\\`, `/\`), extra-slash (`https:///`, `https://\`), userinfo credentials
+ * (`https://user:pass@host/`), control-character-obfuscated, and relative URLs.
  *
  * @returns Canonical URL string (`parsed.href`) or `null` if invalid or unsafe.
  */
@@ -36,7 +45,7 @@ export function safeHttpUrl(raw: string | null | undefined): string | null {
     return null;
   }
 
-  if (!/^https?:\/\/[^/\\]/i.test(trimmed)) {
+  if (!/^https?:\/\/[^/\\]/i.test(trimmed) || hasAuthorityUserinfo(trimmed)) {
     return null;
   }
 
@@ -45,7 +54,7 @@ export function safeHttpUrl(raw: string | null | undefined): string | null {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
     }
-    if (!parsed.hostname) {
+    if (!parsed.hostname || parsed.username || parsed.password) {
       return null;
     }
     return parsed.href;
@@ -91,6 +100,9 @@ export function safeAllowedHostUrl(
 
   try {
     const parsed = new URL(canonical);
+    if (parsed.username || parsed.password) {
+      return null;
+    }
     const httpsOnly = options?.httpsOnly ?? true;
     if (httpsOnly && parsed.protocol !== "https:") {
       return null;

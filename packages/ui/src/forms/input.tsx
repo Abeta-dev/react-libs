@@ -12,10 +12,12 @@ export interface InputProps extends React.ComponentProps<"input"> {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, unitPrefix, unitSuffix, ...props }, ref) => {
-    const hasAdornment =
-      (unitPrefix !== undefined && unitPrefix !== null) ||
-      (unitSuffix !== undefined && unitSuffix !== null)
+  ({ className, type, unitPrefix, unitSuffix, "aria-describedby": ariaDescribedBy, ...props }, ref) => {
+    const prefixId = React.useId()
+    const suffixId = React.useId()
+    const hasPrefix = unitPrefix !== undefined && unitPrefix !== null
+    const hasSuffix = unitSuffix !== undefined && unitSuffix !== null
+    const hasAdornment = hasPrefix || hasSuffix
 
     if (!hasAdornment) {
       return (
@@ -27,10 +29,19 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             className
           )}
           ref={ref}
+          aria-describedby={ariaDescribedBy}
           {...props}
         />
       )
     }
+
+    const describedByIds = [
+      ariaDescribedBy,
+      hasPrefix ? prefixId : undefined,
+      hasSuffix ? suffixId : undefined,
+    ]
+      .filter((id): id is string => Boolean(id))
+      .join(" ") || undefined
 
     return (
       <div
@@ -40,8 +51,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           className
         )}
       >
-        {unitPrefix !== undefined && unitPrefix !== null ? (
+        {hasPrefix ? (
           <span
+            id={prefixId}
             data-slot="input-prefix"
             className="inline-flex shrink-0 items-center pl-3 pr-1.5 text-sm text-muted-foreground select-none"
           >
@@ -53,14 +65,16 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           className={cn(
             "flex h-full min-w-0 flex-1 bg-transparent py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
             "read-only:bg-muted/40 read-only:cursor-default read-only:select-none",
-            unitPrefix !== undefined && unitPrefix !== null ? "pl-1" : "pl-3",
-            unitSuffix !== undefined && unitSuffix !== null ? "pr-1" : "pr-3"
+            hasPrefix ? "pl-1" : "pl-3",
+            hasSuffix ? "pr-1" : "pr-3"
           )}
           ref={ref}
+          aria-describedby={describedByIds}
           {...props}
         />
-        {unitSuffix !== undefined && unitSuffix !== null ? (
+        {hasSuffix ? (
           <span
+            id={suffixId}
             data-slot="input-suffix"
             className="inline-flex shrink-0 items-center pl-1.5 pr-3 text-sm text-muted-foreground select-none"
           >

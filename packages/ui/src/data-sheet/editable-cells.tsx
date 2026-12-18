@@ -33,6 +33,7 @@ interface ImeEditorState {
   cancel: () => void;
   finish: (restoreFocus?: boolean) => void;
   isCancelled: () => boolean;
+  isSettled: () => boolean;
   bindComposition: {
     onCompositionStart: () => void;
     onCompositionEnd: () => void;
@@ -46,6 +47,7 @@ function useImeEditableCell(readOnly: boolean): ImeEditorState {
   const [error, setError] = React.useState<string | null>(null);
   const composingRef = React.useRef(false);
   const cancelledRef = React.useRef(false);
+  const settledRef = React.useRef(false);
   const restoreFocusRef = React.useRef(false);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
@@ -54,6 +56,7 @@ function useImeEditableCell(readOnly: boolean): ImeEditorState {
     (initialDraft: string) => {
       if (readOnly) return;
       cancelledRef.current = false;
+      settledRef.current = false;
       restoreFocusRef.current = false;
       setDraft(initialDraft);
       setError(null);
@@ -63,30 +66,47 @@ function useImeEditableCell(readOnly: boolean): ImeEditorState {
   );
 
   React.useEffect(() => {
-    if (editing && inputRef.current) {
+    if (readOnly && editing) {
+      cancelledRef.current = true;
+      settledRef.current = true;
+      restoreFocusRef.current = false;
+      setEditing(false);
+      setError(null);
+    }
+  }, [readOnly, editing]);
+
+  React.useEffect(() => {
+    if (editing && !readOnly && inputRef.current) {
       inputRef.current.focus();
-      inputRef.current.select();
+      if (
+        inputRef.current.type !== "date" &&
+        typeof inputRef.current.select === "function"
+      ) {
+        inputRef.current.select();
+      }
     } else if (!editing && restoreFocusRef.current) {
       restoreFocusRef.current = false;
       triggerRef.current?.focus();
     }
-  }, [editing]);
+  }, [editing, readOnly]);
 
   const cancel = React.useCallback(() => {
     cancelledRef.current = true;
+    settledRef.current = true;
     restoreFocusRef.current = true;
     setEditing(false);
     setError(null);
   }, []);
 
   const finish = React.useCallback((restoreFocus = false) => {
+    settledRef.current = true;
     restoreFocusRef.current = restoreFocus;
     setEditing(false);
     setError(null);
   }, []);
 
   return {
-    editing,
+    editing: editing && !readOnly,
     draft,
     error,
     inputRef,
@@ -97,6 +117,7 @@ function useImeEditableCell(readOnly: boolean): ImeEditorState {
     cancel,
     finish,
     isCancelled: () => cancelledRef.current,
+    isSettled: () => settledRef.current,
     bindComposition: {
       onCompositionStart: () => {
         composingRef.current = true;
@@ -120,7 +141,9 @@ function handleImeKeyDown(
   if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
-    onCommit(true);
+    if (!editor.isSettled()) {
+      onCommit(true);
+    }
   } else if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -132,7 +155,7 @@ function handleBlurCommit(
   editor: ImeEditorState,
   onCommit: (restoreFocus: boolean) => void
 ): void {
-  if (editor.isCancelled()) return;
+  if (editor.isCancelled() || editor.isSettled()) return;
   onCommit(false);
 }
 
@@ -223,7 +246,7 @@ function ValidatedCellInput({
         )}
       />
       {editor.error ? (
-        <p id={errorId} role="alert" aria-live="polite" className="text-[11px] text-destructive">
+        <p id={errorId} role="alert" className="text-[11px] text-destructive">
           {editor.error}
         </p>
       ) : null}
@@ -402,6 +425,10 @@ export function EditableDateCell({
 
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
+    if (trimmed === dateInputVal) {
+      editor.finish(restoreFocus);
+      return;
+    }
     if (trimmed.length === 0) {
       editor.finish(restoreFocus);
       if (valueIso) onCommit(null);
@@ -536,7 +563,7 @@ export function EditableUrlCell({
           rel="noopener noreferrer"
           aria-label={`Open ${safeHref}`}
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
         </a>

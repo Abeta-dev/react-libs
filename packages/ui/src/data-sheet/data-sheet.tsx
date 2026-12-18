@@ -68,6 +68,16 @@ function buildSelectionColumn<TData>(
   };
 }
 
+function findGridCell(
+  tableEl: HTMLTableElement | null,
+  coord: SheetCellCoord
+): HTMLTableCellElement | null {
+  if (!tableEl) return null;
+  return tableEl.querySelector<HTMLTableCellElement>(
+    `td[data-row="${coord.row}"][data-col="${coord.col}"]`
+  );
+}
+
 function readRowCellValue<TData>(row: Row<TData>, col: Column<TData, unknown>): unknown {
   const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
   if (meta?.exportValue) {
@@ -75,7 +85,12 @@ function readRowCellValue<TData>(row: Row<TData>, col: Column<TData, unknown>): 
   }
   const value = row.getValue(col.id);
   if (value !== undefined) return value;
-  if (row.original !== null && typeof row.original === "object") {
+  if (
+    !col.accessorFn &&
+    "accessorKey" in col.columnDef &&
+    row.original !== null &&
+    typeof row.original === "object"
+  ) {
     const desc = Object.getOwnPropertyDescriptor(row.original, col.id);
     if (desc !== undefined) return desc.value;
   }
@@ -162,7 +177,7 @@ interface UseSheetIoOptions<TData> {
   visibleColumns: ReadonlyArray<Column<TData, unknown>>;
   exportFilename: string;
   readOnly: boolean;
-  cellRefs: React.MutableRefObject<Map<string, HTMLTableCellElement>>;
+  gridRef: React.RefObject<HTMLTableElement | null>;
   flashCopied: () => void;
   onCopyTsv?: ((tsv: string) => void) | undefined;
   onExportCsv?: ((csv: string) => void) | undefined;
@@ -173,7 +188,7 @@ function useSheetIoHandlers<TData>({
   visibleColumns,
   exportFilename,
   readOnly,
-  cellRefs,
+  gridRef,
   flashCopied,
   onCopyTsv,
   onExportCsv,
@@ -185,17 +200,21 @@ function useSheetIoHandlers<TData>({
       const tsv = buildSelectedRangeTsv(rows, visibleColumns, range);
       if (tsv === null) return;
       void copyTextSafe(tsv).then((copied) => {
-        if (copied) flashCopied();
+        if (copied) {
+          flashCopied();
+          onCopyTsv?.(tsv);
+        }
       });
-      onCopyTsv?.(tsv);
     },
     [flashCopied, onCopyTsv, rows, visibleColumns]
   );
 
   const handleCopyAllTsv = React.useCallback(() => {
     void copySheetTsv(rows, exportCols).then(({ tsv, copied }) => {
-      if (copied) flashCopied();
-      onCopyTsv?.(tsv);
+      if (copied) {
+        flashCopied();
+        onCopyTsv?.(tsv);
+      }
     });
   }, [exportCols, flashCopied, onCopyTsv, rows]);
 
@@ -207,12 +226,11 @@ function useSheetIoHandlers<TData>({
   const handleStartEdit = React.useCallback(
     (coord: SheetCellCoord) => {
       if (readOnly) return;
-      cellRefs.current
-        .get(`${coord.row}:${coord.col}`)
+      findGridCell(gridRef.current, coord)
         ?.querySelector<HTMLButtonElement>('[data-sheet-edit-trigger="true"]')
         ?.click();
     },
-    [cellRefs, readOnly]
+    [gridRef, readOnly]
   );
 
   return { handleCopyRange, handleCopyAllTsv, handleExportCsv, handleStartEdit };
@@ -244,7 +262,7 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
   const [globalFilter, setGlobalFilter] = React.useState("");
   const [selectionState, setSelection] = useControlledRowSelection(controlledSelection, onRowSelectionChange);
   const [copiedFeedback, flashCopied] = useTransientCopiedFlag();
-  const cellRefs = React.useRef<Map<string, HTMLTableCellElement>>(new Map());
+  const gridRef = React.useRef<HTMLTableElement | null>(null);
 
   const effectiveColumns = React.useMemo<ColumnDef<TData, unknown>[]>(
     () => (enableRowSelection ? [buildSelectionColumn<TData>(labels), ...columns] : columns),
@@ -283,11 +301,15 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     visibleColumns,
     exportFilename,
     readOnly,
-    cellRefs,
+    gridRef,
     flashCopied,
     onCopyTsv,
     onExportCsv,
   });
+
+  const handleFocusCell = React.useCallback((coord: SheetCellCoord) => {
+    findGridCell(gridRef.current, coord)?.focus();
+  }, []);
 
   const keyboard = useSheetKeyboard({
     rowCount: rows.length,
@@ -295,10 +317,10 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     onStartEdit: io.handleStartEdit,
     onToggleRowSelection: enableRowSelection ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
     onCopyRange: io.handleCopyRange,
-    onFocusCell: (coord) => cellRefs.current.get(`${coord.row}:${coord.col}`)?.focus(),
+    onFocusCell: handleFocusCell,
   });
 
-  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, cellRefs, table, io, keyboard };
+  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, gridRef, table, io, keyboard };
 }
 
 /**
@@ -359,10 +381,10 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
         density={ctrl.sheetState.density}
         enableColumnResizing={enableColumnResizing}
         activeCell={ctrl.keyboard.activeCell}
-        isCellSelected={ctrl.keyboard.isCellSelected}
+        selectionRange={ctrl.keyboard.selectionRange}
         onCellClick={ctrl.keyboard.handleCellClick}
         onCellKeyDown={ctrl.keyboard.handleCellKeyDown}
-        cellRefs={ctrl.cellRefs}
+        gridRef={ctrl.gridRef}
         caption={caption}
         maxHeightClassName={maxHeightClassName}
         hasFilter={ctrl.globalFilter.trim().length > 0}

@@ -6,22 +6,8 @@
  */
 
 const DATE_INPUT_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-// Transition-sensitive annual probes (covers Jan/Jul solstices plus Mar/Apr/Sep/Oct/Nov DST windows)
-const DST_PROBE_DATES: ReadonlyArray<readonly [number, number]> = [
-  [0, 15],
-  [2, 1],
-  [2, 15],
-  [2, 28],
-  [3, 10],
-  [3, 25],
-  [6, 15],
-  [8, 15],
-  [9, 10],
-  [9, 28],
-  [10, 5],
-  [10, 15],
-];
+const MS_PER_HOUR = 3_600_000;
+const MS_PER_DAY = 86_400_000;
 
 function parseValidDate(value: Date | string | number | null | undefined): Date | null {
   if (value == null) return null;
@@ -136,9 +122,63 @@ export function isoToDateInput(
   return `${y}-${m}-${day}`;
 }
 
+function compareWallDate(
+  parts: { year: number; month: number; day: number },
+  targetY: number,
+  targetM: number,
+  targetD: number
+): number {
+  if (parts.year !== targetY) return parts.year - targetY;
+  if (parts.month !== targetM) return parts.month - targetM;
+  return parts.day - targetD;
+}
+
+function resolveStartOfDayUtcMs(
+  year: number,
+  month: number,
+  day: number,
+  timeZone: string
+): number | null {
+  const targetWallUtc = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+  const off1 = getTimeZoneOffsetMs(targetWallUtc, timeZone);
+  if (off1 === null) return null;
+  const cand1 = targetWallUtc - off1;
+
+  const off2 = getTimeZoneOffsetMs(cand1, timeZone);
+  if (off2 === null) return null;
+
+  let startMs = cand1;
+  if (off2 !== off1) {
+    const cand2 = targetWallUtc - off2;
+    const parts2 = extractWallClockParts(new Date(cand2), timeZone);
+    if (!parts2) return null;
+    // Keep cand2 when it lands on or after target day (e.g. midnight DST fall-back like America/Santiago 2026-04-04);
+    // keep cand1 when cand2 falls back onto the previous day (midnight DST spring-forward gap).
+    if (compareWallDate(parts2, year, month, day) >= 0) {
+      startMs = cand2;
+    }
+  }
+
+  // Handle repeated 00:00 (midnight fall-back starting at 00:00): step back to the first instant of target day
+  const beforeParts = extractWallClockParts(new Date(startMs - 1), timeZone);
+  if (beforeParts && compareWallDate(beforeParts, year, month, day) >= 0) {
+    const earlierOff = getTimeZoneOffsetMs(startMs - MS_PER_HOUR, timeZone);
+    if (earlierOff !== null) {
+      const earlierStart = targetWallUtc - earlierOff;
+      const earlierParts = extractWallClockParts(new Date(earlierStart), timeZone);
+      if (earlierParts && compareWallDate(earlierParts, year, month, day) >= 0) {
+        startMs = earlierStart;
+      }
+    }
+  }
+
+  return startMs;
+}
+
 /**
- * Converts a `YYYY-MM-DD` HTML date input into the exact end-of-day (`23:59:59.999`)
- * UTC ISO-8601 timestamp in the specified IANA timezone (DST-safe).
+ * Converts a `YYYY-MM-DD` HTML date input into the exact end-of-day
+ * (`next calendar day 00:00:00 in timeZone - 1ms`) UTC ISO-8601 timestamp
+ * in the specified IANA timezone (DST-safe, including midnight DST fall-back).
  * Returns `null` for malformed, rolled-over (e.g. `2026-02-30`), or invalid timezone inputs.
  */
 export function dateInputToEndOfDayISO(
@@ -163,17 +203,16 @@ export function dateInputToEndOfDayISO(
     return null;
   }
 
-  probe.setUTCHours(23, 59, 59, 999);
-  const targetWallUtc = probe.getTime();
-  const off1 = getTimeZoneOffsetMs(targetWallUtc, timeZone);
-  if (off1 === null) return null;
-  const guess1 = targetWallUtc - off1;
+  const nextDay = new Date(Date.UTC(year, month - 1, day) + MS_PER_DAY);
+  const nextStartMs = resolveStartOfDayUtcMs(
+    nextDay.getUTCFullYear(),
+    nextDay.getUTCMonth() + 1,
+    nextDay.getUTCDate(),
+    timeZone
+  );
+  if (nextStartMs === null) return null;
 
-  const off2 = getTimeZoneOffsetMs(guess1, timeZone);
-  if (off2 === null) return null;
-  const resolvedMs = targetWallUtc - off2;
-
-  return new Date(resolvedMs).toISOString();
+  return new Date(nextStartMs - 1).toISOString();
 }
 
 function resolveCanonicalTimeZone(timeZone: string | null | undefined): string | null {
@@ -189,7 +228,7 @@ function resolveCanonicalTimeZone(timeZone: string | null | undefined): string |
 
 /**
  * Returns `true` if two IANA timezone identifiers represent the same timezone or
- * observe identical UTC offsets across annual DST transition probes and `referenceDate`.
+ * observe identical UTC offsets across every day of the reference year and `referenceDate`.
  */
 export function sameTimezone(
   tzA: string | null | undefined,
@@ -206,15 +245,32 @@ export function sameTimezone(
 
   const ref = referenceDate ?? new Date(Date.UTC(2026, 0, 15));
   const year = ref.getUTCFullYear();
-  const sampleInstants = [
-    ...DST_PROBE_DATES.map(([m, d]) => Date.UTC(year, m, d, 12, 0, 0)),
-    ref.getTime(),
-  ];
+  const fmtOptions: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  };
+  let fmtA: Intl.DateTimeFormat;
+  let fmtB: Intl.DateTimeFormat;
+  try {
+    fmtA = new Intl.DateTimeFormat("en-US", { ...fmtOptions, timeZone: canonA });
+    fmtB = new Intl.DateTimeFormat("en-US", { ...fmtOptions, timeZone: canonB });
+  } catch {
+    return false;
+  }
 
-  for (const instant of sampleInstants) {
-    const offA = getTimeZoneOffsetMs(instant, canonA);
-    const offB = getTimeZoneOffsetMs(instant, canonB);
-    if (offA === null || offB === null || offA !== offB) {
+  if (fmtA.format(ref) !== fmtB.format(ref)) {
+    return false;
+  }
+
+  const startMs = Date.UTC(year, 0, 1, 12, 0, 0);
+  const endMs = Date.UTC(year + 1, 0, 1, 12, 0, 0);
+  for (let ms = startMs; ms < endMs; ms += MS_PER_DAY) {
+    if (fmtA.format(ms) !== fmtB.format(ms)) {
       return false;
     }
   }

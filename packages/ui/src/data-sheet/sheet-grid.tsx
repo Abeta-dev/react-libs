@@ -4,17 +4,21 @@ import * as React from "react";
 import {
   flexRender,
   type Column,
+  type ColumnSizingState,
   type Header,
   type Row,
   type Table as TanStackTable,
+  type VisibilityState,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
+import { normalizeSelectionRange } from "./sheet-export";
 import type {
   DataSheetColumnMeta,
   ResolvedDataSheetLabels,
   SheetCellCoord,
   SheetDensity,
+  SheetSelectionRange,
 } from "./types";
 
 export interface SheetGridProps<TData> {
@@ -22,10 +26,11 @@ export interface SheetGridProps<TData> {
   density: SheetDensity;
   enableColumnResizing: boolean;
   activeCell: SheetCellCoord | null;
-  isCellSelected: (coord: SheetCellCoord) => boolean;
+  selectionRange?: SheetSelectionRange | null | undefined;
+  isCellSelected?: ((coord: SheetCellCoord) => boolean) | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
-  cellRefs: React.MutableRefObject<Map<string, HTMLTableCellElement>>;
+  gridRef?: React.RefObject<HTMLTableElement | null> | undefined;
   caption?: string | undefined;
   maxHeightClassName: string;
   hasFilter: boolean;
@@ -121,7 +126,7 @@ function SheetHeaderRow<TData>({
             data-pinned={pinnedLeft !== undefined ? "left" : undefined}
             style={{
               width: header.getSize(),
-              left: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
+              insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
             }}
             className={cn(
               "relative select-none border-r border-border/60 last:border-r-0 font-semibold text-xs text-muted-foreground align-middle",
@@ -141,7 +146,7 @@ function SheetHeaderRow<TData>({
                 onTouchStart={header.getResizeHandler()}
                 onDoubleClick={() => header.column.resetSize()}
                 className={cn(
-                  "absolute right-0 top-0 h-full w-1.5 cursor-col-resize select-none touch-none bg-transparent hover:bg-primary/50",
+                  "absolute end-0 top-0 h-full w-1.5 cursor-col-resize select-none touch-none bg-transparent hover:bg-primary/50",
                   header.column.getIsResizing() && "bg-primary"
                 )}
               />
@@ -157,56 +162,55 @@ interface SheetBodyRowProps<TData> {
   row: Row<TData>;
   rowIndex: number;
   ariaRowIndex: number;
-  hasActiveInGrid: boolean;
+  isRowSelected: boolean;
+  isDefaultFocusableRow: boolean;
+  activeCol: number;
+  selectedMinCol: number;
+  selectedMaxCol: number;
   pinnedOffsets: Map<string, number>;
+  columnSizing: ColumnSizingState;
+  columnVisibility: VisibilityState;
   cellPadClass: string;
-  activeCell: SheetCellCoord | null;
-  isCellSelected: (coord: SheetCellCoord) => boolean;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
-  cellRefs: React.MutableRefObject<Map<string, HTMLTableCellElement>>;
 }
 
-function SheetBodyRow<TData>({
+function SheetBodyRowInner<TData>({
   row,
   rowIndex,
   ariaRowIndex,
-  hasActiveInGrid,
+  isRowSelected,
+  isDefaultFocusableRow,
+  activeCol,
+  selectedMinCol,
+  selectedMaxCol,
   pinnedOffsets,
   cellPadClass,
-  activeCell,
-  isCellSelected,
   onCellClick,
   onCellKeyDown,
-  cellRefs,
 }: SheetBodyRowProps<TData>) {
   const cells = row.getVisibleCells();
 
   return (
     <tr
       aria-rowindex={ariaRowIndex}
-      data-state={row.getIsSelected() ? "selected" : undefined}
+      data-state={isRowSelected ? "selected" : undefined}
       className={cn(
         "border-b border-border/70 transition-colors hover:bg-muted/40",
-        row.getIsSelected() && "bg-primary/5"
+        isRowSelected && "bg-primary/5"
       )}
     >
       {cells.map((cell, colIndex) => {
         const coord: SheetCellCoord = { row: rowIndex, col: colIndex };
         const meta = cell.column.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
         const pinnedLeft = pinnedOffsets.get(cell.column.id);
-        const isActive = activeCell?.row === rowIndex && activeCell?.col === colIndex;
-        const isDefaultFocusable = !hasActiveInGrid && rowIndex === 0 && colIndex === 0;
-        const inRange = isCellSelected(coord);
-        const cellKey = `${rowIndex}:${colIndex}`;
+        const isActive = activeCol === colIndex;
+        const isDefaultFocusable = isDefaultFocusableRow && colIndex === 0;
+        const inRange = selectedMinCol !== -1 && colIndex >= selectedMinCol && colIndex <= selectedMaxCol;
 
         return (
           <td
             key={cell.id}
-            ref={(el) => {
-              if (el) cellRefs.current.set(cellKey, el);
-              else cellRefs.current.delete(cellKey);
-            }}
             role="gridcell"
             aria-colindex={colIndex + 1}
             tabIndex={isActive || isDefaultFocusable ? 0 : -1}
@@ -219,7 +223,7 @@ function SheetBodyRow<TData>({
             onKeyDown={(event) => onCellKeyDown(coord, event)}
             style={{
               width: cell.column.getSize(),
-              left: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
+              insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
             }}
             className={cn(
               "border-r border-border/40 last:border-r-0 align-middle text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -237,6 +241,8 @@ function SheetBodyRow<TData>({
     </tr>
   );
 }
+
+const SheetBodyRow = React.memo(SheetBodyRowInner) as typeof SheetBodyRowInner;
 
 interface SheetTotalsFooterProps<TData> {
   visibleColumns: ReadonlyArray<Column<TData, unknown>>;
@@ -275,7 +281,7 @@ function SheetTotalsFooter<TData>({
               aria-colindex={idx + 1}
               style={{
                 width: col.getSize(),
-                left: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
+                insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
               }}
               className={cn(
                 "border-r border-border/50 last:border-r-0 tabular-nums",
@@ -316,6 +322,106 @@ function SheetEmptyRow({
   );
 }
 
+function resolveRowSelectedCols(
+  rowIndex: number,
+  colCount: number,
+  normalizedRange: ReturnType<typeof normalizeSelectionRange> | null,
+  isCellSelected: ((coord: SheetCellCoord) => boolean) | undefined
+): [number, number] {
+  if (normalizedRange) {
+    return rowIndex >= normalizedRange.minRow && rowIndex <= normalizedRange.maxRow
+      ? [normalizedRange.minCol, normalizedRange.maxCol]
+      : [-1, -1];
+  }
+  if (!isCellSelected) return [-1, -1];
+  let minCol = -1;
+  let maxCol = -1;
+  for (let colIdx = 0; colIdx < colCount; colIdx += 1) {
+    if (isCellSelected({ row: rowIndex, col: colIdx })) {
+      if (minCol === -1) minCol = colIdx;
+      maxCol = colIdx;
+    }
+  }
+  return [minCol, maxCol];
+}
+
+interface SheetBodySectionProps<TData> {
+  rows: ReadonlyArray<Row<TData>>;
+  headerRowCount: number;
+  visibleColCount: number;
+  hasActiveInGrid: boolean;
+  activeCell: SheetCellCoord | null;
+  normalizedRange: ReturnType<typeof normalizeSelectionRange> | null;
+  isCellSelected: ((coord: SheetCellCoord) => boolean) | undefined;
+  pinnedOffsets: Map<string, number>;
+  columnSizing: ColumnSizingState;
+  columnVisibility: VisibilityState;
+  cellPadClass: string;
+  hasFilter: boolean;
+  labels: ResolvedDataSheetLabels;
+  onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
+  onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
+}
+
+function SheetBodySection<TData>({
+  rows,
+  headerRowCount,
+  visibleColCount,
+  hasActiveInGrid,
+  activeCell,
+  normalizedRange,
+  isCellSelected,
+  pinnedOffsets,
+  columnSizing,
+  columnVisibility,
+  cellPadClass,
+  hasFilter,
+  labels,
+  onCellClick,
+  onCellKeyDown,
+}: SheetBodySectionProps<TData>) {
+  return (
+    <tbody>
+      {rows.length === 0 ? (
+        <SheetEmptyRow
+          ariaRowIndex={headerRowCount + 1}
+          colSpan={Math.max(1, visibleColCount)}
+          hasFilter={hasFilter}
+          labels={labels}
+        />
+      ) : (
+        rows.map((row, rowIndex) => {
+          const [selectedMinCol, selectedMaxCol] = resolveRowSelectedCols(
+            rowIndex,
+            visibleColCount,
+            normalizedRange,
+            isCellSelected
+          );
+          return (
+            <SheetBodyRow
+              key={row.id}
+              row={row}
+              rowIndex={rowIndex}
+              ariaRowIndex={headerRowCount + rowIndex + 1}
+              isRowSelected={row.getIsSelected()}
+              isDefaultFocusableRow={!hasActiveInGrid && rowIndex === 0}
+              activeCol={activeCell?.row === rowIndex ? activeCell.col : -1}
+              selectedMinCol={selectedMinCol}
+              selectedMaxCol={selectedMaxCol}
+              pinnedOffsets={pinnedOffsets}
+              columnSizing={columnSizing}
+              columnVisibility={columnVisibility}
+              cellPadClass={cellPadClass}
+              onCellClick={onCellClick}
+              onCellKeyDown={onCellKeyDown}
+            />
+          );
+        })
+      )}
+    </tbody>
+  );
+}
+
 /**
  * Sticky-header, mobile-safe frozen-column Excel-like `<table role="grid">` renderer.
  */
@@ -325,27 +431,37 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
     density,
     enableColumnResizing,
     activeCell,
+    selectionRange,
     isCellSelected,
     onCellClick,
     onCellKeyDown,
-    cellRefs,
+    gridRef,
     caption,
     maxHeightClassName,
     hasFilter,
     labels,
   } = props;
+  const { columnSizing, columnVisibility } = table.getState();
   const visibleColumns = table.getVisibleLeafColumns();
-  const pinnedOffsets = computePinnedLeftOffsets(visibleColumns);
+  const pinnedOffsets = React.useMemo(
+    () => computePinnedLeftOffsets(visibleColumns),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- columnSizing mutates column.getSize()
+    [visibleColumns, columnSizing]
+  );
   const headerGroups = table.getHeaderGroups();
   const rows = table.getRowModel().rows;
   const originalRows = React.useMemo(() => rows.map((r) => r.original), [rows]);
   const cellPadClass = density === "compact" ? "px-2 py-1" : "px-3 py-2";
+  const normalizedRange = React.useMemo(
+    () => (selectionRange ? normalizeSelectionRange(selectionRange) : null),
+    [selectionRange]
+  );
 
-  const hasFooter = visibleColumns.some((col) => {
-    const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
-    return meta?.footerValue !== undefined;
-  });
-  const showFooter = hasFooter && rows.length > 0;
+  const showFooter =
+    rows.length > 0 &&
+    visibleColumns.some(
+      (col) => (col.columnDef.meta as DataSheetColumnMeta<TData> | undefined)?.footerValue !== undefined
+    );
   const totalAriaRows = headerGroups.length + rows.length + (showFooter ? 1 : 0);
   const hasActiveInGrid =
     activeCell !== null &&
@@ -361,15 +477,16 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
       className={cn("w-full overflow-auto bg-background", maxHeightClassName)}
     >
       <table
+        ref={gridRef}
         role="grid"
         aria-label={caption ?? labels.gridAriaLabel}
+        aria-multiselectable="true"
         aria-rowcount={totalAriaRows}
         aria-colcount={visibleColumns.length}
         style={{ minWidth: table.getTotalSize() }}
         className="w-full border-collapse table-fixed"
       >
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-
         <thead className="sticky top-0 z-20">
           {headerGroups.map((headerGroup, groupIndex) => (
             <SheetHeaderRow
@@ -383,35 +500,23 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
             />
           ))}
         </thead>
-
-        <tbody>
-          {rows.length === 0 ? (
-            <SheetEmptyRow
-              ariaRowIndex={headerGroups.length + 1}
-              colSpan={Math.max(1, visibleColumns.length)}
-              hasFilter={hasFilter}
-              labels={labels}
-            />
-          ) : (
-            rows.map((row, rowIndex) => (
-              <SheetBodyRow
-                key={row.id}
-                row={row}
-                rowIndex={rowIndex}
-                ariaRowIndex={headerGroups.length + rowIndex + 1}
-                hasActiveInGrid={hasActiveInGrid}
-                pinnedOffsets={pinnedOffsets}
-                cellPadClass={cellPadClass}
-                activeCell={activeCell}
-                isCellSelected={isCellSelected}
-                onCellClick={onCellClick}
-                onCellKeyDown={onCellKeyDown}
-                cellRefs={cellRefs}
-              />
-            ))
-          )}
-        </tbody>
-
+        <SheetBodySection
+          rows={rows}
+          headerRowCount={headerGroups.length}
+          visibleColCount={visibleColumns.length}
+          hasActiveInGrid={hasActiveInGrid}
+          activeCell={activeCell}
+          normalizedRange={normalizedRange}
+          isCellSelected={isCellSelected}
+          pinnedOffsets={pinnedOffsets}
+          columnSizing={columnSizing}
+          columnVisibility={columnVisibility}
+          cellPadClass={cellPadClass}
+          hasFilter={hasFilter}
+          labels={labels}
+          onCellClick={onCellClick}
+          onCellKeyDown={onCellKeyDown}
+        />
         {showFooter ? (
           <SheetTotalsFooter
             visibleColumns={visibleColumns}
