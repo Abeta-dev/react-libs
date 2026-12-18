@@ -119,9 +119,9 @@
     --abeta-popover-foreground: hsl(222.2 84% 4.9%);
     --abeta-popover-border: hsl(214.3 31.8% 91.4%);
 
-    --abeta-primary: hsl(142.1 76.2% 28%);
+    --abeta-primary: hsl(142.1 76.2% 24%);
     --abeta-primary-foreground: hsl(355.7 100% 97.3%);
-    --abeta-primary-border: hsl(142.1 76.2% 22%);
+    --abeta-primary-border: hsl(142.1 76.2% 18%);
 
     --abeta-secondary: hsl(210 40% 96.1%);
     --abeta-secondary-foreground: hsl(222.2 47.4% 11.2%);
@@ -134,22 +134,22 @@
     --abeta-accent-hover-foreground: hsl(222.2 47.4% 11.2%);
     --abeta-accent-border: hsl(214.3 31.8% 85%);
 
-    --abeta-destructive: hsl(0 84% 45%);
+    --abeta-destructive: hsl(0 78% 40%);
     --abeta-destructive-foreground: hsl(210 40% 98%);
-    --abeta-destructive-border: hsl(0 84% 38%);
+    --abeta-destructive-border: hsl(0 78% 34%);
 
-    --abeta-success: hsl(160 84% 28%);
+    --abeta-success: hsl(160 84% 23%);
     --abeta-success-foreground: hsl(0 0% 100%);
 
-    --abeta-warning: hsl(38 92% 50%);
-    --abeta-warning-foreground: hsl(24 80% 10%);
+    --abeta-warning: hsl(32 95% 29%);
+    --abeta-warning-foreground: hsl(0 0% 100%);
 
-    --abeta-info: hsl(217 91% 45%);
+    --abeta-info: hsl(217 91% 42%);
     --abeta-info-foreground: hsl(0 0% 100%);
 
     --abeta-border: hsl(214.3 31.8% 91.4%);
     --abeta-input: hsl(214.3 31.8% 91.4%);
-    --abeta-ring: hsl(142.1 76.2% 28%);
+    --abeta-ring: hsl(142.1 76.2% 24%);
 
     /* Okabe-Ito Colorblind-Safe Chart Palette (namespaced) */
     --abeta-chart-1: hsl(210 100% 35%);
@@ -161,7 +161,7 @@
     /* Sidebar */
     --abeta-sidebar: hsl(0 0% 100%);
     --abeta-sidebar-foreground: hsl(222.2 84% 4.9%);
-    --abeta-sidebar-primary: hsl(142.1 76.2% 28%);
+    --abeta-sidebar-primary: hsl(142.1 76.2% 24%);
     --abeta-sidebar-primary-foreground: hsl(355.7 100% 97.3%);
     --abeta-sidebar-accent: hsl(210 40% 96.1%);
     --abeta-sidebar-accent-foreground: hsl(222.2 47.4% 11.2%);
@@ -191,7 +191,7 @@
     --abeta-popover-foreground: hsl(210 40% 98%);
     --abeta-popover-border: hsl(217.2 32.6% 17.5%);
 
-    --abeta-primary: hsl(142.1 70.6% 45.3%);
+    --abeta-primary: hsl(142.1 70.6% 48%);
     --abeta-primary-foreground: hsl(144.9 80.4% 10%);
     --abeta-primary-border: hsl(142.1 70.6% 35%);
 
@@ -206,22 +206,22 @@
     --abeta-accent-hover-foreground: hsl(210 40% 98%);
     --abeta-accent-border: hsl(217.2 32.6% 25%);
 
-    --abeta-destructive: hsl(0 84.2% 60.2%);
+    --abeta-destructive: hsl(0 84.2% 65%);
     --abeta-destructive-foreground: hsl(222.2 84% 4.9%);
-    --abeta-destructive-border: hsl(0 84.2% 50%);
+    --abeta-destructive-border: hsl(0 84.2% 52%);
 
-    --abeta-success: hsl(160 72% 40%);
+    --abeta-success: hsl(160 72% 46%);
     --abeta-success-foreground: hsl(156 80% 8%);
 
-    --abeta-warning: hsl(38 92% 56%);
+    --abeta-warning: hsl(38 92% 58%);
     --abeta-warning-foreground: hsl(24 80% 10%);
 
-    --abeta-info: hsl(213 94% 62%);
+    --abeta-info: hsl(213 94% 64%);
     --abeta-info-foreground: hsl(222.2 84% 4.9%);
 
     --abeta-border: hsl(217.2 32.6% 17.5%);
     --abeta-input: hsl(217.2 32.6% 17.5%);
-    --abeta-ring: hsl(142.1 70.6% 45.3%);
+    --abeta-ring: hsl(142.1 70.6% 48%);
 
     --abeta-chart-1: hsl(205 100% 65%);
     --abeta-chart-2: hsl(38 100% 55%);
@@ -231,12 +231,12 @@
 
     --abeta-sidebar: hsl(222.2 84% 4.9%);
     --abeta-sidebar-foreground: hsl(210 40% 98%);
-    --abeta-sidebar-primary: hsl(142.1 70.6% 45.3%);
+    --abeta-sidebar-primary: hsl(142.1 70.6% 48%);
     --abeta-sidebar-primary-foreground: hsl(144.9 80.4% 10%);
     --abeta-sidebar-accent: hsl(217.2 32.6% 17.5%);
     --abeta-sidebar-accent-foreground: hsl(210 40% 98%);
     --abeta-sidebar-border: hsl(217.2 32.6% 17.5%);
-    --abeta-sidebar-ring: hsl(142.1 70.6% 45.3%);
+    --abeta-sidebar-ring: hsl(142.1 70.6% 48%);
 
     --abeta-button-outline: hsl(217.2 32.6% 30%);
     --abeta-badge-outline: hsl(217.2 32.6% 25%);

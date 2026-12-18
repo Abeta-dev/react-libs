@@ -1,240 +1,59 @@
 ---
 name: react-libs
-description: Discover, import, build, and verify @abeta.dev React 19 UI primitives, India statutory tax/UPI tools, talent evaluation cards, headless authentication & RBAC, behavioral analytics & error watchdog, W3C Web Push & SSE inbox, and the offline-first MCP server.
+description: Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.30.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.
 ---
 
-# react-libs Agent Skill
+# `react-libs` Umbrella Skill (`v0.30.0`)
 
-Use this skill when developing, testing, importing, or auditing components from the `@abeta.dev` ecosystem (v0.29.0). This covers the eight modular packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) and the 100% backward-compatible legacy omnibus package `@abeta.dev/react-libs`.
+Monorepo packages (`npm` `@abeta.dev/*` & GitHub Packages `@abeta-dev/*`, React `^18.2.0 || ^19.0.0`, Tailwind CSS v4, Node.js `>= 20.0.0`).
 
-- **AI Reference Docs**: `public/llms.txt` (`https://abeta-dev.github.io/react-libs/llms.txt`) and `public/llms-full.txt` (`https://abeta-dev.github.io/react-libs/llms-full.txt`).
-- **Starter Templates**: `examples/nextjs-app-router` (Next.js App Router + Tailwind v4) and `examples/vite-react-19` (Vite + React 19 zero-Tailwind).
+- **Live Storybook**: `https://abeta-dev.github.io/react-libs/`
+- **AI Context Index**: `https://abeta-dev.github.io/react-libs/llms.txt` (`llms-full.txt`, `context-graph.json`, `rag-chunks.jsonl`, `registry.json`)
+- **Mandatory Grounding Order**: `AGENTS.md → docs/architecture.md → docs/flows.md → docs/patterns.md → CodeGraph / @abeta.dev/mcp symbols → source reads only for verification`
 
----
+## When to Use
 
-## 1. Package Selection Matrix
+- Choosing which of the 8 modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) fits a React 19 / Next.js App Router / Vite requirement
+- Setting up Tailwind CSS v4 (`@abeta.dev/ui/theme.css` or collision-free `@abeta.dev/ui/tokens-base.css` + `@source`) or zero-Tailwind (`@abeta.dev/ui/style.css`) styling
+- Maintaining strict RSC purity vs `'use client'` module boundaries
+- Contributing to `Abeta-dev/react-libs` and passing all CI truth gates (`Checks A–I`)
 
-Select the most focused package to avoid unnecessary bundle bloat:
+## Subskill Routing
 
-| Feature Needed | Recommended Package | Subpath / Entrypoint |
+| Domain | Subskill | Package & Scope |
 | :--- | :--- | :--- |
-| **Zero-Radix Pure Utilities & SSR-Safe Hooks** | `@abeta.dev/core` | `@abeta.dev/core` / `./utils` (RSC-safe) and `@abeta.dev/core/hooks` (`'use client'`, zero Radix/Lucide) |
-| **Buttons, Dialogs, Tabs, Status/Expiry, Error Boundaries, Offline Banners & Print** | `@abeta.dev/ui` | Zero-optional-peer `@abeta.dev/ui` root or 37 micro-bundles (`./button`, `./responsive-dialog`, `./accessible-tab-bar`, `./command`, `./chart`, etc.) |
-| **RSC Pure Utilities & Zero-Dep CSV/XLSX (`buildXlsxBlob`, `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `createOfflineRetryQueue`)** | `@abeta.dev/ui` | `@abeta.dev/ui/utils` (RSC/Server-safe facade over `@abeta.dev/core/utils`) |
-| **Lightweight Pure React Hooks (`useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `useFocusTrap`, `useLocalStorage`, `usePWAInstall`, `usePlatform`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks` (`'use client'`, SSR-hydration-safe facade over `@abeta.dev/core/hooks`) |
-| **CSP-Safe Sandboxed PDF Viewer (`PdfViewer`, `PdfCanvasViewer`)** | `@abeta.dev/ui` | `@abeta.dev/ui/pdf` & `@abeta.dev/ui/pdf-canvas` (zero `unpkg.com`, default `sandboxed = true`, direct `pdfjs-dist` v4/v5/v6) |
-| **Imperative Toast Hook (`useToast`, `toast`)** | `@abeta.dev/ui` | `@abeta.dev/ui/hooks/use-toast` (`'use client'`) |
-| **Tailwind v4 Tokens / Collision-Free Adapter / Zero-Tailwind CSS** | `@abeta.dev/ui` | `@abeta.dev/ui/theme.css` / `@abeta.dev/ui/tokens-base.css` / `@abeta.dev/ui/style.css` |
-| **Zero-Bloat Mod-36 GSTIN, PAN, IFSC, FY 2026-27 Paise GST/TDS/194R (`calculateGstTdsPaise`), IST Dates & UPI URIs** | `@abeta.dev/india` | `@abeta.dev/india` (RSC/Server-safe) |
-| **UPI QR Standee Card, GST Summary Card** | `@abeta.dev/india` | `@abeta.dev/india/react` (`'use client'`) |
-| **Certificates, Checkpoints, Diagnostic Quiz, Kanban** | `@abeta.dev/talent` | `@abeta.dev/talent` (`'use client'`) |
-| **Headless Auth Client, Cookie Refresh, JWT, RBAC, Feature Flags & Impersonation** | `@abeta.dev/auth` | `@abeta.dev/auth/core` (Zero-React/Server: `AuthClient`, `decodeJwtPayload`, `isTokenExpired`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`) |
-| **React Auth Providers, Hooks, AuthCard, Forms, FeatureDisabledGuard & ImpersonationBanner** | `@abeta.dev/auth` | `@abeta.dev/auth/react` & `@abeta.dev/auth` (`'use client'`) |
-| **Behavioral Analytics Engine & Runtime Error Watchdog** | `@abeta.dev/analytics` | `@abeta.dev/analytics` (RSC/Node-safe: `initAnalytics`, `createRuntimeErrorWatchdog`) & `@abeta.dev/analytics/react` (`'use client'`) |
-| **W3C Web Push (VAPID/FCM), SW & SSE Notification Inbox** | `@abeta.dev/push` | `@abeta.dev/push` (universal), `@abeta.dev/push/fcm`, `@abeta.dev/push/sw`, `@abeta.dev/push/react` (`'use client'`) |
-| **Offline-First AI MCP Server & Context Graph SDK** | `@abeta.dev/mcp` | `npx -y @abeta.dev/mcp` (stdio CLI) & `@abeta.dev/mcp` (Node SDK) |
-| **Existing / Legacy Application Code** | `@abeta.dev/react-libs` | `@abeta.dev/react-libs` (100% backward compatible, scheduled sunset `v1.0.0`) |
+| **Pure Utilities & SSR-Safe Hooks** | [`react-libs-core`](../react-libs-core/SKILL.md) | `@abeta.dev/core` — Zero-Radix, zero-Lucide pure RSC `./utils` (`buildXlsxBlob`, `buildCsv`, `parseCsv`, `normalizeRagTone`, `evaluateExpiryItem`, `safeHttpUrl`, `escapeHtml`, `createOfflineRetryQueue`, `printHtmlDocument`, `createChunkRecoveryHandler`, `createVersionCacheEvictor`, `detectInAppWebView`, `normalizeDecodedDates`, `createServerClockOffsetTracker`) and SSR-hydration-safe `./hooks` (`useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `lazyWithRetry`, `useConnectionQuality`, `useTableKeyboardNav`) |
+| **Core UI Design System** | [`react-libs-ui`](../react-libs-ui/SKILL.md) | `@abeta.dev/ui` — Zero-optional-peer root Tailwind v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, flagship `./data-sheet`, `./range-inputs`, and optional-peer leaves isolating `cmdk`, `vaul`, `recharts`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`), collision-free `./tokens-base.css`, `./theme.css`, `./style.css`, CSP-safe sandboxed `./pdf` & `./pdf-canvas` |
+| **India Statutory & FinTech** | [`react-libs-india`](../react-libs-india/SKILL.md) | `@abeta.dev/india` & `@abeta.dev/india/react` — Zero-bloat RSC ISO/IEC 7064 Mod-36 GSTIN/PAN/IFSC/FSSAI/Pincode validators, exact BigInt integer-paise `calculateGstTdsPaise` (FY 2026-27 GST/TDS & Sec 194R), `calculateGSTSplit`, `calculateTDS`, IST dates, exact-paise INR, NPCI UPI URIs, `UpiQrCard`, `AmountSummaryCardIndia` |
+| **Talent & Verifiable Credentials** | [`react-libs-talent`](../react-libs-talent/SKILL.md) | `@abeta.dev/talent` — `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay` |
+| **Headless & UI Authentication** | [`react-libs-auth`](../react-libs-auth/SKILL.md) | `@abeta.dev/auth/core`, `@abeta.dev/auth/react`, `@abeta.dev/auth` — Cookie-backed `AuthClient`, single-flight refresh mutex, CSRF, epoch invalidation, `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, feature flags (`isFeatureEnabled`, `normalizeFeatureFlagMap`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`, `FeatureDisabledGuard`), RFC 8693 impersonation (`parseImpersonationClaim`, `isImpersonationExpired`, `ImpersonationBanner`), `AuthCard`, `LoginForm`, `OAuthButtonGroup` |
+| **Behavioral Analytics & Watchdog** | [`react-libs-analytics`](../react-libs-analytics/SKILL.md) | `@abeta.dev/analytics` & `@abeta.dev/analytics/react` — Pure RSC/Node `AnalyticsEngine`, offline `AnalyticsQueue`, `createRuntimeErrorWatchdog`, vendor adapters (`HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, `ConsoleAdapter`), `AnalyticsProvider`, `PageViewTracker`, `TrackArea` |
+| **Web Push & SSE Inbox** | [`react-libs-push`](../react-libs-push/SKILL.md) | `@abeta.dev/push`, `./fcm`, `./sw`, `./react` — Zero-dep W3C Web Push (VAPID), isolated optional FCM adapter, hardened Service Worker helpers with IndexedDB device identity, `createBffPushTransport` (`sdui-bff@v0.6.0`, authenticated `fetch`-SSE fallback), `PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox` |
+| **Offline-First MCP & AI Discovery** | [`react-libs-mcp`](../react-libs-mcp/SKILL.md) | `@abeta.dev/mcp` — Zero-dependency offline-first stdio MCP server (`npx -y @abeta.dev/mcp` / `--remote`) & SDK exposing 5 tools and 4 resources |
 
----
+## Universal Styling Setup
 
-## 2. Quick Usage & Implementation Recipes
+- **Tailwind CSS v4 apps**:
+  ```css
+  @import "tailwindcss";
+  @import "@abeta.dev/ui/theme.css";
+  @source "../node_modules/@abeta.dev/ui";
+  @source "../node_modules/@abeta.dev/india";
+  @source "../node_modules/@abeta.dev/talent";
+  @source "../node_modules/@abeta.dev/auth";
+  @source "../node_modules/@abeta.dev/push";
+  ```
+- **Zero-Tailwind apps**:
+  ```tsx
+  import "@abeta.dev/ui/style.css";
+  ```
 
-### A. Accessible UI Components (`@abeta.dev/ui`)
-```tsx
-"use client";
+## CI Truth Gates & Verification
 
-import { Button } from "@abeta.dev/ui/button";
-import { Card, CardHeader, CardTitle, CardContent } from "@abeta.dev/ui/card";
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "@abeta.dev/ui/dialog";
-
-export function VendorActionCard() {
-  return (
-    <Card className="max-w-md">
-      <CardHeader>
-        <CardTitle>Vendor Action Required</CardTitle>
-      </CardHeader>
-      <CardContent className="flex gap-3">
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button variant="default">Approve Vendor</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Confirm Vendor Approval</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">
-              Are you sure you want to approve this vendor for statutory billing?
-            </p>
-          </DialogContent>
-        </Dialog>
-      </CardContent>
-    </Card>
-  );
-}
-```
-
-### B. Zero-Bloat India Statutory Tax & UPI Payment QR (`@abeta.dev/india`)
-```tsx
-import { validateGSTIN, calculateGSTSplit, generateUpiPayUri } from "@abeta.dev/india";
-import { UpiQrCard } from "@abeta.dev/india/react";
-
-// 1. Pure statutory validation & tax calculation (RSC/Server-Safe):
-export function processInvoice(gstin: string, amount: number, supplierState: string, buyerState: string) {
-  const gstinError = validateGSTIN(gstin); // undefined if valid
-  if (gstinError) throw new Error(gstinError);
-
-  const isIntraState = supplierState === buyerState;
-  const gst = calculateGSTSplit(amount, 18, isIntraState, false);
-  const upiUri = generateUpiPayUri({
-    upiId: "billing@okhdfcbank",
-    payeeName: "Vendor Portal Settlement",
-    amount: gst.totalPayable,
-    transactionNote: `GSTIN ${gstin}`,
-  });
-
-  return {
-    baseAmount: gst.baseAmount,
-    cgstAmount: gst.cgstAmount,
-    sgstAmount: gst.sgstAmount,
-    igstAmount: gst.igstAmount,
-    totalPayable: gst.totalPayable,
-    upiUri,
-  };
-}
-
-// 2. Interactive UPI Counter Standee Card (Client Component):
-export function PaymentStandee({ upiId, payeeName, amount }: { upiId: string; payeeName: string; amount: number }) {
-  return (
-    <UpiQrCard
-      upiId={upiId}
-      payeeName={payeeName}
-      amount={amount}
-      transactionNote="Vendor Portal Settlement"
-      badgeLabel="0% Commission Direct UPI"
-    />
-  );
-}
-```
-
-### C. Verifiable Credential Display (`@abeta.dev/talent`)
-```tsx
-"use client";
-
-import { ProofOfWorkCertificate } from "@abeta.dev/talent";
-
-export function StudentCertificate() {
-  return (
-    <ProofOfWorkCertificate
-      certificateId="POW-2026-9021"
-      recipientName="Aarav Sharma"
-      projectTitle="Advanced FinTech Engineering & Indian Tax Systems"
-      issueDate="2026-11-20"
-      issuerName="Abeta Technical Institute"
-      verificationUrl="https://verify.abeta.dev/cert/POW-2026-9021"
-      skills={["React 19", "Tailwind v4", "GSTIN Engine", "UPI NPCI"]}
-      showActions
-    />
-  );
-}
-```
-
-### D. Headless Session & Backpressure (`@abeta.dev/auth`)
-```tsx
-"use client";
-
-import { useAuthClient, useAuthClientSnapshot } from "@abeta.dev/auth/react";
-import { useClickBackpressure } from "@abeta.dev/auth";
-
-export function UserProfileHeader() {
-  const client = useAuthClient();
-  const snapshot = useAuthClientSnapshot();
-  const { execute: handleLogout, isPending } = useClickBackpressure(async () => {
-    await client.logout();
-  });
-
-  return (
-    <div className="flex items-center justify-between p-4 border-b">
-      <div>
-        <p className="font-medium">{snapshot.session?.user.email ?? "Guest"}</p>
-        <span className="text-xs text-muted-foreground">{snapshot.status}</span>
-      </div>
-      <button
-        type="button"
-        onClick={() => void handleLogout()}
-        disabled={isPending}
-        aria-busy={isPending}
-        className="px-3 py-1.5 text-sm bg-destructive text-destructive-foreground rounded"
-      >
-        {isPending ? "Signing out..." : "Sign Out"}
-      </button>
-    </div>
-  );
-}
-```
-
----
-
-## 3. Styling Setup in Consumer Applications
-
-### Option A: Tailwind CSS v4 (Recommended — see `examples/nextjs-app-router`)
-Import `@abeta.dev/ui/theme.css` and register `@source` for each installed `@abeta.dev/*` package:
-
-```css
-@import "tailwindcss";
-@import "@abeta.dev/ui/theme.css";
-
-/* Tell Tailwind CSS v4 to scan installed packages for utility classes */
-@source "../node_modules/@abeta.dev/ui";
-@source "../node_modules/@abeta.dev/india";
-@source "../node_modules/@abeta.dev/talent";
-@source "../node_modules/@abeta.dev/auth";
-```
-
-### Option B: Zero-Tailwind / Precompiled CSS (see `examples/vite-react-19`)
-Import `@abeta.dev/ui/style.css` once at the application root (e.g., `src/main.tsx`):
-
-```tsx
-import "@abeta.dev/ui/style.css";
-```
-
----
-
-## 4. Development & Verification Workflow
-
-Always verify changes using the standard verification pipeline:
-
-```bash
-# 1. Build packages
-npm run build:packages
-npm run build
-
-# 2. Run unit & component tests
-npm run test
-
-# 3. Verify CI Truth Gate (Versioning, ATTW without ignore-rules, symbols, actions)
-npm run check:truth
-
-# 4. Check bundle size budgets
-npm run check:size
-
-# 5. Check directive boundaries ('use client' vs universal)
-npm run check:directives
-
-# 6. Run SSR hydration smoke tests
-npm run check:ssr
-```
-
----
-
-## 5. Critical Invariants & Rules for AI Agents
-
-1. **Zero `--ignore-rules`**: Never use `--ignore-rules` when running `attw`. Dual ESM/CJS type resolution must pass cleanly.
-2. **Directive Placement**:
-   - Every file with React hooks or browser APIs must have `'use client';` at byte 0.
-   - Pure server-safe utilities (`@abeta.dev/ui/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`) must never have `'use client'`.
-3. **No Fabricated Documentation Numbers**:
-   - Never write hardcoded test counts or bundle sizes into documentation. Run `node scripts/measure-metrics.mjs` to measure actual metrics.
-4. **100% Backward Compatibility**:
-   - Never remove or break existing re-exports in root `@abeta.dev/react-libs`.
-5. **Keep `public/llms.txt` & `public/llms-full.txt` Accurate**:
-   - Verify exact prop names and exports from source whenever updating AI reference files or starter templates under `examples/`.
+- `npm run build:packages && npm run build` — Build all 8 scoped packages + legacy omnibus + CSS bundles
+- `npm run check:types && npm run --prefix packages/auth check:types` — Zero TypeScript errors
+- `npm run lint` — ESLint with `--max-warnings 0`
+- `npm run check:truth && npm run check:types-packages` — Checks A–I (version parity, directives, symbol inventory, metrics, AI/RAG drift, leaf-import isolation, deprecation windows, examples, mandatory grounding) and `@arethetypeswrong/cli` across root and all 8 scoped packages (**zero `--ignore-rules`**)
+- `npm run check:directives && npm run check:size` — Directive boundaries, SSR `hydrateRoot` smoke tests, and bundle size budgets
+- `npm run verify:packed-consumers` — Packed tarball verification across pure backend `@abeta.dev/india`, standalone `@abeta.dev/core`, `@abeta.dev/analytics`, `@abeta.dev/push`, offline `@abeta.dev/mcp`, zero-optional-peers Vite client + SSR smoke, and full 9-package consumer fixtures
+- `npm run test` & `npm run build-storybook` — Full Vitest suite + Storybook static build

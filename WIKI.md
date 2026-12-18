@@ -1,19 +1,19 @@
 # Abeta React Component Wiki
 
-> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.29.0`)** — copy-paste patterns for every component.
-> - **Recommended modular packages:** `@abeta.dev/core` (zero-Radix, zero-Lucide pure RSC `./utils` incl. BigInt `numericInput`, multi-currency money, IANA timezone, TSV/clipboard/host-allowlist & debounce factories + SSR-hydration-safe `./hooks` incl. `initPwaInstallCapture`, ref-counted `useFocusTrap`, `useDebouncedCallback`), `@abeta.dev/ui` (zero-optional-peer root design system + 39 leaf subpaths incl. `./range-inputs` & flagship `./data-sheet` + collision-free `./tokens-base.css` + CSP-safe sandboxed `./pdf` & `./pdf-canvas`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory with ISO/IEC 7064 Mod-36 GSTIN checksum, exact BigInt integer-paise `calculateGstTdsPaise` FY 2026-27 GST/TDS/194R, IST dates & FinTech cards), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & unified `ImpersonationBanner` + auth UI), `@abeta.dev/analytics` (behavioral engine, hardened runtime error watchdog & React bindings), `@abeta.dev/push` (zero-dep W3C Web Push VAPID, isolated `./fcm`, `./sw`, and `./react` SSE Notification Inbox UI), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
+> **Visual cookbook for the `@abeta.dev/*` ecosystem (`v0.30.0`)** — copy-paste patterns for every component.
+> - **Recommended modular packages:** `@abeta.dev/core` (zero-Radix, zero-Lucide pure RSC `./utils` incl. BigInt `numericInput`, multi-currency money, IANA timezone, TSV/clipboard/host-allowlist, debounce factories, SPA chunk recovery, version cache evictor, in-app WebView/Android intent breakout, date normalizer & HTTP clock-skew tracker + SSR-hydration-safe `./hooks` incl. `initPwaInstallCapture`, ref-counted `useFocusTrap`, `useDebouncedCallback`, `lazyWithRetry`, `useConnectionQuality`, `useTableKeyboardNav`), `@abeta.dev/ui` (zero-optional-peer root design system + 44 standalone UI micro-bundles incl. `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, `./range-inputs` & flagship `./data-sheet` + collision-free `./tokens-base.css` + CSP-safe sandboxed `./pdf` & `./pdf-canvas`), `@abeta.dev/india` / `@abeta.dev/india/react` (India statutory with ISO/IEC 7064 Mod-36 GSTIN checksum, exact BigInt integer-paise `calculateGstTdsPaise` FY 2026-27 GST/TDS/194R, IST dates & FinTech cards), `@abeta.dev/talent` (credentials, quizzes & pipelines), `@abeta.dev/auth` (headless auth, JWT helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & unified `ImpersonationBanner` + auth UI), `@abeta.dev/analytics` (behavioral engine, hardened runtime error watchdog & React bindings), `@abeta.dev/push` (zero-dep W3C Web Push VAPID, isolated `./fcm`, `./sw`, and `./react` i18n-ready & focus-trapped SSE Notification Inbox UI), and `@abeta.dev/mcp` (offline-first AI MCP server & SDK). Legacy `@abeta.dev/react-libs` remains 100% backward-compatible.
 > - **Live Storybook 10:** [abeta-dev.github.io/react-libs](https://abeta-dev.github.io/react-libs/) (local dev: `http://localhost:6006`) · **AI Index:** [llms.txt](https://abeta-dev.github.io/react-libs/llms.txt) · [llms-full.txt](https://abeta-dev.github.io/react-libs/llms-full.txt)
 
 ### Quick Domain Index
 
 | Domain | Components |
 |---|---|
-| **Forms** | Button, Input, RangeInputs, Textarea, Select, FilterSelect, Checkbox, RadioGroup, Switch, Toggle, ToggleGroup, Slider, Form, Label, InputGroup, ButtonGroup |
+| **Forms** | Button, Input, RangeInputs, Chip, ChipGroup, NativeSelect, Textarea, Select, FilterSelect, Checkbox, RadioGroup, Switch, Toggle, ToggleGroup, Slider, Form, Label, InputGroup, ButtonGroup |
 | **Data Display** | Badge, StatusBadge, RagBadge, ActiveFilterBadge, Avatar, Card, DataTable, DataSheet, Table, Chart, Accordion, Collapsible, Carousel, HoverCard |
 | **Layout** | PageHeader, Separator, ScrollArea, AspectRatio, ResizablePanelGroup |
-| **Overlays** | Dialog, ResponsiveDialog, AlertDialog, ConfirmDialog, Sheet, Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu, Command, Drawer |
+| **Overlays** | Dialog, ResponsiveDialog, AlertDialog, ConfirmDialog, Sheet, Popover, Tooltip, InfoTip, HoverCard, DropdownMenu, ContextMenu, Command, Drawer |
 | **Navigation** | Sidebar, NavigationMenu, Breadcrumb, Tabs, AccessibleTabBar, Menubar, Pagination |
-| **Feedback** | Toast/Toaster, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState, ErrorBoundary, PanelErrorBoundary, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState |
+| **Feedback** | Toast/Toaster, CountdownUndoToast, Sonner, Skeleton, Progress, Spinner, Alert, EmptyState, RoleEmptyState, ErrorBoundary, PanelErrorBoundary, ExpiryAlertStrip, NetworkStatusBanner, NetworkRetryState |
 
 ### Standalone Subpaths (Zero-Peer Tree-Shaking)
 
@@ -29,6 +29,10 @@
 | `@abeta.dev/ui/data-table` | `@abeta.dev/react-libs/data-table` | `DataTable` | None (zero optional peers) |
 | `@abeta.dev/ui/data-sheet` | — | `DataSheet`, `SheetGrid`, `EditableTextCell`, `EditableMoneyCell` | `@tanstack/react-table` |
 | `@abeta.dev/ui/range-inputs` | — | `RangeInputs` | None (zero optional peers) |
+| `@abeta.dev/ui/info-tip` | — | `InfoTip` | None (zero optional peers) |
+| `@abeta.dev/ui/chip` | — | `Chip`, `ChipGroup` | None (zero optional peers) |
+| `@abeta.dev/ui/native-select` | — | `NativeSelect` | None (zero optional peers) |
+| `@abeta.dev/ui/countdown-undo-toast` | — | `CountdownUndoToast` | None (zero optional peers) |
 | `@abeta.dev/ui/pdf` | `@abeta.dev/react-libs/pdf` | `PdfViewer` | `react-pdf` (`pdfjs-dist`) |
 
 > Full API docs → [README.md](./README.md)

@@ -202,6 +202,13 @@ export interface PushAdapter {
   onForegroundMessage?(listener: (payload: PushPayload) => void): () => void;
 }
 
+export interface PushStreamInit {
+  url: string;
+  headers: Record<string, string>;
+  credentials: RequestCredentials;
+  fetchFn: typeof fetch;
+}
+
 export interface PushBackendTransport {
   getConfig(): Promise<PushConfig>;
   registerDevice(registration: PushDeviceRegistration): Promise<PushDeviceRecord>;
@@ -219,6 +226,7 @@ export interface PushBackendTransport {
     click_path?: string;
   }): Promise<{ inbox_item: NotificationInboxItem; unread_count: number }>;
   getStreamUrl?(): string;
+  getStreamInit?(): Promise<PushStreamInit>;
 }
 
 export interface PushSnapshot {

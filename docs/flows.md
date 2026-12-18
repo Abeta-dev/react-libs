@@ -90,6 +90,7 @@ sequenceDiagram
 
 - **Auth Logout Coupling:** `pushClient.bindAuthLogout(authClient)` subscribes to `@abeta.dev/auth/core` transitions so signing out immediately unsubscribes the browser push token and calls `DELETE /api/v1/push/devices/:deviceId`.
 - **Open-Redirect Protection:** Both `sanitizePushUrl` and `attachWebPushHandlers` reject cross-origin, `//`, backslash, and ASCII-control-character `clickPath` targets before `clients.openWindow`/`navigate`.
+- **i18n & Keyboard Dialog Trap (`@abeta.dev/push/react`):** `PushPermissionBanner`, `NotificationBellInbox`, and `NotificationPreferencesCard` accept full optional `labels` i18n maps; `NotificationBellInbox` traps `Tab`/`Shift+Tab` inside its `role="dialog"` panel, dismisses on `Escape`, and restores focus to the trigger button with zero runtime dependencies.
 
 ---
 

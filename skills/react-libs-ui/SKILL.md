@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.29.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 39 standalone leaf subpaths (incl. flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.30.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.29.0`)
+# `@abeta.dev/ui` Skill (`v0.30.0`)
 
 ## Installation
 
@@ -24,7 +24,7 @@ npm install @abeta.dev/ui lucide-react
 | `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`), `:root` / `.dark` variables, and cascade layers |
 | `@abeta.dev/ui/tokens-base.css` | CSS | Collision-free `--abeta-*` CSS token adapter for host apps with custom `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens |
 | `@abeta.dev/ui/style.css` | CSS | Precompiled `@layer abeta-ui` stylesheet for non-Tailwind apps |
-| 39 micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./range-inputs`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, plus optional-peer subpaths `./data-sheet` [`@tanstack/react-table`], `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`) | `'use client'` | Tree-shaken single-component bundles strictly isolating optional peers (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`, `pdfjs-dist`) |
+| 44 standalone UI micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./range-inputs`, `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, plus optional-peer subpaths `./data-sheet` [`@tanstack/react-table`], `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`) | `'use client'` | Tree-shaken single-component bundles strictly isolating optional peers (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`, `pdfjs-dist`) |
 
 ## Key Conventions
 

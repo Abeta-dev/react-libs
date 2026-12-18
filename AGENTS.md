@@ -1,6 +1,6 @@
 # AGENTS.md — Master Agent & Engineering Handbook
 
-> **Universal Multi-Agent Engineering Architecture & CI Invariant Standards**  
+> **Universal Multi-Agent Engineering Architecture & CI Invariant Standards (`v0.30.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`)  
 > **Target Framework:** React 19 / React 18, Tailwind CSS v4, Radix UI Primitives, Node.js `>= 20.0.0`
 
@@ -33,28 +33,29 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                            @abeta.dev Monorepo Matrix (8 Packages)                     │
+│                     @abeta.dev Monorepo Matrix (9 Packages: 8 Scoped + Omnibus)        │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
 │  ┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────┐  │
-│  │     @abeta.dev/ui        │  │     @abeta.dev/india     │  │   @abeta.dev/talent  │  │
-│  │    (packages/ui)         │  │    (packages/india)      │  │  (packages/talent)   │  │
-│  │  113 Accessible Modules  │  │  GST, PAN, UPI, Invoicing│  │  Quiz, Certificate,  │  │
-│  │  Tailwind v4 + Radix UI  │  │  FinTech Standee Cards   │  │  Checkpoint Runners  │  │
+│  │     @abeta.dev/core      │  │     @abeta.dev/ui        │  │    @abeta.dev/india  │  │
+│  │    (packages/core)       │  │    (packages/ui)         │  │   (packages/india)   │  │
+│  │  Pure RSC ./utils +      │  │  Zero-Peer Root + 44     │  │  GST, PAN, UPI, 194R │  │
+│  │  SSR-Safe ./hooks        │  │  Leaf Micro-Bundles      │  │  FinTech Cards       │  │
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
 │                │                             │                          │              │
 │  ┌─────────────┴────────────┐  ┌─────────────┴────────────┐  ┌──────────┴───────────┐  │
 │  │     @abeta.dev/auth      │  │   @abeta.dev/analytics   │  │    @abeta.dev/push   │  │
 │  │    (packages/auth)       │  │   (packages/analytics)   │  │    (packages/push)   │  │
 │  │  Headless Client + React │  │  Pure Engine + React     │  │  W3C VAPID + FCM +   │  │
-│  │  HttpOnly Cookies + CSRF │  │  GA4 / Mixpanel / HTTP   │  │  SW + SSE Inbox UI   │  │
+│  │  HttpOnly Cookies + CSRF │  │  GA4 / Mixpanel / HTTP   │  │  SW + Fetch-SSE UI   │  │
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
 │                │                             │                          │              │
-│                │             ┌───────────────┴──────────────┐           │              │
-│                │             │        @abeta.dev/mcp        │           │              │
-│                │             │        (packages/mcp)        │           │              │
-│                │             │  Zero-Dep Offline MCP Server │           │              │
-│                │             └───────────────┬──────────────┘           │              │
+│  ┌─────────────┴────────────┐  ┌─────────────┴────────────┐             │              │
+│  │    @abeta.dev/talent     │  │     @abeta.dev/mcp       │             │              │
+│  │   (packages/talent)      │  │    (packages/mcp)        │             │              │
+│  │  Quiz, Certificate,      │  │  Zero-Dep Offline MCP    │             │              │
+│  │  Checkpoint Runners      │  │  Server & SDK            │             │              │
+│  └─────────────┬────────────┘  └─────────────┬────────────┘             │              │
 │                └─────────────────────────────┼──────────────────────────┘              │
 │                                              ▼                                         │
 │                     ┌───────────────────────────────────┐                              │
@@ -73,8 +74,8 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 ### 0. `@abeta.dev/core` (`packages/core`)
 * **Role**: Zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities and SSR-hydration-safe React 18/19 hooks foundation (transparently re-exported by `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks`).
 * **Subpaths**:
-  * `.` & `./utils` — **RSC & Server-Safe**: `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `parseCsv`, `normalizeCsvHeader`, BigInt `parseNonNeg` / `formatScaled` / `syncRangeText` / `resolveSiblingBound`, multi-currency `minorFactor` / `toMinor` / `fromMinor` / `formatMinorCurrency` / `formatUnitCost`, IANA TZ `toISO` / `isoToDateInput` / `dateInputToEndOfDayISO` / `sameTimezone` / `utcHourLocal`, `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument` / `buildPrintDocumentHtml`.
-  * `./hooks` — **Client (`'use client'`, SSR-hydration-safe)**: `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture` (iPadOS-aware), `usePlatform` (`SSR_DEFAULT_PLATFORM_INFO`), `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap` (ref-counted scroll lock + hidden/inert filter), `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`.
+  * `.` & `./utils` — **RSC & Server-Safe**: `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `parseCsv`, `normalizeCsvHeader`, BigInt `parseNonNeg` / `formatScaled` / `syncRangeText` / `resolveSiblingBound`, multi-currency `minorFactor` / `toMinor` / `fromMinor` / `formatMinorCurrency` / `formatUnitCost`, IANA TZ `toISO` / `isoToDateInput` / `dateInputToEndOfDayISO` / `sameTimezone` / `utcHourLocal`, `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, `buildXlsxBlob`, `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument` / `buildPrintDocumentHtml`, SPA resilience `isChunkLoadError` / `createChunkRecoveryHandler` / `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView` / `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`.
+  * `./hooks` — **Client (`'use client'`, SSR-hydration-safe)**: `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture` (iPadOS-aware), `usePlatform` (`SSR_DEFAULT_PLATFORM_INFO`), `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap` (ref-counted scroll lock + hidden/inert filter), `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav`.
 
 ### 1. `@abeta.dev/ui` (`packages/ui`)
 * **Role**: Primary UI design system layer with zero optional peers in root `.`.
@@ -89,7 +90,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
   * `./theme.css` — Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`) and cascade layer ordering preset.
   * `./tokens-base.css` — Collision-free `--abeta-*` CSS token adapter for Tailwind v4 apps with custom host `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens.
   * `./style.css` — Precompiled standalone stylesheet (`@layer abeta-ui`) for zero-Tailwind applications.
-  * 39 standalone micro-bundles: `./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./range-inputs`, `./data-sheet` (optional `@tanstack/react-table`), `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./combobox`, `./async-select`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas`.
+  * 44 standalone UI micro-bundles (plus `./hooks/use-toast`, `./utils`, `./hooks`, and 6 CSS entrypoints = 54 exports): `./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./range-inputs`, `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, `./data-sheet` (optional `@tanstack/react-table`), `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./form`, `./sheet`, `./drawer`, `./popover`, `./tooltip`, `./calendar`, `./date-range-picker`, `./command`, `./combobox`, `./async-select`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas`.
 * **Styling**: For Tailwind CSS v4 projects, import `@abeta.dev/ui/theme.css` (or collision-free `@abeta.dev/ui/tokens-base.css`) and register `@source "../node_modules/@abeta.dev/ui";` (plus other installed `@abeta.dev/*` packages). For non-Tailwind projects, import `@abeta.dev/ui/style.css` once at the app entry point.
 
 ### 2. `@abeta.dev/india` (`packages/india`)
@@ -122,10 +123,10 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 ### 6. `@abeta.dev/push` (`packages/push`)
 * **Role**: Zero-dependency W3C Web Push (RFC 8291/8292 VAPID default), isolated optional Firebase Cloud Messaging (FCM Web), Service Worker lifecycle helpers, and durable SSE Notification Inbox React UI wired 1:1 to `Abeta-dev/sdui-bff@v0.6.0` + `Abeta-dev/go-app-kit@v0.11.0`.
 * **Subpaths**:
-  * `.` (`@abeta.dev/push`) — **SSR & Universal Safe (Zero React / Zero Firebase)**: `PushClient` (single-flight mutex, `BroadcastChannel` sync, `bindAuthLogout`), `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport` (iOS standalone PWA + secure-context detection), `urlBase64ToUint8Array`, `sanitizePushUrl`.
+  * `.` (`@abeta.dev/push`) — **SSR & Universal Safe (Zero React / Zero Firebase)**: `PushClient` (single-flight mutex, `BroadcastChannel` sync, IndexedDB `deviceId`/`platform` persistence via `persistPushDeviceMeta`/`readPushDeviceMeta`, `bindAuthLogout`), `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport` (exposing authenticated `getStreamInit` when custom headers/tenant/user are configured), `getWebPushSupport` (iOS standalone PWA + secure-context detection), `urlBase64ToUint8Array`, `sanitizePushUrl`.
   * `./fcm` (`@abeta.dev/push/fcm`) — **Isolated Optional Firebase Adapter**: `FcmPushAdapter` accepting injected `firebase/messaging` SDK so default VAPID consumers ship zero Firebase bytes.
-  * `./sw` (`@abeta.dev/push/sw`) — **Service Worker Helpers & Root Templates**: `attachWebPushHandlers` + copyable `templates/sw.js` & `templates/firebase-messaging-sw.js`.
-  * `./react` (`@abeta.dev/push/react`) — **Client Components (`'use client'`)**: `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox` (REST + `EventSource` SSE), `PushPermissionBanner`, `NotificationPreferencesCard`, `NotificationBellInbox`.
+  * `./sw` (`@abeta.dev/push/sw`) — **Service Worker Helpers & Root Templates**: `attachWebPushHandlers` (reads persisted `deviceId`/`platform` from IndexedDB for receipts and `pushsubscriptionchange`) + hardened copyable `templates/sw.js` & `templates/firebase-messaging-sw.js`.
+  * `./react` (`@abeta.dev/push/react`) — **Client Components (`'use client'`)**: `PushProvider`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox` (REST + authenticated `fetch`-SSE fallback & native `EventSource` + safe error handling), `PushPermissionBanner` (full `labels` i18n), `NotificationPreferencesCard` (serialized PATCH queue, draft rollback on error, active-typing protection, `>= 44px` mobile targets, full `labels` i18n), `NotificationBellInbox` (sibling `sr-only` live region, `>= 44px` mobile header actions, WCAG AA Live badge, full `labels` i18n + zero-dep popover keyboard focus trap with `restoreFocus` control).
 
 ### 7. `@abeta.dev/mcp` (`packages/mcp`)
 * **Role**: Zero-dependency offline-first stdio MCP server (`abeta-mcp`) and TypeScript SDK for AI coding agents, RAG pipelines, and context-graph consumers.
@@ -146,7 +147,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 ### 9. AI Discovery, RAG, Context Graph & Runnable Starter Templates
 * **`public/llms.txt` & `public/llms-full.txt`**: Machine-readable LLM indexes following `llmstxt.org`, published at `https://abeta-dev.github.io/react-libs/llms.txt` and `https://abeta-dev.github.io/react-libs/llms-full.txt`.
 * **`public/context-graph.json`, `public/rag-chunks.jsonl`, & `public/registry.json`**: Zero-drift machine-readable context graph, pre-chunked RAG JSONL corpus, and package registry generated via `npm run generate:ai-artifacts` and enforced in `docs-match-tree.mjs`.
-* **9 Portable Agent Skills**: `skills/react-libs/SKILL.md`, `skills/react-libs-{ui,india,talent,auth,analytics,push,mcp}/SKILL.md`, and `.skills/react-libs/SKILL.md`.
+* **10 Modular Package Agent Skills (+ 2 Review Skills)**: `skills/react-libs/SKILL.md`, `skills/react-libs-{core,ui,india,talent,auth,analytics,push,mcp}/SKILL.md`, `.skills/react-libs/SKILL.md`, plus `skills/abeta-ruthless-pr-review/SKILL.md` and `skills/abeta-review-addon-react-ts/SKILL.md`.
 * **GitHub Copilot Agents & Fork-Safe Automation**:
   * **Scoped Instructions (`.github/instructions/`)**: `react.instructions.md`, `docs.instructions.md`, and `workflows.instructions.md`.
   * **Custom Agents (`.github/agents/`)**: `pr-reviewer`, `security-auditor`, `docs-sync`, and `react-design-engineer`.

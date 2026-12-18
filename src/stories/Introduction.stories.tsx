@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 
 /**
- * react-lib component directory, architecture overview, and quick-reference guide.
+ * Modular @abeta.dev React ecosystem directory, architecture overview, and quick-reference guide.
  * Rendered as a TSX docs-only story to avoid Vite MDX transformation issues.
  */
 const meta = {
@@ -12,8 +12,9 @@ const meta = {
     docs: {
       description: {
         component:
-          '**@abeta.dev/react-libs** — UI component library for web applications. ' +
-          '120 accessible components · Storybook 10 · Tailwind v4 · React 19 · Strict TypeScript',
+          '**@abeta.dev React Ecosystem (`v0.30.0`)** — 8 modular scoped packages ' +
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 44 UI micro-bundles · ' +
+          'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
   },
@@ -70,7 +71,7 @@ function Section({
             {tierBadge}
           </span>
         )}
-        <span className="text-xs text-muted-foreground ml-auto">{items.length} components</span>
+        <span className="text-xs text-muted-foreground ml-auto">{items.length} primitives</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
@@ -93,10 +94,10 @@ function StatCard({
   accent?: boolean | string;
 }) {
   return (
-    <div className="flex-1 min-w-[130px] rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs">
+    <div className="flex-1 min-w-[140px] rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs">
       <div
         className={`text-2xl sm:text-3xl font-extrabold leading-none ${
-          accent ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
+          accent ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'
         }`}
       >
         {value}
@@ -148,10 +149,9 @@ function QuickLink({
   );
 }
 
-
 // ─── Main Story ────────────────────────────────────────────────────────────────
 
-/** Component directory, 6-tier architecture, and enterprise workflows guide for @abeta.dev/react-libs. */
+/** Component directory, modular scoped package architecture, and v0.30.0 enterprise guide. */
 export const ComponentDirectory: Story = {
   render: () => (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-10 font-sans transition-colors duration-200">
@@ -161,26 +161,28 @@ export const ComponentDirectory: Story = {
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-10 shadow-xs text-card-foreground">
           <div className="space-y-2">
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-              @abeta.dev/react-libs
+              @abeta.dev React Ecosystem
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              <strong className="text-foreground">@abeta.dev/react-libs</strong> —
-              Enterprise React 19 UI component system with strict TypeScript, Tailwind v4 design tokens,
-              India statutory compliance primitives, and zero-peer tree-shakable subpaths.
+              Modular React 19 / React 18 design system and enterprise domain suite across{' '}
+              <strong className="text-foreground">8 scoped packages</strong> (
+              <code>@abeta.dev/core</code>, <code>@abeta.dev/ui</code>, <code>@abeta.dev/india</code>,{' '}
+              <code>@abeta.dev/talent</code>, <code>@abeta.dev/auth</code>, <code>@abeta.dev/analytics</code>,{' '}
+              <code>@abeta.dev/push</code>, <code>@abeta.dev/mcp</code>) with strict TypeScript,
+              WCAG 2.2 AA contrast, Tailwind CSS v4 tokens, and zero-optional-peer leaf micro-bundles.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
             {[
-              { label: 'v0.29.0', accent: true },
-              { label: '120 components' },
-              { label: '6-Tier Architecture' },
-              { label: '3 Living Workflows' },
-              { label: '1,465 tests' },
-              { label: '≥80% coverage' },
+              { label: 'v0.30.0', accent: true },
+              { label: '8 Scoped Packages' },
+              { label: '44 UI Micro-Bundles' },
+              { label: 'WCAG 2.2 AA' },
+              { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
-              { label: 'Tailwind v4' },
-              { label: 'React 19' },
-              { label: 'TypeScript 5' },
+              { label: 'Tailwind CSS v4' },
+              { label: 'React 19 / 18' },
+              { label: 'Strict TypeScript' },
             ].map(({ label, accent }) => (
               <Badge key={label} accent={accent}>
                 {label}
@@ -189,100 +191,79 @@ export const ComponentDirectory: Story = {
           </div>
         </div>
 
-        {/* ── Stats ── */}
+        {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
-          <StatCard value="120" label="Components" sub="Core, India & Auth" />
-          <StatCard value="1,465" label="Tests" sub="Verified ≥80% Coverage" accent />
-          <StatCard value="Passing" label="Test Suite" sub="Vitest unit tests" accent />
-          <StatCard value="12.5ms" label="P50 Latency" sub="Median test time" />
-          <StatCard value="301.3ms" label="P95 Latency" sub="CI Gate <= 750ms" accent />
-          <StatCard value="511.1ms" label="P99 Latency" sub="99th percentile" />
+          <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
+          <StatCard value="44" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
+          <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
+          <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
+          <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
         </div>
 
         {/* ── 6-Tier Architecture & Taxonomy ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🏛️ 6-Tier Architecture &amp; System Taxonomy</SectionTitle>
+          <SectionTitle>🏛️ Modular Architecture &amp; Package Tiers</SectionTitle>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-6 leading-relaxed">
-            The library follows a strict 6-tier architecture hierarchy designed for modularity, strict encapsulation,
-            tree-shakability, and instant developer discoverability across Storybook and production applications:
+            Install only the scoped domain slices your application needs. Every package enforces strict
+            RSC vs <code>&apos;use client&apos;</code> isolation, dual ESM/CJS exports, and automated CI truth gates:
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 1
+                  Core
                 </span>
-                <span className="text-sm font-bold text-foreground">Foundations &amp; Docs</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.28–v0.30)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Design tokens (color palettes, radius scales, typography scales), Storybook workflow manuals,
-                and real-time Vitest performance telemetry.
+                Zero-Radix RSC utilities (BigInt numeric/money, IANA timezone, CSV/TSV/XLSX, chunk recovery,
+                version cache eviction, in-app WebView breakout, date normalizer, HTTP clock skew) and
+                SSR-hydration-safe React hooks (<code>lazyWithRetry</code>, <code>useConnectionQuality</code>,
+                <code>useTableKeyboardNav</code>, <code>useFocusTrap</code>, <code>useOfflineQueue</code>).
               </p>
             </div>
 
             <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 2
+                  UI
                 </span>
-                <span className="text-sm font-bold text-foreground">Living Enterprise Workflows</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (44 Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Pre-assembled, full-page business scenarios with real-world state machines: Vendor Onboarding &amp; KYC,
-                Procurement &amp; Invoicing Settlement, Multi-Tenant Administration, and the Interactive Workbench.
+                Zero-optional-peer root Tailwind v4 + Radix UI system plus standalone leaves:
+                <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>,
+                <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>InfoTip</code>,
+                <code>Chip</code>, <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.
               </p>
             </div>
 
             <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 3
+                  Domain
                 </span>
-                <span className="text-sm font-bold text-foreground">Core UI Primitives &amp; Layout</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/india &amp; @abeta.dev/talent</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Atomic framing primitives: PageHeader, Card, ResizablePanelGroup, AspectRatio, ScrollArea, Separator,
-                along with fundamental utilities like Calendar, Kbd, and Typography.
+                Mod-36 GSTIN/PAN/IFSC/UPI compliance, BigInt paise FY 2026-27 GST/TDS &amp; Sec 194R math,
+                <code>AmountSummaryCardIndia</code>, <code>UpiQrCard</code>, <code>ProofOfWorkCertificate</code>,
+                <code>CheckpointRunner</code>, and <code>PipelineKanban</code>.
               </p>
             </div>
 
             <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 4
+                  Platform
                 </span>
-                <span className="text-sm font-bold text-foreground">Forms &amp; Input Controls</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/{'{auth,push,analytics,mcp}'}</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                23 accessible form components: Button, Input, Select, Combobox, MultiSelect, Checkbox, RadioGroup,
-                Switch, Slider, DateRangePicker, InputOTP, and FileUpload.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 5
-                </span>
-                <span className="text-sm font-bold text-foreground">Data Display &amp; Feedback</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Data-dense displays: DataTable, Charts, KPICard, MetricTicker, Timeline, PaymentLedger, paired with
-                Feedback systems (Sonner, Radix Toasters, Alerts, ProgressRings, Skeletons).
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                  Tier 6
-                </span>
-                <span className="text-sm font-bold text-foreground">Domain &amp; Regional Primitives</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                India Statutory Compliance (AmountSummaryCardIndia, UpiQrCard, GST/TDS calculators) and Enterprise
-                Authentication (@abeta.dev/auth forms, AuthCard, OAuth buttons).
+                HttpOnly cookie <code>AuthClient</code>, RFC 8693 <code>ImpersonationBanner</code>, feature flags,
+                W3C Web Push + authenticated fetch-SSE <code>NotificationBellInbox</code>, behavioral analytics
+                with error watchdog, and offline-first <code>@abeta.dev/mcp</code> server.
               </p>
             </div>
           </div>
@@ -291,11 +272,6 @@ export const ComponentDirectory: Story = {
         {/* ── Living Enterprise Workflows Spotlight ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
           <SectionTitle>🚀 Living Enterprise Workflows (Interactive Blueprints)</SectionTitle>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-6 leading-relaxed">
-            Unlike isolated UI atoms, these workflows represent full-stack, battle-tested composite journeys.
-            Each workflow can be copied directly as a production recipe:
-          </p>
-
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <a
               href="?path=/story/living-enterprise-workflows-vendor-onboarding-kyc-flow--default"
@@ -307,8 +283,8 @@ export const ComponentDirectory: Story = {
                   Vendor Onboarding &amp; KYC Flow
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  4-step wizard with live GSTIN/PAN/IFSC validation, document upload simulation, English/Hindi language toggle,
-                  and formal compliance confirmation.
+                  4-step wizard with Mod-36 GSTIN/PAN/IFSC validation, document upload, English/Hindi toggle,
+                  and compliance confirmation.
                 </p>
               </div>
               <span className="text-xs font-semibold text-primary pt-3 inline-flex items-center gap-1">
@@ -326,8 +302,8 @@ export const ComponentDirectory: Story = {
                   Procurement &amp; Invoicing Settlement Flow
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  3-way PO/GRN invoice matching, dual GST splits (CGST/SGST/IGST), Section 194C/J TDS deductions, running AP ledger,
-                  and instant UPI QR payments.
+                  3-way PO/GRN invoice matching, BigInt paise CGST/SGST/IGST splits, Section 194C/J/R TDS,
+                  AP ledger, and NPCI UPI QR settlement.
                 </p>
               </div>
               <span className="text-xs font-semibold text-primary pt-3 inline-flex items-center gap-1">
@@ -345,8 +321,8 @@ export const ComponentDirectory: Story = {
                   Multi-Tenant Administration Flow
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Multi-workspace switcher, live vendor admin impersonation with security banners, quota consumption monitors,
-                  and payload audit trails.
+                  Multi-workspace switcher, RFC 8693 impersonation banner with live countdown, feature flags,
+                  and quota monitors.
                 </p>
               </div>
               <span className="text-xs font-semibold text-primary pt-3 inline-flex items-center gap-1">
@@ -354,154 +330,148 @@ export const ComponentDirectory: Story = {
               </span>
             </a>
           </div>
-
-          <div className="mt-4 p-4 rounded-xl border border-dashed border-border bg-muted/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div>
-              <span className="text-xs font-bold text-foreground">Interactive Component Workbench: </span>
-              <span className="text-xs text-muted-foreground">
-                Live sandbox to compose forms, credit limits, liquidity switches, and overlays in a multi-column dashboard.
-              </span>
-            </div>
-            <a
-              href="?path=/story/living-enterprise-workflows-interactive-workbench--live-workbench"
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors whitespace-nowrap no-underline"
-            >
-              Launch Workbench
-            </a>
-          </div>
         </div>
 
         {/* ── Component Domains ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🧩 Component Directory (120 Components Across Tiers)</SectionTitle>
+          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.24–v0.30 Complete)</SectionTitle>
 
           <Section
             emoji="⚙️"
-            title="Core UI Primitives (7)"
-            tierBadge="Tier 3"
-            items={['Calendar', 'DateRangePicker', 'Item', 'Kbd', 'LanguageToggle', 'Popover', 'Typography']}
-          />
-
-          <Section
-            emoji="📐"
-            title="Layout Containers (7)"
-            tierBadge="Tier 3"
-            items={['AspectRatio', 'Card', 'DetailGrid', 'PageHeader', 'ResizablePanelGroup', 'ScrollArea', 'Separator']}
+            title="Core UI Primitives & Layout"
+            tierBadge="@abeta.dev/ui"
+            items={[
+              'AspectRatio', 'Calendar', 'Card', 'DateRangePicker', 'DetailGrid', 'Item', 'Kbd',
+              'PageHeader', 'Popover', 'ResizablePanelGroup', 'ScrollArea', 'Separator', 'Typography',
+            ]}
           />
 
           <Section
             emoji="🎨"
-            title="Forms &amp; Input Controls (23)"
-            tierBadge="Tier 4"
+            title="Forms & Input Controls"
+            tierBadge="@abeta.dev/ui"
             items={[
-              'AsyncSelect', 'Button', 'ButtonGroup', 'Checkbox', 'Combobox', 'Field', 'FileUpload',
-              'FilterSelect', 'Form', 'Input', 'InputGroup', 'InputOtp', 'Label', 'MultiSelect',
-              'RadioGroup', 'SearchField', 'Select', 'SkillTagCloud', 'Slider', 'Switch', 'Textarea',
-              'Toggle', 'ToggleGroup',
+              'AsyncSelect', 'Button', 'ButtonGroup', 'Checkbox', 'Chip', 'ChipGroup', 'Combobox',
+              'Field', 'FileUpload', 'FilterSelect', 'Form', 'Input', 'InputGroup', 'InputOtp', 'Label',
+              'MultiSelect', 'NativeSelect', 'RadioGroup', 'RangeInputs', 'SearchField', 'Select',
+              'SkillTagCloud', 'Slider', 'Switch', 'Textarea', 'Toggle', 'ToggleGroup',
             ]}
           />
 
           <Section
             emoji="📊"
-            title="Data Display (27)"
-            tierBadge="Tier 5"
+            title="Data Display, Sheets & Sandboxed PDF"
+            tierBadge="@abeta.dev/ui"
             items={[
-              'Accordion', 'ActiveFilterBadge', 'AmountSummaryCard', 'Avatar', 'Badge', 'BilingualTooltip',
-              'Carousel', 'Chart', 'Collapsible', 'DataTable', 'ImageViewer', 'InfoList', 'KPICard',
-              'LineItemsCard', 'MatchScoreGauge', 'MetricTicker', 'PaymentLedger', 'PdfViewer', 'PipelineKanban',
-              'ProofOfWorkCard', 'ProofOfWorkCertificate', 'QuotaCard', 'RadarSweep', 'SalaryRangeDisplay',
-              'StatusBadge', 'Table', 'Timeline',
+              'Accordion', 'ActiveFilterBadge', 'AmountSummaryCard', 'Avatar', 'Badge', 'Carousel',
+              'Chart', 'Collapsible', 'DataSheet', 'DataTable', 'ImageViewer', 'InfoList', 'KPICard',
+              'LineItemsCard', 'MetricTicker', 'PaymentLedger', 'PdfCanvasViewer', 'PdfViewer',
+              'QuotaCard', 'RagBadge', 'StatusBadge', 'Table', 'Timeline',
             ]}
           />
 
           <Section
             emoji="💬"
-            title="Feedback &amp; Notifications (25)"
-            tierBadge="Tier 5"
+            title="Feedback, Resilience & Overlays"
+            tierBadge="@abeta.dev/ui"
             items={[
-              'Alert', 'AppSplashScreen', 'Banner', 'CheckpointRunner', 'CopyButton', 'Empty',
-              'EmptyState', 'ErrorBoundary', 'ErrorState', 'ImpersonationBanner', 'InstallPwaBanner',
-              'LoadingState', 'OnboardingNotice', 'Progress', 'ProgressRing', 'ReactionBar',
-              'RoleEmptyState', 'Skeleton', 'SkeletonList', 'Sonner', 'Spinner',
-              'SuccessMicroInteraction', 'Toast', 'Toaster', 'WorkspaceBanner',
-            ]}
-          />
-
-          <Section
-            emoji="🖼️"
-            title="Overlays &amp; Dialogs (12)"
-            tierBadge="Tier 5"
-            items={[
-              'AlertDialog', 'Command', 'ConfirmDialog', 'ContextMenu', 'CreateEntityPanel',
-              'DiagnosticQuiz', 'Dialog', 'Drawer', 'DropdownMenu', 'HoverCard', 'Sheet', 'Tooltip',
+              'Alert', 'AlertDialog', 'AppSplashScreen', 'Banner', 'Command', 'ConfirmDialog',
+              'ContextMenu', 'CopyButton', 'CountdownUndoToast', 'CreateEntityPanel', 'Dialog', 'Drawer',
+              'DropdownMenu', 'Empty', 'EmptyState', 'ErrorBoundary', 'ErrorState', 'ExpiryAlertStrip',
+              'HoverCard', 'InfoTip', 'InstallPwaBanner', 'LoadingState', 'NetworkRetryState',
+              'NetworkStatusBanner', 'OnboardingNotice', 'PanelErrorBoundary', 'Progress', 'ProgressRing',
+              'ReactionBar', 'ResponsiveDialog', 'RoleEmptyState', 'Sheet', 'Skeleton', 'SkeletonList',
+              'Sonner', 'Spinner', 'SuccessMicroInteraction', 'Toast', 'Toaster', 'Tooltip',
+              'WorkspaceBanner',
             ]}
           />
 
           <Section
             emoji="🧭"
-            title="Navigation &amp; Shell (10)"
-            tierBadge="Tier 5"
+            title="Navigation & Shell"
+            tierBadge="@abeta.dev/ui"
             items={[
-              'Breadcrumb', 'Menubar', 'MobileBottomNav', 'NavigationMenu', 'OnboardingPanel',
-              'Pagination', 'PersonaDropdown', 'Sidebar', 'Stepper', 'Tabs',
+              'AccessibleTabBar', 'Breadcrumb', 'Menubar', 'MobileBottomNav', 'NavigationMenu',
+              'OnboardingPanel', 'Pagination', 'PersonaDropdown', 'Sidebar', 'Stepper', 'Tabs',
             ]}
           />
 
           <Section
             emoji="🇮🇳"
-            title="India Statutory &amp; Regional UI (2)"
-            tierBadge="Tier 6"
-            items={['AmountSummaryCardIndia', 'UpiQrCard']}
+            title="India Statutory & FinTech UI"
+            tierBadge="@abeta.dev/india"
+            items={[
+              'AmountSummaryCardIndia', 'BilingualTooltip', 'LanguageToggle', 'UpiQrCard',
+              'calculateGstTdsPaise', 'validateGSTIN', 'generateUpiPayUri',
+            ]}
           />
 
           <Section
             emoji="🔐"
-            title="Enterprise Authentication (@abeta.dev/auth) (7)"
-            tierBadge="Tier 6"
+            title="Authentication, Push Inbox & Talent"
+            tierBadge="@abeta.dev/{auth,push,talent}"
             items={[
-              'AuthCard', 'LoginForm', 'SignUpForm', 'ForgotPasswordForm', 'OtpForm',
-              'OAuthButton', 'OAuthButtonGroup',
+              'AuthCard', 'LoginForm', 'SignUpForm', 'ForgotPasswordForm', 'OtpForm', 'OAuthButton',
+              'OAuthButtonGroup', 'FeatureDisabledGuard', 'ImpersonationBanner', 'PushPermissionBanner',
+              'NotificationBellInbox', 'NotificationPreferencesCard', 'ProofOfWorkCertificate',
+              'CheckpointRunner', 'DiagnosticQuiz', 'PipelineKanban', 'ProofOfWorkCard',
+              'MatchScoreGauge', 'RadarSweep', 'SalaryRangeDisplay',
             ]}
           />
         </div>
 
-        {/* ── Installation ── */}
+        {/* ── Scoped Installation ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>📦 Installation</SectionTitle>
-
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-4">
-            Install from npm:
-          </p>
+          <SectionTitle>📦 Scoped Package Installation (Recommended)</SectionTitle>
 
           <div className="mb-4">
-            <CodeBlock>{`npm install @abeta.dev/react-libs`}</CodeBlock>
+            <p className="text-xs font-semibold text-foreground mb-2">
+              Install only the modular scoped packages you need
+            </p>
+            <CodeBlock>{`npm install @abeta.dev/ui @abeta.dev/core lucide-react
+# Optional domain slices:
+npm install @abeta.dev/india @abeta.dev/auth @abeta.dev/push @abeta.dev/analytics @abeta.dev/talent`}</CodeBlock>
           </div>
 
           <div className="mb-4">
             <p className="text-xs font-semibold text-foreground mb-2">
-              CSS — import once in your app root (e.g. index.css)
+              CSS — Tailwind CSS v4 (Standard or Collision-Free) or Zero-Tailwind
             </p>
-            <CodeBlock>{`@import "@abeta.dev/react-libs/styles/theme.css";`}</CodeBlock>
+            <CodeBlock>{`/* Option A: Tailwind CSS v4 */
+@import "tailwindcss";
+@import "@abeta.dev/ui/theme.css"; /* or @abeta.dev/ui/tokens-base.css */
+@source "../node_modules/@abeta.dev/ui";
+
+/* Option B: Zero-Tailwind apps (in src/main.tsx) */
+import "@abeta.dev/ui/style.css";`}</CodeBlock>
           </div>
 
           <div>
             <p className="text-xs font-semibold text-foreground mb-2">
-              Direct Imports — No bundler aliases needed
+              Tree-Shakable Leaf &amp; Domain Imports
             </p>
-            <CodeBlock>{`import { Button, Dialog, Card } from '@abeta.dev/react-libs';
-import { cn, formatCurrency } from '@abeta.dev/react-libs/utils';
-import { initAnalytics } from '@abeta.dev/react-libs/analytics';`}</CodeBlock>
+            <CodeBlock>{`import { Button } from '@abeta.dev/ui/button';
+import { InfoTip } from '@abeta.dev/ui/info-tip';
+import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
+import { NativeSelect } from '@abeta.dev/ui/native-select';
+import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+import { DataSheet } from '@abeta.dev/ui/data-sheet';
+import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
+import { createChunkRecoveryHandler, createVersionCacheEvictor } from '@abeta.dev/core/utils';
+import { useConnectionQuality, useTableKeyboardNav, lazyWithRetry } from '@abeta.dev/core/hooks';
+import { calculateGstTdsPaise, validateGSTIN } from '@abeta.dev/india';
+import { PushProvider, NotificationBellInbox } from '@abeta.dev/push/react';
+import { AuthCard, ImpersonationBanner } from '@abeta.dev/auth';`}</CodeBlock>
           </div>
         </div>
 
         {/* ── Theming ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🎨 Theming &amp; Multi-Tenant Color Tokens</SectionTitle>
+          <SectionTitle>🎨 Theming &amp; WCAG 2.2 AA Color Tokens</SectionTitle>
 
           <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-4 leading-relaxed">
-            All components consume semantic CSS custom properties. Override them in your app&apos;s{' '}
-            <code className="text-foreground font-mono">`:root`</code> or select one of our pre-calibrated themes.
-            The library adapts automatically to both light and dark backgrounds.
+            All semantic color pairs (solid, <code>/10</code> tinted chips/badges, and <code>/15</code> hover
+            surfaces) are calibrated to <strong>&ge; 4.5:1</strong> in both Light and Dark modes:
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
@@ -510,19 +480,19 @@ import { initAnalytics } from '@abeta.dev/react-libs/analytics';`}</CodeBlock>
                 Default Workspace (Emerald Theme)
               </p>
               <CodeBlock>{`:root {
-  /* Calibrated enterprise banking emerald */
-  --primary: 142.1 76.2% 28%; /* WCAG AA >= 4.5:1 */
-  --primary-foreground: 0 0% 100%;
+  /* Calibrated emerald (5.98:1 solid, 5.65:1 /10 badge) */
+  --primary: 142.1 76.2% 24%;
+  --primary-foreground: 355.7 100% 97.3%;
 }`}</CodeBlock>
             </div>
             <div>
               <p className="text-xs font-semibold text-foreground mb-2">
-                Orange Accent Theme
+                Orange Accent Theme (.theme-orange)
               </p>
-              <CodeBlock>{`:root {
-  /* High-energy logistics & marketplace theme */
-  --primary: 24.6 95% 53.1%;
-  --primary-foreground: 0 0% 100%;
+              <CodeBlock>{`.theme-orange {
+  /* Calibrated orange (5.08:1 solid, 4.61:1 /10 badge) */
+  --primary: 24.6 95% 36%;
+  --primary-foreground: 60 9.1% 97.8%;
 }`}</CodeBlock>
             </div>
           </div>
@@ -530,35 +500,6 @@ import { initAnalytics } from '@abeta.dev/react-libs/analytics';`}</CodeBlock>
           <p className="text-xs text-muted-foreground mt-3">
             Full design token reference &rarr; <strong>Foundations &amp; Docs / Design Tokens</strong> in the sidebar.
           </p>
-        </div>
-
-        {/* ── Import Paths ── */}
-        <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>📍 Import Paths &amp; Tree-Shakable Subpaths</SectionTitle>
-          <CodeBlock>{`// UI Components (from root package)
-import {
-  Button, Card, Badge, Dialog, Tabs,
-  Spinner, EmptyState, RoleEmptyState,
-  Calendar, DateRangePicker, LanguageToggle,
-  ActiveFilterBadge, StatusBadge, useToast,
-  ProofOfWorkCertificate, CheckpointRunner, ReactionBar, DiagnosticQuiz
-} from '@abeta.dev/react-libs';
-
-// India Statutory Compliance & Regional UI
-import { UpiQrCard, AmountSummaryCardIndia } from '@abeta.dev/react-libs/india/react';
-import { validateGSTIN, validatePAN, validateIFSC } from '@abeta.dev/react-libs/india';
-
-// Enterprise Authentication Primitives
-import { AuthCard, LoginForm, SignUpForm, OtpForm } from '@abeta.dev/react-libs/auth';
-
-// Pure Utilities & Formatters (Server/RSC Safe, Zero Bundle Bloat)
-import { cn, formatCurrency, formatDate, isValidEmail } from '@abeta.dev/react-libs/utils';
-
-// Telemetry & Analytics Engine
-import { initAnalytics, trackEvent } from '@abeta.dev/react-libs/analytics';
-
-// Client-Only PDF Viewer Subpath
-import { PdfViewer } from '@abeta.dev/react-libs/pdf';`}</CodeBlock>
         </div>
 
         {/* ── Quick Links ── */}
@@ -593,13 +534,13 @@ import { PdfViewer } from '@abeta.dev/react-libs/pdf';`}</CodeBlock>
               href="?path=/story/foundations-docs-performance-dashboard--dashboard"
               icon="⚡"
               label="Performance Dashboard"
-              subtitle="Live P50/P95/P99 latency across 1,465 tests"
+              subtitle="Live P50/P95/P99 Vitest benchmark telemetry"
             />
             <QuickLink
               href="https://github.com/Abeta-dev/react-libs"
               icon="📖"
               label="GitHub Repository"
-              subtitle="Source code, issues & releases"
+              subtitle="Source code, releases & CI truth gates"
             />
           </div>
         </div>
@@ -611,10 +552,10 @@ import { PdfViewer } from '@abeta.dev/react-libs/pdf';`}</CodeBlock>
             {[
               { cmd: 'npm run storybook', desc: 'Start Storybook 10 dev server (port 6006)' },
               { cmd: 'npm run build-storybook', desc: 'Build static Storybook for CI/deploy' },
-              { cmd: 'npm test', desc: 'Run 1,465 tests with coverage verification' },
-              { cmd: 'npm run perf', desc: 'Regenerate performance benchmark data' },
-              { cmd: 'npm run build', desc: 'Build library & subpaths for release' },
-              { cmd: 'npm run check:truth', desc: 'Validate all 26 CI truth gates' },
+              { cmd: 'npm test', desc: 'Run Vitest unit, SSR & axe-core a11y suites' },
+              { cmd: 'npm run build:packages', desc: 'Build all 8 modular @abeta.dev/* packages' },
+              { cmd: 'npm run check:truth', desc: 'Validate all CI truth gates (Checks A–I)' },
+              { cmd: 'npm run check:size', desc: 'Enforce raw & gzip leaf bundle budgets' },
             ].map(({ cmd, desc }) => (
               <div
                 key={cmd}

@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/ui",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
   "keywords": [
     "react",
@@ -303,6 +303,46 @@
         "default": "./dist/data-sheet.cjs"
       }
     },
+    "./info-tip": {
+      "import": {
+        "types": "./dist/info-tip.d.ts",
+        "default": "./dist/info-tip.js"
+      },
+      "require": {
+        "types": "./dist/info-tip.d.cts",
+        "default": "./dist/info-tip.cjs"
+      }
+    },
+    "./chip": {
+      "import": {
+        "types": "./dist/chip.d.ts",
+        "default": "./dist/chip.js"
+      },
+      "require": {
+        "types": "./dist/chip.d.cts",
+        "default": "./dist/chip.cjs"
+      }
+    },
+    "./native-select": {
+      "import": {
+        "types": "./dist/native-select.d.ts",
+        "default": "./dist/native-select.js"
+      },
+      "require": {
+        "types": "./dist/native-select.d.cts",
+        "default": "./dist/native-select.cjs"
+      }
+    },
+    "./countdown-undo-toast": {
+      "import": {
+        "types": "./dist/countdown-undo-toast.d.ts",
+        "default": "./dist/countdown-undo-toast.js"
+      },
+      "require": {
+        "types": "./dist/countdown-undo-toast.d.cts",
+        "default": "./dist/countdown-undo-toast.cjs"
+      }
+    },
     "./card": {
       "import": {
         "types": "./dist/card.d.ts",
@@ -574,6 +614,18 @@
       "data-sheet": [
         "./dist/data-sheet.d.ts"
       ],
+      "info-tip": [
+        "./dist/info-tip.d.ts"
+      ],
+      "chip": [
+        "./dist/chip.d.ts"
+      ],
+      "native-select": [
+        "./dist/native-select.d.ts"
+      ],
+      "countdown-undo-toast": [
+        "./dist/countdown-undo-toast.d.ts"
+      ],
       "card": [
         "./dist/card.d.ts"
       ],
@@ -640,7 +692,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@abeta.dev/core": "^0.29.0",
+    "@abeta.dev/core": "^0.30.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",

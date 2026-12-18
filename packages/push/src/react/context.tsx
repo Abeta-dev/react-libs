@@ -9,6 +9,7 @@ import type {
   PushStatus,
   UpdatePushPreferencesInput,
 } from '../types';
+import { startAuthenticatedSseStream } from './sse-stream';
 
 const PushClientContext = React.createContext<PushClient | null>(null);
 
@@ -124,10 +125,130 @@ export interface UseNotificationInboxResult {
   markAllRead: () => Promise<void>;
 }
 
+interface InboxStreamSetters {
+  setItems: React.Dispatch<React.SetStateAction<NotificationInboxItem[]>>;
+  setUnreadCount: React.Dispatch<React.SetStateAction<number>>;
+  setTotal: React.Dispatch<React.SetStateAction<number>>;
+  setIsStreamConnected: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+function parseJsonSafe<T>(raw: string): T | null {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function applyNotificationEvent(
+  rawData: string,
+  limit: number,
+  setters: InboxStreamSetters,
+): void {
+  const data = parseJsonSafe<{ item?: NotificationInboxItem; unread_count?: number }>(rawData);
+  if (!data) return;
+  if (data.item) {
+    const incoming = data.item;
+    setters.setItems((prev) => [incoming, ...prev.filter((it) => it.id !== incoming.id)].slice(0, limit));
+    setters.setTotal((prev) => prev + 1);
+  }
+  if (typeof data.unread_count === 'number') setters.setUnreadCount(data.unread_count);
+}
+
+function applyInboxReadEvent(rawData: string, setters: InboxStreamSetters): void {
+  const data = parseJsonSafe<{ ids?: string[]; mark_all?: boolean; unread_count?: number }>(rawData);
+  if (!data) return;
+  const idSet = new Set(data.ids ?? []);
+  setters.setItems((prev) =>
+    prev.map((it) =>
+      data.mark_all || idSet.has(it.id) || idSet.has(it.event_id) ? { ...it, read: true } : it,
+    ),
+  );
+  if (typeof data.unread_count === 'number') setters.setUnreadCount(data.unread_count);
+}
+
+function handleInboxSsePayload(
+  eventName: string,
+  rawData: string,
+  limit: number,
+  setters: InboxStreamSetters,
+): void {
+  if (eventName === 'connected') {
+    setters.setIsStreamConnected(true);
+    const data = parseJsonSafe<{ unread_count?: number }>(rawData);
+    if (typeof data?.unread_count === 'number') setters.setUnreadCount(data.unread_count);
+    return;
+  }
+  if (eventName === 'notification') {
+    applyNotificationEvent(rawData, limit, setters);
+    return;
+  }
+  if (eventName === 'inbox_read') {
+    applyInboxReadEvent(rawData, setters);
+  }
+}
+
+function useInboxStreamEffect(
+  client: PushClient,
+  enableStream: boolean,
+  limit: number,
+  setters: InboxStreamSetters,
+): void {
+  const { setItems, setUnreadCount, setTotal, setIsStreamConnected } = setters;
+
+  React.useEffect(() => {
+    if (!enableStream) return;
+    const dispatch = (name: string, data: string) =>
+      handleInboxSsePayload(name, data, limit, {
+        setItems,
+        setUnreadCount,
+        setTotal,
+        setIsStreamConnected,
+      });
+
+    if (client.transport.getStreamInit) {
+      const getInit = client.transport.getStreamInit;
+      return startAuthenticatedSseStream(getInit, {
+        onOpen: () => setIsStreamConnected(true),
+        onEvent: dispatch,
+        onError: () => setIsStreamConnected(false),
+      });
+    }
+
+    if (typeof EventSource === 'undefined') return;
+    const streamUrl = client.transport.getStreamUrl?.();
+    if (!streamUrl) return;
+
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(streamUrl, { withCredentials: true });
+    } catch {
+      return;
+    }
+
+    const onConnected = (e: MessageEvent) => dispatch('connected', String(e.data));
+    const onNotification = (e: MessageEvent) => dispatch('notification', String(e.data));
+    const onInboxRead = (e: MessageEvent) => dispatch('inbox_read', String(e.data));
+
+    es.addEventListener('connected', onConnected as EventListener);
+    es.addEventListener('notification', onNotification as EventListener);
+    es.addEventListener('inbox_read', onInboxRead as EventListener);
+    es.onerror = () => setIsStreamConnected(false);
+
+    return () => {
+      es?.removeEventListener('connected', onConnected as EventListener);
+      es?.removeEventListener('notification', onNotification as EventListener);
+      es?.removeEventListener('inbox_read', onInboxRead as EventListener);
+      es?.close();
+      setIsStreamConnected(false);
+    };
+  }, [client, enableStream, limit, setIsStreamConnected, setItems, setTotal, setUnreadCount]);
+}
+
 /**
  * Durable Notification Inbox hook powered by REST (`/api/v1/notifications`) plus
- * live Server-Sent Events (`/api/v1/notifications/stream`) for real-time bell updates
- * and cross-tab read-state synchronization.
+ * live Server-Sent Events (`/api/v1/notifications/stream`) with authenticated
+ * `fetch`-SSE support when custom auth/tenant headers are configured.
  */
 export function useNotificationInbox(
   options: UseNotificationInboxOptions = {},
@@ -161,111 +282,42 @@ export function useNotificationInbox(
     void refresh();
   }, [refresh]);
 
-  React.useEffect(() => {
-    if (!enableStream) return;
-    if (typeof EventSource === 'undefined') return;
-    const streamUrl = client.transport.getStreamUrl?.();
-    if (!streamUrl) return;
-
-    let es: EventSource | null = null;
-    try {
-      es = new EventSource(streamUrl, { withCredentials: true });
-    } catch {
-      return;
-    }
-
-    const onConnected = (event: MessageEvent) => {
-      setIsStreamConnected(true);
-      try {
-        const data = JSON.parse(String(event.data)) as { unread_count?: number };
-        if (typeof data.unread_count === 'number') {
-          setUnreadCount(data.unread_count);
-        }
-      } catch {
-        // ignore malformed connected event
-      }
-    };
-
-    const onNotification = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(String(event.data)) as {
-          item?: NotificationInboxItem;
-          unread_count?: number;
-        };
-        if (data.item) {
-          const incoming = data.item;
-          setItems((prev) => {
-            const filtered = prev.filter((it) => it.id !== incoming.id);
-            return [incoming, ...filtered].slice(0, limit);
-          });
-          setTotal((prev) => prev + 1);
-        }
-        if (typeof data.unread_count === 'number') {
-          setUnreadCount(data.unread_count);
-        }
-      } catch {
-        // ignore malformed SSE frame
-      }
-    };
-
-    const onInboxRead = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(String(event.data)) as {
-          ids?: string[];
-          mark_all?: boolean;
-          unread_count?: number;
-        };
-        const idSet = new Set(data.ids ?? []);
-        setItems((prev) =>
-          prev.map((it) =>
-            data.mark_all || idSet.has(it.id) || idSet.has(it.event_id)
-              ? { ...it, read: true }
-              : it,
-          ),
-        );
-        if (typeof data.unread_count === 'number') {
-          setUnreadCount(data.unread_count);
-        }
-      } catch {
-        // ignore malformed SSE frame
-      }
-    };
-
-    es.addEventListener('connected', onConnected as EventListener);
-    es.addEventListener('notification', onNotification as EventListener);
-    es.addEventListener('inbox_read', onInboxRead as EventListener);
-    es.onerror = () => {
-      setIsStreamConnected(false);
-    };
-
-    return () => {
-      es?.removeEventListener('connected', onConnected as EventListener);
-      es?.removeEventListener('notification', onNotification as EventListener);
-      es?.removeEventListener('inbox_read', onInboxRead as EventListener);
-      es?.close();
-      setIsStreamConnected(false);
-    };
-  }, [client, enableStream, limit]);
+  useInboxStreamEffect(client, enableStream, limit, {
+    setItems,
+    setUnreadCount,
+    setTotal,
+    setIsStreamConnected,
+  });
 
   const markRead = React.useCallback(
     async (ids: string[]) => {
       if (ids.length === 0) return;
-      const res = await client.transport.markRead({ ids });
-      const idSet = new Set(ids);
-      setItems((prev) =>
-        prev.map((it) =>
-          idSet.has(it.id) || idSet.has(it.event_id) ? { ...it, read: true } : it,
-        ),
-      );
-      setUnreadCount(res.unread_count);
+      try {
+        const res = await client.transport.markRead({ ids });
+        setError(null);
+        const idSet = new Set(ids);
+        setItems((prev) =>
+          prev.map((it) =>
+            idSet.has(it.id) || idSet.has(it.event_id) ? { ...it, read: true } : it,
+          ),
+        );
+        setUnreadCount(res.unread_count);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to mark notifications as read.');
+      }
     },
     [client],
   );
 
   const markAllRead = React.useCallback(async () => {
-    const res = await client.transport.markRead({ mark_all: true });
-    setItems((prev) => prev.map((it) => ({ ...it, read: true })));
-    setUnreadCount(res.unread_count);
+    try {
+      const res = await client.transport.markRead({ mark_all: true });
+      setError(null);
+      setItems((prev) => prev.map((it) => ({ ...it, read: true })));
+      setUnreadCount(res.unread_count);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to mark all notifications as read.');
+    }
   }, [client]);
 
   return {

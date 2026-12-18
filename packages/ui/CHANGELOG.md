@@ -5,6 +5,19 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added 4 standalone zero-optional-peer WCAG 2.2 AA leaf subpaths (keeping the `@abeta.dev/ui` root barrel lean):
+  - `@abeta.dev/ui/info-tip` (`InfoTip`, `InfoTipProps`): hover, keyboard focus, and mobile tap (`min-h-11 min-w-11`) tooltip/popover with `Escape` dismiss and focus return.
+  - `@abeta.dev/ui/chip` (`Chip`, `ChipGroup`, `ChipProps`, `ChipGroupProps`): selectable/removable semantic pill chips with `Delete`/`Backspace` removal, `removeLabel`, non-nested interactive controls, and mobile touch sizing.
+  - `@abeta.dev/ui/native-select` (`NativeSelect`, `NativeSelectProps`): zero-portal styled native `<select>` with semantic tokens, `aria-hidden` custom chevron, `h-11 sm:h-9` mobile height, and `React.useId()` label/description/error wiring.
+  - `@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`, `CountdownUndoToastProps`, `CountdownUndoToastLabels`): `role="status"` / `aria-live="polite"` timed undo bar with hover/focus pause, `motion-reduce:transition-none` progress bar, `onUndo` / `onCommit` / `onExpire` callbacks, and full i18n `labels`.
+- Transparently re-exported all new `v0.30.0` SPA resilience utilities (`@abeta.dev/ui/utils`) and SSR-safe hooks (`@abeta.dev/ui/hooks`) from `@abeta.dev/core`.
+
+### Changed
+- Split `packages/ui/tsup.config.ts` into balanced DTS build batches to keep worker heap usage bounded across all 44 standalone UI micro-bundles, and synchronized lockstep release to `0.30.0`.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

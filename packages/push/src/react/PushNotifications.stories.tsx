@@ -120,27 +120,82 @@ function makeDemoClient(initialSubscribed = false): PushClient {
   });
 }
 
-function PushShowcaseDemo({ initialSubscribed }: { initialSubscribed?: boolean }) {
+function PushShowcaseDemo({
+  initialSubscribed,
+  locale = 'en',
+}: {
+  initialSubscribed?: boolean;
+  locale?: 'en' | 'fr';
+}) {
   const client = React.useMemo(() => makeDemoClient(initialSubscribed), [initialSubscribed]);
   const [lastNav, setLastNav] = React.useState<string>('');
+  const isFr = locale === 'fr';
 
   return (
     <PushProvider client={client}>
       <div className="mx-auto max-w-xl space-y-4 p-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-base font-semibold text-foreground">Abeta Push &amp; Inbox Kit</h1>
+          <h1 className="text-base font-semibold text-foreground">
+            {isFr ? 'Kit Notifications & Boîte de réception Abeta' : 'Abeta Push & Inbox Kit'}
+          </h1>
           <NotificationBellInbox
             enableStream={false}
             onNavigate={(path) => setLastNav(path)}
+            labels={
+              isFr
+                ? {
+                    bellAriaLabel: (n) =>
+                      n > 0 ? `Notifications (${n} non lues)` : 'Notifications (aucune non lue)',
+                    panelAriaLabel: 'Boîte de notifications',
+                    heading: 'Notifications',
+                    liveBadge: 'En direct',
+                    markAllRead: 'Tout marquer lu',
+                    refresh: 'Actualiser',
+                    close: 'Fermer les notifications',
+                    loading: 'Chargement…',
+                    empty: 'Vous êtes à jour.',
+                  }
+                : undefined
+            }
           />
         </div>
         {lastNav && (
           <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Navigated to safe path: <code>{lastNav}</code>
+            {isFr ? 'Navigation sécurisée vers :' : 'Navigated to safe path:'} <code>{lastNav}</code>
           </p>
         )}
-        <PushPermissionBanner />
-        <NotificationPreferencesCard />
+        <PushPermissionBanner
+          labels={
+            isFr
+              ? {
+                  title: 'Restez informé en temps réel',
+                  description: 'Recevez des alertes instantanées sur vos commandes, paiements et sécurité.',
+                  enable: 'Activer les alertes',
+                  enabling: 'Activation…',
+                  dismiss: 'Plus tard',
+                }
+              : undefined
+          }
+        />
+        <NotificationPreferencesCard
+          labels={
+            isFr
+              ? {
+                  heading: 'Préférences de notifications',
+                  description: 'Gérez cet appareil, les catégories d’alertes et les heures calmes.',
+                  enableDevice: 'Activer sur cet appareil',
+                  disableDevice: 'Désactiver sur cet appareil',
+                  updatingDevice: 'Mise à jour…',
+                  categoriesAriaLabel: 'Catégories de notifications',
+                  quietHoursHeading: 'Heures calmes',
+                  quietHoursDescription: (tz) => `Différer les alertes non urgentes la nuit (${tz}).`,
+                  quietHoursToggleAriaLabel: 'Activer les heures calmes',
+                  quietStartLabel: 'Heure de début (0–23)',
+                  quietEndLabel: 'Heure de fin (0–23)',
+                }
+              : undefined
+          }
+        />
       </div>
     </PushProvider>
   );
@@ -158,9 +213,13 @@ export default meta;
 type Story = StoryObj<typeof PushShowcaseDemo>;
 
 export const SoftAskAndInbox: Story = {
-  args: { initialSubscribed: false },
+  args: { initialSubscribed: false, locale: 'en' },
 };
 
 export const SubscribedPreferences: Story = {
-  args: { initialSubscribed: true },
+  args: { initialSubscribed: true, locale: 'en' },
+};
+
+export const LocalizedI18nLabels: Story = {
+  args: { initialSubscribed: false, locale: 'fr' },
 };

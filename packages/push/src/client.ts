@@ -1,3 +1,4 @@
+import { persistPushDeviceMeta } from './idb-meta';
 import { getWebPushSupport } from './support';
 import type {
   AuthLogoutSubscribable,
@@ -106,6 +107,8 @@ export class PushClient {
       error: null,
     };
 
+    void persistPushDeviceMeta({ deviceId, platform: support.platform });
+
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         this.broadcastChannel = new BroadcastChannel(
@@ -205,6 +208,10 @@ export class PushClient {
         status,
         error: null,
       });
+      void persistPushDeviceMeta({
+        deviceId: this.snapshot.deviceId,
+        platform: support.platform,
+      });
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.onError?.(error);
@@ -251,6 +258,10 @@ export class PushClient {
           permission: 'granted',
           status: 'subscribed',
           error: null,
+        });
+        void persistPushDeviceMeta({
+          deviceId: this.snapshot.deviceId,
+          platform: this.snapshot.support.platform,
         });
         this.broadcastState('subscribed', true);
       } catch (err) {

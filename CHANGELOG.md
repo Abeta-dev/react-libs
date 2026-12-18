@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added pure RSC/Node-safe SPA resilience and in-app WebView utilities to `@abeta.dev/core` / `@abeta.dev/core/utils` (re-exported via `@abeta.dev/ui/utils`): `isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl` (strict `https:`-only `new URL(...)` validation), `normalizeDecodedDates` (recursive immutable cycle-safe & `maxDepth`-bounded normalizer), and `createServerClockOffsetTracker` (EMA-smoothed HTTP Date skew tracker with outlier clamping).
+- Added SSR-hydration-safe SPA hooks to `@abeta.dev/core/hooks` (re-exported via `@abeta.dev/ui/hooks`): `lazyWithRetry` (bounded exponential backoff + throttled chunk recovery), `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY` deterministic SSR snapshot synced post-mount), and `useTableKeyboardNav` (roving ArrowUp/ArrowDown/Home/End/Enter/Space + opt-in `j`/`k` navigation).
+- Added 4 standalone zero-optional-peer WCAG 2.2 AA leaf subpaths to `@abeta.dev/ui` (keeping the `@abeta.dev/ui` root barrel lean): `@abeta.dev/ui/info-tip` (`InfoTip`, `InfoTipProps`), `@abeta.dev/ui/chip` (`Chip`, `ChipGroup`, `ChipProps`, `ChipGroupProps`), `@abeta.dev/ui/native-select` (`NativeSelect`, `NativeSelectProps`), and `@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`, `CountdownUndoToastProps`, `CountdownUndoToastLabels`), with Storybook 10 stories, Vitest + `axe-core` coverage, and SSR smoke verification.
+- Added full optional i18n `labels` customization (`PushPermissionBannerLabels`, `NotificationBellInboxLabels`, `NotificationPreferencesCardLabels`) to `@abeta.dev/push/react` (`PushPermissionBanner`, `NotificationBellInbox`, `NotificationPreferencesCard`) while maintaining 100% backward compatibility and zero runtime dependencies.
+- Added accessible keyboard focus trapping (Tab/Shift+Tab), `aria-haspopup="dialog"`, Escape dismiss, and trigger focus restoration to `NotificationBellInbox` in `@abeta.dev/push/react`.
+
+- Added authenticated `fetch`-based SSE streaming fallback (`getStreamInit`) to `createBffPushTransport` / `useNotificationInbox` when custom Authorization, `X-Tenant-ID`, or `X-User-ID` headers are configured, plus IndexedDB `deviceId`/`platform` persistence (`persistPushDeviceMeta`, `readPushDeviceMeta`) for Service Worker delivery/click receipts and `pushsubscriptionchange` rotation.
+
+### Fixed
+- Hardened Light and Dark semantic design tokens (`--primary`, `--success`, `--warning`, `--destructive`, `--info`) across `theme.css` and `tokens-base.css` to enforce WCAG 2.2 AA `>= 4.5:1` contrast on solid controls, `/10` tinted `Chip` / Live badge surfaces, and `/15` hover states; prevented `Chip` mobile remove hitbox from overlapping its own label button.
+- Hardened `createVersionCacheEvictor` (serialize differing concurrent versions, isolate per-item cache/SW errors, skip persisting `targetVersion` on partial failure), `createChunkRecoveryHandler` / `importWithRetry` (independent in-memory/persisted cooldown checks against backward clock skew + failing storage, finite option guards, cross-realm/cyclic `.cause` traversal, `preventDefault()` before reload), `normalizeDecodedDates` (unspoofable internal-slot Date check, DAG memoization, fail-closed depth/node limits), `createServerClockOffsetTracker` (strict RFC 9110 / ISO-8601 date validation), `detectInAppWebView` (generic iOS WKWebView & iPadOS desktop mode), `useConnectionQuality` (high-RTT classification & guarded `navigator.connection`), and `useTableKeyboardNav` (conditional Space/Enter `preventDefault`, expanded nested interactive selector, non-finite clamping, stable `onFocus`/`handleKeyDown`).
+- Hardened `InfoTip` (controlled deadlock & same-tick open/close fix, WCAG 1.4.13 hoverable bridge, scoped Escape focus restore, pinned tooltip click guard, mobile viewport clamping), `CountdownUndoToast` (clear `setInterval` inside `cancel()`, isolate `role="status"` from 20Hz progressbar, finite duration guards, Escape dismiss, zero-flash reopen), `NativeSelect` (uncontrolled placeholder `defaultValue=""` & `multiple` layout), `NotificationBellInbox` (error-safe `markRead`/`markAllRead`, sibling `sr-only` live region, `>= 44px` mobile actions), `NotificationPreferencesCard` (draft rollback on failed PATCH, active-typing preservation, serialized PATCH queue, `>= 44px` mobile targets), `usePopoverFocusTrap` (`tabIndex < 0` / `<fieldset disabled>` filtering, `summary`/`plaintext-only`/`<svg tabindex="0">` support, `restoreFocus` control), and `templates/firebase-messaging-sw.js` (`clickPath` backslash & control-char rejection).
+
+### Changed
+- Split `packages/ui/tsup.config.ts` into bounded DTS batches to eliminate Node worker OOMs across all 44 `@abeta.dev/ui` standalone UI micro-bundles.
+- Updated `SECURITY.md` supported series to `0.30.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 9 workspace packages to `0.30.0`.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

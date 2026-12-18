@@ -29,6 +29,30 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.30.0
+
+100% additive and backward-compatible minor release across all 9 packages — zero breaking API or CSS changes.
+
+1. **SPA Resilience & In-App WebView Kit (`@abeta.dev/core` & `@abeta.dev/ui/{utils,hooks}`):**
+   - Pure RSC/Node-safe utilities added to `@abeta.dev/core` / `@abeta.dev/core/utils` (re-exported from `@abeta.dev/ui/utils`):
+     - `isChunkLoadError`, `createChunkRecoveryHandler`, and `importWithRetry` for post-deploy stale dynamic import recovery with injectable storage/reload adapters.
+     - `createVersionCacheEvictor` to clear consumer-specified Cache Storage prefixes, storage key prefixes, and optional Service Workers cleanly on `appVersion` bumps.
+     - `detectInAppWebView` and `buildAndroidIntentBreakoutUrl` (strict `https:`-only `new URL(...)` validated Android Chrome `intent://` breakout).
+     - `normalizeDecodedDates` (recursive immutable cycle-safe & `maxDepth`-bounded `Date`/ISO/timestamp normalizer) and `createServerClockOffsetTracker` (EMA-smoothed HTTP `Date` skew tracker with outlier clamping).
+   - SSR-hydration-safe hooks added to `@abeta.dev/core/hooks` (re-exported from `@abeta.dev/ui/hooks`):
+     - `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), and `useTableKeyboardNav`.
+2. **4 New Zero-Optional-Peer Leaf Primitives (`@abeta.dev/ui`):**
+   - Import directly from dedicated leaf subpaths to keep client bundles lean:
+     - `@abeta.dev/ui/info-tip` (`InfoTip`)
+     - `@abeta.dev/ui/chip` (`Chip`, `ChipGroup`)
+     - `@abeta.dev/ui/native-select` (`NativeSelect`)
+     - `@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`)
+3. **`@abeta.dev/push/react` Full i18n `labels` & Focus-Trapped Inbox Dialog:**
+   - Pass optional `labels` props to `PushPermissionBanner`, `NotificationBellInbox`, and `NotificationPreferencesCard` to localize every visible label, iOS install hint, denied-permission guide, and ARIA string.
+   - `NotificationBellInbox` now automatically traps `Tab`/`Shift+Tab` inside its popover `role="dialog"`, dismisses on `Escape`, and restores focus to the bell trigger button without adding any runtime dependencies.
+
+---
+
 ## Upgrading to v0.29.0
 
 1. **`Button` Opt-In `debounceSec` Default (`1` → `false`) & WCAG 2.2 AA Mobile Hardening:**

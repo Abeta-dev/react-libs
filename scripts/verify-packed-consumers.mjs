@@ -285,6 +285,10 @@ const importTargets = [
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
   \`\${uiPkgName}/data-sheet\`,
+  \`\${uiPkgName}/info-tip\`,
+  \`\${uiPkgName}/chip\`,
+  \`\${uiPkgName}/native-select\`,
+  \`\${uiPkgName}/countdown-undo-toast\`,
   \`\${uiPkgName}/combobox\`,
   \`\${uiPkgName}/async-select\`,
   \`\${uiPkgName}/confetti\`,
@@ -352,6 +356,10 @@ const clientEntrypoints = [
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
   \`\${uiPkgName}/data-sheet\`,
+  \`\${uiPkgName}/info-tip\`,
+  \`\${uiPkgName}/chip\`,
+  \`\${uiPkgName}/native-select\`,
+  \`\${uiPkgName}/countdown-undo-toast\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -490,6 +498,10 @@ import { ToastProvider, ToastViewport } from '@abeta.dev/ui/toast';
 import { Field, FieldLabel } from '@abeta.dev/ui/field';
 import { InputGroup } from '@abeta.dev/ui/input-group';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { InfoTip } from '@abeta.dev/ui/info-tip';
+import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
+import { NativeSelect } from '@abeta.dev/ui/native-select';
+import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 
 export function ZeroPeerApp() {
@@ -524,6 +536,10 @@ export function ZeroPeerApp() {
       React.createElement(Field, { id: 'f1' }, React.createElement(FieldLabel, null, 'Field')),
       React.createElement(InputGroup, null, React.createElement('input', { 'aria-label': 'Grouped' })),
       React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
+      React.createElement(InfoTip, { content: 'Helpful info' }),
+      React.createElement(ChipGroup, { legend: 'Tags' }, React.createElement(Chip, { selected: true, onSelectedChange: () => {} }, 'Active')),
+      React.createElement(NativeSelect, { label: 'Region', options: [{ value: 'in', label: 'India' }] }),
+      React.createElement(CountdownUndoToast, { open: true, message: 'Archived', onUndo: () => {} }),
       React.createElement(ResponsiveDialog, { open: false, onOpenChange: () => {}, title: 'Modal' }, 'Body'),
       React.createElement(InstallPwaBanner, null),
       React.createElement(NetworkStatusBanner, { isOnline: true, pendingCount: 0 }),

@@ -1,9 +1,9 @@
 ---
 name: react-libs-push
-description: "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA React 18/19 push UI using @abeta.dev/push (v0.29.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or notification bell inboxes."
+description: "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.30.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes."
 ---
 
-# `@abeta.dev/push` (`v0.29.0`) — Multi-Platform Web Push & Durable Inbox Skill
+# `@abeta.dev/push` (`v0.30.0`) — Multi-Platform Web Push & Durable Inbox Skill
 
 Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker push handlers, or a live Notification Inbox into React 18/19, Next.js App Router, or Vite apps backed by `Abeta-dev/sdui-bff@v0.6.0` and `Abeta-dev/go-app-kit@v0.11.0`.
 
@@ -18,7 +18,7 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 
 ## 2. Canonical Integration Flow
 
-1. **Copy Service Worker Template**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`).
+1. **Copy Service Worker Template**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`, which reads persisted `deviceId` and `platform` from IndexedDB populated automatically by `PushClient`).
 2. **Initialize `PushClient` + `createBffPushTransport`**:
    ```ts
    import { PushClient, VapidPushAdapter, createBffPushTransport } from '@abeta.dev/push';
@@ -29,8 +29,9 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
      consentVersion: 'v1.0',
    });
    ```
+   When `tenantId`, `userId`, `getHeaders` (e.g. `Authorization: Bearer ...`), or custom `fetchFn` is configured, `createBffPushTransport` automatically provides `getStreamInit()` so `useNotificationInbox` streams over authenticated `fetch`-SSE instead of headerless `EventSource`.
 3. **Bind Shared-Device Logout Revocation**: Call `client.bindAuthLogout(authClient)` alongside `@abeta.dev/auth/core` so logout automatically unsubscribes and calls `DELETE /api/v1/push/devices/:deviceId`.
 4. **Mount Soft-Ask UI & Bell Inbox (`@abeta.dev/push/react`)**:
    - Wrap app shell in `<PushProvider client={client}>`.
-   - Render `<PushPermissionBanner />` (handles soft-ask, iOS Safari Add-to-Home-Screen guidance, and Denied recovery — never prompts on mount).
-   - Render `<NotificationBellInbox />` (durable `/api/v1/notifications` + live `/api/v1/notifications/stream` SSE + sanitized click navigation) and `<NotificationPreferencesCard />`.
+   - Render `<PushPermissionBanner />` (handles soft-ask, iOS Safari Add-to-Home-Screen guidance, Denied recovery, and full optional `labels` i18n — never prompts on mount).
+   - Render `<NotificationBellInbox />` (durable `/api/v1/notifications` + live `/api/v1/notifications/stream` SSE + sanitized click navigation + sibling `sr-only` live region + `>= 44px` mobile header actions + zero-dep keyboard focus trap with `Escape` restoration + full optional `labels` i18n) and `<NotificationPreferencesCard />` (serialized PATCH queue, draft rollback on failure, active-typing protection, `>= 44px` mobile targets, full optional `labels` i18n).

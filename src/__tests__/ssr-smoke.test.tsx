@@ -107,10 +107,16 @@ import {
   usePWAInstall as coreUsePWAInstall,
   usePlatform as coreUsePlatform,
   useOfflineQueue as coreUseOfflineQueue,
+  useConnectionQuality as coreUseConnectionQuality,
+  useTableKeyboardNav as coreUseTableKeyboardNav,
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
 import { DataSheet } from "../../packages/ui/src/data-sheet/index";
+import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
+import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
+import { NativeSelect } from "../../packages/ui/src/forms/native-select";
+import { CountdownUndoToast } from "../../packages/ui/src/feedback/countdown-undo-toast";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -476,6 +482,39 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         />
       ),
     },
+    {
+      name: "InfoTip",
+      element: <InfoTip content="SSR info tooltip" ariaLabel="SSR info" />,
+    },
+    {
+      name: "ChipGroup",
+      element: (
+        <ChipGroup legend="SSR Chips">
+          <Chip selected onSelectedChange={() => {}}>Active</Chip>
+          <Chip onRemove={() => {}} removeLabel="Remove tag">Removable</Chip>
+        </ChipGroup>
+      ),
+    },
+    {
+      name: "NativeSelect",
+      element: (
+        <NativeSelect
+          label="SSR Currency"
+          options={[{ value: "INR", label: "INR" }, { value: "USD", label: "USD" }]}
+        />
+      ),
+    },
+    {
+      name: "CountdownUndoToast",
+      element: (
+        <CountdownUndoToast
+          open={true}
+          message="SSR Archived"
+          durationMs={5000}
+          onUndo={() => {}}
+        />
+      ),
+    },
   ];
 
   for (const { name, element } of components) {
@@ -645,6 +684,8 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
       dbName: "ssr_hydrate_db",
       storeName: "ssr_hydrate_store",
     });
+    const connection = coreUseConnectionQuality();
+    const tableNav = coreUseTableKeyboardNav({ rowCount: 3 });
 
     return (
       <div
@@ -655,10 +696,13 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         data-ios={String(pwa.isIOS)}
         data-installed={String(pwa.isInstalled)}
         data-online={String(offline.isOnline)}
+        data-conn-quality={connection.quality}
+        data-nav-index={String(tableNav.activeIndex)}
       >
         <span>{stored}</span>
         <span>{platform.platformName}</span>
         <span>{offline.isOnline ? "online" : "offline"}</span>
+        <span>{connection.quality}</span>
         <CoreSonnerToaster />
       </div>
     );
@@ -671,6 +715,8 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     expect(ssrHtml).toContain('data-stored="server-default"');
     expect(ssrHtml).toContain('data-platform="desktop"');
     expect(ssrHtml).toContain('data-online="true"');
+    expect(ssrHtml).toContain('data-conn-quality="good"');
+    expect(ssrHtml).toContain('data-nav-index="0"');
 
     // 2. Construct JSDOM client with maximally divergent browser state
     const dom = new JSDOM(`<!doctype html><html><body class="dark"><div id="app">${ssrHtml}</div></body></html>`, {
@@ -767,6 +813,8 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
       expect(el.getAttribute("data-ios")).toBe("true");
       expect(el.getAttribute("data-installed")).toBe("true");
       expect(el.getAttribute("data-online")).toBe("false");
+      expect(el.getAttribute("data-conn-quality")).toBe("offline");
+      expect(el.getAttribute("data-nav-index")).toBe("0");
 
       await React.act(async () => {
         root?.unmount();

@@ -2,6 +2,16 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.30.0] - 2026-12-17
+
+### Added
+- Added full optional i18n `labels` maps (`PushPermissionBannerLabels`, `NotificationBellInboxLabels`, `NotificationPreferencesCardLabels`) across `PushPermissionBanner`, `NotificationBellInbox`, and `NotificationPreferencesCard` in `@abeta.dev/push/react` with clean English defaults (100% backward compatible).
+- Added zero-dependency keyboard focus trapping (`Tab`/`Shift+Tab`), `aria-haspopup="dialog"`, `role="dialog"`, `Escape` dismiss, accessible close control, and trigger focus restoration to `NotificationBellInbox`.
+- Added authenticated `fetch`-based SSE streaming fallback (`getStreamInit`) to `createBffPushTransport` / `useNotificationInbox` and IndexedDB `deviceId`/`platform` metadata persistence (`persistPushDeviceMeta`, `readPushDeviceMeta`) for Service Worker delivery/click receipts and `pushsubscriptionchange` rotation.
+
+### Fixed
+- Hardened `NotificationBellInbox` (error-safe `markRead`/`markAllRead`, sibling `sr-only` live region, `>= 4.5:1` Live badge contrast, `>= 44px` mobile actions, SPA navigation focus-restore suppression), `NotificationPreferencesCard` (failed PATCH draft rollback, active-typing preservation across refreshes, serialized PATCH queue, `>= 44px` mobile controls), `usePopoverFocusTrap` (`tabIndex < 0` & `<fieldset disabled>` filtering, `summary`/`plaintext-only`/`<svg tabindex="0">` support, `restoreFocus` option), and `templates/firebase-messaging-sw.js` (`clickPath` backslash & ASCII control-char rejection).
+
 ## [0.29.0] - 2026-12-17
 
 ### Changed

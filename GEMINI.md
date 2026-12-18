@@ -1,6 +1,6 @@
 # GEMINI.md — Gemini CLI & Antigravity Agent Guidelines
 
-> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents**  
+> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.30.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Monorepo Workspace)  
 > **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth, Analytics, Web Push Notifications & MCP
 
@@ -46,7 +46,7 @@ The repository consists of 8 domain packages under `packages/*` and an omnibus r
 react-libs/
 ├── packages/
 │   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
-│   ├── ui/        # @abeta.dev/ui (Zero-optional-peer root barrel, 37 leaf subpaths, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── ui/        # @abeta.dev/ui (Zero-optional-peer root barrel, 44 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)
@@ -57,7 +57,7 @@ react-libs/
 │   ├── nextjs-app-router/ # Next.js App Router + Tailwind v4 (@abeta.dev/ui/theme.css) + RSC @abeta.dev/india
 │   └── vite-react-19/     # Vite + React 19 zero-Tailwind (@abeta.dev/ui/style.css) + @abeta.dev/india + @abeta.dev/talent
 ├── public/        # Static Storybook assets: llms.txt, llms-full.txt, context-graph.json, rag-chunks.jsonl, registry.json
-├── skills/        # 9 modular Agent Skills (+ .skills/react-libs/SKILL.md)
+├── skills/        # 9 modular package Agent Skills + 2 review skills (+ .skills/react-libs/SKILL.md)
 ├── src/           # Root omnibus implementation (100% backward compatibility surface)
 ├── scripts/       # Truth gates, leaf-import gate, deprecation window gate, starter check, & AI artifact generator
 └── dist/          # Production build artifacts (ESM, CJS, DTS, CSS)
@@ -103,13 +103,13 @@ Gemini and Antigravity agents must never bypass or disable CI truth gates. The f
 
 ```bash
 # Build packages
-npm run build:packages    # Build all 7 scoped workspace packages
+npm run build:packages    # Build all 8 scoped workspace packages
 npm run build             # Build root omnibus package and compile Tailwind v4 CSS
 
 # Test & Validate
 npm run test              # Run full Vitest suite with coverage
 npm run check:truth       # Run CI Truth Gate (Checks A–I: versions, directives, attw, inventory, RAG/graph, leaf-imports, deprecations, examples, mandatory grounding)
-npm run check:types-packages # Verify zero-ignore-rules attw across all 7 scoped packages
+npm run check:types-packages # Verify zero-ignore-rules attw across all 8 scoped packages
 npm run check:leaf-imports# Verify leaf-import isolation & zero heavy-peer/UI server leaks
 npm run check:deprecations# Verify deprecations.json sunset windows
 npm run check:examples    # Verify examples/* deps & @abeta.dev/* import specifiers
