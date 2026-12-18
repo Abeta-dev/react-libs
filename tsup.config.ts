@@ -64,7 +64,14 @@ export default defineConfig([
     injectStyle: false,
     external: CLIENT_EXTERNAL,
     async onSuccess() {
-      cleanDuplicateUseClientInDir('dist', ['utils.js', 'utils.cjs']);
+      cleanDuplicateUseClientInDir('dist', [
+        'utils.js',
+        'utils.cjs',
+        'analytics/index.js',
+        'analytics/index.cjs',
+        'india/index.js',
+        'india/index.cjs',
+      ]);
     },
   },
   // 2. Dedicated Hook Entry Point (Isolated build eliminates shared DTS chunks e.g. use-toast-[hash].d.ts)

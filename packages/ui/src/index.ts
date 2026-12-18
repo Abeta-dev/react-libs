@@ -15,6 +15,7 @@
  * - `@abeta.dev/ui/carousel` (`embla-carousel-react`)
  * - `@abeta.dev/ui/form` (`react-hook-form`)
  * - `@abeta.dev/ui/confetti` (`canvas-confetti`)
+ * - `@abeta.dev/ui/data-sheet` (`@tanstack/react-table`)
  * - `@abeta.dev/ui/pdf` (`react-pdf` / `pdfjs-dist`) & `@abeta.dev/ui/pdf-canvas` (`pdfjs-dist`)
  */
 
@@ -40,6 +41,7 @@ export * from "./forms/input-otp";
 export * from "./forms/label";
 export * from "./forms/multi-select";
 export * from "./forms/radio-group";
+export * from "./forms/range-inputs";
 export * from "./forms/search-field";
 export * from "./forms/select";
 export * from "./forms/skill-tag-cloud";

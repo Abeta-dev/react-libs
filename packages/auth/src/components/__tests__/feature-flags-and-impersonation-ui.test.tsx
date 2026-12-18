@@ -259,6 +259,9 @@ describe('ImpersonationBanner', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(exitButton).toBeDisabled();
     expect(exitButton).toHaveAttribute('aria-busy', 'true');
+    const spinner = exitButton.querySelector('svg');
+    expect(spinner?.getAttribute('class')).toContain('animate-spin');
+    expect(spinner?.getAttribute('class')).toContain('motion-reduce:animate-none');
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
@@ -310,6 +313,109 @@ describe('ImpersonationBanner', () => {
       expect(screen.getByText('Expired')).toHaveAttribute('role', 'status');
       expect(screen.getByText('Expired')).toHaveAttribute('aria-live', 'polite');
       expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('supports labels i18n, live countdown, onExpired single-fire callback, blockedMessage alert, placement, and semantic tokens', async () => {
+    const onExpired = vi.fn();
+    const { container, rerender } = render(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! - 125_000}
+        placement="bottom"
+        blockedMessage="Write actions are disabled in read-only impersonation mode."
+        onExpired={onExpired}
+        labels={{
+          ariaLabel: 'Session d’emprunt',
+          readOnly: 'Lecture seule',
+          impersonatingPrefix: 'En tant que',
+          exitLabel: 'Quitter',
+          remainingTime: (ms) => `${Math.ceil(ms / 60_000)} min restantes`,
+        }}
+        onExit={vi.fn()}
+      />
+    );
+
+    const region = screen.getByRole('region', { name: 'Session d’emprunt' });
+    expect(region).toHaveAttribute('data-placement', 'bottom');
+    expect(region.className).toContain('fixed');
+    expect(region.className).not.toContain('bg-amber-50');
+    expect(region.className).not.toContain('bg-red-50');
+
+    expect(screen.getByText('Lecture seule')).toBeInTheDocument();
+    expect(screen.getByText('3 min restantes')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Write actions are disabled in read-only impersonation mode.'
+    );
+    expect(onExpired).not.toHaveBeenCalled();
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+
+    // Transition to expired fires onExpired exactly once
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! + 1_000}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={readOnlyClaim.expiresAt! + 2_000}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards synchronous same-tick double-clicks with inFlightRef and wakes at the 60s countdown boundary without jumping to 30s', async () => {
+    vi.useFakeTimers();
+    try {
+      const baseNow = Date.parse('2026-12-18T12:00:00.000Z');
+      vi.setSystemTime(baseNow);
+
+      let resolveExit: (() => void) | undefined;
+      const onExit = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveExit = resolve;
+          })
+      );
+
+      // 60.5s remaining: must wake after 500ms at 60s, NOT sleep 30s and jump to 30s
+      const boundaryClaim: ImpersonationClaim = {
+        actorId: 'ops_boundary',
+        subjectId: 'usr_boundary',
+        mode: 'read_only',
+        expiresAt: baseNow + 60_500,
+      };
+
+      render(<ImpersonationBanner claim={boundaryClaim} onExit={onExit} />);
+      expect(screen.getByText('2m left')).toBeInTheDocument();
+
+      // Advance 500ms -> hits exact 60_000ms threshold; next tick 1s later shows 59s left (not 30s)
+      act(() => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(screen.getByText('59s left')).toBeInTheDocument();
+
+      // Same-tick synchronous double-click inside a single act() before disabled prop commits
+      const exitButton = screen.getByRole('button', { name: 'End Session' });
+      act(() => {
+        exitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        exitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(onExit).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolveExit?.();
+      });
     } finally {
       vi.useRealTimers();
     }

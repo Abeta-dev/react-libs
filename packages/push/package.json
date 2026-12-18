@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/push",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
   "keywords": [
     "web-push",

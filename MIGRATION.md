@@ -29,6 +29,31 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.29.0
+
+1. **`Button` Opt-In `debounceSec` Default (`1` → `false`) & WCAG 2.2 AA Mobile Hardening:**
+   - `Button` now defaults `debounceSec` to `false` so synchronous UI controls (tabs, filter toggles, modal triggers, repeatable actions) respond immediately without an unexpected 1-second cooldown. Async mutation buttons that want post-click double-submit cooldown should opt in explicitly with `debounceSec={1}` (or `debounceSec={true}` for 1s, or any positive number of seconds).
+   - Primary, destructive, and secondary `Button` variants now use solid WCAG AA muted disabled tokens (`bg-muted text-muted-foreground border-border`) instead of translucent `opacity-50`; idle buttons omit `aria-busy` (emitting `aria-busy="true"` only while loading); and mobile touch heights are raised (`min-h-10 sm:min-h-9` default, `min-h-10 sm:min-h-8` for `sm`, `min-h-10 min-w-10` for `icon`).
+   - `Input` raises mobile height (`h-11 sm:h-9`) and adds optional `unitPrefix` / `unitSuffix` adornments; `DialogContent`, `SheetContent`, `ToastClose`, and `InstallPwaBanner` raise mobile close targets to `min-h-11 min-w-11 sm:min-h-8 sm:min-w-8` and add i18n `closeLabel`.
+   - `DataTable` removes the invalid `<tr role="button">` ARIA pattern in favor of accessible cell buttons, relaxes its row generic from `<T extends Record<string, unknown>>` to `<T>`, raises pagination touch targets to `min-h-10 sm:min-h-8`, and adds `labels?: DataTableLabels`.
+2. **Deprecation of `@abeta.dev/ui` `ImpersonationBanner` (Sunset `v1.0.0`, Tracked in `deprecations.json`):**
+   - `ImpersonationBanner` in `@abeta.dev/ui` is now `@deprecated` (since `v0.29.0`, scheduled removal `v1.0.0`, preserving an `N+2` minimum deprecation window).
+   - Migrate imports to `ImpersonationBanner` from `@abeta.dev/auth`, which now supports full `labels?: ImpersonationBannerLabels` i18n overrides, live expiry countdown + single-fire `onExpired`, `blockedMessage` assertive alert strip, `placement?: "top" | "bottom" | "inline"`, and 100% semantic design tokens.
+3. **Flagship `<DataSheet>` Subpath (`@abeta.dev/ui/data-sheet`, Optional Peer `@tanstack/react-table`):**
+   - Install optional peer `@tanstack/react-table` (`>=8.20.0 <9.0.0`) only when importing `@abeta.dev/ui/data-sheet`. The `@abeta.dev/ui` root barrel remains 100% free of `@tanstack/react-table`.
+   - Import `DataSheet`, `SheetGrid`, `SheetToolbar`, `SheetCheckbox`, `useSheetState`, `useSheetKeyboard`, `exportSheetCsv`, `copySheetTsv`, and IME-safe editable cells (`EditableTextCell`, `EditableMoneyCell`, `EditableDateCell`, `EditableUrlCell`, `EditableCodeCell`) directly from `@abeta.dev/ui/data-sheet`.
+4. **BigInt-Exact `numericInput`, Multi-Currency Money, IANA Timezone, TSV/Clipboard/Host-Allowlist & `<RangeInputs>`:**
+   - Pure RSC/Node-safe utilities added to `@abeta.dev/core` / `@abeta.dev/core/utils` (and re-exported from `@abeta.dev/ui/utils`): `parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`, `isRangeTextInvalid`, `minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`, `toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`, `sanitizeTsvCell`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `safeAllowedHostUrl`, `createDebouncer`, and `createDebouncedCallback`.
+   - Import `<RangeInputs>` from `@abeta.dev/ui/range-inputs` (or `@abeta.dev/ui`) for BigInt draft-safe min/max numeric filters with `>= 44px` mobile inputs and WCAG `aria-describedby` live validation.
+5. **Component & Hook Upgrades (100% Backward Compatible):**
+   - `ResponsiveDialog`: adds `variant?: "modal" | "drawer"`, `titlePrefix`, `titleBadge`, `titleAs`.
+   - `AccessibleTabBar`: adds `mobileLayout?: "scroll" | "wrap" | "wrap-all" | "grid-2" | "grid-3"`, automatic `scrollIntoView` on active tab focus/selection, and `controlsPanels?: boolean` (defaults to `Boolean(idPrefix)` to prevent dangling `aria-controls` on standalone filter bars).
+   - `EmptyState`: adds `align?: "center" | "left"`, `headingAs`, and custom `action?: ReactNode` slot.
+   - `useFocusTrap`: adds ref-counted `lockBodyScroll`, `stopEscapePropagation`, and hidden/inert ancestor checks.
+   - `useDebounce` & `useDebouncedCallback`: adds `{ immediateEmpty?: boolean }` option on `useDebounce` and new `useDebouncedCallback` hook.
+
+---
+
 ## Upgrading to v0.28.0
 
 1. **New `@abeta.dev/core` Workspace Package:** Pure RSC utilities (`@abeta.dev/core`, `@abeta.dev/core/utils`) and SSR-hydration-safe React 18/19 hooks (`@abeta.dev/core/hooks`) now ship in a zero-Radix, zero-Lucide standalone package. Existing `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks` imports remain 100% backward compatible via facade re-exports.

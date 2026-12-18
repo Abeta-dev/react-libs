@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.29.0] - 2026-12-17
+
+### Changed
+- Synchronized monorepo release to `0.29.0`.
+
 ## [0.28.0] - 2026-12-17
 
 ### Changed

@@ -36,8 +36,12 @@ export {
   type FeatureFlagMap,
 } from './feature-flags';
 export {
+  IMPERSONATION_ERROR_CODES,
+  IMPERSONATION_HEADERS,
+  getImpersonationRemainingMs,
   isImpersonationExpired,
   parseImpersonationClaim,
   type ImpersonationClaim,
+  type ImpersonationErrorCode,
   type ImpersonationMode,
 } from './impersonation';

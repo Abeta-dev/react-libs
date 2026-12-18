@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -7,31 +9,27 @@ import { cn } from "../lib/utils"
 import { useClickBackpressure } from "../hooks/use-click-backpressure"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
   " hover-elevate active-elevate-2",
   {
     variants: {
       variant: {
         default:
-          // @replit: no hover, and add primary border
-          "bg-primary text-primary-foreground border border-primary-border",
+          "bg-primary text-primary-foreground border border-primary-border disabled:bg-muted disabled:text-muted-foreground disabled:border-border disabled:shadow-none",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm border-destructive-border",
+          "bg-destructive text-destructive-foreground shadow-sm border-destructive-border disabled:bg-muted disabled:text-muted-foreground disabled:border-border disabled:shadow-none",
         outline:
-          "border border-button-outline shadow-xs active:shadow-none",
-        // filled with lower opacity — clear distinction from the default primary button
+          "border border-button-outline shadow-xs active:shadow-none disabled:opacity-50",
         secondary:
-          "border bg-primary/10 text-primary border-primary/20 hover:bg-primary/15",
-        // @replit no hover, transparent border
-        ghost: "border border-transparent",
-        link: "text-primary underline underline-offset-4 hover:opacity-80",
+          "border bg-primary/10 text-primary border-primary/20 hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground disabled:border-border",
+        ghost: "border border-transparent disabled:opacity-50",
+        link: "text-primary underline underline-offset-4 hover:opacity-80 disabled:opacity-50",
       },
       size: {
-        // @replit changed sizes
-        default: "min-h-9 px-4 py-2",
-        sm: "min-h-8 rounded-md px-3 text-xs",
-        lg: "min-h-10 rounded-md px-8",
-        icon: "h-9 w-9",
+        default: "min-h-10 sm:min-h-9 px-4 py-2",
+        sm: "min-h-10 sm:min-h-8 rounded-md px-3 text-xs",
+        lg: "min-h-11 sm:min-h-10 rounded-md px-8",
+        icon: "min-h-10 min-w-10 sm:min-h-9 sm:min-w-9 h-10 w-10 sm:h-9 sm:w-9",
       },
     },
     defaultVariants: {
@@ -53,15 +51,52 @@ export interface ButtonProps
   /** Label shown next to the spinner when isLoading is true. Defaults to children. */
   loadingText?: string
   /**
-   * Cooldown duration in seconds to prevent rapid multiple clicks.
-   * Pass any number in seconds (e.g. 1, 0.5, 2) or `true` for the default 1 second.
-   * Pass `false` or `0` to disable debouncing.
+   * Opt-in cooldown duration in seconds to prevent rapid multiple clicks.
+   * Defaults to `false` (no automatic click dropping).
+   * Pass any positive number in seconds (e.g. `1`, `0.5`, `2`) or `true` for a 1 second cooldown.
    */
   debounceSec?: number | boolean | undefined
   /**
    * Callback invoked when a click is blocked by cooldown or in-flight backpressure.
    */
   onBlocked?: ((reason: 'in_flight' | 'cooldown') => void) | undefined
+}
+
+function resolveDebounceSec(debounceSec: number | boolean | undefined): number | false {
+  if (debounceSec === true) return 1
+  if (typeof debounceSec === "number" && debounceSec > 0) return debounceSec
+  return false
+}
+
+function renderButtonContent(
+  children: React.ReactNode,
+  isEffectiveLoading: boolean,
+  loadingText: string | undefined,
+  canRenderAsSlot: boolean
+): React.ReactNode {
+  if (!isEffectiveLoading) return children
+  const spinner = (
+    <Loader2
+      className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
+      aria-hidden="true"
+    />
+  )
+  if (canRenderAsSlot && React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    return React.cloneElement(
+      children,
+      undefined,
+      <>
+        {spinner}
+        {loadingText ?? children.props.children}
+      </>
+    )
+  }
+  return (
+    <>
+      {spinner}
+      {loadingText ?? children}
+    </>
+  )
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -73,7 +108,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       asChild = false,
       isLoading = false,
       loadingText,
-      debounceSec,
+      debounceSec = false,
       onBlocked,
       onClick,
       children,
@@ -82,17 +117,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    let effectiveDebounceSec: number | false
-    if (debounceSec === false) {
-      effectiveDebounceSec = false
-    } else if (typeof debounceSec === "number") {
-      effectiveDebounceSec = debounceSec
-    } else {
-      effectiveDebounceSec = 1
-    }
-
-    const isDebounceDisabled =
-      effectiveDebounceSec === false || effectiveDebounceSec <= 0
+    const effectiveDebounceSec = resolveDebounceSec(debounceSec)
+    const isDebounceDisabled = effectiveDebounceSec === false
 
     const { execute: debouncedOnClick, isPending } = useClickBackpressure(onClick, {
       debounceSec: isDebounceDisabled ? false : effectiveDebounceSec,
@@ -111,34 +137,19 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         : (e) => { void debouncedOnClick(e) }
     }
 
-    let renderedContent: React.ReactNode = children
-    if (isEffectiveLoading) {
-      if (canRenderAsSlot) {
-        const childEl = children
-        renderedContent = React.cloneElement(
-          childEl,
-          undefined,
-          <>
-            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
-            {loadingText ?? childEl.props.children}
-          </>
-        )
-      } else {
-        renderedContent = (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
-            {loadingText ?? children}
-          </>
-        )
-      }
-    }
+    const renderedContent = renderButtonContent(
+      children,
+      isEffectiveLoading,
+      loadingText,
+      canRenderAsSlot
+    )
 
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || isEffectiveLoading}
-        aria-busy={isLoading || isPending}
+        aria-busy={isEffectiveLoading ? true : undefined}
         aria-disabled={canRenderAsSlot ? disabled || isEffectiveLoading : undefined}
         onClick={handleClick}
         {...props}

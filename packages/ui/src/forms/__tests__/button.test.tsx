@@ -63,12 +63,24 @@ describe('Button Comprehensive Interaction Suite', () => {
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('should debounce rapid clicks within the default 1s cooldown window', async () => {
+    it('should allow rapid clicks by default (opt-in debounceSec defaults to false)', () => {
+        const handleClick = vi.fn();
+        render(<Button onClick={handleClick}>Immediate Action</Button>);
+        const btn = screen.getByRole('button', { name: /immediate action/i });
+
+        expect(btn).not.toHaveAttribute('aria-busy');
+        btn.click();
+        btn.click();
+        btn.click();
+        expect(handleClick).toHaveBeenCalledTimes(3);
+    });
+
+    it('should debounce rapid clicks when opt-in debounceSec={1} is passed', async () => {
         vi.useFakeTimers();
         try {
             const handleClick = vi.fn();
             const onBlocked = vi.fn();
-            render(<Button onClick={handleClick} onBlocked={onBlocked}>Debounced Action</Button>);
+            render(<Button debounceSec={1} onClick={handleClick} onBlocked={onBlocked}>Debounced Action</Button>);
             const btn = screen.getByRole('button', { name: /debounced action/i });
 
             btn.click();
@@ -130,7 +142,7 @@ describe('Button Comprehensive Interaction Suite', () => {
         });
 
         render(
-            <Button onClick={asyncAction}>
+            <Button debounceSec={1} onClick={asyncAction}>
                 Async Trigger
             </Button>
         );
@@ -142,13 +154,16 @@ describe('Button Comprehensive Interaction Suite', () => {
         expect(asyncAction).toHaveBeenCalledTimes(1);
         expect(btn).toBeDisabled();
         expect(btn).toHaveAttribute('aria-busy', 'true');
-        expect(btn.querySelector('.animate-spin')).toBeInTheDocument();
+        const spinner = btn.querySelector('.animate-spin');
+        expect(spinner).toBeInTheDocument();
+        expect(spinner).toHaveAttribute('aria-hidden', 'true');
+        expect(spinner?.getAttribute('class')).toContain('motion-reduce:animate-none');
 
         await act(async () => {
             resolvePromise();
         });
         expect(btn).not.toBeDisabled();
-        expect(btn).toHaveAttribute('aria-busy', 'false');
+        expect(btn).not.toHaveAttribute('aria-busy');
     });
 
     it('should set aria-busy and render spinner when isLoading is true', () => {

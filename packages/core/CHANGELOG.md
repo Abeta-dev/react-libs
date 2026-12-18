@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.29.0] - 2026-12-17
+
+### Added
+- Added BigInt-exact non-negative scaled numeric input utilities (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`, `isRangeTextInvalid`) to `@abeta.dev/core` and `@abeta.dev/core/utils`.
+- Added multi-currency integer minor-unit money utilities (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA timezone date utilities (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), CWE-1236-safe TSV & CSV download utilities (`sanitizeTsvCell`, `buildTsv`, `downloadCsv`), universal clipboard helper (`copyTextSafe`), exact hostname-allowlist validator (`safeAllowedHostUrl`), and pure debounce factories (`createDebouncer`, `createDebouncedCallback`).
+- Upgraded `useFocusTrap` with ref-counted `lockBodyScroll`, `stopEscapePropagation`, and hidden/`[inert]` ancestor visibility checks, and upgraded `useDebounce` with `{ immediateEmpty?: boolean }` plus `useDebouncedCallback`.
+
 ## [0.28.0] - 2026-12-17
 
 ### Added

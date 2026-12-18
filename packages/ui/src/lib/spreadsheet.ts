@@ -1,12 +1,17 @@
 export {
   buildCsv,
+  buildTsv,
   csvSafeCell,
+  downloadCsv,
   normalizeCsvHeader,
   parseCsv,
   sanitizeSpreadsheetValue,
+  sanitizeTsvCell,
   type CsvBuildOptions,
   type CsvColumnSpec,
   type CsvParseError,
+  type DownloadCsvOptions,
   type ParseCsvOptions,
   type ParseCsvResult,
+  type TsvBuildOptions,
 } from "@abeta.dev/core/utils";

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-17
+
+### Added
+- Added flagship Excel-like spreadsheet grid subpath `@abeta.dev/ui/data-sheet` (`DataSheet`, `SheetGrid`, `SheetToolbar`, `SheetCheckbox`, `useSheetState`, `useSheetKeyboard`, `isCellInRange`, `extractSheetMatrix`, `exportSheetCsv`, `copySheetTsv`, `normalizeSelectionRange`, `formatSelectionTsv`, `EditableTextCell`, `EditableMoneyCell`, `EditableDateCell`, `EditableUrlCell`, `EditableCodeCell`, `DEFAULT_DATA_SHEET_LABELS`, `DataSheetLabels`, `DataSheetColumnMeta`, `DataSheetProps`, `SheetDensity`, `SheetStorageAdapter`) backed by optional peer `@tanstack/react-table` (`>=8.20.0 <9.0.0`), with keyboard grid navigation (Arrow/Home/End/F2/Space/Ctrl+C and Shift+Click range selection), IME-safe editable cells, frozen left columns (auto-unpinned below `sm`), density toggle, sticky totals footer, override-only persistence, CWE-1236-safe TSV/CSV export, and full i18n `labels`, while keeping the `@abeta.dev/ui` root barrel 100% free of `@tanstack/react-table`.
+- Added standalone WCAG 2.2 AA numeric range input primitive `RangeInputs` (`@abeta.dev/ui/range-inputs` and `@abeta.dev/ui`, with `RangeInputsProps`, `RangeInputsLabels`, `RangeInputsValue`) featuring BigInt-exact live draft preservation, `>= 44px` mobile touch targets, `aria-describedby` live validation alerts, and `labels` i18n overrides.
+- Added pure RSC/Node-safe utilities to `@abeta.dev/core` / `@abeta.dev/core/utils` (re-exported by `@abeta.dev/ui/utils` and `@abeta.dev/react-libs/utils`): BigInt-exact numeric input helpers (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`, `isRangeTextInvalid`), multi-currency integer minor-unit money helpers (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA timezone helpers (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), spreadsheet/clipboard/URL safety helpers (`sanitizeTsvCell`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `safeAllowedHostUrl`), and pure Node-testable debounce factories (`createDebouncer`, `createDebouncedCallback`).
+- Added `useDebouncedCallback` and `{ immediateEmpty?: boolean }` support on `useDebounce` (`@abeta.dev/core/hooks`, `@abeta.dev/ui/hooks`), plus ref-counted `lockBodyScroll`, `stopEscapePropagation`, and hidden/inert ancestor filtering on `useFocusTrap`.
+- Added `variant?: "modal" | "drawer"`, `titlePrefix`, `titleBadge`, and `titleAs` on `ResponsiveDialog`; `mobileLayout` (`"scroll" | "wrap" | "wrap-all" | "grid-2" | "grid-3"`), automatic `scrollIntoView` on active tab focus/selection, and `controlsPanels` on `AccessibleTabBar`; `align`, `headingAs`, and custom `action` slot on `EmptyState`; and optional `unitPrefix` / `unitSuffix` adornments on `Input`.
+- Enhanced `@abeta.dev/auth` `ImpersonationBanner` with `labels` (`ImpersonationBannerLabels`), live expiry countdown and single-fire `onExpired` callback, `blockedMessage` assertive alert banner, `placement` (`"top" | "bottom" | "inline"`), and 100% semantic design tokens.
+
+### Fixed
+- Fixed WCAG 2.2 AA and 390px mobile accessibility across core UI primitives: removed invalid clickable row button roles from `DataTable` in favor of accessible cell buttons, relaxed `DataTable` generic constraints to `<T>`, added `labels` (`DataTableLabels`) i18n and `aria-hidden` on sort icons, raised pagination and `Button` / `Input` mobile touch targets, raised `DialogContent`, `SheetContent`, `ToastClose`, and `InstallPwaBanner` close buttons to `>= 44px` on mobile with i18n `closeLabel`, applied solid WCAG AA muted disabled styles on primary/destructive `Button` variants, added `aria-hidden` and `motion-reduce:animate-none` on loading spinners, and omitted `aria-busy` on idle `Button` elements.
+- Fixed dangling `aria-controls` axe violations in `AccessibleTabBar` when rendered as a standalone filter bar without associated tab panels (`controlsPanels`).
+
+### Changed
+- Changed `Button` default `debounceSec` from `1` to `false` (opt-in double-click backpressure — pass `debounceSec={1}` or `debounceSec={true}` explicitly to enable post-click cooldown; documented in `MIGRATION.md`).
+- Updated `SECURITY.md` supported series to `0.29.x`, regenerated AI/RAG/context-graph artifacts, and synchronized all 9 workspace packages to `0.29.0`.
+
+### Deprecated
+- Deprecated duplicate `ImpersonationBanner` in `@abeta.dev/ui` (registered in `deprecations.json`, `deprecatedSince: "0.29.0"`, scheduled removal `v1.0.0`) in favor of `ImpersonationBanner` from `@abeta.dev/auth`.
+
 ## [0.28.0] - 2026-12-17
 
 ### Added

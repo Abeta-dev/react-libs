@@ -9,44 +9,128 @@ const FOCUSABLE_SELECTOR = [
   "input:not([disabled]):not([type='hidden'])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  "summary",
   "iframe",
   "object",
   "embed",
-  "[contenteditable='true']",
+  "[contenteditable]:not([contenteditable='false'])",
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
-const activeTrapStack: HTMLElement[] = [];
+export interface UseFocusTrapOptions {
+  /**
+   * Acquires a globally ref-counted `document.body.style.overflow = "hidden"` lock
+   * while active so nested/stacked modals restore scrolling only when the last modal closes.
+   * Default: `false`.
+   */
+  lockBodyScroll?: boolean | undefined;
+  /**
+   * Calls `event.stopPropagation()` and `event.stopImmediatePropagation()` when Escape
+   * is handled by the active topmost trap so outer keydown listeners do not also react.
+   * Default: `false`.
+   */
+  stopEscapePropagation?: boolean | undefined;
+}
 
-function isElementFocusable(el: HTMLElement): boolean {
-  if (el.hasAttribute("disabled") || el.hidden) {
+const activeTrapStack: HTMLElement[] = [];
+let activeScrollLocks = 0;
+let savedBodyOverflow: string | null = null;
+
+function acquireBodyScrollLock(): () => void {
+  if (typeof document === "undefined" || !document.body) {
+    return () => {};
+  }
+  if (activeScrollLocks === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  activeScrollLocks += 1;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeScrollLocks = Math.max(0, activeScrollLocks - 1);
+    if (activeScrollLocks === 0 && typeof document !== "undefined" && document.body) {
+      document.body.style.overflow = savedBodyOverflow ?? "";
+      savedBodyOverflow = null;
+    }
+  };
+}
+
+function isNodeOrAncestorHidden(el: HTMLElement, boundary: HTMLElement): boolean {
+  const canComputeStyle =
+    typeof window !== "undefined" && typeof window.getComputedStyle === "function";
+
+  let current: HTMLElement | null = el;
+  while (current) {
+    if (
+      current.hidden ||
+      current.hasAttribute("inert") ||
+      current.getAttribute("aria-hidden") === "true"
+    ) {
+      return true;
+    }
+    if (canComputeStyle) {
+      const style = window.getComputedStyle(current);
+      if (style.display === "none" || style.visibility === "hidden") {
+        return true;
+      }
+    }
+    if (current === boundary) {
+      break;
+    }
+    current = current.parentElement;
+  }
+  return false;
+}
+
+const FORM_CONTROL_TAGS = new Set(["BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
+
+function isDisabledByFieldset(el: HTMLElement): boolean {
+  if (!FORM_CONTROL_TAGS.has(el.tagName)) {
     return false;
   }
-  if (el.getAttribute("aria-hidden") === "true") {
+  let parent = el.parentElement;
+  while (parent) {
+    if (parent.tagName === "FIELDSET" && parent.hasAttribute("disabled")) {
+      const firstLegend = Array.from(parent.children).find((c) => c.tagName === "LEGEND");
+      if (!firstLegend || !firstLegend.contains(el)) {
+        return true;
+      }
+    }
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
+function isElementFocusable(el: HTMLElement, container: HTMLElement): boolean {
+  if (el.hasAttribute("disabled") || isDisabledByFieldset(el)) {
     return false;
+  }
+  try {
+    if (typeof el.matches === "function" && el.matches(":disabled")) {
+      return false;
+    }
+  } catch {
+    // Ignore unsupported pseudo-class in minimal DOM shims
   }
   if (typeof el.closest === "function" && el.closest("[hidden], [inert]")) {
     return false;
   }
-  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
-    const style = window.getComputedStyle(el);
-    if (style.display === "none" || style.visibility === "hidden") {
-      return false;
-    }
-  }
-  return true;
+  return !isNodeOrAncestorHidden(el, container);
 }
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-  return candidates.filter(isElementFocusable);
+  return candidates.filter((el) => isElementFocusable(el, container));
 }
 
 function focusInitialTrapTarget(container: HTMLElement): boolean {
   const initialFocusables = getFocusableElements(container);
   if (initialFocusables.length > 0) {
     if (!container.contains(document.activeElement)) {
-      initialFocusables[0]?.focus();
+      initialFocusables.at(0)?.focus();
     }
     return false;
   }
@@ -59,27 +143,7 @@ function focusInitialTrapTarget(container: HTMLElement): boolean {
   return addedTabIndex;
 }
 
-function handleTrapKeyDown(
-  event: KeyboardEvent,
-  container: HTMLElement,
-  onEscapeRef: { readonly current: (() => void) | undefined }
-): void {
-  // In nested/stacked overlays, only the topmost active trap handles keyboard events.
-  if (activeTrapStack.at(-1) !== container) {
-    return;
-  }
-
-  if (event.key === "Escape") {
-    if (event.defaultPrevented || event.isComposing) return;
-    if (onEscapeRef.current) {
-      event.preventDefault();
-      onEscapeRef.current();
-    }
-    return;
-  }
-
-  if (event.key !== "Tab") return;
-
+function handleTrapTabKey(event: KeyboardEvent, container: HTMLElement): void {
   const focusables = getFocusableElements(container);
   if (focusables.length === 0) {
     event.preventDefault();
@@ -87,8 +151,8 @@ function handleTrapKeyDown(
     return;
   }
 
-  const first = focusables[0];
-  const last = focusables[focusables.length - 1];
+  const first = focusables.at(0);
+  const last = focusables.at(-1);
   if (!first || !last) return;
 
   const activeElement = document.activeElement;
@@ -105,16 +169,68 @@ function handleTrapKeyDown(
   }
 }
 
+function handleTrapCaptureKeyDown(
+  event: KeyboardEvent,
+  container: HTMLElement,
+  onEscapeRef: { readonly current: (() => void) | undefined },
+  stopEscapeRef: { readonly current: boolean }
+): void {
+  if (
+    activeTrapStack.at(-1) !== container ||
+    event.key !== "Escape" ||
+    !stopEscapeRef.current
+  ) {
+    return;
+  }
+  if (event.defaultPrevented || event.isComposing) return;
+  if (onEscapeRef.current) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    onEscapeRef.current();
+  }
+}
+
+function handleTrapKeyDown(
+  event: KeyboardEvent,
+  container: HTMLElement,
+  onEscapeRef: { readonly current: (() => void) | undefined },
+  stopEscapeRef: { readonly current: boolean }
+): void {
+  // In nested/stacked overlays, only the topmost active trap handles keyboard events.
+  if (activeTrapStack.at(-1) !== container) {
+    return;
+  }
+
+  if (event.key === "Escape") {
+    if (stopEscapeRef.current || event.defaultPrevented || event.isComposing) return;
+    if (onEscapeRef.current) {
+      event.preventDefault();
+      onEscapeRef.current();
+    }
+    return;
+  }
+
+  if (event.key === "Tab") {
+    handleTrapTabKey(event, container);
+  }
+}
+
 /**
  * Traps keyboard Tab / Shift+Tab navigation inside `containerRef` while `active` is true,
- * invokes `onEscape` on Escape, and restores focus to the previously focused element on deactivation.
+ * invokes `onEscape` on Escape, optionally acquires a ref-counted body scroll lock and
+ * stops Escape propagation, skips elements inside hidden/`[inert]` ancestors, and restores
+ * focus to the previously focused element on deactivation.
  */
 export function useFocusTrap(
   containerRef: React.RefObject<HTMLElement | null>,
   active: boolean,
-  onEscape?: () => void
+  onEscape?: () => void,
+  options?: UseFocusTrapOptions
 ): void {
   const onEscapeRef = React.useRef(onEscape);
+  const stopEscapeRef = React.useRef(Boolean(options?.stopEscapePropagation));
+  const lockBodyScroll = Boolean(options?.lockBodyScroll);
   const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
@@ -122,20 +238,32 @@ export function useFocusTrap(
   }, [onEscape]);
 
   React.useEffect(() => {
+    stopEscapeRef.current = Boolean(options?.stopEscapePropagation);
+  }, [options?.stopEscapePropagation]);
+
+  React.useEffect(() => {
     if (!active || typeof document === "undefined") return;
     const container = containerRef.current;
     if (!container) return;
 
     activeTrapStack.push(container);
+    const releaseScrollLock = lockBodyScroll ? acquireBodyScrollLock() : null;
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const addedTabIndex = focusInitialTrapTarget(container);
 
-    const onKeyDown = (event: KeyboardEvent) => handleTrapKeyDown(event, container, onEscapeRef);
+    const captureTarget: EventTarget = typeof window !== "undefined" ? window : document;
+    const onCaptureKeyDown = (event: Event) =>
+      handleTrapCaptureKeyDown(event as KeyboardEvent, container, onEscapeRef, stopEscapeRef);
+    const onKeyDown = (event: KeyboardEvent) =>
+      handleTrapKeyDown(event, container, onEscapeRef, stopEscapeRef);
+    captureTarget.addEventListener("keydown", onCaptureKeyDown, true);
     document.addEventListener("keydown", onKeyDown);
 
     return () => {
+      captureTarget.removeEventListener("keydown", onCaptureKeyDown, true);
       document.removeEventListener("keydown", onKeyDown);
+      releaseScrollLock?.();
       const stackIdx = activeTrapStack.lastIndexOf(container);
       if (stackIdx !== -1) activeTrapStack.splice(stackIdx, 1);
       if (addedTabIndex) container.removeAttribute("tabindex");
@@ -145,5 +273,5 @@ export function useFocusTrap(
         previous.focus();
       }
     };
-  }, [active, containerRef]);
+  }, [active, containerRef, lockBodyScroll]);
 }

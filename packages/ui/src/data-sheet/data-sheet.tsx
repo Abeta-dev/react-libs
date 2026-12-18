@@ -1,0 +1,395 @@
+"use client";
+
+import * as React from "react";
+import {
+  getCoreRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type Column,
+  type ColumnDef,
+  type Row,
+  type RowSelectionState,
+  type SortingState,
+} from "@tanstack/react-table";
+import { copyTextSafe } from "@abeta.dev/core/utils";
+import { cn } from "../lib/utils";
+import { SheetCheckbox } from "./sheet-checkbox";
+import {
+  copySheetTsv,
+  exportSheetCsv,
+  formatSelectionTsv,
+  normalizeSelectionRange,
+  type SheetExportColumn,
+} from "./sheet-export";
+import { SheetGrid } from "./sheet-grid";
+import { SheetToolbar } from "./sheet-toolbar";
+import {
+  resolveDataSheetLabels,
+  type DataSheetColumnMeta,
+  type DataSheetProps,
+  type ResolvedDataSheetLabels,
+  type SheetCellCoord,
+  type SheetSelectionRange,
+} from "./types";
+import { useSheetKeyboard } from "./use-sheet-keyboard";
+import { useSheetState } from "./use-sheet-state";
+
+const SELECT_COLUMN_ID = "__sheet_select__";
+
+function buildSelectionColumn<TData>(
+  labels: ResolvedDataSheetLabels
+): ColumnDef<TData, unknown> {
+  return {
+    id: SELECT_COLUMN_ID,
+    size: 48,
+    minSize: 44,
+    maxSize: 56,
+    enableSorting: false,
+    enableHiding: false,
+    enableResizing: false,
+    meta: { pinned: "left", align: "center" } satisfies DataSheetColumnMeta<TData>,
+    header: ({ table }) => (
+      <SheetCheckbox
+        checked={table.getIsAllRowsSelected()}
+        indeterminate={table.getIsSomeRowsSelected()}
+        onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
+        ariaLabel={labels.selectAllRows}
+      />
+    ),
+    cell: ({ row }) => (
+      <SheetCheckbox
+        checked={row.getIsSelected()}
+        indeterminate={row.getIsSomeSelected()}
+        onCheckedChange={(checked) => row.toggleSelected(checked)}
+        ariaLabel={labels.selectRow(row.index)}
+      />
+    ),
+  };
+}
+
+function findGridCell(
+  tableEl: HTMLTableElement | null,
+  coord: SheetCellCoord
+): HTMLTableCellElement | null {
+  if (!tableEl) return null;
+  return tableEl.querySelector<HTMLTableCellElement>(
+    `td[data-row="${coord.row}"][data-col="${coord.col}"]`
+  );
+}
+
+function readRowCellValue<TData>(row: Row<TData>, col: Column<TData, unknown>): unknown {
+  const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
+  if (meta?.exportValue) {
+    return meta.exportValue(row.original);
+  }
+  const value = row.getValue(col.id);
+  if (value !== undefined) return value;
+  if (
+    !col.accessorFn &&
+    "accessorKey" in col.columnDef &&
+    row.original !== null &&
+    typeof row.original === "object"
+  ) {
+    const desc = Object.getOwnPropertyDescriptor(row.original, col.id);
+    if (desc !== undefined) return desc.value;
+  }
+  return undefined;
+}
+
+function toExportColumns<TData>(
+  columns: ReadonlyArray<Column<TData, unknown>>
+): SheetExportColumn<Row<TData>>[] {
+  return columns
+    .filter((col) => col.id !== SELECT_COLUMN_ID)
+    .map((col) => {
+      const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
+      const header =
+        meta?.exportHeader ??
+        (typeof col.columnDef.header === "string" ? col.columnDef.header : col.id);
+      return {
+        id: col.id,
+        header,
+        getValue: (row: Row<TData>) => readRowCellValue(row, col),
+      };
+    });
+}
+
+function buildSelectedRangeTsv<TData>(
+  rows: ReadonlyArray<Row<TData>>,
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>,
+  range: SheetSelectionRange
+): string | null {
+  const { minRow, maxRow, minCol, maxCol } = normalizeSelectionRange(range);
+  const selectedCols = visibleColumns
+    .slice(minCol, maxCol + 1)
+    .filter((col) => col.id !== SELECT_COLUMN_ID);
+  if (selectedCols.length === 0) return null;
+
+  const slicedRows = rows.slice(minRow, maxRow + 1);
+  if (slicedRows.length === 0) return null;
+
+  const matrix = slicedRows.map((r) => selectedCols.map((col) => readRowCellValue(r, col)));
+  return formatSelectionTsv(matrix, {
+    anchor: { row: 0, col: 0 },
+    focus: { row: matrix.length - 1, col: selectedCols.length - 1 },
+  });
+}
+
+function useControlledRowSelection(
+  controlledSelection: RowSelectionState | undefined,
+  onRowSelectionChange: ((next: RowSelectionState) => void) | undefined
+): [RowSelectionState, (updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)) => void] {
+  const [internalSelection, setInternalSelection] = React.useState<RowSelectionState>({});
+  const selectionState = controlledSelection ?? internalSelection;
+  const setSelection = React.useCallback(
+    (updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)) => {
+      const next = typeof updater === "function" ? updater(selectionState) : updater;
+      if (controlledSelection === undefined) setInternalSelection(next);
+      onRowSelectionChange?.(next);
+    },
+    [controlledSelection, onRowSelectionChange, selectionState]
+  );
+  return [selectionState, setSelection];
+}
+
+function useTransientCopiedFlag(): [boolean, () => void] {
+  const [copiedFeedback, setCopiedFeedback] = React.useState(false);
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const flash = React.useCallback(() => {
+    setCopiedFeedback(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopiedFeedback(false), 1800);
+  }, []);
+
+  return [copiedFeedback, flash];
+}
+
+interface UseSheetIoOptions<TData> {
+  rows: ReadonlyArray<Row<TData>>;
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>;
+  exportFilename: string;
+  readOnly: boolean;
+  gridRef: React.RefObject<HTMLTableElement | null>;
+  flashCopied: () => void;
+  onCopyTsv?: ((tsv: string) => void) | undefined;
+  onExportCsv?: ((csv: string) => void) | undefined;
+}
+
+function useSheetIoHandlers<TData>({
+  rows,
+  visibleColumns,
+  exportFilename,
+  readOnly,
+  gridRef,
+  flashCopied,
+  onCopyTsv,
+  onExportCsv,
+}: UseSheetIoOptions<TData>) {
+  const exportCols = React.useMemo(() => toExportColumns(visibleColumns), [visibleColumns]);
+
+  const handleCopyRange = React.useCallback(
+    (range: SheetSelectionRange) => {
+      const tsv = buildSelectedRangeTsv(rows, visibleColumns, range);
+      if (tsv === null) return;
+      void copyTextSafe(tsv).then((copied) => {
+        if (copied) {
+          flashCopied();
+          onCopyTsv?.(tsv);
+        }
+      });
+    },
+    [flashCopied, onCopyTsv, rows, visibleColumns]
+  );
+
+  const handleCopyAllTsv = React.useCallback(() => {
+    void copySheetTsv(rows, exportCols).then(({ tsv, copied }) => {
+      if (copied) {
+        flashCopied();
+        onCopyTsv?.(tsv);
+      }
+    });
+  }, [exportCols, flashCopied, onCopyTsv, rows]);
+
+  const handleExportCsv = React.useCallback(() => {
+    const { csv } = exportSheetCsv(exportFilename, rows, exportCols);
+    onExportCsv?.(csv);
+  }, [exportCols, exportFilename, onExportCsv, rows]);
+
+  const handleStartEdit = React.useCallback(
+    (coord: SheetCellCoord) => {
+      if (readOnly) return;
+      findGridCell(gridRef.current, coord)
+        ?.querySelector<HTMLButtonElement>('[data-sheet-edit-trigger="true"]')
+        ?.click();
+    },
+    [gridRef, readOnly]
+  );
+
+  return { handleCopyRange, handleCopyAllTsv, handleExportCsv, handleStartEdit };
+}
+
+function useDataSheetController<TData>(props: DataSheetProps<TData>) {
+  const {
+    columns,
+    data,
+    getRowId,
+    readOnly = false,
+    storageKey,
+    storageAdapter,
+    defaultDensity = "comfortable",
+    initialSorting = [],
+    exportFilename = "sheet-export.csv",
+    enableColumnResizing = true,
+    enableRowSelection = false,
+    rowSelection: controlledSelection,
+    onRowSelectionChange,
+    labels: labelOverrides,
+    onCopyTsv,
+    onExportCsv,
+  } = props;
+
+  const labels = React.useMemo(() => resolveDataSheetLabels(labelOverrides), [labelOverrides]);
+  const sheetState = useSheetState({ storageKey, storageAdapter, defaultDensity });
+  const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
+  const [globalFilter, setGlobalFilter] = React.useState("");
+  const [selectionState, setSelection] = useControlledRowSelection(controlledSelection, onRowSelectionChange);
+  const [copiedFeedback, flashCopied] = useTransientCopiedFlag();
+  const gridRef = React.useRef<HTMLTableElement | null>(null);
+
+  const effectiveColumns = React.useMemo<ColumnDef<TData, unknown>[]>(
+    () => (enableRowSelection ? [buildSelectionColumn<TData>(labels), ...columns] : columns),
+    [columns, enableRowSelection, labels]
+  );
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 hook intentionally returns mutable table methods
+  const table = useReactTable({
+    data,
+    columns: effectiveColumns,
+    ...(getRowId ? { getRowId } : {}),
+    state: {
+      sorting,
+      globalFilter,
+      columnSizing: sheetState.columnSizing,
+      columnVisibility: sheetState.columnVisibility,
+      rowSelection: selectionState,
+    },
+    columnResizeMode: "onChange",
+    enableColumnResizing,
+    enableRowSelection,
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    onColumnSizingChange: sheetState.onColumnSizingChange,
+    onColumnVisibilityChange: sheetState.onColumnVisibilityChange,
+    onRowSelectionChange: setSelection,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+  });
+
+  const rows = table.getRowModel().rows;
+  const visibleColumns = table.getVisibleLeafColumns();
+  const io = useSheetIoHandlers({
+    rows,
+    visibleColumns,
+    exportFilename,
+    readOnly,
+    gridRef,
+    flashCopied,
+    onCopyTsv,
+    onExportCsv,
+  });
+
+  const handleFocusCell = React.useCallback((coord: SheetCellCoord) => {
+    findGridCell(gridRef.current, coord)?.focus();
+  }, []);
+
+  const keyboard = useSheetKeyboard({
+    rowCount: rows.length,
+    colCount: visibleColumns.length,
+    onStartEdit: io.handleStartEdit,
+    onToggleRowSelection: enableRowSelection ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
+    onCopyRange: io.handleCopyRange,
+    onFocusCell: handleFocusCell,
+  });
+
+  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, gridRef, table, io, keyboard };
+}
+
+/**
+ * Interactive Excel-like data sheet powered by optional `@tanstack/react-table` v8.
+ *
+ * Supports frozen left columns (auto-unpinned `< sm`), override-only persisted column
+ * resizing & visibility, density toggle (`compact` | `comfortable`), sticky totals footer,
+ * keyboard grid navigation (`Arrow*`, `Home`/`End`, `F2`/`Enter`, `Space`, `Ctrl/Cmd+C`),
+ * `Shift+Click` range selection, IME-safe inline cell editing, and CWE-1236-safe TSV/CSV export.
+ */
+export function DataSheet<TData>(props: DataSheetProps<TData>) {
+  const {
+    readOnly = false,
+    enableSearch = true,
+    enableExport = true,
+    enableColumnVisibility = true,
+    enableColumnResizing = true,
+    bulkActions,
+    toolbarEnd,
+    caption,
+    maxHeightClassName = "max-h-[70vh]",
+    className,
+  } = props;
+
+  const ctrl = useDataSheetController(props);
+  const selectedRows = ctrl.table.getSelectedRowModel().rows.map((r) => r.original);
+  const toggleableColumns = ctrl.table
+    .getAllLeafColumns()
+    .filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
+
+  return (
+    <div
+      data-slot="data-sheet"
+      data-readonly={readOnly ? "true" : "false"}
+      className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}
+    >
+      <SheetToolbar
+        globalFilter={ctrl.globalFilter}
+        onGlobalFilterChange={ctrl.setGlobalFilter}
+        enableSearch={enableSearch}
+        density={ctrl.sheetState.density}
+        onDensityChange={ctrl.sheetState.setDensity}
+        enableColumnVisibility={enableColumnVisibility}
+        toggleableColumns={toggleableColumns}
+        hasLayoutOverrides={ctrl.sheetState.hasOverrides}
+        onResetLayout={ctrl.sheetState.resetLayout}
+        enableExport={enableExport}
+        onCopyTsv={ctrl.io.handleCopyAllTsv}
+        onExportCsv={ctrl.io.handleExportCsv}
+        copiedFeedback={ctrl.copiedFeedback}
+        selectedCount={selectedRows.length}
+        bulkActionsNode={bulkActions ? bulkActions(selectedRows) : null}
+        toolbarEnd={toolbarEnd}
+        labels={ctrl.labels}
+      />
+      <SheetGrid
+        table={ctrl.table}
+        density={ctrl.sheetState.density}
+        enableColumnResizing={enableColumnResizing}
+        activeCell={ctrl.keyboard.activeCell}
+        selectionRange={ctrl.keyboard.selectionRange}
+        onCellClick={ctrl.keyboard.handleCellClick}
+        onCellKeyDown={ctrl.keyboard.handleCellKeyDown}
+        gridRef={ctrl.gridRef}
+        caption={caption}
+        maxHeightClassName={maxHeightClassName}
+        hasFilter={ctrl.globalFilter.trim().length > 0}
+        labels={ctrl.labels}
+      />
+    </div>
+  );
+}

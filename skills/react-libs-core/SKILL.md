@@ -1,9 +1,9 @@
 ---
 name: react-libs-core
-description: Implementation guide for @abeta.dev/core (v0.28.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils) and SSR-hydration-safe React 18/19 hooks (./hooks) including useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useKeyedAsyncResource, useMutationAction, and useFocusTrap.
+description: Implementation guide for @abeta.dev/core (v0.29.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils) and SSR-hydration-safe React 18/19 hooks (./hooks) including useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useKeyedAsyncResource, useMutationAction, and useFocusTrap.
 ---
 
-# `@abeta.dev/core` Skill (`v0.28.0`)
+# `@abeta.dev/core` Skill (`v0.29.0`)
 
 ## Installation
 
@@ -15,8 +15,8 @@ npm install @abeta.dev/core
 
 | Subpath | Directive | Contents |
 | :--- | :--- | :--- |
-| `@abeta.dev/core` & `@abeta.dev/core/utils` | **RSC / Server-Safe (Zero React, Zero DOM)** | `cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument` / `buildPrintDocumentHtml` |
-| `@abeta.dev/core/hooks` | `'use client'` | SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `SSR_DEFAULT_PLATFORM_INFO`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useIsMobile`) with zero Radix UI, Recharts, or Lucide bloat |
+| `@abeta.dev/core` & `@abeta.dev/core/utils` | **RSC / Server-Safe (Zero React, Zero DOM)** | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `parseCsv`, `normalizeCsvHeader`, BigInt `parseNonNeg` / `formatScaled` / `syncRangeText` / `resolveSiblingBound`, multi-currency `minorFactor` / `toMinor` / `fromMinor` / `formatMinorCurrency` / `formatUnitCost`, IANA TZ `toISO` / `isoToDateInput` / `dateInputToEndOfDayISO` / `sameTimezone` / `utcHourLocal`, `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus`, `printHtmlDocument` / `buildPrintDocumentHtml` |
+| `@abeta.dev/core/hooks` | `'use client'` | SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `SSR_DEFAULT_PLATFORM_INFO`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap` with ref-counted `lockBodyScroll`, `useClickBackpressure`, `useDebounce` with `immediateEmpty`, `useDebouncedCallback`, `useIsMobile`) with zero Radix UI, Recharts, or Lucide bloat |
 
 ## SSR Hydration & Early PWA Capture Patterns
 

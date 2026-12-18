@@ -5,6 +5,7 @@ import { AppSplashScreen } from "../feedback/app-splash-screen";
 import { MobileBottomNav, type MobileNavItem } from "../navigation/mobile-bottom-nav";
 import { InstallPwaBanner } from "../feedback/install-pwa-banner";
 import { Banner } from "../feedback/banner";
+import { initPwaInstallCapture } from "../../../../packages/core/src/hooks/use-pwa-install";
 import { Home, Users, Bell, Package, Building2, WifiOff } from "lucide-react";
 
 const mockPlatformState = {
@@ -22,9 +23,14 @@ vi.mock("../../../hooks/use-platform", () => ({
   usePlatform: () => mockPlatformState,
 }));
 
+vi.mock("../../../../packages/ui/src/hooks/use-platform", () => ({
+  usePlatform: () => mockPlatformState,
+}));
+
 describe("Mobile & PWA UI Components", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    initPwaInstallCapture()();
     mockPlatformState.isIOS = false;
     mockPlatformState.isAndroid = false;
     mockPlatformState.isMobile = false;
@@ -161,6 +167,10 @@ describe("Mobile & PWA UI Components", () => {
       });
 
       expect(screen.getByText("Install Vendor Portal PWA")).toBeInTheDocument();
+      // Semantic landmark without aria-live and no hardcoded h4 heading
+      const aside = screen.getByRole("region", { name: "Install Vendor Portal PWA Banner" });
+      expect(aside).not.toHaveAttribute("aria-live");
+      expect(aside.querySelector("h4")).toBeNull();
       expect(
         screen.getByText("Install for fast offline order processing.")
       ).toBeInTheDocument();

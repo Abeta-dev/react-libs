@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.28.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 37 standalone leaf subpaths, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.29.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 39 standalone leaf subpaths (incl. flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.28.0`)
+# `@abeta.dev/ui` Skill (`v0.29.0`)
 
 ## Installation
 
@@ -24,11 +24,13 @@ npm install @abeta.dev/ui lucide-react
 | `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`), `:root` / `.dark` variables, and cascade layers |
 | `@abeta.dev/ui/tokens-base.css` | CSS | Collision-free `--abeta-*` CSS token adapter for host apps with custom `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens |
 | `@abeta.dev/ui/style.css` | CSS | Precompiled `@layer abeta-ui` stylesheet for non-Tailwind apps |
-| 37 micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, plus optional-peer subpaths `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`) | `'use client'` | Tree-shaken single-component bundles strictly isolating optional peers (`recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`, `pdfjs-dist`) |
+| 39 micro-bundles (`./button`, `./dialog`, `./responsive-dialog`, `./accessible-tab-bar`, `./error-boundary`, `./empty-state`, `./rag-badge`, `./switch`, `./tabs`, `./slider`, `./copy-button`, `./install-pwa-banner`, `./network-status-banner`, `./expiry-alert-strip`, `./toast`, `./field`, `./input-group`, `./range-inputs`, `./card`, `./badge`, `./input`, `./data-table`, `./table`, `./select`, `./sheet`, `./popover`, `./tooltip`, plus optional-peer subpaths `./data-sheet` [`@tanstack/react-table`], `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`) | `'use client'` | Tree-shaken single-component bundles strictly isolating optional peers (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`, `pdfjs-dist`) |
 
 ## Key Conventions
 
 - Use `SonnerToaster` / `Sonner` (aliased) alongside Radix `Toaster` to prevent name collisions.
 - Always pair Tailwind CSS v4 `@import "@abeta.dev/ui/theme.css"` with `@source "../node_modules/@abeta.dev/ui";` (or import `@abeta.dev/ui/style.css` in zero-Tailwind apps).
 - Never bypass `DESIGN.md` semantic tokens (`--primary`, `--background`, `--muted-foreground`, `--destructive`) with uncalibrated indigo/purple AI-slop gradients or `animate-bounce`.
-- Preserve WCAG 2.2 AA: `React.useId()` input/error pairing, `role="alert"` error banners, `aria-busy` on loading buttons, and zero `axe-core` violations.
+- `Button` defaults `debounceSec` to `false` (opt-in double-click backpressure: pass `debounceSec={1}` or `debounceSec={true}` explicitly on async mutation buttons).
+- `@abeta.dev/ui` `ImpersonationBanner` is `@deprecated` (`v0.29.0` → sunset `v1.0.0`); use `ImpersonationBanner` from `@abeta.dev/auth`.
+- Preserve WCAG 2.2 AA: `React.useId()` input/error pairing, `role="alert"` error banners, `aria-busy="true"` only while loading, `>= 44px` mobile close targets, and zero `axe-core` violations.

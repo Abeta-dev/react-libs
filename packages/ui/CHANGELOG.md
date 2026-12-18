@@ -5,6 +5,20 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-17
+
+### Added
+- Added flagship Excel-like interactive grid leaf subpath `@abeta.dev/ui/data-sheet` (`DataSheet`, `SheetGrid`, `SheetToolbar`, `SheetCheckbox`, `useSheetState`, `useSheetKeyboard`, `extractSheetMatrix`, `exportSheetCsv`, `copySheetTsv`, `formatSelectionTsv`, `EditableTextCell`, `EditableMoneyCell`, `EditableDateCell`, `EditableUrlCell`, `EditableCodeCell`) backed by optional peer `@tanstack/react-table` (`>=8.20.0 <9.0.0`), keeping `@abeta.dev/ui` root barrel 100% zero-optional-peer.
+- Added BigInt draft-safe paired numeric filter component `RangeInputs` as standalone leaf subpath `@abeta.dev/ui/range-inputs` (and root re-export).
+- Upgraded `ResponsiveDialog` (`variant="modal" | "drawer"`, `titlePrefix`, `titleBadge`, `titleAs`), `AccessibleTabBar` (`mobileLayout`, active tab `scrollIntoView`, optional `controlsPanels` preventing dangling `aria-controls`), `EmptyState` (`align`, `headingAs`, custom `action` slot), `Input` (`h-11 sm:h-9`, `unitPrefix`/`unitSuffix`), and `DataTable` (relaxed `<T>` generic, `labels` i18n map, accessible clickable row trigger replacing invalid `<tr role="button">`, `min-h-10` pagination, `aria-hidden` sort icons).
+
+### Changed
+- Changed `Button` default `debounceSec` from `1` to `false` (opt-in double-click backpressure), raised mobile touch targets (`min-h-10 sm:min-h-9`, `sm: min-h-10 sm:min-h-8`, `icon: min-h-10 min-w-10`), replaced primary/destructive `disabled:opacity-50` with solid WCAG AA muted disabled surfaces, added `aria-hidden="true"` + `motion-reduce:animate-none` to the loading spinner, and omitted `aria-busy` when idle.
+- Raised close button touch targets on `DialogContent`, `SheetContent`, `ToastClose`, and `InstallPwaBanner` to `min-h-11 min-w-11 sm:min-h-8 sm:min-w-8` with `closeLabel` i18n props.
+
+### Deprecated
+- Deprecated duplicate `ImpersonationBanner` in `@abeta.dev/ui` (registered in `deprecations.json`, scheduled removal `v1.0.0`) in favor of RFC 8693 `ImpersonationBanner` from `@abeta.dev/auth`.
+
 ## [0.28.0] - 2026-12-17
 
 ### Added

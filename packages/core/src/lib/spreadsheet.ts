@@ -153,6 +153,104 @@ export function buildCsv(
   return options?.bom ? `\uFEFF${body}` : body;
 }
 
+/**
+ * Formats a single cell value as a CWE-1236-safe TSV field, neutralizing spreadsheet
+ * formula triggers and replacing embedded tabs/newlines with spaces.
+ */
+export function sanitizeTsvCell(val: unknown): string {
+  const safe = sanitizeSpreadsheetValue(val);
+  return String(safe).replace(/[\t\r\n]+/g, " ");
+}
+
+export interface TsvBuildOptions {
+  /** Row delimiter (default: `"\n"`). */
+  lineEnding?: "\n" | "\r\n" | undefined;
+}
+
+/**
+ * Builds a CWE-1236-safe tab-separated values (TSV) string suitable for spreadsheet paste.
+ * Pure, RSC/Node-safe utility with zero DOM dependencies.
+ */
+export function buildTsv(
+  headers: readonly string[],
+  rows: ReadonlyArray<ReadonlyArray<unknown>>,
+  options?: TsvBuildOptions
+): string {
+  const lineEnding = options?.lineEnding ?? "\n";
+  const lines: string[] = [];
+
+  if (headers.length > 0) {
+    lines.push(headers.map((header) => sanitizeTsvCell(header)).join("\t"));
+  }
+
+  for (const row of rows) {
+    lines.push(row.map((cell) => sanitizeTsvCell(cell)).join("\t"));
+  }
+
+  return lines.join(lineEnding);
+}
+
+export interface DownloadCsvOptions {
+  /** Prepend UTF-8 BOM (`\uFEFF`) so Excel auto-detects UTF-8 characters (default: `true`). */
+  bom?: boolean | undefined;
+}
+
+/**
+ * Triggers a browser CSV file download with UTF-8 BOM support and deterministic object URL cleanup.
+ * Returns `false` in SSR/Node environments where DOM Blob/URL download APIs are unavailable.
+ */
+export function downloadCsv(
+  filename: string,
+  csvContent: string,
+  options?: DownloadCsvOptions
+): boolean {
+  if (
+    typeof document === "undefined" ||
+    !document.body ||
+    typeof Blob === "undefined" ||
+    typeof URL === "undefined" ||
+    typeof URL.createObjectURL !== "function"
+  ) {
+    return false;
+  }
+
+  const trimmedName = (filename || "export.csv").trim();
+  const safeName = trimmedName.toLowerCase().endsWith(".csv")
+    ? trimmedName
+    : `${trimmedName}.csv`;
+  const includeBom = options?.bom ?? true;
+  const payload =
+    includeBom && !csvContent.startsWith("\uFEFF") ? `\uFEFF${csvContent}` : csvContent;
+
+  const blob = new Blob([payload], { type: "text/csv;charset=utf-8;" });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = safeName;
+  anchor.style.display = "none";
+
+  let downloaded = false;
+  document.body.appendChild(anchor);
+  try {
+    anchor.click();
+    downloaded = true;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    anchor.remove();
+    if (typeof URL.revokeObjectURL === "function") {
+      if (downloaded) {
+        globalThis.setTimeout(() => {
+          URL.revokeObjectURL(objectUrl);
+        }, 1000);
+      } else {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  }
+}
+
 const FORBIDDEN_KEY_RE = /^(__proto__|constructor|prototype)$/;
 
 export interface CsvColumnSpec {

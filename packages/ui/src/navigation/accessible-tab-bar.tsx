@@ -3,6 +3,13 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
 
+export type AccessibleTabBarMobileLayout =
+  | "scroll"
+  | "wrap"
+  | "wrap-all"
+  | "grid-2"
+  | "grid-3";
+
 export interface AccessibleTabItem<TValue extends string = string> {
   /** Unique tab identifier passed to `onValueChange`. */
   value: TValue;
@@ -30,6 +37,21 @@ export interface AccessibleTabBarProps<TValue extends string = string>
   ariaLabel: string;
   /** Deterministic ID prefix pairing tabs and panels (`getTabPanelProps`). */
   idPrefix?: string | undefined;
+  /**
+   * Whether corresponding `role="tabpanel"` elements exist in the DOM.
+   * Defaults to `Boolean(idPrefix)` so standalone segmented filters omit dangling
+   * `aria-controls` attributes while paired tablists emit `aria-controls` automatically.
+   */
+  controlsPanels?: boolean | undefined;
+  /**
+   * Mobile layout strategy (`< 640px`):
+   * - `'scroll'` (default): single-row horizontal scroll with hidden scrollbar
+   * - `'wrap'`: wraps on mobile, horizontal scroll on `sm:+`
+   * - `'wrap-all'`: wraps across all breakpoints
+   * - `'grid-2'`: 2-column grid on mobile, inline flex row on `sm:+`
+   * - `'grid-3'`: 3-column grid on mobile, inline flex row on `sm:+`
+   */
+  mobileLayout?: AccessibleTabBarMobileLayout | undefined;
   /**
    * `'automatic'` (default) selects tabs immediately on Arrow/Home/End focus.
    * `'manual'` moves focus on Arrow/Home/End and activates on Enter/Space.
@@ -142,10 +164,123 @@ function getTabVariantClass(variant: "underline" | "pills", isSelected: boolean)
   );
 }
 
+function getMobileLayoutClass(layout: AccessibleTabBarMobileLayout): string {
+  switch (layout) {
+    case "wrap":
+      return "flex w-full max-w-full flex-wrap items-center gap-1 sm:flex-nowrap sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+    case "wrap-all":
+      return "flex w-full max-w-full flex-wrap items-center gap-1";
+    case "grid-2":
+      return "grid w-full grid-cols-2 gap-1 sm:flex sm:items-center";
+    case "grid-3":
+      return "grid w-full grid-cols-3 gap-1 sm:flex sm:items-center";
+    case "scroll":
+    default:
+      return "flex w-full max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  }
+}
+
+function scrollTabIntoView(el: HTMLButtonElement | null | undefined): void {
+  if (el && typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+function scrollTabHorizontallyWithinContainer(
+  tablist: HTMLDivElement | null,
+  tabEl: HTMLButtonElement | null | undefined
+): void {
+  if (!tablist || !tabEl || tablist.scrollWidth <= tablist.clientWidth) {
+    return;
+  }
+  const listRect = tablist.getBoundingClientRect();
+  const tabRect = tabEl.getBoundingClientRect();
+  if (listRect.width === 0 && tabRect.width === 0) {
+    return;
+  }
+  if (tabRect.left < listRect.left) {
+    tablist.scrollLeft += tabRect.left - listRect.left;
+  } else if (tabRect.right > listRect.right) {
+    tablist.scrollLeft += tabRect.right - listRect.right;
+  }
+}
+
+interface AccessibleTabButtonProps<TValue extends string> {
+  tab: AccessibleTabItem<TValue>;
+  prefix: string;
+  isSelected: boolean;
+  isTabbable: boolean;
+  shouldEmitControls: boolean;
+  variant: "underline" | "pills";
+  registerButton: (value: TValue, el: HTMLButtonElement | null) => void;
+  onSelect: (value: TValue) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, tab: AccessibleTabItem<TValue>) => void;
+}
+
+function AccessibleTabButton<TValue extends string>({
+  tab,
+  prefix,
+  isSelected,
+  isTabbable,
+  shouldEmitControls,
+  variant,
+  registerButton,
+  onSelect,
+  onKeyDown,
+}: AccessibleTabButtonProps<TValue>) {
+  return (
+    <button
+      ref={(el) => registerButton(tab.value, el)}
+      type="button"
+      role="tab"
+      id={getTabId(prefix, tab.value)}
+      aria-selected={isSelected}
+      aria-controls={shouldEmitControls ? getTabPanelId(prefix, tab.value) : undefined}
+      aria-disabled={tab.disabled || undefined}
+      disabled={tab.disabled}
+      tabIndex={isTabbable ? 0 : -1}
+      data-state={isSelected ? "active" : "inactive"}
+      data-testid={tab.testId}
+      onClick={() => {
+        if (!tab.disabled) {
+          onSelect(tab.value);
+        }
+      }}
+      onKeyDown={(event) => onKeyDown(event, tab)}
+      className={cn(
+        "inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 text-sm font-medium transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        getTabVariantClass(variant, isSelected)
+      )}
+    >
+      {tab.icon ? (
+        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+          {tab.icon}
+        </span>
+      ) : null}
+      <span>{tab.label}</span>
+      {tab.badge !== undefined && tab.badge !== null ? (
+        <span
+          data-slot="tab-badge"
+          data-active={isSelected ? "true" : "false"}
+          className={cn(
+            "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+            getBadgeVariantClass(variant, isSelected)
+          )}
+        >
+          {tab.badge}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 /**
  * WAI-ARIA compliant tab bar with roving `tabIndex`, `ArrowLeft`/`ArrowRight`/`Home`/`End`
- * keyboard navigation, disabled-tab skipping, `>= 44px` touch targets, horizontal mobile
- * scroll, and semantic design tokens.
+ * keyboard navigation, disabled-tab skipping, `>= 44px` touch targets, responsive mobile
+ * layouts (`scroll` | `wrap` | `wrap-all` | `grid-2` | `grid-3`), active-tab `scrollIntoView`,
+ * optional `controlsPanels` guard, and semantic design tokens.
  */
 export function AccessibleTabBar<TValue extends string = string>({
   tabs,
@@ -153,6 +288,8 @@ export function AccessibleTabBar<TValue extends string = string>({
   onValueChange,
   ariaLabel,
   idPrefix,
+  controlsPanels,
+  mobileLayout = "scroll",
   activationMode = "automatic",
   variant = "underline",
   className,
@@ -160,42 +297,59 @@ export function AccessibleTabBar<TValue extends string = string>({
 }: AccessibleTabBarProps<TValue>) {
   const generatedId = React.useId();
   const prefix = idPrefix ?? generatedId;
+  const shouldEmitControls = controlsPanels ?? Boolean(idPrefix);
 
+  const tablistRef = React.useRef<HTMLDivElement | null>(null);
   const buttonRefs = React.useRef<Map<string, HTMLButtonElement | null>>(new Map());
+  const prevValueRef = React.useRef<TValue>(value);
   const enabledTabs = React.useMemo(() => tabs.filter((tab) => !tab.disabled), [tabs]);
 
   const activeIsEnabled = enabledTabs.some((tab) => tab.value === value);
   const tabbableValue = activeIsEnabled ? value : (enabledTabs.at(0)?.value ?? null);
 
+  React.useEffect(() => {
+    const activeEl = buttonRefs.current.get(value);
+    if (prevValueRef.current !== value) {
+      prevValueRef.current = value;
+      scrollTabIntoView(activeEl);
+    } else {
+      scrollTabHorizontallyWithinContainer(tablistRef.current, activeEl);
+    }
+  }, [value]);
+
+  const registerButton = React.useCallback((tabValue: TValue, el: HTMLButtonElement | null) => {
+    if (el) buttonRefs.current.set(tabValue, el);
+    else buttonRefs.current.delete(tabValue);
+  }, []);
+
+  const selectTab = React.useCallback(
+    (nextValue: TValue) => {
+      if (nextValue !== value) onValueChange(nextValue);
+    },
+    [onValueChange, value]
+  );
+
   const handleKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
     tab: AccessibleTabItem<TValue>
   ) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
-      return;
-    }
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
 
     const navKey = resolveNavigationKey(event.key, event.currentTarget);
     if (navKey) {
       const target = getNextEnabledTab(enabledTabs, tab.value, navKey);
       if (!target) return;
       event.preventDefault();
-      buttonRefs.current.get(target.value)?.focus();
-      if (activationMode === "automatic" && target.value !== value) {
-        onValueChange(target.value);
-      }
+      const targetEl = buttonRefs.current.get(target.value);
+      targetEl?.focus();
+      scrollTabIntoView(targetEl);
+      if (activationMode === "automatic") selectTab(target.value);
       return;
     }
 
-    if (
-      activationMode === "manual" &&
-      (event.key === "Enter" || event.key === " ") &&
-      !tab.disabled
-    ) {
+    if (activationMode === "manual" && (event.key === "Enter" || event.key === " ") && !tab.disabled) {
       event.preventDefault();
-      if (tab.value !== value) {
-        onValueChange(tab.value);
-      }
+      selectTab(tab.value);
     }
   };
 
@@ -206,76 +360,28 @@ export function AccessibleTabBar<TValue extends string = string>({
 
   return (
     <div
+      ref={tablistRef}
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation="horizontal"
-      className={cn(
-        "flex w-full max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        containerVariantClass,
-        className
-      )}
+      data-mobile-layout={mobileLayout}
+      className={cn(getMobileLayoutClass(mobileLayout), containerVariantClass, className)}
       {...props}
     >
-      {tabs.map((tab) => {
-        const isSelected = tab.value === value;
-        const isTabbable = tab.value === tabbableValue && !tab.disabled;
-
-        const tabVariantClass = getTabVariantClass(variant, isSelected);
-
-        return (
-          <button
-            key={tab.value}
-            ref={(el) => {
-              if (el) {
-                buttonRefs.current.set(tab.value, el);
-              } else {
-                buttonRefs.current.delete(tab.value);
-              }
-            }}
-            type="button"
-            role="tab"
-            id={getTabId(prefix, tab.value)}
-            aria-selected={isSelected}
-            aria-controls={getTabPanelId(prefix, tab.value)}
-            aria-disabled={tab.disabled || undefined}
-            disabled={tab.disabled}
-            tabIndex={isTabbable ? 0 : -1}
-            data-state={isSelected ? "active" : "inactive"}
-            data-testid={tab.testId}
-            onClick={() => {
-              if (!tab.disabled && tab.value !== value) {
-                onValueChange(tab.value);
-              }
-            }}
-            onKeyDown={(event) => handleKeyDown(event, tab)}
-            className={cn(
-              "inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 text-sm font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-              tabVariantClass
-            )}
-          >
-            {tab.icon ? (
-              <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-                {tab.icon}
-              </span>
-            ) : null}
-            <span>{tab.label}</span>
-            {tab.badge !== undefined && tab.badge !== null ? (
-              <span
-                data-slot="tab-badge"
-                data-active={isSelected ? "true" : "false"}
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-                  getBadgeVariantClass(variant, isSelected)
-                )}
-              >
-                {tab.badge}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+      {tabs.map((tab) => (
+        <AccessibleTabButton
+          key={tab.value}
+          tab={tab}
+          prefix={prefix}
+          isSelected={tab.value === value}
+          isTabbable={tab.value === tabbableValue && !tab.disabled}
+          shouldEmitControls={shouldEmitControls}
+          variant={variant}
+          registerButton={registerButton}
+          onSelect={selectTab}
+          onKeyDown={handleKeyDown}
+        />
+      ))}
     </div>
   );
 }

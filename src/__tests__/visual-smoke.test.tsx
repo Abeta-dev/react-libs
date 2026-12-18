@@ -35,10 +35,14 @@ describe("Visual & Layout Smoke Regression Suite", () => {
 
     it("renders button size variants with proper spacing metrics", () => {
       const { rerender } = render(<Button size="sm">Small</Button>);
-      expect(screen.getByRole("button", { name: /small/i })).toHaveClass("min-h-8");
+      const smBtn = screen.getByRole("button", { name: /small/i });
+      expect(smBtn).toHaveClass("min-h-10");
+      expect(smBtn).toHaveClass("sm:min-h-8");
 
       rerender(<Button size="lg">Large</Button>);
-      expect(screen.getByRole("button", { name: /large/i })).toHaveClass("min-h-10");
+      const lgBtn = screen.getByRole("button", { name: /large/i });
+      expect(lgBtn).toHaveClass("min-h-11");
+      expect(lgBtn).toHaveClass("sm:min-h-10");
     });
   });
 
@@ -160,23 +164,21 @@ describe("Visual & Layout Smoke Regression Suite", () => {
   });
 
   describe("DataTable Clickable Row Keyboard Accessibility", () => {
-    it("enables keyboard activation (Enter/Space) and focus on clickable rows", () => {
+    it("exposes an accessible keyboard-focusable row trigger without invalid tr role=button", () => {
       const onRowClick = vi.fn();
       const columns = [{ key: "id", header: "ID" }, { key: "name", header: "Name" }];
       const data = [{ id: "row-1", name: "Alpha" }];
 
-      render(<DataTable columns={columns} data={data} onRowClick={onRowClick} />);
+      const { container } = render(<DataTable columns={columns} data={data} onRowClick={onRowClick} />);
 
-      const row = screen.getByRole("button", { name: /alpha/i });
-      expect(row).toHaveAttribute("tabindex", "0");
-      expect(row).toHaveClass("focus-visible:outline-none");
+      expect(container.querySelector('tr[role="button"]')).toBeNull();
+      const trigger = screen.getByRole("button", { name: "row-1" });
+      expect(trigger).toHaveClass("focus-visible:outline-none");
 
-      // Test keyboard Enter
-      fireEvent.keyDown(row, { key: "Enter" });
+      fireEvent.click(trigger);
       expect(onRowClick).toHaveBeenCalledWith(data[0]);
 
-      // Test keyboard Space
-      fireEvent.keyDown(row, { key: " " });
+      fireEvent.click(screen.getByText("Alpha"));
       expect(onRowClick).toHaveBeenCalledTimes(2);
     });
   });

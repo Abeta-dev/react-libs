@@ -82,6 +82,21 @@
         "packages/ui/src/data-display/amount-summary-card.tsx",
         "src/components/ui/data-display/amount-summary-card.tsx"
       ]
+    },
+    {
+      "id": "ui-impersonation-banner",
+      "scope": "component",
+      "symbol": "@abeta.dev/ui ImpersonationBanner",
+      "deprecatedSince": "0.29.0",
+      "removeIn": "1.0.0",
+      "status": "active",
+      "replacement": "ImpersonationBanner from @abeta.dev/auth",
+      "migrationDoc": "MIGRATION.md#upgrading-to-v0290",
+      "fileGlobs": [
+        "packages/ui/src/feedback/impersonation-banner.tsx",
+        "src/components/ui/feedback/impersonation-banner.tsx"
+      ],
+      "notes": "Consolidated on the RFC 8693 ImpersonationBanner in @abeta.dev/auth with semantic tokens, i18n labels, live expiry countdown, and WCAG 2.2 AA touch targets."
     }
   ]
 }

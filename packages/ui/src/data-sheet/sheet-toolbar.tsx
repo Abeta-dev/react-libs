@@ -1,0 +1,260 @@
+"use client";
+
+import * as React from "react";
+import type { Column } from "@tanstack/react-table";
+import {
+  Check,
+  Columns3,
+  Copy,
+  Download,
+  RotateCcw,
+  Rows3,
+  Search,
+} from "lucide-react";
+import { cn } from "../lib/utils";
+import type { DataSheetColumnMeta, ResolvedDataSheetLabels, SheetDensity } from "./types";
+
+export interface SheetToolbarProps<TData> {
+  globalFilter: string;
+  onGlobalFilterChange: (next: string) => void;
+  enableSearch: boolean;
+  density: SheetDensity;
+  onDensityChange: (next: SheetDensity) => void;
+  enableColumnVisibility: boolean;
+  toggleableColumns: Array<Column<TData, unknown>>;
+  hasLayoutOverrides: boolean;
+  onResetLayout: () => void;
+  enableExport: boolean;
+  onCopyTsv: () => void;
+  onExportCsv: () => void;
+  copiedFeedback: boolean;
+  selectedCount: number;
+  bulkActionsNode: React.ReactNode;
+  toolbarEnd?: React.ReactNode | undefined;
+  labels: ResolvedDataSheetLabels;
+}
+
+function getColumnDisplayName<TData>(col: Column<TData, unknown>): string {
+  const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
+  if (meta?.exportHeader) return meta.exportHeader;
+  if (typeof col.columnDef.header === "string") return col.columnDef.header;
+  return col.id;
+}
+
+interface ColumnVisibilityMenuProps<TData> {
+  toggleableColumns: Array<Column<TData, unknown>>;
+  hasLayoutOverrides: boolean;
+  onResetLayout: () => void;
+  btnClass: string;
+  labels: ResolvedDataSheetLabels;
+}
+
+function ColumnVisibilityMenu<TData>({
+  toggleableColumns,
+  hasLayoutOverrides,
+  onResetLayout,
+  btnClass,
+  labels,
+}: ColumnVisibilityMenuProps<TData>) {
+  const [colsOpen, setColsOpen] = React.useState(false);
+  const panelId = React.useId();
+  const menuContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+
+  React.useEffect(() => {
+    if (!colsOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        event.target instanceof Node &&
+        !menuContainerRef.current.contains(event.target)
+      ) {
+        setColsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setColsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [colsOpen]);
+
+  return (
+    <div ref={menuContainerRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={colsOpen}
+        aria-controls={colsOpen ? panelId : undefined}
+        onClick={() => setColsOpen((prev) => !prev)}
+        className={btnClass}
+      >
+        <Columns3 aria-hidden="true" className="h-3.5 w-3.5" />
+        <span>{labels.columnsButton}</span>
+      </button>
+
+      {colsOpen ? (
+        <div
+          id={panelId}
+          role="group"
+          aria-label={labels.columnsButton}
+          data-slot="sheet-columns-menu"
+          className="absolute right-0 z-30 mt-1.5 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+        >
+          <div className="max-h-60 space-y-1 overflow-y-auto">
+            {toggleableColumns.map((col) => (
+              <label
+                key={col.id}
+                className="flex min-h-9 sm:min-h-7 cursor-pointer items-center gap-2 rounded px-2 text-xs hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  checked={col.getIsVisible()}
+                  onChange={col.getToggleVisibilityHandler()}
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <span className="truncate">{getColumnDisplayName(col)}</span>
+              </label>
+            ))}
+          </div>
+          {hasLayoutOverrides ? (
+            <button
+              type="button"
+              onClick={() => {
+                onResetLayout();
+                setColsOpen(false);
+                triggerRef.current?.focus();
+              }}
+              className="mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
+              <span>{labels.resetLayout}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Responsive DataSheet toolbar featuring search filtering, bulk action slot,
+ * density toggle, column visibility popover + layout reset, Copy TSV, and Export CSV.
+ */
+export function SheetToolbar<TData>({
+  globalFilter,
+  onGlobalFilterChange,
+  enableSearch,
+  density,
+  onDensityChange,
+  enableColumnVisibility,
+  toggleableColumns,
+  hasLayoutOverrides,
+  onResetLayout,
+  enableExport,
+  onCopyTsv,
+  onExportCsv,
+  copiedFeedback,
+  selectedCount,
+  bulkActionsNode,
+  toolbarEnd,
+  labels,
+}: SheetToolbarProps<TData>) {
+  const nextDensity: SheetDensity = density === "compact" ? "comfortable" : "compact";
+  const densityLabel = density === "compact" ? labels.densityCompact : labels.densityComfortable;
+  const btnClass =
+    "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  return (
+    <div
+      data-slot="sheet-toolbar"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2"
+    >
+      <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+        {enableSearch ? (
+          <div className="relative w-full sm:w-64">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              value={globalFilter}
+              onChange={(e) => onGlobalFilterChange(e.target.value)}
+              placeholder={labels.searchPlaceholder}
+              aria-label={labels.searchAriaLabel}
+              className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        ) : null}
+
+        {selectedCount > 0 ? (
+          <div className="flex items-center gap-2">
+            <span
+              data-slot="sheet-selected-count"
+              className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums"
+            >
+              {labels.rowsSelected(selectedCount)}
+            </span>
+            {bulkActionsNode}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onDensityChange(nextDensity)}
+          aria-label={labels.densityToggleAriaLabel}
+          data-density={density}
+          className={btnClass}
+        >
+          <Rows3 aria-hidden="true" className="h-3.5 w-3.5" />
+          <span>{densityLabel}</span>
+        </button>
+
+        {enableColumnVisibility && toggleableColumns.length > 0 ? (
+          <ColumnVisibilityMenu
+            toggleableColumns={toggleableColumns}
+            hasLayoutOverrides={hasLayoutOverrides}
+            onResetLayout={onResetLayout}
+            btnClass={btnClass}
+            labels={labels}
+          />
+        ) : null}
+
+        {enableExport ? (
+          <>
+            <button type="button" onClick={onCopyTsv} className={btnClass}>
+              {copiedFeedback ? (
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
+              ) : (
+                <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+              )}
+              <span>{copiedFeedback ? labels.copiedTsv : labels.copyTsv}</span>
+            </button>
+            <button type="button" onClick={onExportCsv} className={btnClass}>
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{labels.exportCsv}</span>
+            </button>
+          </>
+        ) : null}
+
+        {toolbarEnd}
+
+        <span className={cn("sr-only")} role="status" aria-live="polite">
+          {copiedFeedback ? labels.copiedTsv : ""}
+        </span>
+      </div>
+    </div>
+  );
+}

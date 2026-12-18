@@ -7,3 +7,10 @@
 @source "../../packages/auth/src";
 @source "../../packages/ui/src/feedback/toast.tsx";
 @source "../../packages/ui/src/overlays/sheet.tsx";
+@source "../../packages/ui/src/forms/button.tsx";
+@source "../../packages/ui/src/forms/input.tsx";
+@source "../../packages/ui/src/overlays/dialog.tsx";
+@source "../../packages/ui/src/feedback/install-pwa-banner.tsx";
+@source "../../packages/ui/src/data-display/data-table.tsx";
+@source "../../packages/ui/src/feedback/empty-state.tsx";
+@source "../../packages/ui/src/feedback/impersonation-banner.tsx";
