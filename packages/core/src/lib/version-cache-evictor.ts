@@ -74,6 +74,21 @@ export interface VersionCacheEvictor {
   getStoredVersion: () => string | null;
 }
 
+interface CacheEvictionOutcome {
+  deleted: string[];
+  failed: boolean;
+}
+
+interface StorageEvictionOutcome {
+  deleted: string[];
+  failed: boolean;
+}
+
+interface SwUnregisterOutcome {
+  count: number;
+  failed: boolean;
+}
+
 function getDefaultLocalStorage(): VersionCacheStorageLike | null {
   try {
     if (typeof globalThis !== "undefined" && "localStorage" in globalThis && globalThis.localStorage) {
@@ -113,10 +128,10 @@ function getDefaultServiceWorker(): ServiceWorkerContainerLike | null {
   return null;
 }
 
-function listStorageKeys(storage: VersionCacheStorageLike): string[] {
+function listStorageKeys(storage: VersionCacheStorageLike): { keys: string[]; failed: boolean } {
   try {
     if (typeof storage.keys === "function") {
-      return storage.keys();
+      return { keys: storage.keys(), failed: false };
     }
     if (typeof storage.length === "number" && typeof storage.key === "function") {
       const result: string[] = [];
@@ -126,12 +141,12 @@ function listStorageKeys(storage: VersionCacheStorageLike): string[] {
           result.push(k);
         }
       }
-      return result;
+      return { keys: result, failed: false };
     }
   } catch {
-    // Ignore restricted enumeration errors.
+    return { keys: [], failed: true };
   }
-  return [];
+  return { keys: [], failed: false };
 }
 
 function matchesAnyPrefix(value: string, prefixes: ReadonlyArray<string>): boolean {
@@ -142,65 +157,81 @@ async function performCacheEviction(
   cacheStorage: CacheStorageLike | null,
   cachePrefixes: ReadonlyArray<string>,
   clearAllCaches: boolean
-): Promise<string[]> {
-  if (!cacheStorage) return [];
+): Promise<CacheEvictionOutcome> {
+  if (!cacheStorage) return { deleted: [], failed: false };
   const shouldMatchAll = clearAllCaches && cachePrefixes.length === 0;
-  if (!shouldMatchAll && cachePrefixes.length === 0) return [];
+  if (!shouldMatchAll && cachePrefixes.length === 0) return { deleted: [], failed: false };
+
+  let names: string[];
+  try {
+    names = await cacheStorage.keys();
+  } catch {
+    return { deleted: [], failed: true };
+  }
 
   const deleted: string[] = [];
-  try {
-    const names = await cacheStorage.keys();
-    for (const name of names) {
-      if (shouldMatchAll || matchesAnyPrefix(name, cachePrefixes)) {
-        const ok = await cacheStorage.delete(name);
-        if (ok) {
-          deleted.push(name);
-        }
+  let failed = false;
+  for (const name of names) {
+    if (!shouldMatchAll && !matchesAnyPrefix(name, cachePrefixes)) continue;
+    try {
+      const ok = await cacheStorage.delete(name);
+      if (ok) {
+        deleted.push(name);
+      } else {
+        failed = true;
       }
+    } catch {
+      failed = true;
     }
-  } catch {
-    // Swallow Cache API failures in restricted browser modes.
   }
-  return deleted;
+  return { deleted, failed };
 }
 
 function performStorageEviction(
   storage: VersionCacheStorageLike | null,
   storageKey: string,
   prefixes: ReadonlyArray<string>
-): string[] {
-  if (!storage || prefixes.length === 0) return [];
+): StorageEvictionOutcome {
+  if (!storage || prefixes.length === 0) return { deleted: [], failed: false };
+  const listed = listStorageKeys(storage);
   const deleted: string[] = [];
-  for (const key of listStorageKeys(storage)) {
-    if (key === storageKey) continue;
-    if (matchesAnyPrefix(key, prefixes)) {
-      try {
-        storage.removeItem(key);
-        deleted.push(key);
-      } catch {
-        // Ignore single-key removal failure.
-      }
+  let failed = listed.failed;
+  for (const key of listed.keys) {
+    if (key === storageKey || !matchesAnyPrefix(key, prefixes)) continue;
+    try {
+      storage.removeItem(key);
+      deleted.push(key);
+    } catch {
+      failed = true;
     }
   }
-  return deleted;
+  return { deleted, failed };
 }
 
 async function unregisterWorkers(
   sw: ServiceWorkerContainerLike | null,
   enabled: boolean
-): Promise<number> {
-  if (!sw || !enabled) return 0;
-  let count = 0;
+): Promise<SwUnregisterOutcome> {
+  if (!sw || !enabled) return { count: 0, failed: false };
+  let regs: ReadonlyArray<ServiceWorkerRegistrationLike>;
   try {
-    const regs = await sw.getRegistrations();
-    for (const reg of regs) {
+    regs = await sw.getRegistrations();
+  } catch {
+    return { count: 0, failed: true };
+  }
+
+  let count = 0;
+  let failed = false;
+  for (const reg of regs) {
+    try {
       const ok = await reg.unregister();
       if (ok) count += 1;
+      else failed = true;
+    } catch {
+      failed = true;
     }
-  } catch {
-    // Ignore SW errors.
   }
-  return count;
+  return { count, failed };
 }
 
 function makeNoopEvictionResult(
@@ -244,6 +275,60 @@ function persistVersionSafe(
   }
 }
 
+function createOperationQueue() {
+  let activeKey: string | null = null;
+  let activePromise: Promise<VersionCacheEvictionResult> | null = null;
+  let queuedKey: string | null = null;
+  let queuedPromise: Promise<VersionCacheEvictionResult> | null = null;
+  let tail: Promise<unknown> = Promise.resolve();
+
+  return (
+    opKey: string,
+    task: () => Promise<VersionCacheEvictionResult>
+  ): Promise<VersionCacheEvictionResult> => {
+    if (queuedPromise === null && activeKey === opKey && activePromise !== null) {
+      return activePromise;
+    }
+    if (queuedPromise !== null && queuedKey === opKey) {
+      return queuedPromise;
+    }
+
+    const waitFor = tail;
+    const isIdle = activePromise === null;
+    const opPromise = waitFor
+      .catch(() => undefined)
+      .then(() => {
+        activeKey = opKey;
+        activePromise = opPromise;
+        if (queuedPromise === opPromise) {
+          queuedKey = null;
+          queuedPromise = null;
+        }
+        return task();
+      })
+      .finally(() => {
+        if (activePromise === opPromise) {
+          activeKey = null;
+          activePromise = null;
+        }
+        if (queuedPromise === opPromise) {
+          queuedKey = null;
+          queuedPromise = null;
+        }
+      });
+
+    tail = opPromise;
+    if (isIdle) {
+      activeKey = opKey;
+      activePromise = opPromise;
+    } else {
+      queuedKey = opKey;
+      queuedPromise = opPromise;
+    }
+    return opPromise;
+  };
+}
+
 /**
  * Creates a version-gated cache evictor that compares a persisted build/version key
  * against `appVersion` and clears consumer-specified Cache Storage prefixes, storage
@@ -269,27 +354,17 @@ export function createVersionCacheEvictor(
   const getStoredVersion = (): string | null =>
     readStoredVersionSafe(resolveStorage(), storageKey);
 
-  let inFlight: Promise<VersionCacheEvictionResult> | null = null;
-  const runExclusive = (
-    task: () => Promise<VersionCacheEvictionResult>
-  ): Promise<VersionCacheEvictionResult> => {
-    if (inFlight) return inFlight;
-    const promise = task().finally(() => {
-      if (inFlight === promise) inFlight = null;
-    });
-    inFlight = promise;
-    return promise;
-  };
+  const enqueueOp = createOperationQueue();
 
   const performEviction = async (nextVersion?: string): Promise<VersionCacheEvictionResult> => {
     const targetVersion = (nextVersion ?? options.appVersion).trim();
     const storage = resolveStorage();
     const previousVersion = readStoredVersionSafe(storage, storageKey);
-    const deletedCaches = await performCacheEviction(resolveCaches(), cachePrefixes, clearAllCaches);
-    const deletedStorageKeys = performStorageEviction(storage, storageKey, storageKeyPrefixes);
-    const unregisteredWorkers = await unregisterWorkers(resolveSw(), shouldUnregisterSw);
+    const cacheRes = await performCacheEviction(resolveCaches(), cachePrefixes, clearAllCaches);
+    const storageRes = performStorageEviction(storage, storageKey, storageKeyPrefixes);
+    const swRes = await unregisterWorkers(resolveSw(), shouldUnregisterSw);
 
-    if (targetVersion) {
+    if (targetVersion && !cacheRes.failed && !storageRes.failed && !swRes.failed) {
       persistVersionSafe(storage, storageKey, targetVersion);
     }
 
@@ -297,21 +372,23 @@ export function createVersionCacheEvictor(
       evicted: true,
       previousVersion,
       currentVersion: targetVersion,
-      deletedCaches,
-      deletedStorageKeys,
-      unregisteredWorkers,
+      deletedCaches: cacheRes.deleted,
+      deletedStorageKeys: storageRes.deleted,
+      unregisteredWorkers: swRes.count,
       reason: previousVersion === null ? "initial_install" : "version_changed",
     };
     options.onEvicted?.(result);
     return result;
   };
 
-  const evictNow = (nextVersion?: string): Promise<VersionCacheEvictionResult> =>
-    runExclusive(() => performEviction(nextVersion));
+  const evictNow = (nextVersion?: string): Promise<VersionCacheEvictionResult> => {
+    const targetVersion = (nextVersion ?? options.appVersion).trim();
+    return enqueueOp(`evict:${targetVersion}`, () => performEviction(nextVersion));
+  };
 
-  const checkAndEvict = (): Promise<VersionCacheEvictionResult> =>
-    runExclusive(async () => {
-      const targetVersion = options.appVersion.trim();
+  const checkAndEvict = (): Promise<VersionCacheEvictionResult> => {
+    const targetVersion = options.appVersion.trim();
+    return enqueueOp(`check:${targetVersion}`, async () => {
       const storage = resolveStorage();
       if (!targetVersion || !storage) {
         return makeNoopEvictionResult(null, targetVersion, "unavailable");
@@ -326,6 +403,7 @@ export function createVersionCacheEvictor(
       }
       return performEviction(targetVersion);
     });
+  };
 
   return { checkAndEvict, evictNow, getStoredVersion };
 }

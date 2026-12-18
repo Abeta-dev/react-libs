@@ -18,15 +18,25 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+function sanitizeClickPath(rawPath) {
+  if (typeof rawPath !== 'string') return '/';
+  const trimmed = rawPath.trim();
+  if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return '/';
+  }
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return '/';
+    }
+  }
+  return trimmed;
+}
+
 messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || 'New Notification';
   const body = payload.notification?.body || payload.data?.body || '';
-  const clickPath =
-    typeof payload.data?.clickPath === 'string' &&
-    payload.data.clickPath.startsWith('/') &&
-    !payload.data.clickPath.startsWith('//')
-      ? payload.data.clickPath
-      : '/';
+  const clickPath = sanitizeClickPath(payload.data?.clickPath);
 
   return self.registration.showNotification(title, {
     body,

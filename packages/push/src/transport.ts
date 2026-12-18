@@ -163,5 +163,29 @@ export function createBffPushTransport(options: BffPushTransportOptions = {}): P
       }),
 
     getStreamUrl: () => `${base}/api/v1/notifications/stream`,
+
+    ...(options.tenantId || options.userId || options.getHeaders || options.fetchFn
+      ? {
+          getStreamInit: async () => {
+            const fetchImpl = options.fetchFn ?? globalThis.fetch;
+            if (typeof fetchImpl !== 'function') {
+              throw new Error('Fetch API is unavailable in this environment.');
+            }
+            const extra = options.getHeaders ? await options.getHeaders() : {};
+            const headers: Record<string, string> = {
+              Accept: 'text/event-stream',
+              ...(options.tenantId ? { 'X-Tenant-ID': options.tenantId } : {}),
+              ...(options.userId ? { 'X-User-ID': options.userId } : {}),
+              ...extra,
+            };
+            return {
+              url: `${base}/api/v1/notifications/stream`,
+              headers,
+              credentials,
+              fetchFn: fetchImpl,
+            };
+          },
+        }
+      : {}),
   };
 }

@@ -1,5 +1,6 @@
+import { readPushDeviceMeta } from '../idb-meta';
 import { sanitizePushUrl, urlBase64ToUint8Array } from '../support';
-import type { PushPayload, PushReceiptStatus } from '../types';
+import type { PushPayload, PushPlatform, PushReceiptStatus } from '../types';
 
 export interface SwWindowClientLike {
   url: string;
@@ -66,6 +67,12 @@ export interface AttachWebPushHandlersOptions {
   deviceSyncEndpoint?: string;
   /** Optional VAPID public key used when re-subscribing during `pushsubscriptionchange`. */
   vapidPublicKey?: string;
+  /** Fallback device ID used only when IndexedDB has no persisted `deviceId`. */
+  deviceId?: string;
+  /** Fallback platform used only when IndexedDB has no persisted `platform`. */
+  platform?: PushPlatform;
+  /** Optional injectable `IDBFactory` for deterministic unit testing of SW device metadata persistence. */
+  indexedDB?: IDBFactory | null;
   /** Message type sent via `client.postMessage` for foreground tabs (default: `'ABETA_PUSH_FOREGROUND'`). */
   foregroundMessageType?: string;
   /** Optional custom `fetch` implementation (defaults to `globalThis.fetch`). */
@@ -95,10 +102,22 @@ function parsePushPayload(event: SwPushEventLike): PushPayload {
   }
 }
 
+async function resolveDeviceIdentity(options: AttachWebPushHandlersOptions): Promise<{
+  deviceId: string;
+  platform: PushPlatform;
+}> {
+  const persisted = await readPushDeviceMeta(options.indexedDB);
+  return {
+    deviceId: persisted?.deviceId || options.deviceId || 'sw',
+    platform: persisted?.platform || options.platform || 'web_desktop',
+  };
+}
+
 function sendKeepaliveReceipt(
   endpoint: string | undefined,
   fetchImpl: typeof fetch | undefined,
   eventId: string | undefined,
+  deviceId: string,
   status: PushReceiptStatus,
 ): Promise<void> {
   if (!endpoint || !eventId || typeof fetchImpl !== 'function') {
@@ -111,7 +130,7 @@ function sendKeepaliveReceipt(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       event_id: eventId,
-      device_id: 'sw',
+      device_id: deviceId,
       status,
       timestamp_epoch_ms: Date.now(),
     }),
@@ -120,35 +139,28 @@ function sendKeepaliveReceipt(
     .catch(() => undefined);
 }
 
-/**
- * Attaches hardened `push`, `notificationclick`, and `pushsubscriptionchange` listeners
- * inside a browser Service Worker (`ServiceWorkerGlobalScope`).
- *
- * Returns a detach function for deterministic unit testing.
- */
-export function attachWebPushHandlers(
+function createPushHandler(
   swSelf: ServiceWorkerScopeLike,
-  options: AttachWebPushHandlersOptions = {},
-): () => void {
-  const origin = swSelf.location?.origin ?? '';
-  const defaultClickPath = sanitizePushUrl(options.defaultClickPath ?? '/', origin);
-  const foregroundMessageType = options.foregroundMessageType ?? 'ABETA_PUSH_FOREGROUND';
-  const fetchImpl = options.fetchFn ?? globalThis.fetch;
-
-  const onPush = (rawEvent: unknown) => {
+  options: AttachWebPushHandlersOptions,
+  origin: string,
+  defaultClickPath: string,
+  foregroundMessageType: string,
+  fetchImpl: typeof fetch | undefined,
+) {
+  return (rawEvent: unknown) => {
     const event = rawEvent as SwPushEventLike;
     const payload = parsePushPayload(event);
     const clickPath = sanitizePushUrl(payload.clickPath ?? payload.click_path ?? defaultClickPath, origin);
     const eventId = payload.notificationId ?? payload.event_id;
 
     const work = (async () => {
-      const clients = await swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const [clients, identity] = await Promise.all([
+        swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        resolveDeviceIdentity(options),
+      ]);
       for (const client of clients) {
         try {
-          client.postMessage({
-            type: foregroundMessageType,
-            payload: { ...payload, clickPath },
-          });
+          client.postMessage({ type: foregroundMessageType, payload: { ...payload, clickPath } });
         } catch {
           // ignore closed window clients
         }
@@ -182,29 +194,38 @@ export function attachWebPushHandlers(
 
       await Promise.all([
         swSelf.registration.showNotification(payload.title, notifOptions),
-        sendKeepaliveReceipt(options.receiptEndpoint, fetchImpl, eventId, 'delivered'),
+        sendKeepaliveReceipt(options.receiptEndpoint, fetchImpl, eventId, identity.deviceId, 'delivered'),
       ]);
     })();
 
     event.waitUntil(work);
   };
+}
 
-  const onNotificationClick = (rawEvent: unknown) => {
+function createNotificationClickHandler(
+  swSelf: ServiceWorkerScopeLike,
+  options: AttachWebPushHandlersOptions,
+  origin: string,
+  defaultClickPath: string,
+  fetchImpl: typeof fetch | undefined,
+) {
+  return (rawEvent: unknown) => {
     const event = rawEvent as SwNotificationClickEventLike;
     event.notification.close();
 
     const data = event.notification.data ?? {};
     const actionMap = (data['actionMap'] as Record<string, string> | undefined) ?? {};
     const selectedRaw =
-      event.action && actionMap[event.action]
-        ? actionMap[event.action]
+      event.action && Object.getOwnPropertyDescriptor(actionMap, event.action)?.value
+        ? (Object.getOwnPropertyDescriptor(actionMap, event.action)?.value as string)
         : (data['clickPath'] as string | undefined);
     const targetPath = sanitizePushUrl(selectedRaw ?? defaultClickPath, origin);
     const targetUrl = origin ? `${origin}${targetPath}` : targetPath;
     const eventId = data['eventId'] as string | undefined;
 
     const work = (async () => {
-      await sendKeepaliveReceipt(options.receiptEndpoint, fetchImpl, eventId, 'clicked');
+      const identity = await resolveDeviceIdentity(options);
+      await sendKeepaliveReceipt(options.receiptEndpoint, fetchImpl, eventId, identity.deviceId, 'clicked');
       const clients = await swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clients) {
         if (!origin || client.url.startsWith(origin)) {
@@ -220,8 +241,14 @@ export function attachWebPushHandlers(
 
     event.waitUntil(work);
   };
+}
 
-  const onSubscriptionChange = (rawEvent: unknown) => {
+function createSubscriptionChangeHandler(
+  swSelf: ServiceWorkerScopeLike,
+  options: AttachWebPushHandlersOptions,
+  fetchImpl: typeof fetch | undefined,
+) {
+  return (rawEvent: unknown) => {
     const event = rawEvent as SwPushSubscriptionChangeEventLike;
     const work = (async () => {
       let nextSub = event.newSubscription ?? null;
@@ -234,6 +261,7 @@ export function attachWebPushHandlers(
       if (!nextSub || !options.deviceSyncEndpoint || typeof fetchImpl !== 'function') {
         return;
       }
+      const identity = await resolveDeviceIdentity(options);
       const json = nextSub.toJSON();
       await fetchImpl(options.deviceSyncEndpoint, {
         method: 'PUT',
@@ -241,8 +269,8 @@ export function attachWebPushHandlers(
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          device_id: 'sw-rotated',
-          platform: 'web_desktop',
+          device_id: identity.deviceId,
+          platform: identity.platform,
           transport: 'web_vapid',
           subscription: {
             endpoint: nextSub.endpoint,
@@ -257,6 +285,27 @@ export function attachWebPushHandlers(
 
     event.waitUntil(work);
   };
+}
+
+/**
+ * Attaches hardened `push`, `notificationclick`, and `pushsubscriptionchange` listeners
+ * inside a browser Service Worker (`ServiceWorkerGlobalScope`), reading persisted
+ * `deviceId` & `platform` metadata from IndexedDB.
+ *
+ * Returns a detach function for deterministic unit testing.
+ */
+export function attachWebPushHandlers(
+  swSelf: ServiceWorkerScopeLike,
+  options: AttachWebPushHandlersOptions = {},
+): () => void {
+  const origin = swSelf.location?.origin ?? '';
+  const defaultClickPath = sanitizePushUrl(options.defaultClickPath ?? '/', origin);
+  const foregroundMessageType = options.foregroundMessageType ?? 'ABETA_PUSH_FOREGROUND';
+  const fetchImpl = options.fetchFn ?? globalThis.fetch;
+
+  const onPush = createPushHandler(swSelf, options, origin, defaultClickPath, foregroundMessageType, fetchImpl);
+  const onNotificationClick = createNotificationClickHandler(swSelf, options, origin, defaultClickPath, fetchImpl);
+  const onSubscriptionChange = createSubscriptionChangeHandler(swSelf, options, fetchImpl);
 
   swSelf.addEventListener('push', onPush);
   swSelf.addEventListener('notificationclick', onNotificationClick);

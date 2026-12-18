@@ -18,7 +18,7 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 
 ## 2. Canonical Integration Flow
 
-1. **Copy Service Worker Template**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`).
+1. **Copy Service Worker Template**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`, which reads persisted `deviceId` and `platform` from IndexedDB populated automatically by `PushClient`).
 2. **Initialize `PushClient` + `createBffPushTransport`**:
    ```ts
    import { PushClient, VapidPushAdapter, createBffPushTransport } from '@abeta.dev/push';
@@ -29,8 +29,9 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
      consentVersion: 'v1.0',
    });
    ```
+   When `tenantId`, `userId`, `getHeaders` (e.g. `Authorization: Bearer ...`), or custom `fetchFn` is configured, `createBffPushTransport` automatically provides `getStreamInit()` so `useNotificationInbox` streams over authenticated `fetch`-SSE instead of headerless `EventSource`.
 3. **Bind Shared-Device Logout Revocation**: Call `client.bindAuthLogout(authClient)` alongside `@abeta.dev/auth/core` so logout automatically unsubscribes and calls `DELETE /api/v1/push/devices/:deviceId`.
 4. **Mount Soft-Ask UI & Bell Inbox (`@abeta.dev/push/react`)**:
    - Wrap app shell in `<PushProvider client={client}>`.
    - Render `<PushPermissionBanner />` (handles soft-ask, iOS Safari Add-to-Home-Screen guidance, Denied recovery, and full optional `labels` i18n — never prompts on mount).
-   - Render `<NotificationBellInbox />` (durable `/api/v1/notifications` + live `/api/v1/notifications/stream` SSE + sanitized click navigation + zero-dep keyboard focus trap with `Escape` restoration + full optional `labels` i18n) and `<NotificationPreferencesCard />` (full optional `labels` i18n).
+   - Render `<NotificationBellInbox />` (durable `/api/v1/notifications` + live `/api/v1/notifications/stream` SSE + sanitized click navigation + sibling `sr-only` live region + `>= 44px` mobile header actions + zero-dep keyboard focus trap with `Escape` restoration + full optional `labels` i18n) and `<NotificationPreferencesCard />` (serialized PATCH queue, draft rollback on failure, active-typing protection, `>= 44px` mobile targets, full optional `labels` i18n).

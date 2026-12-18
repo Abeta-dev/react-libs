@@ -1,4 +1,5 @@
 import * as React from "react";
+import * as vm from "node:vm";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import {
@@ -212,6 +213,86 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(reload).toHaveBeenCalledTimes(2);
     });
 
+    it("prevents infinite reload loops on backward clock skew + failing storage.setItem, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload", async () => {
+      // 1. Backward clock skew + failing setItem with stale future persisted timestamp
+      let nowMs = 400_000;
+      const reload = vi.fn();
+      const staleFutureStorage: ChunkRecoveryStorageLike = {
+        getItem: () => "500000",
+        setItem: () => {
+          throw new Error("QuotaExceededError");
+        },
+      };
+      const handler = createChunkRecoveryHandler({
+        storage: staleFutureStorage,
+        reload,
+        now: () => nowMs,
+        cooldownMs: 30_000,
+      });
+      const chunkErr = new Error("Failed to fetch dynamically imported module");
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      nowMs += 1;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      nowMs += 1;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // 2. NaN / Infinity options must fall back safely instead of disabling cooldown or looping infinitely
+      const nanReload = vi.fn();
+      const nanHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload: nanReload,
+        now: () => 1_000_000,
+        cooldownMs: Number.NaN,
+      });
+      expect(nanHandler.tryRecover(chunkErr).recovered).toBe(true);
+      expect(nanHandler.tryRecover(chunkErr).reason).toBe("throttled");
+      expect(nanReload).toHaveBeenCalledTimes(1);
+
+      let infCalls = 0;
+      await expect(
+        importWithRetry(
+          async () => {
+            infCalls += 1;
+            throw chunkErr;
+          },
+          { retries: Number.POSITIVE_INFINITY, baseDelayMs: Number.NaN, maxDelayMs: Number.NaN, sleep: async () => {} }
+        )
+      ).rejects.toThrow("Failed to fetch dynamically imported module");
+      expect(infCalls).toBe(3); // default 2 retries -> 3 total attempts
+
+      // 3. Cross-realm & plain .cause chains + cyclic .cause graphs
+      const crossRealmWithCause = vm.runInNewContext(
+        `new Error("outer", { cause: new TypeError("Failed to fetch dynamically imported module") })`
+      );
+      expect(isChunkLoadError(crossRealmWithCause)).toBe(true);
+      expect(isChunkLoadError({ message: "outer", cause: { message: "Loading chunk 12 failed" } })).toBe(true);
+
+      const cyclicErr: Record<string, unknown> = { message: "unrelated" };
+      cyclicErr.cause = cyclicErr;
+      expect(isChunkLoadError(cyclicErr)).toBe(false);
+
+      // 4. preventDefault() must execute BEFORE triggerReload()
+      const callOrder: string[] = [];
+      const listeners = new Map<string, (e: unknown) => void>();
+      const orderHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        cooldownMs: 0,
+        reload: () => callOrder.push("reload"),
+      });
+      const detach = orderHandler.attachWindowListeners({
+        addEventListener: (type, fn) => listeners.set(type, fn),
+        removeEventListener: (type) => listeners.delete(type),
+      });
+      const preloadEvt = {
+        payload: chunkErr,
+        preventDefault: () => callOrder.push("preventDefault"),
+      };
+      listeners.get("vite:preloadError")?.(preloadEvt);
+      expect(callOrder).toEqual(["preventDefault", "reload"]);
+      detach();
+    });
+
     it("retries dynamic imports with bounded exponential backoff and supports lazyWithRetry", async () => {
       const delays: number[] = [];
       let calls = 0;
@@ -391,6 +472,93 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(onEvicted).toHaveBeenCalledTimes(1);
       expect(evictor.getStoredVersion()).toBe("2.0.0");
     });
+
+    it("serializes differing concurrent evictNow(v2) instead of swallowing it onto an in-flight checkAndEvict()", async () => {
+      const storage = createMemoryStorage();
+      storage.setItem("abeta:app-version", "1.0.0");
+      const cacheNames = new Set(["app-v1"]);
+
+      let releaseInitialCheck: (() => void) | null = null;
+      const slowStorage: VersionCacheStorageLike = {
+        ...storage,
+        getItem: (k) => storage.getItem(k),
+      };
+      const evictor = createVersionCacheEvictor({
+        appVersion: "1.0.0",
+        storage: slowStorage,
+        caches: {
+          keys: async () => {
+            await new Promise<void>((resolve) => {
+              if (releaseInitialCheck) resolve();
+              else {
+                releaseInitialCheck = resolve;
+                queueMicrotask(resolve);
+              }
+            });
+            return Array.from(cacheNames);
+          },
+          delete: async (name) => cacheNames.delete(name),
+        },
+        cachePrefixes: ["app-"],
+      });
+
+      const [checkRes, forcedRes] = await Promise.all([
+        evictor.checkAndEvict(),
+        evictor.evictNow("2.0.0"),
+      ]);
+      expect(checkRes.evicted).toBe(false);
+      expect(checkRes.reason).toBe("unchanged");
+      expect(forcedRes.evicted).toBe(true);
+      expect(forcedRes.currentVersion).toBe("2.0.0");
+      expect(forcedRes.deletedCaches).toEqual(["app-v1"]);
+      expect(evictor.getStoredVersion()).toBe("2.0.0");
+    });
+
+    it("isolates per-item cache/SW eviction failures and refuses to persist targetVersion on partial failure", async () => {
+      const storage = createMemoryStorage();
+      storage.setItem("abeta:app-version", "1.0.0");
+      const deletedCalls: string[] = [];
+      const swCalls: string[] = [];
+
+      const evictor = createVersionCacheEvictor({
+        appVersion: "2.0.0",
+        storage,
+        cachePrefixes: ["app-"],
+        caches: {
+          keys: async () => ["app-broken", "app-healthy"],
+          delete: async (name) => {
+            deletedCalls.push(name);
+            if (name === "app-broken") throw new Error("IDB busy");
+            return true;
+          },
+        },
+        unregisterServiceWorkers: true,
+        serviceWorker: {
+          getRegistrations: async () => [
+            {
+              unregister: async () => {
+                swCalls.push("sw-1");
+                throw new Error("SW locked");
+              },
+            },
+            {
+              unregister: async () => {
+                swCalls.push("sw-2");
+                return true;
+              },
+            },
+          ],
+        },
+      });
+
+      const res = await evictor.checkAndEvict();
+      expect(deletedCalls).toEqual(["app-broken", "app-healthy"]);
+      expect(res.deletedCaches).toEqual(["app-healthy"]);
+      expect(swCalls).toEqual(["sw-1", "sw-2"]);
+      expect(res.unregisteredWorkers).toBe(1);
+      // Partial failure must NOT advance stored version so next boot retries cleanly
+      expect(evictor.getStoredVersion()).toBe("1.0.0");
+    });
   });
 
   describe("detectInAppWebView & buildAndroidIntentBreakoutUrl", () => {
@@ -415,6 +583,32 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         expect(info.isInAppWebView).toBe(expectedWebView);
         expect(info.canAndroidIntentBreakout).toBe(expectedBreakout);
       }
+
+      // Generic iOS WKWebView (AppleWebKit without Safari/) & iPadOS desktop-mode
+      const iosWk = detectInAppWebView(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+      );
+      expect(iosWk).toEqual({
+        isInAppWebView: true,
+        app: "unknown",
+        isAndroid: false,
+        isIOS: true,
+        canAndroidIntentBreakout: false,
+      });
+
+      const iosSafari = detectInAppWebView(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+      );
+      expect(iosSafari.isInAppWebView).toBe(false);
+      expect(iosSafari.isIOS).toBe(true);
+
+      const ipadDesktopWk = detectInAppWebView(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+        { maxTouchPoints: 5 }
+      );
+      expect(ipadDesktopWk.isIOS).toBe(true);
+      expect(ipadDesktopWk.isInAppWebView).toBe(true);
+      expect(ipadDesktopWk.app).toBe("unknown");
     });
 
     it("builds strict https-only Android intent URLs and blocks unsafe schemes/injections", () => {
@@ -511,13 +705,15 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     });
 
-    it("rejects impossible calendar dates, detects cross-realm Dates, and bounds diamond-DAG node visits", () => {
-      const crossRealmDate = {
+    it("rejects impossible calendar dates, rejects Symbol.toStringTag spoofing, detects real cross-realm Dates, memoizes DAGs, and fails closed on limits", () => {
+      const realCrossRealmDate = vm.runInNewContext(`new Date("2026-05-01T12:00:00.000Z")`);
+      expect(realCrossRealmDate instanceof Date).toBe(false);
+
+      const spoofedDate = {
         [Symbol.toStringTag]: "Date",
         getTime: () => Date.UTC(2026, 4, 1, 12, 0, 0),
-        toISOString: () => "2026-05-01T12:00:00.000Z",
+        toISOString: () => "<script>alert(1)</script>",
       };
-      expect(crossRealmDate instanceof Date).toBe(false);
 
       const out = normalizeDecodedDates({
         feb31: "2026-02-31T00:00:00Z",
@@ -526,8 +722,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         leapFeb29: "2024-02-29T00:00:00Z",
         badOffset: "2026-05-01T12:00:00+25:00",
         badMinuteOffset: "2026-05-01T12:00:00+05:60",
-        crossRealm: crossRealmDate,
-      }) as Record<string, unknown>;
+        crossRealm: realCrossRealmDate,
+        spoofed: spoofedDate,
+        outOfRangeTs: 1e20,
+      }, { timestampKeys: ["outOfRangeTs"] }) as Record<string, unknown>;
 
       expect(out.feb31).toBe("2026-02-31T00:00:00Z");
       expect(out.apr31).toBe("2026-04-31T00:00:00Z");
@@ -536,8 +734,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(out.badOffset).toBe("2026-05-01T12:00:00+25:00");
       expect(out.badMinuteOffset).toBe("2026-05-01T12:00:00+05:60");
       expect(out.crossRealm).toBe("2026-05-01T12:00:00.000Z");
+      expect(out.spoofed).not.toBe("<script>alert(1)</script>");
+      expect(out.outOfRangeTs).toBeNull();
 
-      // Diamond DAG with 30 shared levels (2^30 paths) must terminate rapidly under maxNodes
+      // Diamond DAG with 30 shared levels (2^30 paths) memoizes in O(V) time
       let dag: Record<string, unknown> = { at: "2026-05-01T12:00:00Z" };
       for (let i = 0; i < 30; i += 1) {
         dag = { left: dag, right: dag };
@@ -546,6 +746,19 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       const bounded = normalizeDecodedDates(dag, { maxNodes: 200 }) as Record<string, unknown>;
       expect(Date.now() - startMs).toBeLessThan(1000);
       expect(bounded).toBeDefined();
+
+      // Exhausting maxDepth or maxNodes on a cyclic tail must FAIL CLOSED (JSON.stringify never throws)
+      const cyclicTail: Record<string, unknown> = { a: 1 };
+      cyclicTail.self = cyclicTail;
+      const wrapped = { n1: { n2: { n3: cyclicTail } } };
+      const depthCapped = normalizeDecodedDates(wrapped, { maxDepth: 2 });
+      expect(() => JSON.stringify(depthCapped)).not.toThrow();
+      const nodeCapped = normalizeDecodedDates(wrapped, { maxNodes: 2 });
+      expect(() => JSON.stringify(nodeCapped)).not.toThrow();
+
+      // NaN bounds must fall back to safe defaults (never disable DoS guards)
+      const nanGuarded = normalizeDecodedDates(wrapped, { maxDepth: Number.NaN, maxNodes: Number.NaN });
+      expect(() => JSON.stringify(nanGuarded)).not.toThrow();
     });
   });
 
@@ -561,6 +774,20 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(tracker.getOffsetMs()).toBe(0);
       expect(tracker.updateFromHttpDate("not-a-date")).toBeNull();
       expect(tracker.updateFromHttpDate(null)).toBeNull();
+      // Reject V8 permissive Date.parse garbage strings that would poison clock offset
+      expect(tracker.updateFromHttpDate("1")).toBeNull();
+      expect(tracker.updateFromHttpDate("2026")).toBeNull();
+      expect(tracker.updateFromHttpDate("foo 2025")).toBeNull();
+      expect(tracker.updateFromHttpDate("2026-06-01")).toBeNull();
+      expect(tracker.updateFromHttpDate("Sun, 31 Feb 2026 10:00:00 GMT")).toBeNull();
+      expect(tracker.getOffsetMs()).toBe(0);
+      expect(tracker.getSnapshot().sampleCount).toBe(0);
+
+      // Accepts RFC 850, ANSI C asctime(), and strict ISO-8601
+      const rfc850Tracker = createServerClockOffsetTracker({ now: () => localMs, smoothingFactor: 1 });
+      expect(rfc850Tracker.updateFromHttpDate("Monday, 01-Jun-26 10:00:02 GMT", localMs)).toBe(2000);
+      expect(rfc850Tracker.updateFromHttpDate("Mon Jun  1 10:00:03 2026", localMs)).toBe(3000);
+      expect(rfc850Tracker.updateFromHttpDate("2026-06-01T10:00:05.000Z", localMs)).toBe(5000);
 
       // First sample: server is +4000ms ahead
       const first = tracker.updateFromHttpDate("Mon, 01 Jun 2026 10:00:04 GMT", localMs);
@@ -699,6 +926,32 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(lastSnapshot).toBe(snapshotAfterMount);
   });
 
+  it("useConnectionQuality classifies high RTT as slow and survives throwing navigator.connection getters", () => {
+    const connState = {
+      effectiveType: "4g",
+      saveData: false,
+      downlink: 10,
+      rtt: 650,
+      addEventListener: () => {
+        throw new Error("Restricted WebView");
+      },
+      removeEventListener: () => {
+        throw new Error("Restricted WebView");
+      },
+    };
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    Object.defineProperty(navigator, "connection", { value: connState, configurable: true });
+
+    function RttProbe() {
+      const info = useConnectionQuality();
+      return <div data-testid="rtt-probe">{`${info.quality}:${info.isSlow}`}</div>;
+    }
+
+    const { unmount } = render(<RttProbe />);
+    expect(screen.getByTestId("rtt-probe")).toHaveTextContent("slow:true");
+    expect(() => unmount()).not.toThrow();
+  });
+
   it("useTableKeyboardNav supports ArrowUp/ArrowDown/Home/End/Enter/Space and Vim keys", () => {
     const activated: number[] = [];
 
@@ -806,5 +1059,59 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     const latestRefs = refSnapshots.at(-1)!;
     expect(latestRefs[0]).toBe(firstRefs[0]);
     expect(latestRefs[1]).toBe(firstRefs[1]);
+  });
+
+  it("useTableKeyboardNav skips preventDefault without onActivate, ignores nested ARIA controls, guards NaN index, and keeps stable onFocus/handleKeyDown", () => {
+    const focusHandlerSnapshots: Array<Array<() => void>> = [];
+    const keyDownSnapshots: Array<(e: React.KeyboardEvent) => void> = [];
+
+    function HardenedTableDemo() {
+      const rows = ["Row 0", "Row 1"];
+      const nav = useTableKeyboardNav({ rowCount: rows.length, initialIndex: Number.NaN });
+      const rowProps = rows.map((_, idx) => nav.getRowProps(idx));
+      focusHandlerSnapshots.push(rowProps.map((p) => p.onFocus));
+      keyDownSnapshots.push(nav.handleKeyDown);
+
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...rowProps[idx]}>
+              <span>{label}</span>
+              <span role="checkbox" aria-checked="false" tabIndex={0}>
+                Check {idx}
+              </span>
+              <span role="switch" aria-checked="false" tabIndex={0}>
+                Switch {idx}
+              </span>
+              <span role="tab" tabIndex={0}>
+                Tab {idx}
+              </span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<HardenedTableDemo />);
+    const items = screen.getAllByRole("listitem");
+    // NaN initialIndex safely clamps to 0 (row 0 remains tabbable)
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+
+    // Space without onActivate must NOT call preventDefault()
+    const spaceEvt = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    items[0]!.dispatchEvent(spaceEvt);
+    expect(spaceEvt.defaultPrevented).toBe(false);
+
+    // Nested checkbox/switch/tab ArrowDown must NOT move active row
+    fireEvent.keyDown(screen.getByRole("checkbox", { name: "Check 0" }), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("switch", { name: "Switch 0" }), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Tab 0" }), { key: "ArrowDown" });
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+
+    // Move active row and verify onFocus & handleKeyDown kept identical function references
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveAttribute("tabindex", "0");
+    expect(focusHandlerSnapshots[0]![0]).toBe(focusHandlerSnapshots.at(-1)![0]);
+    expect(keyDownSnapshots[0]).toBe(keyDownSnapshots.at(-1));
   });
 });

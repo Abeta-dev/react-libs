@@ -1,4 +1,6 @@
 import * as React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import axe from "axe-core";
@@ -61,7 +63,10 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       fireEvent.blur(trigger, { relatedTarget: outsideInput });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-      // Escape closes and restores focus to trigger
+      // Escape closes and restores focus to trigger when focus is inside wrapper
+      act(() => {
+        trigger.focus();
+      });
       fireEvent.click(trigger);
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
@@ -73,6 +78,78 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
       fireEvent.pointerDown(screen.getByRole("button", { name: "Outside" }));
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("prevents controlled deadlock, same-tick stuck open, Escape focus stealing, pinned tip click dismiss, and mobile overflow", async () => {
+      // 1. Controlled open={false} rejected open must NOT deadlock subsequent open attempts
+      const onControlledChange = vi.fn();
+      render(
+        <InfoTip
+          open={false}
+          onOpenChange={onControlledChange}
+          content="Controlled help"
+          ariaLabel="Controlled tip"
+        />
+      );
+      const controlledBtn = screen.getByRole("button", { name: "Controlled tip" });
+      fireEvent.click(controlledBtn);
+      await Promise.resolve(); // flush microtask batch guard
+      fireEvent.click(controlledBtn);
+      expect(onControlledChange).toHaveBeenCalledTimes(2);
+      expect(onControlledChange).toHaveBeenNthCalledWith(1, true);
+      expect(onControlledChange).toHaveBeenNthCalledWith(2, true);
+
+      // 2. Same-tick mouseEnter + mouseLeave must NOT leave uncontrolled tooltip stuck open
+      const onUncontrolledChange = vi.fn();
+      render(
+        <div>
+          <label htmlFor="unrelated-input">Unrelated field</label>
+          <input id="unrelated-input" type="text" />
+          <InfoTip
+            content="Hover bridge help"
+            ariaLabel="Hover tip"
+            placement="top"
+            onOpenChange={onUncontrolledChange}
+          />
+        </div>
+      );
+      const hoverBtn = screen.getByRole("button", { name: "Hover tip" });
+      const wrapper = hoverBtn.parentElement!;
+      act(() => {
+        fireEvent.mouseEnter(wrapper);
+        fireEvent.mouseLeave(wrapper);
+      });
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+      // 3. Hovering while focus is on unrelated <input>: Escape closes WITHOUT stealing focus from <input>, respects defaultPrevented
+      const unrelatedInput = screen.getByLabelText("Unrelated field");
+      unrelatedInput.focus();
+      fireEvent.mouseEnter(wrapper);
+      const tipEl = screen.getByRole("tooltip");
+      // Hoverable bridge + viewport clamping classes present
+      expect(tipEl.className).toContain("before:top-full");
+      expect(tipEl.className).toContain("max-w-[min(16rem,calc(100vw-2rem))]");
+
+      const preventedEsc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      preventedEsc.preventDefault();
+      document.dispatchEvent(preventedEsc);
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expect(unrelatedInput).toHaveFocus();
+
+      // 4. Clicking inside a pinned tooltip must NOT close it
+      act(() => {
+        hoverBtn.focus();
+      });
+      fireEvent.click(hoverBtn);
+      const pinnedTip = screen.getByRole("tooltip");
+      fireEvent.mouseDown(pinnedTip);
+      fireEvent.pointerDown(pinnedTip);
+      fireEvent.blur(hoverBtn, { relatedTarget: null });
+      fireEvent.click(pinnedTip);
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
     });
   });
 
@@ -118,9 +195,12 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       fireEvent.keyDown(expressBtn, { key: "Delete" });
       expect(onRemove).toHaveBeenCalledTimes(1);
 
-      // Remove button click, Backspace, and expanded mobile touch hitbox
+      // Remove button click, Backspace, and non-overlapping expanded mobile touch hitbox
       const removePriority = screen.getByRole("button", { name: "Remove Priority" });
-      expect(removePriority.className).toContain("after:-inset-2");
+      expect(removePriority.className).not.toContain("after:-inset-2");
+      expect(removePriority.className).toContain("after:-inset-y-2");
+      expect(removePriority.className).toContain("after:-right-2");
+      expect(removePriority.className).toContain("after:left-0");
       expect(removePriority.className).toContain("sm:after:inset-0");
       fireEvent.keyDown(removePriority, { key: "Backspace" });
       fireEvent.click(removePriority);
@@ -131,6 +211,88 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
 
       const axeRes = await axe.run(container);
       expect(axeRes.violations).toEqual([]);
+    });
+
+    it("enforces WCAG 2.2 AA (>= 4.5:1) luminance contrast across all semantic Light & Dark theme tokens", () => {
+      type Rgb = readonly [number, number, number];
+      const parseHsl = (raw: string): Rgb => {
+        const parts = raw.trim().split(/\s+/);
+        if (parts.length !== 3 || !parts[1]!.endsWith("%") || !parts[2]!.endsWith("%")) {
+          throw new Error(`Invalid HSL token: ${raw}`);
+        }
+        const h = Number(parts[0]) / 360;
+        const s = Number(parts[1]!.slice(0, -1)) / 100;
+        const l = Number(parts[2]!.slice(0, -1)) / 100;
+        if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(l)) {
+          throw new Error(`Invalid HSL token: ${raw}`);
+        }
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        const hue2rgb = (tIn: number) => {
+          let t = tIn;
+          if (t < 0) t += 1;
+          if (t > 1) t -= 1;
+          if (t < 1 / 6) return p + (q - p) * 6 * t;
+          if (t < 1 / 2) return q;
+          if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+          return p;
+        };
+        return s === 0 ? [l, l, l] : [hue2rgb(h + 1 / 3), hue2rgb(h), hue2rgb(h - 1 / 3)];
+      };
+      const blend = (fg: Rgb, bg: Rgb, alpha: number): Rgb => [
+        fg[0] * alpha + bg[0] * (1 - alpha),
+        fg[1] * alpha + bg[1] * (1 - alpha),
+        fg[2] * alpha + bg[2] * (1 - alpha),
+      ];
+      const relLum = (rgb: Rgb): number => {
+        const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+      };
+      const contrastRatio = (a: Rgb, b: Rgb): number => {
+        const l1 = relLum(a);
+        const l2 = relLum(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const extractBlockTokens = (css: string, selector: string): Map<string, string> => {
+        const idx = css.indexOf(selector);
+        expect(idx).toBeGreaterThan(-1);
+        const openBrace = css.indexOf("{", idx);
+        const closeBrace = css.indexOf("}", openBrace);
+        const block = css.slice(openBrace + 1, closeBrace);
+        const map = new Map<string, string>();
+        for (const rawLine of block.split("\n")) {
+          const line = rawLine.trim();
+          if (!line.startsWith("--")) continue;
+          const colon = line.indexOf(":");
+          const semi = line.indexOf(";", colon);
+          if (colon === -1 || semi === -1) continue;
+          const name = line.slice(0, colon).trim();
+          const val = line.slice(colon + 1, semi).trim();
+          if (val) map.set(name, val);
+        }
+        return map;
+      };
+
+      const uiTheme = readFileSync(resolve(__dirname, "../styles/theme.css"), "utf8");
+      const rootTheme = readFileSync(resolve(__dirname, "../../../../src/styles/theme.css"), "utf8");
+      expect(uiTheme).toContain("--warning: 32 95% 29%;");
+      expect(rootTheme).toContain("--warning: 32 95% 29%;");
+
+      for (const polarity of [":root {", ".dark {"]) {
+        const tokens = extractBlockTokens(uiTheme, polarity);
+        const card = parseHsl(tokens.get("--card")!);
+        const page = parseHsl(tokens.get("--background")!);
+
+        for (const role of ["primary", "success", "warning", "destructive", "info"]) {
+          const base = parseHsl(tokens.get(`--${role}`)!);
+          const fg = parseHsl(tokens.get(`--${role}-foreground`)!);
+          expect(contrastRatio(fg, base), `${polarity} solid ${role}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(base, blend(base, card, 0.1)), `${polarity} ${role}/10 card`).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(base, blend(base, page, 0.1)), `${polarity} ${role}/10 bg`).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(base, blend(base, card, 0.15)), `${polarity} ${role}/15 card`).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(base, blend(base, page, 0.15)), `${polarity} ${role}/15 bg`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
     });
   });
 
@@ -195,6 +357,37 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
       expect(grammarSelect).toHaveAttribute("aria-invalid", "grammar");
       expect(grammarSelect.className).toContain("border-destructive");
     });
+
+    it("defaults uncontrolled placeholder selects to empty value and hides chevron for multiple select", () => {
+      const { container } = render(
+        <div>
+          <NativeSelect
+            label="Uncontrolled placeholder"
+            placeholder="Pick one..."
+            options={[
+              { value: "a", label: "Alpha" },
+              { value: "b", label: "Beta" },
+            ]}
+          />
+          <NativeSelect
+            label="Multi select"
+            multiple
+            options={[
+              { value: "x", label: "X" },
+              { value: "y", label: "Y" },
+            ]}
+          />
+        </div>
+      );
+
+      const single = screen.getByLabelText("Uncontrolled placeholder") as HTMLSelectElement;
+      expect(single.value).toBe("");
+
+      const multi = screen.getByLabelText("Multi select") as HTMLSelectElement;
+      expect(multi.multiple).toBe(true);
+      expect(multi.className).not.toContain("h-11");
+      expect(container.querySelectorAll("svg")).toHaveLength(1);
+    });
   });
 
   describe("CountdownUndoToast (@abeta.dev/ui/countdown-undo-toast)", () => {
@@ -222,12 +415,18 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
         />
       );
 
-      const toast = screen.getByRole("status");
-      expect(toast).toHaveAttribute("aria-live", "polite");
-      expect(toast).not.toHaveAttribute("aria-atomic");
+      const statusRegion = screen.getByRole("status");
+      expect(statusRegion).toHaveAttribute("aria-live", "polite");
+      expect(statusRegion).not.toHaveAttribute("aria-atomic");
+      const progressbar = screen.getByRole("progressbar", { name: "Restore countdown" });
+      expect(progressbar).toBeInTheDocument();
+      // Progressbar must NOT live inside role="status" (prevents 20Hz screen-reader spam)
+      expect(statusRegion.contains(progressbar)).toBe(false);
+
+      const toast = statusRegion.closest('[data-slot="countdown-undo-toast"]') as HTMLElement;
+      expect(toast).toBeInTheDocument();
       const timerBadge = toast.querySelector('[data-slot="countdown-undo-timer"]');
       expect(timerBadge).toHaveAttribute("aria-hidden", "true");
-      expect(screen.getByRole("progressbar", { name: "Restore countdown" })).toBeInTheDocument();
 
       // Advance 1000ms -> still running
       act(() => {
@@ -279,11 +478,82 @@ describe("v0.30.0 Secondary UI Leaf Primitives", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       expect(onUndo).toHaveBeenCalledTimes(1);
+      // cancel() must clear active interval immediately (zero timer leak)
+      expect(vi.getTimerCount()).toBe(0);
       act(() => {
         vi.advanceTimersByTime(3000);
       });
       expect(onCommit).not.toHaveBeenCalled();
       expect(onExpire).not.toHaveBeenCalled();
+    });
+
+    it("guards NaN durations, supports Escape dismiss, resets without 0s flash, and unpauses when pause props flip false", () => {
+      vi.useFakeTimers();
+      const onUndo = vi.fn();
+      const onDismiss = vi.fn();
+      const onCommit = vi.fn();
+
+      const { rerender } = render(
+        <CountdownUndoToast
+          open={true}
+          message="Archived"
+          durationMs={Number.NaN}
+          tickIntervalMs={Number.NaN}
+          onUndo={onUndo}
+          onDismiss={onDismiss}
+          onCommit={onCommit}
+          pauseOnHover={true}
+        />
+      );
+
+      // NaN falls back cleanly to 5000ms -> "5s", never "NaNs"
+      const timerEl = document.querySelector('[data-slot="countdown-undo-timer"]') as HTMLElement;
+      expect(timerEl.textContent).toBe("5s");
+
+      // Hovering pauses, flipping pauseOnHover to false immediately clears paused state
+      const toastEl = document.querySelector('[data-slot="countdown-undo-toast"]') as HTMLElement;
+      fireEvent.mouseEnter(toastEl);
+      expect(toastEl).toHaveAttribute("data-paused", "true");
+      rerender(
+        <CountdownUndoToast
+          open={true}
+          message="Archived"
+          durationMs={1000}
+          tickIntervalMs={50}
+          onUndo={onUndo}
+          onDismiss={onDismiss}
+          onCommit={onCommit}
+          pauseOnHover={false}
+        />
+      );
+      expect(toastEl).toHaveAttribute("data-paused", "false");
+
+      // Escape triggers onDismiss and clears active interval
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Expire then reopen -> must show full 2s immediately without 0s flash
+      rerender(
+        <CountdownUndoToast
+          open={false}
+          message="Archived"
+          durationMs={2000}
+          onUndo={onUndo}
+          onCommit={onCommit}
+        />
+      );
+      rerender(
+        <CountdownUndoToast
+          open={true}
+          message="Archived"
+          durationMs={2000}
+          tickIntervalMs={50}
+          onUndo={onUndo}
+          onCommit={onCommit}
+        />
+      );
+      expect(document.querySelector('[data-slot="countdown-undo-timer"]')?.textContent).toBe("2s");
     });
 
     it("passes axe-core WCAG 2.2 AA audit", async () => {

@@ -173,7 +173,7 @@ function RemovableChip({
         }}
         onKeyDown={(event) => handleRemoveKeyDown(event, disabled, onRemove)}
         className={cn(
-          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors after:absolute after:-inset-2 after:content-[''] sm:after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors after:absolute after:-inset-y-2 after:-right-2 after:left-0 after:content-[''] sm:after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           size === "touch" ? "h-9 w-9" : "h-7 w-7 sm:h-6 sm:w-6",
           selected ? "hover:bg-primary-foreground/20" : "hover:bg-foreground/10"
         )}

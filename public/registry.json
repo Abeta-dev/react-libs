@@ -44,7 +44,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 136,
+          "symbolCount": 137,
           "symbols": [
             "AndroidIntentBreakoutOptions",
             "AppLocale",
@@ -65,6 +65,7 @@
             "DebouncedCallback",
             "Debouncer",
             "DebouncerOptions",
+            "DetectInAppWebViewOptions",
             "DownloadCsvOptions",
             "EvaluateExpiryOptions",
             "EvaluatedExpiryItem",
@@ -190,7 +191,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 128,
+          "symbolCount": 132,
           "symbols": [
             "AndroidIntentBreakoutOptions",
             "AppLocale",
@@ -211,6 +212,7 @@
             "DebouncedCallback",
             "Debouncer",
             "DebouncerOptions",
+            "DetectInAppWebViewOptions",
             "DownloadCsvOptions",
             "EvaluateExpiryOptions",
             "EvaluatedExpiryItem",
@@ -236,6 +238,7 @@
             "OfflineRetryQueueOptions",
             "ParseCsvOptions",
             "ParseCsvResult",
+            "PrintHtmlDocumentOptions",
             "QueryParamValue",
             "QueryPrimitive",
             "RagTone",
@@ -259,6 +262,7 @@
             "XlsxSheetInput",
             "buildAndroidIntentBreakoutUrl",
             "buildCsv",
+            "buildPrintDocumentHtml",
             "buildQueryString",
             "buildTsv",
             "buildXlsxBlob",
@@ -310,6 +314,7 @@
             "parseContentDispositionFilename",
             "parseCsv",
             "parseNonNeg",
+            "printHtmlDocument",
             "resolveSiblingBound",
             "safeAllowedHostUrl",
             "safeHttpUrl",
@@ -383,7 +388,7 @@
       "version": "0.30.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 43 leaf micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -463,7 +468,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 655,
+          "symbolCount": 656,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -592,6 +597,7 @@
             "DebouncerOptions",
             "DetailGrid",
             "DetailGridProps",
+            "DetectInAppWebViewOptions",
             "DiagnosticQuiz",
             "DiagnosticQuizProps",
             "Dialog",
@@ -1128,7 +1134,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 128,
+          "symbolCount": 132,
           "symbols": [
             "AndroidIntentBreakoutOptions",
             "AppLocale",
@@ -1149,6 +1155,7 @@
             "DebouncedCallback",
             "Debouncer",
             "DebouncerOptions",
+            "DetectInAppWebViewOptions",
             "DownloadCsvOptions",
             "EvaluateExpiryOptions",
             "EvaluatedExpiryItem",
@@ -1174,6 +1181,7 @@
             "OfflineRetryQueueOptions",
             "ParseCsvOptions",
             "ParseCsvResult",
+            "PrintHtmlDocumentOptions",
             "QueryParamValue",
             "QueryPrimitive",
             "RagTone",
@@ -1197,6 +1205,7 @@
             "XlsxSheetInput",
             "buildAndroidIntentBreakoutUrl",
             "buildCsv",
+            "buildPrintDocumentHtml",
             "buildQueryString",
             "buildTsv",
             "buildXlsxBlob",
@@ -1248,6 +1257,7 @@
             "parseContentDispositionFilename",
             "parseCsv",
             "parseNonNeg",
+            "printHtmlDocument",
             "resolveSiblingBound",
             "safeAllowedHostUrl",
             "safeHttpUrl",
@@ -1266,7 +1276,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 23,
+          "symbolCount": 24,
           "symbols": [
             "PdfCanvasDocument",
             "PdfCanvasDocumentProps",
@@ -1280,6 +1290,7 @@
             "PdfJsRenderTask",
             "PdfJsViewport",
             "PdfJsWorkerHost",
+            "PdfLoadingState",
             "PdfRendererAdapter",
             "PdfRendererAdapterProps",
             "PdfViewer",
@@ -1299,7 +1310,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 21,
+          "symbolCount": 22,
           "symbols": [
             "PdfCanvasDocument",
             "PdfCanvasDocumentProps",
@@ -1313,6 +1324,7 @@
             "PdfJsRenderTask",
             "PdfJsViewport",
             "PdfJsWorkerHost",
+            "PdfLoadingState",
             "PdfRendererAdapter",
             "PdfRendererAdapterProps",
             "PdfViewerFrame",
@@ -1397,8 +1409,12 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 3,
+          "symbols": [
+            "Button",
+            "ButtonProps",
+            "buttonVariants"
+          ]
         },
         {
           "subpath": "./dialog",
@@ -1406,8 +1422,20 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 11,
+          "symbols": [
+            "Dialog",
+            "DialogClose",
+            "DialogContent",
+            "DialogContentProps",
+            "DialogDescription",
+            "DialogFooter",
+            "DialogHeader",
+            "DialogOverlay",
+            "DialogPortal",
+            "DialogTitle",
+            "DialogTrigger"
+          ]
         },
         {
           "subpath": "./responsive-dialog",
@@ -1760,8 +1788,18 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 9,
+          "symbols": [
+            "Card",
+            "CardContent",
+            "CardDescription",
+            "CardFooter",
+            "CardHeader",
+            "CardSeparator",
+            "CardTitle",
+            "StandardCard",
+            "StandardCardProps"
+          ]
         },
         {
           "subpath": "./badge",
@@ -1769,8 +1807,12 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 3,
+          "symbols": [
+            "Badge",
+            "BadgeProps",
+            "badgeVariants"
+          ]
         },
         {
           "subpath": "./input",
@@ -1778,8 +1820,11 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 2,
+          "symbols": [
+            "Input",
+            "InputProps"
+          ]
         },
         {
           "subpath": "./data-table",
@@ -1787,8 +1832,15 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 6,
+          "symbols": [
+            "DataTable",
+            "DataTableColumn",
+            "DataTableLabels",
+            "DataTablePaginationProps",
+            "DataTableProps",
+            "SortDirection"
+          ]
         },
         {
           "subpath": "./table",
@@ -1796,8 +1848,17 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 8,
+          "symbols": [
+            "Table",
+            "TableBody",
+            "TableCaption",
+            "TableCell",
+            "TableFooter",
+            "TableHead",
+            "TableHeader",
+            "TableRow"
+          ]
         },
         {
           "subpath": "./select",
@@ -1805,8 +1866,19 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 10,
+          "symbols": [
+            "Select",
+            "SelectContent",
+            "SelectGroup",
+            "SelectItem",
+            "SelectLabel",
+            "SelectScrollDownButton",
+            "SelectScrollUpButton",
+            "SelectSeparator",
+            "SelectTrigger",
+            "SelectValue"
+          ]
         },
         {
           "subpath": "./form",
@@ -1832,8 +1904,20 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 11,
+          "symbols": [
+            "Sheet",
+            "SheetClose",
+            "SheetContent",
+            "SheetContentProps",
+            "SheetDescription",
+            "SheetFooter",
+            "SheetHeader",
+            "SheetOverlay",
+            "SheetPortal",
+            "SheetTitle",
+            "SheetTrigger"
+          ]
         },
         {
           "subpath": "./drawer",
@@ -1861,8 +1945,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 5,
+          "symbols": [
+            "Popover",
+            "PopoverAnchor",
+            "PopoverClose",
+            "PopoverContent",
+            "PopoverTrigger"
+          ]
         },
         {
           "subpath": "./tooltip",
@@ -1870,8 +1960,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "symbolCount": 5,
+          "symbols": [
+            "Tooltip",
+            "TooltipArrow",
+            "TooltipContent",
+            "TooltipProvider",
+            "TooltipTrigger"
+          ]
         },
         {
           "subpath": "./calendar",
@@ -2091,10 +2187,11 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 73,
+          "symbolCount": 75,
           "symbols": [
             "CASH_80G_LIMIT_PAISE",
             "CalculateGstTdsPaiseInput",
+            "CanonicalTdsSectionCode",
             "FY_2026_27_TDS_SECTIONS",
             "FormatInrCompactOptions",
             "FormatPaiseInrOptions",
@@ -2121,6 +2218,7 @@
             "RegionOption",
             "RegionState",
             "SECTION_194R_THRESHOLD_PAISE",
+            "SECTION_206AA_194OQ_MIN_RATE_BPS",
             "SECTION_206AA_MIN_RATE_BPS",
             "TdsSectionCode",
             "TdsSectionMetadata",
@@ -2297,7 +2395,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 108,
+          "symbolCount": 112,
           "symbols": [
             "AccessSessionPersistence",
             "ActivationInspection",
@@ -2345,12 +2443,15 @@
             "ForgotPasswordFormProps",
             "GitHubIcon",
             "GoogleIcon",
+            "IMPERSONATION_ERROR_CODES",
+            "IMPERSONATION_HEADERS",
             "IconProps",
             "ImpersonationBanner",
             "ImpersonationBannerLabels",
             "ImpersonationBannerPlacement",
             "ImpersonationBannerProps",
             "ImpersonationClaim",
+            "ImpersonationErrorCode",
             "ImpersonationMode",
             "InvitationAccepted",
             "InvitationInspection",
@@ -2391,6 +2492,7 @@
             "generateCodeChallenge",
             "generateCodeVerifier",
             "generateOAuthState",
+            "getImpersonationRemainingMs",
             "getTokenSecondsRemaining",
             "isFeatureEnabled",
             "isImpersonationExpired",
@@ -2415,7 +2517,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 35,
+          "symbolCount": 39,
           "symbols": [
             "AccessSessionPersistence",
             "ActivationInspection",
@@ -2434,7 +2536,10 @@
             "CsrfProvider",
             "FeatureFlagDecision",
             "FeatureFlagMap",
+            "IMPERSONATION_ERROR_CODES",
+            "IMPERSONATION_HEADERS",
             "ImpersonationClaim",
+            "ImpersonationErrorCode",
             "ImpersonationMode",
             "InvitationAccepted",
             "InvitationInspection",
@@ -2446,6 +2551,7 @@
             "createAuthenticatedFetch",
             "createPermissionEvaluator",
             "decodeJwtPayload",
+            "getImpersonationRemainingMs",
             "getTokenSecondsRemaining",
             "isFeatureEnabled",
             "isImpersonationExpired",
@@ -2619,7 +2725,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 38,
+          "symbolCount": 42,
           "symbols": [
             "AuthLogoutSubscribable",
             "BffPushTransportOptions",
@@ -2636,6 +2742,7 @@
             "PushClient",
             "PushClientOptions",
             "PushConfig",
+            "PushDeviceMeta",
             "PushDeviceRecord",
             "PushDeviceRegistration",
             "PushPayload",
@@ -2647,6 +2754,7 @@
             "PushReceiptStatus",
             "PushSnapshot",
             "PushStatus",
+            "PushStreamInit",
             "PushSupportInfo",
             "PushTransport",
             "UpdatePushPreferencesInput",
@@ -2657,6 +2765,8 @@
             "WebPushSubscriptionJSON",
             "createBffPushTransport",
             "getWebPushSupport",
+            "persistPushDeviceMeta",
+            "readPushDeviceMeta",
             "sanitizePushUrl",
             "urlBase64ToUint8Array"
           ]

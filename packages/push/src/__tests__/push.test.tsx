@@ -1,6 +1,7 @@
 import * as React from 'react';
+import { createRequire } from 'node:module';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import axe from 'axe-core';
 import {
   PushClient,
@@ -9,6 +10,7 @@ import {
   getWebPushSupport,
   urlBase64ToUint8Array,
   sanitizePushUrl,
+  persistPushDeviceMeta,
   type PushBackendTransport,
   type PushConfig,
   type PushPreferences,
@@ -602,13 +604,18 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
       expect(dialog.contains(document.activeElement)).toBe(true);
 
-      // Header actions have touch-friendly min height & horizontal padding
+      // Header actions have mobile >= 44px touch-friendly min height & horizontal padding
       const markAllBtn = screen.getByRole('button', { name: 'Tout marquer lu' });
       const refreshBtn = screen.getByRole('button', { name: 'Actualiser' });
-      expect(markAllBtn.className).toContain('min-h-9');
+      expect(markAllBtn.className).toContain('min-h-11');
       expect(markAllBtn.className).toContain('px-2');
-      expect(refreshBtn.className).toContain('min-h-9');
+      expect(refreshBtn.className).toContain('min-h-11');
       expect(refreshBtn.className).toContain('px-2');
+      // aria-live must live on sibling sr-only status region, NOT inside <button>
+      expect(bellBtn.querySelector('[aria-live]')).toBeNull();
+      const liveStatus = container.querySelector('span[role="status"][aria-live="polite"]');
+      expect(liveStatus).not.toBeNull();
+      expect(liveStatus?.textContent).toContain('Alertes (1 non lues)');
 
       // defaultPrevented Escape must NOT dismiss the dialog
       const cancelledEsc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
@@ -635,6 +642,352 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       else Reflect.deleteProperty(window, 'Notification');
       if (origServiceWorker) Object.defineProperty(navigator, 'serviceWorker', origServiceWorker);
       else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('catches markRead/markAllRead transport errors cleanly without unhandled rejections and streams authenticated fetch-SSE frames', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    transport.markRead = vi.fn(async () => {
+      throw new Error('Backend 503 unavailable');
+    });
+    const client = new PushClient({ adapter, transport });
+
+    const { unmount: unmountErr } = render(
+      <PushProvider client={client}>
+        <NotificationBellInbox enableStream={false} />
+      </PushProvider>,
+    );
+
+    const bell = await screen.findByRole('button', { name: /Notifications \(1 unread\)/i });
+    fireEvent.click(bell);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark all read' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Backend 503 unavailable');
+    // Unread count remains 1 on failed markAllRead
+    expect(screen.getByRole('button', { name: /Notifications \(1 unread\)/i })).toBeInTheDocument();
+    unmountErr();
+    client.destroy();
+
+    // Authenticated fetch-based SSE fallback when custom Authorization & X-Tenant-ID headers are configured
+    const receivedHeaders: Array<Record<string, string>> = [];
+    const encoder = new TextEncoder();
+    let emitSse: ((text: string) => void) | null = null;
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      const target = String(url);
+      if (target.endsWith('/api/v1/notifications/stream')) {
+        receivedHeaders.push((init?.headers ?? {}) as Record<string, string>);
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            emitSse = (text: string) => controller.enqueue(encoder.encode(text));
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
+      if (target.endsWith('/api/v1/notifications?limit=25')) {
+        return new Response(
+          JSON.stringify({ success: true, data: { items: [], unread_count: 0, total: 0 } }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+
+    const sseTransport = createBffPushTransport({
+      baseUrl: 'https://bff.abeta.dev',
+      tenantId: 'tenant-xyz',
+      getHeaders: () => ({ Authorization: 'Bearer jwt-token-123' }),
+      fetchFn: fetchMock,
+    });
+    const sseClient = new PushClient({ adapter: new MockPushAdapter(), transport: sseTransport });
+
+    const { unmount } = render(
+      <PushProvider client={sseClient} autoInit={false}>
+        <NotificationBellInbox enableStream={true} />
+      </PushProvider>,
+    );
+
+    await waitFor(() => {
+      expect(emitSse).not.toBeNull();
+    });
+    emitSse!(
+      'id: 42\nevent: connected\ndata: {"unread_count":2}\n\n' +
+        'event: notification\ndata: {"item":{"id":"ntf_sse","event_id":"evt_sse","tenant_id":"t1","user_id":"u1","category":"orders","priority":"HIGH","title":"SSE Live Push","body":"Delivered over auth fetch","read":false,"created_at":"2026-06-01T00:00:00Z"},"unread_count":3}\n\n',
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Notifications \(3 unread\)/i })).toBeInTheDocument();
+    });
+    expect(receivedHeaders[0]?.['Authorization']).toBe('Bearer jwt-token-123');
+    expect(receivedHeaders[0]?.['X-Tenant-ID']).toBe('tenant-xyz');
+
+    fireEvent.click(screen.getByRole('button', { name: /Notifications \(3 unread\)/i }));
+    expect(await screen.findByText('SSE Live Push')).toBeInTheDocument();
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    unmount();
+    sseClient.destroy();
+  });
+
+  it('reverts quiet-hours draft on failed PATCH, preserves active typing across external refreshes, and serializes concurrent patches', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    const initialPrefs = await transport.getPreferences();
+    initialPrefs.quiet_hours_enabled = true;
+    const callOrder: string[] = [];
+    let releaseFirstPatch: (() => void) | null = null;
+    let patchIndex = 0;
+
+    transport.updatePreferences = vi.fn(async (patch) => {
+      patchIndex += 1;
+      const current = patchIndex;
+      callOrder.push(`start-${current}`);
+      if (current === 1) {
+        await new Promise<void>((resolve) => {
+          releaseFirstPatch = resolve;
+        });
+        callOrder.push(`end-${current}`);
+        throw new Error('Validation failed');
+      }
+      callOrder.push(`end-${current}`);
+      return {
+        ...initialPrefs,
+        ...(patch.quiet_hours_start !== undefined ? { quiet_hours_start: patch.quiet_hours_start } : {}),
+        categories: { ...initialPrefs.categories, ...(patch.categories ?? {}) },
+      };
+    });
+
+    const client = new PushClient({ adapter, transport });
+    render(
+      <PushProvider client={client}>
+        <NotificationPreferencesCard />
+      </PushProvider>,
+    );
+
+    const startInput = (await screen.findByLabelText('Start hour (0–23)')) as HTMLInputElement;
+    expect(startInput.className).toContain('min-h-11');
+    // Active typing must NOT be overwritten by external preference updates
+    fireEvent.focus(startInput);
+    fireEvent.change(startInput, { target: { value: '19' } });
+    await act(async () => {
+      await client.init(); // external polling refresh
+    });
+    expect(startInput.value).toBe('19');
+
+    // Commit -> triggers failing PATCH #1 and same-tick overlapping category toggle PATCH #2
+    act(() => {
+      fireEvent.blur(startInput);
+      fireEvent.click(screen.getByRole('switch', { name: 'Offers & Promotions' }));
+    });
+    await waitFor(() => expect(releaseFirstPatch).not.toBeNull());
+    releaseFirstPatch?.();
+
+    await waitFor(() => {
+      expect(startInput.value).toBe('22'); // reverted cleanly on failed PATCH #1
+      expect(callOrder).toEqual(['start-1', 'end-1', 'start-2', 'end-2']);
+    });
+    client.destroy();
+  });
+
+  it('usePopoverFocusTrap rejects tabIndex=-1 & disabled fieldsets, supports summary/plaintext-only/SVG, and honors restoreFocus: false', async () => {
+    const { usePopoverFocusTrap } = await import('../react/popover-focus-trap');
+
+    function AdvancedTrapHarness({ restoreFocus }: { restoreFocus: boolean }) {
+      const [open, setOpen] = React.useState(false);
+      const containerRef = React.useRef<HTMLDivElement>(null);
+      const panelRef = React.useRef<HTMLDivElement>(null);
+      const triggerRef = React.useRef<HTMLButtonElement>(null);
+      usePopoverFocusTrap(open, containerRef, panelRef, triggerRef, () => setOpen(false), {
+        restoreFocus,
+      });
+
+      return (
+        <div ref={containerRef}>
+          <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+            Launch trap
+          </button>
+          {open && (
+            <div ref={panelRef} role="dialog" tabIndex={-1}>
+              <button type="button" tabIndex={-1}>
+                Programmatic only
+              </button>
+              <fieldset disabled>
+                <button type="button">Disabled fieldset btn</button>
+              </fieldset>
+              <details>
+                <summary data-testid="trap-summary">Details summary</summary>
+              </details>
+              <div contentEditable="plaintext-only" suppressContentEditableWarning data-testid="trap-ce">
+                Plaintext
+              </div>
+              <svg tabIndex={0} data-testid="trap-svg" width="10" height="10" />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    render(<AdvancedTrapHarness restoreFocus={false} />);
+    const launchBtn = screen.getByRole('button', { name: 'Launch trap' });
+    launchBtn.focus();
+    fireEvent.click(launchBtn);
+
+    // Must skip button[tabIndex=-1] and disabled fieldset button, landing on <summary>
+    const summaryEl = screen.getByTestId('trap-summary');
+    expect(summaryEl).toHaveFocus();
+
+    // Shift+Tab wraps to last element (<svg tabindex="0">) without throwing
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByTestId('trap-svg')).toHaveFocus();
+
+    // Escape closes WITHOUT restoring focus to launchBtn when restoreFocus: false
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(launchBtn).not.toHaveFocus();
+  });
+
+  it('persists real deviceId & platform in IndexedDB for SW receipts/rotation and hardens firebase-messaging-sw.js clickPath', async () => {
+    // Minimal in-memory IDBFactory mock
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                const putReq: Record<string, unknown> = {};
+                queueMicrotask(() => {
+                  (tx.oncomplete as (() => void) | undefined)?.();
+                });
+                return putReq;
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => {
+                  (getReq.onsuccess as (() => void) | undefined)?.();
+                });
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => {
+          (req.onupgradeneeded as (() => void) | undefined)?.();
+          (req.onsuccess as (() => void) | undefined)?.();
+        });
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    await persistPushDeviceMeta({ deviceId: 'web_real_device_99', platform: 'web_ios_pwa' }, fakeIdb);
+
+    const listeners = new Map<string, (e: unknown) => void>();
+    const fetchBodies: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      fetchBodies.push({
+        url: String(url),
+        body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+      });
+      return new Response('', { status: 200 });
+    });
+
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.abeta.dev' },
+      registration: { showNotification: vi.fn(async () => undefined) },
+      clients: { matchAll: vi.fn(async () => []), openWindow: vi.fn(async () => null) },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, {
+      receiptEndpoint: '/api/v1/push/receipts',
+      deviceSyncEndpoint: '/api/v1/push/devices',
+      indexedDB: fakeIdb,
+      fetchFn: fetchMock,
+    });
+
+    const waitPs: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: { json: () => ({ notificationId: 'evt_real', title: 'Hi', body: 'World' }), text: () => '' },
+      waitUntil: (p: Promise<unknown>) => waitPs.push(p),
+    });
+    listeners.get('pushsubscriptionchange')?.({
+      newSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/xyz',
+        toJSON: () => ({ keys: { p256dh: 'k1', auth: 'k2' } }),
+      },
+      waitUntil: (p: Promise<unknown>) => waitPs.push(p),
+    });
+    await Promise.all(waitPs);
+    detach();
+
+    const receiptCall = fetchBodies.find((b) => b.url === '/api/v1/push/receipts');
+    const syncCall = fetchBodies.find((b) => b.url === '/api/v1/push/devices');
+    expect(receiptCall?.body['device_id']).toBe('web_real_device_99');
+    expect(syncCall?.body['device_id']).toBe('web_real_device_99');
+    expect(syncCall?.body['platform']).toBe('web_ios_pwa');
+
+    // Verify templates/firebase-messaging-sw.js clickPath sanitization against \, //, and ASCII control chars
+    let bgHandler: ((payload: Record<string, unknown>) => unknown) | null = null;
+    const shown: Array<{ title: string; opts: { data: { clickPath: string } } }> = [];
+    const g = globalThis as Record<string, unknown>;
+    const prevImportScripts = g['importScripts'];
+    const prevFirebase = g['firebase'];
+    const prevRegistration = (globalThis.self as unknown as Record<string, unknown>)['registration'];
+    try {
+      g['importScripts'] = () => undefined;
+      g['firebase'] = {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => unknown) => {
+            bgHandler = fn;
+          },
+        }),
+      };
+      Object.defineProperty(globalThis.self, 'registration', {
+        configurable: true,
+        writable: true,
+        value: {
+          showNotification: (title: string, opts: { data: { clickPath: string } }) => {
+            shown.push({ title, opts });
+          },
+        },
+      });
+      const nodeRequire = createRequire(import.meta.url);
+      const swTemplatePath = nodeRequire.resolve('../../templates/firebase-messaging-sw.js');
+      delete nodeRequire.cache[swTemplatePath];
+      nodeRequire(swTemplatePath);
+      expect(bgHandler).not.toBeNull();
+      for (const bad of ['/\\evil.com', '//evil.com', '/ok\r\nHeader: x', '/ok\x00null', 'https://evil.com']) {
+        bgHandler!({ notification: { title: 'T', body: 'B' }, data: { clickPath: bad } });
+        expect(shown.at(-1)?.opts.data.clickPath).toBe('/');
+      }
+      bgHandler!({ notification: { title: 'T', body: 'B' }, data: { clickPath: '/orders/42?tab=items' } });
+      expect(shown.at(-1)?.opts.data.clickPath).toBe('/orders/42?tab=items');
+    } finally {
+      if (prevImportScripts === undefined) delete g['importScripts'];
+      else g['importScripts'] = prevImportScripts;
+      if (prevFirebase === undefined) delete g['firebase'];
+      else g['firebase'] = prevFirebase;
+      if (prevRegistration === undefined) {
+        delete (globalThis.self as unknown as Record<string, unknown>)['registration'];
+      } else {
+        Object.defineProperty(globalThis.self, 'registration', {
+          configurable: true,
+          writable: true,
+          value: prevRegistration,
+        });
+      }
     }
   });
 });

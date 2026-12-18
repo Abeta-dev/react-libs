@@ -5,6 +5,8 @@ export { createBffPushTransport } from './transport';
 export type { BffPushTransportOptions } from './transport';
 export { getWebPushSupport, urlBase64ToUint8Array, sanitizePushUrl } from './support';
 export type { WebPushEnvironment } from './support';
+export { persistPushDeviceMeta, readPushDeviceMeta } from './idb-meta';
+export type { PushDeviceMeta } from './idb-meta';
 export type {
   AuthLogoutSubscribable,
   MarkNotificationsReadInput,
@@ -28,6 +30,7 @@ export type {
   PushReceiptStatus,
   PushSnapshot,
   PushStatus,
+  PushStreamInit,
   PushSupportInfo,
   PushTransport,
   UpdatePushPreferencesInput,

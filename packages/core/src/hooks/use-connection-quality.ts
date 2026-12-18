@@ -16,7 +16,7 @@ export interface ConnectionQualityInfo {
   downlink: number | null;
   /** Estimated round-trip time in milliseconds, or `null` when unavailable. */
   rtt: number | null;
-  /** `true` when online on a constrained/data-saver/low-downlink connection. */
+  /** `true` when online on a constrained/data-saver/low-downlink/high-RTT connection. */
   isSlow: boolean;
   /** Coarse connection quality tier: `"offline" | "slow" | "good"`. */
   quality: ConnectionQualityTier;
@@ -25,6 +25,8 @@ export interface ConnectionQualityInfo {
 export interface UseConnectionQualityOptions {
   /** Downlink Mbps threshold below which an online connection is classified as `"slow"` (default: `1.5`). */
   slowDownlinkMbps?: number | undefined;
+  /** Round-trip time ms threshold at or above which an online connection is classified as `"slow"` (default: `500`). */
+  slowRttMs?: number | undefined;
 }
 
 interface NetworkInformationLike {
@@ -65,31 +67,58 @@ function parseEffectiveType(raw: string | undefined): EffectiveConnectionType {
 }
 
 function getNetworkConnection(): NetworkInformationLike | null {
-  if (typeof navigator === "undefined") {
+  try {
+    if (typeof navigator === "undefined") {
+      return null;
+    }
+    const nav = navigator as NavigatorWithConnection;
+    return nav.connection ?? nav.mozConnection ?? nav.webkitConnection ?? null;
+  } catch {
     return null;
   }
-  const nav = navigator as NavigatorWithConnection;
-  return nav.connection ?? nav.mozConnection ?? nav.webkitConnection ?? null;
 }
 
-function readConnectionQuality(slowDownlinkMbps: number): ConnectionQualityInfo {
+function readOnlineSafe(): boolean {
+  try {
+    return typeof navigator === "undefined" ? true : navigator.onLine !== false;
+  } catch {
+    return true;
+  }
+}
+
+function readConnectionMetrics(conn: NetworkInformationLike | null): {
+  effectiveType: EffectiveConnectionType;
+  saveData: boolean;
+  downlink: number | null;
+  rtt: number | null;
+} {
+  if (!conn) {
+    return { effectiveType: "unknown", saveData: false, downlink: null, rtt: null };
+  }
+  try {
+    const effectiveType = parseEffectiveType(conn.effectiveType);
+    const saveData = Boolean(conn.saveData);
+    const downlink =
+      typeof conn.downlink === "number" && Number.isFinite(conn.downlink) ? conn.downlink : null;
+    const rtt = typeof conn.rtt === "number" && Number.isFinite(conn.rtt) ? conn.rtt : null;
+    return { effectiveType, saveData, downlink, rtt };
+  } catch {
+    return { effectiveType: "unknown", saveData: false, downlink: null, rtt: null };
+  }
+}
+
+function readConnectionQuality(slowDownlinkMbps: number, slowRttMs: number): ConnectionQualityInfo {
   if (typeof navigator === "undefined") {
     return SSR_DEFAULT_CONNECTION_QUALITY;
   }
-  const online = navigator.onLine !== false;
-  const conn = getNetworkConnection();
-  const effectiveType = parseEffectiveType(conn?.effectiveType);
-  const saveData = Boolean(conn?.saveData);
-  const downlink =
-    typeof conn?.downlink === "number" && Number.isFinite(conn.downlink) ? conn.downlink : null;
-  const rtt = typeof conn?.rtt === "number" && Number.isFinite(conn.rtt) ? conn.rtt : null;
+  const online = readOnlineSafe();
+  const { effectiveType, saveData, downlink, rtt } = readConnectionMetrics(getNetworkConnection());
 
+  const isLowDownlink = slowDownlinkMbps > 0 && downlink !== null && downlink >= 0 && downlink < slowDownlinkMbps;
+  const isHighRtt = slowRttMs > 0 && rtt !== null && rtt >= slowRttMs;
   const isSlow =
     online &&
-    (saveData ||
-      effectiveType === "slow-2g" ||
-      effectiveType === "2g" ||
-      (slowDownlinkMbps > 0 && downlink !== null && downlink >= 0 && downlink < slowDownlinkMbps));
+    (saveData || effectiveType === "slow-2g" || effectiveType === "2g" || isLowDownlink || isHighRtt);
 
   let quality: ConnectionQualityTier = "good";
   if (!online) {
@@ -135,6 +164,10 @@ export function useConnectionQuality(
     typeof options?.slowDownlinkMbps === "number" && Number.isFinite(options.slowDownlinkMbps)
       ? Math.max(0, options.slowDownlinkMbps)
       : 1.5;
+  const slowRttMs =
+    typeof options?.slowRttMs === "number" && Number.isFinite(options.slowRttMs)
+      ? Math.max(0, options.slowRttMs)
+      : 500;
 
   const [info, setInfo] = useState<ConnectionQualityInfo>(SSR_DEFAULT_CONNECTION_QUALITY);
   const infoRef = useRef<ConnectionQualityInfo>(SSR_DEFAULT_CONNECTION_QUALITY);
@@ -145,7 +178,7 @@ export function useConnectionQuality(
     }
 
     const sync = () => {
-      const next = readConnectionQuality(slowDownlinkMbps);
+      const next = readConnectionQuality(slowDownlinkMbps, slowRttMs);
       if (isSameConnectionQuality(infoRef.current, next)) {
         return;
       }
@@ -158,14 +191,22 @@ export function useConnectionQuality(
     window.addEventListener("offline", sync);
 
     const conn = getNetworkConnection();
-    conn?.addEventListener?.("change", sync);
+    try {
+      conn?.addEventListener?.("change", sync);
+    } catch {
+      // Ignore restricted WebView NetworkInformation listener errors.
+    }
 
     return () => {
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", sync);
-      conn?.removeEventListener?.("change", sync);
+      try {
+        conn?.removeEventListener?.("change", sync);
+      } catch {
+        // Ignore restricted WebView NetworkInformation listener errors.
+      }
     };
-  }, [slowDownlinkMbps]);
+  }, [slowDownlinkMbps, slowRttMs]);
 
   return info;
 }

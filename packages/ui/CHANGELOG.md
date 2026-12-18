@@ -16,7 +16,7 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Transparently re-exported all new `v0.30.0` SPA resilience utilities (`@abeta.dev/ui/utils`) and SSR-safe hooks (`@abeta.dev/ui/hooks`) from `@abeta.dev/core`.
 
 ### Changed
-- Split `packages/ui/tsup.config.ts` into balanced DTS build batches to keep worker heap usage bounded across all 43 leaf micro-bundles, and synchronized lockstep release to `0.30.0`.
+- Split `packages/ui/tsup.config.ts` into balanced DTS build batches to keep worker heap usage bounded across all 44 standalone UI micro-bundles, and synchronized lockstep release to `0.30.0`.
 
 ## [0.29.0] - 2026-12-17
 

@@ -90,10 +90,10 @@
   --popover-foreground: 222.2 84% 4.9%;
   --popover-border: 214.3 31.8% 91.4%;
 
-  /* Primary Emerald Brand Theme (recalibrated to 28% lightness for WCAG 2.1 AA >= 4.5:1 contrast) */
-  --primary: 142.1 76.2% 28%;
+  /* Primary Emerald Brand Theme (recalibrated to 24% lightness for WCAG 2.2 AA >= 4.5:1 solid & tinted badge contrast) */
+  --primary: 142.1 76.2% 24%;
   --primary-foreground: 355.7 100% 97.3%;
-  --primary-border: 142.1 76.2% 22%;
+  --primary-border: 142.1 76.2% 18%;
 
   --secondary: 210 40% 96.1%;
   --secondary-foreground: 222.2 47.4% 11.2%;
@@ -106,22 +106,22 @@
   --accent-foreground: 222.2 47.4% 11.2%;
   --accent-border: 214.3 31.8% 85%;
 
-  --destructive: 0 84% 45%;
+  --destructive: 0 78% 40%;
   --destructive-foreground: 210 40% 98%;
-  --destructive-border: 0 84% 38%;
+  --destructive-border: 0 78% 34%;
 
-  --success: 160 84% 28%;
+  --success: 160 84% 23%;
   --success-foreground: 0 0% 100%;
 
-  --warning: 38 92% 50%;
-  --warning-foreground: 24 80% 10%;
+  --warning: 32 95% 29%;
+  --warning-foreground: 0 0% 100%;
 
-  --info: 217 91% 45%;
+  --info: 217 91% 42%;
   --info-foreground: 0 0% 100%;
 
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
-  --ring: 142.1 76.2% 28%;
+  --ring: 142.1 76.2% 24%;
 
   /* Data Visualization (Okabe-Ito Colorblind Accessible Palette) */
   --chart-1: 210 100% 35%; /* Cobalt Blue #0072b2 */
@@ -133,7 +133,7 @@
   /* Sidebar */
   --sidebar: 0 0% 100%;
   --sidebar-foreground: 222.2 84% 4.9%;
-  --sidebar-primary: 142.1 76.2% 28%;
+  --sidebar-primary: 142.1 76.2% 24%;
   --sidebar-primary-foreground: 355.7 100% 97.3%;
   --sidebar-accent: 210 40% 96.1%;
   --sidebar-accent-foreground: 222.2 47.4% 11.2%;
@@ -163,7 +163,7 @@
   --popover-foreground: 210 40% 98%;
   --popover-border: 217.2 32.6% 17.5%;
 
-  --primary: 142.1 70.6% 45.3%;
+  --primary: 142.1 70.6% 48%;
   --primary-foreground: 144.9 80.4% 10%;
   --primary-border: 142.1 70.6% 35%;
 
@@ -178,22 +178,22 @@
   --accent-foreground: 210 40% 98%;
   --accent-border: 217.2 32.6% 25%;
 
-  --destructive: 0 84.2% 60.2%;
+  --destructive: 0 84.2% 65%;
   --destructive-foreground: 222.2 84% 4.9%;
-  --destructive-border: 0 84.2% 50%;
+  --destructive-border: 0 84.2% 52%;
 
-  --success: 160 72% 40%;
+  --success: 160 72% 46%;
   --success-foreground: 156 80% 8%;
 
-  --warning: 38 92% 56%;
+  --warning: 38 92% 58%;
   --warning-foreground: 24 80% 10%;
 
-  --info: 213 94% 62%;
+  --info: 213 94% 64%;
   --info-foreground: 222.2 84% 4.9%;
 
   --border: 217.2 32.6% 17.5%;
   --input: 217.2 32.6% 17.5%;
-  --ring: 142.1 70.6% 45.3%;
+  --ring: 142.1 70.6% 48%;
 
   /* Data Visualization (Calibrated Okabe-Ito for Dark Mode) */
   --chart-1: 205 100% 65%; /* Cobalt Blue Light */
@@ -204,12 +204,12 @@
 
   --sidebar: 222.2 84% 4.9%;
   --sidebar-foreground: 210 40% 98%;
-  --sidebar-primary: 142.1 70.6% 45.3%;
+  --sidebar-primary: 142.1 70.6% 48%;
   --sidebar-primary-foreground: 144.9 80.4% 10%;
   --sidebar-accent: 217.2 32.6% 17.5%;
   --sidebar-accent-foreground: 210 40% 98%;
   --sidebar-border: 217.2 32.6% 17.5%;
-  --sidebar-ring: 142.1 70.6% 45.3%;
+  --sidebar-ring: 142.1 70.6% 48%;
 
   --button-outline: 217.2 32.6% 30%;
   --badge-outline: 217.2 32.6% 25%;

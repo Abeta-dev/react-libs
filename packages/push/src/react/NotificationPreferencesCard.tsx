@@ -102,6 +102,8 @@ function resolvePreferencesLabels(labels: NotificationPreferencesCardLabels | un
   };
 }
 
+type QuietHourField = 'quiet_hours_start' | 'quiet_hours_end';
+
 interface QuietHoursSectionProps {
   enabled: boolean;
   startHour: number;
@@ -113,7 +115,7 @@ interface QuietHoursSectionProps {
   startLabel: string;
   endLabel: string;
   onToggle: (next: boolean) => void;
-  onBoundChange: (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => void;
+  onBoundChange: (field: QuietHourField, raw: string) => Promise<boolean>;
 }
 
 const SWITCH_TOUCH_HITBOX_CLASS =
@@ -124,11 +126,12 @@ interface QuietHourInputProps {
   label: string;
   value: string;
   disabled: boolean;
+  onFocus: () => void;
   onChange: (next: string) => void;
   onCommit: () => void;
 }
 
-function QuietHourInput({ id, label, value, disabled, onChange, onCommit }: QuietHourInputProps) {
+function QuietHourInput({ id, label, value, disabled, onFocus, onChange, onCommit }: QuietHourInputProps) {
   return (
     <label htmlFor={id} className="flex flex-col gap-1 text-xs font-medium text-foreground">
       {label}
@@ -139,6 +142,7 @@ function QuietHourInput({ id, label, value, disabled, onChange, onCommit }: Quie
         max={23}
         value={value}
         disabled={disabled}
+        onFocus={onFocus}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onCommit}
         onKeyDown={(e) => {
@@ -147,10 +151,65 @@ function QuietHourInput({ id, label, value, disabled, onChange, onCommit }: Quie
             onCommit();
           }
         }}
-        className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-h-11 sm:min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
     </label>
   );
+}
+
+function useQuietHourDrafts(
+  startHour: number,
+  endHour: number,
+  onBoundChange: (field: QuietHourField, raw: string) => Promise<boolean>
+) {
+  const [startDraft, setStartDraft] = React.useState<string>(() => String(startHour));
+  const [endDraft, setEndDraft] = React.useState<string>(() => String(endHour));
+  const editingFieldRef = React.useRef<QuietHourField | null>(null);
+  const startHourRef = React.useRef<number>(startHour);
+  const endHourRef = React.useRef<number>(endHour);
+  const mountedRef = React.useRef<boolean>(true);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    startHourRef.current = startHour;
+    if (editingFieldRef.current !== 'quiet_hours_start') setStartDraft(String(startHour));
+  }, [startHour]);
+
+  React.useEffect(() => {
+    endHourRef.current = endHour;
+    if (editingFieldRef.current !== 'quiet_hours_end') setEndDraft(String(endHour));
+  }, [endHour]);
+
+  const commitDraft = async (
+    field: QuietHourField,
+    draft: string,
+    persistedRef: React.RefObject<number>,
+    setDraft: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    if (editingFieldRef.current === field) editingFieldRef.current = null;
+    const persisted = persistedRef.current;
+    const trimmed = draft.trim();
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!/^\d{1,2}$/.test(trimmed) || Number.isNaN(parsed) || parsed < 0 || parsed > 23) {
+      setDraft(String(persisted));
+      return;
+    }
+    setDraft(String(parsed));
+    if (parsed !== persisted) {
+      const ok = await onBoundChange(field, String(parsed));
+      if (!ok && mountedRef.current && editingFieldRef.current !== field) {
+        setDraft(String(persistedRef.current));
+      }
+    }
+  };
+
+  return { startDraft, endDraft, setStartDraft, setEndDraft, editingFieldRef, startHourRef, endHourRef, commitDraft };
 }
 
 function QuietHoursSection({
@@ -168,35 +227,8 @@ function QuietHoursSection({
 }: QuietHoursSectionProps) {
   const quietStartId = React.useId();
   const quietEndId = React.useId();
-  const [startDraft, setStartDraft] = React.useState<string>(() => String(startHour));
-  const [endDraft, setEndDraft] = React.useState<string>(() => String(endHour));
-
-  React.useEffect(() => {
-    setStartDraft(String(startHour));
-  }, [startHour]);
-
-  React.useEffect(() => {
-    setEndDraft(String(endHour));
-  }, [endHour]);
-
-  const commitDraft = (
-    field: 'quiet_hours_start' | 'quiet_hours_end',
-    draft: string,
-    persisted: number,
-    setDraft: React.Dispatch<React.SetStateAction<string>>
-  ) => {
-    if (saving) return;
-    const trimmed = draft.trim();
-    const parsed = Number.parseInt(trimmed, 10);
-    if (!/^\d{1,2}$/.test(trimmed) || Number.isNaN(parsed) || parsed < 0 || parsed > 23) {
-      setDraft(String(persisted));
-      return;
-    }
-    setDraft(String(parsed));
-    if (parsed !== persisted) {
-      onBoundChange(field, String(parsed));
-    }
-  };
+  const { startDraft, endDraft, setStartDraft, setEndDraft, editingFieldRef, startHourRef, endHourRef, commitDraft } =
+    useQuietHourDrafts(startHour, endHour, onBoundChange);
 
   return (
     <div className="mt-4 border-t border-border pt-4">
@@ -230,16 +262,24 @@ function QuietHoursSection({
             label={startLabel}
             value={startDraft}
             disabled={saving}
-            onChange={setStartDraft}
-            onCommit={() => commitDraft('quiet_hours_start', startDraft, startHour, setStartDraft)}
+            onFocus={() => { editingFieldRef.current = 'quiet_hours_start'; }}
+            onChange={(val) => {
+              editingFieldRef.current = 'quiet_hours_start';
+              setStartDraft(val);
+            }}
+            onCommit={() => void commitDraft('quiet_hours_start', startDraft, startHourRef, setStartDraft)}
           />
           <QuietHourInput
             id={quietEndId}
             label={endLabel}
             value={endDraft}
             disabled={saving}
-            onChange={setEndDraft}
-            onCommit={() => commitDraft('quiet_hours_end', endDraft, endHour, setEndDraft)}
+            onFocus={() => { editingFieldRef.current = 'quiet_hours_end'; }}
+            onChange={(val) => {
+              editingFieldRef.current = 'quiet_hours_end';
+              setEndDraft(val);
+            }}
+            onCommit={() => void commitDraft('quiet_hours_end', endDraft, endHourRef, setEndDraft)}
           />
         </div>
       )}
@@ -298,51 +338,68 @@ function CategorySwitchList({
   );
 }
 
+function useSerializedPreferencePatch(
+  updatePreferences: ReturnType<typeof useWebPush>['updatePreferences']
+) {
+  const [saving, setSaving] = React.useState(false);
+  const [localError, setLocalError] = React.useState<string | null>(null);
+  const patchQueueRef = React.useRef<Promise<unknown>>(Promise.resolve());
+  const pendingPatchesRef = React.useRef<number>(0);
+
+  const runPreferencePatch = React.useCallback(
+    (patch: Parameters<typeof updatePreferences>[0], fallbackError: string): Promise<boolean> => {
+      pendingPatchesRef.current += 1;
+      setSaving(true);
+      setLocalError(null);
+
+      const nextOp = patchQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          try {
+            await updatePreferences(patch);
+            return true;
+          } catch (err) {
+            setLocalError(err instanceof Error ? err.message : fallbackError);
+            return false;
+          } finally {
+            pendingPatchesRef.current = Math.max(0, pendingPatchesRef.current - 1);
+            if (pendingPatchesRef.current === 0) setSaving(false);
+          }
+        });
+      patchQueueRef.current = nextOp;
+      return nextOp;
+    },
+    [updatePreferences]
+  );
+
+  return { saving, localError, runPreferencePatch };
+}
+
 /**
  * Accessible push & inbox preferences card controlling device subscription,
- * per-category opt-in toggles (with locked security alerts), quiet-hours deferral,
- * and full optional `labels` i18n customization.
+ * per-category opt-in toggles (with locked security alerts), serialized quiet-hours
+ * deferral (preserving active typing across refreshes and reverting drafts on failed
+ * PATCH requests), mobile `>= 44px` touch targets, and full optional `labels` i18n.
  */
 export function NotificationPreferencesCard({
   categories = DEFAULT_CATEGORY_META,
   labels,
   className = '',
 }: NotificationPreferencesCardProps) {
-  const {
-    isSubscribed,
-    isBusy,
-    preferences,
-    subscribe,
-    unsubscribe,
-    updatePreferences,
-    error,
-  } = useWebPush();
-  const [saving, setSaving] = React.useState(false);
-  const [localError, setLocalError] = React.useState<string | null>(null);
+  const { isSubscribed, isBusy, preferences, subscribe, unsubscribe, updatePreferences, error } = useWebPush();
+  const { saving, localError, runPreferencePatch } = useSerializedPreferencePatch(updatePreferences);
   const headingId = React.useId();
 
   const copy = resolvePreferencesLabels(labels, preferences?.timezone ?? 'UTC');
 
-  const runPreferencePatch = async (
-    patch: Parameters<typeof updatePreferences>[0],
-    fallbackError: string
-  ) => {
-    setSaving(true);
-    setLocalError(null);
-    try {
-      await updatePreferences(patch);
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : fallbackError);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const updateQuietHourBound = (field: 'quiet_hours_start' | 'quiet_hours_end', raw: string) => {
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isNaN(parsed) || parsed < 0 || parsed > 23) return;
-    void runPreferencePatch({ [field]: parsed }, copy.quietWindowSaveError);
-  };
+  const updateQuietHourBound = React.useCallback(
+    (field: QuietHourField, raw: string): Promise<boolean> => {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 23) return Promise.resolve(false);
+      return runPreferencePatch({ [field]: parsed }, copy.quietWindowSaveError);
+    },
+    [copy.quietWindowSaveError, runPreferencePatch]
+  );
 
   const activeError = localError ?? error;
   let deviceToggleLabel = copy.enableDevice;
@@ -366,7 +423,7 @@ export function NotificationPreferencesCard({
           disabled={isBusy}
           aria-busy={isBusy || undefined}
           onClick={() => void (isSubscribed ? unsubscribe() : subscribe()).catch(() => undefined)}
-          className={`min-h-10 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+          className={`min-h-11 sm:min-h-10 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
             isSubscribed
               ? 'border border-border bg-background text-foreground hover:bg-muted'
               : 'bg-primary text-primary-foreground hover:opacity-90'

@@ -27,6 +27,7 @@ export interface NormalizeDecodedDatesOptions {
 const ISO_DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 const ISO_FRACTION_RE = /^\.\d{1,9}$/;
 const ISO_OFFSET_RE = /^[+-]\d{2}:\d{2}$/;
+const MAX_DATE_MS = 8_640_000_000_000_000;
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const OMIT_SENTINEL = Symbol("omit");
@@ -42,7 +43,13 @@ interface ResolvedNormalizeConfig {
 
 interface WalkState {
   ancestors: WeakSet<object>;
+  memo: WeakMap<object, unknown>;
   visited: number;
+}
+
+interface WalkOutcome {
+  value: unknown;
+  pure: boolean;
 }
 
 function daysInMonth(year: number, month: number): number {
@@ -101,25 +108,33 @@ function isStrictIsoDateTime(value: string): boolean {
   return false;
 }
 
-function isDateInstance(value: unknown): value is Date {
-  if (value instanceof Date) {
-    return true;
-  }
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Object.prototype.toString.call(value) === "[object Date]" &&
-    typeof (value as { getTime?: unknown }).getTime === "function" &&
-    typeof (value as { toISOString?: unknown }).toISOString === "function"
-  );
-}
-
-function formatDateValue(date: Date, output: NormalizedDateOutput): string | Date | null {
-  const ms = date.getTime();
-  if (!Number.isFinite(ms)) {
+/**
+ * Unspoofable cross-realm `Date` detection using ECMAScript's `[[DateValue]]`
+ * internal slot check (`Date.prototype.getTime.call`). Returns `null` when
+ * `value` is NOT a genuine `Date` (rejecting `{ [Symbol.toStringTag]: "Date" }`),
+ * or a `number` (possibly `NaN` for invalid `Date` instances) when it is genuine.
+ */
+function readGenuineDateMs(value: unknown): number | null {
+  if (value === null || typeof value !== "object") {
     return null;
   }
-  return output === "date" ? new Date(ms) : date.toISOString();
+  if (!(value instanceof Date) && Object.prototype.toString.call(value) !== "[object Date]") {
+    return null;
+  }
+  try {
+    const ms = Date.prototype.getTime.call(value);
+    return typeof ms === "number" ? ms : Number.NaN;
+  } catch {
+    return null;
+  }
+}
+
+function formatDateMs(ms: number, output: NormalizedDateOutput): string | Date | null {
+  if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
+    return null;
+  }
+  const canonical = new Date(ms);
+  return output === "date" ? canonical : canonical.toISOString();
 }
 
 function isPlainObject(value: object): boolean {
@@ -135,7 +150,7 @@ function normalizePrimitive(
   if (typeof value === "string" && cfg.parseIsoStrings && isStrictIsoDateTime(value)) {
     const parsedMs = Date.parse(value);
     if (Number.isFinite(parsedMs)) {
-      return formatDateValue(new Date(parsedMs), cfg.output);
+      return formatDateMs(parsedMs, cfg.output);
     }
   }
   if (
@@ -144,7 +159,7 @@ function normalizePrimitive(
     cfg.timestampKeySet.has(key) &&
     Number.isFinite(value)
   ) {
-    return formatDateValue(new Date(value), cfg.output);
+    return formatDateMs(value, cfg.output);
   }
   return value;
 }
@@ -161,17 +176,22 @@ function normalizeArray(
   depth: number,
   state: WalkState,
   cfg: ResolvedNormalizeConfig
-): unknown[] {
+): WalkOutcome {
   state.ancestors.add(items);
+  let pure = true;
   try {
     const nextArr: unknown[] = [];
     for (const item of items) {
-      const normalized = walkNormalize(item, undefined, depth + 1, state, cfg);
-      if (normalized !== OMIT_SENTINEL) {
-        nextArr.push(normalized);
+      const child = walkNormalize(item, undefined, depth + 1, state, cfg);
+      if (!child.pure) pure = false;
+      if (child.value !== OMIT_SENTINEL) {
+        nextArr.push(child.value);
       }
     }
-    return nextArr;
+    if (pure) {
+      state.memo.set(items, nextArr);
+    }
+    return { value: nextArr, pure };
   } finally {
     state.ancestors.delete(items);
   }
@@ -182,23 +202,28 @@ function normalizePlainObject(
   depth: number,
   state: WalkState,
   cfg: ResolvedNormalizeConfig
-): Record<string, unknown> {
+): WalkOutcome {
   state.ancestors.add(record);
+  let pure = true;
   try {
     const nextObj: Record<string, unknown> = {};
     for (const [entryKey, entryValue] of Object.entries(record)) {
       if (FORBIDDEN_KEYS.has(entryKey)) continue;
-      const normalized = walkNormalize(entryValue, entryKey, depth + 1, state, cfg);
-      if (normalized !== OMIT_SENTINEL) {
+      const child = walkNormalize(entryValue, entryKey, depth + 1, state, cfg);
+      if (!child.pure) pure = false;
+      if (child.value !== OMIT_SENTINEL) {
         Object.defineProperty(nextObj, entryKey, {
-          value: normalized,
+          value: child.value,
           writable: true,
           enumerable: true,
           configurable: true,
         });
       }
     }
-    return nextObj;
+    if (pure) {
+      state.memo.set(record, nextObj);
+    }
+    return { value: nextObj, pure };
   } finally {
     state.ancestors.delete(record);
   }
@@ -210,28 +235,43 @@ function walkNormalize(
   depth: number,
   state: WalkState,
   cfg: ResolvedNormalizeConfig
-): unknown {
-  if (state.visited >= cfg.maxNodes) {
-    return value;
+): WalkOutcome {
+  if (value === null || typeof value !== "object") {
+    return { value: normalizePrimitive(value, key, cfg), pure: true };
+  }
+
+  const genuineDateMs = readGenuineDateMs(value);
+  if (genuineDateMs !== null) {
+    return { value: formatDateMs(genuineDateMs, cfg.output), pure: true };
+  }
+
+  if (state.ancestors.has(value)) {
+    return { value: handleCycle(cfg.onCycle), pure: false };
+  }
+
+  if (state.memo.has(value)) {
+    return { value: state.memo.get(value), pure: true };
+  }
+
+  if (state.visited >= cfg.maxNodes || depth >= cfg.maxDepth) {
+    // Fail closed: never return live uncloned/potentially cyclic or unstripped object references.
+    return { value: null, pure: false };
   }
   state.visited += 1;
 
-  if (isDateInstance(value)) {
-    return formatDateValue(value, cfg.output);
-  }
-  if (value === null || typeof value !== "object") {
-    return normalizePrimitive(value, key, cfg);
-  }
-  if (state.ancestors.has(value)) {
-    return handleCycle(cfg.onCycle);
-  }
-  if (depth >= cfg.maxDepth) {
-    return value;
-  }
   if (Array.isArray(value)) {
     return normalizeArray(value, depth, state, cfg);
   }
-  return isPlainObject(value) ? normalizePlainObject(value, depth, state, cfg) : value;
+  return isPlainObject(value)
+    ? normalizePlainObject(value, depth, state, cfg)
+    : { value, pure: true };
+}
+
+function resolveBoundedInt(raw: number | undefined, fallback: number, min: number, max: number): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, Math.floor(raw)));
 }
 
 /**
@@ -239,27 +279,27 @@ function walkNormalize(
  * strings, and optional epoch-ms timestamp keys across nested objects and arrays.
  *
  * Immune to prototype pollution, circular references, invalid `Date` values,
- * calendar-date rollover, deep-nesting stack-overflow DoS (`maxDepth`), and
- * shared-reference diamond-DAG amplification (`maxNodes`).
+ * `Symbol.toStringTag` spoofing, calendar-date rollover, deep-nesting stack-overflow
+ * DoS (`maxDepth`), and shared-reference diamond-DAG amplification (`WeakMap` memo + `maxNodes`).
  */
 export function normalizeDecodedDates<T = unknown>(
   value: T,
   options?: NormalizeDecodedDatesOptions
 ): unknown {
-  const rawMaxDepth = options?.maxDepth ?? 32;
-  const maxDepth = Math.min(128, Math.max(1, Math.floor(rawMaxDepth)));
-  const rawMaxNodes = options?.maxNodes ?? 50_000;
-  const maxNodes = Math.min(1_000_000, Math.max(1, Math.floor(rawMaxNodes)));
   const cfg: ResolvedNormalizeConfig = {
     output: options?.output ?? "iso",
-    maxDepth,
-    maxNodes,
+    maxDepth: resolveBoundedInt(options?.maxDepth, 32, 1, 128),
+    maxNodes: resolveBoundedInt(options?.maxNodes, 50_000, 1, 1_000_000),
     parseIsoStrings: options?.parseIsoStrings ?? true,
     timestampKeySet: new Set(options?.timestampKeys ?? []),
     onCycle: options?.onCycle ?? "null",
   };
 
-  const state: WalkState = { ancestors: new WeakSet<object>(), visited: 0 };
-  const result = walkNormalize(value, undefined, 0, state, cfg);
-  return result === OMIT_SENTINEL ? null : result;
+  const state: WalkState = {
+    ancestors: new WeakSet<object>(),
+    memo: new WeakMap<object, unknown>(),
+    visited: 0,
+  };
+  const outcome = walkNormalize(value, undefined, 0, state, cfg);
+  return outcome.value === OMIT_SENTINEL ? null : outcome.value;
 }

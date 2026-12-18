@@ -8,6 +8,9 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 - Added pure RSC/Node-safe SPA resilience and WebView utilities to `@abeta.dev/core` and `@abeta.dev/core/utils`: `isChunkLoadError`, `createChunkRecoveryHandler` (storage + in-memory throttled hard-reload recovery with injectable adapters), `importWithRetry`, `createVersionCacheEvictor` (version-gated Cache Storage, storage prefix, and Service Worker eviction), `detectInAppWebView`, `buildAndroidIntentBreakoutUrl` (strict `https:`-only `new URL(...)` validated Android Chrome `intent://` builder), `normalizeDecodedDates` (recursive immutable cycle-safe & `maxDepth`-bounded ISO/Date normalizer), and `createServerClockOffsetTracker` (HTTP `Date` EMA clock-skew tracker with outlier clamping).
 - Added SSR-hydration-safe SPA hooks to `@abeta.dev/core/hooks`: `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), and `useTableKeyboardNav`.
 
+### Fixed
+- Hardened `createVersionCacheEvictor` (serialize differing concurrent versions, isolate per-item deletion failures, skip persisting `targetVersion` on partial failure), `createChunkRecoveryHandler` / `importWithRetry` (independent in-memory/persisted cooldown checks, finite option guards, cyclic/cross-realm `.cause` traversal, `preventDefault()` before reload), `normalizeDecodedDates` (unspoofable internal-slot Date check, DAG memoization, fail-closed depth/node exhaustion), `createServerClockOffsetTracker` (strict RFC 9110 / RFC 850 / asctime / ISO-8601 validation), `detectInAppWebView` (generic iOS WKWebView & iPadOS desktop-mode detection), `useConnectionQuality` (high-RTT classification & guarded `navigator.connection`), and `useTableKeyboardNav` (conditional Space/Enter `preventDefault`, expanded nested interactive selectors, finite row clamping, cached `onFocus` & ref-stabilized `handleKeyDown`).
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

@@ -21,16 +21,21 @@ export type InAppWebViewApp =
   | "unknown";
 
 export interface InAppWebViewInfo {
-  /** `true` when running inside a recognized social or generic Android in-app WebView. */
+  /** `true` when running inside a recognized social, generic Android, or generic iOS WKWebView. */
   isInAppWebView: boolean;
-  /** Identified host app or `"unknown"` for generic Android WebView (`; wv)`), else `null`. */
+  /** Identified host app or `"unknown"` for generic Android (`; wv)`) / iOS WKWebView, else `null`. */
   app: InAppWebViewApp | null;
   /** `true` when the user agent indicates Android. */
   isAndroid: boolean;
-  /** `true` when the user agent indicates iOS/iPadOS. */
+  /** `true` when the user agent indicates iOS or iPadOS (including desktop-mode iPadOS). */
   isIOS: boolean;
   /** `true` when Android `intent://` external-browser breakout is applicable. */
   canAndroidIntentBreakout: boolean;
+}
+
+export interface DetectInAppWebViewOptions {
+  /** Override `navigator.maxTouchPoints` for deterministic iPadOS desktop-mode testing. */
+  maxTouchPoints?: number | undefined;
 }
 
 export interface AndroidIntentBreakoutOptions {
@@ -56,6 +61,7 @@ const WEBVIEW_MATCHERS: ReadonlyArray<{ app: InAppWebViewApp; pattern: RegExp }>
   { app: "unknown", pattern: /;\s*wv\)/i },
 ];
 
+const IOS_STANDALONE_BROWSER_RE = /\b(?:Safari|CriOS|FxiOS|EdgiOS|OPiOS)\//i;
 const PACKAGE_SEGMENT_RE = /^[A-Za-z_]\w*$/;
 
 function isValidAndroidPackageName(packageName: string): boolean {
@@ -76,16 +82,32 @@ function resolveUserAgent(userAgent?: string): string {
   return "";
 }
 
+function resolveMaxTouchPoints(userAgent: string | undefined, options?: DetectInAppWebViewOptions): number {
+  if (typeof options?.maxTouchPoints === "number" && Number.isFinite(options.maxTouchPoints)) {
+    return options.maxTouchPoints;
+  }
+  if (userAgent === undefined && typeof navigator !== "undefined" && typeof navigator.maxTouchPoints === "number") {
+    return navigator.maxTouchPoints;
+  }
+  return 0;
+}
+
 /**
  * Detects whether the provided (or current browser) User-Agent belongs to a
  * social/messaging in-app WebView (Instagram, Threads, Facebook, LinkedIn, Line,
- * TikTok, WhatsApp, Snapchat, X/Twitter, WeChat, or generic Android WebView).
+ * TikTok, WhatsApp, Snapchat, X/Twitter, WeChat), generic Android WebView (`; wv)`),
+ * or generic iOS/iPadOS `WKWebView` (AppleWebKit without `Safari/`).
  */
-export function detectInAppWebView(userAgent?: string): InAppWebViewInfo {
+export function detectInAppWebView(
+  userAgent?: string,
+  options?: DetectInAppWebViewOptions
+): InAppWebViewInfo {
   const ua = resolveUserAgent(userAgent);
+  const maxTouchPoints = resolveMaxTouchPoints(userAgent, options);
 
   const isAndroid = /Android/i.test(ua);
-  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isIPadOSDesktop = /Macintosh/i.test(ua) && maxTouchPoints > 1;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOSDesktop;
 
   let detectedApp: InAppWebViewApp | null = null;
   for (const matcher of WEBVIEW_MATCHERS) {
@@ -93,6 +115,10 @@ export function detectInAppWebView(userAgent?: string): InAppWebViewInfo {
       detectedApp = matcher.app;
       break;
     }
+  }
+
+  if (detectedApp === null && isIOS && /AppleWebKit\//i.test(ua) && !IOS_STANDALONE_BROWSER_RE.test(ua)) {
+    detectedApp = "unknown";
   }
 
   const isInAppWebView = detectedApp !== null;

@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1277,
-    "edges": 1663,
-    "ragChunks": 126,
+    "nodes": 1288,
+    "edges": 1748,
+    "ragChunks": 125,
     "deprecations": 6,
     "adrs": 7,
     "groundingDocs": 4
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 136
+      "symbolCount": 137
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -1114,7 +1114,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 128
+      "symbolCount": 132
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1395,7 +1395,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 43 leaf micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -1430,7 +1430,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 655
+      "symbolCount": 656
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -6229,7 +6229,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 128
+      "symbolCount": 132
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -6240,7 +6240,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 23
+      "symbolCount": 24
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
@@ -6318,6 +6318,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfJsWorkerHost",
       "type": "Symbol",
       "name": "PdfJsWorkerHost",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfLoadingState",
+      "type": "Symbol",
+      "name": "PdfLoadingState",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/pdf",
       "runtime": "browser-worker-client",
@@ -6404,7 +6413,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 21
+      "symbolCount": 22
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks",
@@ -6437,7 +6446,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 3
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/dialog",
@@ -6448,7 +6457,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
@@ -7041,7 +7050,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 9
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/badge",
@@ -7052,7 +7061,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 3
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/input",
@@ -7063,7 +7072,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 2
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/data-table",
@@ -7074,7 +7083,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/table",
@@ -7085,7 +7094,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 8
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/select",
@@ -7096,7 +7105,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 10
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/form",
@@ -7190,7 +7199,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/drawer",
@@ -7302,7 +7311,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 5
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
@@ -7313,7 +7322,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 0
+      "symbolCount": 5
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/calendar",
@@ -7770,7 +7779,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.30.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 43 standalone leaf subpaths (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.30.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -7820,7 +7829,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 73
+      "symbolCount": 75
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:CASH_80G_LIMIT_PAISE",
@@ -7835,6 +7844,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:CalculateGstTdsPaiseInput",
       "type": "Symbol",
       "name": "CalculateGstTdsPaiseInput",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:CanonicalTdsSectionCode",
+      "type": "Symbol",
+      "name": "CanonicalTdsSectionCode",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8024,6 +8042,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:SECTION_194R_THRESHOLD_PAISE",
       "type": "Symbol",
       "name": "SECTION_194R_THRESHOLD_PAISE",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:SECTION_206AA_194OQ_MIN_RATE_BPS",
+      "type": "Symbol",
+      "name": "SECTION_206AA_194OQ_MIN_RATE_BPS",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8748,7 +8775,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 108
+      "symbolCount": 112
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -9084,6 +9111,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "type": "Symbol",
+      "name": "IMPERSONATION_ERROR_CODES",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "type": "Symbol",
+      "name": "IMPERSONATION_HEADERS",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
       "type": "Symbol",
       "name": "ImpersonationBanner",
@@ -9114,6 +9159,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
       "type": "Symbol",
       "name": "ImpersonationClaim",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
+      "type": "Symbol",
+      "name": "ImpersonationErrorCode",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -9390,6 +9444,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
+      "type": "Symbol",
+      "name": "getImpersonationRemainingMs",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:getTokenSecondsRemaining",
       "type": "Symbol",
       "name": "getTokenSecondsRemaining",
@@ -9542,7 +9605,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 35
+      "symbolCount": 39
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -9929,7 +9992,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 38
+      "symbolCount": 42
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
@@ -10016,6 +10079,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:PushClient",
       "type": "Symbol",
       "name": "PushClient",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushDeviceMeta",
+      "type": "Symbol",
+      "name": "PushDeviceMeta",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -10121,6 +10193,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushStreamInit",
+      "type": "Symbol",
+      "name": "PushStreamInit",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "type": "Symbol",
       "name": "PushSupportInfo",
@@ -10196,6 +10277,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
       "type": "Symbol",
       "name": "getWebPushSupport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:persistPushDeviceMeta",
+      "type": "Symbol",
+      "name": "persistPushDeviceMeta",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:readPushDeviceMeta",
+      "type": "Symbol",
+      "name": "readPushDeviceMeta",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -12748,6 +12847,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:buildPrintDocumentHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:buildQueryString",
       "relation": "exports_symbol"
     },
@@ -12999,6 +13103,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:parseNonNeg",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:printHtmlDocument",
       "relation": "exports_symbol"
     },
     {
@@ -16101,6 +16210,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:buildPrintDocumentHtml",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:buildQueryString",
       "relation": "exports_symbol"
     },
@@ -16356,6 +16470,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:printHtmlDocument",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:resolveSiblingBound",
       "relation": "exports_symbol"
     },
@@ -16457,6 +16576,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfLoadingState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfRendererAdapter",
       "relation": "exports_symbol"
     },
@@ -16544,6 +16668,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfJsWorkerHost",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfLoadingState",
       "relation": "exports_symbol"
     },
     {
@@ -16755,10 +16884,70 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Button",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:buttonVariants",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/dialog",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Dialog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogClose",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogOverlay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DialogTrigger",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17393,10 +17582,60 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Card",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCard",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/badge",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Badge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:badgeVariants",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17405,10 +17644,35 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Input",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/data-table",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataTable",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataTableColumn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataTableLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SortDirection",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17417,10 +17681,100 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Table",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableBody",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableCaption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableHead",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/table",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TableRow",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/select",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Select",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectScrollDownButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectScrollUpButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SelectValue",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17473,6 +17827,56 @@
       "target": "urn:abeta:subpath:@abeta.dev/ui/sheet",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Sheet",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetClose",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetOverlay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetTrigger",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17537,10 +17941,60 @@
       "runtime": "client"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/popover",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Popover",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/popover",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PopoverAnchor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/popover",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PopoverClose",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/popover",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PopoverContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/popover",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PopoverTrigger",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Tooltip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TooltipArrow",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TooltipContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TooltipProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TooltipTrigger",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
@@ -17825,6 +18279,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:CanonicalTdsSectionCode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:FY_2026_27_TDS_SECTIONS",
       "relation": "exports_symbol"
     },
@@ -17926,6 +18385,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:SECTION_194R_THRESHOLD_PAISE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:SECTION_206AA_194OQ_MIN_RATE_BPS",
       "relation": "exports_symbol"
     },
     {
@@ -18500,6 +18964,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
       "relation": "exports_symbol"
     },
@@ -18516,6 +18990,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
       "relation": "exports_symbol"
     },
     {
@@ -18666,6 +19145,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
     {
@@ -18831,7 +19315,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_ERROR_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:IMPERSONATION_HEADERS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationErrorCode",
       "relation": "exports_symbol"
     },
     {
@@ -18887,6 +19386,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:decodeJwtPayload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
     {
@@ -19246,6 +19750,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushDeviceMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushDeviceRecord",
       "relation": "exports_symbol"
     },
@@ -19301,6 +19810,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStreamInit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "relation": "exports_symbol"
     },
@@ -19342,6 +19856,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:persistPushDeviceMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:readPushDeviceMeta",
       "relation": "exports_symbol"
     },
     {

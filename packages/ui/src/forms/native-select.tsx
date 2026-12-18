@@ -56,10 +56,50 @@ function resolveAriaInvalid(
   return true;
 }
 
+function resolveSelectValueProps(
+  value: NativeSelectProps["value"],
+  defaultValue: NativeSelectProps["defaultValue"],
+  placeholder: string | undefined,
+  multiple: boolean | undefined
+): Pick<NativeSelectProps, "value" | "defaultValue"> {
+  if (value !== undefined) return { value };
+  if (defaultValue !== undefined) return { defaultValue };
+  if (placeholder !== undefined && !multiple) return { defaultValue: "" };
+  return {};
+}
+
+function resolveNativeSelectA11y(
+  selectId: string,
+  description: React.ReactNode,
+  error: React.ReactNode,
+  ariaDescribedByProp: string | undefined,
+  ariaInvalidProp: React.AriaAttributes["aria-invalid"]
+) {
+  const descriptionId = `${selectId}-description`;
+  const errorId = `${selectId}-error`;
+  const describedByParts = [
+    ariaDescribedByProp,
+    description ? descriptionId : undefined,
+    error ? errorId : undefined,
+  ].filter(Boolean);
+  const describedBy = describedByParts.length > 0 ? describedByParts.join(" ") : undefined;
+  const isInvalid =
+    Boolean(error) ||
+    (ariaInvalidProp !== undefined && ariaInvalidProp !== false && ariaInvalidProp !== "false");
+  return {
+    descriptionId,
+    errorId,
+    describedBy,
+    isInvalid,
+    resolvedAriaInvalid: resolveAriaInvalid(isInvalid, ariaInvalidProp),
+  };
+}
+
 /**
  * Accessible, zero-portal native `<select>` control styled with semantic design tokens,
  * custom non-interactive chevron (`aria-hidden="true"`), mobile-first `h-11 sm:h-9` height,
- * and automatic `React.useId()` label/description/error wiring.
+ * automatic `defaultValue=""` placeholder selection for uncontrolled mode, and `React.useId()`
+ * label/description/error wiring.
  */
 export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
   function NativeSelect(
@@ -75,6 +115,9 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
       className,
       id: providedId,
       children,
+      value,
+      defaultValue,
+      multiple,
       "aria-describedby": ariaDescribedByProp,
       "aria-invalid": ariaInvalidProp,
       ...rest
@@ -83,19 +126,10 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
   ) {
     const generatedId = React.useId();
     const selectId = providedId ?? generatedId;
-    const descriptionId = `${selectId}-description`;
-    const errorId = `${selectId}-error`;
-
-    const describedByParts = [
-      ariaDescribedByProp,
-      description ? descriptionId : undefined,
-      error ? errorId : undefined,
-    ].filter(Boolean);
-    const describedBy = describedByParts.length > 0 ? describedByParts.join(" ") : undefined;
-    const isInvalid =
-      Boolean(error) ||
-      (ariaInvalidProp !== undefined && ariaInvalidProp !== false && ariaInvalidProp !== "false");
-    const resolvedAriaInvalid = resolveAriaInvalid(isInvalid, ariaInvalidProp);
+    const { descriptionId, errorId, describedBy, isInvalid, resolvedAriaInvalid } =
+      resolveNativeSelectA11y(selectId, description, error, ariaDescribedByProp, ariaInvalidProp);
+    const valueProps = resolveSelectValueProps(value, defaultValue, placeholder, multiple);
+    const showPlaceholder = placeholder !== undefined && !multiple;
 
     return (
       <div data-slot="native-select-field" className={cn("flex w-full flex-col gap-1.5", wrapperClassName)}>
@@ -116,16 +150,18 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
             data-slot="native-select"
             aria-describedby={describedBy}
             aria-invalid={resolvedAriaInvalid}
+            multiple={multiple}
+            {...valueProps}
             className={cn(
-              "w-full appearance-none rounded-md border border-input bg-background px-3 pr-9 text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-              getSizeClasses(size),
+              "w-full rounded-md border border-input bg-background px-3 text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              multiple ? "py-2 text-base md:text-sm" : cn("appearance-none pr-9", getSizeClasses(size)),
               isInvalid && "border-destructive focus-visible:ring-destructive",
               className,
               selectClassName
             )}
             {...rest}
           >
-            {placeholder !== undefined ? (
+            {showPlaceholder ? (
               <option value="" disabled>
                 {placeholder}
               </option>
@@ -138,10 +174,12 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
             {children}
           </select>
 
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2.5 h-4 w-4 text-muted-foreground"
-          />
+          {!multiple ? (
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 h-4 w-4 text-muted-foreground"
+            />
+          ) : null}
         </div>
 
         {description ? (

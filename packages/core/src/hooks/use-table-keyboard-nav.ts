@@ -38,8 +38,11 @@ export interface UseTableKeyboardNavResult {
 }
 
 function clampRowIndex(index: number, rowCount: number): number {
-  if (rowCount <= 0) return -1;
-  return Math.min(rowCount - 1, Math.max(0, index));
+  if (!Number.isFinite(rowCount) || rowCount <= 0) return -1;
+  const safeCount = Math.floor(rowCount);
+  if (safeCount <= 0) return -1;
+  if (!Number.isFinite(index)) return 0;
+  return Math.min(safeCount - 1, Math.max(0, Math.floor(index)));
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -51,7 +54,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tag === "input" || tag === "textarea" || tag === "select") {
     return true;
   }
-  return Boolean(el.isContentEditable || el.getAttribute?.("contenteditable") === "true");
+  const ce = el.getAttribute?.("contenteditable");
+  return Boolean(el.isContentEditable || ce === "" || ce === "true" || ce === "plaintext-only");
 }
 
 const NESTED_INTERACTIVE_SELECTOR = [
@@ -60,8 +64,20 @@ const NESTED_INTERACTIVE_SELECTOR = [
   "input",
   "select",
   "textarea",
+  "summary",
+  "[contenteditable='']",
+  "[contenteditable='true']",
+  "[contenteditable='plaintext-only']",
   "[role='button']",
   "[role='link']",
+  "[role='checkbox']",
+  "[role='switch']",
+  "[role='radio']",
+  "[role='tab']",
+  "[role='menuitem']",
+  "[role='option']",
+  "[role='textbox']",
+  "[role='treeitem']",
   "[role='listbox']",
   "[role='slider']",
   "[role='spinbutton']",
@@ -126,16 +142,32 @@ function shouldIgnoreKeyEvent(event: React.KeyboardEvent, disabled: boolean, row
   );
 }
 
-function useStableRowRefs(rowCount: number) {
+interface NavRuntimeState {
+  activeIndex: number;
+  disabled: boolean;
+  enableVimKeys: boolean;
+  loop: boolean;
+  onActivate: ((index: number, event: React.KeyboardEvent) => void) | undefined;
+  rowCount: number;
+  focusRow: (index: number) => void;
+  setActiveIndex: (index: number) => void;
+}
+
+function useStableRowHandlers(rowCount: number, stateRef: React.RefObject<NavRuntimeState>) {
   const rowNodeMapRef = React.useRef<Map<number, HTMLElement>>(new Map());
   const refCallbacksRef = React.useRef<Map<number, (node: HTMLElement | null) => void>>(new Map());
+  const focusCallbacksRef = React.useRef<Map<number, () => void>>(new Map());
 
   React.useEffect(() => {
+    const safeCount = Number.isFinite(rowCount) && rowCount > 0 ? Math.floor(rowCount) : 0;
     for (const key of rowNodeMapRef.current.keys()) {
-      if (key >= rowCount) rowNodeMapRef.current.delete(key);
+      if (key >= safeCount) rowNodeMapRef.current.delete(key);
     }
     for (const key of refCallbacksRef.current.keys()) {
-      if (key >= rowCount) refCallbacksRef.current.delete(key);
+      if (key >= safeCount) refCallbacksRef.current.delete(key);
+    }
+    for (const key of focusCallbacksRef.current.keys()) {
+      if (key >= safeCount) focusCallbacksRef.current.delete(key);
     }
   }, [rowCount]);
 
@@ -151,7 +183,42 @@ function useStableRowRefs(rowCount: number) {
     return cb;
   }, []);
 
-  return { rowNodeMapRef, getRowRef };
+  const getRowFocus = React.useCallback(
+    (index: number): (() => void) => {
+      let cb = focusCallbacksRef.current.get(index);
+      if (!cb) {
+        cb = () => {
+          const cur = stateRef.current;
+          if (!cur.disabled && index !== cur.activeIndex) {
+            cur.setActiveIndex(index);
+          }
+        };
+        focusCallbacksRef.current.set(index, cb);
+      }
+      return cb;
+    },
+    [stateRef]
+  );
+
+  return { rowNodeMapRef, getRowRef, getRowFocus };
+}
+
+function createKeyDownHandler(stateRef: React.RefObject<NavRuntimeState>) {
+  return (event: React.KeyboardEvent) => {
+    const cur = stateRef.current;
+    if (shouldIgnoreKeyEvent(event, cur.disabled, cur.rowCount)) return;
+    if (isNestedInteractiveElement(event.target, event.currentTarget)) return;
+    const nextIndex = computeNextIndex(event.key, cur.activeIndex, cur.rowCount, cur.loop, cur.enableVimKeys);
+    if (nextIndex !== null) {
+      event.preventDefault();
+      cur.focusRow(nextIndex);
+      return;
+    }
+    if ((event.key === "Enter" || event.key === " ") && cur.activeIndex >= 0 && cur.onActivate) {
+      event.preventDefault();
+      cur.onActivate(cur.activeIndex, event);
+    }
+  };
 }
 
 /**
@@ -172,63 +239,63 @@ export function useTableKeyboardNav(
     disabled = false,
   } = options;
 
+  const safeRowCount = Number.isFinite(rowCount) && rowCount > 0 ? Math.floor(rowCount) : 0;
   const isControlled = controlledIndex !== undefined;
   const [uncontrolledIndex, setUncontrolledIndex] = React.useState<number>(() =>
-    clampRowIndex(initialIndex, rowCount)
+    clampRowIndex(initialIndex, safeRowCount)
   );
-  const { rowNodeMapRef, getRowRef } = useStableRowRefs(rowCount);
-  const activeIndex = clampRowIndex(isControlled ? controlledIndex : uncontrolledIndex, rowCount);
+  const activeIndex = clampRowIndex(isControlled ? controlledIndex : uncontrolledIndex, safeRowCount);
 
   React.useEffect(() => {
-    if (!isControlled) setUncontrolledIndex((prev) => clampRowIndex(prev, rowCount));
-  }, [isControlled, rowCount]);
+    if (!isControlled) setUncontrolledIndex((prev) => clampRowIndex(prev, safeRowCount));
+  }, [isControlled, safeRowCount]);
 
   const setActiveIndex = React.useCallback(
     (next: number) => {
-      const clamped = clampRowIndex(next, rowCount);
+      const clamped = clampRowIndex(next, safeRowCount);
       if (!isControlled) setUncontrolledIndex(clamped);
       onActiveIndexChange?.(clamped);
     },
-    [isControlled, onActiveIndexChange, rowCount]
+    [isControlled, onActiveIndexChange, safeRowCount]
   );
 
+  const stateRef = React.useRef<NavRuntimeState>({
+    activeIndex,
+    disabled,
+    enableVimKeys,
+    loop,
+    onActivate,
+    rowCount: safeRowCount,
+    focusRow: () => {},
+    setActiveIndex,
+  });
+
+  const { rowNodeMapRef, getRowRef, getRowFocus } = useStableRowHandlers(safeRowCount, stateRef);
   const focusRow = React.useCallback(
     (index: number) => {
-      const clamped = clampRowIndex(index, rowCount);
+      const clamped = clampRowIndex(index, safeRowCount);
       if (clamped < 0) return;
       setActiveIndex(clamped);
       rowNodeMapRef.current.get(clamped)?.focus?.();
     },
-    [rowCount, rowNodeMapRef, setActiveIndex]
+    [rowNodeMapRef, safeRowCount, setActiveIndex]
   );
 
-  const handleKeyDown = React.useCallback(
-    (event: React.KeyboardEvent) => {
-      if (shouldIgnoreKeyEvent(event, disabled, rowCount)) return;
-      if (isNestedInteractiveElement(event.target, event.currentTarget)) return;
-      const nextIndex = computeNextIndex(event.key, activeIndex, rowCount, loop, enableVimKeys);
-      if (nextIndex !== null) {
-        event.preventDefault();
-        focusRow(nextIndex);
-        return;
-      }
-      if ((event.key === "Enter" || event.key === " ") && activeIndex >= 0) {
-        event.preventDefault();
-        onActivate?.(activeIndex, event);
-      }
-    },
-    [activeIndex, disabled, enableVimKeys, focusRow, loop, onActivate, rowCount]
-  );
+  React.useEffect(() => {
+    stateRef.current = { activeIndex, disabled, enableVimKeys, loop, onActivate, rowCount: safeRowCount, focusRow, setActiveIndex };
+  }, [activeIndex, disabled, enableVimKeys, focusRow, loop, onActivate, safeRowCount, setActiveIndex]);
+
+  const handleKeyDown = React.useCallback((e: React.KeyboardEvent) => createKeyDownHandler(stateRef)(e), []);
 
   const getRowProps = React.useCallback(
     (index: number): TableKeyboardRowProps => ({
       tabIndex: !disabled && index === activeIndex ? 0 : -1,
       "data-active-row": index === activeIndex ? "true" : undefined,
       onKeyDown: handleKeyDown,
-      onFocus: () => { if (!disabled && index !== activeIndex) setActiveIndex(index); },
+      onFocus: getRowFocus(index),
       ref: getRowRef(index),
     }),
-    [activeIndex, disabled, getRowRef, handleKeyDown, setActiveIndex]
+    [activeIndex, disabled, getRowFocus, getRowRef, handleKeyDown]
   );
 
   return { activeIndex, setActiveIndex, focusRow, handleKeyDown, getRowProps };

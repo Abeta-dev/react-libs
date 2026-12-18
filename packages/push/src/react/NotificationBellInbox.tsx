@@ -148,7 +148,10 @@ function InboxHeader({
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-semibold text-foreground">{heading}</h2>
         {isStreamConnected && (
-          <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+          <span
+            data-slot="inbox-live-badge"
+            className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+          >
             {liveBadge}
           </span>
         )}
@@ -158,7 +161,7 @@ function InboxHeader({
           <button
             type="button"
             onClick={onMarkAllRead}
-            className="inline-flex min-h-9 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-muted/60 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-muted/60 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {markAllReadLabel}
           </button>
@@ -166,7 +169,7 @@ function InboxHeader({
         <button
           type="button"
           onClick={onRefresh}
-          className="inline-flex min-h-9 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {refreshLabel}
         </button>
@@ -174,7 +177,7 @@ function InboxHeader({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="inline-flex min-h-9 min-w-9 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <svg
             width="14"
@@ -196,10 +199,70 @@ function InboxHeader({
   );
 }
 
+interface BellTriggerButtonProps {
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  panelId: string;
+  ariaLabel: string;
+  unreadCount: number;
+  onToggle: () => void;
+}
+
+function BellTriggerButton({
+  triggerRef,
+  open,
+  panelId,
+  ariaLabel,
+  unreadCount,
+  onToggle,
+}: BellTriggerButtonProps) {
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={ariaLabel}
+        onClick={onToggle}
+        className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+        {unreadCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1 -right-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground"
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {ariaLabel}
+      </span>
+    </>
+  );
+}
+
 /**
- * Accessible Notification Bell button with live unread counter (`aria-live="polite"`),
- * keyboard focus-trapped popover inbox dialog with `Escape` dismiss and focus restoration,
- * durable REST + SSE synchronization, and full optional `labels` i18n customization.
+ * Accessible Notification Bell button with sibling `sr-only` live unread announcement
+ * (`role="status"` + `aria-live="polite"`), keyboard focus-trapped popover inbox dialog
+ * with `Escape` dismiss and focus restoration, durable REST + SSE synchronization,
+ * mobile `>= 44px` action targets, and full optional `labels` i18n customization.
  */
 export function NotificationBellInbox({
   onNavigate,
@@ -217,9 +280,12 @@ export function NotificationBellInbox({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const suppressRestoreFocusRef = React.useRef(false);
 
   const closePanel = React.useCallback(() => setOpen(false), []);
-  usePopoverFocusTrap(open, containerRef, panelRef, triggerRef, closePanel);
+  usePopoverFocusTrap(open, containerRef, panelRef, triggerRef, closePanel, {
+    suppressRestoreFocusRef,
+  });
 
   const copy = resolveInboxLabels(labels, unreadCount);
 
@@ -227,6 +293,7 @@ export function NotificationBellInbox({
     if (!item.read) void markRead([item.id]);
     void client.recordReceipt(item.event_id, 'clicked').catch(() => undefined);
     const safePath = sanitizePushUrl(item.click_path);
+    suppressRestoreFocusRef.current = true;
     setOpen(false);
     if (onNavigate) onNavigate(safePath, item);
     else if (typeof window !== 'undefined' && safePath !== '/') window.location.assign(safePath);
@@ -234,41 +301,14 @@ export function NotificationBellInbox({
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`.trim()}>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-label={copy.bellAriaLabel}
-        onClick={() => setOpen((prev) => !prev)}
-        className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-        <span
-          aria-live="polite"
-          className={
-            unreadCount > 0
-              ? 'absolute -top-1 -right-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground'
-              : 'sr-only'
-          }
-        >
-          {unreadCount > 99 ? '99+' : unreadCount}
-        </span>
-      </button>
+      <BellTriggerButton
+        triggerRef={triggerRef}
+        open={open}
+        panelId={panelId}
+        ariaLabel={copy.bellAriaLabel}
+        unreadCount={unreadCount}
+        onToggle={() => setOpen((prev) => !prev)}
+      />
 
       {open && (
         <div

@@ -75,7 +75,7 @@ const CHUNK_ERROR_PATTERNS: ReadonlyArray<RegExp> = [
   /chunkloaderror/i,
 ];
 
-type SafeReadableKey = "payload" | "preventDefault" | "error" | "message" | "reason" | "name";
+type SafeReadableKey = "payload" | "preventDefault" | "error" | "message" | "reason" | "name" | "cause";
 
 function readSafeProperty(obj: unknown, key: SafeReadableKey): unknown {
   if (!obj || typeof obj !== "object") {
@@ -99,39 +99,44 @@ function readSafeProperty(obj: unknown, key: SafeReadableKey): unknown {
         return record.reason;
       case "name":
         return record.name;
+      case "cause":
+        return record.cause;
     }
   } catch {
     return undefined;
   }
 }
 
-function extractChunkErrorText(error: unknown, depth = 0): string {
+function extractChunkErrorText(
+  error: unknown,
+  depth = 0,
+  visited: Set<object> = new Set<object>()
+): string {
   if (depth > 4 || error === null || error === undefined) {
     return "";
   }
   if (typeof error === "string") {
     return error;
   }
-  if (error instanceof Error) {
-    const parts = [error.name, error.message];
-    const cause = (error as { cause?: unknown }).cause;
-    if (cause !== undefined) {
-      parts.push(extractChunkErrorText(cause, depth + 1));
-    }
-    return parts.filter(Boolean).join(" ");
+  if (typeof error !== "object") {
+    return "";
   }
-  if (typeof error === "object") {
-    const nameVal = readSafeProperty(error, "name");
-    const msgVal = readSafeProperty(error, "message");
-    const reasonVal = readSafeProperty(error, "reason");
-    const parts = [
-      typeof nameVal === "string" ? nameVal : "",
-      typeof msgVal === "string" ? msgVal : "",
-      reasonVal !== undefined ? extractChunkErrorText(reasonVal, depth + 1) : "",
-    ];
-    return parts.filter(Boolean).join(" ");
+  if (visited.has(error)) {
+    return "";
   }
-  return "";
+  visited.add(error);
+
+  const nameVal = readSafeProperty(error, "name");
+  const msgVal = readSafeProperty(error, "message");
+  const causeVal = readSafeProperty(error, "cause");
+  const reasonVal = readSafeProperty(error, "reason");
+  const parts = [
+    typeof nameVal === "string" ? nameVal : "",
+    typeof msgVal === "string" ? msgVal : "",
+    causeVal !== undefined ? extractChunkErrorText(causeVal, depth + 1, visited) : "",
+    reasonVal !== undefined ? extractChunkErrorText(reasonVal, depth + 1, visited) : "",
+  ];
+  return parts.filter(Boolean).join(" ");
 }
 
 /**
@@ -200,28 +205,33 @@ function defaultSleep(ms: number): Promise<void> {
   });
 }
 
+function callPreventDefaultSafe(event: unknown): void {
+  const prevent = readSafeProperty(event, "preventDefault");
+  if (typeof prevent === "function") {
+    try {
+      (prevent as () => void).call(event);
+    } catch {
+      // Ignore host event errors.
+    }
+  }
+}
+
 function attachRecoveryEvents(
   target: ChunkEventTargetLike,
-  tryRecover: (error: unknown) => ChunkRecoveryResult
+  recoverWithHook: (error: unknown, beforeReload?: () => void) => ChunkRecoveryResult
 ): () => void {
   const onPreloadError = (event: unknown) => {
     const payload = readSafeProperty(event, "payload") ?? event;
-    const result = tryRecover(payload);
-    if (result.recovered) {
-      const prevent = readSafeProperty(event, "preventDefault");
-      if (typeof prevent === "function") {
-        (prevent as () => void).call(event);
-      }
-    }
+    recoverWithHook(payload, () => callPreventDefaultSafe(event));
   };
 
   const onError = (event: unknown) => {
     const err = readSafeProperty(event, "error") ?? readSafeProperty(event, "message") ?? event;
-    tryRecover(err);
+    recoverWithHook(err, () => callPreventDefaultSafe(event));
   };
 
   const onRejection = (event: unknown) => {
-    tryRecover(readSafeProperty(event, "reason") ?? event);
+    recoverWithHook(readSafeProperty(event, "reason") ?? event, () => callPreventDefaultSafe(event));
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);
@@ -245,16 +255,24 @@ function resolveEventTarget(target?: ChunkEventTargetLike | null): ChunkEventTar
   return null;
 }
 
+function isWithinCooldown(previousMs: number | null, currentMs: number, cooldownMs: number): boolean {
+  return previousMs !== null && currentMs >= previousMs && currentMs - previousMs < cooldownMs;
+}
+
+function resolveFiniteNonNegative(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : fallback;
+}
+
 /**
  * Creates a throttled SPA chunk-recovery handler that triggers at most one hard
  * reload per `cooldownMs` window (backed by injectable `sessionStorage` + an
- * in-memory fallback guard for privacy-restricted browsers).
+ * independent in-memory fallback guard for privacy-restricted browsers and clock skew).
  */
 export function createChunkRecoveryHandler(
   options?: ChunkRecoveryOptions
 ): ChunkRecoveryHandler {
   const storageKey = options?.storageKey ?? "abeta:chunk-recovery-ts";
-  const cooldownMs = Math.max(0, options?.cooldownMs ?? 30_000);
+  const cooldownMs = resolveFiniteNonNegative(options?.cooldownMs, 30_000);
   const now = options?.now ?? Date.now;
   let lastAttemptMs: number | null = null;
 
@@ -264,19 +282,19 @@ export function createChunkRecoveryHandler(
   const resolveReload = (): (() => void) | null =>
     options?.reload ?? getDefaultReload();
 
-  const tryRecover = (error: unknown): ChunkRecoveryResult => {
+  const recoverInternal = (error: unknown, beforeReload?: () => void): ChunkRecoveryResult => {
     if (!isChunkLoadError(error)) {
       return { recovered: false, reason: "not_chunk_error" };
     }
-    const currentMs = now();
+    const rawNow = now();
+    const currentMs = typeof rawNow === "number" && Number.isFinite(rawNow) ? rawNow : Date.now();
     const storage = resolveStorage();
     const persistedMs = readTimestamp(storage, storageKey);
-    const previousMs =
-      lastAttemptMs !== null && persistedMs !== null
-        ? Math.max(lastAttemptMs, persistedMs)
-        : (lastAttemptMs ?? persistedMs);
 
-    if (previousMs !== null && currentMs >= previousMs && currentMs - previousMs < cooldownMs) {
+    if (
+      isWithinCooldown(lastAttemptMs, currentMs, cooldownMs) ||
+      isWithinCooldown(persistedMs, currentMs, cooldownMs)
+    ) {
       return { recovered: false, reason: "throttled" };
     }
     const triggerReload = resolveReload();
@@ -285,10 +303,13 @@ export function createChunkRecoveryHandler(
     }
     lastAttemptMs = currentMs;
     writeTimestamp(storage, storageKey, currentMs);
+    beforeReload?.();
     options?.onRecover?.(error);
     triggerReload();
     return { recovered: true, reason: "reloaded" };
   };
+
+  const tryRecover = (error: unknown): ChunkRecoveryResult => recoverInternal(error);
 
   const clearThrottle = (): void => {
     lastAttemptMs = null;
@@ -301,10 +322,15 @@ export function createChunkRecoveryHandler(
 
   const attachWindowListeners = (target?: ChunkEventTargetLike | null): (() => void) => {
     const resolved = resolveEventTarget(target);
-    return resolved ? attachRecoveryEvents(resolved, tryRecover) : () => {};
+    return resolved ? attachRecoveryEvents(resolved, recoverInternal) : () => {};
   };
 
   return { isChunkLoadError, tryRecover, clearThrottle, attachWindowListeners };
+}
+
+function resolveRetryCount(rawRetries: number | undefined): number {
+  if (typeof rawRetries !== "number" || !Number.isFinite(rawRetries)) return 2;
+  return Math.min(5, Math.max(0, Math.floor(rawRetries)));
 }
 
 /**
@@ -315,9 +341,9 @@ export async function importWithRetry<T>(
   importer: () => Promise<T>,
   options?: ImportWithRetryOptions
 ): Promise<T> {
-  const retries = Math.min(5, Math.max(0, Math.floor(options?.retries ?? 2)));
-  const baseDelayMs = Math.max(0, options?.baseDelayMs ?? 250);
-  const maxDelayMs = Math.max(baseDelayMs, options?.maxDelayMs ?? 4_000);
+  const retries = resolveRetryCount(options?.retries);
+  const baseDelayMs = resolveFiniteNonNegative(options?.baseDelayMs, 250);
+  const maxDelayMs = Math.max(baseDelayMs, resolveFiniteNonNegative(options?.maxDelayMs, 4_000));
   const sleep = options?.sleep ?? defaultSleep;
   const shouldRetry = options?.shouldRetry ?? ((err: unknown) => isChunkLoadError(err));
 
@@ -329,13 +355,11 @@ export async function importWithRetry<T>(
       lastError = error;
       if (attempt < retries && shouldRetry(error, attempt)) {
         const delayMs = Math.min(maxDelayMs, baseDelayMs * 2 ** attempt);
-        if (delayMs > 0) {
-          await sleep(delayMs);
-        }
+        if (delayMs > 0) await sleep(delayMs);
         continue;
       }
-      if (isChunkLoadError(error) && options?.recoveryHandler) {
-        options.recoveryHandler.tryRecover(error);
+      if (isChunkLoadError(error)) {
+        options?.recoveryHandler?.tryRecover(error);
       }
       throw error;
     }

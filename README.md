@@ -497,8 +497,8 @@ All color, spacing, typography, and border-radius tokens are defined via semanti
 
 | Token | Light | Dark | Usage |
 |---|---|---|---|
-| `--primary` | `hsl(142.1 76.2% 28%)` | `hsl(142 71% 45%)` | Primary brand green — buttons, active states (WCAG AA >= 4.5:1) |
-| `--destructive` | `hsl(0 84% 60%)` | `hsl(0 63% 31%)` | Danger & destructive actions |
+| `--primary` | `hsl(142.1 76.2% 24%)` | `hsl(142.1 70.6% 48%)` | Primary brand green — buttons, active states, tinted badges (WCAG 2.2 AA >= 4.5:1) |
+| `--destructive` | `hsl(0 78% 40%)` | `hsl(0 84.2% 65%)` | Danger & destructive actions (WCAG 2.2 AA >= 4.5:1 solid & tinted) |
 | `--muted` | `hsl(210 40% 96%)` | `hsl(217 33% 18%)` | Backgrounds, neutral subtle fills |
 | `--border` | `hsl(214 32% 91%)` | `hsl(217 33% 18%)` | Component outlines & dividers |
 | `--accent` | `hsl(210 40% 96%)` | `hsl(217 33% 18%)` | Hover states and badge highlights |
