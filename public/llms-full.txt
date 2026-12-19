@@ -958,6 +958,6 @@ const columns = createSheetColumns<Invoice>([
 />;
 ```
 
-- `loadMore` / `hasMore` / `isLoadingMore`: 44px button, `aria-busy`, polite live region; ArrowDown / PageDown / Ctrl+End on the last row triggers one append.
-- `getRowTone`: border-style cue plus screen-reader text, never color alone.
-- `migrateLegacyPrefs(key, adapter, storage?)`: one-time, idempotent conversion of a legacy prefs shape into the versioned `{ v: 1 }` payload; SSR-safe.
+- `loadMore` / `hasMore` / `isLoadingMore` / `onLoadMoreError`: focus-safe `aria-disabled` + `aria-busy` button (`min-h-11 sm:min-h-9 pointer-coarse:min-h-11`), persistently mounted polite live region, explicit `idle | loading | error | done` state machine; unfiltered `ArrowDown` / `PageDown` / `Ctrl+End` on the last row triggers one append.
+- `getRowTone`: opaque desktop pinned `color-mix` compositing + border-style cue + screen-reader text on the first data cell, never color alone.
+- `migrateLegacyPrefs(key, adapter, storage?)` & `parseSheetPrefsDetailed(raw)`: one-time, idempotent, SSR-safe conversion of a legacy prefs shape into the versioned `{ v: 1 }` payload with `[40..2000]` rounded width bounds while preserving future `v >= 2` schemas untouched.

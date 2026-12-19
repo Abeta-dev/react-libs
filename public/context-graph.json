@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1302,
-    "edges": 1762,
+    "nodes": 1306,
+    "edges": 1766,
     "ragChunks": 126,
     "deprecations": 6,
     "adrs": 7,
@@ -6644,7 +6644,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 59
+      "symbolCount": 63
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_DATA_SHEET_LABELS",
@@ -6764,6 +6764,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ParsedSheetPrefs",
+      "type": "Symbol",
+      "name": "ParsedSheetPrefs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ResolvedDataSheetLabels",
       "type": "Symbol",
       "name": "ResolvedDataSheetLabels",
@@ -6845,6 +6854,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SheetLoadMoreStatus",
+      "type": "Symbol",
+      "name": "SheetLoadMoreStatus",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SheetPersistedState",
       "type": "Symbol",
       "name": "SheetPersistedState",
@@ -6902,6 +6920,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:createSheetColumns",
       "type": "Symbol",
       "name": "createSheetColumns",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:defineSheetColumn",
+      "type": "Symbol",
+      "name": "defineSheetColumn",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -6974,6 +7001,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:parseSheetPrefs",
       "type": "Symbol",
       "name": "parseSheetPrefs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:parseSheetPrefsDetailed",
+      "type": "Symbol",
+      "name": "parseSheetPrefsDetailed",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -17549,6 +17585,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ParsedSheetPrefs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ResolvedDataSheetLabels",
       "relation": "exports_symbol"
     },
@@ -17594,6 +17635,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetLoadMoreStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SheetPersistedState",
       "relation": "exports_symbol"
     },
@@ -17625,6 +17671,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createSheetColumns",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:defineSheetColumn",
       "relation": "exports_symbol"
     },
     {
@@ -17665,6 +17716,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:parseSheetPrefs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseSheetPrefsDetailed",
       "relation": "exports_symbol"
     },
     {

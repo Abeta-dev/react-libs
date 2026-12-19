@@ -2,18 +2,23 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor, renderHook } from "@testing-library/react";
 import axe from "axe-core";
 import {
   DataSheet,
+  EditableTextCell,
   createSheetColumns,
+  defineSheetColumn,
   migrateLegacyPrefs,
   normalizeSheetPrefs,
   parseSheetPrefs,
+  parseSheetPrefsDetailed,
   resolveSelectionProps,
   serializeSheetPrefs,
   useSheetLoadMore,
+  useSheetState,
   type DataSheetRowTone,
+  type DataSheetSelection,
   type SheetColumn,
   type SheetStorageAdapter,
 } from "../index";
@@ -76,9 +81,82 @@ describe("createSheetColumns adapter", () => {
     expect(defs[2]?.meta).toMatchObject({ align: "right" });
   });
 
-  it("rejects duplicate ids and id-less function accessors with node headers", () => {
-    expect(() => createSheetColumns<Row>([{ accessor: "name", header: "A" }, { id: "name", header: "B" }])).toThrow(/duplicate/);
-    expect(() => createSheetColumns<Row>([{ accessor: (r) => r.sku, header: <b>x</b> }])).toThrow(/needs an `id`/);
+  it("requires explicit id for function/display columns and rejects duplicate, blank, forbidden, or reserved ids", () => {
+    expect(() =>
+      createSheetColumns<Row>([
+        { accessor: "name", header: "A" },
+        { id: "name", header: "B" },
+      ])
+    ).toThrow(/duplicate/);
+    expect(() => createSheetColumns<Row>([{ accessor: (r) => r.sku, header: <b>x</b> }])).toThrow(
+      /needs an `id`/
+    );
+    // Function accessor with plain-string header MUST still require explicit id (no localized header coupling)
+    expect(() => createSheetColumns<Row>([{ accessor: (r) => r.sku, header: "Localized SKU" }])).toThrow(
+      /needs an `id`/
+    );
+    expect(() => createSheetColumns<Row>([{ header: "Actions", render: () => "Go" }])).toThrow(
+      /needs an `id`/
+    );
+    expect(() => createSheetColumns<Row>([{ id: "   ", header: "Blank" }])).toThrow(/empty or whitespace/);
+    expect(() => createSheetColumns<Row>([{ id: "__proto__", header: "Proto" }])).toThrow(/forbidden/);
+    expect(() => createSheetColumns<Row>([{ id: "constructor", header: "Ctor" }])).toThrow(/forbidden/);
+    expect(() => createSheetColumns<Row>([{ id: "prototype", header: "P" }])).toThrow(/forbidden/);
+    expect(() => createSheetColumns<Row>([{ id: "__sheet_select__", header: "Sel" }])).toThrow(/reserved/);
+  });
+
+  it("uses prototype-safe own-property lookup, supports numeric headers + exportHeader, defineSheetColumn, and editable wiring", () => {
+    const protoCol = createSheetColumns<Record<string, unknown>>([
+      { id: "toStringVal", accessor: "toString", header: 0, exportHeader: "ZeroCol" },
+    ]);
+    const accessorFn = (protoCol[0] as { accessorFn: (row: unknown, idx: number) => unknown }).accessorFn;
+    expect(accessorFn({}, 0)).toBeUndefined();
+    expect(accessorFn(null, 0)).toBeUndefined();
+    expect(accessorFn({ toString: "own-value" }, 0)).toBe("own-value");
+
+    const onEditCommit = vi.fn();
+    const typedCols = createSheetColumns<Row>([
+      defineSheetColumn<Row, "name">({
+        accessor: "name",
+        header: 0,
+        exportHeader: "Row Name",
+        editable: false,
+        render: (val) => <EditableTextCell value={val} onCommit={onEditCommit} ariaLabel={`Edit ${val}`} />,
+      }),
+      defineSheetColumn<Row, number>({
+        id: "doubled",
+        accessor: (r) => r.amount * 2,
+        header: <span>Total (INR)</span>,
+        exportHeader: "Doubled Amount",
+        editable: true,
+        render: (val) => `₹${val.toFixed(0)}`,
+      }),
+    ]);
+
+    const onExportCsv = vi.fn();
+    const { container } = render(
+      <DataSheet
+        columns={typedCols}
+        data={ROWS.slice(0, 1)}
+        getRowId={(r) => r.id}
+        onExportCsv={onExportCsv}
+      />
+    );
+
+    // Numeric header `0` renders cleanly and exportHeader drives CSV headers
+    expect(container.querySelector("thead th")?.textContent).toBe("0");
+    expect(screen.getByText("₹200")).toBeInTheDocument();
+    expect(container.querySelector('td[data-row="0"][data-col="1"]')).toHaveAttribute("data-editable", "true");
+    expect(container.querySelector('td[data-row="0"][data-col="0"]')).not.toHaveAttribute("data-editable");
+
+    // editable: false blocks F2 edit trigger
+    const blockedCell = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLElement;
+    fireEvent.keyDown(blockedCell, { key: "F2" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(onExportCsv).toHaveBeenCalledTimes(1);
+    expect(onExportCsv.mock.calls[0]?.[0]).toContain('"Row Name","Doubled Amount"');
   });
 
   it("renders through DataSheet with pinned offsets summed across consecutive pinned columns", () => {
@@ -135,12 +213,14 @@ describe("loadMore / hasMore", () => {
     );
   }
 
-  it("shows a 44px button, sets aria-busy while appending, announces politely and then reports completion", async () => {
+  it("shows a touch-safe focus-preserving button, sets aria-busy while appending, announces politely and reports completion", async () => {
     render(<Harness />);
     const grid = screen.getByRole("grid");
     expect(grid).not.toHaveAttribute("aria-busy");
     const button = screen.getByRole("button", { name: "Load more rows" });
     expect(button.className).toContain("min-h-11");
+    expect(button.className).toContain("sm:min-h-9");
+    expect(button.className).toContain("pointer-coarse:min-h-11");
     await act(async () => {
       fireEvent.click(button);
     });
@@ -150,16 +230,140 @@ describe("loadMore / hasMore", () => {
     expect(screen.queryByRole("button", { name: "Load more rows" })).toBeNull();
   });
 
-  it("exposes busy state through a controlled isLoadingMore flag", () => {
+  it("keeps live region persistently mounted without hidden ancestors when hasMore is false and idle", () => {
+    const { container } = render(
+      <DataSheet columns={createSheetColumns(COLUMNS)} data={ROWS} loadMore={() => undefined} hasMore={false} />
+    );
+    const status = liveRegion(container);
+    expect(status).not.toBeNull();
+    expect(status.closest(".hidden")).toBeNull();
+    expect(container.querySelector('[data-slot="sheet-load-more-bar"]')).toBeNull();
+  });
+
+  it("exposes busy state via aria-disabled + aria-busy without ejecting focus to document.body", () => {
+    const onLoad = vi.fn();
     render(
-      <DataSheet columns={createSheetColumns(COLUMNS)} data={ROWS} loadMore={() => undefined} hasMore isLoadingMore />
+      <DataSheet columns={createSheetColumns(COLUMNS)} data={ROWS} loadMore={onLoad} hasMore isLoadingMore />
     );
     expect(screen.getByRole("grid")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Loading more rows\u2026" })).toBeDisabled();
+    const btn = screen.getByRole("button", { name: "Loading more rows\u2026" });
+    expect(btn).not.toBeDisabled();
+    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect(btn).toHaveAttribute("aria-busy", "true");
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
+    fireEvent.click(btn);
+    expect(onLoad).not.toHaveBeenCalled();
     expect(liveRegion(document.body)).toHaveTextContent("Loading more rows");
   });
 
-  it("triggers loadMore once from ArrowDown on the last row and not while busy", async () => {
+  it("prevents same-frame double-fire when void loadMore runs under controlled isLoadingMore", () => {
+    const loadMore = vi.fn();
+    const { result } = renderHook(() =>
+      useSheetLoadMore({
+        loadMore,
+        hasMore: true,
+        isLoadingMore: false,
+        loadedCount: 2,
+        labels: { loadingMore: "Loading", rowsLoaded: (n) => `${n} loaded` },
+      })
+    );
+    act(() => {
+      result.current.trigger();
+      result.current.trigger();
+    });
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles both async rejections and sync throws consistently via error state, onLoadMoreError, and live-region announcement", async () => {
+    const onAsyncErr = vi.fn();
+    const rejectErr = new Error("net");
+    const { unmount } = render(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS}
+        loadMore={() => Promise.reject(rejectErr)}
+        hasMore
+        onLoadMoreError={onAsyncErr}
+      />
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load more rows" }));
+    });
+    await waitFor(() => expect(onAsyncErr).toHaveBeenCalledWith(rejectErr));
+    expect(screen.getByRole("grid")).not.toHaveAttribute("aria-busy");
+    expect(liveRegion(document.body)).toHaveTextContent("Failed to load more rows. Try again.");
+    expect(document.querySelector('[data-slot="sheet-load-more-error"]')).toHaveTextContent(
+      "Failed to load more rows. Try again."
+    );
+    unmount();
+
+    const onSyncErr = vi.fn();
+    const syncErr = new Error("sync boom");
+    render(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS}
+        loadMore={() => {
+          throw syncErr;
+        }}
+        hasMore
+        onLoadMoreError={onSyncErr}
+        labels={{ loadMoreError: "Custom load error" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Load more rows" }));
+    expect(onSyncErr).toHaveBeenCalledWith(syncErr);
+    expect(liveRegion(document.body)).toHaveTextContent("Custom load error");
+  });
+
+  it("announces rowsLoaded when data commits one render after loadMore resolves, and resets hasAppended on dataset shrink", async () => {
+    let resolveLoad: () => void = () => undefined;
+    const loadMore = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveLoad = resolve;
+        })
+    );
+
+    const { result, rerender } = renderHook(
+      ({ count, hasMore }: { count: number; hasMore: boolean }) =>
+        useSheetLoadMore({
+          loadMore,
+          hasMore,
+          loadedCount: count,
+          labels: { loadingMore: "Loading...", rowsLoaded: (n) => `${n} rows added` },
+        }),
+      { initialProps: { count: 2, hasMore: true } }
+    );
+
+    expect(result.current.status).toBe("idle");
+    act(() => {
+      result.current.trigger();
+    });
+    expect(result.current.status).toBe("loading");
+
+    // Promise resolves BEFORE parent commits new data
+    await act(async () => {
+      resolveLoad();
+      await Promise.resolve();
+    });
+    expect(result.current.busy).toBe(false);
+
+    // Parent commits appended rows one render later
+    rerender({ count: 5, hasMore: false });
+    expect(result.current.announcement).toBe("3 rows added");
+    expect(result.current.hasAppended).toBe(true);
+    expect(result.current.status).toBe("done");
+
+    // Dataset/query switch shrinks loadedCount -> resets hasAppended and status
+    rerender({ count: 1, hasMore: true });
+    expect(result.current.hasAppended).toBe(false);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.announcement).toBe("");
+  });
+
+  it("triggers loadMore once from ArrowDown/PageDown on last row, ignores Shift/Alt modifiers, handles PageDown preventDefault, and suppresses while filtered", async () => {
     let resolve: () => void = () => undefined;
     const loadMore = vi.fn(
       () =>
@@ -168,18 +372,47 @@ describe("loadMore / hasMore", () => {
         })
     );
     const { container } = render(
-      <DataSheet columns={createSheetColumns(COLUMNS)} data={ROWS.slice(0, 2)} getRowId={(r) => r.id} loadMore={loadMore} hasMore />
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS.slice(0, 2)}
+        getRowId={(r) => r.id}
+        loadMore={loadMore}
+        hasMore
+      />
     );
     const last = container.querySelector('td[data-row="1"][data-col="0"]') as HTMLElement;
     fireEvent.click(last);
+
+    // Shift+ArrowDown and Alt+ArrowDown must NOT trigger loadMore
+    fireEvent.keyDown(last, { key: "ArrowDown", shiftKey: true });
+    fireEvent.keyDown(last, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(last, { key: "PageDown", shiftKey: true });
+    expect(loadMore).not.toHaveBeenCalled();
+
+    // Active global filter must suppress keyboard onReachEnd
+    const search = screen.getByRole("searchbox", { name: "Filter rows" });
+    fireEvent.change(search, { target: { value: "Alpha" } });
+    const filteredOnly = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLElement;
+    fireEvent.keyDown(filteredOnly, { key: "ArrowDown" });
+    expect(loadMore).not.toHaveBeenCalled();
+    fireEvent.change(search, { target: { value: "" } });
+
+    // PageDown on last row prevents default browser scroll and fires loadMore once
+    const lastAfterClear = container.querySelector('td[data-row="1"][data-col="0"]') as HTMLElement;
+    const pageDownEvt = new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true });
     await act(async () => {
-      fireEvent.keyDown(last, { key: "ArrowDown" });
+      lastAfterClear.dispatchEvent(pageDownEvt);
     });
-    await act(async () => {
-      fireEvent.keyDown(last, { key: "ArrowDown" });
-    });
+    expect(pageDownEvt.defaultPrevented).toBe(true);
     expect(loadMore).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("grid")).toHaveAttribute("aria-busy", "true");
+
+    // Re-entrant ArrowDown while busy is ignored
+    await act(async () => {
+      fireEvent.keyDown(lastAfterClear, { key: "ArrowDown" });
+    });
+    expect(loadMore).toHaveBeenCalledTimes(1);
+
     await act(async () => {
       resolve();
       await Promise.resolve();
@@ -200,16 +433,6 @@ describe("loadMore / hasMore", () => {
     expect(loadMore).not.toHaveBeenCalled();
   });
 
-  it("recovers from a rejected loadMore promise", async () => {
-    const loadMore = vi.fn(() => Promise.reject(new Error("net")));
-    render(<DataSheet columns={createSheetColumns(COLUMNS)} data={ROWS} loadMore={loadMore} hasMore />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Load more rows" }));
-    });
-    await waitFor(() => expect(screen.getByRole("grid")).not.toHaveAttribute("aria-busy"));
-    expect(screen.getByRole("button", { name: "Load more rows" })).toBeEnabled();
-  });
-
   it("useSheetLoadMore ignores triggers without loadMore", () => {
     function Probe() {
       const s = useSheetLoadMore({
@@ -225,8 +448,8 @@ describe("loadMore / hasMore", () => {
   });
 });
 
-describe("getRowTone", () => {
-  it("adds data-tone, a distinct border style and screen-reader text (not color alone)", () => {
+describe("getRowTone & desktop pinned compositing", () => {
+  it("adds data-tone, opaque desktop pinned color-mix classes, distinct border style and sr-only text", () => {
     const tones: Record<Row["status"], DataSheetRowTone | undefined> = {
       ok: "success",
       late: "warning",
@@ -244,12 +467,44 @@ describe("getRowTone", () => {
     );
     const rows = container.querySelectorAll("tbody tr");
     expect(rows[0]).toHaveAttribute("data-tone", "success");
-    expect(rows[1]?.querySelector("td")?.className).toContain("dashed");
+    const warnCell = rows[1]?.querySelector("td") as HTMLElement;
+    expect(warnCell.className).toContain("dashed");
+    expect(warnCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-warning)_10%)]"
+    );
+    expect(warnCell.className).not.toMatch(/\bsm:bg-background\b/);
+
+    // Selecting pinned col 0 switches opaque pinned bg to primary selection mix
+    fireEvent.click(warnCell);
+    expect(warnCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]"
+    );
+
     expect(rows[2]?.querySelector("td")?.className).toContain("double");
     expect(rows[3]?.querySelector("td")?.className).toContain("dotted");
     expect(rows[4]).not.toHaveAttribute("data-tone");
     expect(rows[2]?.querySelector("td .sr-only")?.textContent).toBe("Error: ");
     expect(rows[4]?.querySelector("td .sr-only")).toBeNull();
+  });
+
+  it("places sr-only tone announcement on the first non-selection data cell when selection is enabled", () => {
+    const { container } = render(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS.slice(0, 1)}
+        getRowId={(r) => r.id}
+        selection
+        getRowTone={() => "danger"}
+      />
+    );
+    const checkboxCell = container.querySelector('tbody td[data-col="0"]') as HTMLElement;
+    const firstDataCell = container.querySelector('tbody td[data-col="1"]') as HTMLElement;
+    expect(checkboxCell.className).toContain("double");
+    expect(checkboxCell.querySelector(".sr-only")).toBeNull();
+    expect(firstDataCell.querySelector(".sr-only")?.textContent).toBe("Error: ");
+    expect(firstDataCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%)]"
+    );
   });
 
   it("localises tone text via labels.rowTone", () => {
@@ -265,15 +520,20 @@ describe("getRowTone", () => {
   });
 });
 
-describe("selection shorthand", () => {
-  it("resolveSelectionProps: explicit props win, shorthand otherwise", () => {
+describe("selection shorthand & labels memoization", () => {
+  it("resolveSelectionProps: explicit props win, shorthand otherwise, and null does not enable selection", () => {
     expect(resolveSelectionProps({})).toEqual({ enabled: false, value: undefined, onChange: undefined });
+    expect(
+      resolveSelectionProps({ selection: null as unknown as DataSheetSelection })
+    ).toEqual({ enabled: false, value: undefined, onChange: undefined });
     expect(resolveSelectionProps({ selection: true }).enabled).toBe(true);
     const onChange = vi.fn();
     const r = resolveSelectionProps({ selection: { value: { a: true }, onChange } });
     expect(r).toEqual({ enabled: true, value: { a: true }, onChange });
     expect(resolveSelectionProps({ selection: true, enableRowSelection: false }).enabled).toBe(false);
-    expect(resolveSelectionProps({ selection: { value: { a: true } }, rowSelection: { b: true } }).value).toEqual({ b: true });
+    expect(
+      resolveSelectionProps({ selection: { value: { a: true } }, rowSelection: { b: true } }).value
+    ).toEqual({ b: true });
   });
 
   it("selection={true} renders checkboxes and selection={{value,onChange}} is controlled", () => {
@@ -290,6 +550,43 @@ describe("selection shorthand", () => {
     fireEvent.click(screen.getByLabelText("Select row 2"));
     expect(onChange).toHaveBeenCalledWith({ r1: true, r2: true });
   });
+
+  it("keeps effectiveColumns and SheetBodyRow React.memo intact across inline labels re-renders with selection enabled", () => {
+    let row0Renders = 0;
+    const stableCols = createSheetColumns<Row>([
+      {
+        accessor: "name",
+        header: "Name",
+        render: (val, row) => {
+          if (row.id === "r1") row0Renders += 1;
+          return <span>{String(val)}</span>;
+        },
+      },
+    ]);
+    const stableData = ROWS.slice(0, 2);
+
+    const { rerender } = render(
+      <DataSheet
+        columns={stableCols}
+        data={stableData}
+        getRowId={(r) => r.id}
+        selection
+        labels={{ loadMore: "More" }}
+      />
+    );
+    expect(row0Renders).toBe(1);
+
+    rerender(
+      <DataSheet
+        columns={stableCols}
+        data={stableData}
+        getRowId={(r) => r.id}
+        selection
+        labels={{ loadMore: "Load next" }}
+      />
+    );
+    expect(row0Renders).toBe(1);
+  });
 });
 
 describe("prefs: versioned storage + migrateLegacyPrefs", () => {
@@ -305,20 +602,127 @@ describe("prefs: versioned storage + migrateLegacyPrefs", () => {
     },
   };
 
-  it("serialises with a version envelope and rejects newer schema versions", () => {
-    const raw = serializeSheetPrefs({ density: "compact", sizing: { a: 80 } });
+  it("serialises with a version envelope, distinguishes missing/invalid/future, and rejects non-integer versions", () => {
+    const raw = serializeSheetPrefs({ density: "compact", sizing: { a: 80.4 } });
     expect(JSON.parse(raw)).toEqual({ v: 1, density: "compact", sizing: { a: 80 } });
     expect(parseSheetPrefs(raw)).toEqual({ prefs: { density: "compact", sizing: { a: 80 } }, versioned: true });
+    expect(parseSheetPrefsDetailed(raw)).toEqual({
+      kind: "current",
+      version: 1,
+      prefs: { density: "compact", sizing: { a: 80 } },
+    });
+    expect(parseSheetPrefsDetailed('{"v":2,"density":"compact"}')).toEqual({ kind: "future", version: 2 });
+    expect(parseSheetPrefsDetailed('{"v":1.5,"density":"compact"}')).toEqual({ kind: "invalid" });
     expect(parseSheetPrefs('{"v":2,"density":"compact"}')).toBeNull();
-    expect(parseSheetPrefs("not json")).toBeNull();
-    expect(parseSheetPrefs(null)).toBeNull();
+    expect(parseSheetPrefs('{"v":1.5,"density":"compact"}')).toBeNull();
+    expect(parseSheetPrefsDetailed("not json")).toEqual({ kind: "invalid" });
+    expect(parseSheetPrefsDetailed(null)).toEqual({ kind: "missing" });
     expect(parseSheetPrefs('{"density":"compact"}')?.versioned).toBe(false);
   });
 
-  it("normalizeSheetPrefs drops forbidden keys and wrong types", () => {
-    const polluted = JSON.parse('{"sizing":{"__proto__":9,"a":"x","b":50},"visibility":{"c":false,"d":1},"density":"huge"}');
-    expect(normalizeSheetPrefs(polluted)).toEqual({ sizing: { b: 50 }, visibility: { c: false } });
+  it("enforces unified [40..2000] rounded width sanitizer parity between normalizeSheetPrefs and useSheetState", () => {
+    const polluted = JSON.parse(
+      '{"sizing":{"__proto__":90,"a":"x","neg":-500,"tiny":39,"ok":50.6,"huge":999999},"visibility":{"c":false,"d":1},"density":"huge"}'
+    );
+    expect(normalizeSheetPrefs(polluted)).toEqual({ sizing: { ok: 51 }, visibility: { c: false } });
     expect(normalizeSheetPrefs(null)).toEqual({});
+
+    const storage = memoryStorage();
+    storage.setItem("k", JSON.stringify({ v: 1, sizing: { neg: -500, ok: 120.4, huge: 999999 } }));
+    const { result } = renderHook(() => useSheetState({ storageKey: "k", storageAdapter: storage }));
+    expect(result.current.columnSizing).toEqual({ ok: 120 });
+  });
+
+  it("preserves future v >= 2 schemas untouched on BOTH same-key and separate-key migrations", () => {
+    const sameKeyStore = memoryStorage();
+    const futurePayload = JSON.stringify({ v: 2, density: "compact", futureCols: ["a", "b"] });
+    sameKeyStore.setItem("k", futurePayload);
+    const sameRes = migrateLegacyPrefs("k", legacy, sameKeyStore);
+    expect(sameRes).toEqual({ status: "future", prefs: null });
+    expect(sameKeyStore.store.get("k")).toBe(futurePayload);
+
+    const sepStore = memoryStorage();
+    sepStore.setItem("new", futurePayload);
+    sepStore.setItem("old", JSON.stringify({ widths: { name: 160 } }));
+    const sepRes = migrateLegacyPrefs("new", { ...legacy, legacyKey: "old", removeLegacy: false }, sepStore);
+    expect(sepRes).toEqual({ status: "future", prefs: null });
+    expect(sepStore.store.get("new")).toBe(futurePayload);
+    expect(sepStore.store.has("old")).toBe(true);
+  });
+
+  it("runs adapter.parse first on same-key custom visibility arrays and never overwrites non-empty payloads with empty {v:1}", () => {
+    const arrayVisStore = memoryStorage();
+    arrayVisStore.setItem("k", JSON.stringify({ visibility: ["sku", "amount"] }));
+    const arrayAdapter = {
+      parse: (raw: unknown) => {
+        const obj = raw as { visibility?: unknown };
+        if (!obj || !Array.isArray(obj.visibility)) return null;
+        return {
+          visibility: Object.fromEntries(obj.visibility.map((id) => [String(id), false])),
+        };
+      },
+    };
+    const res = migrateLegacyPrefs("k", arrayAdapter, arrayVisStore);
+    expect(res).toEqual({ status: "migrated", prefs: { visibility: { sku: false, amount: false } } });
+    expect(JSON.parse(arrayVisStore.store.get("k") as string)).toEqual({
+      v: 1,
+      visibility: { sku: false, amount: false },
+    });
+
+    // Unrecognised array payload with null adapter must NOT be wiped to {"v":1}
+    const rawOriginal = JSON.stringify({ visibility: ["sku", "amount"] });
+    const untouched = memoryStorage();
+    untouched.setItem("k", rawOriginal);
+    expect(migrateLegacyPrefs("k", { parse: () => null }, untouched)).toEqual({ status: "invalid", prefs: null });
+    expect(untouched.store.get("k")).toBe(rawOriginal);
+
+    // Out-of-range sizing normalizing to empty must NOT overwrite with {"v":1}
+    const outOfRangeRaw = JSON.stringify({ widths: { a: -500 } });
+    const outOfRangeStore = memoryStorage();
+    outOfRangeStore.setItem("k", outOfRangeRaw);
+    const sizingOnlyAdapter = {
+      parse: (raw: unknown) => {
+        const obj = raw as { widths?: Record<string, number> };
+        return obj?.widths ? { sizing: obj.widths } : null;
+      },
+    };
+    expect(migrateLegacyPrefs("k", sizingOnlyAdapter, outOfRangeStore)).toEqual({
+      status: "invalid",
+      prefs: null,
+    });
+    expect(outOfRangeStore.store.get("k")).toBe(outOfRangeRaw);
+  });
+
+  it("distinguishes absent storage (none) from corrupted JSON (invalid) and tolerates removeItem throw after commit", () => {
+    expect(migrateLegacyPrefs("k", legacy, memoryStorage())).toEqual({ status: "none", prefs: null });
+
+    const corruptSame = memoryStorage();
+    corruptSame.setItem("k", "{not valid json");
+    expect(migrateLegacyPrefs("k", legacy, corruptSame)).toEqual({ status: "invalid", prefs: null });
+    expect(corruptSame.store.get("k")).toBe("{not valid json");
+
+    const corruptSep = memoryStorage();
+    corruptSep.setItem("old", "{corrupt");
+    expect(migrateLegacyPrefs("new", { ...legacy, legacyKey: "old" }, corruptSep)).toEqual({
+      status: "invalid",
+      prefs: null,
+    });
+
+    const throwOnRemove = memoryStorage();
+    throwOnRemove.setItem("old", JSON.stringify({ widths: { name: 150 }, density: "compact" }));
+    throwOnRemove.removeItem = () => {
+      throw new Error("remove denied");
+    };
+    const committed = migrateLegacyPrefs("new", { ...legacy, legacyKey: "old" }, throwOnRemove);
+    expect(committed).toEqual({
+      status: "migrated",
+      prefs: { sizing: { name: 150 }, density: "compact" },
+    });
+    expect(JSON.parse(throwOnRemove.store.get("new") as string)).toEqual({
+      v: 1,
+      sizing: { name: 150 },
+      density: "compact",
+    });
   });
 
   it("migrates a legacy payload under a separate key once, then is idempotent", () => {
@@ -424,7 +828,9 @@ describe("SSR hydration", () => {
     await act(async () => {
       root = hydrateRoot(host, tree, { onRecoverableError: (e) => void errors.push(e) });
     });
-    await waitFor(() => expect(host.querySelector('[data-slot="sheet-grid-scroll"]')).toHaveAttribute("data-density", "compact"));
+    await waitFor(() =>
+      expect(host.querySelector('[data-slot="sheet-grid-scroll"]')).toHaveAttribute("data-density", "compact")
+    );
     expect(errors).toEqual([]);
     spy.mockRestore();
     act(() => root?.unmount());
