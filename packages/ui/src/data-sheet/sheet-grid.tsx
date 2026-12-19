@@ -13,12 +13,14 @@ import {
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
 import { normalizeSelectionRange } from "./sheet-export";
-import type {
-  DataSheetColumnMeta,
-  ResolvedDataSheetLabels,
-  SheetCellCoord,
-  SheetDensity,
-  SheetSelectionRange,
+import {
+  SELECT_COLUMN_ID,
+  type DataSheetColumnMeta,
+  type DataSheetRowTone,
+  type ResolvedDataSheetLabels,
+  type SheetCellCoord,
+  type SheetDensity,
+  type SheetSelectionRange,
 } from "./types";
 
 export interface SheetGridProps<TData> {
@@ -35,6 +37,44 @@ export interface SheetGridProps<TData> {
   maxHeightClassName: string;
   hasFilter: boolean;
   labels: ResolvedDataSheetLabels;
+  /** Maps a row to a tone (border-style cue + screen-reader text; never color alone). */
+  getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
+  /** Marks the grid `aria-busy` while rows are being appended. */
+  busy?: boolean | undefined;
+}
+
+const TONE_BORDER_CLASS = new Map<DataSheetRowTone, string>([
+  ["success", "border-s-4 border-s-success [border-inline-start-style:solid]"],
+  ["warning", "border-s-4 border-s-warning [border-inline-start-style:dashed]"],
+  ["danger", "border-s-4 border-s-destructive [border-inline-start-style:double]"],
+  ["info", "border-s-4 border-s-info [border-inline-start-style:dotted]"],
+]);
+
+const TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
+  ["success", "bg-success/5"],
+  ["warning", "bg-warning/10"],
+  ["danger", "bg-destructive/5"],
+  ["info", "bg-info/5"],
+]);
+
+const PINNED_TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
+  ["success", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-success)_5%)]"],
+  ["warning", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-warning)_10%)]"],
+  ["danger", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%)]"],
+  ["info", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-info)_5%)]"],
+]);
+
+function resolvePinnedBgClass(
+  inRange: boolean,
+  cellTone: DataSheetRowTone | undefined,
+  isRowSelected: boolean
+): string {
+  if (inRange) return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
+  if (cellTone) return PINNED_TONE_BG_CLASS.get(cellTone) ?? "sm:bg-background";
+  if (isRowSelected) {
+    return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_5%)]";
+  }
+  return "sm:bg-background";
 }
 
 function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string {
@@ -171,8 +211,34 @@ interface SheetBodyRowProps<TData> {
   columnSizing: ColumnSizingState;
   columnVisibility: VisibilityState;
   cellPadClass: string;
+  tone?: DataSheetRowTone | undefined;
+  toneLabel?: string | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
+}
+
+function resolveBodyCellClass(options: {
+  cellPadClass: string;
+  align: DataSheetColumnMeta["align"];
+  borderTone: DataSheetRowTone | undefined;
+  cellTone: DataSheetRowTone | undefined;
+  inRange: boolean;
+  pinnedLeft: number | undefined;
+  isRowSelected: boolean;
+  isActive: boolean;
+}): string {
+  const { cellPadClass, align, borderTone, cellTone, inRange, pinnedLeft, isRowSelected, isActive } =
+    options;
+  return cn(
+    "border-r border-border/40 last:border-r-0 align-middle text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    cellPadClass,
+    getColumnAlignClass(align),
+    borderTone && TONE_BORDER_CLASS.get(borderTone),
+    inRange ? "bg-primary/10" : cellTone && TONE_BG_CLASS.get(cellTone),
+    pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0_var(--border)]",
+    pinnedLeft !== undefined && resolvePinnedBgClass(inRange, cellTone, isRowSelected),
+    isActive && "ring-2 ring-inset ring-primary"
+  );
 }
 
 function SheetBodyRowInner<TData>({
@@ -186,15 +252,21 @@ function SheetBodyRowInner<TData>({
   selectedMaxCol,
   pinnedOffsets,
   cellPadClass,
+  tone,
+  toneLabel,
   onCellClick,
   onCellKeyDown,
 }: SheetBodyRowProps<TData>) {
   const cells = row.getVisibleCells();
+  const activeTone = tone && tone !== "neutral" ? tone : undefined;
+  const firstDataIdx = cells.findIndex((c) => c.column.id !== SELECT_COLUMN_ID);
+  const toneAnnounceCol = firstDataIdx >= 0 ? firstDataIdx : 0;
 
   return (
     <tr
       aria-rowindex={ariaRowIndex}
       data-state={isRowSelected ? "selected" : undefined}
+      data-tone={activeTone}
       className={cn(
         "border-b border-border/70 transition-colors hover:bg-muted/40",
         isRowSelected && "bg-primary/5"
@@ -207,6 +279,9 @@ function SheetBodyRowInner<TData>({
         const isActive = activeCol === colIndex;
         const isDefaultFocusable = isDefaultFocusableRow && colIndex === 0;
         const inRange = selectedMinCol !== -1 && colIndex >= selectedMinCol && colIndex <= selectedMaxCol;
+        const borderTone = colIndex === 0 ? activeTone : undefined;
+        const cellTone = colIndex === 0 || colIndex === toneAnnounceCol ? activeTone : undefined;
+        const showToneText = colIndex === toneAnnounceCol && Boolean(activeTone) && Boolean(toneLabel);
 
         return (
           <td
@@ -218,6 +293,7 @@ function SheetBodyRowInner<TData>({
             data-row={rowIndex}
             data-col={colIndex}
             data-pinned={pinnedLeft !== undefined ? "left" : undefined}
+            data-editable={meta?.editable ? "true" : undefined}
             data-selected={inRange ? "true" : undefined}
             onClick={(event) => onCellClick(coord, event)}
             onKeyDown={(event) => onCellKeyDown(coord, event)}
@@ -225,15 +301,18 @@ function SheetBodyRowInner<TData>({
               width: cell.column.getSize(),
               insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
             }}
-            className={cn(
-              "border-r border-border/40 last:border-r-0 align-middle text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            className={resolveBodyCellClass({
               cellPadClass,
-              getColumnAlignClass(meta?.align),
-              pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0_var(--border)]",
-              inRange && "bg-primary/10",
-              isActive && "ring-2 ring-inset ring-primary"
-            )}
+              align: meta?.align,
+              borderTone,
+              cellTone,
+              inRange,
+              pinnedLeft,
+              isRowSelected,
+              isActive,
+            })}
           >
+            {showToneText ? <span className="sr-only">{toneLabel}: </span> : null}
             {flexRender(cell.column.columnDef.cell, cell.getContext())}
           </td>
         );
@@ -359,6 +438,7 @@ interface SheetBodySectionProps<TData> {
   cellPadClass: string;
   hasFilter: boolean;
   labels: ResolvedDataSheetLabels;
+  getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
 }
@@ -377,6 +457,7 @@ function SheetBodySection<TData>({
   cellPadClass,
   hasFilter,
   labels,
+  getRowTone,
   onCellClick,
   onCellKeyDown,
 }: SheetBodySectionProps<TData>) {
@@ -397,9 +478,12 @@ function SheetBodySection<TData>({
             normalizedRange,
             isCellSelected
           );
+          const tone = getRowTone?.(row.original, rowIndex);
           return (
             <SheetBodyRow
               key={row.id}
+              tone={tone}
+              toneLabel={tone ? labels.rowTone(tone) : undefined}
               row={row}
               rowIndex={rowIndex}
               ariaRowIndex={headerRowCount + rowIndex + 1}
@@ -440,6 +524,8 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
     maxHeightClassName,
     hasFilter,
     labels,
+    getRowTone,
+    busy,
   } = props;
   const { columnSizing, columnVisibility } = table.getState();
   const visibleColumns = table.getVisibleLeafColumns();
@@ -481,6 +567,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
         role="grid"
         aria-label={caption ?? labels.gridAriaLabel}
         aria-multiselectable="true"
+        aria-busy={busy ? true : undefined}
         aria-rowcount={totalAriaRows}
         aria-colcount={visibleColumns.length}
         style={{ minWidth: table.getTotalSize() }}
@@ -514,6 +601,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
           cellPadClass={cellPadClass}
           hasFilter={hasFilter}
           labels={labels}
+          getRowTone={getRowTone}
           onCellClick={onCellClick}
           onCellKeyDown={onCellKeyDown}
         />

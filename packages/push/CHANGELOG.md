@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.31.0] - 2026-12-18
+
+### Changed
+- Synchronized lockstep release to `0.31.0` (no functional changes in this package).
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

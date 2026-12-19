@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.30.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.31.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.30.0`)
+# `@abeta.dev/ui` Skill (`v0.31.0`)
 
 ## Installation
 
@@ -34,3 +34,4 @@ npm install @abeta.dev/ui lucide-react
 - `Button` defaults `debounceSec` to `false` (opt-in double-click backpressure: pass `debounceSec={1}` or `debounceSec={true}` explicitly on async mutation buttons).
 - `@abeta.dev/ui` `ImpersonationBanner` is `@deprecated` (`v0.29.0` → sunset `v1.0.0`); use `ImpersonationBanner` from `@abeta.dev/auth`.
 - Preserve WCAG 2.2 AA: `React.useId()` input/error pairing, `role="alert"` error banners, `aria-busy="true"` only while loading, `>= 44px` mobile close targets, and zero `axe-core` violations.
+- `@abeta.dev/ui/data-sheet` (`v0.31.0`) provides TanStack-free column adapters (`createSheetColumns`, `defineSheetColumn` with explicit `id` validation & `exportHeader`), focus-safe append-on-demand pagination (`loadMore`, `hasMore`, `isLoadingMore`, `onLoadMoreError`, persistent `role="status"` live region, `aria-disabled` + `aria-busy`), semantic `getRowTone` (opaque desktop pinned compositing + border-style + `sr-only` prefix on first data cell), `selection` shorthand (`resolveSelectionProps`), and versioned `{ v: 1 }` preference migration (`migrateLegacyPrefs`, `parseSheetPrefsDetailed` preserving future `v >= 2` schemas).

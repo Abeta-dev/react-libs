@@ -29,6 +29,31 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.31.0
+
+100% additive and backward-compatible minor release for `@abeta.dev/ui/data-sheet` — zero breaking API, CSS, or storage changes.
+
+1. **`createSheetColumns` & `defineSheetColumn` adapter.** Describe columns as `SheetColumn<T, TValue>` (`id` — required for function accessors and display-only columns, `header`, `exportHeader`, `accessor` key or getter, `width`/`minWidth`/`maxWidth`, `align`, `pin: "left"`, `sortable` (opt-in), `hideable`, `render(value, row, sourceIndex)`, `exportValue`, `footer`, `editable`) and pass `createSheetColumns(columns)` (memoise it) to `<DataSheet columns>`. It emits TanStack `ColumnDef[]` plus `DataSheetColumnMeta`; missing, blank, forbidden, reserved, or duplicate ids throw.
+2. **Append-on-demand.** `loadMore` + `hasMore` (+ optional controlled `isLoadingMore` and `onLoadMoreError`) render a focus-safe (`aria-disabled`/`aria-busy`, `min-h-11 sm:min-h-9 pointer-coarse:min-h-11`) "Load more rows" button, mark the grid `aria-busy`, announce progress and errors through a persistently mounted polite live region, and fire once from unfiltered `ArrowDown` / `PageDown` / `Ctrl+End` on the last row (ignoring `Shift`/`Alt` modifiers). Localise via `labels.loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`, `loadMoreError`.
+3. **Row tone.** `getRowTone(row, index)` returns `"success" | "warning" | "danger" | "info" | "neutral"`. Each tone pairs an inline-start border style (solid / dashed / double / dotted), opaque `color-mix` desktop pinned surface, and screen-reader text (`labels.rowTone`) on the first non-selection data cell, so it never relies on color alone.
+4. **`selection` shorthand.** `selection` (`true` or `{ value, onChange }`) replaces `enableRowSelection` + `rowSelection` + `onRowSelectionChange`; the legacy props still win when both are set.
+5. **Versioned prefs + `migrateLegacyPrefs(key, adapter, storage?)`.** Persisted prefs are written as `{ "v": 1, ... }` with unified `[40..2000]` rounded width bounds (`prefs-storage.ts`); unversioned payloads written by `0.29.x`/`0.30.x` keep loading, and future schema versions (`v >= 2`) are preserved untouched (`status: "future"` via `parseSheetPrefsDetailed`). Call `migrateLegacyPrefs` once before mounting to convert a consumer-specific legacy shape (`status`: `migrated` | `upgraded` | `current` | `future` | `none` | `invalid` | `unavailable`).
+
+> [!NOTE]
+> Rolling back to `0.30.x` after `0.31.0` has written `{ "v": 1 }` prefs is safe: older readers ignore the extra `v` key.
+
+### Replacing a bespoke DataSheet (consumer notes)
+
+| Bespoke prop | `@abeta.dev/ui/data-sheet` |
+| :--- | :--- |
+| `SheetColumn<T>[]` | `createSheetColumns(cols)` |
+| `loadMore` / `hasMore` | `loadMore` / `hasMore` (+ `isLoadingMore`) |
+| row tone / variant | `getRowTone` |
+| `storageKey` prefs | `storageKey` (+ `migrateLegacyPrefs` for the old shape) |
+| pinned columns, range-copy (TSV), keyboard grid, column picker, density | built in (`pin: "left"`, `Ctrl/Cmd+C`, arrow keys, Columns menu, density toggle) |
+
+---
+
 ## Upgrading to v0.30.0
 
 100% additive and backward-compatible minor release across all 9 packages — zero breaking API or CSS changes.

@@ -1,9 +1,9 @@
 ---
 name: react-libs-auth
-description: Implementation guide for @abeta.dev/auth (v0.30.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
+description: Implementation guide for @abeta.dev/auth (v0.31.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
 ---
 
-# `@abeta.dev/auth` Skill (`v0.30.0`)
+# `@abeta.dev/auth` Skill (`v0.31.0`)
 
 ## Installation
 

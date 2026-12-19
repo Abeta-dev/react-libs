@@ -15,6 +15,8 @@ export interface UseSheetKeyboardOptions {
   onCopyRange?: ((range: SheetSelectionRange) => void) | undefined;
   /** Optional cell DOM focus callback invoked after keyboard navigation moves focus. */
   onFocusCell?: ((coord: SheetCellCoord) => void) | undefined;
+  /** Invoked when the user tries to move past the last row (ArrowDown, PageDown, Ctrl/Cmd+End). */
+  onReachEnd?: (() => void) | undefined;
 }
 
 export interface UseSheetKeyboardResult {
@@ -71,6 +73,16 @@ function isRtlTarget(target: EventTarget | null): boolean {
   return dirHost?.getAttribute("dir")?.toLowerCase() === "rtl";
 }
 
+const PAGE_STEP_ROWS = 10;
+
+/** True when the key press asks to move beyond the final row (drives append-on-demand loading). */
+function isEndRequest(coord: SheetCellCoord, event: React.KeyboardEvent, rowCount: number): boolean {
+  if (event.shiftKey || event.altKey) return false;
+  if (coord.row !== rowCount - 1) return false;
+  if (event.key === "ArrowDown" || event.key === "PageDown") return true;
+  return event.key === "End" && (event.ctrlKey || event.metaKey);
+}
+
 function computeNextCoord(
   coord: SheetCellCoord,
   event: React.KeyboardEvent,
@@ -87,6 +99,10 @@ function computeNextCoord(
       return clampCoord({ row: coord.row - 1, col: coord.col }, rowCount, colCount);
     case "ArrowDown":
       return clampCoord({ row: coord.row + 1, col: coord.col }, rowCount, colCount);
+    case "PageUp":
+      return clampCoord({ row: coord.row - PAGE_STEP_ROWS, col: coord.col }, rowCount, colCount);
+    case "PageDown":
+      return clampCoord({ row: coord.row + PAGE_STEP_ROWS, col: coord.col }, rowCount, colCount);
     case "ArrowLeft":
       return clampCoord({ row: coord.row, col: coord.col + (rtl ? 1 : -1) }, rowCount, colCount);
     case "ArrowRight":
@@ -174,7 +190,7 @@ function nextRangeAfterMove(
 
 type SheetKeyboardCallbacks = Pick<
   UseSheetKeyboardOptions,
-  "onStartEdit" | "onToggleRowSelection" | "onCopyRange" | "onFocusCell"
+  "onStartEdit" | "onToggleRowSelection" | "onCopyRange" | "onFocusCell" | "onReachEnd"
 >;
 
 function useSyncedKeyboardRefs(
@@ -183,7 +199,8 @@ function useSyncedKeyboardRefs(
   onStartEdit: SheetKeyboardCallbacks["onStartEdit"],
   onToggleRowSelection: SheetKeyboardCallbacks["onToggleRowSelection"],
   onCopyRange: SheetKeyboardCallbacks["onCopyRange"],
-  onFocusCell: SheetKeyboardCallbacks["onFocusCell"]
+  onFocusCell: SheetKeyboardCallbacks["onFocusCell"],
+  onReachEnd: SheetKeyboardCallbacks["onReachEnd"]
 ) {
   const activeCellRef = React.useRef<SheetCellCoord | null>(null);
   const selectionRangeRef = React.useRef<SheetSelectionRange | null>(null);
@@ -192,6 +209,7 @@ function useSyncedKeyboardRefs(
     onToggleRowSelection,
     onCopyRange,
     onFocusCell,
+    onReachEnd,
   });
 
   React.useEffect(() => {
@@ -200,8 +218,8 @@ function useSyncedKeyboardRefs(
   }, [activeCell, selectionRange]);
 
   React.useEffect(() => {
-    callbacksRef.current = { onStartEdit, onToggleRowSelection, onCopyRange, onFocusCell };
-  }, [onStartEdit, onToggleRowSelection, onCopyRange, onFocusCell]);
+    callbacksRef.current = { onStartEdit, onToggleRowSelection, onCopyRange, onFocusCell, onReachEnd };
+  }, [onStartEdit, onToggleRowSelection, onCopyRange, onFocusCell, onReachEnd]);
 
   return { activeCellRef, selectionRangeRef, callbacksRef };
 }
@@ -226,6 +244,7 @@ function applyGridKeyDown(
   };
   if (handleSpecialKeys(clamped, event, curRange, callbacksRef.current, resetRange)) return;
   const nextCoord = computeNextCoord(clamped, event, rowCount, colCount);
+  if (isEndRequest(clamped, event, rowCount)) callbacksRef.current.onReachEnd?.();
   if (!nextCoord) return;
   event.preventDefault();
   const nextRange = nextRangeAfterMove(curRange, clamped, nextCoord, event.shiftKey, rowCount, colCount);
@@ -274,6 +293,7 @@ export function useSheetKeyboard({
   onToggleRowSelection,
   onCopyRange,
   onFocusCell,
+  onReachEnd,
 }: UseSheetKeyboardOptions): UseSheetKeyboardResult {
   const [rawActiveCell, setActiveCellState] = React.useState<SheetCellCoord | null>(null);
   const [rawSelectionRange, setSelectionRange] = React.useState<SheetSelectionRange | null>(null);
@@ -293,7 +313,8 @@ export function useSheetKeyboard({
     onStartEdit,
     onToggleRowSelection,
     onCopyRange,
-    onFocusCell
+    onFocusCell,
+    onReachEnd
   );
 
   const setActiveCell = React.useCallback(

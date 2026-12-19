@@ -33,6 +33,32 @@ export {
   type SheetExportColumn,
 } from "./sheet-export";
 export {
+  createSheetColumns,
+  defineSheetColumn,
+  type SheetColumn,
+} from "./columns-adapter";
+export {
+  migrateLegacyPrefs,
+  normalizeSheetPrefs,
+  parseSheetPrefs,
+  parseSheetPrefsDetailed,
+  serializeSheetPrefs,
+  SHEET_PREFS_VERSION,
+  type LegacyPrefsAdapter,
+  type MigrateLegacyPrefsResult,
+  type MigrateLegacyPrefsStatus,
+  type ParsedSheetPrefs,
+  type SheetPrefs,
+} from "./prefs-migration";
+export { SheetLoadMoreFooter, type SheetLoadMoreFooterProps } from "./sheet-load-more";
+export {
+  useSheetLoadMore,
+  type SheetLoadMoreStatus,
+  type UseSheetLoadMoreOptions,
+  type UseSheetLoadMoreResult,
+} from "./use-sheet-load-more";
+export { resolveSelectionProps } from "./data-sheet";
+export {
   EditableTextCell,
   EditableMoneyCell,
   EditableDateCell,
@@ -49,6 +75,8 @@ export {
   type DataSheetColumnMeta,
   type DataSheetLabels,
   type DataSheetProps,
+  type DataSheetRowTone,
+  type DataSheetSelection,
   type ResolvedDataSheetLabels,
   type SheetCellCoord,
   type SheetDensity,
