@@ -39,13 +39,13 @@ describe('CSS Layer Encapsulation (@layer react-libs)', () => {
 
   it('declares full layer sequence preset in theme.css and preserves layer order in dist/style.css', () => {
     const themeContent = readFileSync(join(ROOT, 'src', 'styles', 'theme.css'), 'utf8');
-    expect(themeContent).toContain('@layer reset, base, react-libs, components, utilities, overrides;');
+    expect(themeContent).toContain('@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;');
 
     const distContent = readFileSync(DIST_STYLE_CSS, 'utf8');
     const hasLayerOrder =
-      distContent.includes('@layer reset, base, react-libs, components, utilities, overrides;') ||
-      distContent.includes('@layer reset,base,react-libs,components,utilities,overrides;') ||
-      distContent.includes('@layer reset,react-libs,overrides;');
+      distContent.includes('reset,base,abeta-ui,react-libs,components,utilities,overrides') ||
+      distContent.includes('reset,abeta-ui,react-libs,overrides') ||
+      distContent.includes('reset, base, abeta-ui, react-libs, components, utilities, overrides');
     expect(hasLayerOrder).toBe(true);
   });
 

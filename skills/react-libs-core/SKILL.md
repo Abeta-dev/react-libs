@@ -1,9 +1,9 @@
 ---
 name: react-libs-core
-description: Implementation guide for @abeta.dev/core (v0.31.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).
+description: Implementation guide for @abeta.dev/core (v0.32.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).
 ---
 
-# `@abeta.dev/core` Skill (`v0.31.0`)
+# `@abeta.dev/core` Skill (`v0.32.0`)
 
 ## Installation
 

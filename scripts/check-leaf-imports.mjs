@@ -275,6 +275,8 @@ function checkCompiledLeafBundles() {
   const cjsReactRe = /require\(['"]react(?:-dom)?['"/]/;
   const esmUiRe = /from\s+['"]@abeta\.dev\/ui['"/]/;
   const cjsUiRe = /require\(['"]@abeta\.dev\/ui['"/]/;
+  const esmQrRe = /from\s+['"]qrcode['"/]/;
+  const cjsQrRe = /require\(['"]qrcode['"/]/;
   let serverChecked = 0;
   for (const relPath of SERVER_PURE_BUNDLES) {
     const fullPath = join(ROOT, relPath);
@@ -286,6 +288,9 @@ function checkCompiledLeafBundles() {
     const content = readFileSync(fullPath, 'utf8');
     if (esmReactRe.test(content) || cjsReactRe.test(content) || esmUiRe.test(content) || cjsUiRe.test(content)) {
       fail(`${relPath} imports React/DOM or @abeta.dev/ui in a universal server-safe bundle!`);
+    }
+    if (relPath.includes('india/dist/index.') && (esmQrRe.test(content) || cjsQrRe.test(content))) {
+      fail(`${relPath} imports optional peer 'qrcode' in @abeta.dev/india core (keep qrcode strictly in ./react)!`);
     }
   }
   if (!hasError) {

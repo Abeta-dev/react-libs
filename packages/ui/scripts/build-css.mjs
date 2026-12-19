@@ -150,8 +150,16 @@ async function buildCss() {
     console.error('❌ Verification failed: dist/tokens-base.css must NOT wrap host variables in hsl(var(--...)), which breaks oklch/hex hosts!');
     process.exit(1);
   }
-  if (!tokensBaseContent.includes('@layer abeta-ui {')) {
-    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer abeta-ui!');
+  if (!tokensBaseContent.includes('@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must declare canonical @layer order with theme before utilities!');
+    process.exit(1);
+  }
+  if (!tokensBaseContent.includes('@layer components {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer components so @layer utilities always wins!');
+    process.exit(1);
+  }
+  if (tokensBaseContent.includes('@layer abeta-ui {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must NOT emit rules in @layer abeta-ui { ... } (Tailwind v4 post-import order places new layers after utilities)!');
     process.exit(1);
   }
 

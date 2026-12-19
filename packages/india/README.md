@@ -7,7 +7,7 @@
 
 India statutory validation (GSTIN, PAN, IFSC, FSSAI, Pincode, Mobile), GST/TDS invoicing calculators, NPCI UPI payment URI helpers, regional location datasets, WhatsApp deep links, and optional React 19 FinTech standee & tax components.
 
-> **Zero UI Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui`, `lucide-react`, `react`, and `react-dom` are **optional peer dependencies** — only install them if you import interactive components from `@abeta.dev/india/react`.
+> **Zero UI or QR Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, `qrcode`, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui` (`>=0.31.0 <1.0.0`), `qrcode` (`^1.5.4`), `lucide-react`, `react`, and `react-dom` are **optional peer dependencies** — only install them if you import interactive components from `@abeta.dev/india/react` (install `qrcode` only when using `UpiQrCard`).
 
 ---
 
@@ -21,11 +21,15 @@ npm install @abeta.dev/india
 
 ### With React UI Components (`@abeta.dev/india/react`)
 
-Install the optional UI peer dependencies alongside React 18 or 19:
+Install the optional UI peer dependencies alongside React 18 or 19 (include `qrcode` only if rendering `UpiQrCard`):
 
 ```bash
 npm install @abeta.dev/india @abeta.dev/ui lucide-react react react-dom
+# Only if using <UpiQrCard />:
+npm install qrcode
 ```
+
+See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) for cross-package compatibility ranges.
 
 ---
 

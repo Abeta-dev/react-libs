@@ -1,6 +1,6 @@
 # GEMINI.md — Gemini CLI & Antigravity Agent Guidelines
 
-> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.31.0`)**  
+> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.32.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Monorepo Workspace)  
 > **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth, Analytics, Web Push Notifications & MCP
 

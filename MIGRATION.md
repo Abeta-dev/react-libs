@@ -29,6 +29,19 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.32.0
+
+Planned packaging, CSS layer, and compatibility hardening release (not yet tagged or published).
+
+1. **`@abeta.dev/ui` optional Radix & widget peers (UP-14).** All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` moved from `dependencies` to optional `peerDependencies`.
+   - Zero-Radix leaf imports (`./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`, `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./utils`, `./hooks`) require **zero** `@radix-ui/*` packages.
+   - Consumers importing the `@abeta.dev/ui` root barrel (`.`) in a bundler must install the Radix/widget peers referenced by the barrel. See the exact install matrix in [`COMPATIBILITY.md`](./COMPATIBILITY.md).
+2. **`@abeta.dev/ui` → `@abeta.dev/core` peer range (UP-20, behavioral note).** `@abeta.dev/core` moved to required `peerDependencies` (`>=0.31.0 <1.0.0`) so host apps share a single instance (`useFocusTrap` scroll lock, `usePWAInstall`). npm 7+ and pnpm auto-install it; `--legacy-peer-deps`, npm 6, and strict Yarn PnP consumers must add `@abeta.dev/core` to `dependencies`. `@abeta.dev/india` widened its optional `@abeta.dev/ui` peer to `>=0.31.0 <1.0.0`.
+3. **`@abeta.dev/india` optional `qrcode` peer (UP-16).** `qrcode` (`^1.5.4`) moved to optional `peerDependencies`. Pure backend/RSC consumers no longer install `qrcode`; apps rendering `<UpiQrCard />` from `@abeta.dev/india/react` should add `qrcode` explicitly.
+4. **Tailwind CSS v4 `@layer` order in `tokens-base.css` & `theme.css` (UP-15).** Both stylesheets now declare `@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;` and place elevation & Radix animation rules in `@layer components` instead of `@layer abeta-ui` (deprecated in `tokens-base.css`, sunset `v1.0.0`) or unlayered CSS, ensuring Tailwind v4 `@layer utilities` always wins regardless of import order. See `examples/host-tokens-oklch.css` and `examples/host-tokens-hex.css`.
+
+---
+
 ## Upgrading to v0.31.0
 
 100% additive and backward-compatible minor release for `@abeta.dev/ui/data-sheet` — zero breaking API, CSS, or storage changes.

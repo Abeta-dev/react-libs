@@ -7,7 +7,7 @@
  *   @import "@abeta.dev/react-libs/src/styles/theme.css";
  */
 
-@layer reset, base, react-libs, components, utilities, overrides;
+@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;
 
 @theme inline {
   --spacing-page: var(--page-padding);
@@ -232,7 +232,8 @@
   --ring: 24.6 95% 53.1%;
 }
 
-/* ─── Elevation & Micro-interactions ───────────────────────────────────── */
+/* ─── Elevation & Micro-interactions (always below @layer utilities) ───── */
+@layer components {
 .hover-elevate {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -241,6 +242,7 @@
 }
 .active-elevate-2:active {
   transform: translateY(0);
+}
 }
 
 /* ─── Radix UI Primitives Animations ───────────────────────────────────── */
@@ -301,6 +303,7 @@
   to { transform: translateY(100%); }
 }
 
+@layer components {
 [data-radix-dialog-overlay][data-state=open],
 [data-radix-alert-dialog-overlay][data-state=open] {
   animation: radix-overlay-in 0.15s ease-out;
@@ -354,4 +357,5 @@
 }
 [data-radix-dialog-content][data-side=bottom][data-state=closed] {
   animation: radix-sheet-out-bottom 0.25s ease-in;
+}
 }

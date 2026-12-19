@@ -6,15 +6,16 @@
  * non-workspace consumer fixtures:
  *
  *   - Fixture 1: Zero-bloat pure backend / RSC consumer (`@abeta.dev/{core,india,analytics,push,mcp}`)
- *     asserting zero `react`, zero `@abeta.dev/ui`, zero `@radix-ui/*`, zero `firebase`.
+ *     asserting zero `react`, zero `@abeta.dev/ui`, zero `@radix-ui/*`, zero `firebase`, zero `qrcode`.
  *   - Fixture 2: Full React consumer of all 9 tarballs verifying ESM/CJS imports,
  *     CSS token exports (`style.css`, `theme.css`, `tokens-base.css`), and strict
  *     `'use client'` vs universal directive boundaries.
- *   - Fixture 3: Zero-optional-peers Vite client (`vite build`) + Vite SSR
+ *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) consumer installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`,
- *     `react`, `react-dom`, and `lucide-react` — proving zero optional-peer crashes
- *     across `@abeta.dev/ui` root, all new leaf subpaths, `@abeta.dev/ui/pdf-canvas`,
- *     and `@abeta.dev/ui/tokens-base.css`.
+ *     `react`, `react-dom`, and `lucide-react` — proving all 14 zero-Radix leaf subpaths
+ *     plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`, and `@abeta.dev/ui/tokens-base.css`
+ *     build cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
+ *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
  */
 
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -113,8 +114,8 @@ const analyticsPkgName = ${JSON.stringify(analyticsPackage.name)};
 const pushPkgName = ${JSON.stringify(pushPackage.name)};
 const mcpPkgName = ${JSON.stringify(mcpPackage.name)};
 
-// 1. Assert zero React / @abeta.dev/ui / Radix / Lucide / firebase bloat in node_modules
-for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '@radix-ui']) {
+// 1. Assert zero React / @abeta.dev/ui / Radix / Lucide / firebase / qrcode bloat in node_modules
+for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '@radix-ui', 'qrcode']) {
   const parts = forbidden.split('/');
   if (existsSync(join(process.cwd(), 'node_modules', ...parts))) {
     throw new Error(\`Zero-bloat regression: backend packages unexpectedly pulled in "\${forbidden}".\`);
@@ -413,10 +414,11 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
   );
   run('node', ['verify.mjs'], fullFixture);
 
-  // ── Fixture 3: Zero-Optional-Peers Vite Build + Vite SSR Build ──────────────
+  // ── Fixture 3: Zero-Radix / Zero-Optional-Peers Vite Build + Vite SSR Build ──
   // Installs ONLY @abeta.dev/core, @abeta.dev/ui, react, react-dom, and lucide-react
-  // (ZERO optional peers: no cmdk, vaul, recharts, next-themes, react-day-picker,
-  // react-hook-form, embla-carousel-react, canvas-confetti, react-pdf, pdfjs-dist).
+  // (ZERO @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, qrcode,
+  // cmdk, vaul, recharts, react-day-picker, react-hook-form, embla-carousel-react,
+  // canvas-confetti, react-pdf, pdfjs-dist, @tanstack/react-table).
   mkdirSync(join(zeroPeerViteFixture, 'src'), { recursive: true });
   writeFileSync(
     join(zeroPeerViteFixture, 'package.json'),
@@ -444,18 +446,24 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
 
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], zeroPeerViteFixture);
 
-  // Verify ZERO optional peers exist in Fixture 3 node_modules
+  // Verify ZERO optional peers and ZERO @radix-ui/* packages exist in Fixture 3 node_modules
   const optionalPeers = [
+    '@radix-ui',
     '@tanstack/react-table',
     'canvas-confetti',
     'cmdk',
+    'date-fns',
     'embla-carousel-react',
+    'input-otp',
     'next-themes',
+    'qrcode',
     'react-day-picker',
     'react-hook-form',
     'react-pdf',
+    'react-resizable-panels',
     'pdfjs-dist',
     'recharts',
+    'sonner',
     'vaul',
   ];
   for (const peer of optionalPeers) {
@@ -481,73 +489,61 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     `import React from 'react';
 import { cn } from '@abeta.dev/core';
 import { useLocalStorage, usePlatform, usePWAInstall, useOfflineQueue } from '@abeta.dev/core/hooks';
-import { Button, Badge, SonnerToaster } from '@abeta.dev/ui';
+import { safeHttpUrl } from '@abeta.dev/ui/utils';
+import { useDebounce } from '@abeta.dev/ui/hooks';
+import { Card, CardContent } from '@abeta.dev/ui/card';
+import { Badge } from '@abeta.dev/ui/badge';
+import { Input } from '@abeta.dev/ui/input';
+import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
+import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
 import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
-import { PanelErrorBoundary } from '@abeta.dev/ui/error-boundary';
-import { EmptyState } from '@abeta.dev/ui/empty-state';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
-import { Switch } from '@abeta.dev/ui/switch';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@abeta.dev/ui/tabs';
-import { Slider } from '@abeta.dev/ui/slider';
-import { CopyButton } from '@abeta.dev/ui/copy-button';
-import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
-import { NetworkStatusBanner } from '@abeta.dev/ui/network-status-banner';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
-import { ToastProvider, ToastViewport } from '@abeta.dev/ui/toast';
-import { Field, FieldLabel } from '@abeta.dev/ui/field';
-import { InputGroup } from '@abeta.dev/ui/input-group';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
 import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
-import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 
 export function ZeroPeerApp() {
   const [val] = useLocalStorage('zero-peer-key', 'ready');
+  const debounced = useDebounce(val, 50);
   const platform = usePlatform();
   const pwa = usePWAInstall();
   const queue = useOfflineQueue();
+  const link = safeHttpUrl('https://example.com') ?? '#';
 
   return React.createElement(
-    PanelErrorBoundary,
-    { panelName: 'ZeroPeerRoot' },
+    'main',
+    { className: cn('p-4', 'space-y-4'), 'data-platform': platform.platformName, 'data-online': String(queue.isOnline), 'data-pwa': String(pwa.canInstall), 'data-link': link },
     React.createElement(
-      'main',
-      { className: cn('p-4', 'space-y-4'), 'data-platform': platform.platformName, 'data-online': String(queue.isOnline), 'data-pwa': String(pwa.canInstall) },
-      React.createElement(Button, null, 'Zero-Peer CTA ', val),
-      React.createElement(Badge, null, 'OK'),
-      React.createElement(RagBadge, { status: 'verified', label: 'Healthy' }),
-      React.createElement(AccessibleTabBar, {
-        tabs: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }],
-        value: 'a',
-        onValueChange: () => {},
-        ariaLabel: 'Zero peer tabs',
-      }),
-      React.createElement(Switch, { 'aria-label': 'Toggle' }),
-      React.createElement(Slider, { defaultValue: [25], max: 100, 'aria-label': 'Range' }),
-      React.createElement(Tabs, { defaultValue: 't1' },
-        React.createElement(TabsList, null, React.createElement(TabsTrigger, { value: 't1' }, 'Tab 1')),
-        React.createElement(TabsContent, { value: 't1' }, 'Panel 1')
-      ),
-      React.createElement(CopyButton, { value: 'copy-me', defaultText: 'Copy' }),
-      React.createElement(EmptyState, { title: 'Empty', description: 'Zero peers required' }),
-      React.createElement(Field, { id: 'f1' }, React.createElement(FieldLabel, null, 'Field')),
-      React.createElement(InputGroup, null, React.createElement('input', { 'aria-label': 'Grouped' })),
-      React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
-      React.createElement(InfoTip, { content: 'Helpful info' }),
-      React.createElement(ChipGroup, { legend: 'Tags' }, React.createElement(Chip, { selected: true, onSelectedChange: () => {} }, 'Active')),
-      React.createElement(NativeSelect, { label: 'Region', options: [{ value: 'in', label: 'India' }] }),
-      React.createElement(CountdownUndoToast, { open: true, message: 'Archived', onUndo: () => {} }),
-      React.createElement(ResponsiveDialog, { open: false, onOpenChange: () => {}, title: 'Modal' }, 'Body'),
-      React.createElement(InstallPwaBanner, null),
-      React.createElement(NetworkStatusBanner, { isOnline: true, pendingCount: 0 }),
-      React.createElement(ExpiryAlertStrip, { title: 'Alerts', now: new Date('2026-06-01T00:00:00Z'), items: [] }),
-      React.createElement(ToastProvider, null, React.createElement(ToastViewport, null)),
-      React.createElement(SonnerToaster, { theme: 'light' }),
-      React.createElement(PdfCanvasViewer, { file: 'sample.pdf' })
-    )
+      Card,
+      null,
+      React.createElement(
+        CardContent,
+        null,
+        React.createElement('span', null, 'Zero-Radix Ready ', debounced),
+        React.createElement(Badge, null, 'OK'),
+        React.createElement(Input, { 'aria-label': 'Search', defaultValue: '' })
+      )
+    ),
+    React.createElement(RagBadge, { status: 'verified', label: 'Healthy' }),
+    React.createElement(AccessibleTabBar, {
+      tabs: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }],
+      value: 'a',
+      onValueChange: () => {},
+      ariaLabel: 'Zero peer tabs',
+    }),
+    React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
+    React.createElement(InfoTip, { content: 'Helpful info' }),
+    React.createElement(ChipGroup, { legend: 'Tags' }, React.createElement(Chip, { selected: true, onSelectedChange: () => {} }, 'Active')),
+    React.createElement(NativeSelect, { label: 'Region', options: [{ value: 'in', label: 'India' }] }),
+    React.createElement(CountdownUndoToast, { open: true, message: 'Archived', onUndo: () => {} }),
+    React.createElement(ResponsiveDialog, { open: false, onOpenChange: () => {}, title: 'Modal' }, 'Body'),
+    React.createElement(ExpiryAlertStrip, { title: 'Alerts', now: new Date('2026-06-01T00:00:00Z'), items: [] }),
+    React.createElement(Table, null, React.createElement(TableBody, null, React.createElement(TableRow, null, React.createElement(TableCell, null, 'Cell')))),
+    React.createElement(DataTable, { columns: [{ key: 'id', header: 'ID' }], data: [{ id: '1' }] })
   );
 }
 `
@@ -591,10 +587,10 @@ const ssrEntry = existsSync('./dist/server/entry-server.mjs')
   : './dist/server/entry-server.js';
 const { render } = await import(ssrEntry);
 const html = render();
-if (!html.includes('Zero-Peer CTA') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"')) {
+if (!html.includes('Zero-Radix Ready') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"')) {
   throw new Error(\`Unexpected Vite SSR output: \${html.slice(0, 300)}\`);
 }
-console.log('✅ Fixture 3 passed: zero-optional-peers vite build + vite build --ssr + SSR renderToString verified.');
+console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers vite build + vite build --ssr + SSR renderToString verified.');
 `
   );
   run('node', ['verify-ssr.mjs'], zeroPeerViteFixture);

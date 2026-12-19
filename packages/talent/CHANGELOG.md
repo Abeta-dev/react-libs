@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Lockstep `0.32.0` release alignment and updated `@abeta.dev/ui` dependency range to `^0.32.0` (see `COMPATIBILITY.md`).
+
 ## [0.31.0] - 2026-12-18
 
 ### Changed

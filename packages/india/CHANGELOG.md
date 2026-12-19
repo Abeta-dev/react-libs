@@ -5,6 +5,12 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Moved `qrcode` (`^1.5.4`) to optional `peerDependencies` (used only by `UpiQrCard` in `@abeta.dev/india/react`) so pure backend/RSC consumers install zero QR bloat.
+- Widened optional `@abeta.dev/ui` peer range to `>=0.31.0 <1.0.0` (see `COMPATIBILITY.md`).
+
 ## [0.31.0] - 2026-12-18
 
 ### Changed

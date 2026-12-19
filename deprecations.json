@@ -97,6 +97,21 @@
         "src/components/ui/feedback/impersonation-banner.tsx"
       ],
       "notes": "Consolidated on the RFC 8693 ImpersonationBanner in @abeta.dev/auth with semantic tokens, i18n labels, live expiry countdown, and WCAG 2.2 AA touch targets."
+    },
+    {
+      "id": "tokens-base-abeta-ui-layer",
+      "scope": "css",
+      "symbol": "@abeta.dev/ui/tokens-base.css @layer abeta-ui block",
+      "deprecatedSince": "0.32.0",
+      "removeIn": "1.0.0",
+      "status": "active",
+      "replacement": "@layer components (always below Tailwind v4 @layer utilities)",
+      "migrationDoc": "MIGRATION.md#upgrading-to-v0320",
+      "fileGlobs": [
+        "packages/ui/src/styles/tokens-base.css",
+        "src/styles/tokens-base.css"
+      ],
+      "notes": "Pre-import @layer declaration retains abeta-ui for standalone style.css compatibility while tokens-base.css and theme.css place elevation/animation rules in @layer components so @layer utilities always wins regardless of import order."
     }
   ]
 }

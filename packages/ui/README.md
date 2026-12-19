@@ -23,7 +23,22 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Zero-optional-peer root barrel (`v0.31.0`)**: Importing `@abeta.dev/ui` root pulls **zero** optional peers! Lightweight secondary primitives (`./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`) and heavy domain features (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `embla-carousel-react`, `react-day-picker`, `react-hook-form`, `react-pdf`, `pdfjs-dist`, `canvas-confetti`) are strictly isolated on their dedicated leaf subpaths (`./data-sheet`, `./chart`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./carousel`, `./calendar`, `./date-range-picker`, `./form`, `./pdf`, `./pdf-canvas`, `./confetti`). `Toaster` uses a built-in zero-`next-themes` DOM theme adapter.
+> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. Zero-Radix leaf subpaths (`./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`, `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./utils`, `./hooks`) install and build with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) must install the Radix/widget peers referenced by the barrel. See the full install matrix in [`COMPATIBILITY.md`](../../COMPATIBILITY.md).
+
+### Optional Peer Install Matrix
+
+| Leaf Subpath Group | Extra Optional Peers Required |
+| :--- | :--- |
+| `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only) |
+| `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table` | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
+| `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
+| `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
+| `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
+| `./dialog`, `./sheet` | `@radix-ui/react-dialog` |
+| `./select`, `./switch`, `./tabs`, `./slider`, `./toast`, `./popover`, `./tooltip` | Matching `@radix-ui/react-*` primitive |
+| `./command`, `./combobox`, `./async-select` | `cmdk`, `@radix-ui/react-dialog` (+ `@radix-ui/react-popover` & `react-slot` for `combobox`) |
+| `./drawer`, `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas` | Matching widget peer (`vaul`, `react-day-picker` + `date-fns`, `react-hook-form`, `recharts`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`/`pdfjs-dist` + `@radix-ui/react-slot` where `Button` is used). Full table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md). |
+| `.` (root barrel) | All `@radix-ui/react-*` primitives listed in `package.json`, `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`). |
 
 ---
 
@@ -45,13 +60,15 @@ This registers all semantic CSS tokens (`--primary`, `--background`, `--card`, `
 
 ### Option 1B: Tailwind CSS v4 Collision-Free Token Adapter (`@abeta.dev/ui/tokens-base.css`)
 
-If your host app already defines its own `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens, import `@abeta.dev/ui/tokens-base.css` instead of `theme.css` to expose `--abeta-*` alias variables with safe fallbacks and zero host token collisions:
+If your host app already defines its own `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens, import `@abeta.dev/ui/tokens-base.css` instead of `theme.css`. As of `v0.32.0`, elevation & Radix animation rules live inside `@layer components` so Tailwind v4 `@layer utilities` always wins regardless of import order (before or after `@import "tailwindcss";`):
 
 ```css
 @import "tailwindcss";
 @import "@abeta.dev/ui/tokens-base.css";
 @source "../node_modules/@abeta.dev/ui";
 ```
+
+See runnable fixtures in [`examples/host-tokens-oklch.css`](../../examples/host-tokens-oklch.css) and [`examples/host-tokens-hex.css`](../../examples/host-tokens-hex.css).
 
 ### Option 2: Zero-Tailwind / Tailwind v3 / Plain CSS
 

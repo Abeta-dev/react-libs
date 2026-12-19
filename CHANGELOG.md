@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- **Packaging — Optional Radix & widget peers on `@abeta.dev/ui` (UP-14)**: Moved all 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` from `dependencies` to optional `peerDependencies` (`peerDependenciesMeta.optional = true`). Zero-Radix leaf subpaths (`./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`, `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./utils`, `./hooks`) install and build with zero `@radix-ui/*` packages.
+- **Packaging — `@abeta.dev/core` peer range alignment (UP-20)**: Moved `@abeta.dev/core` from `@abeta.dev/ui` `dependencies` to required `peerDependencies` (`>=0.31.0 <1.0.0`) and widened `@abeta.dev/india` optional `@abeta.dev/ui` peer to `>=0.31.0 <1.0.0` to prevent duplicate runtime singletons.
+- **Packaging — Optional `qrcode` peer on `@abeta.dev/india` (UP-16)**: Moved `qrcode` (`^1.5.4`) from `@abeta.dev/india` `dependencies` to optional `peerDependencies` so pure backend/RSC installs never pull `qrcode`.
+- **CSS Cascade Layers (`tokens-base.css` & `theme.css`, UP-15)**: Locked canonical `@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;` order and moved elevation & Radix animation rules into `@layer components` so Tailwind v4 `@layer utilities` always wins regardless of import order.
+
+### Added
+- `COMPATIBILITY.md` documenting inter-package ranges, subpath optional-peer install matrix, and the `v1.0.0` stabilization plan.
+- Tailwind CSS v4 host-token fixtures `examples/host-tokens-oklch.css` and `examples/host-tokens-hex.css` plus automated layer-order tests (`packages/ui/src/__tests__/tokens-layer-order.test.ts`).
+
+### Deprecated
+- Placing rules in `@layer abeta-ui` inside `tokens-base.css` is deprecated as of `0.32.0` (sunset `v1.0.0`, tracked in `deprecations.json`) in favor of `@layer components`. Standalone `@abeta.dev/ui/style.css` continues to use `@layer abeta-ui`.
+
 ## [0.31.0] - 2026-12-18
 
 ### Added

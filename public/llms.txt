@@ -2,7 +2,7 @@
 
 > Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises eight modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
 
-- **Current Version**: `0.31.0`
+- **Current Version**: `0.32.0`
 - **Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
 - **Full Single-File AI Reference**: https://abeta-dev.github.io/react-libs/llms-full.txt
@@ -92,7 +92,7 @@ import "@abeta.dev/ui/style.css";
 - `ProofOfWorkCertificate` requires `certificateId`, `recipientName`, and `projectTitle`.
 - `Button` defaults `debounceSec` to `false` (opt-in double-click backpressure: pass `debounceSec={1}` or `debounceSec={true}` explicitly to enable cooldown).
 - `ImpersonationBanner` from `@abeta.dev/auth` is canonical (`labels`, countdown + `onExpired`, `blockedMessage`, `placement`); `@abeta.dev/ui`'s duplicate `ImpersonationBanner` is `@deprecated` (`v0.29.0` → sunset `v1.0.0`).
-- `DataSheet` (`@abeta.dev/ui/data-sheet`) isolates optional `@tanstack/react-table` (`>=8.20.0 <9.0.0`) off the `@abeta.dev/ui` root barrel; v0.31.0 adds `createSheetColumns` / `SheetColumn<T>`, `loadMore` / `hasMore` / `isLoadingMore`, `getRowTone`, the `selection` shorthand, versioned prefs and `migrateLegacyPrefs`.
+- `DataSheet` (`@abeta.dev/ui/data-sheet`) isolates optional `@tanstack/react-table` (`>=8.20.0 <9.0.0`) off the `@abeta.dev/ui` root barrel; v0.32.0 adds `createSheetColumns` / `SheetColumn<T>`, `loadMore` / `hasMore` / `isLoadingMore`, `getRowTone`, the `selection` shorthand, versioned prefs and `migrateLegacyPrefs`.
 - `useClickBackpressure(handler, options)` returns `{ execute, isPending, cancelCooldown, wrapHandler }`.
 - Call `initPwaInstallCapture()` from `@abeta.dev/core/hooks` (or `@abeta.dev/ui/hooks`) in your client entry file before React mounts to capture early `beforeinstallprompt` events.
 
@@ -101,7 +101,8 @@ import "@abeta.dev/ui/style.css";
 - [Full AI Reference (llms-full.txt)](https://abeta-dev.github.io/react-libs/llms-full.txt): Complete API catalog, exact TypeScript props, and copy-pasteable recipes for all packages.
 - [Live Storybook](https://abeta-dev.github.io/react-libs/): Interactive component playground, design tokens, and living enterprise workflows.
 - [README & Monorepo Hub](https://github.com/Abeta-dev/react-libs/blob/main/README.md): Package matrix, 30-second quickstarts, and full component reference.
-- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.31.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Compatibility Matrix & v1.0 Plan](https://github.com/Abeta-dev/react-libs/blob/main/COMPATIBILITY.md): Inter-package peer ranges, optional-peer leaf install matrix, and v1.0 stabilization plan.
+- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.32.0 and migrating from legacy `@abeta.dev/react-libs`.
 - [Next.js App Router Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router): Minimal Tailwind v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui` template.
 - [Vite + React 19 Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19): Zero-Tailwind `@abeta.dev/ui/style.css` + `@abeta.dev/india/react` + `@abeta.dev/talent` template.
 

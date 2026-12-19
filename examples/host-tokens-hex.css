@@ -1,0 +1,24 @@
+/*
+ * Example: Tailwind CSS v4 host app importing `tokens-base.css` BEFORE
+ * `@import "tailwindcss";` and overriding `--abeta-*` and host `--color-accent`
+ * using hex colors.
+ *
+ * Expected behavior:
+ * - Canonical `@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;`
+ *   order locks before Tailwind registers layers.
+ * - Host hex `--color-accent` wins over `@theme default inline`.
+ * - Host `:root` `--abeta-primary` hex override applies directly without `hsl(var(...))` wrapping.
+ */
+@import "../packages/ui/src/styles/tokens-base.css";
+@import "tailwindcss";
+@source "../packages/ui/src";
+
+@theme {
+  --color-accent: #e11d48;
+  --color-accent-foreground: #ffffff;
+}
+
+:root {
+  --abeta-primary: #0f766e;
+  --abeta-surface: #fafafa;
+}
