@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.33.0] - 2026-12-19
+
+### Added
+- SSR-safe `externalLinkProps`, `openUrlSameView`, and `getExternalBrowserHandoffUrl` in `webview.ts` (re-exported from `.` and `./utils`) with strict `new URL(...)` hostname validation.
+
 ## [0.32.0] - 2026-12-19
 
 ### Changed

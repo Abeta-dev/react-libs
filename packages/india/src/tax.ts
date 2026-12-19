@@ -86,6 +86,7 @@ export const SECTION_206AA_194OQ_MIN_RATE_BPS = 500;
  */
 export type CanonicalTdsSectionCode =
   | "none"
+  | "194A"
   | "194C_IND"
   | "194C_OTH"
   | "194J_TECH"
@@ -148,6 +149,15 @@ export const FY_2026_27_TDS_SECTIONS: Readonly<
     section2025: "",
     challanCode: "",
     legacyChallanCode: "",
+  }),
+  "194A": Object.freeze({
+    section: "194A",
+    defaultRateBps: 1_000,
+    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
+    section1961: "Section 194A",
+    section2025: "Section 393(1)",
+    challanCode: "1021",
+    legacyChallanCode: "94A",
   }),
   "194C_IND": Object.freeze({
     section: "194C_IND",

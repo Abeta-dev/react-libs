@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.32.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.33.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.32.0`)
+# `@abeta.dev/ui` Skill (`v0.33.0`)
 
 ## Installation
 

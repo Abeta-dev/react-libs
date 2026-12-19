@@ -29,6 +29,16 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.33.0
+
+100% additive and backward-compatible minor release (planned; not yet tagged or published).
+
+1. **`@abeta.dev/india` golden vectors & versioned BigInt tax tables (UP-17):** Use `calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `getTdsTableForTaxYear`, and `TAX_YEAR_TABLES` for exact BigInt paise math aligned 1:1 with `Abeta-dev/go-fintech-india`. `FY_2026_27_TDS_SECTIONS` adds `"194A"` (`1021`) alongside `"194C_IND"` (`1023`) and `"194C_OTH"` (`1024`). Verification honesty is preserved (`secondary`/`library`/`arithmetic`; never `official`).
+2. **`@abeta.dev/core` WebView & external link helpers (UP-18):** Replace custom `window.open` / `location.assign` / UA `.includes(...)` snippets with `externalLinkProps`, `openUrlSameView`, and `getExternalBrowserHandoffUrl` (re-exported from `@abeta.dev/core`, `@abeta.dev/core/utils`, and `@abeta.dev/ui/utils`).
+3. **`@abeta.dev/ui/pdf-canvas` i18n `labels` & Vite `?url` worker recipe (UP-19):** Pass `labels?: PdfViewerLabels` to localize every toolbar, pagination, loading, error, and canvas ARIA string. Use `import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url"` in Vite apps for zero-CDN CSP compliance.
+
+---
+
 ## Upgrading to v0.32.0
 
 Planned packaging, CSS layer, and compatibility hardening release (not yet tagged or published).

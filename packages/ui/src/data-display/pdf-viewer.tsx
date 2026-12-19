@@ -57,7 +57,7 @@ export function PdfViewer({
         return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
       }
       if (!isWorkerReady) {
-        return <PdfLoadingState />;
+        return <PdfLoadingState label={engineProps.labels.loading} />;
       }
       return (
         <Document
@@ -65,7 +65,7 @@ export function PdfViewer({
           options={engineProps.documentOptions}
           onLoadSuccess={engineProps.onLoadSuccess}
           onLoadError={engineProps.onLoadError}
-          loading={<PdfLoadingState />}
+          loading={<PdfLoadingState label={engineProps.labels.loading} />}
           error={null}
           className="shadow-sm border border-border"
         >

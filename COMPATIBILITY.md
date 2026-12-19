@@ -1,6 +1,6 @@
 # Compatibility Matrix & `v1.0.0` Stabilization Plan
 
-> **Applies to:** `@abeta.dev/*` ecosystem (`v0.32.0` planned; not yet tagged or published)  
+> **Applies to:** `@abeta.dev/*` ecosystem (`v0.33.0` planned; not yet tagged or published)  
 > **Deprecation Policy:** [`deprecations.json`](./deprecations.json) (`N+2` minor window or next major)
 
 ---
@@ -24,7 +24,7 @@
 | **`@abeta.dev/core`** | — | None (zero UI deps) | Optional `react` (`^18.2.0 \|\| ^19.0.0`) for `./hooks` |
 | **`@abeta.dev/ui`** | **Peer** `>=0.31.0 <1.0.0` (required; prevents dual-singleton drift) | — | Optional peers per subpath (see Section 3) |
 | **`@abeta.dev/india`** | None | Optional peer `>=0.31.0 <1.0.0` (`./react` only) | Optional `qrcode` (`^1.5.4`), `lucide-react`, `react`, `react-dom` (`./react` only) |
-| **`@abeta.dev/talent`** | Transitive via `@abeta.dev/ui` | Dep `^0.32.0` | `lucide-react`, `react`, `react-dom`; optional `canvas-confetti` |
+| **`@abeta.dev/talent`** | Transitive via `@abeta.dev/ui` | Dep `^0.33.0` | `lucide-react`, `react`, `react-dom`; optional `canvas-confetti` |
 | **`@abeta.dev/auth`** | None | None | Optional `react`, `react-dom` (`./react` & `.`) |
 | **`@abeta.dev/analytics`** | None | None | Optional `react`, `react-dom` (`./react`) |
 | **`@abeta.dev/push`** | None | None | Optional `firebase` (`./fcm`), `react`, `react-dom` (`./react`) |

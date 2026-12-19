@@ -262,3 +262,9 @@ export function InvoiceCheckoutPanel() {
 ## License
 
 MIT © [abeta-dev](./LICENSE)
+
+---
+
+## Golden-Vector Parity (`go-fintech-india`)
+
+`@abeta.dev/india` ships verbatim `schema_version: 1` golden vectors from `Abeta-dev/go-fintech-india` under `packages/india/src/__tests__/fixtures/` (`golden_gst_fy2025-26.json`, `golden_tds_fy2025-26.json`, `golden_tds_fy2026-27.json` — 82 vectors total). Pure BigInt helpers (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `getTdsTableForTaxYear`, `TAX_YEAR_TABLES`, `StatutoryCalculationError`) preserve each vector's `verification` honesty (`arithmetic` / `library` / `secondary`; never `official`). Re-verify statutory codes against TRACES/CBDT before filing.
