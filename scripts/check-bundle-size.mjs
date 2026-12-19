@@ -172,7 +172,7 @@ const BUDGETS = [
   },
   {
     file: 'packages/ui/dist/index.js',
-    label: '@abeta.dev/ui Zero-Peer Root (ESM)',
+    label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 520,
     maxGzipKb: 105,
   },

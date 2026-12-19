@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Lockstep `0.32.0` release alignment alongside `@abeta.dev/ui` switching to `peerDependencies: { "@abeta.dev/core": ">=0.31.0 <1.0.0" }` (see `COMPATIBILITY.md`).
+
 ## [0.31.0] - 2026-12-18
 
 ### Changed

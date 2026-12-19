@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- **Packaging — Optional Radix & widget peers on `@abeta.dev/ui` (UP-14)**: Moved all 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` from `dependencies` to optional `peerDependencies` (`peerDependenciesMeta.optional = true`), and decoupled `@abeta.dev/ui/hooks/use-toast` `.d.ts` from `@radix-ui/react-toast` using pure structural types. All 17 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table`) install, bundle, and pass `tsc --skipLibCheck false` with zero `@radix-ui/*` packages.
+- **Packaging — `@abeta.dev/core` & `@abeta.dev/talent` peer alignment (UP-20)**: Moved `@abeta.dev/core` from `@abeta.dev/ui` `dependencies` to required `peerDependencies` (`>=0.31.0 <1.0.0`); migrated all 8 `@abeta.dev/talent` components to `@abeta.dev/ui/<leaf>` imports (`./utils`, `./button`, `./badge`, `./card`, `./dialog`) with minimal required peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`); widened `@abeta.dev/india` optional `@abeta.dev/ui` peer to `>=0.31.0 <1.0.0`.
+- **Packaging — Optional `qrcode` peer & isolated `@abeta.dev/india/upi-qr` leaf (UP-16)**: Moved `qrcode` (`^1.5.4`) from `@abeta.dev/india` `dependencies` to optional `peerDependencies`, added the dedicated `@abeta.dev/india/upi-qr` leaf subpath for static `qrcode` bundling, and removed the top-level static `qrcode` import from `@abeta.dev/india/react` (supporting injectable `qrEngine` and accessible fallback so non-QR consumers work in Node ESM, Vite SSR, and esbuild without `qrcode`).
+- **CSS Cascade Layers (`tokens-base.css` & `theme.css`, UP-15)**: Emitted clean Tailwind v4 `@layer theme, base, components, utilities;` (never appending custom layers after `utilities`), wrapped `:root`, `.dark`, and `.theme-orange` inside `@layer base` in `theme.css` (byte-synced with `src/styles/theme.css`), and placed elevation & Radix animation rules in `@layer components` so `@layer utilities` always wins regardless of import order.
+
+### Added
+- `@abeta.dev/india/upi-qr` dedicated leaf export (`UpiQrCard`, `UpiQrCardProps`, `UpiQrEngine`) plus injectable `qrEngine` prop and accessible fallback on `UpiQrCard`.
+- `COMPATIBILITY.md` documenting inter-package ranges, compiled-dist-verified subpath optional-peer install matrix (`compatibility-matrix.test.ts`), and the `v1.0.0` stabilization plan.
+- Tailwind CSS v4 host-token fixtures `examples/host-tokens-oklch.css` and `examples/host-tokens-hex.css` plus automated layer-order tests (`packages/ui/src/__tests__/tokens-layer-order.test.ts`), compiled-peer example checks (`scripts/check-examples.mjs`), and packed-consumer Fixtures 3–5 (`tsc --skipLibCheck false`, `@abeta.dev/india/react` without `qrcode`, standalone `@abeta.dev/talent`).
+
+### Deprecated
+- Placing rules in `@layer abeta-ui` inside `tokens-base.css` is deprecated as of `0.32.0` (sunset `v1.0.0`, tracked in `deprecations.json`) in favor of `@layer components`. Standalone `@abeta.dev/ui/style.css` continues to use `@layer abeta-ui`.
+
 ## [0.31.0] - 2026-12-18
 
 ### Added

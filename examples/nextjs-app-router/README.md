@@ -4,7 +4,7 @@ Minimal runnable starter demonstrating the modular `@abeta.dev/*` ecosystem in N
 
 - **Tailwind CSS v4 theming** via `@import "@abeta.dev/ui/theme.css";` and `@source` directives in `app/globals.css`.
 - **React Server Component (`app/page.tsx`)** running zero-DOM Indian statutory validation (`validateGSTIN`) and GST/TDS calculations (`calculateGSTSplit`, `calculateTDS`) directly from `@abeta.dev/india`.
-- **Client Component (`components/vendor-checkout.tsx`)** combining accessible primitives (`Button`, `Card`, `Badge`) from `@abeta.dev/ui` with `AmountSummaryCardIndia` and `UpiQrCard` from `@abeta.dev/india/react`.
+- **Client Component (`components/vendor-checkout.tsx`)** combining accessible leaf primitives (`@abeta.dev/ui/button`, `@abeta.dev/ui/card`, `@abeta.dev/ui/badge`) with `AmountSummaryCardIndia` (`@abeta.dev/india/react`) and `UpiQrCard` (`@abeta.dev/india/upi-qr`).
 
 ## Quick Start
 

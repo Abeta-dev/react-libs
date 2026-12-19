@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { Badge } from "@abeta.dev/ui/badge";
+import { Button } from "@abeta.dev/ui/button";
 import {
-  Badge,
-  Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@abeta.dev/ui";
-import { AmountSummaryCardIndia, UpiQrCard } from "@abeta.dev/india/react";
+} from "@abeta.dev/ui/card";
+import { AmountSummaryCardIndia } from "@abeta.dev/india/react";
+import { UpiQrCard } from "@abeta.dev/india/upi-qr";
 import {
   CheckpointRunner,
   ProofOfWorkCertificate,
@@ -63,7 +64,7 @@ export function App() {
                 Zero-Tailwind setup powered by precompiled @abeta.dev/ui/style.css
               </CardDescription>
             </div>
-            <Badge variant="secondary">v0.31.0</Badge>
+            <Badge variant="secondary">v0.32.0</Badge>
           </div>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">

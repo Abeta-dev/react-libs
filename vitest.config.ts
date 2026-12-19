@@ -15,6 +15,8 @@ export default defineConfig({
       { find: /^@abeta\.dev\/ui\/hooks$/, replacement: path.resolve(rootDir, 'packages/ui/src/hooks/index.ts') },
       { find: /^@abeta\.dev\/ui\/card$/, replacement: path.resolve(rootDir, 'packages/ui/src/layout/card.tsx') },
       { find: /^@abeta\.dev\/ui\/badge$/, replacement: path.resolve(rootDir, 'packages/ui/src/data-display/badge.tsx') },
+      { find: /^@abeta\.dev\/ui\/button$/, replacement: path.resolve(rootDir, 'packages/ui/src/forms/button.tsx') },
+      { find: /^@abeta\.dev\/ui\/dialog$/, replacement: path.resolve(rootDir, 'packages/ui/src/overlays/dialog.tsx') },
     ],
   },
   test: {

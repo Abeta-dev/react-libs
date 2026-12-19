@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/india",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
   "keywords": [
     "india",
@@ -71,12 +71,25 @@
         "types": "./dist/react/index.d.cts",
         "default": "./dist/react/index.cjs"
       }
+    },
+    "./upi-qr": {
+      "import": {
+        "types": "./dist/upi-qr/index.d.ts",
+        "default": "./dist/upi-qr/index.js"
+      },
+      "require": {
+        "types": "./dist/upi-qr/index.d.cts",
+        "default": "./dist/upi-qr/index.cjs"
+      }
     }
   },
   "typesVersions": {
     "*": {
       "react": [
         "./dist/react/index.d.ts"
+      ],
+      "upi-qr": [
+        "./dist/upi-qr/index.d.ts"
       ]
     }
   },
@@ -87,12 +100,12 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
-    "qrcode": "^1.5.4"
+    "clsx": "^2.1.1"
   },
   "peerDependencies": {
-    "@abeta.dev/ui": "^0.31.0",
+    "@abeta.dev/ui": ">=0.31.0 <1.0.0",
     "lucide-react": ">=0.450.0",
+    "qrcode": "^1.5.4",
     "react": "^18.2.0 || ^19.0.0",
     "react-dom": "^18.2.0 || ^19.0.0"
   },
@@ -103,6 +116,9 @@
     "lucide-react": {
       "optional": true
     },
+    "qrcode": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
@@ -111,11 +127,12 @@
     }
   },
   "devDependencies": {
-    "@abeta.dev/ui": "^0.31.0",
+    "@abeta.dev/ui": ">=0.31.0 <1.0.0",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "lucide-react": "^0.577.0",
+    "qrcode": "^1.5.4",
     "tsup": "^8.0.0",
     "typescript": "^5.0.0"
   }

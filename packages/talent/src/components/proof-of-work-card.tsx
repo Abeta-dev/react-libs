@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { CheckCircle2, ExternalLink, GitPullRequest, Award, ShieldCheck } from "lucide-react";
-import { Card } from "@abeta.dev/ui";
-import { cn } from "@abeta.dev/ui";
+import { Card } from "@abeta.dev/ui/card";
+import { cn } from "@abeta.dev/ui/utils";
 
 export interface ProofOfWorkItem {
   id?: string;

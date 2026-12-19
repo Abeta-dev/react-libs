@@ -36,5 +36,18 @@ export default defineConfig(() => {
       },
       external: EXTERNAL,
     },
+    {
+      entry: {
+        "upi-qr/index": "src/upi-qr/index.tsx",
+      },
+      format: ["cjs", "esm"],
+      dts: true,
+      clean: false,
+      outDir: "dist",
+      banner: {
+        js: '"use client";',
+      },
+      external: EXTERNAL,
+    },
   ];
 });

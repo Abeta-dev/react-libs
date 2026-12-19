@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Lockstep `0.32.0` release alignment with monorepo compatibility matrix (`COMPATIBILITY.md`).
+
 ## [0.31.0] - 2026-12-18
 
 ### Changed

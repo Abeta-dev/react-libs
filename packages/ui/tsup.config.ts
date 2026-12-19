@@ -87,7 +87,9 @@ export default defineConfig((options) => {
   }
 
   return [
-    // 1a. Zero-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded)
+    // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
+    // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
+    // 17 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",
