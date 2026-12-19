@@ -13,16 +13,18 @@ Interactive assessment, candidate evaluation, verifiable proof-of-work certifica
 ## Installation
 
 ```bash
-npm install @abeta.dev/talent
+npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @radix-ui/react-slot @radix-ui/react-dialog lucide-react
 ```
 
-Ensure compatible React peers are installed:
+Ensure compatible React peers are installed (npm 7+ and pnpm auto-install non-optional peer dependencies; list them explicitly under `--legacy-peer-deps` or Yarn PnP):
 
 ```bash
 npm install react@^19.0.0 react-dom@^19.0.0
 # Optional celebration effects:
 npm install canvas-confetti
 ```
+
+`@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`), so you never need to install the rest of `@abeta.dev/ui`'s optional Radix/widget peers. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) for full peer ranges.
 
 ---
 

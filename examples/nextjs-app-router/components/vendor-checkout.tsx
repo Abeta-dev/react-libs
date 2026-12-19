@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { Badge } from "@abeta.dev/ui/badge";
+import { Button } from "@abeta.dev/ui/button";
 import {
-  Badge,
-  Button,
   Card,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@abeta.dev/ui";
-import { AmountSummaryCardIndia, UpiQrCard } from "@abeta.dev/india/react";
+} from "@abeta.dev/ui/card";
+import { AmountSummaryCardIndia } from "@abeta.dev/india/react";
+import { UpiQrCard } from "@abeta.dev/india/upi-qr";
 
 export interface VendorCheckoutProps {
   vendorName: string;

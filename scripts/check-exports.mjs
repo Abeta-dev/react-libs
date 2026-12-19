@@ -141,8 +141,8 @@ if (existsSync(PKG_UI_ENTRY)) {
   const pkgUiContent = readFileSync(PKG_UI_ENTRY, 'utf8');
   const pkgUiManifest = JSON.parse(readFileSync(PKG_UI_MANIFEST, 'utf8'));
   const pkgUiSubdirs = ['core', 'data-display', 'feedback', 'forms', 'layout', 'navigation', 'overlays'];
-  // Optional-peer, browser-worker, and standalone leaf-only modules isolated exclusively
-  // to dedicated leaf subpaths so importing `@abeta.dev/ui` root stays lean and zero-optional-peer.
+  // Heavy optional-peer, browser-worker, and standalone leaf-only modules isolated exclusively
+  // to dedicated leaf subpaths so importing `@abeta.dev/ui` root stays free of heavy optional peers.
   const pkgUiLeafIsolated = {
     'core/calendar': './calendar',
     'core/date-range-picker': './date-range-picker',

@@ -7,8 +7,11 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.32.0] - 2026-12-19
 
+### Added
+- Dedicated `@abeta.dev/india/upi-qr` leaf subpath (`UpiQrCard`, `UpiQrCardProps`, `UpiQrEngine`) statically bound to optional peer `qrcode`, plus injectable `qrEngine` prop and accessible fallback UI on `UpiQrCard`.
+
 ### Changed
-- Moved `qrcode` (`^1.5.4`) to optional `peerDependencies` (used only by `UpiQrCard` in `@abeta.dev/india/react`) so pure backend/RSC consumers install zero QR bloat.
+- Moved `qrcode` (`^1.5.4`) to optional `peerDependencies` and removed the top-level static `qrcode` import from `@abeta.dev/india/react` so non-QR consumers work cleanly in Node ESM, Vite SSR, and esbuild without `qrcode`.
 - Widened optional `@abeta.dev/ui` peer range to `>=0.31.0 <1.0.0` (see `COMPATIBILITY.md`).
 
 ## [0.31.0] - 2026-12-18

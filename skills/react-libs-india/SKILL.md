@@ -11,8 +11,10 @@ description: Implementation guide for @abeta.dev/india (v0.32.0) — zero-bloat 
 # Pure Node.js / RSC / Server Actions (zero UI/React bloat):
 npm install @abeta.dev/india
 
-# Adding interactive FinTech React components (@abeta.dev/india/react):
-npm install @abeta.dev/india @abeta.dev/ui lucide-react
+# Adding interactive FinTech React components (@abeta.dev/india/react, zero qrcode needed):
+npm install @abeta.dev/india @abeta.dev/ui @abeta.dev/core lucide-react
+# Only when rendering <UpiQrCard /> via @abeta.dev/india/upi-qr:
+npm install qrcode
 ```
 
 ## Entrypoints & Boundaries
@@ -23,10 +25,13 @@ npm install @abeta.dev/india @abeta.dev/ui lucide-react
    - **NPCI UPI**: `generateUpiPayUri({ upiId, payeeName, amount, transactionNote })`, `validateUpiId(upiId)` → `{ isValid, error? }`, `parseUpiPayUri(uri)`.
    - **Regional Data & WhatsApp**: `INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`, WhatsApp deep-link builders.
 
-2. **`@abeta.dev/india/react` (`'use client'`)**:
+2. **`@abeta.dev/india/react` (`'use client'`, zero static `qrcode` import)**:
    - `AmountSummaryCardIndia` — Interactive GST breakdown card with CGST/SGST vs IGST display.
-   - `UpiQrCard` — Retail/portal UPI counter standee card accepting `upiId`, `payeeName`, `amount`, `transactionNote`.
    - `LanguageToggle` & `BilingualTooltip` — English/Hindi regional UX helpers.
+   - `UpiQrCard` — Also re-exported for backward compatibility with injectable `qrEngine` prop and graceful accessible fallback when `qrcode` is not installed.
+
+3. **`@abeta.dev/india/upi-qr` (`'use client'`, dedicated QR leaf)**:
+   - `UpiQrCard` — Retail/portal UPI counter standee card statically bound to optional peer `qrcode` for Vite/Next.js/Webpack bundling, accepting `upiId`, `payeeName`, `amount`, `transactionNote`, and optional `qrEngine`.
 
 ## Common Pitfalls to Avoid
 

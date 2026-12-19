@@ -1,18 +1,36 @@
 import * as React from "react"
 
-import type {
-  ToastActionElement,
-  ToastProps,
-} from "../feedback/toast"
+type ToastVariant = "default" | "destructive" | "success" | "warning" | "info"
+
+/**
+ * Pure structural toast props decoupled from `@radix-ui/react-toast` so
+ * `@abeta.dev/ui/hooks/use-toast` emits zero Radix imports in `.d.ts` while
+ * remaining 100% structurally compatible with `<Toast />` and `<Toaster />`.
+ */
+interface ToastHookProps extends Omit<React.ComponentPropsWithoutRef<"li">, "title"> {
+  variant?: ToastVariant | null | undefined
+  open?: boolean | undefined
+  defaultOpen?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
+  forceMount?: true | undefined
+  type?: "foreground" | "background" | undefined
+  duration?: number | undefined
+  onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined
+  onPause?: (() => void) | undefined
+  onResume?: (() => void) | undefined
+  asChild?: boolean | undefined
+}
+
+type ToastHookActionElement = React.ReactElement
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000
 
-type ToasterToast = ToastProps & {
+type ToasterToast = ToastHookProps & {
   id: string
   title?: React.ReactNode
   description?: React.ReactNode
-  action?: ToastActionElement
+  action?: ToastHookActionElement
 }
 
 let count = 0

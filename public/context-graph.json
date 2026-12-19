@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1307,
-    "edges": 1767,
+    "nodes": 1309,
+    "edges": 1772,
     "ragChunks": 126,
     "deprecations": 7,
     "adrs": 7,
@@ -1395,7 +1395,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -7941,7 +7941,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.32.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.32.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -8596,7 +8596,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 8
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:AmountSummaryCardIndia",
@@ -8633,6 +8633,26 @@
       "importPath": "@abeta.dev/india/react",
       "runtime": "client",
       "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:UpiQrEngine",
+      "type": "Symbol",
+      "name": "UpiQrEngine",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
+      "type": "Subpath",
+      "package": "@abeta.dev/india",
+      "subpath": "./upi-qr",
+      "importPath": "@abeta.dev/india/upi-qr",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
     },
     {
       "id": "urn:abeta:skill:react-libs-india",
@@ -18887,6 +18907,27 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/india/react",
+      "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrEngine",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/india",
+      "target": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
+      "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
+      "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrEngine",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/india",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "optional_peer",
@@ -19020,9 +19061,15 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/talent",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "requires_peer",
+      "range": ">=0.31.0 <1.0.0"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
-      "relation": "depends_on",
-      "range": "^0.32.0"
+      "relation": "requires_peer",
+      "range": ">=0.32.0 <1.0.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",

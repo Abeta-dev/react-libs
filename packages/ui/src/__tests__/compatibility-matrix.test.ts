@@ -1,0 +1,127 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(process.cwd());
+const UI_PKG_DIR = join(REPO_ROOT, "packages/ui");
+const UI_PKG = JSON.parse(readFileSync(join(UI_PKG_DIR, "package.json"), "utf8")) as {
+  exports: Record<string, string | { import: { default: string; types: string } }>;
+  peerDependencies: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+};
+
+function toPackageName(specifier: string): string {
+  if (specifier.startsWith("@")) {
+    const parts = specifier.split("/");
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : specifier;
+  }
+  return specifier.split("/")[0] ?? specifier;
+}
+
+function extractOptionalPeersFromFile(filePath: string, optionalPeerSet: Set<string>): Set<string> {
+  const found = new Set<string>();
+  if (!existsSync(filePath)) return found;
+  const content = readFileSync(filePath, "utf8");
+  const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(content)) !== null) {
+    const pkg = toPackageName(m[1] ?? "");
+    if (optionalPeerSet.has(pkg)) {
+      found.add(pkg);
+    }
+  }
+  return found;
+}
+
+function extractBacktickTokens(cell: string): string[] {
+  return [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? "").filter(Boolean);
+}
+
+function parseCompatTableRow(
+  line: string,
+  optionalPeerSet: Set<string>
+): { subpaths: string[]; documentedPeers: Set<string> } | null {
+  if (!line.startsWith("|")) return null;
+  const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+  const [subpathCell, peerCell] = cells;
+  if (!subpathCell || !peerCell || subpathCell === "Subpath(s)" || subpathCell.startsWith(":---")) {
+    return null;
+  }
+  const subpaths = extractBacktickTokens(subpathCell).filter((tok) => tok.startsWith("."));
+  if (subpaths.length === 0) return null;
+
+  const documentedPeers = new Set(
+    extractBacktickTokens(peerCell).filter((tok) => optionalPeerSet.has(tok))
+  );
+  return { subpaths, documentedPeers };
+}
+
+function parseCompatibilitySubpathTable(markdown: string, optionalPeerSet: Set<string>): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  let inSection3 = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (line.startsWith("## 3. ")) {
+      inSection3 = true;
+      continue;
+    }
+    if (inSection3 && line.startsWith("### C.")) break;
+    if (!inSection3) continue;
+
+    const row = parseCompatTableRow(line, optionalPeerSet);
+    if (!row) continue;
+    for (const sub of row.subpaths) {
+      map.set(sub, row.documentedPeers);
+    }
+  }
+  return map;
+}
+
+describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
+  it("documents every @abeta.dev/ui JS subpath and matches actual compiled dist/*.{js,d.ts} optional peer imports", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    // Transitive runtime peer of `react-pdf` documented on `./pdf` even though `dist/pdf.js` imports `react-pdf` directly
+    const allowedTransitiveDocs = new Map<string, Set<string>>([
+      ["./pdf", new Set(["pdfjs-dist"])],
+    ]);
+
+    for (const [subpath, target] of Object.entries(UI_PKG.exports)) {
+      if (typeof target === "string") continue; // CSS export
+      expect(tableMap.has(subpath), `COMPATIBILITY.md Section 3 is missing subpath "${subpath}"`).toBe(true);
+      if (subpath === ".") continue; // Root barrel summarized in prose row
+
+      const jsPath = join(UI_PKG_DIR, target.import.default);
+      const dtsPath = join(UI_PKG_DIR, target.import.types);
+      expect(existsSync(jsPath), `Missing compiled JS for ${subpath}: ${jsPath}`).toBe(true);
+      expect(existsSync(dtsPath), `Missing compiled DTS for ${subpath}: ${dtsPath}`).toBe(true);
+
+      const actualPeers = new Set([
+        ...extractOptionalPeersFromFile(jsPath, optionalPeers),
+        ...extractOptionalPeersFromFile(dtsPath, optionalPeers),
+      ]);
+      const documentedPeers = tableMap.get(subpath) ?? new Set<string>();
+      const transitiveAllowed = allowedTransitiveDocs.get(subpath) ?? new Set<string>();
+
+      for (const actual of actualPeers) {
+        expect(
+          documentedPeers.has(actual),
+          `COMPATIBILITY.md omits optional peer "${actual}" imported by compiled ${subpath} (actual: ${[...actualPeers].sort().join(", ")})`
+        ).toBe(true);
+      }
+
+      for (const docPeer of documentedPeers) {
+        if (transitiveAllowed.has(docPeer)) continue;
+        expect(
+          actualPeers.has(docPeer),
+          `COMPATIBILITY.md over-lists optional peer "${docPeer}" on ${subpath} (compiled dist imports: ${[...actualPeers].sort().join(", ") || "none"})`
+        ).toBe(true);
+      }
+    }
+  });
+});

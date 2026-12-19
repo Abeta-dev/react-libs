@@ -8,13 +8,18 @@
  * 1. Source Import Hygiene:
  *    - Zero imports from deprecated `@abeta.dev/react-libs` inside `packages/*` or `examples/*`.
  *    - Zero barrel re-entry imports (`./index`, `../index`, `../../index`) inside `packages/ui/src/`.
+ *    - Zero root `@abeta.dev/ui` barrel imports inside `packages/talent/src/` or `packages/india/src/`.
  * 2. Compiled Leaf-Bundle Isolation:
- *    - Lightweight UI leaf bundles never transitively pull heavy optional peers
- *      (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
- *       `embla-carousel`, `cmdk`, `vaul` — except `vaul` in `drawer`).
- *    - Pure server / RSC / headless bundles (`packages/ui/dist/utils`, `packages/india/dist/index`,
- *      `packages/auth/dist/core`, `dist/utils`, `dist/india/index`, `dist/analytics/index`)
- *      never import `react`, `react-dom`, or `@abeta.dev/ui`.
+ *    - `@abeta.dev/ui` root barrel (`.`) and lightweight UI leaf bundles never transitively pull
+ *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
+ *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
+ *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
+ *    - All 17 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
+ *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
+ *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
+ *    - `@abeta.dev/talent` never imports the `@abeta.dev/ui` root barrel (leaf subpaths only).
+ *    - Pure server / RSC / headless bundles never import `react`, `react-dom`, or `@abeta.dev/ui`.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -35,6 +40,35 @@ const HEAVY_OPTIONAL_PEERS = [
   'react-day-picker',
   'react-hook-form',
   '@tanstack/react-table',
+];
+
+const ZERO_RADIX_FORBIDDEN = [
+  '@radix-ui/',
+  'sonner',
+  'date-fns',
+  'input-otp',
+  'react-resizable-panels',
+  ...HEAVY_OPTIONAL_PEERS,
+];
+
+const ZERO_RADIX_LEAVES = [
+  'utils',
+  'hooks',
+  'hooks/use-toast',
+  'accessible-tab-bar',
+  'badge',
+  'card',
+  'chip',
+  'countdown-undo-toast',
+  'data-table',
+  'expiry-alert-strip',
+  'info-tip',
+  'input',
+  'native-select',
+  'rag-badge',
+  'range-inputs',
+  'responsive-dialog',
+  'table',
 ];
 
 const UI_LEAF_BUNDLES = [
@@ -152,6 +186,7 @@ function checkSourceImports() {
   ];
   const omnibusImportRe = /(?:from|import)\s+['"]@abeta\.dev\/react-libs['"/]/;
   const barrelReentryRe = /(?:from|import)\s+['"](?:\.\/index|\.\.\/index|\.\.\/\.\.\/index)['"]/;
+  const uiRootBarrelRe = /(?:from|import)\s+['"]@abeta\.dev\/ui['"]/;
 
   let checkedFiles = 0;
 
@@ -172,11 +207,18 @@ function checkSourceImports() {
           fail(`${relFile} re-enters the package barrel ('./index' / '../index'). Import sibling leaf modules directly.`);
         }
       }
+
+      if (
+        (relFile.startsWith('packages/talent/src/') || relFile.startsWith('packages/india/src/')) &&
+        uiRootBarrelRe.test(content)
+      ) {
+        fail(`${relFile} imports '@abeta.dev/ui' root barrel. Use explicit '@abeta.dev/ui/<leaf>' subpaths instead.`);
+      }
     }
   }
 
   if (!hasError) {
-    pass(`Scanned ${checkedFiles} workspace & example source files: 0 omnibus imports, 0 UI barrel re-entries.`);
+    pass(`Scanned ${checkedFiles} workspace & example source files: 0 omnibus imports, 0 UI barrel re-entries, 0 cross-package UI root barrel imports.`);
   }
 }
 
@@ -201,7 +243,37 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify @abeta.dev/ui root barrel imports ZERO optional peers (Vite zero-peer safety)
+  // Verify ALL 17 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
+  let zeroRadixChecked = 0;
+  for (const leaf of ZERO_RADIX_LEAVES) {
+    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
+      const relPath = `packages/ui/dist/${leaf}${ext}`;
+      const fullPath = join(ROOT, relPath);
+      if (!existsSync(fullPath)) {
+        fail(`Expected zero-Radix compiled artifact missing: ${relPath}`);
+        continue;
+      }
+      zeroRadixChecked++;
+      const content = readFileSync(fullPath, 'utf8');
+      const leaked = ZERO_RADIX_FORBIDDEN.filter((dep) => {
+        const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = dep.endsWith('/')
+          ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
+          : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
+        return re.test(content);
+      });
+      if (leaked.length > 0) {
+        fail(`${relPath} leaks forbidden Radix/optional peer(s) into a zero-Radix leaf: ${leaked.join(', ')}`);
+      }
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${zeroRadixChecked} zero-Radix leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/widget peer leaks.`);
+  }
+
+  // Verify @abeta.dev/ui root barrel imports ZERO heavy optional peers (heavy widgets stay on dedicated leaf subpaths;
+  // Radix primitives + sonner + input-otp + react-resizable-panels are optional peers required by root barrel consumers).
   for (const relUiRoot of ['packages/ui/dist/index.js', 'packages/ui/dist/index.cjs']) {
     const fullUiRoot = join(ROOT, relUiRoot);
     if (!existsSync(fullUiRoot)) continue;
@@ -212,7 +284,29 @@ function checkCompiledLeafBundles() {
       return esmRe.test(content) || cjsRe.test(content);
     });
     if (leaked.length > 0) {
-      fail(`${relUiRoot} statically imports optional peer(s): ${leaked.join(', ')}. Keep optional-peer components strictly on dedicated leaf subpaths.`);
+      fail(`${relUiRoot} statically imports heavy optional peer(s): ${leaked.join(', ')}. Keep heavy widget components strictly on dedicated leaf subpaths.`);
+    }
+  }
+
+  // Verify @abeta.dev/talent compiled bundles import ONLY @abeta.dev/ui/<leaf> subpaths (never the root barrel)
+  for (const relTalent of ['packages/talent/dist/index.js', 'packages/talent/dist/index.cjs']) {
+    const fullTalent = join(ROOT, relTalent);
+    if (!existsSync(fullTalent)) continue;
+    const content = readFileSync(fullTalent, 'utf8');
+    if (/(?:from\s+|require\()['"]@abeta\.dev\/ui['"]/.test(content)) {
+      fail(`${relTalent} imports '@abeta.dev/ui' root barrel instead of leaf subpaths!`);
+    }
+  }
+
+  // Verify @abeta.dev/india/react stays free of static `qrcode` imports (keep static binding isolated to ./upi-qr)
+  for (const relIndiaReact of ['packages/india/dist/react/index.js', 'packages/india/dist/react/index.cjs', 'packages/india/dist/react/index.d.ts', 'packages/india/dist/react/index.d.cts']) {
+    const fullPath = join(ROOT, relIndiaReact);
+    if (!existsSync(fullPath)) continue;
+    const stripped = readFileSync(fullPath, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    if (/(?:from\s+|import\s+|require\()['"]qrcode['"/]/.test(stripped)) {
+      fail(`${relIndiaReact} statically imports optional peer 'qrcode' (isolate static qrcode binding exclusively to @abeta.dev/india/upi-qr)!`);
     }
   }
 
@@ -290,11 +384,11 @@ function checkCompiledLeafBundles() {
       fail(`${relPath} imports React/DOM or @abeta.dev/ui in a universal server-safe bundle!`);
     }
     if (relPath.includes('india/dist/index.') && (esmQrRe.test(content) || cjsQrRe.test(content))) {
-      fail(`${relPath} imports optional peer 'qrcode' in @abeta.dev/india core (keep qrcode strictly in ./react)!`);
+      fail(`${relPath} imports optional peer 'qrcode' in @abeta.dev/india core (keep qrcode strictly in ./upi-qr)!`);
     }
   }
   if (!hasError) {
-    pass(`Verified ${serverChecked} compiled universal/server bundles: 0 React/DOM/UI leaks.`);
+    pass(`Verified ${serverChecked} compiled universal/server bundles: 0 React/DOM/UI/qrcode leaks.`);
   }
 }
 
