@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-19
+
+### Added
+- Cross-repo `go-fintech-india` golden-vector conformance (`82` vectors across `FY2025-26` & `FY2026-27`), `StatutoryCalculationError`, BigInt GST/TDS primitives (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`), versioned `TAX_YEAR_TABLES`, and `194A` (`1021`) in `FY_2026_27_TDS_SECTIONS`.
+
 ## [0.32.0] - 2026-12-19
 
 ### Changed

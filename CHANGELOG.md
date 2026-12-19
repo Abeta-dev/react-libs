@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-19
+
+### Added
+- **Cross-repo India statutory golden vectors (`@abeta.dev/india`, UP-17):** Added verbatim `go-fintech-india` v1 fixtures (`golden_gst_fy2025-26.json`, `golden_tds_fy2025-26.json`, `golden_tds_fy2026-27.json`; 82 vectors total, preserving `secondary`/`library`/`arithmetic` verification honesty — zero vectors marked `official`). Added pure BigInt engine (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `getTdsTableForTaxYear`, `TAX_YEAR_TABLES`, `StatutoryCalculationError`) and added `"194A"` (`1021`) to `FY_2026_27_TDS_SECTIONS` alongside `194C_IND` (`1023`) and `194C_OTH` (`1024`).
+- **In-app WebView & safe external link helpers (`@abeta.dev/core`, UP-18):** Added SSR-safe `externalLinkProps`, `openUrlSameView`, and `getExternalBrowserHandoffUrl` using strict `safeHttpUrl` + `new URL(...)` exact hostname allowlisting (zero `.includes("domain")` checks, zero top-level `window` access).
+- **`PdfCanvasViewer` i18n `labels` & parity proof (`@abeta.dev/ui/pdf-canvas`, UP-19):** Added `PdfViewerLabels`, `DEFAULT_PDF_VIEWER_LABELS`, and `resolvePdfViewerLabels` across toolbar, pagination, loading, error, not-configured, and canvas `aria-label` strings; added injected `Dialog` shell + `axe-core` parity tests, optional `scripts/verify-pdf-browser.mjs` Playwright Chromium smoke script, and the Vite `?url` `workerSrc` recipe in `packages/ui/README.md`.
+
 ## [0.32.0] - 2026-12-19
 
 ### Changed

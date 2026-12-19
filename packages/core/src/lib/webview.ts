@@ -181,3 +181,151 @@ export function buildAndroidIntentBreakoutUrl(
     return null;
   }
 }
+
+export interface ExternalLinkOptions {
+  /** Allow `http:` in addition to `https:` (default: `true`). */
+  allowHttp?: boolean | undefined;
+  /** Target attribute (default: `"_blank"`). Adds `rel="noopener noreferrer"` when `"_blank"`. */
+  target?: "_blank" | "_self" | undefined;
+  /** Optional exact hostname allowlist checked via `new URL(...)` (never substring matching). */
+  allowedHosts?: ReadonlyArray<string> | undefined;
+}
+
+export interface ExternalLinkProps {
+  href: string;
+  target?: "_blank" | "_self";
+  rel?: "noopener noreferrer";
+}
+
+export interface OpenUrlSameViewOptions {
+  /** Allow `http:` in addition to `https:` (default: `true`). */
+  allowHttp?: boolean | undefined;
+  /** Optional exact hostname allowlist checked via `new URL(...)` (never substring matching). */
+  allowedHosts?: ReadonlyArray<string> | undefined;
+  /** Custom navigation adapter (defaults to `window.location.assign`). */
+  assign?: ((url: string) => void) | undefined;
+}
+
+export interface ExternalBrowserHandoffOptions extends AndroidIntentBreakoutOptions {
+  /** Optional exact hostname allowlist checked via `new URL(...)` (never substring matching). */
+  allowedHosts?: ReadonlyArray<string> | undefined;
+  /** Override `navigator.maxTouchPoints` for deterministic iPadOS testing. */
+  maxTouchPoints?: number | undefined;
+}
+
+export interface ExternalBrowserHandoffResult {
+  url: string;
+  method: "android-intent" | "manual" | "direct";
+  isInAppWebView: boolean;
+  app: InAppWebViewApp | null;
+}
+
+function parseValidatedExternalUrl(
+  rawUrl: string,
+  allowHttp: boolean,
+  allowedHosts?: ReadonlyArray<string>
+): URL | null {
+  const canonical = safeHttpUrl(rawUrl);
+  if (!canonical) return null;
+  try {
+    const parsed = new URL(canonical);
+    if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    if (allowedHosts && allowedHosts.length > 0) {
+      const host = parsed.hostname.toLowerCase();
+      const matched = allowedHosts.some((allowed) => allowed.trim().toLowerCase() === host);
+      if (!matched) return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pure SSR-safe anchor attribute helper for untrusted external URLs.
+ * Returns `null` when the URL fails strict scheme/credential/host validation.
+ */
+export function externalLinkProps(
+  rawUrl: string,
+  options?: ExternalLinkOptions
+): ExternalLinkProps | null {
+  const parsed = parseValidatedExternalUrl(rawUrl, options?.allowHttp ?? true, options?.allowedHosts);
+  if (!parsed) return null;
+  const target = options?.target ?? "_blank";
+  if (target === "_blank") {
+    return { href: parsed.href, target: "_blank", rel: "noopener noreferrer" };
+  }
+  return { href: parsed.href, target: "_self" };
+}
+
+/**
+ * Navigates the current browsing context safely (SSR-safe: returns `false` when
+ * `window` is unavailable and no `assign` adapter is provided).
+ */
+export function openUrlSameView(
+  rawUrl: string,
+  options?: OpenUrlSameViewOptions
+): boolean {
+  const parsed = parseValidatedExternalUrl(rawUrl, options?.allowHttp ?? true, options?.allowedHosts);
+  if (!parsed) return false;
+  try {
+    if (options?.assign) {
+      options.assign(parsed.href);
+      return true;
+    }
+    if (typeof window === "undefined" || !window.location?.assign) {
+      return false;
+    }
+    window.location.assign(parsed.href);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Computes the safest external-browser handoff URL for in-app social WebViews.
+ * - Android in-app WebView → `android-intent` Chrome `intent://` breakout URL.
+ * - iOS/iPadOS in-app WebView → `manual` canonical HTTPS URL (WKWebView has no generic intent scheme).
+ * - Standard browser → `direct` canonical URL.
+ */
+export function getExternalBrowserHandoffUrl(
+  rawUrl: string,
+  userAgent?: string,
+  options?: ExternalBrowserHandoffOptions
+): ExternalBrowserHandoffResult | null {
+  const allowHttp = Boolean(options?.allowHttp);
+  const parsed = parseValidatedExternalUrl(rawUrl, allowHttp, options?.allowedHosts);
+  if (!parsed) return null;
+
+  const info = detectInAppWebView(userAgent, { maxTouchPoints: options?.maxTouchPoints });
+  if (info.canAndroidIntentBreakout) {
+    const intentUrl = buildAndroidIntentBreakoutUrl(parsed.href, options);
+    if (!intentUrl) return null;
+    return {
+      url: intentUrl,
+      method: "android-intent",
+      isInAppWebView: true,
+      app: info.app,
+    };
+  }
+  if (info.isInAppWebView) {
+    return {
+      url: parsed.href,
+      method: "manual",
+      isInAppWebView: true,
+      app: info.app,
+    };
+  }
+  return {
+    url: parsed.href,
+    method: "direct",
+    isInAppWebView: false,
+    app: null,
+  };
+}
