@@ -3,8 +3,8 @@
 Minimal runnable Vite + React 19 starter demonstrating the modular `@abeta.dev/*` ecosystem **without configuring Tailwind CSS**:
 
 - **Zero-Tailwind styling** via precompiled `import "@abeta.dev/ui/style.css";` in `src/main.tsx`.
-- **Core UI primitives** (`Button`, `Card`, `Badge`) from `@abeta.dev/ui`.
-- **India FinTech components** (`AmountSummaryCardIndia`, `UpiQrCard`) from `@abeta.dev/india/react`.
+- **Core UI leaf primitives** (`@abeta.dev/ui/button`, `@abeta.dev/ui/card`, `@abeta.dev/ui/badge`) — zero unused Radix peers installed.
+- **India FinTech components** (`AmountSummaryCardIndia` from `@abeta.dev/india/react` and `UpiQrCard` from `@abeta.dev/india/upi-qr`).
 - **Talent & verification components** (`CheckpointRunner`, `ProofOfWorkCertificate`) from `@abeta.dev/talent`.
 
 ## Quick Start

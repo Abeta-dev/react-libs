@@ -14,14 +14,15 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Moved all 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` to optional `peerDependencies` (`peerDependenciesMeta.optional = true`); only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies.
+- Decoupled `@abeta.dev/ui/hooks/use-toast` `.d.ts` from `@radix-ui/react-toast` via pure structural types so all 17 zero-Radix leaf subpaths pass `tsc --noEmit --skipLibCheck false`.
 - Moved `@abeta.dev/core` to required `peerDependencies` (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift.
-- Fixed Tailwind v4 `@layer` precedence in `tokens-base.css` and `theme.css`: canonical `@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;` header and elevation/Radix rules inside `@layer components` so utilities always win regardless of import order.
-- Documented exact per-subpath optional-peer install matrix in `packages/ui/README.md` and `COMPATIBILITY.md`.
+- Hardened Tailwind v4 `@layer` precedence in `tokens-base.css` and `theme.css`: emitted clean `@layer theme, base, components, utilities;` (no post-`utilities` custom layers), wrapped `:root`/`.dark`/`.theme-orange` in `@layer base` in `theme.css`, and placed elevation/Radix rules in `@layer components`.
+- Documented compiled-dist-verified per-subpath optional-peer install matrix in `COMPATIBILITY.md` and `packages/ui/README.md`.
 
 ## [0.31.0] - 2026-12-18
 
 ### Added
-- Added to `@abeta.dev/ui/data-sheet` (additive, fully backward compatible): `loadMore` / `hasMore` / `isLoadingMore` append-on-demand (44px button, `aria-busy`, persistent polite live region, once-only ArrowDown / PageDown / Ctrl+End on the last row), `getRowTone` (`DataSheetRowTone`; border-style cue + screen-reader text, never color alone), the `selection` shorthand (`DataSheetSelection`, `resolveSelectionProps`), the `createSheetColumns` adapter with `SheetColumn<T>`, versioned persisted prefs (`{ v: 1, ... }`, newer schema versions are ignored) and the `migrateLegacyPrefs` / `normalizeSheetPrefs` / `parseSheetPrefs` / `serializeSheetPrefs` helpers, plus new `DataSheetLabels` keys (`loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`, `rowTone`).
+- Added to `@abeta.dev/ui/data-sheet` (additive, fully backward compatible): `loadMore` / `hasMore` / `isLoadingMore` / `onLoadMoreError` append-on-demand (focus-safe `aria-disabled` + `aria-busy` button with `min-h-11 sm:min-h-9 pointer-coarse:min-h-11`, `aria-busy` grid, persistently mounted polite live region, explicit `SheetLoadMoreStatus` state machine, once-only unfiltered ArrowDown / PageDown / Ctrl+End on the last row), `getRowTone` (`DataSheetRowTone`; opaque desktop pinned `color-mix` compositing + border-style cue + first-data-cell screen-reader text, never color alone), the `selection` shorthand (`DataSheetSelection`, `resolveSelectionProps`), the `createSheetColumns` / `defineSheetColumn` adapter with `SheetColumn<T, TValue>` (`exportHeader`, explicit validated `id`, prototype-safe own-property lookup), versioned persisted prefs (`{ v: 1, ... }`, future `v >= 2` schemas preserved untouched) and the `migrateLegacyPrefs` / `normalizeSheetPrefs` / `parseSheetPrefs` / `parseSheetPrefsDetailed` / `serializeSheetPrefs` helpers, plus new `DataSheetLabels` keys (`loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`, `loadMoreError`, `rowTone`).
 
 ## [0.30.0] - 2026-12-17
 

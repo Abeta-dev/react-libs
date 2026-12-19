@@ -10,44 +10,45 @@
 | Requirement | Supported Range | Verified In CI |
 | :--- | :--- | :--- |
 | **Node.js** | `>= 20.0.0` | Node 24 |
-| **React / React DOM** | `^18.2.0 \|\| ^19.0.0` | React 19 |
+| **React / React DOM** | `^18.2.0 \|\| ^19.0.0` | React 19 (React 18 supported by peer range & API surface; not yet executed in CI matrix) |
 | **Tailwind CSS** | `^4.0.0` (`@abeta.dev/ui/theme.css` or `./tokens-base.css`) or none (`./style.css`) | Tailwind CSS 4.3.5 |
-| **TypeScript** | `>= 5.0.0` (`exactOptionalPropertyTypes: true` safe) | TypeScript 5.9 |
-| **Package Managers** | npm 7+, pnpm 8+, Yarn 4 (note peer note below for `--legacy-peer-deps` / npm 6) | npm 11 |
+| **TypeScript** | `>= 5.0.0` (`exactOptionalPropertyTypes: true` & `skipLibCheck: false` safe) | TypeScript 5.9 |
+| **Package Managers** | npm 7+, pnpm 8+, Yarn 4 (note peer note below for `--legacy-peer-deps`, npm 6, and strict Yarn PnP) | npm 11 |
 
 ---
 
 ## 2. Inter-Package Compatibility Matrix
 
-| Consumer Package | `@abeta.dev/core` | `@abeta.dev/ui` | Other Internal Peers |
+| Consumer Package | `@abeta.dev/core` | `@abeta.dev/ui` | Other Internal / Runtime Peers |
 | :--- | :--- | :--- | :--- |
 | **`@abeta.dev/core`** | — | None (zero UI deps) | Optional `react` (`^18.2.0 \|\| ^19.0.0`) for `./hooks` |
-| **`@abeta.dev/ui`** | **Peer** `>=0.31.0 <1.0.0` (required; prevents dual-singleton drift) | — | Optional peers per subpath (see Section 3) |
-| **`@abeta.dev/india`** | None | Optional peer `>=0.31.0 <1.0.0` (`./react` only) | Optional `qrcode` (`^1.5.4`), `lucide-react`, `react`, `react-dom` (`./react` only) |
-| **`@abeta.dev/talent`** | Transitive via `@abeta.dev/ui` | Dep `^0.33.0` | `lucide-react`, `react`, `react-dom`; optional `canvas-confetti` |
+| **`@abeta.dev/ui`** | **Peer** `>=0.31.0 <1.0.0` (required; prevents dual-singleton drift) | — | Required `lucide-react`, `react`, `react-dom`; optional Radix/widget peers per subpath (see Section 3) |
+| **`@abeta.dev/india`** | None | Optional peer `>=0.31.0 <1.0.0` (`./react` & `./upi-qr` only) | Optional `lucide-react`, `react`, `react-dom` (`./react`, `./upi-qr`); optional `qrcode` (`^1.5.4`) statically bound only on `./upi-qr` (zero static `qrcode` import in `.` or `./react`; `./react` accepts `qrEngine` or graceful fallback) |
+| **`@abeta.dev/talent`** | **Peer** `>=0.31.0 <1.0.0` (required; explicit for Yarn PnP) | **Peer** `>=0.32.0 <1.0.0` (leaf imports only: `./utils`, `./button`, `./badge`, `./card`, `./dialog`) | Required `@radix-ui/react-slot` (`^1.2.4`), `@radix-ui/react-dialog` (`^1.1.15`), `lucide-react`, `react`, `react-dom`; optional `canvas-confetti` (`^1.9.4`) |
 | **`@abeta.dev/auth`** | None | None | Optional `react`, `react-dom` (`./react` & `.`) |
 | **`@abeta.dev/analytics`** | None | None | Optional `react`, `react-dom` (`./react`) |
 | **`@abeta.dev/push`** | None | None | Optional `firebase` (`./fcm`), `react`, `react-dom` (`./react`) |
 | **`@abeta.dev/mcp`** | None | None | None (zero runtime dependencies) |
 | **`@abeta.dev/react-libs`** (deprecated omnibus) | Via `@abeta.dev/ui` | Re-exports | Pins `@abeta.dev/auth` to exact release version; sunset `v1.0.0` |
 
-> **Breaking / behavioral note for `@abeta.dev/ui` (`v0.32.0`):**
-> - `@abeta.dev/core` moved from `dependencies` (`^0.31.0`) to `peerDependencies` (`>=0.31.0 <1.0.0`) so host apps upgrading either package keep a **single shared instance** (critical for `useFocusTrap` ref-counted scroll locks and `usePWAInstall` capture state). npm 7+ and pnpm auto-install non-optional peers; `--legacy-peer-deps`, npm 6, and strict Yarn PnP consumers must list `@abeta.dev/core` explicitly.
-> - All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` moved from `@abeta.dev/ui` `dependencies` to optional `peerDependencies`. Consumers importing the `@abeta.dev/ui` **root barrel** (`.`) in a bundler must install the peers referenced by the barrel, while leaf-subpath consumers install only the peers for the subpaths they actually import.
-> - `qrcode` moved from `@abeta.dev/india` `dependencies` to optional `peerDependencies` (used solely by `UpiQrCard` in `@abeta.dev/india/react`).
+> **Breaking / behavioral notes (`v0.32.0`):**
+> - `@abeta.dev/core` moved from `@abeta.dev/ui` `dependencies` to required `peerDependencies` (`>=0.31.0 <1.0.0`) so host apps keep a **single shared instance** (critical for `useFocusTrap` ref-counted scroll locks and `usePWAInstall` capture state). npm 7+ and pnpm auto-install non-optional peers; `--legacy-peer-deps`, npm 6, and strict Yarn PnP consumers must list `@abeta.dev/core` explicitly.
+> - All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` moved from `@abeta.dev/ui` `dependencies` to optional `peerDependencies`. Consumers importing the `@abeta.dev/ui` **root barrel** (`.`) must install the Radix/widget peers referenced by the barrel (while heavy peers such as `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, and `@tanstack/react-table` remain strictly off the root barrel). Leaf-subpath consumers install only the peers listed for the subpaths they actually import.
+> - `@abeta.dev/talent` now imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`) and declares its exact minimal peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `lucide-react`, `react`, `react-dom`) — never requiring the remaining optional `@abeta.dev/ui` peers.
+> - `qrcode` moved from `@abeta.dev/india` `dependencies` to optional `peerDependencies`, and its static import is isolated exclusively to the dedicated `@abeta.dev/india/upi-qr` leaf subpath. Importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` without `qrcode` installed works cleanly in Node ESM, Vite SSR, and esbuild.
 
 ---
 
 ## 3. `@abeta.dev/ui` Subpath Optional-Peer Install Matrix
 
-Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runtime dependencies of `@abeta.dev/ui` (plus required peer `@abeta.dev/core` and `react`/`react-dom`/`lucide-react` for UI components).
+Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runtime dependencies of `@abeta.dev/ui` (plus required peer `@abeta.dev/core` and `react`/`react-dom`/`lucide-react` for UI components). Every row below is verified automatically against compiled `packages/ui/dist/*.{js,d.ts}` outputs in CI (`compatibility-matrix.test.ts`).
 
-### A. Zero-Radix Subpaths (no `@radix-ui/*` required)
+### A. Zero-Radix Subpaths (no `@radix-ui/*` required — JS & `.d.ts` verified with `tsc --skipLibCheck false`)
 
 | Subpath(s) | Optional Peers Needed |
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
-| `./hooks`, `./hooks/use-toast` | None (`react` only) |
+| `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
 | `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 
@@ -56,8 +57,8 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | Subpath(s) | Optional Peers Needed |
 | :--- | :--- |
 | `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
-| `./pdf-canvas` | `@radix-ui/react-slot`, `pdfjs-dist` (`>=4.0.0`, optional when injecting `pdfjsLib`) |
-| `./pdf` | `@radix-ui/react-slot`, `pdfjs-dist` (`>=4.0.0`), `react-pdf` (`^10.0.0`) |
+| `./pdf-canvas` | `@radix-ui/react-slot`, `pdfjs-dist` (`>=4.0.0`, referenced in `.d.ts`; optional at runtime when injecting `pdfjsLib`) |
+| `./pdf` | `@radix-ui/react-slot`, `react-pdf` (`^10.0.0`), `pdfjs-dist` (`>=4.0.0`, peer of `react-pdf`) |
 | `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
 | `./dialog`, `./sheet` | `@radix-ui/react-dialog` |
 | `./select` | `@radix-ui/react-select` |
@@ -67,17 +68,17 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./toast` | `@radix-ui/react-toast` |
 | `./popover` | `@radix-ui/react-popover` |
 | `./tooltip` | `@radix-ui/react-tooltip` |
-| `./drawer` | `vaul` (`^1.1.2`) |
+| `./drawer` | `vaul` (`^1.1.2`), `@radix-ui/react-dialog` (referenced in `dist/drawer.d.ts` via `vaul`; required under strict PnP & `skipLibCheck: false`) |
 | `./command` | `@radix-ui/react-dialog`, `cmdk` (`^1.1.1`) |
-| `./combobox` | `@radix-ui/react-dialog`, `@radix-ui/react-popover`, `@radix-ui/react-slot`, `cmdk` (`^1.1.1`) |
-| `./async-select` | `@radix-ui/react-dialog`, `cmdk` (`^1.1.1`) |
+| `./combobox` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `cmdk` (`^1.1.1`) |
+| `./async-select` | `cmdk` (`^1.1.1`) |
 | `./calendar` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `react-day-picker` (`^9.14.0`) |
 | `./date-range-picker` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `date-fns` (`^4.1.0`), `react-day-picker` (`^9.14.0`) |
 | `./form` | `@radix-ui/react-label`, `@radix-ui/react-slot`, `react-hook-form` (`^7.72.0`) |
 | `./chart` | `@radix-ui/react-slot`, `recharts` (`>=3.0.0 <4.0.0`) |
 | `./carousel` | `@radix-ui/react-slot`, `embla-carousel-react` (`^8.6.0`) |
 | `./confetti` | `canvas-confetti` (`^1.9.4`) |
-| `.` (root barrel) | All `@radix-ui/react-*` primitives listed in `packages/ui/package.json`, plus `sonner`, `input-otp`, `react-resizable-panels` (zero heavy peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`) |
+| `.` (root barrel) | All 27 `@radix-ui/react-*` primitives listed in `packages/ui/package.json`, plus `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers: `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `date-fns`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`) |
 
 ### C. Why Optional Peers Instead of a New `ui-primitives` Package in `0.x`?
 
@@ -91,7 +92,7 @@ No breaking removals happen until every gate below is green across at least two 
 
 | Milestone | Scope | Exit Gate |
 | :--- | :--- | :--- |
-| **Phase 1 — Packaging & Layer Stability (`v0.32.0`, this PR)** | Optional Radix/widget peers on `@abeta.dev/ui`, optional `qrcode` peer on `@abeta.dev/india`, `@abeta.dev/core` peer range alignment, Tailwind v4 `@layer components` fix in `tokens-base.css`/`theme.css`, `COMPATIBILITY.md`. | Zero-Radix Vite + Tailwind 4 + React 19 client & SSR build; Tailwind 4.3 layer-order & host-token fixture test green; pure backend zero-`qrcode` fixture green. |
+| **Phase 1 — Packaging & Layer Stability (`v0.32.0`, this PR)** | Optional Radix/widget peers on `@abeta.dev/ui`, isolated `@abeta.dev/india/upi-qr` leaf & optional `qrcode` peer, `@abeta.dev/talent` leaf imports & minimal peers, pure structural `@abeta.dev/ui/hooks/use-toast` `.d.ts`, `@abeta.dev/core` peer range alignment, Tailwind v4 `@layer base` / `@layer components` cascade fix in `theme.css`/`tokens-base.css`, `COMPATIBILITY.md` with compiled-dist parity test. | Zero-Radix Vite + React 19 + `tsc --skipLibCheck false` client & SSR build (Fixture 3); `@abeta.dev/india/react` without `qrcode` in Node ESM + Vite SSR + esbuild (Fixture 4); standalone `@abeta.dev/talent` Vite client + SSR build (Fixture 5); Tailwind 4.3 layer-order & host-token fixture tests green; pure backend zero-`qrcode` fixture green (Fixture 1). |
 | **Phase 2 — Compliance & Runtime Parity (`v0.33.0`, planned)** | Cross-repo golden tax vectors (`go-fintech-india` ↔ `@abeta.dev/india`), `core/utils/webview` helpers, `pdf-canvas` browser fixture & Vite `?url` `workerSrc` recipe. | 100% golden-vector parity test pass; headless browser PDF test verified or explicitly documented where Chromium is absent. |
 | **Phase 3 — Sunset Audit & Deprecation Drain (`v0.34.0`+)** | Audit every active entry in [`deprecations.json`](./deprecations.json) (`@abeta.dev/react-libs`, `@abeta.dev/react-libs/analytics`, `AmountSummaryItem.tax_rate`, `transportCost`, `tdsPercentage`, `@abeta.dev/ui` `ImpersonationBanner`, `tokens-base.css` `@layer abeta-ui` placement). | Downstream consumer dry-run shows zero active uses of deprecated APIs; codemods or exact search/replace tables published in `MIGRATION.md`. |
-| **Phase 4 — Release Candidate & `v1.0.0` Freeze** | Real-browser E2E matrix (390px mobile + desktop, Light/Dark contrast, screen-reader spot checks on `DataSheet`, `Dialog`, `NotificationBellInbox`), lockstep SemVer `1.0.0` peer ranges (`>=1.0.0 <2.0.0`), zero `--ignore-rules` `attw`, Sigstore provenance publish, and archive legacy omnibus `@abeta.dev/react-libs`. | 100% green CI + Playwright visual/a11y suite + 2-week RC soak with zero P0/P1 regressions across downstream apps. |
+| **Phase 4 — Release Candidate & `v1.0.0` Freeze** | Real-browser E2E matrix (390px mobile + desktop, Light/Dark contrast, screen-reader spot checks on `DataSheet`, `Dialog`, `NotificationBellInbox`), React 18 CI verification lane, lockstep SemVer `1.0.0` peer ranges (`>=1.0.0 <2.0.0`), zero `--ignore-rules` `attw`, Sigstore provenance publish, and archive legacy omnibus `@abeta.dev/react-libs`. | 100% green CI + Playwright visual/a11y suite + 2-week RC soak with zero P0/P1 regressions across downstream apps. |

@@ -3,11 +3,15 @@
  * Accessible, high-performance React 19 UI component primitives built with
  * Tailwind CSS v4 and Radix UI.
  *
- * Zero-Optional-Peer Root Guarantee:
- * Every component exported from the `@abeta.dev/ui` root barrel requires zero
- * optional peer dependencies (`vite build` & `vite build --ssr` succeed out of
- * the box with no optional peers installed). Components backed by heavy optional
- * peers are exported exclusively from their dedicated leaf subpaths:
+ * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation (`v0.32.0`):
+ * All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
+ * `react-resizable-panels` are optional peers; consumers importing any of the
+ * 17 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./chip`,
+ * `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`,
+ * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`)
+ * require zero Radix packages. Heavy optional-peer widgets remain isolated exclusively
+ * on their dedicated leaf subpaths (never re-exported from the root barrel):
  * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
  * - `@abeta.dev/ui/drawer` (`vaul`)
  * - `@abeta.dev/ui/calendar`, `@abeta.dev/ui/date-range-picker` (`react-day-picker`)

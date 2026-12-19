@@ -11,6 +11,7 @@ import {
   type Row,
   type RowSelectionState,
   type SortingState,
+  type Table as TanStackTable,
 } from "@tanstack/react-table";
 import { copyTextSafe } from "@abeta.dev/core/utils";
 import { cn } from "../lib/utils";
@@ -26,7 +27,9 @@ import { SheetGrid } from "./sheet-grid";
 import { SheetLoadMoreFooter } from "./sheet-load-more";
 import { SheetToolbar } from "./sheet-toolbar";
 import {
+  DEFAULT_DATA_SHEET_LABELS,
   resolveDataSheetLabels,
+  SELECT_COLUMN_ID,
   type DataSheetColumnMeta,
   type DataSheetProps,
   type DataSheetSelection,
@@ -38,11 +41,38 @@ import { useSheetKeyboard } from "./use-sheet-keyboard";
 import { useSheetLoadMore } from "./use-sheet-load-more";
 import { useSheetState } from "./use-sheet-state";
 
-const SELECT_COLUMN_ID = "__sheet_select__";
+type SelectionCheckboxLabels = Pick<ResolvedDataSheetLabels, "selectAllRows" | "selectRow">;
 
-function buildSelectionColumn<TData>(
-  labels: ResolvedDataSheetLabels
-): ColumnDef<TData, unknown> {
+const SelectionLabelsContext = React.createContext<SelectionCheckboxLabels>({
+  selectAllRows: DEFAULT_DATA_SHEET_LABELS.selectAllRows,
+  selectRow: DEFAULT_DATA_SHEET_LABELS.selectRow,
+});
+
+function SelectionHeaderCheckbox<TData>({ table }: { table: TanStackTable<TData> }) {
+  const { selectAllRows } = React.useContext(SelectionLabelsContext);
+  return (
+    <SheetCheckbox
+      checked={table.getIsAllRowsSelected()}
+      indeterminate={table.getIsSomeRowsSelected()}
+      onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
+      ariaLabel={selectAllRows}
+    />
+  );
+}
+
+function SelectionRowCheckbox<TData>({ row }: { row: Row<TData> }) {
+  const { selectRow } = React.useContext(SelectionLabelsContext);
+  return (
+    <SheetCheckbox
+      checked={row.getIsSelected()}
+      indeterminate={row.getIsSomeSelected()}
+      onCheckedChange={(checked) => row.toggleSelected(checked)}
+      ariaLabel={selectRow(row.index)}
+    />
+  );
+}
+
+function buildSelectionColumn<TData>(): ColumnDef<TData, unknown> {
   return {
     id: SELECT_COLUMN_ID,
     size: 48,
@@ -52,22 +82,8 @@ function buildSelectionColumn<TData>(
     enableHiding: false,
     enableResizing: false,
     meta: { pinned: "left", align: "center" } satisfies DataSheetColumnMeta<TData>,
-    header: ({ table }) => (
-      <SheetCheckbox
-        checked={table.getIsAllRowsSelected()}
-        indeterminate={table.getIsSomeRowsSelected()}
-        onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
-        ariaLabel={labels.selectAllRows}
-      />
-    ),
-    cell: ({ row }) => (
-      <SheetCheckbox
-        checked={row.getIsSelected()}
-        indeterminate={row.getIsSomeSelected()}
-        onCheckedChange={(checked) => row.toggleSelected(checked)}
-        ariaLabel={labels.selectRow(row.index)}
-      />
-    ),
+    header: ({ table }) => <SelectionHeaderCheckbox table={table} />,
+    cell: ({ row }) => <SelectionRowCheckbox row={row} />,
   };
 }
 
@@ -147,8 +163,8 @@ export function resolveSelectionProps(
   value: RowSelectionState | undefined;
   onChange: ((next: RowSelectionState) => void) | undefined;
 } {
-  const shorthand: DataSheetSelection | undefined = props.selection;
-  const obj = typeof shorthand === "object" ? shorthand : undefined;
+  const shorthand: DataSheetSelection | null | undefined = props.selection;
+  const obj = typeof shorthand === "object" && shorthand !== null ? shorthand : undefined;
   return {
     enabled: props.enableRowSelection ?? (shorthand === true || obj !== undefined),
     value: props.rowSelection ?? obj?.value,
@@ -246,14 +262,62 @@ function useSheetIoHandlers<TData>({
   const handleStartEdit = React.useCallback(
     (coord: SheetCellCoord) => {
       if (readOnly) return;
+      const col = visibleColumns.at(coord.col);
+      const meta = col?.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
+      if (meta?.editable === false) return;
       findGridCell(gridRef.current, coord)
         ?.querySelector<HTMLButtonElement>('[data-sheet-edit-trigger="true"]')
         ?.click();
     },
-    [gridRef, readOnly]
+    [gridRef, readOnly, visibleColumns]
   );
 
   return { handleCopyRange, handleCopyAllTsv, handleExportCsv, handleStartEdit };
+}
+
+function useSheetTableInstance<TData>(options: {
+  data: TData[];
+  columns: ColumnDef<TData, unknown>[];
+  getRowId: DataSheetProps<TData>["getRowId"];
+  enableColumnResizing: boolean;
+  enableRowSelection: boolean;
+  sorting: SortingState;
+  setSorting: React.Dispatch<React.SetStateAction<SortingState>>;
+  globalFilter: string;
+  setGlobalFilter: React.Dispatch<React.SetStateAction<string>>;
+  sheetState: ReturnType<typeof useSheetState>;
+  selectionState: RowSelectionState;
+  setSelection: (updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)) => void;
+}) {
+  const effectiveColumns = React.useMemo<ColumnDef<TData, unknown>[]>(
+    () => (options.enableRowSelection ? [buildSelectionColumn<TData>(), ...options.columns] : options.columns),
+    [options.columns, options.enableRowSelection]
+  );
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 hook intentionally returns mutable table methods
+  return useReactTable({
+    data: options.data,
+    columns: effectiveColumns,
+    ...(options.getRowId ? { getRowId: options.getRowId } : {}),
+    state: {
+      sorting: options.sorting,
+      globalFilter: options.globalFilter,
+      columnSizing: options.sheetState.columnSizing,
+      columnVisibility: options.sheetState.columnVisibility,
+      rowSelection: options.selectionState,
+    },
+    columnResizeMode: "onChange",
+    enableColumnResizing: options.enableColumnResizing,
+    enableRowSelection: options.enableRowSelection,
+    onSortingChange: options.setSorting,
+    onGlobalFilterChange: options.setGlobalFilter,
+    onColumnSizingChange: options.sheetState.onColumnSizingChange,
+    onColumnVisibilityChange: options.sheetState.onColumnVisibilityChange,
+    onRowSelectionChange: options.setSelection,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+  });
 }
 
 function useDataSheetController<TData>(props: DataSheetProps<TData>) {
@@ -274,49 +338,35 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     loadMore,
     hasMore,
     isLoadingMore,
+    onLoadMoreError,
   } = props;
-  const {
-    enabled: enableRowSelection,
-    value: controlledSelection,
-    onChange: onRowSelectionChange,
-  } = resolveSelectionProps(props);
+  const sel = resolveSelectionProps(props);
 
   const labels = React.useMemo(() => resolveDataSheetLabels(labelOverrides), [labelOverrides]);
+  const selectionLabels = React.useMemo<SelectionCheckboxLabels>(
+    () => ({ selectAllRows: labels.selectAllRows, selectRow: labels.selectRow }),
+    [labels.selectAllRows, labels.selectRow]
+  );
   const sheetState = useSheetState({ storageKey, storageAdapter, defaultDensity });
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
   const [globalFilter, setGlobalFilter] = React.useState("");
-  const [selectionState, setSelection] = useControlledRowSelection(controlledSelection, onRowSelectionChange);
+  const [selectionState, setSelection] = useControlledRowSelection(sel.value, sel.onChange);
   const [copiedFeedback, flashCopied] = useTransientCopiedFlag();
   const gridRef = React.useRef<HTMLTableElement | null>(null);
 
-  const effectiveColumns = React.useMemo<ColumnDef<TData, unknown>[]>(
-    () => (enableRowSelection ? [buildSelectionColumn<TData>(labels), ...columns] : columns),
-    [columns, enableRowSelection, labels]
-  );
-
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 hook intentionally returns mutable table methods
-  const table = useReactTable({
+  const table = useSheetTableInstance({
     data,
-    columns: effectiveColumns,
-    ...(getRowId ? { getRowId } : {}),
-    state: {
-      sorting,
-      globalFilter,
-      columnSizing: sheetState.columnSizing,
-      columnVisibility: sheetState.columnVisibility,
-      rowSelection: selectionState,
-    },
-    columnResizeMode: "onChange",
+    columns,
+    getRowId,
     enableColumnResizing,
-    enableRowSelection,
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
-    onColumnSizingChange: sheetState.onColumnSizingChange,
-    onColumnVisibilityChange: sheetState.onColumnVisibilityChange,
-    onRowSelectionChange: setSelection,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
+    enableRowSelection: sel.enabled,
+    sorting,
+    setSorting,
+    globalFilter,
+    setGlobalFilter,
+    sheetState,
+    selectionState,
+    setSelection,
   });
 
   const rows = table.getRowModel().rows;
@@ -342,19 +392,21 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     isLoadingMore,
     loadedCount: data.length,
     labels,
+    onLoadMoreError,
   });
 
+  const hasFilter = globalFilter.trim().length > 0;
   const keyboard = useSheetKeyboard({
     rowCount: rows.length,
     colCount: visibleColumns.length,
     onStartEdit: io.handleStartEdit,
-    onToggleRowSelection: enableRowSelection ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
+    onToggleRowSelection: sel.enabled ? (rowIdx) => rows.at(rowIdx)?.toggleSelected() : undefined,
     onCopyRange: io.handleCopyRange,
     onFocusCell: handleFocusCell,
-    onReachEnd: loadState.canLoadMore ? loadState.trigger : undefined,
+    onReachEnd: !hasFilter && loadState.canLoadMore ? loadState.trigger : undefined,
   });
 
-  return { labels, sheetState, globalFilter, setGlobalFilter, copiedFeedback, gridRef, table, io, keyboard, loadState };
+  return { labels, selectionLabels, sheetState, globalFilter, setGlobalFilter, hasFilter, copiedFeedback, gridRef, table, io, keyboard, loadState };
 }
 
 /**
@@ -413,27 +465,30 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
         toolbarEnd={toolbarEnd}
         labels={ctrl.labels}
       />
-      <SheetGrid
-        table={ctrl.table}
-        density={ctrl.sheetState.density}
-        enableColumnResizing={enableColumnResizing}
-        activeCell={ctrl.keyboard.activeCell}
-        selectionRange={ctrl.keyboard.selectionRange}
-        onCellClick={ctrl.keyboard.handleCellClick}
-        onCellKeyDown={ctrl.keyboard.handleCellKeyDown}
-        gridRef={ctrl.gridRef}
-        caption={caption}
-        maxHeightClassName={maxHeightClassName}
-        hasFilter={ctrl.globalFilter.trim().length > 0}
-        labels={ctrl.labels}
-        getRowTone={getRowTone}
-        busy={ctrl.loadState.busy}
-      />
+      <SelectionLabelsContext.Provider value={ctrl.selectionLabels}>
+        <SheetGrid
+          table={ctrl.table}
+          density={ctrl.sheetState.density}
+          enableColumnResizing={enableColumnResizing}
+          activeCell={ctrl.keyboard.activeCell}
+          selectionRange={ctrl.keyboard.selectionRange}
+          onCellClick={ctrl.keyboard.handleCellClick}
+          onCellKeyDown={ctrl.keyboard.handleCellKeyDown}
+          gridRef={ctrl.gridRef}
+          caption={caption}
+          maxHeightClassName={maxHeightClassName}
+          hasFilter={ctrl.hasFilter}
+          labels={ctrl.labels}
+          getRowTone={getRowTone}
+          busy={ctrl.loadState.busy}
+        />
+      </SelectionLabelsContext.Provider>
       {loadMore ? (
         <SheetLoadMoreFooter
           busy={ctrl.loadState.busy}
           hasMore={hasMore}
           showAllLoaded={ctrl.loadState.hasAppended && !hasMore}
+          errorMessage={ctrl.loadState.errorMessage}
           announcement={ctrl.loadState.announcement}
           onLoadMore={ctrl.loadState.trigger}
           labels={ctrl.labels}

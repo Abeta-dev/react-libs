@@ -404,7 +404,7 @@
       "version": "0.33.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with zero-optional-peer root barrel, collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -1881,7 +1881,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 59,
+          "symbolCount": 63,
           "symbols": [
             "DEFAULT_DATA_SHEET_LABELS",
             "DataSheet",
@@ -1903,6 +1903,7 @@
             "LegacyPrefsAdapter",
             "MigrateLegacyPrefsResult",
             "MigrateLegacyPrefsStatus",
+            "ParsedSheetPrefs",
             "ResolvedDataSheetLabels",
             "SHEET_PREFS_VERSION",
             "SheetCellCoord",
@@ -1915,6 +1916,7 @@
             "SheetGridProps",
             "SheetLoadMoreFooter",
             "SheetLoadMoreFooterProps",
+            "SheetLoadMoreStatus",
             "SheetPersistedState",
             "SheetPrefs",
             "SheetSelectionRange",
@@ -1929,6 +1931,7 @@
             "UseSheetStateResult",
             "copySheetTsv",
             "createSheetColumns",
+            "defineSheetColumn",
             "exportSheetCsv",
             "extractSheetMatrix",
             "formatSelectionTsv",
@@ -1937,6 +1940,7 @@
             "normalizeSelectionRange",
             "normalizeSheetPrefs",
             "parseSheetPrefs",
+            "parseSheetPrefsDetailed",
             "resolveSelectionProps",
             "serializeSheetPrefs",
             "useSheetKeyboard",
@@ -2518,7 +2522,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 8,
+          "symbolCount": 11,
           "symbols": [
             "AmountSummaryCardIndia",
             "AmountSummaryCardIndiaProps",
@@ -2527,7 +2531,25 @@
             "LanguageToggle",
             "LanguageToggleProps",
             "UpiQrCard",
-            "UpiQrCardProps"
+            "UpiQrCardProps",
+            "UpiQrDataUrlOptions",
+            "UpiQrEngine",
+            "UpiQrSvgOptions"
+          ]
+        },
+        {
+          "subpath": "./upi-qr",
+          "importPath": "@abeta.dev/india/upi-qr",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "UpiQrCard",
+            "UpiQrCardProps",
+            "UpiQrDataUrlOptions",
+            "UpiQrEngine",
+            "UpiQrSvgOptions"
           ]
         }
       ]
@@ -2544,6 +2566,26 @@
       "docsUrl": "https://github.com/Abeta-dev/react-libs/blob/main/packages/talent/README.md",
       "skillPath": "skills/react-libs-talent/SKILL.md",
       "peerDependencies": [
+        {
+          "name": "@abeta.dev/core",
+          "range": ">=0.31.0 <1.0.0",
+          "optional": false
+        },
+        {
+          "name": "@abeta.dev/ui",
+          "range": ">=0.32.0 <1.0.0",
+          "optional": false
+        },
+        {
+          "name": "@radix-ui/react-dialog",
+          "range": "^1.1.15",
+          "optional": false
+        },
+        {
+          "name": "@radix-ui/react-slot",
+          "range": "^1.2.4",
+          "optional": false
+        },
         {
           "name": "canvas-confetti",
           "range": "^1.9.4",

@@ -79,6 +79,8 @@ export function getExportedSymbols() {
     'packages/ui/src/data-display/carousel.tsx',
     'packages/ui/src/feedback/success-micro-interaction.tsx',
     'packages/india/src/index.ts',
+    'packages/india/src/react/index.ts',
+    'packages/india/src/upi-qr/index.tsx',
     'packages/talent/src/index.ts',
     'packages/talent/src/components/match-score-gauge.tsx',
     'packages/auth/src/index.ts',

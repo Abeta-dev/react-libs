@@ -1,18 +1,28 @@
 import type * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
-import type { DataSheetColumnMeta } from "./types";
+import type { CellContext, ColumnDef } from "@tanstack/react-table";
+import { SHEET_FORBIDDEN_KEYS } from "./prefs-storage";
+import { SELECT_COLUMN_ID, type DataSheetColumnMeta } from "./types";
 
 /**
  * Simple, TanStack-free column description. Convert with {@link createSheetColumns}
  * (Adapter pattern) so consumers never touch `ColumnDef` / `meta` directly.
  */
-export interface SheetColumn<TData> {
-  /** Stable column id (required when `accessor` is a function; defaults to the accessor key). */
+export interface SheetColumn<TData, TValue = unknown> {
+  /**
+   * Stable column id persisted in layout preferences.
+   * Required when `accessor` is a function or omitted (never derived from localized `header`).
+   * Defaults to the property name when `accessor` is a string key.
+   */
   id?: string | undefined;
-  /** Header content. Plain strings are also used for CSV/TSV export and the column picker. */
+  /** Header content. Plain strings are also used for CSV/TSV export and the column picker unless `exportHeader` is provided. */
   header: React.ReactNode;
-  /** Property key or value getter. Omit for display-only columns that only use `render`. */
-  accessor?: (keyof TData & string) | ((row: TData, index: number) => unknown) | undefined;
+  /** Plain-text label for CSV/TSV export, column visibility menu, and resize aria-label (recommended for non-string `header`). */
+  exportHeader?: string | undefined;
+  /**
+   * Property key or value getter (`sourceIndex` is the zero-based index in the source `data` array).
+   * Omit for display-only columns that only use `render`.
+   */
+  accessor?: (keyof TData & string) | ((row: TData, sourceIndex: number) => TValue) | undefined;
   /** Initial width in px. */
   width?: number | undefined;
   /** Minimum width in px while resizing. */
@@ -26,62 +36,147 @@ export interface SheetColumn<TData> {
   sortable?: boolean | undefined;
   /** Allow hiding via the column picker (default: `true`). */
   hideable?: boolean | undefined;
-  /** Custom cell renderer. */
-  render?: ((value: unknown, row: TData, index: number) => React.ReactNode) | undefined;
+  /** Custom cell renderer (`sourceIndex` is the zero-based index in the source `data` array). */
+  render?: ((value: TValue, row: TData, sourceIndex: number) => React.ReactNode) | undefined;
   /** Plain value used for export and range copy (defaults to the accessor value). */
   exportValue?: ((row: TData) => unknown) | undefined;
   /** Footer content or computed footer. */
   footer?: React.ReactNode | ((rows: readonly TData[]) => React.ReactNode) | undefined;
-  /** Marks the column as inline-editable (F2/Enter). */
+  /**
+   * Metadata hint marking the column as editable (sets `data-editable="true"` on body cells;
+   * pair with `Editable*Cell` in `render` to enable F2/Enter inline editing, or set `false` to block it).
+   */
   editable?: boolean | undefined;
 }
 
-function resolveColumnId<TData>(column: SheetColumn<TData>, index: number): string {
-  if (column.id) return column.id;
-  if (typeof column.accessor === "string") return column.accessor;
-  if (typeof column.header === "string" && column.header.length > 0) return column.header;
-  throw new Error(`createSheetColumns: column at index ${index} needs an \`id\` (function accessor or non-text header).`);
+/**
+ * Type-safe helper that infers the `render` value type from a string property key or
+ * getter `accessor` and widens cleanly for heterogeneous arrays passed to {@link createSheetColumns}.
+ */
+export function defineSheetColumn<TData, K extends keyof TData & string>(
+  column: Omit<SheetColumn<TData, TData[K]>, "accessor"> & { accessor: K }
+): SheetColumn<TData, unknown>;
+export function defineSheetColumn<TData, TValue>(
+  column: Omit<SheetColumn<TData, TValue>, "accessor"> & {
+    id: string;
+    accessor: (row: TData, sourceIndex: number) => TValue;
+  }
+): SheetColumn<TData, unknown>;
+export function defineSheetColumn<TData>(
+  column: Omit<SheetColumn<TData, undefined>, "accessor"> & {
+    id: string;
+    accessor?: undefined;
+  }
+): SheetColumn<TData, unknown>;
+export function defineSheetColumn<TData, TValue = unknown>(
+  column: SheetColumn<TData, TValue>
+): SheetColumn<TData, unknown> {
+  const { render, ...rest } = column;
+  return {
+    ...rest,
+    ...(render
+      ? {
+          render: (value: unknown, row: TData, sourceIndex: number) =>
+            render(value as TValue, row, sourceIndex),
+        }
+      : {}),
+  };
 }
 
-function toMeta<TData>(column: SheetColumn<TData>): DataSheetColumnMeta<TData> {
+function assertValidColumnId(id: string, index: number): string {
+  if (id.trim().length === 0) {
+    throw new Error(`createSheetColumns: column at index ${index} has an empty or whitespace \`id\`.`);
+  }
+  if (SHEET_FORBIDDEN_KEYS.has(id)) {
+    throw new Error(`createSheetColumns: column at index ${index} uses forbidden \`id\` "${id}".`);
+  }
+  if (id === SELECT_COLUMN_ID) {
+    throw new Error(
+      `createSheetColumns: column at index ${index} uses reserved \`id\` "${SELECT_COLUMN_ID}".`
+    );
+  }
+  return id;
+}
+
+function resolveColumnId<TData, TValue>(
+  column: SheetColumn<TData, TValue>,
+  index: number
+): string {
+  if (column.id !== undefined) return assertValidColumnId(column.id, index);
+  if (typeof column.accessor === "string") return assertValidColumnId(column.accessor, index);
+  throw new Error(
+    `createSheetColumns: column at index ${index} needs an \`id\` (required for function accessors and display-only columns).`
+  );
+}
+
+function readOwnRowProperty<TData>(row: TData, key: string): unknown {
+  if (row === null || row === undefined || typeof row !== "object") return undefined;
+  if (!Object.prototype.hasOwnProperty.call(row, key)) return undefined;
+  return Object.getOwnPropertyDescriptor(row, key)?.value;
+}
+
+function toMeta<TData, TValue>(column: SheetColumn<TData, TValue>): DataSheetColumnMeta<TData> {
   const meta: DataSheetColumnMeta<TData> = {};
   if (column.pin) meta.pinned = column.pin;
   if (column.align) meta.align = column.align;
-  if (column.editable) meta.editable = true;
+  if (column.editable !== undefined) meta.editable = column.editable;
   if (column.exportValue) meta.exportValue = column.exportValue;
-  if (typeof column.header === "string") meta.exportHeader = column.header;
+  const exportHeader =
+    column.exportHeader ?? (typeof column.header === "string" ? column.header : undefined);
+  if (exportHeader !== undefined) meta.exportHeader = exportHeader;
   if (column.footer !== undefined) meta.footerValue = column.footer;
   return meta;
 }
 
-function toColumnDef<TData>(column: SheetColumn<TData>, index: number): ColumnDef<TData, unknown> {
+function toColumnDef<TData>(
+  column: SheetColumn<TData, unknown>,
+  index: number
+): ColumnDef<TData, unknown> {
   const id = resolveColumnId(column, index);
   const { accessor, render } = column;
-  const def: Record<string, unknown> = {
+  const header: ColumnDef<TData, unknown>["header"] =
+    typeof column.header === "string" ? column.header : () => column.header;
+
+  const base = {
     id,
-    header: column.header,
+    header,
     enableSorting: column.sortable === true,
     enableHiding: column.hideable !== false,
     meta: toMeta(column),
+    ...(column.width !== undefined ? { size: column.width } : {}),
+    ...(column.minWidth !== undefined ? { minSize: column.minWidth } : {}),
+    ...(column.maxWidth !== undefined ? { maxSize: column.maxWidth } : {}),
+    ...(render
+      ? {
+          cell: ({ getValue, row }: CellContext<TData, unknown>) =>
+            render(getValue(), row.original, row.index),
+        }
+      : {}),
   };
-  if (typeof accessor === "string") def.accessorFn = (row: TData) => Reflect.get(row as object, accessor);
-  else if (typeof accessor === "function") def.accessorFn = accessor;
-  if (column.width !== undefined) def.size = column.width;
-  if (column.minWidth !== undefined) def.minSize = column.minWidth;
-  if (column.maxWidth !== undefined) def.maxSize = column.maxWidth;
-  if (render) {
-    def.cell = ({ getValue, row }: { getValue: () => unknown; row: { original: TData; index: number } }) =>
-      render(getValue(), row.original, row.index);
+
+  if (typeof accessor === "string") {
+    return {
+      ...base,
+      accessorFn: (row: TData) => readOwnRowProperty(row, accessor),
+    } satisfies ColumnDef<TData, unknown>;
   }
-  return def as unknown as ColumnDef<TData, unknown>;
+  if (typeof accessor === "function") {
+    return {
+      ...base,
+      accessorFn: (row: TData, sourceIndex: number) => accessor(row, sourceIndex),
+    } satisfies ColumnDef<TData, unknown>;
+  }
+  return base satisfies ColumnDef<TData, unknown>;
 }
 
 /**
  * Adapts simple {@link SheetColumn} descriptions to TanStack `ColumnDef[]` with
  * `DataSheetColumnMeta`. Pure and referentially safe: memoise the result in the caller
- * (`useMemo`) like any `columns` prop. Throws on duplicate ids (programmer error).
+ * (`useMemo`) like any `columns` prop. Throws on missing, forbidden, reserved, or duplicate ids.
  */
-export function createSheetColumns<TData>(columns: ReadonlyArray<SheetColumn<TData>>): ColumnDef<TData, unknown>[] {
+export function createSheetColumns<TData>(
+  columns: ReadonlyArray<SheetColumn<TData, unknown>>
+): ColumnDef<TData, unknown>[] {
   const seen = new Set<string>();
   return columns.map((column, index) => {
     const def = toColumnDef(column, index);

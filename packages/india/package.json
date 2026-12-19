@@ -71,12 +71,25 @@
         "types": "./dist/react/index.d.cts",
         "default": "./dist/react/index.cjs"
       }
+    },
+    "./upi-qr": {
+      "import": {
+        "types": "./dist/upi-qr/index.d.ts",
+        "default": "./dist/upi-qr/index.js"
+      },
+      "require": {
+        "types": "./dist/upi-qr/index.d.cts",
+        "default": "./dist/upi-qr/index.cjs"
+      }
     }
   },
   "typesVersions": {
     "*": {
       "react": [
         "./dist/react/index.d.ts"
+      ],
+      "upi-qr": [
+        "./dist/upi-qr/index.d.ts"
       ]
     }
   },
@@ -119,6 +132,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "lucide-react": "^0.577.0",
+    "qrcode": "^1.5.4",
     "tsup": "^8.0.0",
     "typescript": "^5.0.0"
   }

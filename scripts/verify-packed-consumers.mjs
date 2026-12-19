@@ -7,15 +7,23 @@
  *
  *   - Fixture 1: Zero-bloat pure backend / RSC consumer (`@abeta.dev/{core,india,analytics,push,mcp}`)
  *     asserting zero `react`, zero `@abeta.dev/ui`, zero `@radix-ui/*`, zero `firebase`, zero `qrcode`.
- *   - Fixture 2: Full React consumer of all 9 tarballs verifying ESM/CJS imports,
+ *   - Fixture 2: Full React consumer of all 9 tarballs verifying ESM/CJS imports (incl. `@abeta.dev/india/upi-qr`),
  *     CSS token exports (`style.css`, `theme.css`, `tokens-base.css`), and strict
  *     `'use client'` vs universal directive boundaries.
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
- *     (`vite build --ssr`) consumer installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`,
- *     `react`, `react-dom`, and `lucide-react` — proving all 14 zero-Radix leaf subpaths
- *     plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`, and `@abeta.dev/ui/tokens-base.css`
- *     build cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
+ *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
+ *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
+ *     — proving all 14 zero-Radix leaf subpaths plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     `@abeta.dev/ui/hooks/use-toast`, and `@abeta.dev/ui/tokens-base.css` build and typecheck
+ *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
+ *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
+ *     (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) succeed cleanly in
+ *     Node ESM, Vite SSR (`vite build --ssr`), AND esbuild (`esbuild --bundle`).
+ *   - Fixture 5: Standalone `@abeta.dev/talent` consumer installing ONLY its minimal peers
+ *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`,
+ *     `lucide-react`, `react`, `react-dom`) — proving `vite build`, `vite build --ssr`, and
+ *     SSR `renderToString` succeed without installing the rest of `@abeta.dev/ui`'s optional peers.
  */
 
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,6 +37,12 @@ const tarballs = join(scratch, 'tarballs');
 const indiaFixture = join(scratch, 'fixture-india-backend');
 const fullFixture = join(scratch, 'fixture-full-react');
 const zeroPeerViteFixture = join(scratch, 'fixture-zero-peer-vite');
+const indiaNoQrFixture = join(scratch, 'fixture-india-no-qrcode');
+const talentStandaloneFixture = join(scratch, 'fixture-talent-standalone');
+
+const viteBin = join(root, 'node_modules', '.bin', 'vite');
+const tscBin = join(root, 'node_modules', '.bin', 'tsc');
+const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
 
 function run(command, args, cwd = root) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
@@ -192,7 +206,7 @@ for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, indiaPkgName, ana
   }
 }
 
-console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{core,india,analytics,push,mcp} verified (zero React/UI/Radix bloat, no client directive).');
+console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{core,india,analytics,push,mcp} verified (zero React/UI/Radix/qrcode bloat, no client directive).');
 `
   );
   run('node', ['verify.mjs'], indiaFixture);
@@ -259,7 +273,7 @@ const startsWithClientDirective = (source) =>
   ["'", '"'].some((quote) => source.trimStart().startsWith(\`\${quote}use client\${quote}\`));
 const containsClientDirective = (source) => /['"]use client['"]/.test(source);
 
-// 1. Verify runtime ESM imports across all 9 packages + new v0.28 leaf subpaths
+// 1. Verify runtime ESM imports across all 9 packages + leaf subpaths
 const importTargets = [
   corePkgName,
   \`\${corePkgName}/utils\`,
@@ -297,6 +311,7 @@ const importTargets = [
   \`\${uiPkgName}/hooks/use-toast\`,
   indiaPkgName,
   \`\${indiaPkgName}/react\`,
+  \`\${indiaPkgName}/upi-qr\`,
   talentPkgName,
   authPkgName,
   \`\${authPkgName}/core\`,
@@ -364,6 +379,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
+  \`\${indiaPkgName}/upi-qr\`,
   talentPkgName,
   authPkgName,
   \`\${authPkgName}/react\`,
@@ -414,11 +430,7 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
   );
   run('node', ['verify.mjs'], fullFixture);
 
-  // ── Fixture 3: Zero-Radix / Zero-Optional-Peers Vite Build + Vite SSR Build ──
-  // Installs ONLY @abeta.dev/core, @abeta.dev/ui, react, react-dom, and lucide-react
-  // (ZERO @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, qrcode,
-  // cmdk, vaul, recharts, react-day-picker, react-hook-form, embla-carousel-react,
-  // canvas-confetti, react-pdf, pdfjs-dist, @tanstack/react-table).
+  // ── Fixture 3: Zero-Radix / Zero-Optional-Peers Vite Build + SSR + tsc --skipLibCheck false ──
   mkdirSync(join(zeroPeerViteFixture, 'src'), { recursive: true });
   writeFileSync(
     join(zeroPeerViteFixture, 'package.json'),
@@ -433,6 +445,10 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
           'lucide-react': '^0.577.0',
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
+        },
+        devDependencies: {
+          '@types/react': '^19.0.0',
+          '@types/react-dom': '^19.0.0',
         },
         overrides: {
           [corePackage.name]: `file:${coreTarball}`,
@@ -472,6 +488,97 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     }
   }
 
+  // Strict TypeScript check with --skipLibCheck false covering ALL 17 zero-Radix subpaths incl. hooks/use-toast
+  writeFileSync(
+    join(zeroPeerViteFixture, 'tsconfig.json'),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: [],
+        },
+        include: ['src/typecheck.tsx'],
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(zeroPeerViteFixture, 'src', 'typecheck.tsx'),
+    `import { cn } from '@abeta.dev/core';
+import { useLocalStorage } from '@abeta.dev/core/hooks';
+import { safeHttpUrl } from '@abeta.dev/ui/utils';
+import { useDebounce } from '@abeta.dev/ui/hooks';
+import { useToast, toast } from '@abeta.dev/ui/hooks/use-toast';
+import { Card, CardContent } from '@abeta.dev/ui/card';
+import { Badge } from '@abeta.dev/ui/badge';
+import { Input } from '@abeta.dev/ui/input';
+import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
+import { DataTable } from '@abeta.dev/ui/data-table';
+import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
+import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
+import { RagBadge } from '@abeta.dev/ui/rag-badge';
+import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
+import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { InfoTip } from '@abeta.dev/ui/info-tip';
+import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
+import { NativeSelect } from '@abeta.dev/ui/native-select';
+import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+
+export function TypecheckedZeroRadixApp() {
+  const [val] = useLocalStorage('k', 'v');
+  const d = useDebounce(val, 25);
+  const { toasts, dismiss } = useToast();
+  const safe = safeHttpUrl('https://example.com') ?? '#';
+
+  const trigger = () => {
+    const handle = toast({ title: 'Saved', variant: 'success', duration: 2000 });
+    dismiss(handle.id);
+  };
+
+  return (
+    <main className={cn('p-4')} data-toasts={toasts.length} data-link={safe} onClick={trigger}>
+      <Card>
+        <CardContent>
+          <Badge>{d}</Badge>
+          <Input aria-label="Search" defaultValue="" />
+        </CardContent>
+      </Card>
+      <RagBadge status="verified" label="Healthy" />
+      <AccessibleTabBar
+        tabs={[{ value: 'a', label: 'A' }]}
+        value="a"
+        onValueChange={() => {}}
+        ariaLabel="Tabs"
+      />
+      <RangeInputs min={100} max={500} scale={100} onChange={() => {}} legend="Budget" />
+      <InfoTip content="Info" />
+      <ChipGroup legend="Tags">
+        <Chip selected onSelectedChange={() => {}}>Active</Chip>
+      </ChipGroup>
+      <NativeSelect label="Region" options={[{ value: 'in', label: 'India' }]} />
+      <CountdownUndoToast open message="Archived" onUndo={() => {}} />
+      <ResponsiveDialog open={false} onOpenChange={() => {}} title="Dialog">Body</ResponsiveDialog>
+      <ExpiryAlertStrip title="Alerts" now={new Date('2026-06-01T00:00:00Z')} items={[]} />
+      <Table><TableBody><TableRow><TableCell>Cell</TableCell></TableRow></TableBody></Table>
+      <DataTable columns={[{ key: 'id', header: 'ID' }]} data={[{ id: '1' }]} />
+    </main>
+  );
+}
+`
+  );
+
+  run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 17 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast).');
+
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
     `<!doctype html>
@@ -491,6 +598,7 @@ import { cn } from '@abeta.dev/core';
 import { useLocalStorage, usePlatform, usePWAInstall, useOfflineQueue } from '@abeta.dev/core/hooks';
 import { safeHttpUrl } from '@abeta.dev/ui/utils';
 import { useDebounce } from '@abeta.dev/ui/hooks';
+import { useToast } from '@abeta.dev/ui/hooks/use-toast';
 import { Card, CardContent } from '@abeta.dev/ui/card';
 import { Badge } from '@abeta.dev/ui/badge';
 import { Input } from '@abeta.dev/ui/input';
@@ -509,6 +617,7 @@ import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
 export function ZeroPeerApp() {
   const [val] = useLocalStorage('zero-peer-key', 'ready');
   const debounced = useDebounce(val, 50);
+  const { toasts } = useToast();
   const platform = usePlatform();
   const pwa = usePWAInstall();
   const queue = useOfflineQueue();
@@ -516,7 +625,7 @@ export function ZeroPeerApp() {
 
   return React.createElement(
     'main',
-    { className: cn('p-4', 'space-y-4'), 'data-platform': platform.platformName, 'data-online': String(queue.isOnline), 'data-pwa': String(pwa.canInstall), 'data-link': link },
+    { className: cn('p-4', 'space-y-4'), 'data-platform': platform.platformName, 'data-online': String(queue.isOnline), 'data-pwa': String(pwa.canInstall), 'data-link': link, 'data-toasts': String(toasts.length) },
     React.createElement(
       Card,
       null,
@@ -575,7 +684,6 @@ export function render() {
 `
   );
 
-  const viteBin = join(root, 'node_modules', '.bin', 'vite');
   run(viteBin, ['build', '--outDir', 'dist/client'], zeroPeerViteFixture);
   run(viteBin, ['build', '--ssr', 'src/entry-server.mjs', '--outDir', 'dist/server'], zeroPeerViteFixture);
 
@@ -587,13 +695,275 @@ const ssrEntry = existsSync('./dist/server/entry-server.mjs')
   : './dist/server/entry-server.js';
 const { render } = await import(ssrEntry);
 const html = render();
-if (!html.includes('Zero-Radix Ready') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"')) {
+if (!html.includes('Zero-Radix Ready') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"') || !html.includes('data-toasts="0"')) {
   throw new Error(\`Unexpected Vite SSR output: \${html.slice(0, 300)}\`);
 }
-console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers vite build + vite build --ssr + SSR renderToString verified.');
+console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers tsc (--skipLibCheck false) + vite build + vite build --ssr + SSR renderToString verified.');
 `
   );
   run('node', ['verify-ssr.mjs'], zeroPeerViteFixture);
+
+  // ── Fixture 4: @abeta.dev/india/react WITHOUT qrcode installed (Node ESM + Vite SSR + esbuild) ──
+  mkdirSync(join(indiaNoQrFixture, 'src'), { recursive: true });
+  writeFileSync(
+    join(indiaNoQrFixture, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: 'packed-india-react-no-qrcode-consumer',
+        private: true,
+        type: 'module',
+        dependencies: {
+          react: '^19.0.0',
+          'react-dom': '^19.0.0',
+          'lucide-react': '^0.577.0',
+          [corePackage.name]: `file:${coreTarball}`,
+          [uiPackage.name]: `file:${uiTarball}`,
+          [indiaPackage.name]: `file:${indiaTarball}`,
+        },
+        overrides: {
+          [corePackage.name]: `file:${coreTarball}`,
+          [uiPackage.name]: `file:${uiTarball}`,
+          [indiaPackage.name]: `file:${indiaTarball}`,
+        },
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], indiaNoQrFixture);
+
+  for (const forbidden of ['qrcode', '@radix-ui']) {
+    if (existsSync(join(indiaNoQrFixture, 'node_modules', forbidden))) {
+      throw new Error(`Fixture 4 invariant violated: "${forbidden}" must NOT be installed.`);
+    }
+  }
+
+  writeFileSync(
+    join(indiaNoQrFixture, 'src', 'entry.mjs'),
+    `import React from 'react';
+import { renderToString } from 'react-dom/server';
+import { AmountSummaryCardIndia, LanguageToggle, BilingualTooltip } from '@abeta.dev/india/react';
+
+export function render() {
+  return renderToString(
+    React.createElement(
+      'section',
+      null,
+      React.createElement(AmountSummaryCardIndia, {
+        baseAmount: 50000,
+        gstRate: 18,
+        isIntraState: true,
+        tdsPercentage: 2,
+      }),
+      React.createElement(LanguageToggle, null),
+      React.createElement(
+        BilingualTooltip,
+        { englishText: 'GST', hindiText: 'जीएसटी' },
+        React.createElement('span', null, 'Tax Info')
+      )
+    )
+  );
+}
+`
+  );
+
+  // 4a. Node ESM direct import + renderToString without qrcode
+  writeFileSync(
+    join(indiaNoQrFixture, 'verify-esm.mjs'),
+    `import { render } from './src/entry.mjs';
+const html = render();
+if (!html.includes('50,000') || !html.includes('Tax Info')) {
+  throw new Error(\`Unexpected Fixture 4 Node ESM SSR HTML: \${html.slice(0, 300)}\`);
+}
+console.log('✅ Fixture 4a (Node ESM) passed: @abeta.dev/india/react renders cleanly with zero qrcode installed.');
+`
+  );
+  run('node', ['verify-esm.mjs'], indiaNoQrFixture);
+
+  // 4b. Vite SSR build + execution without qrcode
+  run(viteBin, ['build', '--ssr', 'src/entry.mjs', '--outDir', 'dist/ssr'], indiaNoQrFixture);
+  writeFileSync(
+    join(indiaNoQrFixture, 'verify-vite-ssr.mjs'),
+    `import { existsSync } from 'node:fs';
+const entry = existsSync('./dist/ssr/entry.mjs') ? './dist/ssr/entry.mjs' : './dist/ssr/entry.js';
+const { render } = await import(entry);
+const html = render();
+if (!html.includes('50,000') || !html.includes('Tax Info')) {
+  throw new Error(\`Unexpected Fixture 4 Vite SSR HTML: \${html.slice(0, 300)}\`);
+}
+console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and renders cleanly without qrcode.');
+`
+  );
+  run('node', ['verify-vite-ssr.mjs'], indiaNoQrFixture);
+
+  // 4c. esbuild browser bundle without qrcode
+  run(
+    esbuildBin,
+    [
+      'src/entry.mjs',
+      '--bundle',
+      '--format=esm',
+      '--platform=browser',
+      '--outfile=dist/esbuild-bundle.mjs',
+    ],
+    indiaNoQrFixture
+  );
+  console.log('✅ Fixture 4c (esbuild) passed: @abeta.dev/india/react bundles cleanly with zero qrcode installed.');
+
+  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: slot + dialog) ──
+  mkdirSync(join(talentStandaloneFixture, 'src'), { recursive: true });
+  writeFileSync(
+    join(talentStandaloneFixture, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: 'packed-talent-standalone-consumer',
+        private: true,
+        type: 'module',
+        dependencies: {
+          react: '^19.0.0',
+          'react-dom': '^19.0.0',
+          'lucide-react': '^0.577.0',
+          '@radix-ui/react-slot': talentPackage.peerDependencies['@radix-ui/react-slot'],
+          '@radix-ui/react-dialog': talentPackage.peerDependencies['@radix-ui/react-dialog'],
+          [corePackage.name]: `file:${coreTarball}`,
+          [uiPackage.name]: `file:${uiTarball}`,
+          [talentPackage.name]: `file:${talentTarball}`,
+        },
+        overrides: {
+          [corePackage.name]: `file:${coreTarball}`,
+          [uiPackage.name]: `file:${uiTarball}`,
+          [talentPackage.name]: `file:${talentTarball}`,
+        },
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], talentStandaloneFixture);
+
+  // Assert the remaining optional @abeta.dev/ui peers were NOT installed
+  for (const forbidden of [
+    '@radix-ui/react-accordion',
+    '@radix-ui/react-tabs',
+    '@radix-ui/react-toast',
+    '@radix-ui/react-select',
+    'sonner',
+    'input-otp',
+    'react-resizable-panels',
+    'cmdk',
+    'vaul',
+    'recharts',
+    'qrcode',
+  ]) {
+    const parts = forbidden.split('/');
+    if (existsSync(join(talentStandaloneFixture, 'node_modules', ...parts))) {
+      throw new Error(`Fixture 5 invariant violated: optional peer "${forbidden}" should NOT be installed.`);
+    }
+  }
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'index.html'),
+    `<!doctype html>
+<html lang="en">
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/entry-client.mjs"></script>
+  </body>
+</html>
+`
+  );
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'src', 'app.mjs'),
+    `import React from 'react';
+import {
+  CheckpointRunner,
+  DiagnosticQuiz,
+  ProofOfWorkCard,
+  ProofOfWorkCertificate,
+  PipelineKanban,
+  MatchScoreGauge,
+  RadarSweep,
+  SalaryRangeDisplay,
+} from '@abeta.dev/talent';
+
+export function TalentApp() {
+  return React.createElement(
+    'main',
+    null,
+    React.createElement(CheckpointRunner, {
+      title: 'Standalone Talent Verification',
+      checkpoints: [{ id: '1', title: 'Leaf builds work', completed: true }],
+    }),
+    React.createElement(DiagnosticQuiz, {
+      open: false,
+      onOpenChange: () => {},
+      questions: [{ id: 'q1', title: 'Track?', options: [{ label: 'FE', trackAffinity: 'frontend' }] }],
+      onComplete: () => {},
+    }),
+    React.createElement(ProofOfWorkCard, { item: { title: 'Leaf PR', score: 99, verified: true } }),
+    React.createElement(ProofOfWorkCertificate, {
+      certificateId: 'CERT-1',
+      recipientName: 'Ada Lovelace',
+      projectTitle: 'Modular Packaging',
+      issueDate: '2026-12-19',
+    }),
+    React.createElement(PipelineKanban, {
+      columns: [{ id: 'c1', title: 'Offer', items: [{ id: 'i1', title: 'Candidate 1', score: 95 }] }],
+    }),
+    React.createElement(MatchScoreGauge, { score: 92 }),
+    React.createElement(RadarSweep, { blips: [{ id: 'b1', x: 50, y: 50, label: 'Match' }] }),
+    React.createElement(SalaryRangeDisplay, { min: 30, max: 45, currencySymbol: '₹', unit: 'L' })
+  );
+}
+`
+  );
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'src', 'entry-client.mjs'),
+    `import React from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { TalentApp } from './app.mjs';
+
+const el = document.getElementById('root');
+if (el) {
+  hydrateRoot(el, React.createElement(TalentApp));
+}
+`
+  );
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'src', 'entry-server.mjs'),
+    `import React from 'react';
+import { renderToString } from 'react-dom/server';
+import { TalentApp } from './app.mjs';
+
+export function render() {
+  return renderToString(React.createElement(TalentApp));
+}
+`
+  );
+
+  run(viteBin, ['build', '--outDir', 'dist/client'], talentStandaloneFixture);
+  run(viteBin, ['build', '--ssr', 'src/entry-server.mjs', '--outDir', 'dist/server'], talentStandaloneFixture);
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'verify-ssr.mjs'),
+    `import { existsSync } from 'node:fs';
+const ssrEntry = existsSync('./dist/server/entry-server.mjs')
+  ? './dist/server/entry-server.mjs'
+  : './dist/server/entry-server.js';
+const { render } = await import(ssrEntry);
+const html = render();
+if (!html.includes('Standalone Talent Verification') || !html.includes('Ada Lovelace') || !html.includes('Candidate 1')) {
+  throw new Error(\`Unexpected Fixture 5 Vite SSR output: \${html.slice(0, 300)}\`);
+}
+console.log('✅ Fixture 5 passed: standalone @abeta.dev/talent vite build + vite build --ssr + SSR renderToString verified with minimal peers only.');
+`
+  );
+  run('node', ['verify-ssr.mjs'], talentStandaloneFixture);
 
   const verifiedTarballs = [
     coreTarball,
@@ -606,7 +976,7 @@ console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers vite build +
     mcpTarball,
     rootTarball,
   ].map((t) => basename(t));
-  console.log(`✅ Packed external consumers verified all 9 tarballs: ${verifiedTarballs.join(', ')}.`);
+  console.log(`✅ Packed external consumers verified all 9 tarballs across 5 fixtures: ${verifiedTarballs.join(', ')}.`);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

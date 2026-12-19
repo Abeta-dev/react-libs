@@ -5,7 +5,7 @@ const EXTERNAL = [
   "react/jsx-runtime",
   "react-dom",
   "react-dom/client",
-  "@abeta.dev/ui",
+  /^@abeta\.dev\/ui(\/.*)?$/,
   "clsx",
   "lucide-react",
   "canvas-confetti",

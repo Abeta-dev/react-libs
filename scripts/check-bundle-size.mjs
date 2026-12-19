@@ -155,7 +155,7 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 195,
+    maxRawKb: 205,
     maxGzipKb: 35,
   },
   {
@@ -172,7 +172,7 @@ const BUDGETS = [
   },
   {
     file: 'packages/ui/dist/index.js',
-    label: '@abeta.dev/ui Zero-Peer Root (ESM)',
+    label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 520,
     maxGzipKb: 105,
   },
@@ -215,8 +215,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/data-sheet.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 84,
-    maxGzipKb: 19,
+    maxRawKb: 92,
+    maxGzipKb: 21,
   },
   {
     file: 'packages/ui/dist/info-tip.js',

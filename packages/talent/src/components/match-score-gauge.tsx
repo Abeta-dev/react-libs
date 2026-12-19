@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@abeta.dev/ui";
+import { cn } from "@abeta.dev/ui/utils";
 
 export interface MatchScoreThresholds {
   /** Minimum score for Grade A+ (default: 85) */

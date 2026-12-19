@@ -9,6 +9,9 @@ import type {
   VisibilityState,
 } from "@tanstack/react-table";
 
+/** Internal column identifier reserved for the row-selection checkbox column. */
+export const SELECT_COLUMN_ID = "__sheet_select__";
+
 export type SheetDensity = "compact" | "comfortable";
 
 export interface SheetStorageAdapter {
@@ -55,12 +58,24 @@ export interface DataSheetLabels {
   rowsLoaded?: ((count: number) => string) | undefined;
   /** Status text shown when `hasMore` is `false` after at least one append. */
   allRowsLoaded?: string | undefined;
+  /** Polite status text announced and displayed when `loadMore` throws or rejects. */
+  loadMoreError?: string | undefined;
   /** Screen-reader text for a row tone (non-color cue). Return `""` for neutral. */
   rowTone?: ((tone: DataSheetRowTone) => string) | undefined;
 }
 
 /** Semantic row tone. Always paired with a non-color cue (border style + screen-reader text). */
 export type DataSheetRowTone = "neutral" | "success" | "warning" | "danger" | "info";
+
+const DEFAULT_ROW_TONE_LABELS: ReadonlyMap<DataSheetRowTone, string> = new Map<
+  DataSheetRowTone,
+  string
+>([
+  ["success", "Success"],
+  ["warning", "Warning"],
+  ["danger", "Error"],
+  ["info", "Information"],
+]);
 
 export type ResolvedDataSheetLabels = {
   [K in keyof DataSheetLabels]-?: NonNullable<DataSheetLabels[K]>;
@@ -90,13 +105,8 @@ export const DEFAULT_DATA_SHEET_LABELS: ResolvedDataSheetLabels = {
   loadingMore: "Loading more rows\u2026",
   rowsLoaded: (count: number) => `${count} more ${count === 1 ? "row" : "rows"} loaded`,
   allRowsLoaded: "All rows loaded",
-  rowTone: (tone: DataSheetRowTone) =>
-    new Map<DataSheetRowTone, string>([
-      ["success", "Success"],
-      ["warning", "Warning"],
-      ["danger", "Error"],
-      ["info", "Information"],
-    ]).get(tone) ?? "",
+  loadMoreError: "Failed to load more rows. Try again.",
+  rowTone: (tone: DataSheetRowTone) => DEFAULT_ROW_TONE_LABELS.get(tone) ?? "",
 };
 
 export function resolveDataSheetLabels(
@@ -117,7 +127,11 @@ export interface DataSheetColumnMeta<TData = unknown> {
   pinned?: "left" | undefined;
   /** Horizontal cell alignment (default: `"left"`). */
   align?: "left" | "right" | "center" | undefined;
-  /** Marks cells in this column as inline-editable via keyboard `F2` / `Enter`. */
+  /**
+   * Metadata hint marking cells in this column as inline-editable (`data-editable="true"`).
+   * Pair with `Editable*Cell` in the cell renderer to enable keyboard `F2` / `Enter` editing;
+   * set `false` to explicitly block `F2` / `Enter` edit triggers on that column.
+   */
   editable?: boolean | undefined;
   /** Plain export value extractor used for CSV/TSV export & range copy. */
   exportValue?: ((row: TData) => unknown) | undefined;
@@ -178,13 +192,18 @@ export interface DataSheetProps<TData> {
    * Explicit legacy props win over the shorthand when both are provided.
    */
   selection?: DataSheetSelection | undefined;
-  /** Append rows on demand. Invoked by the button, or by ArrowDown/PageDown/Ctrl+End on the last row. */
+  /** Append rows on demand. Invoked by the button, or by ArrowDown/PageDown/Ctrl+End on the last row (when unfiltered). */
   loadMore?: (() => void | Promise<unknown>) | undefined;
-  /** Whether more rows can be loaded (default: `false`; the load-more footer only renders when `true` or loading). */
+  /** Whether more rows can be loaded (default: `false`; the visual footer hides when idle with no more rows while keeping the live region mounted). */
   hasMore?: boolean | undefined;
   /** Externally controlled loading flag; when omitted it is derived from the `loadMore` promise. */
   isLoadingMore?: boolean | undefined;
-  /** Maps a row to a tone. Rendered with a border-style cue and screen-reader text, never color alone. */
+  /** Optional callback invoked when `loadMore` throws synchronously or rejects asynchronously. */
+  onLoadMoreError?: ((error: unknown) => void) | undefined;
+  /**
+   * Maps a row to a tone (`index` is the zero-based visible display row index in the sorted/filtered grid).
+   * Rendered with a border-style cue and screen-reader text on the first data cell, never color alone.
+   */
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Controlled row selection state. */
   rowSelection?: RowSelectionState | undefined;

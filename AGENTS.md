@@ -39,7 +39,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 │  ┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────┐  │
 │  │     @abeta.dev/core      │  │     @abeta.dev/ui        │  │    @abeta.dev/india  │  │
 │  │    (packages/core)       │  │    (packages/ui)         │  │   (packages/india)   │  │
-│  │  Pure RSC ./utils +      │  │  Zero-Peer Root + 44     │  │  GST, PAN, UPI, 194R │  │
+│  │  Pure RSC ./utils +      │  │  Optional-Peer UI + 17   │  │  GST, PAN, UPI, 194R │  │
 │  │  SSR-Safe ./hooks        │  │  Leaf Micro-Bundles      │  │  FinTech Cards       │  │
 │  └─────────────┬────────────┘  └─────────────┬────────────┘  └──────────┬───────────┘  │
 │                │                             │                          │              │
@@ -78,10 +78,10 @@ This repository is organized as a high-performance **npm workspace monorepo** co
   * `./hooks` — **Client (`'use client'`, SSR-hydration-safe)**: `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture` (iPadOS-aware), `usePlatform` (`SSR_DEFAULT_PLATFORM_INFO`), `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap` (ref-counted scroll lock + hidden/inert filter), `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav`.
 
 ### 1. `@abeta.dev/ui` (`packages/ui`)
-* **Role**: Primary UI design system layer with zero optional peers in root `.`.
+* **Role**: Primary UI design system layer with optional Radix/widget peers (zero heavy optional peers in root `.`; 17 zero-Radix leaf subpaths).
 * **Contents**: Full accessible Tailwind CSS v4 + Radix UI design system (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`), facade re-exports over `@abeta.dev/core` (`./utils` & `./hooks`), zero-`next-themes` `Toaster` theme adapter, CSP-safe sandboxed PDF adapters (`./pdf` & `./pdf-canvas`), and semantic design tokens.
 * **Exports**:
-  * `.` — Zero-optional-peer UI component barrel (`'use client'`, incl. `RangeInputs`; `ImpersonationBanner` is `@deprecated` in favor of `@abeta.dev/auth`). Optional-peer components (`DataSheet`, `Command`, `Combobox`, `AsyncSelect`, `Drawer`, `Calendar`, `DateRangePicker`, `Chart`, `Carousel`, `Form`, `SuccessMicroInteraction` / `confetti`, `PdfViewer`, `PdfCanvasViewer`) are strictly isolated on their dedicated leaf subpaths.
+  * `.` — Root UI component barrel (`'use client'`, zero heavy optional peers; requires Radix/widget peers listed in `COMPATIBILITY.md`; incl. `RangeInputs`; `ImpersonationBanner` is `@deprecated` in favor of `@abeta.dev/auth`). Heavy optional-peer components (`DataSheet`, `Command`, `Combobox`, `AsyncSelect`, `Drawer`, `Calendar`, `DateRangePicker`, `Chart`, `Carousel`, `Form`, `SuccessMicroInteraction` / `confetti`, `PdfViewer`, `PdfCanvasViewer`) are strictly isolated on their dedicated leaf subpaths, and 17 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table`) require zero `@radix-ui/*` packages.
   * `./utils` — Pure RSC/Node-safe utilities (facade re-export of `@abeta.dev/core/utils`).
   * `./hooks` — Lightweight SSR-hydration-safe pure React hooks (facade re-export of `@abeta.dev/core/hooks`).
   * `./pdf` — Isolated client-only CSP-safe sandboxed `PdfViewer` subpath (zero `unpkg.com` worker URL; injectable `workerSrc` / `pdfjsLib` / `rendererAdapter`, default `sandboxed = true`).
@@ -97,7 +97,8 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 * **Role**: Zero-bloat India statutory compliance, invoicing, tax calculation, and regional FinTech components.
 * **Subpaths**:
   * `.` (`@abeta.dev/india`) — **RSC & Server-Safe (Zero UI/React Bloat)**: Zero-DOM statutory validators (`validateGSTIN` with ISO/IEC 7064 Mod-36 checksum, `computeGSTINCheckDigit`, `isValidGSTINChecksum`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`, `validatePhoneIN`, `validateBankAccountIN`), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R barter/benefit engine (`calculateGstTdsPaise`, `FY_2026_27_TDS_SECTIONS`, `SECTION_194R_THRESHOLD_PAISE`, `SECTION_206AA_MIN_RATE_BPS`), legacy tax calculators (`calculateGSTSplit`, `calculateTDS`), timezone-safe IST dates & exact-paise INR helpers (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`), Indian currency formatters (`formatLakhs`, `formatCrores`), regional datasets (`INDIA_STATES`, `INDIA_CITIES`, `INDIAN_LANGUAGES`), WhatsApp helpers, and NPCI UPI payment URI generators (`generateUpiPayUri`, `validateUpiId`, `parseUpiPayUri`).
-  * `./react` (`@abeta.dev/india/react`) — **Client Components** (`'use client'`): Interactive regional components (`AmountSummaryCardIndia`, `UpiQrCard`, `LanguageToggle`, `BilingualTooltip`).
+  * `./react` (`@abeta.dev/india/react`) — **Client Components** (`'use client'`, zero static `qrcode` import): Interactive regional components (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`, plus `qrcode`-free `UpiQrCard` with `qrEngine` injection & fallback).
+  * `./upi-qr` (`@abeta.dev/india/upi-qr`) — **Client Leaf** (`'use client'`): Dedicated `UpiQrCard` leaf statically bound to optional peer `qrcode`.
 
 ### 3. `@abeta.dev/talent` (`packages/talent`)
 * **Role**: Talent evaluation, candidate assessment, diagnostic quizzes, hiring pipelines, and verifiable credentials.

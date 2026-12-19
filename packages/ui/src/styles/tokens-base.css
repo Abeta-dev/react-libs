@@ -17,8 +17,9 @@
  *
  * Note (deprecated layer placement): placing elevation/animation rules in
  * `@layer abeta-ui` inside `tokens-base.css` is deprecated in v0.32.0 (sunset
- * v1.0.0); `@layer abeta-ui` remains reserved for standalone zero-Tailwind
- * `@abeta.dev/ui/style.css` and pre-import declarations.
+ * v1.0.0); `@layer abeta-ui` is reserved exclusively for standalone zero-Tailwind
+ * `@abeta.dev/ui/style.css` so Tailwind v4 post-import order never appends
+ * custom layers after `@layer utilities`.
  *
  * Host customization (accepts hex, rgb, hsl, or oklch directly on --abeta-*):
  *   :root {
@@ -28,7 +29,7 @@
  *   }
  */
 
-@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;
+@layer theme, base, components, utilities;
 
 @theme inline {
   --spacing-page: var(--abeta-page-padding);

@@ -8,7 +8,9 @@
  * 1. Declares valid `@abeta.dev/*` dependencies in its `package.json` matching existing workspace packages.
  * 2. Every `@abeta.dev/*` JS/TS import specifier and CSS `@import` used in `examples/*`
  *    resolves to a real declared entry in the corresponding workspace `package.json` `exports` map.
- * 3. Every named value imported from `@abeta.dev/*` exists in the corresponding workspace package exports.
+ * 3. Every required & optional peer dependency actually imported by the compiled `dist/*` JS/DTS
+ *    artifacts of each used `@abeta.dev/*` subpath (transitively across workspace packages) is
+ *    explicitly declared in the example's `package.json` `dependencies`.
  * 4. Zero imports from deprecated `@abeta.dev/react-libs`.
  */
 
@@ -30,18 +32,83 @@ function fail(msg) {
   hasError = true;
 }
 
+function toPackageName(specifier) {
+  if (specifier.startsWith('@')) {
+    const parts = specifier.split('/');
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : specifier;
+  }
+  return specifier.split('/')[0];
+}
+
 function loadWorkspaceExportMap() {
   const map = new Map();
   for (const dir of readdirSync(PACKAGES_DIR)) {
     const pkgJsonPath = join(PACKAGES_DIR, dir, 'package.json');
     if (!existsSync(pkgJsonPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
-    const exportKeys = new Set(
-      Object.keys(pkg.exports || {}).map((sub) => (sub === '.' ? pkg.name : `${pkg.name}/${sub.slice(2)}`))
-    );
-    map.set(pkg.name, { dir, pkg, exportKeys });
+    const exportMap = new Map();
+    for (const [sub, target] of Object.entries(pkg.exports || {})) {
+      const fullSpec = sub === '.' ? pkg.name : `${pkg.name}/${sub.slice(2)}`;
+      exportMap.set(fullSpec, target);
+    }
+    map.set(pkg.name, { dir, pkg, exportKeys: new Set(exportMap.keys()), exportMap });
   }
   return map;
+}
+
+function extractBareSpecifiers(filePath) {
+  if (!existsSync(filePath)) return [];
+  const content = readFileSync(filePath, 'utf8');
+  const found = new Set();
+  const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
+  let m;
+  while ((m = re.exec(content)) !== null) {
+    if (!m[1].startsWith('node:')) {
+      found.add(m[1]);
+    }
+  }
+  return [...found];
+}
+
+/**
+ * Recursively collects all external peer packages imported by compiled JS/DTS files
+ * for a given `@abeta.dev/*` export specifier.
+ */
+function collectRequiredPeersForSpecifier(spec, workspaceMap, visited = new Set(), peers = new Set()) {
+  if (visited.has(spec)) return peers;
+  visited.add(spec);
+
+  const pkgName = toPackageName(spec);
+  const ws = workspaceMap.get(pkgName);
+  if (!ws) return peers;
+
+  const target = ws.exportMap.get(spec);
+  if (!target || typeof target === 'string') return peers;
+
+  const pkgDir = join(PACKAGES_DIR, ws.dir);
+  const directDeps = new Set(Object.keys(ws.pkg.dependencies || {}));
+  const declaredPeers = new Set(Object.keys(ws.pkg.peerDependencies || {}));
+  const candidateFiles = [target.import?.default, target.import?.types].filter(Boolean);
+
+  for (const relOut of candidateFiles) {
+    const absOut = join(pkgDir, relOut);
+    if (!existsSync(absOut)) continue;
+    for (const rawImport of extractBareSpecifiers(absOut)) {
+      const importedPkg = toPackageName(rawImport);
+      if (importedPkg === pkgName || directDeps.has(importedPkg)) continue;
+
+      if (workspaceMap.has(importedPkg)) {
+        if (declaredPeers.has(importedPkg)) {
+          peers.add(importedPkg);
+        }
+        collectRequiredPeersForSpecifier(rawImport, workspaceMap, visited, peers);
+      } else if (declaredPeers.has(importedPkg)) {
+        peers.add(importedPkg);
+      }
+    }
+  }
+
+  return peers;
 }
 
 function walkFiles(dir, out = []) {
@@ -81,8 +148,9 @@ function run() {
   for (const exName of exampleDirs) {
     const exDir = join(EXAMPLES_DIR, exName);
     const exPkg = JSON.parse(readFileSync(join(exDir, 'package.json'), 'utf8'));
+    const runtimeDeps = new Set(Object.keys(exPkg.dependencies || {}));
     const declaredDeps = new Set([
-      ...Object.keys(exPkg.dependencies || {}),
+      ...runtimeDeps,
       ...Object.keys(exPkg.devDependencies || {}),
     ]);
 
@@ -97,6 +165,7 @@ function run() {
 
     const files = walkFiles(exDir);
     const importRe = /(?:from|@import|import)\s+['"](@abeta\.dev\/[^'"]+)['"]/g;
+    const usedSpecs = new Set();
 
     for (const file of files) {
       const rel = relative(ROOT, file).replace(/\\/g, '/');
@@ -104,8 +173,7 @@ function run() {
       let m;
       while ((m = importRe.exec(content)) !== null) {
         const spec = m[1];
-        const parts = spec.split('/');
-        const pkgName = `${parts[0]}/${parts[1]}`;
+        const pkgName = toPackageName(spec);
         if (pkgName === '@abeta.dev/react-libs') {
           fail(`${rel} imports deprecated omnibus "${spec}".`);
           continue;
@@ -123,11 +191,30 @@ function run() {
           fail(`${rel} imports undeclared subpath "${spec}". Valid exports for ${pkgName}: ${[...ws.exportKeys].join(', ')}`);
           continue;
         }
+        usedSpecs.add(spec);
         totalImportsVerified++;
       }
     }
 
-    pass(`examples/${exName}: package.json deps and all @abeta.dev/* JS/CSS import specifiers verified.`);
+    // Verify every peer dependency required by the compiled dist/* outputs of used subpaths
+    const missingPeers = new Set();
+    for (const spec of usedSpecs) {
+      const neededPeers = collectRequiredPeersForSpecifier(spec, workspaceMap);
+      for (const peer of neededPeers) {
+        if (!runtimeDeps.has(peer)) {
+          missingPeers.add(`${peer} (required by ${spec})`);
+        }
+      }
+    }
+    if (missingPeers.size > 0) {
+      fail(
+        `examples/${exName}/package.json is missing required runtime peer dependencies: ${[...missingPeers].sort().join(', ')}`
+      );
+    } else {
+      pass(
+        `examples/${exName}: package.json deps, @abeta.dev/* specifiers, and compiled peer coverage verified.`
+      );
+    }
   }
 
   if (hasError) {

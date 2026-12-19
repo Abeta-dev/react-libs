@@ -73,8 +73,11 @@ function isRtlTarget(target: EventTarget | null): boolean {
   return dirHost?.getAttribute("dir")?.toLowerCase() === "rtl";
 }
 
+const PAGE_STEP_ROWS = 10;
+
 /** True when the key press asks to move beyond the final row (drives append-on-demand loading). */
 function isEndRequest(coord: SheetCellCoord, event: React.KeyboardEvent, rowCount: number): boolean {
+  if (event.shiftKey || event.altKey) return false;
   if (coord.row !== rowCount - 1) return false;
   if (event.key === "ArrowDown" || event.key === "PageDown") return true;
   return event.key === "End" && (event.ctrlKey || event.metaKey);
@@ -96,6 +99,10 @@ function computeNextCoord(
       return clampCoord({ row: coord.row - 1, col: coord.col }, rowCount, colCount);
     case "ArrowDown":
       return clampCoord({ row: coord.row + 1, col: coord.col }, rowCount, colCount);
+    case "PageUp":
+      return clampCoord({ row: coord.row - PAGE_STEP_ROWS, col: coord.col }, rowCount, colCount);
+    case "PageDown":
+      return clampCoord({ row: coord.row + PAGE_STEP_ROWS, col: coord.col }, rowCount, colCount);
     case "ArrowLeft":
       return clampCoord({ row: coord.row, col: coord.col + (rtl ? 1 : -1) }, rowCount, colCount);
     case "ArrowRight":

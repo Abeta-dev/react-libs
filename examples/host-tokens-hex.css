@@ -4,8 +4,8 @@
  * using hex colors.
  *
  * Expected behavior:
- * - Canonical `@layer theme, reset, base, abeta-ui, react-libs, components, utilities, overrides;`
- *   order locks before Tailwind registers layers.
+ * - Canonical `@layer theme, base, components, utilities;`
+ *   order locks before Tailwind registers layers without appending layers after `utilities`.
  * - Host hex `--color-accent` wins over `@theme default inline`.
  * - Host `:root` `--abeta-primary` hex override applies directly without `hsl(var(...))` wrapping.
  */

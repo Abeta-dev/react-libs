@@ -14,7 +14,7 @@
 ## Installation
 
 ```bash
-npm install @abeta.dev/ui lucide-react
+npm install @abeta.dev/ui @abeta.dev/core lucide-react
 ```
 
 Ensure React 18 or 19 is installed in your project:
@@ -23,22 +23,23 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. Zero-Radix leaf subpaths (`./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`, `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./utils`, `./hooks`) install and build with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) must install the Radix/widget peers referenced by the barrel. See the full install matrix in [`COMPATIBILITY.md`](../../COMPATIBILITY.md).
+> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 17 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
 
-### Optional Peer Install Matrix
+### Optional Peer Install Matrix (Summary — Authoritative Table in [`COMPATIBILITY.md`](../../COMPATIBILITY.md))
 
 | Leaf Subpath Group | Extra Optional Peers Required |
 | :--- | :--- |
-| `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only) |
+| `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only; zero Radix `.d.ts` imports) |
 | `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table` | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
 | `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
 | `./dialog`, `./sheet` | `@radix-ui/react-dialog` |
 | `./select`, `./switch`, `./tabs`, `./slider`, `./toast`, `./popover`, `./tooltip` | Matching `@radix-ui/react-*` primitive |
-| `./command`, `./combobox`, `./async-select` | `cmdk`, `@radix-ui/react-dialog` (+ `@radix-ui/react-popover` & `react-slot` for `combobox`) |
-| `./drawer`, `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas` | Matching widget peer (`vaul`, `react-day-picker` + `date-fns`, `react-hook-form`, `recharts`, `embla-carousel-react`, `canvas-confetti`, `react-pdf`/`pdfjs-dist` + `@radix-ui/react-slot` where `Button` is used). Full table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md). |
-| `.` (root barrel) | All `@radix-ui/react-*` primitives listed in `package.json`, `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`). |
+| `./drawer` | `vaul`, `@radix-ui/react-dialog` (for strict PnP & `skipLibCheck: false`) |
+| `./command`, `./combobox`, `./async-select` | `cmdk` (+ `@radix-ui/react-dialog` for `command`; + `@radix-ui/react-popover` & `@radix-ui/react-slot` for `combobox`) |
+| `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas` | Matching widget peer (full compiled-dist verified table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
+| `.` (root barrel) | All 27 `@radix-ui/react-*` primitives listed in `package.json`, `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`). |
 
 ---
 
@@ -214,9 +215,17 @@ createRoot(document.getElementById("root")!).render(
 );
 ```
 
+```bash
+# Install only the optional peers used by the leaf imports below:
+npm install @radix-ui/react-slot
+```
+
 ```tsx
 // src/App.tsx
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Toaster } from "@abeta.dev/ui";
+import { Badge } from "@abeta.dev/ui/badge";
+import { Button } from "@abeta.dev/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@abeta.dev/ui/card";
+import { DataTable } from "@abeta.dev/ui/data-table";
 import { useToast } from "@abeta.dev/ui/hooks/use-toast";
 
 export default function App() {
@@ -242,7 +251,6 @@ export default function App() {
           </Button>
         </CardContent>
       </Card>
-      <Toaster />
     </div>
   );
 }
@@ -252,34 +260,21 @@ export default function App() {
 
 ## Subpath Micro-Bundles & Exports
 
-Every JavaScript subpath ships dual **ESM** (`import`) and **CommonJS** (`require`) with full TypeScript declarations (`.d.ts` & `.d.cts`), verified by `@arethetypeswrong/cli` with zero warnings.
+Every JavaScript subpath ships dual **ESM** (`import`) and **CommonJS** (`require`) with full TypeScript declarations (`.d.ts` & `.d.cts`), verified by `@arethetypeswrong/cli` with zero warnings. For the complete, CI-verified per-subpath optional peer matrix and bundle budgets, see [`COMPATIBILITY.md`](../../COMPATIBILITY.md) and [`scripts/check-bundle-size.mjs`](../../scripts/check-bundle-size.mjs).
 
-| Subpath | Runtime / Directive | Gzip (ESM) | Contents |
+| Subpath | Runtime / Directive | Optional Peers | Contents |
 |---|---|---|---|
-| `@abeta.dev/ui` | Client (`'use client'`) | ~90.3 KB | Full barrel: UI component primitives (forms, layout, data-display, navigation, overlays, feedback including `NetworkStatusBanner` / `NetworkRetryState`, core), hooks (`useFocusTrap`, `useOfflineQueue`, etc.), `printHtmlDocument`, formatters, masking & platform helpers. |
-| `@abeta.dev/ui/utils` | **RSC & Server-Safe** | ~1.4 KB | Pure zero-DOM helpers: `cn`, `formatCurrency`, `formatNumber`, `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatWeight`, `formatQuantity`, `formatFileSize`, `formatPercent`, `formatLocalizedDate`, `formatLocalizedDateTime`, `formatLocalizedNumber`, `formatBytes`, `maskSensitiveValue`. |
-| `@abeta.dev/ui/pdf` | **Client-Only** (`'use client'`) | ~5.3 KB | Isolated `PdfViewer` subpath keeping `react-pdf` / `pdfjs-dist` browser workers out of Node.js SSR. |
-| `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | ~1.0 KB | Standalone imperative toast hook (`useToast`, `toast`, `reducer`). |
-| `@abeta.dev/ui/button` | Client (`'use client'`) | ~2.0 KB | `Button`, `buttonVariants` with loading spinners & `asChild`. |
-| `@abeta.dev/ui/dialog` | Client (`'use client'`) | ~1.1 KB | Accessible Radix Dialog modal primitives. |
-| `@abeta.dev/ui/card` | Client (`'use client'`) | ~1.0 KB | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`. |
-| `@abeta.dev/ui/badge` | Client (`'use client'`) | ~0.6 KB | `Badge`, `badgeVariants`. |
-| `@abeta.dev/ui/input` | Client (`'use client'`) | ~0.6 KB | Accessible styled `Input` primitive. |
-| `@abeta.dev/ui/data-table` | Client (`'use client'`) | ~3.3 KB | Sortable, paginated `DataTable` with skeleton loading states. |
-| `@abeta.dev/ui/table` | Client (`'use client'`) | ~1.0 KB | Semantic HTML `Table` primitives. |
-| `@abeta.dev/ui/select` | Client (`'use client'`) | ~1.7 KB | Accessible Radix `Select` dropdown primitives. |
-| `@abeta.dev/ui/form` | Client (`'use client'`) | ~1.2 KB | `react-hook-form` accessible `Form` field context primitives. |
-| `@abeta.dev/ui/sheet` | Client (`'use client'`) | ~1.2 KB | Slide-over `Sheet` panel primitives. |
-| `@abeta.dev/ui/drawer` | Client (`'use client'`) | ~1.0 KB | Vaul touch-friendly `Drawer` overlay primitives. |
-| `@abeta.dev/ui/popover` | Client (`'use client'`) | ~0.7 KB | Radix `Popover` primitives. |
-| `@abeta.dev/ui/tooltip` | Client (`'use client'`) | ~0.8 KB | Radix `Tooltip` primitives. |
-| `@abeta.dev/ui/calendar` | Client (`'use client'`) | ~4.8 KB | `react-day-picker` v9 `Calendar` primitive. |
-| `@abeta.dev/ui/date-range-picker` | Client (`'use client'`) | ~5.9 KB | Composed `DateRangePicker` with presets & popover. |
-| `@abeta.dev/ui/command` | Client (`'use client'`) | ~1.8 KB | `cmdk` command palette (`Command`, `CommandDialog`, `CommandInput`, `CommandList`). |
-| `@abeta.dev/ui/chart` | Client (`'use client'`) | ~5.9 KB | Recharts `ChartContainer`, `ChartTooltip`, `ChartLegend` with Okabe-Ito tokens. |
-| `@abeta.dev/ui/carousel` | Client (`'use client'`) | ~4.0 KB | Embla `Carousel` primitives. |
-| `@abeta.dev/ui/theme.css` | CSS | ~2.3 KB | Tailwind CSS v4 `@theme inline` tokens, dark mode, and Radix animations (alias: `./styles/theme.css`). |
-| `@abeta.dev/ui/style.css` | CSS | ~24.6 KB | Standalone precompiled `@layer abeta-ui` stylesheet for zero-Tailwind apps (alias: `./dist/style.css`). |
+| `@abeta.dev/ui` | Client (`'use client'`) | Radix + `sonner`/`input-otp`/`react-resizable-panels` (zero heavy peers) | Full barrel: UI component primitives (forms, layout, data-display, navigation, overlays, feedback including `NetworkStatusBanner` / `NetworkRetryState`, core), hooks (`useFocusTrap`, `useOfflineQueue`, etc.), `printHtmlDocument`, formatters, masking & platform helpers. |
+| `@abeta.dev/ui/utils` | **RSC & Server-Safe** | None | Pure zero-DOM helpers: `cn`, `formatCurrency`, `formatNumber`, `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatWeight`, `formatQuantity`, `formatFileSize`, `formatPercent`, `formatLocalizedDate`, `formatLocalizedDateTime`, `formatLocalizedNumber`, `formatBytes`, `maskSensitiveValue`. |
+| `@abeta.dev/ui/hooks` | Client (`'use client'`) | None | SSR-hydration-safe React hooks facade over `@abeta.dev/core/hooks`. |
+| `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | None | Standalone imperative toast hook (`useToast`, `toast`, `reducer`) with pure zero-Radix `.d.ts`. |
+| `@abeta.dev/ui/card`, `./badge`, `./input`, `./table`, `./data-table`, `./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog` | Client (`'use client'`) | None | Zero-Radix UI leaf subpaths (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only). |
+| `@abeta.dev/ui/button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | Client (`'use client'`) | `@radix-ui/react-slot` | Action & feedback primitives backed by Radix Slot. |
+| `@abeta.dev/ui/dialog`, `./sheet`, `./select`, `./switch`, `./tabs`, `./slider`, `./toast`, `./popover`, `./tooltip`, `./field` | Client (`'use client'`) | Matching `@radix-ui/react-*` | Radix-backed overlay, form, and feedback leaves (exact mapping in [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
+| `@abeta.dev/ui/data-sheet`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`, `./pdf`, `./pdf-canvas` | Client (`'use client'`) | Matching widget peer | Heavy domain/widget leaves strictly isolated off the root barrel (exact mapping in [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
+| `@abeta.dev/ui/theme.css` | CSS | None | Tailwind CSS v4 `@theme inline` tokens (`@layer base` tokens + `@layer components` helpers; alias: `./styles/theme.css`). |
+| `@abeta.dev/ui/tokens-base.css` | CSS | None | Collision-free `--abeta-*` Tailwind CSS v4 adapter (`@layer theme, base, components, utilities;`; alias: `./styles/tokens-base.css`). |
+| `@abeta.dev/ui/style.css` | CSS | None | Standalone precompiled `@layer abeta-ui` stylesheet for zero-Tailwind apps (alias: `./dist/style.css`). |
 
 ---
 

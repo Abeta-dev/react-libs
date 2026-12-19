@@ -26,7 +26,9 @@
       "@abeta.dev/ui/utils": ["./packages/ui/src/utils.ts"],
       "@abeta.dev/ui/hooks": ["./packages/ui/src/hooks/index.ts"],
       "@abeta.dev/ui/card": ["./packages/ui/src/layout/card.tsx"],
-      "@abeta.dev/ui/badge": ["./packages/ui/src/data-display/badge.tsx"]
+      "@abeta.dev/ui/badge": ["./packages/ui/src/data-display/badge.tsx"],
+      "@abeta.dev/ui/button": ["./packages/ui/src/forms/button.tsx"],
+      "@abeta.dev/ui/dialog": ["./packages/ui/src/overlays/dialog.tsx"]
     },
     "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
   },
