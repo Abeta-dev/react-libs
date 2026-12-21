@@ -1,31 +1,45 @@
 "use client";
 
 import * as React from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  FileWarning,
-  Loader2,
-  Maximize,
-  Printer,
-  RotateCw,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
 
-import { Button } from "../forms/button";
 import { cn } from "../lib/utils";
 import {
-  buildPdfJsSource,
+  PdfErrorState,
+  PdfLoadingState,
+  PdfPaginationBar,
+  PdfRenderErrorBoundary,
+  PdfToolbar,
+} from "./pdf-controls";
+import {
+  resolvePdfViewerLabels,
+  type PdfViewerLabels,
+  type ResolvedPdfViewerLabels,
+} from "./pdf-labels";
+import type { PdfJsLike } from "./pdf-viewer-actions";
+import {
+  usePdfCanvasRender,
+  usePdfJsDocument,
+  useStablePdfOptions,
+} from "./use-pdf-document";
+
+export { PdfErrorState, PdfLoadingState } from "./pdf-controls";
+export {
+  DEFAULT_PDF_VIEWER_LABELS,
+  resolvePdfViewerLabels,
+  type PdfViewerLabels,
+  type ResolvedPdfViewerLabels,
+} from "./pdf-labels";
+export {
+  computeClampedCanvasBacking,
   configurePdfWorker,
   getSandboxedPdfOptions,
   isSafePdfUrl,
+  PDF_CANVAS_MAX_DIMENSION,
+  PDF_CANVAS_MAX_PIXELS,
   SANDBOXED_PDF_DOCUMENT_OPTIONS,
-  serializeStablePdfOptionsKey,
-  toPdfError,
   triggerPdfDownload,
   triggerPdfPrint,
+  type ClampedCanvasBacking,
   type PdfDocumentSecurityOptions,
   type PdfJsDocumentProxy,
   type PdfJsLike,
@@ -35,85 +49,6 @@ import {
   type PdfJsViewport,
   type PdfJsWorkerHost,
 } from "./pdf-viewer-actions";
-
-export {
-  configurePdfWorker,
-  getSandboxedPdfOptions,
-  isSafePdfUrl,
-  SANDBOXED_PDF_DOCUMENT_OPTIONS,
-  triggerPdfDownload,
-  triggerPdfPrint,
-  type PdfDocumentSecurityOptions,
-  type PdfJsDocumentProxy,
-  type PdfJsLike,
-  type PdfJsLoadingTask,
-  type PdfJsPageProxy,
-  type PdfJsRenderTask,
-  type PdfJsViewport,
-  type PdfJsWorkerHost,
-};
-
-export interface PdfViewerLabels {
-  loading?: string | undefined;
-  errorTitle?: string | undefined;
-  notConfiguredTitle?: string | undefined;
-  notConfiguredMessage?: string | undefined;
-  zoomOut?: string | undefined;
-  resetZoom?: string | undefined;
-  fitPage?: string | undefined;
-  zoomIn?: string | undefined;
-  rotate?: string | undefined;
-  download?: string | undefined;
-  print?: string | undefined;
-  previous?: string | undefined;
-  next?: string | undefined;
-  pageOf?: ((page: number, total: number) => string) | undefined;
-  pageCanvasAriaLabel?: ((page: number) => string) | undefined;
-}
-
-export type ResolvedPdfViewerLabels = {
-  [K in keyof PdfViewerLabels]-?: NonNullable<PdfViewerLabels[K]>;
-};
-
-export const DEFAULT_PDF_VIEWER_LABELS: ResolvedPdfViewerLabels = Object.freeze({
-  loading: "Loading Document...",
-  errorTitle: "Failed to load PDF",
-  notConfiguredTitle: "PDF engine not configured",
-  notConfiguredMessage:
-    "Pass a `pdfjsLib` (`pdfjs-dist`) module or `rendererAdapter` alongside a local `workerSrc`.",
-  zoomOut: "Zoom Out",
-  resetZoom: "Reset Zoom",
-  fitPage: "Fit Page",
-  zoomIn: "Zoom In",
-  rotate: "Rotate",
-  download: "Download",
-  print: "Print",
-  previous: "Previous",
-  next: "Next",
-  pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
-  pageCanvasAriaLabel: (page: number) => `PDF page ${page}`,
-});
-
-export function resolvePdfViewerLabels(labels?: PdfViewerLabels): ResolvedPdfViewerLabels {
-  if (!labels) return DEFAULT_PDF_VIEWER_LABELS;
-  return {
-    loading: labels.loading ?? DEFAULT_PDF_VIEWER_LABELS.loading,
-    errorTitle: labels.errorTitle ?? DEFAULT_PDF_VIEWER_LABELS.errorTitle,
-    notConfiguredTitle: labels.notConfiguredTitle ?? DEFAULT_PDF_VIEWER_LABELS.notConfiguredTitle,
-    notConfiguredMessage: labels.notConfiguredMessage ?? DEFAULT_PDF_VIEWER_LABELS.notConfiguredMessage,
-    zoomOut: labels.zoomOut ?? DEFAULT_PDF_VIEWER_LABELS.zoomOut,
-    resetZoom: labels.resetZoom ?? DEFAULT_PDF_VIEWER_LABELS.resetZoom,
-    fitPage: labels.fitPage ?? DEFAULT_PDF_VIEWER_LABELS.fitPage,
-    zoomIn: labels.zoomIn ?? DEFAULT_PDF_VIEWER_LABELS.zoomIn,
-    rotate: labels.rotate ?? DEFAULT_PDF_VIEWER_LABELS.rotate,
-    download: labels.download ?? DEFAULT_PDF_VIEWER_LABELS.download,
-    print: labels.print ?? DEFAULT_PDF_VIEWER_LABELS.print,
-    previous: labels.previous ?? DEFAULT_PDF_VIEWER_LABELS.previous,
-    next: labels.next ?? DEFAULT_PDF_VIEWER_LABELS.next,
-    pageOf: labels.pageOf ?? DEFAULT_PDF_VIEWER_LABELS.pageOf,
-    pageCanvasAriaLabel: labels.pageCanvasAriaLabel ?? DEFAULT_PDF_VIEWER_LABELS.pageCanvasAriaLabel,
-  };
-}
 
 export interface PdfRendererAdapterProps {
   file: string | File;
@@ -135,120 +70,12 @@ export interface PdfCanvasDocumentProps extends PdfRendererAdapterProps {
   pdfjsLib: PdfJsLike;
 }
 
-interface RenderPdfPageParams {
-  pdfDoc: PdfJsDocumentProxy;
-  canvas: HTMLCanvasElement;
-  pageNumber: number;
-  scale: number;
-  rotation: number;
-  maxWidth: number;
-  isCancelled: () => boolean;
-  onRenderTask: (task: PdfJsRenderTask) => void;
-}
-
-async function renderPdfPageToCanvas({
-  pdfDoc,
-  canvas,
-  pageNumber,
-  scale,
-  rotation,
-  maxWidth,
-  isCancelled,
-  onRenderTask,
-}: RenderPdfPageParams): Promise<void> {
-  const page = await pdfDoc.getPage(pageNumber);
-  if (isCancelled()) return;
-  const context = canvas.getContext("2d");
-  if (!context) return;
-
-  const baseViewport = page.getViewport({ scale: 1, rotation });
-  const fitScale = baseViewport.width > 0 ? maxWidth / baseViewport.width : 1;
-  const viewport = page.getViewport({ scale: fitScale * scale, rotation });
-  const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-
-  canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
-  canvas.height = Math.max(1, Math.floor(viewport.height * dpr));
-  canvas.style.width = `${Math.floor(viewport.width)}px`;
-  canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-  const transform = dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined;
-  const task = page.render({
-    canvasContext: context,
-    viewport,
-    ...(transform ? { transform } : {}),
-  });
-  onRenderTask(task);
-  await task.promise;
-}
-
-function usePdfJsDocument(
-  file: string | File,
-  pdfjsLib: PdfJsLike,
-  workerSrc: string | undefined,
-  documentOptions: Record<string, unknown>,
-  onLoadSuccessRef: { readonly current: (info: { numPages: number }) => void },
-  onLoadErrorRef: { readonly current: (error: Error) => void }
-): { pdfDoc: PdfJsDocumentProxy | null; loading: boolean } {
-  const [pdfDoc, setPdfDoc] = React.useState<PdfJsDocumentProxy | null>(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    let loadingTask: PdfJsLoadingTask | null = null;
-    let loadedDoc: PdfJsDocumentProxy | null = null;
-
-    setLoading(true);
-    setPdfDoc(null);
-
-    const loadDocument = async () => {
-      try {
-        configurePdfWorker(workerSrc, pdfjsLib);
-        const source = await buildPdfJsSource(file, documentOptions);
-        if (cancelled) return;
-        loadingTask = pdfjsLib.getDocument(source);
-        const doc = await loadingTask.promise;
-        if (cancelled) {
-          void doc.destroy?.();
-          return;
-        }
-        loadedDoc = doc;
-        setPdfDoc(doc);
-        setLoading(false);
-        onLoadSuccessRef.current({ numPages: doc.numPages });
-      } catch (err) {
-        if (!cancelled) {
-          setLoading(false);
-          onLoadErrorRef.current(toPdfError(err));
-        }
-      }
-    };
-
-    void loadDocument();
-    return () => {
-      cancelled = true;
-      void loadedDoc?.destroy?.();
-      void loadingTask?.destroy?.();
-    };
-  }, [file, pdfjsLib, workerSrc, documentOptions, onLoadSuccessRef, onLoadErrorRef]);
-
-  return { pdfDoc, loading };
-}
-
-export function PdfLoadingState({ label = DEFAULT_PDF_VIEWER_LABELS.loading }: { label?: string | undefined }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="h-64 flex flex-col items-center justify-center space-y-4"
-    >
-      <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
-      <p className="text-sm text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
 /**
  * Direct `pdfjs-dist` (v4/v5/v6) sandboxed canvas renderer with zero `react-pdf` dependency.
+ *
+ * Scope note: renders a sandboxed bitmap `<canvas role="img">` without a selectable text layer.
+ * Use `PdfViewer` (`@abeta.dev/ui/pdf`) or supply a custom `rendererAdapter` when selectable
+ * text or screen-reader text-layer parity is required.
  */
 export function PdfCanvasDocument({
   file,
@@ -281,38 +108,15 @@ export function PdfCanvasDocument({
     onLoadErrorRef
   );
 
-  React.useEffect(() => {
-    if (!pdfDoc) return;
-    let cancelled = false;
-    let renderTask: PdfJsRenderTask | null = null;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    void renderPdfPageToCanvas({
-      pdfDoc,
-      canvas,
-      pageNumber,
-      scale,
-      rotation,
-      maxWidth,
-      isCancelled: () => cancelled,
-      onRenderTask: (task) => {
-        renderTask = task;
-      },
-    }).catch((err: unknown) => {
-      if (!cancelled) {
-        const errorObj = toPdfError(err);
-        if (errorObj.name !== "RenderingCancelledException") {
-          onLoadErrorRef.current(errorObj);
-        }
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      renderTask?.cancel?.();
-    };
-  }, [pdfDoc, pageNumber, scale, rotation, maxWidth]);
+  usePdfCanvasRender({
+    pdfDoc,
+    canvasRef,
+    pageNumber,
+    scale,
+    rotation,
+    maxWidth,
+    onLoadErrorRef,
+  });
 
   if (loading) {
     return <PdfLoadingState label={labels.loading} />;
@@ -370,158 +174,113 @@ export interface PdfCanvasViewerProps {
   onLoadError?: ((error: Error) => void) | undefined;
 }
 
-function useStablePdfOptions(
-  sandboxed: boolean,
-  documentOptions?: Record<string, unknown>
-): Record<string, unknown> {
-  const serializedKey = serializeStablePdfOptionsKey(documentOptions);
-  const [cached, setCached] = React.useState<{
-    key: string | null;
-    options: Record<string, unknown> | undefined;
-  }>(() => ({
-    key: serializedKey,
-    options: serializedKey !== null ? documentOptions : undefined,
-  }));
-
-  const activeOptions =
-    serializedKey !== null && cached.key === serializedKey
-      ? cached.options
-      : documentOptions;
-
-  React.useEffect(() => {
-    if (serializedKey !== cached.key) {
-      setCached({
-        key: serializedKey,
-        options: serializedKey !== null ? documentOptions : undefined,
-      });
-    }
-  }, [serializedKey, cached.key, documentOptions]);
-
-  return React.useMemo(
-    () => getSandboxedPdfOptions(sandboxed, activeOptions),
-    [sandboxed, activeOptions]
-  );
+function roundZoomScale(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
-function PdfErrorState({ title, message }: { title: string; message: string }) {
-  return (
-    <div
-      className="h-48 w-full max-w-sm flex flex-col items-center justify-center text-center p-6 space-y-3"
-      role="alert"
-    >
-      <FileWarning className="w-10 h-10 text-destructive" aria-hidden="true" />
-      <div>
-        <p className="font-semibold text-foreground">{title}</p>
-        <p className="text-sm text-muted-foreground">{message}</p>
-      </div>
-    </div>
-  );
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
 }
 
-class PdfRenderErrorBoundary extends React.Component<
-  { errorTitle: string; onError: (error: Error) => void; children: React.ReactNode },
-  { error: Error | null }
-> {
-  override state: { error: Error | null } = { error: null };
-
-  static getDerivedStateFromError(error: Error): { error: Error } {
-    return { error };
-  }
-
-  override componentDidCatch(error: Error): void {
-    this.props.onError(error);
-  }
-
-  override render(): React.ReactNode {
-    if (this.state.error) {
-      return <PdfErrorState title={this.props.errorTitle} message={this.state.error.message} />;
-    }
-    return this.props.children;
-  }
-}
-
-interface PdfToolbarProps {
-  file: string | File;
-  showDownload: boolean;
-  showPrint: boolean;
-  labels: ResolvedPdfViewerLabels;
-  onZoomOut: () => void;
-  onResetZoom: () => void;
-  onZoomIn: () => void;
-  onRotate: () => void;
-}
-
-const TOOLBAR_BTN_CLASS = "h-11 w-11 min-h-11 min-w-11 sm:h-9 sm:w-9 sm:min-h-9 sm:min-w-9";
-const TOOLBAR_ACTION_BTN_CLASS = `${TOOLBAR_BTN_CLASS} text-primary hover:text-primary hover:bg-primary/10`;
-
-function PdfToolbar({
-  file,
-  showDownload,
-  showPrint,
-  labels,
-  onZoomOut,
-  onResetZoom,
-  onZoomIn,
-  onRotate,
-}: PdfToolbarProps) {
-  const controls: Array<[string, string, () => void, React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>]> = [
-    [labels.zoomOut, labels.zoomOut, onZoomOut, ZoomOut],
-    [labels.resetZoom, labels.fitPage, onResetZoom, Maximize],
-    [labels.zoomIn, labels.zoomIn, onZoomIn, ZoomIn],
-    [labels.rotate, labels.rotate, onRotate, RotateCw],
-  ];
-  return (
-    <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-background/80 backdrop-blur-md p-1 rounded-md border shadow-sm">
-      {controls.map(([label, title, onClick, Icon], i) => (
-        <React.Fragment key={label}>
-          {i === 3 && <div className="w-px h-4 bg-border mx-1" />}
-          <Button type="button" variant="ghost" size="icon" debounceSec={false} onClick={onClick} className={TOOLBAR_BTN_CLASS} aria-label={label} title={title}>
-            <Icon className="h-4 w-4" aria-hidden={true} />
-          </Button>
-        </React.Fragment>
-      ))}
-      {showDownload && (
-        <>
-          <div className="w-px h-4 bg-border mx-1" />
-          <Button type="button" variant="ghost" size="icon" onClick={() => triggerPdfDownload(file)} className={TOOLBAR_ACTION_BTN_CLASS} aria-label={labels.download} title={labels.download}>
-            <Download className="h-4 w-4" aria-hidden={true} />
-          </Button>
-        </>
-      )}
-      {showPrint && (
-        <>
-          {!showDownload && <div className="w-px h-4 bg-border mx-1" />}
-          <Button type="button" variant="ghost" size="icon" onClick={() => triggerPdfPrint(file)} className={TOOLBAR_ACTION_BTN_CLASS} aria-label={labels.print} title={labels.print}>
-            <Printer className="h-4 w-4" aria-hidden={true} />
-          </Button>
-        </>
-      )}
-    </div>
-  );
-}
-
-interface PdfPaginationBarProps {
-  pageNumber: number;
-  numPages: number;
-  labels: ResolvedPdfViewerLabels;
+interface PdfKeyboardShortcutOptions {
+  disabled: boolean;
+  numPages: number | null;
   onPrevious: () => void;
   onNext: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
 }
 
-function PdfPaginationBar({ pageNumber, numPages, labels, onPrevious, onNext }: PdfPaginationBarProps) {
-  return (
-    <div className="w-full border-t bg-background p-3 flex items-center justify-between">
-      <Button type="button" variant="outline" size="sm" debounceSec={false} onClick={onPrevious} disabled={pageNumber <= 1}>
-        <ChevronLeft className="h-4 w-4 mr-1" aria-hidden="true" /> {labels.previous}
-      </Button>
-      <p className="text-sm text-muted-foreground font-medium" aria-live="polite">
-        {labels.pageOf(pageNumber, numPages)}
-      </p>
-      <Button type="button" variant="outline" size="sm" debounceSec={false} onClick={onNext} disabled={pageNumber >= numPages}>
-        {labels.next} <ChevronRight className="h-4 w-4 ml-1" aria-hidden="true" />
-      </Button>
-    </div>
+function usePdfViewerKeyboardShortcuts(
+  regionRef: React.RefObject<HTMLDivElement | null>,
+  { disabled, numPages, onPrevious, onNext, onZoomIn, onZoomOut, onResetZoom }: PdfKeyboardShortcutOptions
+): void {
+  React.useEffect(() => {
+    const region = regionRef.current;
+    if (!region) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (disabled || event.ctrlKey || event.metaKey || event.altKey || isEditableTarget(event.target)) {
+        return;
+      }
+      if ((event.key === "ArrowLeft" || event.key === "PageUp") && numPages && numPages > 1) {
+        event.preventDefault();
+        onPrevious();
+      } else if ((event.key === "ArrowRight" || event.key === "PageDown") && numPages && numPages > 1) {
+        event.preventDefault();
+        onNext();
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        onZoomIn();
+      } else if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        onZoomOut();
+      } else if (event.key === "0") {
+        event.preventDefault();
+        onResetZoom();
+      }
+    };
+    region.addEventListener("keydown", onKeyDown);
+    return () => region.removeEventListener("keydown", onKeyDown);
+  }, [regionRef, disabled, numPages, onPrevious, onNext, onZoomIn, onZoomOut, onResetZoom]);
+}
+
+function usePdfViewerFrameState(file: string | File, scale: number) {
+  const [numPages, setNumPages] = React.useState<number | null>(null);
+  const [pageNumber, setPageNumber] = React.useState<number>(1);
+  const [error, setError] = React.useState<Error | null>(null);
+  const [currentScale, setCurrentScale] = React.useState(() => roundZoomScale(scale));
+  const [rotation, setRotation] = React.useState(0);
+  const prevFileRef = React.useRef(file);
+
+  React.useEffect(() => {
+    setCurrentScale(roundZoomScale(scale));
+  }, [scale]);
+
+  React.useEffect(() => {
+    if (prevFileRef.current !== file) {
+      prevFileRef.current = file;
+      setPageNumber(1);
+      setRotation(0);
+      setError(null);
+      setNumPages(null);
+    }
+  }, [file]);
+
+  const handleZoomOut = React.useCallback(
+    () => setCurrentScale((s) => Math.max(roundZoomScale(s - 0.2), 0.5)),
+    []
   );
+  const handleResetZoom = React.useCallback(() => setCurrentScale(1.0), []);
+  const handleZoomIn = React.useCallback(
+    () => setCurrentScale((s) => Math.min(roundZoomScale(s + 0.2), 3.0)),
+    []
+  );
+  const handleRotate = React.useCallback(() => setRotation((r) => (r + 90) % 360), []);
+  const handlePrevious = React.useCallback(() => setPageNumber((p) => Math.max(p - 1, 1)), []);
+  const handleNext = React.useCallback(
+    () => setPageNumber((p) => (numPages ? Math.min(p + 1, numPages) : p)),
+    [numPages]
+  );
+
+  return {
+    numPages,
+    setNumPages,
+    pageNumber,
+    setPageNumber,
+    error,
+    setError,
+    currentScale,
+    rotation,
+    handleZoomOut,
+    handleResetZoom,
+    handleZoomIn,
+    handleRotate,
+    handlePrevious,
+    handleNext,
+  };
 }
 
 export function PdfViewerFrame({
@@ -540,28 +299,10 @@ export function PdfViewerFrame({
   renderEngine,
 }: PdfCanvasViewerProps & { renderEngine: PdfRendererAdapter }) {
   const labels = React.useMemo(() => resolvePdfViewerLabels(labelOverrides), [labelOverrides]);
-  const [numPages, setNumPages] = React.useState<number | null>(null);
-  const [pageNumber, setPageNumber] = React.useState<number>(1);
-  const [error, setError] = React.useState<Error | null>(null);
-  const [currentScale, setCurrentScale] = React.useState(scale);
-  const [rotation, setRotation] = React.useState(0);
-  const prevFileRef = React.useRef(file);
-
-  React.useEffect(() => {
-    setCurrentScale(scale);
-  }, [scale]);
-
-  React.useEffect(() => {
-    if (prevFileRef.current !== file) {
-      prevFileRef.current = file;
-      setPageNumber(1);
-      setRotation(0);
-      setError(null);
-      setNumPages(null);
-    }
-  }, [file]);
-
+  const state = usePdfViewerFrameState(file, scale);
+  const { setNumPages, setPageNumber, setError } = state;
   const mergedOptions = useStablePdfOptions(sandboxed, documentOptions);
+  const regionRef = React.useRef<HTMLDivElement | null>(null);
 
   const handleDocumentLoadSuccess = React.useCallback(
     ({ numPages: loadedPages }: { numPages: number }) => {
@@ -570,7 +311,7 @@ export function PdfViewerFrame({
       setError(null);
       onLoadSuccess?.(loadedPages);
     },
-    [onLoadSuccess]
+    [setNumPages, setPageNumber, setError, onLoadSuccess]
   );
 
   const handleDocumentLoadError = React.useCallback(
@@ -578,38 +319,51 @@ export function PdfViewerFrame({
       setError(err);
       onLoadError?.(err);
     },
-    [onLoadError]
+    [setError, onLoadError]
   );
+
+  usePdfViewerKeyboardShortcuts(regionRef, {
+    disabled: Boolean(state.error),
+    numPages: state.numPages,
+    onPrevious: state.handlePrevious,
+    onNext: state.handleNext,
+    onZoomIn: state.handleZoomIn,
+    onZoomOut: state.handleZoomOut,
+    onResetZoom: state.handleResetZoom,
+  });
 
   return (
     <div
+      ref={regionRef}
+      role="region"
+      aria-label={labels.viewerRegionAriaLabel}
       className={cn(
         "rounded-xl border bg-card text-card-foreground shadow relative flex flex-col items-center overflow-hidden bg-muted/20",
         className
       )}
     >
-      {!error && (
+      {!state.error && (
         <PdfToolbar
           file={file}
           showDownload={showDownload}
           showPrint={showPrint}
           labels={labels}
-          onZoomOut={() => setCurrentScale((s) => Math.max(s - 0.2, 0.5))}
-          onResetZoom={() => setCurrentScale(1.0)}
-          onZoomIn={() => setCurrentScale((s) => Math.min(s + 0.2, 3.0))}
-          onRotate={() => setRotation((r) => (r + 90) % 360)}
+          onZoomOut={state.handleZoomOut}
+          onResetZoom={state.handleResetZoom}
+          onZoomIn={state.handleZoomIn}
+          onRotate={state.handleRotate}
         />
       )}
       <div className="w-full flex justify-center p-4 overflow-auto shrink-0 max-h-[70vh]">
-        {error ? (
-          <PdfErrorState title={labels.errorTitle} message={error.message} />
+        {state.error ? (
+          <PdfErrorState title={labels.errorTitle} message={state.error.message} />
         ) : (
           <PdfRenderErrorBoundary errorTitle={labels.errorTitle} onError={handleDocumentLoadError}>
             {renderEngine({
               file,
-              pageNumber,
-              scale: currentScale,
-              rotation,
+              pageNumber: state.pageNumber,
+              scale: state.currentScale,
+              rotation: state.rotation,
               maxWidth,
               sandboxed,
               documentOptions: mergedOptions,
@@ -621,13 +375,13 @@ export function PdfViewerFrame({
           </PdfRenderErrorBoundary>
         )}
       </div>
-      {numPages && numPages > 1 && !error && (
+      {state.numPages && state.numPages > 1 && !state.error && (
         <PdfPaginationBar
-          pageNumber={pageNumber}
-          numPages={numPages}
+          pageNumber={state.pageNumber}
+          numPages={state.numPages}
           labels={labels}
-          onPrevious={() => setPageNumber((p) => Math.max(p - 1, 1))}
-          onNext={() => setPageNumber((p) => Math.min(p + 1, numPages))}
+          onPrevious={state.handlePrevious}
+          onNext={state.handleNext}
         />
       )}
     </div>

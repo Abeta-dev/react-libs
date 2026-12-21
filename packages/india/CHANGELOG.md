@@ -8,7 +8,7 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.33.0] - 2026-12-19
 
 ### Added
-- Cross-repo `go-fintech-india` golden-vector conformance (`82` vectors across `FY2025-26` & `FY2026-27`), `StatutoryCalculationError`, BigInt GST/TDS primitives (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`), versioned `TAX_YEAR_TABLES`, and `194A` (`1021`) in `FY_2026_27_TDS_SECTIONS`.
+- Cross-repo `go-fintech-india` golden-vector conformance (`110` byte-identical vectors across `FY2025-26` & `FY2026-27`), `StatutoryCalculationError`, unified `tds-registry.ts`, `deducteeKindFromPAN`, BigInt GST/TDS primitives (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`), versioned `TAX_YEAR_TABLES`, fail-closed bare `"194A"` (`194A(BANK_SENIOR)`→`1020`, `194A(BANK)`→`1021`, `194A(OTHER)`→`1022`), `194J(DIRECTOR)`→`1028`, `194R(KIND)`→`1034`, strict `194I` monthly/single rent limit, strict `194O` Individual/HUF + valid-PAN exemption, strict `isValidPAN` for `206AA`, and GST `"99"`→`"99"` `INTER_STATE`.
 
 ## [0.32.0] - 2026-12-19
 

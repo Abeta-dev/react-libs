@@ -197,7 +197,7 @@ export function ContractPreview() {
 }
 ```
 
-> **CSP & Vite `?url` note:** Zero external CDN worker URLs (`unpkg.com`) are ever injected. Using Vite's `?url` suffix emits `pdf.worker.min.mjs` under your own origin (`worker-src 'self'`). `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+> **CSP, Mobile & Accessibility Note:** Zero external CDN worker URLs (`unpkg.com`) are ever injected. Using Vite's `?url` suffix emits `pdf.worker.min.mjs` under your own origin (`worker-src 'self'`). `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`). `PdfCanvasViewer` serializes async render cancellations, clamps HiDPI canvas backing to iOS Safari 4096px / 16.7 MP limits via `computeClampedCanvasBacking`, calls `page.cleanup()`, and renders a sandboxed bitmap `<canvas role="img">` without a selectable text layer (use `PdfViewer` or a custom `rendererAdapter` when selectable text or screen-reader text-layer parity is required).
 
 ### Vite + React 19
 

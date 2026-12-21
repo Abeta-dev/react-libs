@@ -359,14 +359,19 @@ describe('PdfViewer Component', () => {
     expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page', '1');
   });
 
-  it('rejects unsafe URL schemes like javascript: in handlePrint', async () => {
-    render(<PdfViewer file="javascript:alert(1)" showPrint={true} />);
+  it('rejects unsafe URL schemes like javascript: upfront before mounting <Document> and in triggerPdfPrint', async () => {
+    const onLoadError = vi.fn();
+    render(<PdfViewer file="javascript:alert(1)" showPrint={true} onLoadError={onLoadError} />);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText('Unsafe PDF URL')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('pdf-document')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /print/i })).not.toBeInTheDocument();
+    expect(onLoadError).toHaveBeenCalled();
 
     const appendChildSpy = vi.spyOn(document.body, 'appendChild');
-    fireEvent.click(screen.getByRole('button', { name: /print/i }));
+    triggerPdfPrint('javascript:alert(1)');
     // iframe should NOT be appended to body because unsafe scheme is rejected
     expect(appendChildSpy).not.toHaveBeenCalled();
     appendChildSpy.mockRestore();

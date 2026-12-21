@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 ## [0.33.0] - 2026-12-19
 
 ### Added
-- SSR-safe `externalLinkProps`, `openUrlSameView`, and `getExternalBrowserHandoffUrl` in `webview.ts` (re-exported from `.` and `./utils`) with strict `new URL(...)` hostname validation.
+- SSR-safe, fail-closed HTTPS-only `externalLinkProps`, `openUrlSameView`, `getExternalBrowserHandoffUrl`, `openExternalBrowserHandoff`, `externalBrowserHandoffLinkProps`, and `isSafeAndroidIntentBreakoutUrl` in `webview.ts` (re-exported from `.` and `./utils`) delegating hostname allowlisting to `safeAllowedHostUrl` (`allowedHosts: []` fails closed, trailing FQDN dot normalization, installed iOS PWA `standalone` exclusion, `; wv;` Android WebView detection, and `Twitterbot` exclusion).
 
 ## [0.32.0] - 2026-12-19
 

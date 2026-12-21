@@ -8,7 +8,7 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.33.0] - 2026-12-19
 
 ### Added
-- `PdfViewerLabels`, `DEFAULT_PDF_VIEWER_LABELS`, and `resolvePdfViewerLabels` on `PdfCanvasViewer` / `PdfViewer` (`./pdf-canvas` & `./pdf`), injected `Dialog` shell parity test, and Vite `?url` `workerSrc` documentation.
+- `PdfViewerLabels`, `DEFAULT_PDF_VIEWER_LABELS`, `resolvePdfViewerLabels`, and `computeClampedCanvasBacking` (4096px / 16.7 MP iOS Safari backing-store clamp) on `PdfCanvasViewer` / `PdfViewer` (`./pdf-canvas` & `./pdf`), serialized async `renderTask.cancel()`, `page.cleanup()` + unmount GPU canvas zeroing, upfront `isSafePdfUrl` validation before `pdfjsLib.getDocument` / `<Document>`, docked `role="toolbar"`, `role="region"` keyboard navigation, 44px mobile pagination targets, injected `Dialog` shell + `axe-core` parity tests, real compiled `verify-pdf-browser.mjs` Chromium check, and Vite `?url` `workerSrc` documentation.
 
 ## [0.32.0] - 2026-12-19
 

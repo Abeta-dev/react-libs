@@ -35,8 +35,8 @@ const BUDGETS = [
   {
     file: 'dist/india/index.js',
     label: 'India Pure Subpath (ESM)',
-    maxRawKb: 25,
-    maxGzipKb: 8,
+    maxRawKb: 40,
+    maxGzipKb: 12,
   },
   {
     file: 'dist/india/react/index.js',
@@ -60,7 +60,7 @@ const BUDGETS = [
     file: 'dist/pdf.js',
     label: 'PDF Subpath (ESM)',
     maxRawKb: 25,
-    maxGzipKb: 7,
+    maxGzipKb: 8,
   },
   {
     file: 'dist/hooks/use-toast.js',
@@ -161,8 +161,8 @@ const BUDGETS = [
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 112,
-    maxGzipKb: 29,
+    maxRawKb: 116,
+    maxGzipKb: 30,
   },
   {
     file: 'packages/core/dist/hooks.js',
@@ -203,8 +203,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/pdf-canvas.js',
     label: '@abeta.dev/ui/pdf-canvas',
-    maxRawKb: 35,
-    maxGzipKb: 9,
+    maxRawKb: 38,
+    maxGzipKb: 10,
   },
   {
     file: 'packages/ui/dist/range-inputs.js',

@@ -7,12 +7,16 @@ import {
   calculateGstByStateBigInt,
   calculateTaxableFromInclusiveBigInt,
   calculateTdsWithThresholdBigInt,
+  deducteeKindFromPAN,
   getTdsTableForTaxYear,
+  MAX_INT64_PAISE,
   resolveTdsPaymentCode,
   roundToNearestRupeeBigInt,
   StatutoryCalculationError,
 } from "../statutory-vectors";
 import { FY_2026_27_TDS_SECTIONS } from "../tax";
+import { validatePAN } from "../validators";
+import * as legacyIndiaBarrel from "../../../../src/india";
 
 interface GoldenVector {
   id: string;
@@ -99,6 +103,10 @@ function runVector(v: GoldenVector): void {
       if (expErr) return assertExpectedError(exec, expErr, v.id);
       const res = exec();
       expect(res.thresholdExceeded, v.id).toBe(v.expected.threshold_exceeded);
+      expect(res.cumulativeAmountPaise.toString(), v.id).toBe(String(v.expected.cumulative_amount_paise));
+      expect(res.singleLimitPaise.toString(), v.id).toBe(String(v.expected.single_limit_paise));
+      expect(res.monthlyLimitPaise.toString(), v.id).toBe(String(v.expected.monthly_limit_paise));
+      expect(res.annualLimitPaise.toString(), v.id).toBe(String(v.expected.annual_limit_paise));
       expect(res.taxableBasePaise.toString(), v.id).toBe(String(v.expected.taxable_base_paise));
       expect(res.baseRateBps, v.id).toBe(v.expected.base_rate_bps);
       expect(res.effectiveRateBps, v.id).toBe(v.expected.effective_rate_bps);
@@ -118,9 +126,11 @@ function runVector(v: GoldenVector): void {
       if (expErr) return assertExpectedError(exec, expErr, v.id);
       const res = exec();
       expect(res.section, v.id).toBe(v.expected.section);
+      expect(res.deducteeKind, v.id).toBe(v.expected.deductee_kind);
       expect(res.act, v.id).toBe(v.expected.act);
       expect(res.paymentCode, v.id).toBe(v.expected.payment_code);
       expect(res.challanCode, v.id).toBe(v.expected.challan_code);
+      expect(res.citation, v.id).toBe(v.expected.citation);
       return;
     }
     default:
@@ -129,9 +139,9 @@ function runVector(v: GoldenVector): void {
 }
 
 describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", () => {
-  it("loads all 82 canonical vectors (30 GST + 18 TDS FY25-26 + 34 TDS FY26-27) without falsely claiming official verification", () => {
+  it("loads all 110 canonical vectors (33 GST + 26 TDS FY25-26 + 51 TDS FY26-27) with valid PANs and zero placeholder/official claims", () => {
     const counts = FILES.map((f) => f.vectors.length);
-    expect(counts).toEqual([30, 18, 34]);
+    expect(counts).toEqual([33, 26, 51]);
     for (const file of FILES) {
       expect(file.schema_version).toBe(1);
       for (const v of file.vectors) {
@@ -139,16 +149,26 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
         expect(["arithmetic", "library", "secondary"]).toContain(v.verification);
         expect(v.citation.act.length).toBeGreaterThan(0);
         expect(v.citation.text.length).toBeGreaterThan(0);
+        expect(v.citation.text.startsWith("Statutory basis for:")).toBe(false);
+        if (v.function === "tds_threshold" && v.expected.section_206aa_applied === false) {
+          const pan = String(v.input.pan ?? "");
+          if (pan.length > 0) {
+            expect(validatePAN(pan), `${v.id} valid-PAN fixture ${pan}`).toBeUndefined();
+          }
+        }
       }
     }
   });
 
-  it("aligns FY_2026_27_TDS_SECTIONS codes for 194C_IND (1023), 194C_OTH (1024), and 194A (1021)", () => {
+  it("aligns FY_2026_27_TDS_SECTIONS and legacy src/india re-exports with canonical single-source registry", () => {
     expect(FY_2026_27_TDS_SECTIONS["194C_IND"].challanCode).toBe("1023");
     expect(FY_2026_27_TDS_SECTIONS["194C_OTH"].challanCode).toBe("1024");
     expect(FY_2026_27_TDS_SECTIONS["194A"].challanCode).toBe("1021");
     expect(getTdsTableForTaxYear("FY2025-26").governingAct).toBe("ITA_1961");
     expect(getTdsTableForTaxYear("FY2026-27").governingAct).toBe("ITA_2025");
+    expect(legacyIndiaBarrel.calculateTdsWithThresholdBigInt).toBe(calculateTdsWithThresholdBigInt);
+    expect(legacyIndiaBarrel.resolveTdsPaymentCode).toBe(resolveTdsPaymentCode);
+    expect(legacyIndiaBarrel.deducteeKindFromPAN).toBe(deducteeKindFromPAN);
   });
 
   for (const file of FILES) {
@@ -160,4 +180,181 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
       }
     });
   }
+
+  describe("statutory PoC regression guards (194I monthly, 194O entity, 206AA strict PAN, 99->99, dates & history)", () => {
+    it("enforces Finance Act 2025 194I Rs 50,000 monthly limit without annual catch-up, while preserving pre-FA2025 Rs 2.4L annual schedule", () => {
+      // FY 2025-26: Rs 40k prior + Rs 40k current -> Rs 0 TDS (monthly limit Rs 50k not exceeded)
+      const fy25NoTds = calculateTdsWithThresholdBigInt({
+        section: "194I_LAND",
+        grossPaise: 4_000_000n,
+        priorFyTotalPaise: 4_000_000n,
+        pan: "ABCCE1234F",
+        fyStartYear: 2025,
+      });
+      expect(fy25NoTds.thresholdExceeded).toBe(false);
+      expect(fy25NoTds.tdsPaise).toBe(0n);
+      expect(fy25NoTds.monthlyLimitPaise).toBe(5_000_000n);
+      expect(fy25NoTds.annualLimitPaise).toBe(0n);
+
+      // FY 2026-27: Rs 60k current + Rs 40k prior -> taxes ONLY Rs 60k (no annual catch-up on Rs 1L!)
+      const fy26SingleMonth = calculateTdsWithThresholdBigInt({
+        section: "194I_LAND",
+        grossPaise: 6_000_000n,
+        priorFyTotalPaise: 4_000_000n,
+        pan: "ABCCE1234F",
+        fyStartYear: 2026,
+      });
+      expect(fy26SingleMonth.thresholdExceeded).toBe(true);
+      expect(fy26SingleMonth.taxableBasePaise).toBe(6_000_000n);
+      expect(fy26SingleMonth.tdsPaise).toBe(600_000n);
+
+      // Historical FY 2024-25: Rs 2,40,000 annual aggregate limit with catch-up
+      const fy24Rent = calculateTdsWithThresholdBigInt({
+        section: "194I_LAND",
+        grossPaise: 5_000_000n,
+        priorFyTotalPaise: 20_000_000n,
+        pan: "ABCCE1234F",
+        fyStartYear: 2024,
+      });
+      expect(fy24Rent.annualLimitPaise).toBe(24_000_000n);
+      expect(fy24Rent.monthlyLimitPaise).toBe(0n);
+      expect(fy24Rent.thresholdExceeded).toBe(true);
+      expect(fy24Rent.taxableBasePaise).toBe(25_000_000n);
+
+      // Historical FY 2023-24: pre-FA2024 194H 5% rate & Rs 15k limit; 194J Rs 30k limit
+      const fy23Comm = calculateTdsWithThresholdBigInt({
+        section: "194H",
+        grossPaise: 1_600_000n,
+        priorFyTotalPaise: 0n,
+        pan: "ABCCE1234F",
+        fyStartYear: 2023,
+      });
+      expect(fy23Comm.baseRateBps).toBe(500);
+      expect(fy23Comm.annualLimitPaise).toBe(1_500_000n);
+      expect(fy23Comm.tdsPaise).toBe(80_000n);
+    });
+
+    it("restricts Section 194O Rs 5,00,000 exemption strictly to valid Individual (P) and HUF (H) PANs", () => {
+      for (const pan of ["ABCPE1234F", "ABCHE1234F"]) {
+        const res = calculateTdsWithThresholdBigInt({
+          section: "194O",
+          grossPaise: 10_000_000n,
+          priorFyTotalPaise: 0n,
+          pan,
+          fyStartYear: 2026,
+        });
+        expect(res.thresholdExceeded).toBe(false);
+        expect(res.annualLimitPaise).toBe(50_000_000n);
+        expect(res.tdsPaise).toBe(0n);
+      }
+
+      // Company (C) / Firm (F) -> Rs 0 threshold, 0.1% from Rupee 1
+      for (const pan of ["ABCCE1234F", "ABCFE1234F"]) {
+        const res = calculateTdsWithThresholdBigInt({
+          section: "194O",
+          grossPaise: 10_000_000n,
+          priorFyTotalPaise: 0n,
+          pan,
+          fyStartYear: 2026,
+        });
+        expect(res.thresholdExceeded).toBe(true);
+        expect(res.annualLimitPaise).toBe(0n);
+        expect(res.effectiveRateBps).toBe(10);
+        expect(res.section206aaApplied).toBe(false);
+        expect(res.tdsPaise).toBe(10_000n);
+      }
+
+      // Missing or invalid PAN -> Rs 0 threshold + 5% Section 206AA floor
+      for (const pan of ["", "INVALID", "ABCDE1234F"]) {
+        const res = calculateTdsWithThresholdBigInt({
+          section: "194O",
+          grossPaise: 10_000_000n,
+          priorFyTotalPaise: 0n,
+          pan,
+          fyStartYear: 2026,
+        });
+        expect(res.thresholdExceeded).toBe(true);
+        expect(res.annualLimitPaise).toBe(0n);
+        expect(res.effectiveRateBps).toBe(500);
+        expect(res.section206aaApplied).toBe(true);
+        expect(res.tdsPaise).toBe(500_000n);
+      }
+    });
+
+    it("enforces strict validatePAN for Section 206AA across malformed and invalid-entity PAN strings", () => {
+      for (const badPan of ["INVALID", "N/A", "1234", "ABCDE1234F", "   "]) {
+        const res = calculateTdsWithThresholdBigInt({
+          section: "194C_OTH",
+          grossPaise: 3_000_100n,
+          priorFyTotalPaise: 0n,
+          pan: badPan,
+          fyStartYear: 2026,
+        });
+        expect(res.section206aaApplied, badPan).toBe(true);
+        expect(res.effectiveRateBps, badPan).toBe(2_000);
+      }
+    });
+
+    it("validates GST state codes, classifies 99->99 as INTER_STATE, rounds negative paise, and guards FY/overflow", () => {
+      const centre = calculateGstByStateBigInt(100_000n, 1800, "99", "99");
+      expect(centre.supplyType).toBe("INTER_STATE");
+      expect(centre.igstPaise).toBe(18_000n);
+      expect(centre.cgstPaise).toBe(0n);
+
+      assertExpectedError(() => calculateGstByStateBigInt(100_000n, 1800, "00", "27"), "ErrInvalidStateCode", "bad seller");
+      assertExpectedError(() => calculateGstByStateBigInt(100_000n, 1800, "27", "XX"), "ErrInvalidStateCode", "bad buyer");
+
+      expect(roundToNearestRupeeBigInt(-12_350n)).toBe(-12_400n);
+      expect(roundToNearestRupeeBigInt(-12_349n)).toBe(-12_300n);
+
+      assertExpectedError(
+        () =>
+          calculateTdsWithThresholdBigInt({
+            section: "194C_IND",
+            grossPaise: 100n,
+            priorFyTotalPaise: 0n,
+            pan: "ABCPE1234F",
+            fyStartYear: 0,
+          }),
+        "ErrInvalidFinancialYear",
+        "fy=0"
+      );
+      assertExpectedError(
+        () =>
+          calculateTdsWithThresholdBigInt({
+            section: "194C_IND",
+            grossPaise: 1n,
+            priorFyTotalPaise: MAX_INT64_PAISE,
+            pan: "ABCPE1234F",
+            fyStartYear: 2026,
+          }),
+        "ErrTDSAmountOverflow",
+        "int64 overflow"
+      );
+    });
+
+    it("enforces fail-closed bare 194A, hyphen/space normalization, upfront deducteeKind validation, strict IST asOfDate, and deducteeKindFromPAN", () => {
+      assertExpectedError(() => resolveTdsPaymentCode("194A", "", "2026-04-01"), "ErrAmbiguousTDSSection", "bare 194A");
+      assertExpectedError(() => resolveTdsPaymentCode(" 194 A ", "", "2026-04-01"), "ErrAmbiguousTDSSection", "spaced 194 A");
+      assertExpectedError(() => resolveTdsPaymentCode("194R", "BOGUS", "2026-04-01"), "ErrUnknownDeducteeKind", "bogus kind on 194R");
+      assertExpectedError(() => resolveTdsPaymentCode("194R", "", "not-a-date"), "ErrInvalidDate", "invalid asOfDate");
+      assertExpectedError(() => resolveTdsPaymentCode("194R", "", "2026-02-31"), "ErrInvalidDate", "impossible date");
+
+      // IST timestamp boundary consistency with tax.ts (18:00Z = 23:30 IST Mar 31 vs 18:30Z = 00:00 IST Apr 1)
+      expect(resolveTdsPaymentCode("194C_IND", "", "2026-03-31T18:00:00Z").act).toBe("ITA_1961");
+      expect(resolveTdsPaymentCode("194C_IND", "", "2026-03-31T18:30:00Z").act).toBe("ITA_2025");
+      expect(resolveTdsPaymentCode("194C_IND", "", "2026-03-31T18:30:00Z").paymentCode).toBe("393(1)-1023");
+      expect(resolveTdsPaymentCode(" 194-A (BANK_SENIOR) ", "", "2026-04-01").challanCode).toBe("1020");
+      expect(resolveTdsPaymentCode("194-J(DIRECTOR)", "", "2026-04-01").challanCode).toBe("1028");
+      expect(resolveTdsPaymentCode("194R_INKIND", "", "2026-04-01").challanCode).toBe("1034");
+
+      expect(deducteeKindFromPAN("ABCPE1234F")).toBe("INDIVIDUAL_HUF");
+      expect(deducteeKindFromPAN("ABCHE1234F")).toBe("INDIVIDUAL_HUF");
+      for (const entity of ["A", "B", "C", "F", "G", "J", "L", "T"]) {
+        expect(deducteeKindFromPAN(`ABC${entity}E1234F`)).toBe("OTHER");
+      }
+      assertExpectedError(() => deducteeKindFromPAN("ABCDE1234F"), "ErrInvalidPAN", "invalid entity D");
+      assertExpectedError(() => deducteeKindFromPAN("INVALID"), "ErrInvalidPAN", "malformed PAN");
+    });
+  });
 });
