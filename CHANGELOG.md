@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-18
+
+### Added
+- Added to `@abeta.dev/ui/data-sheet` (additive, fully backward compatible): `loadMore` / `hasMore` / `isLoadingMore` / `onLoadMoreError` append-on-demand (focus-safe `aria-disabled` + `aria-busy` button with `min-h-11 sm:min-h-9 pointer-coarse:min-h-11`, `aria-busy` grid, persistently mounted polite live region, explicit `SheetLoadMoreStatus` state machine, once-only unfiltered ArrowDown / PageDown / Ctrl+End on the last row), `getRowTone` (`DataSheetRowTone`; opaque desktop pinned `color-mix` compositing + border-style cue + first-data-cell screen-reader text, never color alone), the `selection` shorthand (`DataSheetSelection`, `resolveSelectionProps`), the `createSheetColumns` / `defineSheetColumn` adapter with `SheetColumn<T, TValue>` (`exportHeader`, explicit validated `id`, prototype-safe own-property lookup), versioned persisted prefs (`{ v: 1, ... }`, future `v >= 2` schemas preserved untouched) and the `migrateLegacyPrefs` / `normalizeSheetPrefs` / `parseSheetPrefs` / `parseSheetPrefsDetailed` / `serializeSheetPrefs` helpers, plus new `DataSheetLabels` keys (`loadMore`, `loadingMore`, `rowsLoaded`, `allRowsLoaded`, `loadMoreError`, `rowTone`).
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

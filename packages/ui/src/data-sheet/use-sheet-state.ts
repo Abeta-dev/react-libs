@@ -6,6 +6,17 @@ import type {
   Updater,
   VisibilityState,
 } from "@tanstack/react-table";
+import {
+  hasAnySheetPrefs,
+  parseSheetPrefsDetailed,
+  resolveSheetStorage,
+  sanitizeSheetDensity,
+  sanitizeSheetSizing,
+  sanitizeSheetVisibility,
+  serializeSheetPrefs,
+  SHEET_FORBIDDEN_KEYS,
+  type SheetPrefs,
+} from "./prefs-storage";
 import type { SheetDensity, SheetStorageAdapter } from "./types";
 
 export interface UseSheetStateOptions {
@@ -32,50 +43,10 @@ export interface UseSheetStateResult {
   hasOverrides: boolean;
 }
 
-interface StoredSheetOverrides {
-  sizing?: Record<string, number> | undefined;
-  visibility?: Record<string, boolean> | undefined;
-  density?: SheetDensity | undefined;
-}
-
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
-function resolveStorage(adapter?: SheetStorageAdapter): SheetStorageAdapter | null {
-  if (adapter) return adapter;
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeSizingMap(raw: unknown): ColumnSizingState {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const result = new Map<string, number>();
-  for (const [k, v] of Object.entries(raw)) {
-    if (!FORBIDDEN_KEYS.has(k) && typeof v === "number" && Number.isFinite(v) && v >= 40 && v <= 2000) {
-      result.set(k, Math.round(v));
-    }
-  }
-  return Object.fromEntries(result);
-}
-
-function sanitizeVisibilityMap(raw: unknown): VisibilityState {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const result = new Map<string, boolean>();
-  for (const [k, v] of Object.entries(raw)) {
-    if (!FORBIDDEN_KEYS.has(k) && typeof v === "boolean") {
-      result.set(k, v);
-    }
-  }
-  return Object.fromEntries(result);
-}
-
 function serializeVisibility(vis: VisibilityState | undefined): string {
   if (!vis) return "";
   return Object.entries(vis)
-    .filter(([k]) => !FORBIDDEN_KEYS.has(k))
+    .filter(([k]) => !SHEET_FORBIDDEN_KEYS.has(k))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}:${v ? "1" : "0"}`)
     .join("|");
@@ -88,7 +59,7 @@ function buildVisibilityOverrides(
   const defaultMap = new Map<string, boolean>(Object.entries(defaults));
   const diff = new Map<string, boolean>();
   for (const [k, v] of Object.entries(current)) {
-    if (FORBIDDEN_KEYS.has(k)) continue;
+    if (SHEET_FORBIDDEN_KEYS.has(k)) continue;
     const base = defaultMap.get(k) ?? true;
     if (v !== base) {
       diff.set(k, v);
@@ -100,14 +71,14 @@ function buildVisibilityOverrides(
 function readStoredOverrides(
   storage: SheetStorageAdapter | null,
   key: string | undefined
-): StoredSheetOverrides | null {
+): SheetPrefs | null {
   if (!storage || !key) return null;
   try {
-    const raw = storage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredSheetOverrides;
-    if (!parsed || typeof parsed !== "object") return null;
-    return parsed;
+    const detailed = parseSheetPrefsDetailed(storage.getItem(key));
+    if (detailed.kind === "current" || detailed.kind === "unversioned") {
+      return detailed.prefs;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -123,17 +94,18 @@ function writeStoredOverrides(
   defaultDensity: SheetDensity
 ): void {
   if (!storage || !storageKey) return;
+  const prefs: SheetPrefs = {};
+  const sizing = sanitizeSheetSizing(columnSizing);
   const visOverrides = buildVisibilityOverrides(columnVisibility, defaultVisibility);
-  const payload: StoredSheetOverrides = {};
-  if (Object.keys(columnSizing).length > 0) payload.sizing = columnSizing;
-  if (Object.keys(visOverrides).length > 0) payload.visibility = visOverrides;
-  if (density !== defaultDensity) payload.density = density;
+  if (Object.keys(sizing).length > 0) prefs.sizing = sizing;
+  if (Object.keys(visOverrides).length > 0) prefs.visibility = visOverrides;
+  if (density !== defaultDensity) prefs.density = density;
 
   try {
-    if (Object.keys(payload).length === 0) {
+    if (!hasAnySheetPrefs(prefs)) {
       storage.removeItem?.(storageKey);
     } else {
-      storage.setItem(storageKey, JSON.stringify(payload));
+      storage.setItem(storageKey, serializeSheetPrefs(prefs));
     }
   } catch {
     // Ignore storage quota or private-mode errors
@@ -141,21 +113,17 @@ function writeStoredOverrides(
 }
 
 function resolveHydratedState(
-  stored: StoredSheetOverrides | null,
+  stored: SheetPrefs | null,
   defaultVisibility: VisibilityState,
   defaultDensity: SheetDensity
 ): { sizing: ColumnSizingState; visibility: VisibilityState; density: SheetDensity } {
   if (!stored) {
     return { sizing: {}, visibility: defaultVisibility, density: defaultDensity };
   }
-  const density =
-    stored.density === "compact" || stored.density === "comfortable"
-      ? stored.density
-      : defaultDensity;
   return {
-    sizing: sanitizeSizingMap(stored.sizing),
-    visibility: { ...defaultVisibility, ...sanitizeVisibilityMap(stored.visibility) },
-    density,
+    sizing: sanitizeSheetSizing(stored.sizing),
+    visibility: { ...defaultVisibility, ...sanitizeSheetVisibility(stored.visibility) },
+    density: sanitizeSheetDensity(stored.density) ?? defaultDensity,
   };
 }
 
@@ -203,7 +171,7 @@ function useSheetStatePersistence({
       hasUserMutatedRef.current = false;
       return;
     }
-    const stored = readStoredOverrides(resolveStorage(storageAdapterRef.current), storageKey);
+    const stored = readStoredOverrides(resolveSheetStorage(storageAdapterRef.current), storageKey);
     const next = resolveHydratedState(stored, defaultVisibilityRef.current, defaultDensityRef.current);
     hasUserMutatedRef.current = false;
     hydratedKeyRef.current = storageKey;
@@ -217,7 +185,7 @@ function useSheetStatePersistence({
       return;
     }
     writeStoredOverrides(
-      resolveStorage(storageAdapterRef.current),
+      resolveSheetStorage(storageAdapterRef.current),
       storageKey,
       columnSizing,
       columnVisibility,
@@ -229,7 +197,7 @@ function useSheetStatePersistence({
 
   return React.useCallback(() => {
     try {
-      if (storageKey) resolveStorage(storageAdapterRef.current)?.removeItem?.(storageKey);
+      if (storageKey) resolveSheetStorage(storageAdapterRef.current)?.removeItem?.(storageKey);
     } catch {
       // Ignore storage errors
     }
@@ -245,7 +213,7 @@ export function useSheetState(options?: UseSheetStateOptions): UseSheetStateResu
   const defaultDensity = options?.defaultDensity ?? "comfortable";
   const defaultVisKey = serializeVisibility(options?.defaultVisibility);
   const defaultVisibility = React.useMemo<VisibilityState>(
-    () => sanitizeVisibilityMap(options?.defaultVisibility),
+    () => sanitizeSheetVisibility(options?.defaultVisibility),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stabilized via canonical defaultVisKey
     [defaultVisKey]
   );

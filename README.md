@@ -3,7 +3,7 @@
 > **Enterprise B2B Design System, India Statutory Compliance, Talent Verification, Headless Auth, Behavioral Analytics, Multi-Platform Web Push & MCP Server for React 19 / React 18.**  
 > Eight modular, tree-shakeable npm packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) — plus 100% backward-compatible legacy omnibus `@abeta.dev/react-libs` — built with Tailwind CSS v4, Radix UI, strict TypeScript, and explicit RSC / `'use client'` boundaries.
 
-[![Version](https://img.shields.io/badge/version-0.30.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
+[![Version](https://img.shields.io/badge/version-0.31.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
 [![CI](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml/badge.svg)](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)](#testing)
 [![React](https://img.shields.io/badge/react-19-blue)](https://react.dev)
@@ -31,7 +31,7 @@ Install only the domain slice your application requires — zero monolithic depe
 | [**`@abeta.dev/mcp`**](https://www.npmjs.com/package/@abeta.dev/mcp) | `npx -y @abeta.dev/mcp` | **Zero-Dep Node Stdio MCP** `.` | Offline-first Model Context Protocol server and SDK exposing 5 live tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources for Claude, Cursor, Windsurf, and RAG/Context-Graph pipelines. |
 
 > [!NOTE]
-> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Migration Guide: Upgrading to v0.30.0](./MIGRATION.md#upgrading-to-v0300) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
+> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Migration Guide: Upgrading to v0.31.0](./MIGRATION.md#upgrading-to-v0300) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
 
 ---
 
@@ -284,7 +284,7 @@ The ecosystem exposes dedicated entry points across modular packages and the bac
 | `@abeta.dev/ui/badge` *(legacy: `/badge`)* | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone Badge primitive with zero Radix dependency overhead. |
 | `@abeta.dev/ui/input` *(legacy: `/input`)* | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone Input primitive with zero Radix dependency overhead. |
 | `@abeta.dev/ui/data-table` *(legacy: `/data-table`)* | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone DataTable component with client/server sorting, pagination, accessible row actions, i18n `labels`, and skeleton loading. |
-| `@abeta.dev/ui/data-sheet` | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Flagship Excel-like `DataSheet` grid, `SheetGrid`, `SheetToolbar`, keyboard range selection, IME-safe editable cells, and TSV/CSV export, isolating optional `@tanstack/react-table` peer dependency. |
+| `@abeta.dev/ui/data-sheet` | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Flagship Excel-like `DataSheet` grid, `SheetGrid`, `SheetToolbar`, keyboard range selection, IME-safe editable cells, TSV/CSV export, `createSheetColumns` adapter, `loadMore`/`hasMore` append, `getRowTone`, `selection` shorthand and `migrateLegacyPrefs`, isolating optional `@tanstack/react-table` peer dependency. |
 | `@abeta.dev/ui/range-inputs` | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone WCAG 2.2 AA `RangeInputs` min/max numeric range component with BigInt draft preservation and `>= 44px` mobile targets. |
 | `@abeta.dev/ui/chart` *(legacy: `/charts`)* | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone Chart container and tooltip primitives (`ChartContainer`, `ChartTooltip`, `ChartLegend`), isolating Recharts peer dependency. |
 | `@abeta.dev/ui/command` *(legacy: `/command`)* | ESM (`import`), CJS (`require`) | **Client Component** (`'use client'`) | Standalone Command palette primitives (`Command`, `CommandInput`, `CommandList`), isolating `cmdk` peer dependency. |

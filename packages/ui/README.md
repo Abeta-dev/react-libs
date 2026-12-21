@@ -23,7 +23,7 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Zero-optional-peer root barrel (`v0.30.0`)**: Importing `@abeta.dev/ui` root pulls **zero** optional peers! Lightweight secondary primitives (`./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`) and heavy domain features (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `embla-carousel-react`, `react-day-picker`, `react-hook-form`, `react-pdf`, `pdfjs-dist`, `canvas-confetti`) are strictly isolated on their dedicated leaf subpaths (`./data-sheet`, `./chart`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./carousel`, `./calendar`, `./date-range-picker`, `./form`, `./pdf`, `./pdf-canvas`, `./confetti`). `Toaster` uses a built-in zero-`next-themes` DOM theme adapter.
+> **Zero-optional-peer root barrel (`v0.31.0`)**: Importing `@abeta.dev/ui` root pulls **zero** optional peers! Lightweight secondary primitives (`./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`) and heavy domain features (`@tanstack/react-table`, `recharts`, `cmdk`, `vaul`, `embla-carousel-react`, `react-day-picker`, `react-hook-form`, `react-pdf`, `pdfjs-dist`, `canvas-confetti`) are strictly isolated on their dedicated leaf subpaths (`./data-sheet`, `./chart`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./carousel`, `./calendar`, `./date-range-picker`, `./form`, `./pdf`, `./pdf-canvas`, `./confetti`). `Toaster` uses a built-in zero-`next-themes` DOM theme adapter.
 
 ---
 
