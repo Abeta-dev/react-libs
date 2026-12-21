@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Migrated all 8 `@abeta.dev/talent` components from `@abeta.dev/ui` root barrel to explicit `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`) and declared exact minimal required peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `lucide-react`, `react`, `react-dom`) so standalone `@abeta.dev/talent` builds never require the rest of `@abeta.dev/ui`'s optional peers (see `COMPATIBILITY.md`).
+
 ## [0.31.0] - 2026-12-18
 
 ### Changed

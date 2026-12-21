@@ -241,7 +241,12 @@ const SCOPED_CHECKS = [
   {
     pkg: '@abeta.dev/india',
     distDir: 'packages/india/dist',
-    clientFiles: ['packages/india/dist/react/index.js', 'packages/india/dist/react/index.cjs'],
+    clientFiles: [
+      'packages/india/dist/react/index.js',
+      'packages/india/dist/react/index.cjs',
+      'packages/india/dist/upi-qr/index.js',
+      'packages/india/dist/upi-qr/index.cjs',
+    ],
     universalFiles: ['packages/india/dist/index.js', 'packages/india/dist/index.cjs'],
     cssFiles: [],
   },

@@ -1,26 +1,26 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.31.0) — zero-optional-peer root Tailwind CSS v4 + Radix UI design system, 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.32.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.31.0`)
+# `@abeta.dev/ui` Skill (`v0.32.0`)
 
 ## Installation
 
 ```bash
-npm install @abeta.dev/ui lucide-react
+npm install @abeta.dev/ui @abeta.dev/core lucide-react
 ```
 
 ## Entrypoints & RSC Boundaries
 
 | Subpath | Directive | Contents |
 | :--- | :--- | :--- |
-| `@abeta.dev/ui` | `'use client'` | Zero-optional-peer root barrel: accessible UI primitives (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, zero-`next-themes` `Toaster` theme adapter), facade hooks & utilities from `@abeta.dev/core` |
+| `@abeta.dev/ui` | `'use client'` | Root barrel (zero heavy optional peers; requires Radix/widget peers listed in `COMPATIBILITY.md`; prefer leaf subpaths for minimal installs): accessible UI primitives (`AccessibleTabBar`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `NetworkRetryState`, zero-`next-themes` `Toaster` theme adapter), facade hooks & utilities from `@abeta.dev/core` |
 | `@abeta.dev/ui/utils` | **RSC / Server-Safe** | Facade over `@abeta.dev/core/utils`: `cn`, formatters, PII masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `parseCsv`, `normalizeCsvHeader`, `normalizeRagTone`, `evaluateExpiryItem`, zero-dep `buildXlsxBlob` / `buildXlsxBytes`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`, `classifyHttpRetryStatus` |
 | `@abeta.dev/ui/hooks` | `'use client'` | Facade over `@abeta.dev/core/hooks`: SSR-hydration-safe `useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce`, `useIsMobile` |
 | `@abeta.dev/ui/pdf` | `'use client'` | CSP-safe sandboxed `PdfViewer` (zero `unpkg.com`, injectable `workerSrc` / `pdfjsLib` / `rendererAdapter`, default `sandboxed = true`) |
 | `@abeta.dev/ui/pdf-canvas` | `'use client'` | Zero-`react-pdf` sandboxed direct `pdfjs-dist` v4/v5/v6 canvas engine (`PdfCanvasViewer`, `PdfCanvasDocument`, `PdfViewerFrame`, `SANDBOXED_PDF_DOCUMENT_OPTIONS`, `getSandboxedPdfOptions`, `configurePdfWorker`) |
-| `@abeta.dev/ui/hooks/use-toast` | `'use client'` | Standalone imperative `useToast` and `toast` |
+| `@abeta.dev/ui/hooks/use-toast` | `'use client'` | Standalone imperative `useToast` and `toast` (zero-Radix `.d.ts` — pure structural types) |
 | `@abeta.dev/ui/theme.css` | CSS | Tailwind CSS v4 `@theme` design tokens (incl. `--success`, `--warning`, `--info`), `:root` / `.dark` variables, and cascade layers |
 | `@abeta.dev/ui/tokens-base.css` | CSS | Collision-free `--abeta-*` CSS token adapter for host apps with custom `--color-accent`, `--font-sans`, `--font-display`, or `--color-chart-*` tokens |
 | `@abeta.dev/ui/style.css` | CSS | Precompiled `@layer abeta-ui` stylesheet for non-Tailwind apps |

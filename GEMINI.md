@@ -1,6 +1,6 @@
 # GEMINI.md — Gemini CLI & Antigravity Agent Guidelines
 
-> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.31.0`)**  
+> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.32.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Monorepo Workspace)  
 > **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth, Analytics, Web Push Notifications & MCP
 
@@ -46,7 +46,7 @@ The repository consists of 8 domain packages under `packages/*` and an omnibus r
 react-libs/
 ├── packages/
 │   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
-│   ├── ui/        # @abeta.dev/ui (Zero-optional-peer root barrel, 44 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 17 zero-Radix leaves, 44 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)

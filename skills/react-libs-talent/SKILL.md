@@ -1,17 +1,17 @@
 ---
 name: react-libs-talent
-description: Implementation guide for @abeta.dev/talent (v0.31.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
+description: Implementation guide for @abeta.dev/talent (v0.32.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
 ---
 
-# `@abeta.dev/talent` Skill (`v0.31.0`)
+# `@abeta.dev/talent` Skill (`v0.32.0`)
 
 ## Installation
 
 ```bash
-npm install @abeta.dev/talent @abeta.dev/ui lucide-react
+npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @radix-ui/react-slot @radix-ui/react-dialog lucide-react
 ```
 
-Add `@source "../node_modules/@abeta.dev/talent";` to your Tailwind CSS v4 stylesheet (or import `@abeta.dev/ui/style.css` without Tailwind).
+`@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`), requiring zero other optional `@abeta.dev/ui` peers. Add `@source "../node_modules/@abeta.dev/talent";` to your Tailwind CSS v4 stylesheet (or import `@abeta.dev/ui/style.css` without Tailwind).
 
 ## Exported Components (`'use client'`)
 

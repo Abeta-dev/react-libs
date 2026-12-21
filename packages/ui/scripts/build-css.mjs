@@ -150,8 +150,42 @@ async function buildCss() {
     console.error('❌ Verification failed: dist/tokens-base.css must NOT wrap host variables in hsl(var(--...)), which breaks oklch/hex hosts!');
     process.exit(1);
   }
-  if (!tokensBaseContent.includes('@layer abeta-ui {')) {
-    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer abeta-ui!');
+  const forbiddenTailwindLayers = /\b(?:reset|abeta-ui|react-libs|overrides)\b/;
+  if (!tokensBaseContent.includes('@layer theme, base, components, utilities;')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must declare canonical Tailwind v4 `@layer theme, base, components, utilities;`!');
+    process.exit(1);
+  }
+  const tokensLayerDecl = /@layer\s+([^;{]+);/.exec(tokensBaseContent);
+  if (!tokensLayerDecl || forbiddenTailwindLayers.test(tokensLayerDecl[1])) {
+    console.error('❌ Verification failed: dist/tokens-base.css must NOT declare custom layers (`reset`, `abeta-ui`, `react-libs`, `overrides`) that Tailwind v4 post-import order would append after utilities!');
+    process.exit(1);
+  }
+  if (!themeContent.includes('@layer theme, base, components, utilities;')) {
+    console.error('❌ Verification failed: dist/theme.css must declare canonical Tailwind v4 `@layer theme, base, components, utilities;`!');
+    process.exit(1);
+  }
+  const themeLayerDecl = /@layer\s+([^;{]+);/.exec(themeContent);
+  if (!themeLayerDecl || forbiddenTailwindLayers.test(themeLayerDecl[1])) {
+    console.error('❌ Verification failed: dist/theme.css must NOT declare custom layers (`reset`, `abeta-ui`, `react-libs`, `overrides`)!');
+    process.exit(1);
+  }
+  const layerBaseMatch = /@layer\s+base\s*\{([\s\S]*?)\n\}/.exec(themeContent);
+  if (
+    !layerBaseMatch ||
+    !layerBaseMatch[1].includes(':root {') ||
+    !layerBaseMatch[1].includes('.dark {') ||
+    !layerBaseMatch[1].includes('.theme-orange {') ||
+    /^(?::root|\.dark|\.theme-orange)\b/m.test(themeContent)
+  ) {
+    console.error('❌ Verification failed: dist/theme.css must wrap :root, .dark, and .theme-orange inside `@layer base { ... }`!');
+    process.exit(1);
+  }
+  if (!tokensBaseContent.includes('@layer components {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must encapsulate elevation & Radix rules inside @layer components so @layer utilities always wins!');
+    process.exit(1);
+  }
+  if (tokensBaseContent.includes('@layer abeta-ui {')) {
+    console.error('❌ Verification failed: dist/tokens-base.css must NOT emit rules in @layer abeta-ui { ... } (Tailwind v4 post-import order places new layers after utilities)!');
     process.exit(1);
   }
 

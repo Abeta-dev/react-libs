@@ -5,6 +5,15 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-19
+
+### Changed
+- Moved all 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` to optional `peerDependencies` (`peerDependenciesMeta.optional = true`); only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies.
+- Decoupled `@abeta.dev/ui/hooks/use-toast` `.d.ts` from `@radix-ui/react-toast` via pure structural types so all 17 zero-Radix leaf subpaths pass `tsc --noEmit --skipLibCheck false`.
+- Moved `@abeta.dev/core` to required `peerDependencies` (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift.
+- Hardened Tailwind v4 `@layer` precedence in `tokens-base.css` and `theme.css`: emitted clean `@layer theme, base, components, utilities;` (no post-`utilities` custom layers), wrapped `:root`/`.dark`/`.theme-orange` in `@layer base` in `theme.css`, and placed elevation/Radix rules in `@layer components`.
+- Documented compiled-dist-verified per-subpath optional-peer install matrix in `COMPATIBILITY.md` and `packages/ui/README.md`.
+
 ## [0.31.0] - 2026-12-18
 
 ### Added

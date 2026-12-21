@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '**@abeta.dev React Ecosystem (`v0.31.0`)** — 8 modular scoped packages ' +
+          '**@abeta.dev React Ecosystem (`v0.32.0`)** — 8 modular scoped packages ' +
           '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 44 UI micro-bundles · ' +
           'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
@@ -151,7 +151,7 @@ function QuickLink({
 
 // ─── Main Story ────────────────────────────────────────────────────────────────
 
-/** Component directory, modular scoped package architecture, and v0.31.0 enterprise guide. */
+/** Component directory, modular scoped package architecture, and v0.32.0 enterprise guide. */
 export const ComponentDirectory: Story = {
   render: () => (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-10 font-sans transition-colors duration-200">
@@ -174,7 +174,7 @@ export const ComponentDirectory: Story = {
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
             {[
-              { label: 'v0.31.0', accent: true },
+              { label: 'v0.32.0', accent: true },
               { label: '8 Scoped Packages' },
               { label: '44 UI Micro-Bundles' },
               { label: 'WCAG 2.2 AA' },
@@ -232,7 +232,7 @@ export const ComponentDirectory: Story = {
                 <span className="text-sm font-bold text-foreground">@abeta.dev/ui (44 Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Zero-optional-peer root Tailwind v4 + Radix UI system plus standalone leaves:
+                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 17 zero-Radix leaves) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>,
                 <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>InfoTip</code>,
                 <code>Chip</code>, <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.

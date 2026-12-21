@@ -37,16 +37,24 @@ describe('CSS Layer Encapsulation (@layer react-libs)', () => {
     expect(content).toContain('--primary');
   });
 
-  it('declares full layer sequence preset in theme.css and preserves layer order in dist/style.css', () => {
+  it('declares canonical Tailwind v4 layer sequence in theme.css without post-utilities custom layers and wraps tokens in @layer base', () => {
     const themeContent = readFileSync(join(ROOT, 'src', 'styles', 'theme.css'), 'utf8');
-    expect(themeContent).toContain('@layer reset, base, react-libs, components, utilities, overrides;');
+    const uiThemeContent = readFileSync(join(ROOT, 'packages', 'ui', 'src', 'styles', 'theme.css'), 'utf8');
+    expect(themeContent).toBe(uiThemeContent);
+    expect(themeContent).toContain('@layer theme, base, components, utilities;');
+    expect(themeContent).not.toMatch(/@layer[^;{]*\b(?:reset|abeta-ui|react-libs|overrides)\b[^;{]*;/);
+    expect(themeContent).not.toMatch(/^(?::root|\.dark|\.theme-orange)\b/m);
 
     const distContent = readFileSync(DIST_STYLE_CSS, 'utf8');
-    const hasLayerOrder =
-      distContent.includes('@layer reset, base, react-libs, components, utilities, overrides;') ||
-      distContent.includes('@layer reset,base,react-libs,components,utilities,overrides;') ||
-      distContent.includes('@layer reset,react-libs,overrides;');
-    expect(hasLayerOrder).toBe(true);
+    const themeIdx = distContent.indexOf('@layer theme{');
+    const baseIdx = distContent.indexOf('@layer base{');
+    const compIdx = distContent.indexOf('@layer components{');
+    const utilIdx = distContent.indexOf('@layer utilities{');
+    expect(themeIdx).toBeGreaterThan(0);
+    expect(baseIdx).toBeGreaterThan(themeIdx);
+    expect(compIdx).toBeGreaterThan(baseIdx);
+    expect(utilIdx).toBeGreaterThan(compIdx);
+    expect(distContent).not.toMatch(/@layer\s+(?:reset|abeta-ui|overrides)\b/);
   });
 
   it('enforces WCAG AA light muted-foreground, theme-orange CTA contrast, and collision-free accent defaults in tokens-base.css', () => {

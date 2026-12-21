@@ -7,7 +7,7 @@
 
 India statutory validation (GSTIN, PAN, IFSC, FSSAI, Pincode, Mobile), GST/TDS invoicing calculators, NPCI UPI payment URI helpers, regional location datasets, WhatsApp deep links, and optional React 19 FinTech standee & tax components.
 
-> **Zero UI Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui`, `lucide-react`, `react`, and `react-dom` are **optional peer dependencies** — only install them if you import interactive components from `@abeta.dev/india/react`.
+> **Zero UI or QR Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, `qrcode`, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui` (`>=0.31.0 <1.0.0`), `qrcode` (`^1.5.4`), `lucide-react`, `react`, and `react-dom` are **optional peer dependencies**. Static `qrcode` binding is isolated exclusively to the dedicated `@abeta.dev/india/upi-qr` leaf subpath, so importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` works in Node ESM, Vite SSR, and esbuild **without** installing `qrcode`.
 
 ---
 
@@ -19,13 +19,17 @@ India statutory validation (GSTIN, PAN, IFSC, FSSAI, Pincode, Mobile), GST/TDS i
 npm install @abeta.dev/india
 ```
 
-### With React UI Components (`@abeta.dev/india/react`)
+### With React UI Components (`@abeta.dev/india/react` & `@abeta.dev/india/upi-qr`)
 
-Install the optional UI peer dependencies alongside React 18 or 19:
+Install the optional UI peer dependencies alongside React 18 or 19 (install `qrcode` only when rendering `UpiQrCard` via `@abeta.dev/india/upi-qr`):
 
 ```bash
-npm install @abeta.dev/india @abeta.dev/ui lucide-react react react-dom
+npm install @abeta.dev/india @abeta.dev/ui @abeta.dev/core lucide-react react react-dom
+# Only if rendering <UpiQrCard /> via @abeta.dev/india/upi-qr:
+npm install qrcode
 ```
+
+See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) for cross-package compatibility ranges.
 
 ---
 
@@ -34,7 +38,8 @@ npm install @abeta.dev/india @abeta.dev/ui lucide-react react react-dom
 | Entrypoint | Runtime | `'use client'` | Purpose |
 | :--- | :--- | :---: | :--- |
 | `@abeta.dev/india` | Node.js, RSC, Edge, Browser | No | Statutory validators, GST/TDS tax split, IST date & exact-paise INR helpers, NPCI UPI URIs, Lakhs/Crores formatters, Indian states/cities, WhatsApp links |
-| `@abeta.dev/india/react` | Browser / React 18 & 19 | Yes | Interactive FinTech & bilingual React components (`UpiQrCard`, `AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) |
+| `@abeta.dev/india/react` | Browser / React 18 & 19 | Yes | Interactive FinTech & bilingual React components (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`, plus `qrcode`-free `UpiQrCard` supporting `qrEngine` injection & graceful fallback) |
+| `@abeta.dev/india/upi-qr` | Browser / React 18 & 19 | Yes | Dedicated `UpiQrCard` leaf subpath statically bound to optional peer `qrcode` for browser bundlers (Vite, Next.js, Webpack) |
 
 ---
 
@@ -199,11 +204,11 @@ const maharashtraCities = getCityOptions("MH");
 
 import * as React from "react";
 import {
-  UpiQrCard,
   AmountSummaryCardIndia,
   LanguageToggle,
   BilingualTooltip,
 } from "@abeta.dev/india/react";
+import { UpiQrCard } from "@abeta.dev/india/upi-qr";
 
 export function InvoiceCheckoutPanel() {
   const [lang, setLang] = React.useState("en");

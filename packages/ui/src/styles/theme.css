@@ -9,7 +9,7 @@
  *   @source "../node_modules/@abeta.dev/ui";
  */
 
-@layer reset, base, abeta-ui, react-libs, components, utilities, overrides;
+@layer theme, base, components, utilities;
 
 @theme inline {
   --spacing-page: var(--page-padding);
@@ -77,164 +77,164 @@
       scroll-behavior: auto !important;
     }
   }
+  /* ─── Light Mode Tokens ───────────────────────────────────────────────── */
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222.2 84% 4.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --card-border: 214.3 31.8% 91.4%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --popover-border: 214.3 31.8% 91.4%;
+
+    /* Primary Emerald Brand Theme (recalibrated to 24% lightness for WCAG 2.2 AA >= 4.5:1 solid & tinted badge contrast) */
+    --primary: 142.1 76.2% 24%;
+    --primary-foreground: 355.7 100% 97.3%;
+    --primary-border: 142.1 76.2% 18%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary-border: 214.3 31.8% 85%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 40%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent-border: 214.3 31.8% 85%;
+
+    --destructive: 0 78% 40%;
+    --destructive-foreground: 210 40% 98%;
+    --destructive-border: 0 78% 34%;
+
+    --success: 160 84% 23%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 32 95% 29%;
+    --warning-foreground: 0 0% 100%;
+
+    --info: 217 91% 42%;
+    --info-foreground: 0 0% 100%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 142.1 76.2% 24%;
+
+    /* Data Visualization (Okabe-Ito Colorblind Accessible Palette) */
+    --chart-1: 210 100% 35%; /* Cobalt Blue #0072b2 */
+    --chart-2: 38 100% 45%;  /* Amber Orange #e69f00 */
+    --chart-3: 164 100% 31%; /* Teal Green #009e73 */
+    --chart-4: 26 100% 42%;  /* Vermillion Red #d55e00 */
+    --chart-5: 202 80% 63%;  /* Sky Blue #56b4e9 */
+
+    /* Sidebar */
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 222.2 84% 4.9%;
+    --sidebar-primary: 142.1 76.2% 24%;
+    --sidebar-primary-foreground: 355.7 100% 97.3%;
+    --sidebar-accent: 210 40% 96.1%;
+    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
+    --sidebar-border: 214.3 31.8% 91.4%;
+    --sidebar-ring: 142.1 76.2% 36.3%;
+
+    --radius: 0.5rem;
+
+    /* Global Page Layout */
+    --page-padding: 1.5rem;
+
+    /* Button outline border color */
+    --button-outline: 214.3 31.8% 80%;
+    --badge-outline: 214.3 31.8% 85%;
+  }
+
+  /* ─── Dark Mode Tokens ────────────────────────────────────────────────── */
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --card-border: 217.2 32.6% 17.5%;
+
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --popover-border: 217.2 32.6% 17.5%;
+
+    --primary: 142.1 70.6% 48%;
+    --primary-foreground: 144.9 80.4% 10%;
+    --primary-border: 142.1 70.6% 35%;
+
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --secondary-border: 217.2 32.6% 25%;
+
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --accent-border: 217.2 32.6% 25%;
+
+    --destructive: 0 84.2% 65%;
+    --destructive-foreground: 222.2 84% 4.9%;
+    --destructive-border: 0 84.2% 52%;
+
+    --success: 160 72% 46%;
+    --success-foreground: 156 80% 8%;
+
+    --warning: 38 92% 58%;
+    --warning-foreground: 24 80% 10%;
+
+    --info: 213 94% 64%;
+    --info-foreground: 222.2 84% 4.9%;
+
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 142.1 70.6% 48%;
+
+    /* Data Visualization (Calibrated Okabe-Ito for Dark Mode) */
+    --chart-1: 205 100% 65%; /* Cobalt Blue Light */
+    --chart-2: 38 100% 55%;  /* Amber Orange Bright */
+    --chart-3: 164 80% 50%;  /* Teal Green Bright */
+    --chart-4: 26 100% 60%;  /* Vermillion Red Bright */
+    --chart-5: 202 90% 70%;  /* Sky Blue Bright */
+
+    --sidebar: 222.2 84% 4.9%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: 142.1 70.6% 48%;
+    --sidebar-primary-foreground: 144.9 80.4% 10%;
+    --sidebar-accent: 217.2 32.6% 17.5%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 217.2 32.6% 17.5%;
+    --sidebar-ring: 142.1 70.6% 48%;
+
+    --button-outline: 217.2 32.6% 30%;
+    --badge-outline: 217.2 32.6% 25%;
+  }
+
+  /* ─── Branded Themes ─────────────────────────────────────────────────── */
+  /* Accent (Orange — WCAG 2.2 AA >= 5.0:1 light CTA & >= 6.2:1 dark CTA) */
+  .theme-orange {
+    --primary: 24.6 95% 36%;
+    --primary-foreground: 60 9.1% 97.8%;
+    --primary-border: 24.6 95% 28%;
+    --ring: 24.6 95% 36%;
+    --radius: 0.75rem;
+  }
+  .dark .theme-orange,
+  .theme-orange.dark {
+    --primary: 24.6 95% 53.1%;
+    --primary-foreground: 20 14.3% 10%;
+    --primary-border: 24.6 95% 43%;
+    --ring: 24.6 95% 53.1%;
+  }
 }
 
-/* ─── Light Mode Tokens ─────────────────────────────────────────────────── */
-:root {
-  --background: 210 20% 98%;
-  --foreground: 222.2 84% 4.9%;
-
-  --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --card-border: 214.3 31.8% 91.4%;
-
-  --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --popover-border: 214.3 31.8% 91.4%;
-
-  /* Primary Emerald Brand Theme (recalibrated to 24% lightness for WCAG 2.2 AA >= 4.5:1 solid & tinted badge contrast) */
-  --primary: 142.1 76.2% 24%;
-  --primary-foreground: 355.7 100% 97.3%;
-  --primary-border: 142.1 76.2% 18%;
-
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --secondary-border: 214.3 31.8% 85%;
-
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 40%;
-
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --accent-border: 214.3 31.8% 85%;
-
-  --destructive: 0 78% 40%;
-  --destructive-foreground: 210 40% 98%;
-  --destructive-border: 0 78% 34%;
-
-  --success: 160 84% 23%;
-  --success-foreground: 0 0% 100%;
-
-  --warning: 32 95% 29%;
-  --warning-foreground: 0 0% 100%;
-
-  --info: 217 91% 42%;
-  --info-foreground: 0 0% 100%;
-
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 142.1 76.2% 24%;
-
-  /* Data Visualization (Okabe-Ito Colorblind Accessible Palette) */
-  --chart-1: 210 100% 35%; /* Cobalt Blue #0072b2 */
-  --chart-2: 38 100% 45%;  /* Amber Orange #e69f00 */
-  --chart-3: 164 100% 31%; /* Teal Green #009e73 */
-  --chart-4: 26 100% 42%;  /* Vermillion Red #d55e00 */
-  --chart-5: 202 80% 63%;  /* Sky Blue #56b4e9 */
-
-  /* Sidebar */
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 222.2 84% 4.9%;
-  --sidebar-primary: 142.1 76.2% 24%;
-  --sidebar-primary-foreground: 355.7 100% 97.3%;
-  --sidebar-accent: 210 40% 96.1%;
-  --sidebar-accent-foreground: 222.2 47.4% 11.2%;
-  --sidebar-border: 214.3 31.8% 91.4%;
-  --sidebar-ring: 142.1 76.2% 36.3%;
-
-  --radius: 0.5rem;
-
-  /* Global Page Layout */
-  --page-padding: 1.5rem;
-
-  /* Button outline border color */
-  --button-outline: 214.3 31.8% 80%;
-  --badge-outline: 214.3 31.8% 85%;
-}
-
-/* ─── Dark Mode Tokens ──────────────────────────────────────────────────── */
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --card-border: 217.2 32.6% 17.5%;
-
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --popover-border: 217.2 32.6% 17.5%;
-
-  --primary: 142.1 70.6% 48%;
-  --primary-foreground: 144.9 80.4% 10%;
-  --primary-border: 142.1 70.6% 35%;
-
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --secondary-border: 217.2 32.6% 25%;
-
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --accent-border: 217.2 32.6% 25%;
-
-  --destructive: 0 84.2% 65%;
-  --destructive-foreground: 222.2 84% 4.9%;
-  --destructive-border: 0 84.2% 52%;
-
-  --success: 160 72% 46%;
-  --success-foreground: 156 80% 8%;
-
-  --warning: 38 92% 58%;
-  --warning-foreground: 24 80% 10%;
-
-  --info: 213 94% 64%;
-  --info-foreground: 222.2 84% 4.9%;
-
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 142.1 70.6% 48%;
-
-  /* Data Visualization (Calibrated Okabe-Ito for Dark Mode) */
-  --chart-1: 205 100% 65%; /* Cobalt Blue Light */
-  --chart-2: 38 100% 55%;  /* Amber Orange Bright */
-  --chart-3: 164 80% 50%;  /* Teal Green Bright */
-  --chart-4: 26 100% 60%;  /* Vermillion Red Bright */
-  --chart-5: 202 90% 70%;  /* Sky Blue Bright */
-
-  --sidebar: 222.2 84% 4.9%;
-  --sidebar-foreground: 210 40% 98%;
-  --sidebar-primary: 142.1 70.6% 48%;
-  --sidebar-primary-foreground: 144.9 80.4% 10%;
-  --sidebar-accent: 217.2 32.6% 17.5%;
-  --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-border: 217.2 32.6% 17.5%;
-  --sidebar-ring: 142.1 70.6% 48%;
-
-  --button-outline: 217.2 32.6% 30%;
-  --badge-outline: 217.2 32.6% 25%;
-}
-
-/* ─── Branded Themes ───────────────────────────────────────────────────── */
-/* Accent (Orange — WCAG 2.2 AA >= 5.0:1 light CTA & >= 6.2:1 dark CTA) */
-.theme-orange {
-  --primary: 24.6 95% 36%;
-  --primary-foreground: 60 9.1% 97.8%;
-  --primary-border: 24.6 95% 28%;
-  --ring: 24.6 95% 36%;
-  --radius: 0.75rem;
-}
-.dark .theme-orange,
-.theme-orange.dark {
-  --primary: 24.6 95% 53.1%;
-  --primary-foreground: 20 14.3% 10%;
-  --primary-border: 24.6 95% 43%;
-  --ring: 24.6 95% 53.1%;
-}
-
-/* ─── Elevation & Micro-interactions ───────────────────────────────────── */
+/* ─── Elevation & Micro-interactions (always below @layer utilities) ───── */
+@layer components {
 .hover-elevate {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -243,6 +243,7 @@
 }
 .active-elevate-2:active {
   transform: translateY(0);
+}
 }
 
 /* ─── Radix UI Primitives Animations ───────────────────────────────────── */
@@ -303,6 +304,7 @@
   to { transform: translateY(100%); }
 }
 
+@layer components {
 [data-radix-dialog-overlay][data-state=open],
 [data-radix-alert-dialog-overlay][data-state=open] {
   animation: radix-overlay-in 0.15s ease-out;
@@ -356,4 +358,5 @@
 }
 [data-radix-dialog-content][data-side=bottom][data-state=closed] {
   animation: radix-sheet-out-bottom 0.25s ease-in;
+}
 }
