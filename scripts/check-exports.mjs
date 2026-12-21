@@ -149,6 +149,7 @@ if (existsSync(PKG_UI_ENTRY)) {
     'data-display/carousel': './carousel',
     'data-display/chart': './chart',
     'data-display/pdf-canvas-viewer': './pdf-canvas',
+    'data-display/pdf-controls': './pdf-canvas',
     'data-display/pdf-viewer': './pdf',
     'feedback/countdown-undo-toast': './countdown-undo-toast',
     'feedback/success-micro-interaction': './confetti',
