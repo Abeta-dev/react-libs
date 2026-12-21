@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.34.0] - 2026-12-21
+
+### Changed
+- Lockstep `0.34.0` minor release alignment for `@abeta.dev/*` ecosystem cross-entry `.d.ts` and `pdfjs-dist` v4/v5/v6 compatibility hardening (re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt`).
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

@@ -1,9 +1,9 @@
 ---
 name: react-libs-talent
-description: Implementation guide for @abeta.dev/talent (v0.33.1) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
+description: Implementation guide for @abeta.dev/talent (v0.34.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.
 ---
 
-# `@abeta.dev/talent` Skill (`v0.33.1`)
+# `@abeta.dev/talent` Skill (`v0.34.0`)
 
 ## Installation
 

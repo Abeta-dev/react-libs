@@ -1,9 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import type { PushClient } from '../client';
 import type {
   NotificationInboxItem,
+  PushClientLike,
   PushPayload,
   PushSnapshot,
   PushStatus,
@@ -11,18 +11,18 @@ import type {
 } from '../types';
 import { startAuthenticatedSseStream } from './sse-stream';
 
-const PushClientContext = React.createContext<PushClient | null>(null);
+const PushClientContext = React.createContext<PushClientLike | null>(null);
 
 export interface PushProviderProps {
-  client: PushClient;
+  client: PushClientLike;
   /** Automatically call `client.init()` on mount (does NOT request browser permission). Default: `true`. */
   autoInit?: boolean;
   children: React.ReactNode;
 }
 
 /**
- * Provides a `PushClient` instance to React descendants and safely initializes
- * existing subscription + backend config without triggering a native permission prompt.
+ * Provides a `PushClient` (or structural `PushClientLike`) instance to React descendants
+ * and safely initializes existing subscription + backend config without triggering a native permission prompt.
  */
 export function PushProvider({ client, autoInit = true, children }: PushProviderProps) {
   React.useEffect(() => {
@@ -33,7 +33,7 @@ export function PushProvider({ client, autoInit = true, children }: PushProvider
   return <PushClientContext.Provider value={client}>{children}</PushClientContext.Provider>;
 }
 
-export function usePushClient(): PushClient {
+export function usePushClient(): PushClientLike {
   const client = React.useContext(PushClientContext);
   if (!client) {
     throw new Error('usePushClient must be used inside a <PushProvider client={...}>.');
@@ -42,11 +42,11 @@ export function usePushClient(): PushClient {
 }
 
 export interface UseWebPushResult extends PushSnapshot {
-  subscribe: () => ReturnType<PushClient['subscribe']>;
-  unsubscribe: () => ReturnType<PushClient['unsubscribe']>;
-  refresh: () => ReturnType<PushClient['init']>;
-  updatePreferences: (patch: UpdatePushPreferencesInput) => ReturnType<PushClient['updatePreferences']>;
-  recordReceipt: PushClient['recordReceipt'];
+  subscribe: () => ReturnType<PushClientLike['subscribe']>;
+  unsubscribe: () => ReturnType<PushClientLike['unsubscribe']>;
+  refresh: () => ReturnType<PushClientLike['init']>;
+  updatePreferences: (patch: UpdatePushPreferencesInput) => ReturnType<PushClientLike['updatePreferences']>;
+  recordReceipt: PushClientLike['recordReceipt'];
   isBusy: boolean;
 }
 
@@ -68,7 +68,7 @@ export function useWebPush(): UseWebPushResult {
     (patch: UpdatePushPreferencesInput) => client.updatePreferences(patch),
     [client],
   );
-  const recordReceipt = React.useCallback<PushClient['recordReceipt']>(
+  const recordReceipt = React.useCallback<PushClientLike['recordReceipt']>(
     (eventId, status) => client.recordReceipt(eventId, status),
     [client],
   );
@@ -189,7 +189,7 @@ function handleInboxSsePayload(
 }
 
 function useInboxStreamEffect(
-  client: PushClient,
+  client: PushClientLike,
   enableStream: boolean,
   limit: number,
   setters: InboxStreamSetters,

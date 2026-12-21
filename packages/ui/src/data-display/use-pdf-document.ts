@@ -19,7 +19,9 @@ import {
   type PdfJsLike,
   type PdfJsLoadingTask,
   type PdfJsPageProxy,
+  type PdfJsRenderParams,
   type PdfJsRenderTask,
+  type PdfJsViewport,
 } from "./pdf-viewer-actions";
 
 interface ActiveRenderHandle {
@@ -138,6 +140,7 @@ export function usePdfJsDocument(
 
 interface UsePdfCanvasRenderParams {
   pdfDoc: PdfJsDocumentProxy | null;
+  pdfjsVersion?: string | undefined;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   pageNumber: number;
   scale: number;
@@ -146,8 +149,39 @@ interface UsePdfCanvasRenderParams {
   onLoadErrorRef: { readonly current: (error: Error) => void };
 }
 
+function acquireRenderContext(
+  canvas: HTMLCanvasElement,
+  pdfjsVersion?: string
+): { ok: true; context: CanvasRenderingContext2D | null } | { ok: false } {
+  if (typeof canvas.getContext !== "function") return { ok: false };
+  if (Number.parseInt(pdfjsVersion ?? "", 10) >= 5) {
+    return { ok: true, context: null };
+  }
+  const context =
+    canvas.getContext("2d", { alpha: false, willReadFrequently: true }) ??
+    canvas.getContext("2d");
+  return context ? { ok: true, context } : { ok: false };
+}
+
+function buildRenderParams(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D | null,
+  viewport: PdfJsViewport,
+  outputScale: number
+): PdfJsRenderParams {
+  const transform =
+    outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+  return {
+    canvas,
+    ...(context ? { canvasContext: context } : {}),
+    viewport,
+    ...(transform ? { transform } : {}),
+  };
+}
+
 async function renderPdfPageToCanvas(params: {
   pdfDoc: PdfJsDocumentProxy;
+  pdfjsVersion?: string | undefined;
   canvas: HTMLCanvasElement;
   pageNumber: number;
   scale: number;
@@ -156,7 +190,17 @@ async function renderPdfPageToCanvas(params: {
   activeRenderRef: React.MutableRefObject<ActiveRenderHandle | null>;
   isCancelled: () => boolean;
 }): Promise<void> {
-  const { pdfDoc, canvas, pageNumber, scale, rotation, maxWidth, activeRenderRef, isCancelled } = params;
+  const {
+    pdfDoc,
+    pdfjsVersion,
+    canvas,
+    pageNumber,
+    scale,
+    rotation,
+    maxWidth,
+    activeRenderRef,
+    isCancelled,
+  } = params;
   const prior = activeRenderRef.current;
   if (prior) {
     safeCancelRenderTask(prior);
@@ -170,8 +214,8 @@ async function renderPdfPageToCanvas(params: {
     page = await pdfDoc.getPage(pageNumber);
     if (isCancelled()) return;
 
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    const ctxResult = acquireRenderContext(canvas, pdfjsVersion);
+    if (!ctxResult.ok) return;
 
     const baseViewport = page.getViewport({ scale: 1, rotation });
     const fitScale = baseViewport.width > 0 ? maxWidth / baseViewport.width : 1;
@@ -184,15 +228,9 @@ async function renderPdfPageToCanvas(params: {
     canvas.style.width = `${backing.cssWidth}px`;
     canvas.style.height = `${backing.cssHeight}px`;
 
-    const transform =
-      backing.outputScale !== 1
-        ? [backing.outputScale, 0, 0, backing.outputScale, 0, 0]
-        : undefined;
-    const task = page.render({
-      canvasContext: context,
-      viewport,
-      ...(transform ? { transform } : {}),
-    });
+    const task = page.render(
+      buildRenderParams(canvas, ctxResult.context, viewport, backing.outputScale)
+    );
     currentHandle = { task, promise: task.promise };
     activeRenderRef.current = currentHandle;
     await task.promise;
@@ -212,6 +250,7 @@ async function renderPdfPageToCanvas(params: {
  */
 export function usePdfCanvasRender({
   pdfDoc,
+  pdfjsVersion,
   canvasRef,
   pageNumber,
   scale,
@@ -255,6 +294,7 @@ export function usePdfCanvasRender({
 
     void renderPdfPageToCanvas({
       pdfDoc,
+      pdfjsVersion,
       canvas,
       pageNumber,
       scale,
@@ -274,5 +314,5 @@ export function usePdfCanvasRender({
       cancelled = true;
       safeCancelRenderTask(activeRenderRef.current);
     };
-  }, [pdfDoc, canvasRef, pageNumber, scale, rotation, maxWidth, onLoadErrorRef]);
+  }, [pdfDoc, pdfjsVersion, canvasRef, pageNumber, scale, rotation, maxWidth, onLoadErrorRef]);
 }

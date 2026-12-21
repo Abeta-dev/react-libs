@@ -13,7 +13,7 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 17 zero-Radix leaf component subpaths plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     — proving all 18 zero-Radix component leaf subpaths (incl. `@abeta.dev/ui/pdf-canvas`) plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
  *     `@abeta.dev/ui/hooks/use-toast`, and `@abeta.dev/ui/tokens-base.css` build and typecheck
  *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
@@ -44,8 +44,13 @@ const viteBin = join(root, 'node_modules', '.bin', 'vite');
 const tscBin = join(root, 'node_modules', '.bin', 'tsc');
 const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
 
-function run(command, args, cwd = root) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+function run(command, args, cwd = root, options = {}) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe', ...options });
+  if (result.error) {
+    if (result.stdout) process.stderr.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    throw result.error;
+  }
   if (result.status !== 0) {
     if (result.stdout) process.stderr.write(result.stdout);
     if (result.stderr) process.stderr.write(result.stderr);
@@ -175,10 +180,23 @@ if (typeof analytics.AnalyticsEngine !== 'function' || typeof analytics.ConsoleA
   throw new Error(\`\${analyticsPkgName} did not export AnalyticsEngine / ConsoleAdapter.\`);
 }
 
-// 5. Assert pure Node/SSR execution for @abeta.dev/push
+// 5. Assert pure Node/SSR execution for @abeta.dev/push (instantiate PushClient without .destroy()
+// so any BroadcastChannel/timer SSR handle leak hangs Node exit here)
 const push = await import(pushPkgName);
 if (typeof push.PushClient !== 'function' || typeof push.getWebPushSupport !== 'function' || push.sanitizePushUrl('https://evil.example') !== '/') {
   throw new Error(\`\${pushPkgName} failed SSR/sanitization verification.\`);
+}
+const ssrPushTransport = push.createBffPushTransport({ baseUrl: 'https://api.example.test' });
+const ssrPushClient = new push.PushClient({
+  adapter: new push.MockPushAdapter(),
+  transport: ssrPushTransport,
+});
+const ssrVapidPushClient = new push.PushClient({
+  adapter: new push.VapidPushAdapter(),
+  transport: ssrPushTransport,
+});
+if (ssrPushClient.getSnapshot().deviceId !== 'ssr_device' || ssrVapidPushClient.getSnapshot().deviceId !== 'ssr_device') {
+  throw new Error(\`\${pushPkgName} PushClient did not return expected SSR snapshot.\`);
 }
 
 // 6. Assert offline bundled knowledge + MCP JSON-RPC execution for @abeta.dev/mcp
@@ -209,7 +227,7 @@ for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, indiaPkgName, ana
 console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{core,india,analytics,push,mcp} verified (zero React/UI/Radix/qrcode bloat, no client directive).');
 `
   );
-  run('node', ['verify.mjs'], indiaFixture);
+  run('node', ['verify.mjs'], indiaFixture, { timeout: 15_000 });
 
   // ── Fixture 2: Full React consumer of all 9 tarballs ───────────────────────
   mkdirSync(fullFixture);
@@ -240,6 +258,10 @@ console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{core,india,analytics
           ...rootPackage.peerDependencies,
           ...localScopedTarballs,
           [rootPackage.name]: `file:${rootTarball}`,
+        },
+        devDependencies: {
+          '@types/react': '^19.0.0',
+          '@types/react-dom': '^19.0.0',
         },
         overrides: {
           ...localScopedTarballs,
@@ -438,6 +460,79 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
   );
   run('node', ['verify.mjs'], fullFixture);
 
+  // 4. Verify cross-entry TypeScript compatibility on packed tarballs:
+  //    - real `pdfjs-dist` -> `PdfCanvasViewer` with zero casts
+  //    - `@abeta.dev/push` PushClient -> `@abeta.dev/push/react` PushProvider
+  //    - `@abeta.dev/auth/core` AuthClient -> `@abeta.dev/auth/react` AuthClientProvider + ImpersonationBanner
+  writeFileSync(
+    join(fullFixture, 'tsconfig.json'),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          verbatimModuleSyntax: true,
+          erasableSyntaxOnly: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ['verify-types.tsx'],
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(fullFixture, 'verify-types.tsx'),
+    `import * as pdfjsLib from 'pdfjs-dist';
+import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
+import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
+import { PushProvider, usePushClient } from '@abeta.dev/push/react';
+import { AuthClient, createAuthenticatedFetch, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClientProvider, ImpersonationBanner, useAuthClient } from '@abeta.dev/auth/react';
+
+declare const authAdapter: AuthClientAdapter;
+declare const csrf: CsrfProvider;
+
+const pushClient = new PushClient({
+  adapter: new MockPushAdapter(),
+  transport: createBffPushTransport({ baseUrl: 'https://api.example.test' }),
+});
+const authClient = new AuthClient({ adapter: authAdapter, csrf });
+
+function Inner() {
+  const push = usePushClient();
+  const auth = useAuthClient();
+  const authedFetch = createAuthenticatedFetch(auth, 'https://api.example.test');
+  void push.getSnapshot();
+  void authedFetch;
+  return (
+    <>
+      <ImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} />
+      <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
+    </>
+  );
+}
+
+export function CrossEntryConsumer() {
+  return (
+    <AuthClientProvider client={authClient}>
+      <PushProvider client={pushClient}>
+        <Inner />
+      </PushProvider>
+    </AuthClientProvider>
+  );
+}
+`
+  );
+  run(tscBin, ['-p', 'tsconfig.json'], fullFixture);
+  console.log('✅ Fixture 2 cross-entry TypeScript passed (pdfjs-dist -> PdfCanvasViewer, PushClient -> PushProvider, AuthClient -> AuthClientProvider + ImpersonationBanner).');
+
   // ── Fixture 3: Zero-Radix / Zero-Optional-Peers Vite Build + SSR + tsc --skipLibCheck false ──
   mkdirSync(join(zeroPeerViteFixture, 'src'), { recursive: true });
   writeFileSync(
@@ -496,7 +591,7 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 20 zero-Radix subpaths incl. hooks/use-toast
+  // Strict TypeScript check with --skipLibCheck false covering ALL 21 zero-Radix subpaths incl. hooks/use-toast & pdf-canvas
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -540,6 +635,7 @@ import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
@@ -583,6 +679,7 @@ export function TypecheckedZeroRadixApp() {
       <ExpiryAlertStrip title="Alerts" now={new Date('2026-06-01T00:00:00Z')} items={[]} />
       <Table><TableBody><TableRow><TableCell>Cell</TableCell></TableRow></TableBody></Table>
       <DataTable columns={[{ key: 'id', header: 'ID' }]} data={[{ id: '1' }]} />
+      <PdfCanvasViewer file="/invoice.pdf" />
       <Skeleton className="h-4 w-24" />
       <Textarea aria-label="Notes" defaultValue="" />
       <MobileBottomNav
@@ -597,7 +694,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 20 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 21 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast & @abeta.dev/ui/pdf-canvas).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -633,6 +730,7 @@ import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
@@ -678,6 +776,7 @@ export function ZeroPeerApp() {
     React.createElement(ExpiryAlertStrip, { title: 'Alerts', now: new Date('2026-06-01T00:00:00Z'), items: [] }),
     React.createElement(Table, null, React.createElement(TableBody, null, React.createElement(TableRow, null, React.createElement(TableCell, null, 'Cell')))),
     React.createElement(DataTable, { columns: [{ key: 'id', header: 'ID' }], data: [{ id: '1' }] }),
+    React.createElement(PdfCanvasViewer, { file: '/invoice.pdf' }),
     React.createElement(Skeleton, { className: 'h-4 w-24' }),
     React.createElement(Textarea, { 'aria-label': 'Notes', defaultValue: '' }),
     React.createElement(MobileBottomNav, {
@@ -727,7 +826,7 @@ const ssrEntry = existsSync('./dist/server/entry-server.mjs')
   : './dist/server/entry-server.js';
 const { render } = await import(ssrEntry);
 const html = render();
-if (!html.includes('Zero-Radix Ready') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"') || !html.includes('data-toasts="0"')) {
+if (!html.includes('Zero-Radix Ready') || !html.includes('data-platform="desktop"') || !html.includes('data-online="true"') || !html.includes('data-toasts="0"') || !html.includes('PDF document viewer')) {
   throw new Error(\`Unexpected Vite SSR output: \${html.slice(0, 300)}\`);
 }
 console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers tsc (--skipLibCheck false) + vite build + vite build --ssr + SSR renderToString verified.');

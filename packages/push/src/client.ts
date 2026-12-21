@@ -5,6 +5,7 @@ import type {
   AuthLogoutSubscribable,
   PushAdapter,
   PushBackendTransport,
+  PushClientLike,
   PushClientOptions,
   PushConfig,
   PushDeviceRecord,
@@ -71,7 +72,7 @@ function resolveLocale(): string {
  * Framework-agnostic Push Notification lifecycle client with single-flight subscribe/unsubscribe
  * concurrency guards, cross-tab BroadcastChannel sync, and automatic logout revocation.
  */
-export class PushClient {
+export class PushClient implements PushClientLike {
   readonly adapter: PushAdapter;
   readonly transport: PushBackendTransport;
 
@@ -111,9 +112,9 @@ export class PushClient {
       error: null,
     };
 
-    void persistPushDeviceMeta({ deviceId, platform: support.platform });
+    this.persistDeviceMeta(support.platform);
 
-    if (typeof BroadcastChannel !== 'undefined') {
+    if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
       try {
         this.broadcastChannel = new BroadcastChannel(
           options.broadcastChannelName ?? DEFAULT_BROADCAST_CHANNEL,
@@ -138,6 +139,15 @@ export class PushClient {
         for (const fn of this.foregroundListeners) {
           fn(payload);
         }
+      });
+    }
+  }
+
+  private persistDeviceMeta(platform: PushSnapshot['support']['platform']): void {
+    if (typeof window !== 'undefined') {
+      void persistPushDeviceMeta({
+        deviceId: this.snapshot.deviceId,
+        platform,
       });
     }
   }
@@ -241,10 +251,7 @@ export class PushClient {
         status,
         error: null,
       });
-      void persistPushDeviceMeta({
-        deviceId: this.snapshot.deviceId,
-        platform: support.platform,
-      });
+      this.persistDeviceMeta(support.platform);
     } catch (err) {
       if (this.opEpoch === startEpoch && this.inFlightOp === null) {
         const error = err instanceof Error ? err : new Error(String(err));
@@ -292,10 +299,7 @@ export class PushClient {
         status: 'subscribed',
         error: null,
       });
-      void persistPushDeviceMeta({
-        deviceId: this.snapshot.deviceId,
-        platform: this.snapshot.support.platform,
-      });
+      this.persistDeviceMeta(this.snapshot.support.platform);
       this.broadcastState('subscribed', true);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

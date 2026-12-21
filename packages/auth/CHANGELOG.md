@@ -5,6 +5,16 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-21
+
+### Added
+- Exported structural `AuthClientLike<TUser>` interface from `@abeta.dev/auth/core`, `@abeta.dev/auth/react`, and `@abeta.dev/auth`, implemented by `AuthClient`.
+- Re-exported `ImpersonationBanner`, `ImpersonationBannerProps`, `ImpersonationBannerLabels`, and `ImpersonationBannerPlacement` directly from `@abeta.dev/auth/react`.
+
+### Security & Fixed
+- Typed `AuthClientProviderProps.client`, `useAuthClient()`, and `createAuthenticatedFetch()` against structural `AuthClientLike<TUser>` (zero `private` fields), fixing `TS2322` private-property declaration clashes when passing `new AuthClient(...)` from `@abeta.dev/auth/core` into `<AuthClientProvider>` from `@abeta.dev/auth/react`.
+- Hardened `isValidRedirectUrl` against control-character (`\t`, `\n`, `\r`, `\x00`–`\x1f`, `\x7f`) and backslash open-redirect smuggling using sentinel-origin resolution and fail-closed `allowedOrigins: []` handling; replaced Node `crypto` dynamic import in PKCE helpers with universal Web Crypto `globalThis.crypto`.
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

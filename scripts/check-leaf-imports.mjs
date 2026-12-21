@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 20 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 21 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -66,6 +66,7 @@ const ZERO_RADIX_LEAVES = [
   'input',
   'mobile-bottom-nav',
   'native-select',
+  'pdf-canvas',
   'rag-badge',
   'range-inputs',
   'responsive-dialog',
@@ -154,6 +155,12 @@ function pass(msg) {
 function fail(msg) {
   console.error(`❌ [LEAF-GATE] ${msg}`);
   hasError = true;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^\S\r\n])\/\/[^\r\n]*/gm, '$1');
 }
 
 function walkFiles(dir, out = []) {
@@ -250,7 +257,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 20 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 21 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {
@@ -262,7 +269,7 @@ function checkCompiledLeafBundles() {
         continue;
       }
       zeroRadixChecked++;
-      const content = readFileSync(fullPath, 'utf8');
+      const content = stripComments(readFileSync(fullPath, 'utf8'));
       const leaked = ZERO_RADIX_FORBIDDEN.filter((dep) => {
         const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const re = dep.endsWith('/')
@@ -309,9 +316,7 @@ function checkCompiledLeafBundles() {
   for (const relIndiaReact of ['packages/india/dist/react/index.js', 'packages/india/dist/react/index.cjs', 'packages/india/dist/react/index.d.ts', 'packages/india/dist/react/index.d.cts']) {
     const fullPath = join(ROOT, relIndiaReact);
     if (!existsSync(fullPath)) continue;
-    const stripped = readFileSync(fullPath, 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/[^\n]*/g, '');
+    const stripped = stripComments(readFileSync(fullPath, 'utf8'));
     if (/(?:from\s+|import\s+|require\()['"]qrcode['"/]/.test(stripped)) {
       fail(`${relIndiaReact} statically imports optional peer 'qrcode' (isolate static qrcode binding exclusively to @abeta.dev/india/upi-qr)!`);
     }
@@ -421,7 +426,7 @@ function parseCompatTableSubpaths(markdown, optionalPeers) {
 function collectOptionalPeerImports(filePaths, optionalPeers) {
   const actual = new Set();
   for (const fp of filePaths) {
-    const content = readFileSync(fp, 'utf8');
+    const content = stripComments(readFileSync(fp, 'utf8'));
     const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
     let m;
     while ((m = re.exec(content)) !== null) {

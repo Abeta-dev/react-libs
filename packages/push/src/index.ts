@@ -18,6 +18,7 @@ export type {
   PushAdapter,
   PushAdapterSubscription,
   PushBackendTransport,
+  PushClientLike,
   PushClientOptions,
   PushConfig,
   PushDeviceRecord,

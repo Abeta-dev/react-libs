@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.34.0] - 2026-12-21
+
+### Security & Fixed
+- Made `AnalyticsProvider` initialize strictly inside client-only `useEffect` (zero SSR global mutation) and honor `onError` via ref on initial mount in both development and production.
+- Hardened `createRuntimeErrorWatchdog` (skip `sendBeacon` when custom headers exist, 60 KiB `keepalive` guard, flush mutex, capped exponential backoff + 5-failure circuit breaker, trailing-slash self-endpoint matching, JSON secret + email/phone/PAN/Aadhaar PII redaction).
+- Capped `AnalyticsQueue` in-memory buffer (`maxMemoryQueue`), gated `HttpAdapter` `keepalive` at `MAX_KEEPALIVE_BYTES` (60 KiB), scrubbed sensitive URL query params in `AnalyticsEngine`, treated `textarea`/`select`/`[contenteditable]` as sensitive in `DomTracker`, and made `captureElementText` opt-in (`false` by default).
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

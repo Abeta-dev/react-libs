@@ -84,35 +84,60 @@ export interface PdfJsRenderTask {
   cancel?: () => void;
 }
 
+export interface PdfJsRenderParams {
+  canvas?: HTMLCanvasElement | null | undefined;
+  canvasContext?: CanvasRenderingContext2D | undefined;
+  viewport: PdfJsViewport;
+  transform?: number[] | undefined;
+}
+
 export interface PdfJsPageProxy {
-  getViewport: (params: { scale: number; rotation?: number }) => PdfJsViewport;
-  render: (params: {
-    canvasContext: CanvasRenderingContext2D;
-    viewport: PdfJsViewport;
-    transform?: number[];
-  }) => PdfJsRenderTask;
-  cleanup?: () => boolean | void;
+  getViewport(params: { scale: number; rotation?: number | undefined }): PdfJsViewport;
+  render(params: PdfJsRenderParams): PdfJsRenderTask;
+  cleanup?(): boolean | void;
 }
 
 export interface PdfJsDocumentProxy {
   numPages: number;
-  getPage: (pageNumber: number) => Promise<PdfJsPageProxy>;
-  destroy?: () => Promise<void> | void;
+  getPage(pageNumber: number): Promise<PdfJsPageProxy>;
+  destroy?(): Promise<void> | void;
 }
 
 export interface PdfJsLoadingTask {
   promise: Promise<PdfJsDocumentProxy>;
-  destroy?: () => Promise<void> | void;
+  destroy?(): Promise<void> | void;
 }
 
 /**
+ * Structural document initialization options compatible with `pdfjs-dist` v4, v5, and v6
+ * (`DocumentInitParameters`) as well as plain record test mocks (`Record<string, unknown>`).
+ */
+export type PdfJsDocumentInitParameters = {
+  url?: string | URL | undefined;
+  data?: string | number[] | ArrayBuffer | Uint8Array | undefined;
+  httpHeaders?: object | undefined;
+  withCredentials?: boolean | undefined;
+  password?: string | undefined;
+  enableScripting?: boolean | undefined;
+  isEvalSupported?: boolean | undefined;
+  disableAutoFetch?: boolean | undefined;
+  disableRange?: boolean | undefined;
+  disableStream?: boolean | undefined;
+  cMapUrl?: string | undefined;
+  cMapPacked?: boolean | undefined;
+  standardFontDataUrl?: string | undefined;
+  wasmUrl?: string | undefined;
+  docBaseUrl?: string | undefined;
+  verbosity?: number | undefined;
+};
+
+/**
  * Structural adapter interface compatible with `pdfjs-dist` v4, v5, and v6
- * (`import * as pdfjsLib from "pdfjs-dist"`).
+ * (`import * as pdfjsLib from "pdfjs-dist"`) with zero type casts.
  */
 export interface PdfJsLike extends PdfJsWorkerHost {
-  getDocument: (
-    source: Record<string, unknown> | string | Uint8Array | ArrayBuffer
-  ) => PdfJsLoadingTask;
+  readonly version?: string | undefined;
+  getDocument(source: PdfJsDocumentInitParameters): PdfJsLoadingTask;
 }
 
 /**
@@ -390,7 +415,7 @@ export async function triggerPdfPrint(file: string | File): Promise<void> {
 export async function buildPdfJsSource(
   file: string | File,
   documentOptions: Record<string, unknown>
-): Promise<Record<string, unknown>> {
+): Promise<PdfJsDocumentInitParameters> {
   if (typeof file === "string") {
     if (!isSafePdfUrl(file)) {
       throw new Error("Unsafe PDF URL");

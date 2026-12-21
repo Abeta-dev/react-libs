@@ -260,3 +260,23 @@ export interface PushClientOptions {
   broadcastChannelName?: string;
   onError?: (error: Error) => void;
 }
+
+/**
+ * Structural public contract for `PushClient` (zero `private` fields) so instances
+ * created from `@abeta.dev/push` remain assignable to `<PushProvider client={...}>`
+ * and hooks imported from `@abeta.dev/push/react` across separate `.d.ts` entrypoints.
+ */
+export interface PushClientLike {
+  readonly adapter: PushAdapter;
+  readonly transport: PushBackendTransport;
+  getSnapshot: () => PushSnapshot;
+  subscribeSnapshot: (listener: () => void) => () => void;
+  onForegroundMessage(listener: (payload: PushPayload) => void): () => void;
+  init(): Promise<PushSnapshot>;
+  subscribe(): Promise<PushDeviceRecord | null>;
+  unsubscribe(): Promise<void>;
+  updatePreferences(patch: UpdatePushPreferencesInput): Promise<PushPreferences>;
+  recordReceipt(eventId: string, status: PushReceiptStatus): Promise<void>;
+  bindAuthLogout(authClient: AuthLogoutSubscribable): () => void;
+  destroy(): void;
+}
