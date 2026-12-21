@@ -491,5 +491,53 @@ describe("AnalyticsQueue", () => {
       expect(queue.getPendingCount()).toBe(0);
       queue.destroy();
     });
+
+    it("caps in-memory queue at maxMemoryQueue, dropping oldest events and notifying onError or console.warn", async () => {
+      const onError = vi.fn();
+      const delivered: AnalyticsEvent[] = [];
+      const queue = new AnalyticsQueue({
+        adapters: [
+          {
+            name: "capture",
+            track: vi.fn(),
+            trackBatch: vi.fn((events) => {
+              delivered.push(...events);
+            }),
+          },
+        ],
+        batchSize: 100,
+        flushIntervalMs: 0,
+        maxMemoryQueue: 3,
+        onError,
+      });
+
+      queue.enqueue(createMockEvent("m1"));
+      queue.enqueue(createMockEvent("m2"));
+      queue.enqueue(createMockEvent("m3"));
+      queue.enqueue(createMockEvent("m4"));
+      queue.enqueue(createMockEvent("m5"));
+
+      expect(queue.getPendingCount()).toBe(3);
+      expect(onError).toHaveBeenCalledTimes(2);
+
+      await queue.flush();
+      expect(delivered.map((e) => e.eventId)).toEqual(["m3", "m4", "m5"]);
+      queue.destroy();
+
+      // Without onError, falls back to console.warn
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const warnQueue = new AnalyticsQueue({
+        adapters: [],
+        batchSize: 100,
+        flushIntervalMs: 0,
+        maxMemoryQueue: 1,
+      });
+      warnQueue.enqueue(createMockEvent("w1"));
+      warnQueue.enqueue(createMockEvent("w2"));
+      expect(warnQueue.getPendingCount()).toBe(1);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      warnQueue.destroy();
+      warnSpy.mockRestore();
+    });
   });
 });

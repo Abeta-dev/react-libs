@@ -4,7 +4,7 @@ import { OAuthButton } from '../oauth-button';
 import { OAuthButtonGroup } from '../oauth-button-group';
 import { AuthProvider } from '../../context/auth-context';
 import { MockAuthAdapter } from '../../core/mock-adapter';
-import { isValidRedirectUrl } from '../../core/pkce';
+import { isValidRedirectUrl, generateCodeChallenge } from '../../core/pkce';
 
 describe('OAuthButton & OAuthButtonGroup', () => {
   it('renders Google button with accessible label and responds to clicks', () => {
@@ -82,13 +82,37 @@ describe('OAuthButton & OAuthButtonGroup', () => {
     expect(signInSpy).not.toHaveBeenCalled();
   });
 
-  it('validates redirect URLs against dangerous protocols and untrusted origins', () => {
+  it('validates redirect URLs against dangerous protocols, control-char/backslash bypasses, and untrusted origins (RL-01)', async () => {
     expect(isValidRedirectUrl('/dashboard')).toBe(true);
+    expect(isValidRedirectUrl('/dashboard?tab=billing#top')).toBe(true);
     expect(isValidRedirectUrl('https://trustedapp.com/callback', ['https://trustedapp.com'])).toBe(true);
     expect(isValidRedirectUrl('https://evil.com/callback', ['https://trustedapp.com'])).toBe(false);
     expect(isValidRedirectUrl('javascript:alert(document.cookie)')).toBe(false);
     expect(isValidRedirectUrl('//evil.com/callback')).toBe(false);
     expect(isValidRedirectUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+
+    // RL-01: WHATWG URL control-char open-redirect bypass vectors
+    expect(isValidRedirectUrl('/\t/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/\n/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/\r/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/\x00/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/\x7f/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('\t//evil.com')).toBe(false);
+
+    // RL-01: Backslash smuggling anywhere in URL
+    expect(isValidRedirectUrl('/\\evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/safe\\evil')).toBe(false);
+    expect(isValidRedirectUrl('https://trustedapp.com\\@evil.com', ['https://trustedapp.com'])).toBe(false);
+
+    // RL-01: Empty allowedOrigins array must fail closed
+    expect(isValidRedirectUrl('http://localhost/steal', [])).toBe(false);
+    expect(isValidRedirectUrl('https://trustedapp.com/callback', [])).toBe(false);
+    expect(isValidRedirectUrl('   ')).toBe(false);
+
+    // RL-01: RFC 7636 S256 PKCE works via Web Crypto without node:crypto dynamic import
+    // RFC 7636 Appendix B test vector: SHA256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    const challenge = await generateCodeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
+    expect(challenge).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
   });
 
   it('debounces rapid multiple clicks with default 1s cooldown', () => {

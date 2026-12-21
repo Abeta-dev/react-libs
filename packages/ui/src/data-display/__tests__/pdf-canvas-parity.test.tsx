@@ -340,4 +340,32 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     });
     expect(destroyDoc).toHaveBeenCalled();
   });
+
+  it("zeroes previous GPU canvas backing store immediately when file prop changes without unmounting (RL-05)", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D
+    );
+    const { pdfjsLib } = createMockPdfjsLib(2);
+
+    const { rerender, unmount } = render(
+      <PdfCanvasViewer file="https://example.com/file-a.pdf" pdfjsLib={pdfjsLib} />
+    );
+
+    const firstCanvas = (await screen.findByRole("img", {
+      name: "PDF page 1",
+    })) as HTMLCanvasElement;
+    await waitFor(() => {
+      expect(firstCanvas.width).toBeGreaterThan(0);
+      expect(firstCanvas.height).toBeGreaterThan(0);
+    });
+
+    // Switching file prop while viewer stays mounted MUST zero the old canvas backing store
+    rerender(<PdfCanvasViewer file="https://example.com/file-b.pdf" pdfjsLib={pdfjsLib} />);
+
+    await waitFor(() => {
+      expect(firstCanvas.width).toBe(0);
+      expect(firstCanvas.height).toBe(0);
+    });
+    unmount();
+  });
 });

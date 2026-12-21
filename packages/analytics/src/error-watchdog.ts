@@ -152,24 +152,88 @@ function defaultNormalizeLoopKey(input: { method: string; url: string }): string
   return `${input.method} ${stripQueryAndHash(input.url)}`;
 }
 
+const MAX_WATCHDOG_KEEPALIVE_BYTES = 60 * 1024;
+const WATCHDOG_BASE_BACKOFF_MS = 1_000;
+const WATCHDOG_MAX_BACKOFF_MS = 60_000;
+const WATCHDOG_CIRCUIT_BREAKER_FAILURES = 5;
+
+function getUtf8ByteLength(value: string): number {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(value).byteLength;
+  }
+  return value.length * 2;
+}
+
+function normalizeTrailingSlashes(path: string): string {
+  if (path.length <= 1) return path;
+  let end = path.length;
+  while (end > 1 && path.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return path.slice(0, end);
+}
+
+const WATCHDOG_SECRET_KEYS = new Set([
+  "access_token",
+  "refresh_token",
+  "id_token",
+  "api_key",
+  "api-key",
+  "apikey",
+  "password",
+  "passwd",
+  "secret",
+  "client_secret",
+  "private_key",
+  "authorization",
+  "auth_token",
+  "token",
+]);
+
+function scrubSensitiveKeyValues(value: string): string {
+  const afterEq = value.replace(
+    /(\b[A-Za-z][A-Za-z0-9_-]{2,24})=([^\s&#;]+)/g,
+    (match, key: string) =>
+      WATCHDOG_SECRET_KEYS.has(key.toLowerCase()) ? `${key}=[REDACTED]` : match
+  );
+  return afterEq.replace(
+    /(["']?)([A-Za-z][A-Za-z0-9_-]{2,24})\1(\s*:\s*)(["'])[^"']*\4/g,
+    (match, q1: string, key: string, sep: string, q2: string) =>
+      WATCHDOG_SECRET_KEYS.has(key.toLowerCase())
+        ? `${q1}${key}${q1}${sep}${q2}[REDACTED]${q2}`
+        : match
+  );
+}
+
 function defaultScrubSecrets(value: string): string {
-  return value
+  const redactedCreds = value
     // Redact Bearer / Basic authorization tokens (preserving already-redacted placeholders)
     .replace(/\b(Bearer|Basic)\s+(?!\[REDACTED\])[a-z0-9._~+/=-]{6,}/gi, "$1 [REDACTED]")
     // Redact compact JWS / JWT tokens
     .replace(/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/g, "[REDACTED_JWT]")
     // Redact URL embedded credentials (https://user:pass@host)
-    .replace(/(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, "$1[REDACTED]:[REDACTED]@")
-    // Redact sensitive query/key-value parameters
-    .replace(
-      /([?&;,]\s*|\b)(access_token|refresh_token|id_token|api[_-]?key|password|passwd|secret|client_secret|authorization|auth_token|token)=([^&\s#;]+)/gi,
-      "$1$2=[REDACTED]"
-    );
+    .replace(/(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, "$1[REDACTED]:[REDACTED]@");
+
+  return scrubSensitiveKeyValues(redactedCreds)
+    // Redact email addresses
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+    // Redact Indian PAN numbers (e.g. ABCDE1234F)
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[REDACTED_PAN]")
+    // Redact Aadhaar-like 12-digit identifiers (4-4-4 grouped or contiguous starting with 2-9)
+    .replace(/(?<![\dA-Za-z])[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?![\dA-Za-z])/g, "[REDACTED_AADHAAR]")
+    // Redact international phone numbers (e.g. +91 98765 43210, +1-415-555-2671, +919876543210)
+    .replace(/\+\d{10,15}\b/g, "[REDACTED_PHONE]")
+    .replace(/\+\d{1,3}[\s.-]\d{3,5}[\s.-]\d{4,6}\b/g, "[REDACTED_PHONE]")
+    .replace(/\+\d{1,3}-\d{3}-\d{3}-\d{4}\b/g, "[REDACTED_PHONE]")
+    // Redact North American formatted & 10-digit Indian mobile numbers
+    .replace(/\(\d{3}\)\s?\d{3}-\d{4}\b/g, "[REDACTED_PHONE]")
+    .replace(/\b\d{3}-\d{3}-\d{4}\b/g, "[REDACTED_PHONE]")
+    .replace(/(?<![\dA-Za-z])[6-9]\d{9}(?![\dA-Za-z])/g, "[REDACTED_PHONE]");
 }
 
 function isSameEndpoint(targetUrl: string, watchdogEndpoint: string): boolean {
-  const normTarget = stripQueryAndHash(targetUrl).trim();
-  const normEndpoint = stripQueryAndHash(watchdogEndpoint).trim();
+  const normTarget = normalizeTrailingSlashes(stripQueryAndHash(targetUrl).trim());
+  const normEndpoint = normalizeTrailingSlashes(stripQueryAndHash(watchdogEndpoint).trim());
   if (!normTarget || !normEndpoint) return false;
   if (normTarget === normEndpoint) return true;
   try {
@@ -179,7 +243,10 @@ function isSameEndpoint(targetUrl: string, watchdogEndpoint: string): boolean {
         : "http://localhost";
     const a = new URL(normTarget, base);
     const b = new URL(normEndpoint, base);
-    return a.origin === b.origin && a.pathname === b.pathname;
+    return (
+      a.origin === b.origin &&
+      normalizeTrailingSlashes(a.pathname) === normalizeTrailingSlashes(b.pathname)
+    );
   } catch {
     return false;
   }
@@ -234,6 +301,14 @@ export function createRuntimeErrorWatchdog(
   let flushTimer: ReturnType<typeof setInterval> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let lastHeartbeatAt = Date.now();
+  let inFlightFlush: Promise<boolean> | null = null;
+  let consecutiveFailures = 0;
+  let nextAllowedFlushAt = 0;
+  let circuitOpenUntil = 0;
+
+  const hasCustomHeaders = Boolean(
+    config.headers && Object.keys(config.headers).length > 0
+  );
 
   let errorListener: ((event: ErrorEvent) => void) | null = null;
   let rejectionListener: ((event: PromiseRejectionEvent) => void) | null = null;
@@ -467,8 +542,12 @@ export function createRuntimeErrorWatchdog(
       return false;
     }
 
+    const payloadBytes = getUtf8ByteLength(payload);
     const canUseBeacon =
-      typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function";
+      !hasCustomHeaders &&
+      payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.sendBeacon === "function";
 
     if (preferBeacon && canUseBeacon) {
       try {
@@ -488,6 +567,7 @@ export function createRuntimeErrorWatchdog(
     }
 
     try {
+      const useKeepalive = payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES;
       const response = await fetch(config.endpoint, {
         method: "POST",
         headers: {
@@ -496,7 +576,7 @@ export function createRuntimeErrorWatchdog(
         },
         body: payload,
         ...(config.credentials !== undefined ? { credentials: config.credentials } : {}),
-        keepalive: true,
+        ...(useKeepalive ? { keepalive: true } : {}),
       });
 
       if (!response.ok) {
@@ -509,12 +589,16 @@ export function createRuntimeErrorWatchdog(
     }
   };
 
-  const flush = async (options?: { useBeacon?: boolean | undefined }): Promise<boolean> => {
+  const executeFlush = async (options?: { useBeacon?: boolean | undefined }): Promise<boolean> => {
     if (!checkEnabled()) {
       return false;
     }
     if (queue.length === 0) {
       return true;
+    }
+    const now = Date.now();
+    if (now < circuitOpenUntil || now < nextAllowedFlushAt) {
+      return false;
     }
 
     const batch = queue.splice(0, queue.length);
@@ -522,13 +606,41 @@ export function createRuntimeErrorWatchdog(
       options?.useBeacon === true || transport === "beacon";
 
     const ok = await sendPayload(batch, preferBeacon);
-    if (!ok) {
+    if (ok) {
+      consecutiveFailures = 0;
+      nextAllowedFlushAt = 0;
+      circuitOpenUntil = 0;
+    } else {
+      consecutiveFailures += 1;
+      const backoffMs = Math.min(
+        WATCHDOG_MAX_BACKOFF_MS,
+        WATCHDOG_BASE_BACKOFF_MS * 2 ** Math.min(consecutiveFailures - 1, 10)
+      );
+      const failureTime = Date.now();
+      nextAllowedFlushAt = failureTime + backoffMs;
+      if (consecutiveFailures >= WATCHDOG_CIRCUIT_BREAKER_FAILURES) {
+        circuitOpenUntil = failureTime + WATCHDOG_MAX_BACKOFF_MS;
+      }
+
       const available = Math.max(0, maxQueueSize - queue.length);
       if (available > 0) {
         queue.unshift(...batch.slice(-available));
       }
     }
     return ok;
+  };
+
+  const flush = (options?: { useBeacon?: boolean | undefined }): Promise<boolean> => {
+    if (inFlightFlush) {
+      return inFlightFlush;
+    }
+    const flight = executeFlush(options).finally(() => {
+      if (inFlightFlush === flight) {
+        inFlightFlush = null;
+      }
+    });
+    inFlightFlush = flight;
+    return flight;
   };
 
   const recordApiRequest = (input: ApiRequestInput): boolean => {
@@ -723,6 +835,9 @@ export function createRuntimeErrorWatchdog(
     visibilityListener = null;
     apiLoopMap.clear();
     throttleMap.clear();
+    consecutiveFailures = 0;
+    nextAllowedFlushAt = 0;
+    circuitOpenUntil = 0;
 
     if (flushTimer) {
       clearInterval(flushTimer);

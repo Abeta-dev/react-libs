@@ -17,16 +17,16 @@ describe("DomTracker Event Delegation", () => {
   });
 
   describe("Click interaction tracking & element resolution", () => {
-    it("captures button clicks and derives accessible label", () => {
+    it("captures button clicks without scraping innerText PII by default", () => {
       const btn = document.createElement("button");
-      btn.textContent = "Submit Form";
+      btn.textContent = "Call alice@example.com or +91 9876543210";
       document.body.appendChild(btn);
 
       btn.click();
 
       expect(onInteraction).toHaveBeenCalledTimes(1);
       const [comp] = onInteraction.mock.calls[0]!;
-      expect(comp.name).toBe("Submit Form");
+      expect(comp.name).toBe("button");
       expect(comp.interaction).toBe("click");
       expect(comp.id).toMatch(/^cmp_/);
     });
@@ -72,7 +72,8 @@ describe("DomTracker Event Delegation", () => {
     it("tracks elements with role='button', role='tab', and role='menuitem'", () => {
       const tabEl = document.createElement("div");
       tabEl.setAttribute("role", "tab");
-      tabEl.textContent = "Profile Tab";
+      tabEl.setAttribute("aria-label", "Profile Tab");
+      tabEl.textContent = "User Private Name";
       document.body.appendChild(tabEl);
 
       tabEl.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -90,6 +91,7 @@ describe("DomTracker Event Delegation", () => {
       menuitem.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       expect(onInteraction).toHaveBeenCalledTimes(2);
       expect(onInteraction.mock.calls[1]?.[0]?.type).toBe("menuitem");
+      expect(onInteraction.mock.calls[1]?.[0]?.name).toBe("div");
     });
 
     it("preserves existing data-component-id attribute", () => {
@@ -159,17 +161,34 @@ describe("DomTracker Event Delegation", () => {
       expect(onInteraction.mock.calls[1]?.[0]?.name).toBe("organization_unit");
     });
 
-    it("normalizes and truncates innerText to 80 characters", () => {
+    it("normalizes and truncates innerText to 80 characters only when captureElementText is opted in", () => {
       const btn = document.createElement("button");
       btn.textContent = "   This is a   very long button label with multiple    spaces that should be normalized and capped at 80 characters total length ";
       document.body.appendChild(btn);
+
+      // Default tracker does not scrape innerText
+      btn.click();
+      expect(onInteraction).toHaveBeenCalledTimes(1);
+      expect(onInteraction.mock.calls[0]?.[0]?.name).toBe("button");
+
+      // Opt-in captureElementText: true normalizes and truncates innerText
+      tracker.stop();
+      onInteraction.mockClear();
+      const optInTracker = new DomTracker({
+        onInteraction,
+        captureElementText: true,
+      });
+      optInTracker.start();
 
       btn.click();
 
       expect(onInteraction).toHaveBeenCalledTimes(1);
       const name = onInteraction.mock.calls[0]?.[0]?.name;
+      expect(name).toContain("This is a very long button label");
       expect(name?.length).toBeLessThanOrEqual(80);
       expect(name).not.toMatch(/\s{2,}/);
+
+      optInTracker.stop();
     });
 
     it("falls back to lowercase tag name when element has no text or attributes", () => {
@@ -240,25 +259,32 @@ describe("DomTracker Event Delegation", () => {
   });
 
   describe("Change events and sensitive masking", () => {
-    it("tracks change events on select and textarea elements", () => {
+    it("treats select, textarea, and contenteditable elements as sensitive and ignores their interactions", () => {
       const select = document.createElement("select");
       select.setAttribute("data-track-name", "currency_selector");
       document.body.appendChild(select);
-
       select.dispatchEvent(new Event("change", { bubbles: true }));
-
-      expect(onInteraction).toHaveBeenCalledTimes(1);
-      const [comp] = onInteraction.mock.calls[0]!;
-      expect(comp.interaction).toBe("change");
-      expect(comp.name).toBe("currency_selector");
+      select.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
       const textarea = document.createElement("textarea");
       textarea.placeholder = "Enter invoice notes";
       document.body.appendChild(textarea);
-
       textarea.dispatchEvent(new Event("change", { bubbles: true }));
-      expect(onInteraction).toHaveBeenCalledTimes(2);
-      expect(onInteraction.mock.calls[1]?.[0]?.name).toBe("Enter invoice notes");
+      textarea.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+      const editable = document.createElement("div");
+      editable.setAttribute("contenteditable", "true");
+      editable.setAttribute("role", "button");
+      editable.setAttribute("data-track-name", "rich_editor");
+      const innerBtn = document.createElement("button");
+      innerBtn.setAttribute("data-track-name", "nested_in_editor");
+      editable.appendChild(innerBtn);
+      document.body.appendChild(editable);
+
+      editable.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      innerBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+      expect(onInteraction).not.toHaveBeenCalled();
     });
 
     it("masks and ignores password fields and sensitive inputs", () => {

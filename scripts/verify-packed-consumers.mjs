@@ -13,7 +13,7 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 14 zero-Radix leaf subpaths plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     — proving all 17 zero-Radix leaf component subpaths plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
  *     `@abeta.dev/ui/hooks/use-toast`, and `@abeta.dev/ui/tokens-base.css` build and typecheck
  *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
@@ -307,6 +307,10 @@ const importTargets = [
   \`\${uiPkgName}/combobox\`,
   \`\${uiPkgName}/async-select\`,
   \`\${uiPkgName}/confetti\`,
+  \`\${uiPkgName}/mobile-bottom-nav\`,
+  \`\${uiPkgName}/skeleton\`,
+  \`\${uiPkgName}/label\`,
+  \`\${uiPkgName}/textarea\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   indiaPkgName,
@@ -376,6 +380,10 @@ const clientEntrypoints = [
   \`\${uiPkgName}/chip\`,
   \`\${uiPkgName}/native-select\`,
   \`\${uiPkgName}/countdown-undo-toast\`,
+  \`\${uiPkgName}/mobile-bottom-nav\`,
+  \`\${uiPkgName}/skeleton\`,
+  \`\${uiPkgName}/label\`,
+  \`\${uiPkgName}/textarea\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -488,7 +496,7 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 17 zero-Radix subpaths incl. hooks/use-toast
+  // Strict TypeScript check with --skipLibCheck false covering ALL 20 zero-Radix subpaths incl. hooks/use-toast
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -532,6 +540,11 @@ import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
+import { Skeleton } from '@abeta.dev/ui/skeleton';
+import { Textarea } from '@abeta.dev/ui/textarea';
+
+const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
 
 export function TypecheckedZeroRadixApp() {
   const [val] = useLocalStorage('k', 'v');
@@ -570,6 +583,13 @@ export function TypecheckedZeroRadixApp() {
       <ExpiryAlertStrip title="Alerts" now={new Date('2026-06-01T00:00:00Z')} items={[]} />
       <Table><TableBody><TableRow><TableCell>Cell</TableCell></TableRow></TableBody></Table>
       <DataTable columns={[{ key: 'id', header: 'ID' }]} data={[{ id: '1' }]} />
+      <Skeleton className="h-4 w-24" />
+      <Textarea aria-label="Notes" defaultValue="" />
+      <MobileBottomNav
+        items={[{ id: 'home', label: 'Home', icon: DummyNavIcon }]}
+        activeId="home"
+        onChange={() => {}}
+      />
     </main>
   );
 }
@@ -577,7 +597,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 17 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 20 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -613,6 +633,11 @@ import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
+import { Skeleton } from '@abeta.dev/ui/skeleton';
+import { Textarea } from '@abeta.dev/ui/textarea';
+
+const DummyNavIcon = ({ className }) => React.createElement('span', { className });
 
 export function ZeroPeerApp() {
   const [val] = useLocalStorage('zero-peer-key', 'ready');
@@ -652,7 +677,14 @@ export function ZeroPeerApp() {
     React.createElement(ResponsiveDialog, { open: false, onOpenChange: () => {}, title: 'Modal' }, 'Body'),
     React.createElement(ExpiryAlertStrip, { title: 'Alerts', now: new Date('2026-06-01T00:00:00Z'), items: [] }),
     React.createElement(Table, null, React.createElement(TableBody, null, React.createElement(TableRow, null, React.createElement(TableCell, null, 'Cell')))),
-    React.createElement(DataTable, { columns: [{ key: 'id', header: 'ID' }], data: [{ id: '1' }] })
+    React.createElement(DataTable, { columns: [{ key: 'id', header: 'ID' }], data: [{ id: '1' }] }),
+    React.createElement(Skeleton, { className: 'h-4 w-24' }),
+    React.createElement(Textarea, { 'aria-label': 'Notes', defaultValue: '' }),
+    React.createElement(MobileBottomNav, {
+      items: [{ id: 'home', label: 'Home', icon: DummyNavIcon }],
+      activeId: 'home',
+      onChange: () => {},
+    })
   );
 }
 `

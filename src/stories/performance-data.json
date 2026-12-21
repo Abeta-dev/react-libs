@@ -1,599 +1,909 @@
 {
-  "generatedAt": "2026-12-18 13:08:03 UTC",
-  "totalWallMs": 31,
+  "generatedAt": "2026-12-21 16:05:52 UTC",
+  "totalWallMs": 32,
   "global": {
-    "count": 2783,
-    "passing": 2783,
+    "count": 2980,
+    "passing": 2980,
     "failing": 0,
     "skipped": 0,
-    "mean": 12.7,
-    "p50": 2.3,
-    "p95": 75,
-    "p99": 113.8,
-    "max": 314.9,
+    "mean": 14.7,
+    "p50": 2.4,
+    "p95": 82.3,
+    "p99": 155.7,
+    "max": 462.6,
     "min": 0,
-    "totalWallMs": 31
+    "totalWallMs": 32
   },
   "components": [
-    {
-      "component": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 67.9,
-      "p50": 26,
-      "p95": 239.3,
-      "p99": 239.3
-    },
     {
       "component": "Core / Date range picker",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 84,
-      "p50": 33.3,
-      "p95": 226.1,
-      "p99": 226.1
+      "mean": 153.9,
+      "p50": 56.5,
+      "p95": 462.6,
+      "p99": 462.6
+    },
+    {
+      "component": "Src / Tokens layer order",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 269.8,
+      "p50": 301,
+      "p95": 351,
+      "p99": 351
+    },
+    {
+      "component": "Forms / Select",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 145,
+      "p50": 129.6,
+      "p95": 292,
+      "p99": 292
     },
     {
       "component": "packages/ui/src/core/__tests__/date-range-picker.test.tsx",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 79.8,
-      "p50": 31.7,
-      "p95": 217.5,
-      "p99": 217.5
+      "mean": 98.7,
+      "p50": 37.8,
+      "p95": 261.1,
+      "p99": 261.1
+    },
+    {
+      "component": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 65.4,
+      "p50": 28.8,
+      "p95": 247.2,
+      "p99": 247.2
     },
     {
       "component": "components/__tests__/comprehensive-matrix.test.tsx",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 81.8,
-      "p50": 42.8,
-      "p95": 198,
-      "p99": 198
+      "mean": 90.2,
+      "p50": 50,
+      "p95": 213.3,
+      "p99": 213.3
     },
     {
-      "component": "packages/push/src/__tests__/push.test.tsx",
-      "count": 15,
-      "pass": 15,
-      "fail": 0,
-      "mean": 37,
-      "p50": 7.2,
-      "p95": 193.5,
-      "p99": 193.5
-    },
-    {
-      "component": "Src / V030 secondary ui",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 23.3,
-      "p50": 13.1,
-      "p95": 137,
-      "p99": 137
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/combobox.test.tsx",
-      "count": 16,
-      "pass": 16,
-      "fail": 0,
-      "mean": 23.1,
-      "p50": 7.1,
-      "p95": 129,
-      "p99": 129
-    },
-    {
-      "component": "Forms / Combobox",
-      "count": 16,
-      "pass": 16,
-      "fail": 0,
-      "mean": 22.8,
-      "p50": 7.4,
-      "p95": 125.3,
-      "p99": 125.3
-    },
-    {
-      "component": "Overlays / Dropdown menu",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 73.9,
-      "p50": 23,
-      "p95": 124.9,
-      "p99": 124.9
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/dropdown-menu.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 73.1,
-      "p50": 24.7,
-      "p95": 121.4,
-      "p99": 121.4
-    },
-    {
-      "component": "Data-display / Pdf viewer",
-      "count": 14,
-      "pass": 14,
-      "fail": 0,
-      "mean": 35.8,
-      "p50": 12.1,
-      "p95": 121.1,
-      "p99": 121.1
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/pdf-viewer.test.tsx",
-      "count": 25,
-      "pass": 25,
-      "fail": 0,
-      "mean": 22.6,
-      "p50": 9.1,
-      "p95": 117.6,
-      "p99": 122.3
-    },
-    {
-      "component": "Forms / Skill tag cloud",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 13,
-      "p50": 2.8,
-      "p95": 117.4,
-      "p99": 117.4
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/alert-dialog.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 21.9,
-      "p50": 10,
-      "p95": 117.1,
-      "p99": 117.1
-    },
-    {
-      "component": "Core / Calendar",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 35.9,
-      "p50": 16.5,
-      "p95": 116.5,
-      "p99": 116.5
-    },
-    {
-      "component": "Overlays / Diagnostic quiz",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 52.5,
-      "p50": 40.9,
-      "p95": 115.3,
-      "p99": 115.3
-    },
-    {
-      "component": "packages/ui/src/core/__tests__/calendar.test.tsx",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 35.7,
-      "p50": 16.7,
-      "p95": 114,
-      "p99": 114
-    },
-    {
-      "component": "Src / Rag and expiry",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 50.6,
-      "p50": 29.6,
-      "p95": 113.8,
-      "p99": 113.8
-    },
-    {
-      "component": "Data-display / Carousel",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 21,
-      "p50": 5.7,
-      "p95": 112.3,
-      "p99": 112.3
-    },
-    {
-      "component": "Layout / Resizable",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 64.3,
-      "p50": 16.5,
-      "p95": 112.1,
-      "p99": 112.1
-    },
-    {
-      "component": "Overlays / Alert dialog",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 21.3,
-      "p50": 10.6,
-      "p95": 112.1,
-      "p99": 112.1
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/carousel.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 21.5,
-      "p50": 5.9,
-      "p95": 112,
-      "p99": 112
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/auth-card.test.tsx",
+      "component": "Forms / Checkbox",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 55.1,
-      "p50": 35.3,
-      "p95": 111.9,
-      "p99": 111.9
+      "mean": 83.4,
+      "p50": 30.5,
+      "p95": 205.1,
+      "p99": 205.1
     },
     {
-      "component": "packages/auth/src/components/__tests__/signup-form.test.tsx",
-      "count": 5,
-      "pass": 5,
+      "component": "packages/push/src/__tests__/push.test.tsx",
+      "count": 19,
+      "pass": 19,
       "fail": 0,
-      "mean": 33.1,
-      "p50": 16.2,
-      "p95": 111.9,
-      "p99": 111.9
+      "mean": 36.8,
+      "p50": 7.7,
+      "p95": 203,
+      "p99": 203
     },
     {
       "component": "packages/ui/src/overlays/__tests__/create-entity-panel.test.tsx",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 22.4,
-      "p50": 12.6,
-      "p95": 110.9,
-      "p99": 110.9
+      "mean": 43.8,
+      "p50": 28.6,
+      "p95": 199.1,
+      "p99": 199.1
+    },
+    {
+      "component": "Forms / Combobox",
+      "count": 16,
+      "pass": 16,
+      "fail": 0,
+      "mean": 29.3,
+      "p50": 8.4,
+      "p95": 184.2,
+      "p99": 184.2
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/alert-dialog.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 37.7,
+      "p50": 20.5,
+      "p95": 177.9,
+      "p99": 177.9
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/pdf-viewer.test.tsx",
+      "count": 26,
+      "pass": 26,
+      "fail": 0,
+      "mean": 26.5,
+      "p50": 10,
+      "p95": 167.3,
+      "p99": 167.9
+    },
+    {
+      "component": "Data-display / Pdf viewer",
+      "count": 14,
+      "pass": 14,
+      "fail": 0,
+      "mean": 44.1,
+      "p50": 14.6,
+      "p95": 165.3,
+      "p99": 165.3
+    },
+    {
+      "component": "Src / Rag and expiry",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 60.1,
+      "p50": 28.5,
+      "p95": 158.1,
+      "p99": 158.1
+    },
+    {
+      "component": "packages/ui/src/core/__tests__/calendar.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 43.9,
+      "p50": 18.3,
+      "p95": 152.9,
+      "p99": 152.9
+    },
+    {
+      "component": "packages/ui/src/core/__tests__/language-toggle.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 72.2,
+      "p50": 35.8,
+      "p95": 152,
+      "p99": 152
+    },
+    {
+      "component": "Src / V030 secondary ui",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 24.3,
+      "p50": 14.4,
+      "p95": 142.6,
+      "p99": 142.6
     },
     {
       "component": "packages/ui/src/core/__tests__/popover.test.tsx",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 23.9,
-      "p50": 14,
-      "p95": 110.7,
-      "p99": 110.7
+      "mean": 30.2,
+      "p50": 17.2,
+      "p95": 141.2,
+      "p99": 141.2
     },
     {
-      "component": "packages/ui/src/overlays/__tests__/diagnostic-quiz.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 51.3,
-      "p50": 38.7,
-      "p95": 108.7,
-      "p99": 108.7
-    },
-    {
-      "component": "Overlays / Create entity panel",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 21,
-      "p50": 12.2,
-      "p95": 108.4,
-      "p99": 108.4
-    },
-    {
-      "component": "Core / Popover",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 24.1,
-      "p50": 15.2,
-      "p95": 107.9,
-      "p99": 107.9
-    },
-    {
-      "component": "packages/ui/src/layout/__tests__/resizable.test.tsx",
+      "component": "Overlays / Dropdown menu",
       "count": 2,
       "pass": 2,
       "fail": 0,
-      "mean": 62.4,
-      "p50": 17.4,
-      "p95": 107.3,
-      "p99": 107.3
+      "mean": 82.9,
+      "p50": 25.3,
+      "p95": 140.4,
+      "p99": 140.4
     },
     {
-      "component": "packages/ui/src/overlays/__tests__/dialog.test.tsx",
+      "component": "packages/ui/src/data-display/__tests__/pdf-canvas-parity.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 34.9,
+      "p50": 12.5,
+      "p95": 139.9,
+      "p99": 139.9
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/combobox.test.tsx",
+      "count": 16,
+      "pass": 16,
+      "fail": 0,
+      "mean": 24.8,
+      "p50": 7.5,
+      "p95": 137.9,
+      "p99": 137.9
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/dropdown-menu.test.tsx",
       "count": 2,
       "pass": 2,
       "fail": 0,
-      "mean": 58.1,
-      "p50": 9.4,
-      "p95": 106.9,
-      "p99": 106.9
-    },
-    {
-      "component": "hooks/__tests__/use-click-backpressure.test.ts",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 12.6,
-      "p50": 0.7,
-      "p95": 106.5,
-      "p99": 106.5
-    },
-    {
-      "component": "Navigation / Persona dropdown",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 25.5,
-      "p50": 21.7,
-      "p95": 106.3,
-      "p99": 106.3
-    },
-    {
-      "component": "Overlays / Dialog",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 57.2,
-      "p50": 8.8,
-      "p95": 105.6,
-      "p99": 105.6
+      "mean": 80.7,
+      "p50": 29.1,
+      "p95": 132.4,
+      "p99": 132.4
     },
     {
       "component": "Overlays / Sheet",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 22.7,
-      "p50": 13.9,
-      "p95": 105.5,
-      "p99": 105.5
+      "mean": 27.7,
+      "p50": 15.8,
+      "p95": 132.2,
+      "p99": 132.2
     },
     {
-      "component": "packages/ui/src/overlays/__tests__/tooltip.test.tsx",
-      "count": 5,
-      "pass": 5,
+      "component": "Data-display / Carousel",
+      "count": 8,
+      "pass": 8,
       "fail": 0,
-      "mean": 29.2,
-      "p50": 11.2,
-      "p95": 105,
-      "p99": 105
+      "mean": 25.1,
+      "p50": 6.8,
+      "p95": 132,
+      "p99": 132
+    },
+    {
+      "component": "Overlays / Diagnostic quiz",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 63.7,
+      "p50": 55.3,
+      "p95": 130.3,
+      "p99": 130.3
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/auth-card.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 62.4,
+      "p50": 38.6,
+      "p95": 129,
+      "p99": 129
+    },
+    {
+      "component": "Overlays / Alert dialog",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 27.1,
+      "p50": 14.1,
+      "p95": 125.1,
+      "p99": 125.1
+    },
+    {
+      "component": "Overlays / Create entity panel",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 26.4,
+      "p50": 16.6,
+      "p95": 123.5,
+      "p99": 123.5
     },
     {
       "component": "packages/ui/src/forms/__tests__/skill-tag-cloud.test.tsx",
       "count": 12,
       "pass": 12,
       "fail": 0,
-      "mean": 11.7,
-      "p50": 2.8,
-      "p95": 104.8,
-      "p99": 104.8
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/sheet.test.tsx",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 20.8,
-      "p50": 9.4,
-      "p95": 104.6,
-      "p99": 104.6
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/toggle-group.test.tsx",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 27.9,
-      "p50": 12.7,
-      "p95": 104.3,
-      "p99": 104.3
-    },
-    {
-      "component": "Src / V024 ui primitives",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 25.4,
-      "p50": 11,
-      "p95": 102.9,
-      "p99": 102.9
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/persona-dropdown.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 25,
-      "p50": 21.7,
-      "p95": 101.1,
-      "p99": 101.1
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/login-form.test.tsx",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 29.5,
-      "p50": 13.8,
-      "p95": 100.9,
-      "p99": 100.9
-    },
-    {
-      "component": "Overlays / Tooltip",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 28.3,
-      "p50": 11.2,
-      "p95": 100.7,
-      "p99": 100.7
+      "mean": 14.2,
+      "p50": 4,
+      "p95": 123.2,
+      "p99": 123.2
     },
     {
       "component": "Forms / Toggle group",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 26.6,
-      "p50": 11.8,
-      "p95": 100.5,
-      "p99": 100.5
+      "mean": 31.4,
+      "p50": 11.3,
+      "p95": 122.7,
+      "p99": 122.7
     },
     {
-      "component": "india/__tests__/india.test.ts",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 6.7,
-      "p50": 0.2,
-      "p95": 98.7,
-      "p99": 98.7
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/confirm-dialog.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 19.4,
-      "p50": 8,
-      "p95": 98.3,
-      "p99": 98.3
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/range-inputs.test.tsx",
+      "component": "packages/ui/src/overlays/__tests__/diagnostic-quiz.test.tsx",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 35.8,
-      "p50": 5.6,
-      "p95": 98.2,
-      "p99": 98.2
+      "mean": 60.7,
+      "p50": 53.7,
+      "p95": 122.5,
+      "p99": 122.5
     },
     {
-      "component": "packages/ui/src/forms/__tests__/radio-group.test.tsx",
+      "component": "Feedback / Checkpoint runner",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 42.7,
+      "p50": 25.1,
+      "p95": 121.6,
+      "p99": 121.6
+    },
+    {
+      "component": "Layout / Resizable",
       "count": 2,
       "pass": 2,
       "fail": 0,
-      "mean": 62.9,
-      "p50": 28.4,
-      "p95": 97.4,
-      "p99": 97.4
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/table.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 49,
-      "p50": 1.6,
-      "p95": 96.5,
-      "p99": 96.5
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/reaction-bar.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 31.2,
-      "p50": 9.9,
-      "p95": 96.3,
-      "p99": 96.3
-    },
-    {
-      "component": "Data-display / Table",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 48.5,
-      "p50": 1.4,
-      "p95": 95.7,
-      "p99": 95.7
-    },
-    {
-      "component": "Overlays / Hover card",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 30,
-      "p50": 9.8,
-      "p95": 95.7,
-      "p99": 95.7
+      "mean": 70.2,
+      "p50": 20.1,
+      "p95": 120.3,
+      "p99": 120.3
     },
     {
       "component": "Overlays / Confirm dialog",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 18.3,
-      "p50": 7.4,
-      "p95": 95.5,
-      "p99": 95.5
+      "mean": 24.8,
+      "p50": 14,
+      "p95": 119.6,
+      "p99": 119.6
     },
     {
-      "component": "packages/ui/src/forms/__tests__/select.test.tsx",
+      "component": "packages/ui/src/layout/__tests__/resizable.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 68.8,
+      "p50": 18.7,
+      "p95": 118.9,
+      "p99": 118.9
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/confirm-dialog.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 24.4,
+      "p50": 10.9,
+      "p95": 118.8,
+      "p99": 118.8
+    },
+    {
+      "component": "Core / Calendar",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 37,
+      "p50": 17.1,
+      "p95": 118.5,
+      "p99": 118.5
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/signup-form.test.tsx",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 40.2,
-      "p50": 11.4,
-      "p95": 95.1,
-      "p99": 95.1
+      "mean": 35.2,
+      "p50": 16.4,
+      "p95": 117.9,
+      "p99": 117.9
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/login-form.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 35,
+      "p50": 15.6,
+      "p95": 116.8,
+      "p99": 116.8
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/dialog.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 64,
+      "p50": 11.2,
+      "p95": 116.8,
+      "p99": 116.8
+    },
+    {
+      "component": "Overlays / Dialog",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 63.3,
+      "p50": 10.5,
+      "p95": 116.1,
+      "p99": 116.1
+    },
+    {
+      "component": "packages/ui/src/data-sheet/__tests__/data-sheet-v031.test.tsx",
+      "count": 32,
+      "pass": 32,
+      "fail": 0,
+      "mean": 19.1,
+      "p50": 4.4,
+      "p95": 115.1,
+      "p99": 155.7
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/tooltip.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 32.5,
+      "p50": 12,
+      "p95": 115.1,
+      "p99": 115.1
+    },
+    {
+      "component": "Core / Popover",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 26.4,
+      "p50": 15.4,
+      "p95": 112.1,
+      "p99": 112.1
+    },
+    {
+      "component": "Forms / Skill tag cloud",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 12.9,
+      "p50": 3.1,
+      "p95": 111.1,
+      "p99": 111.1
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/toggle-group.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 29.8,
+      "p50": 12.9,
+      "p95": 110.6,
+      "p99": 110.6
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/sheet.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 22,
+      "p50": 10.8,
+      "p95": 110.5,
+      "p99": 110.5
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/carousel.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 21.1,
+      "p50": 6.1,
+      "p95": 110.3,
+      "p99": 110.3
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/persona-dropdown.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 26.4,
+      "p50": 25.9,
+      "p95": 110.2,
+      "p99": 110.2
+    },
+    {
+      "component": "Overlays / Tooltip",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 31.7,
+      "p50": 12.1,
+      "p95": 109.5,
+      "p99": 109.5
+    },
+    {
+      "component": "india/__tests__/india.test.ts",
+      "count": 17,
+      "pass": 17,
+      "fail": 0,
+      "mean": 7.6,
+      "p50": 0.2,
+      "p95": 109.4,
+      "p99": 109.4
+    },
+    {
+      "component": "Forms / Slider",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 30.9,
+      "p50": 16.6,
+      "p95": 109.2,
+      "p99": 109.2
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/slider.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 29.7,
+      "p50": 16.4,
+      "p95": 109,
+      "p99": 109
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/ActiveFilterBadge.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 37.2,
+      "p50": 2.2,
+      "p95": 108.6,
+      "p99": 108.6
     },
     {
       "component": "packages/ui/src/feedback/__tests__/checkpoint-runner.test.tsx",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 35,
-      "p50": 22.1,
-      "p95": 94.7,
-      "p99": 94.7
+      "mean": 39.6,
+      "p50": 26.3,
+      "p95": 108.6,
+      "p99": 108.6
     },
     {
-      "component": "packages/ui/src/overlays/__tests__/hover-card.test.tsx",
-      "count": 4,
-      "pass": 4,
+      "component": "Data-display / Table",
+      "count": 2,
+      "pass": 2,
       "fail": 0,
-      "mean": 29,
-      "p50": 8.1,
-      "p95": 94.6,
-      "p99": 94.6
+      "mean": 54.9,
+      "p50": 1.5,
+      "p95": 108.3,
+      "p99": 108.3
     },
     {
-      "component": "Forms / Form",
+      "component": "Src / V024 ui primitives",
       "count": 10,
       "pass": 10,
       "fail": 0,
-      "mean": 14.8,
-      "p50": 2.4,
-      "p95": 93.7,
-      "p99": 93.7
+      "mean": 27.3,
+      "p50": 14.4,
+      "p95": 108.2,
+      "p99": 108.2
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/error-state.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 18.9,
+      "p50": 5.6,
+      "p95": 106.6,
+      "p99": 106.6
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/range-inputs.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 37.9,
+      "p50": 5.6,
+      "p95": 106.2,
+      "p99": 106.2
+    },
+    {
+      "component": "Navigation / Persona dropdown",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 26,
+      "p50": 26.9,
+      "p95": 106,
+      "p99": 106
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/filter-select.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 33.3,
+      "p50": 12.3,
+      "p95": 105.5,
+      "p99": 105.5
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/select.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 45.5,
+      "p50": 12.1,
+      "p95": 105,
+      "p99": 105
+    },
+    {
+      "component": "hooks/__tests__/use-click-backpressure.test.ts",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 12.4,
+      "p50": 0.9,
+      "p95": 103.4,
+      "p99": 103.4
     },
     {
       "component": "packages/ui/src/navigation/__tests__/tabs.test.tsx",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 18.7,
-      "p50": 10.1,
-      "p95": 93.6,
-      "p99": 93.6
+      "mean": 21,
+      "p50": 11.7,
+      "p95": 103.2,
+      "p99": 103.2
+    },
+    {
+      "component": "Feedback / Error state",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 18.5,
+      "p50": 5.9,
+      "p95": 102.7,
+      "p99": 102.7
+    },
+    {
+      "component": "packages/india/src/__tests__/upi-qr-card.test.tsx",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 38,
+      "p50": 14,
+      "p95": 102.4,
+      "p99": 102.4
+    },
+    {
+      "component": "Feedback / Role empty state",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 44.6,
+      "p50": 29.8,
+      "p95": 101.9,
+      "p99": 101.9
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/input.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 31.3,
+      "p50": 21.8,
+      "p95": 101.7,
+      "p99": 101.7
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/hover-card.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 32.1,
+      "p50": 10.2,
+      "p95": 101.7,
+      "p99": 101.7
+    },
+    {
+      "component": "Feedback / Toast",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 18.8,
+      "p50": 8.7,
+      "p95": 101.7,
+      "p99": 101.7
+    },
+    {
+      "component": "Feedback / Reaction bar",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 33,
+      "p50": 10.5,
+      "p95": 101.6,
+      "p99": 101.6
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/radio-group.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 65.6,
+      "p50": 30.4,
+      "p95": 100.9,
+      "p99": 100.9
+    },
+    {
+      "component": "Overlays / Hover card",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 31.4,
+      "p50": 9.2,
+      "p95": 100.8,
+      "p99": 100.8
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/accordion.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 56.1,
+      "p50": 12.2,
+      "p95": 100,
+      "p99": 100
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/table.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 50.5,
+      "p50": 1.8,
+      "p95": 99.2,
+      "p99": 99.2
+    },
+    {
+      "component": "Forms / Input",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 29.2,
+      "p50": 19,
+      "p95": 99.1,
+      "p99": 99.1
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/reaction-bar.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 31.9,
+      "p50": 10.4,
+      "p95": 97.8,
+      "p99": 97.8
+    },
+    {
+      "component": "Forms / Radio group",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 65.7,
+      "p50": 33.7,
+      "p95": 97.7,
+      "p99": 97.7
+    },
+    {
+      "component": "Src / Async and queue hooks",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 10.4,
+      "p50": 1.2,
+      "p95": 97,
+      "p99": 97
+    },
+    {
+      "component": "Forms / Filter select",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 29.7,
+      "p50": 8.8,
+      "p95": 96.8,
+      "p99": 96.8
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/forgot-password-form.test.tsx",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 25.8,
+      "p50": 12.5,
+      "p95": 96.5,
+      "p99": 96.5
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/impersonation-banner.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 16.5,
+      "p50": 4.8,
+      "p95": 95.9,
+      "p99": 95.9
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/role-empty-state.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 43,
+      "p50": 31.2,
+      "p95": 95.9,
+      "p99": 95.9
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/form.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 15.6,
+      "p50": 2.5,
+      "p95": 95.2,
+      "p99": 95.2
+    },
+    {
+      "component": "Navigation / Onboarding panel",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 15,
+      "p50": 5.4,
+      "p95": 95,
+      "p99": 95
+    },
+    {
+      "component": "Navigation / Tabs",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 18.8,
+      "p50": 10.3,
+      "p95": 94.3,
+      "p99": 94.3
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/toast.test.tsx",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 17.5,
+      "p50": 9.6,
+      "p95": 93.9,
+      "p99": 93.9
+    },
+    {
+      "component": "Data-display / Metric ticker",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 24.1,
+      "p50": 7,
+      "p95": 93.8,
+      "p99": 93.8
+    },
+    {
+      "component": "Feedback / Onboarding notice",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 17.1,
+      "p50": 5.2,
+      "p95": 92.8,
+      "p99": 92.8
     },
     {
       "component": "packages/india/src/__tests__/india.test.ts",
@@ -602,758 +912,558 @@
       "fail": 0,
       "mean": 6.4,
       "p50": 0.2,
-      "p95": 93.3,
-      "p99": 93.3
-    },
-    {
-      "component": "Forms / Select",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 40.3,
-      "p50": 11.1,
-      "p95": 93.3,
-      "p99": 93.3
-    },
-    {
-      "component": "Feedback / Checkpoint runner",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 34.5,
-      "p50": 22.9,
-      "p95": 92.9,
-      "p99": 92.9
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/input.test.tsx",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 27.9,
-      "p50": 18.7,
-      "p95": 92.8,
-      "p99": 92.8
-    },
-    {
-      "component": "Forms / Filter select",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 28.9,
-      "p50": 7.9,
-      "p95": 92.8,
-      "p99": 92.8
-    },
-    {
-      "component": "Forms / Slider",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 27.5,
-      "p50": 16.1,
       "p95": 92.6,
       "p99": 92.6
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/toast.test.tsx",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 17.4,
-      "p50": 10.9,
-      "p95": 92.1,
-      "p99": 92.1
-    },
-    {
-      "component": "Feedback / Reaction bar",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 29.8,
-      "p50": 9.7,
-      "p95": 92,
-      "p99": 92
-    },
-    {
-      "component": "Forms / Radio group",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 62.3,
-      "p50": 32.8,
-      "p95": 91.9,
-      "p99": 91.9
-    },
-    {
-      "component": "Navigation / Tabs",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 18.3,
-      "p50": 10.7,
-      "p95": 91.3,
-      "p99": 91.3
-    },
-    {
-      "component": "Feedback / Toast",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 16.8,
-      "p50": 7.6,
-      "p95": 91.1,
-      "p99": 91.1
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/menubar.test.tsx",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 26.8,
-      "p50": 17.4,
-      "p95": 90.8,
-      "p99": 90.8
-    },
-    {
-      "component": "Forms / Input",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 27.2,
-      "p50": 19.6,
-      "p95": 90.8,
-      "p99": 90.8
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/form.test.tsx",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 14.3,
-      "p50": 2.1,
-      "p95": 90.6,
-      "p99": 90.6
-    },
-    {
-      "component": "packages/ui/src/core/__tests__/language-toggle.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 42.9,
-      "p50": 27.2,
-      "p95": 90.2,
-      "p99": 90.2
-    },
-    {
-      "component": "Navigation / Menubar",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 25.2,
-      "p50": 16.6,
-      "p95": 88.7,
-      "p99": 88.7
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/forgot-password-form.test.tsx",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 23.3,
-      "p50": 11.4,
-      "p95": 88.5,
-      "p99": 88.5
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/filter-select.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 27.6,
-      "p50": 9.6,
-      "p95": 88.2,
-      "p99": 88.2
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/copy-button.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 45.4,
-      "p50": 2.7,
-      "p95": 88.1,
-      "p99": 88.1
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/role-empty-state.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 38.6,
-      "p50": 25.8,
-      "p95": 88.1,
-      "p99": 88.1
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/onboarding-panel.test.tsx",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 14,
-      "p50": 5.5,
-      "p95": 87.8,
-      "p99": 87.8
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/context-menu.test.tsx",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 23,
-      "p50": 15.7,
-      "p95": 87.7,
-      "p99": 87.7
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/slider.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 26.9,
-      "p50": 15.9,
-      "p95": 87.6,
-      "p99": 87.6
-    },
-    {
-      "component": "Feedback / Role empty state",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 38.7,
-      "p50": 27,
-      "p95": 87.5,
-      "p99": 87.5
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/impersonation-banner.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 14.8,
-      "p50": 3.8,
-      "p95": 87.3,
-      "p99": 87.3
-    },
-    {
-      "component": "__tests__/visual-smoke.test.tsx",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 12.3,
-      "p50": 4.2,
-      "p95": 87.1,
-      "p99": 87.1
-    },
-    {
-      "component": "Navigation / Onboarding panel",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 13.9,
-      "p50": 5.1,
-      "p95": 86.9,
-      "p99": 86.9
-    },
-    {
-      "component": "Feedback / Impersonation banner",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 14.3,
-      "p50": 3.9,
-      "p95": 86.6,
-      "p99": 86.6
-    },
-    {
-      "component": "Feedback / Copy button",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 44.5,
-      "p50": 2.7,
-      "p95": 86.3,
-      "p99": 86.3
-    },
-    {
-      "component": "Core / Language toggle",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 40.6,
-      "p50": 23,
-      "p95": 86.1,
-      "p99": 86.1
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/ActiveFilterBadge.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 29.5,
-      "p50": 1.8,
-      "p95": 85.9,
-      "p99": 85.9
-    },
-    {
-      "component": "Feedback / Error state",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 15.3,
-      "p50": 4.9,
-      "p95": 84.8,
-      "p99": 84.8
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/error-state.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 14.9,
-      "p50": 4.5,
-      "p95": 84.4,
-      "p99": 84.4
-    },
-    {
-      "component": "Data-display / ActiveFilterBadge",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 28.7,
-      "p50": 1.5,
-      "p95": 83.9,
-      "p99": 83.9
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/checkbox.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 38.3,
-      "p50": 21.1,
-      "p95": 82.9,
-      "p99": 82.9
-    },
-    {
-      "component": "Layout / Card",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 30.7,
-      "p50": 7.9,
-      "p95": 82.8,
-      "p99": 82.8
-    },
-    {
-      "component": "Src / V029 ui hardening",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 25.7,
-      "p50": 7.1,
-      "p95": 82.3,
-      "p99": 82.3
-    },
-    {
-      "component": "Overlays / Context menu",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 22.7,
-      "p50": 15.4,
-      "p95": 81.4,
-      "p99": 81.4
-    },
-    {
-      "component": "packages/ui/src/layout/__tests__/scroll-area.test.tsx",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 16.7,
-      "p50": 4.3,
-      "p95": 80.9,
-      "p99": 80.9
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/switch.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 40.4,
-      "p50": 26,
-      "p95": 80.8,
-      "p99": 80.8
-    },
-    {
-      "component": "packages/ui/src/layout/__tests__/card.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 30.5,
-      "p50": 9.2,
-      "p95": 80.5,
-      "p99": 80.5
-    },
-    {
-      "component": "Forms / Checkbox",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 37.7,
-      "p50": 21.9,
-      "p95": 80.4,
-      "p99": 80.4
-    },
-    {
-      "component": "Layout / Scroll area",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 16.8,
-      "p50": 4.3,
-      "p95": 80.2,
-      "p99": 80.2
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/otp-form.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 32.2,
-      "p50": 16,
-      "p95": 80,
-      "p99": 80
-    },
-    {
-      "component": "Src / Focus trap and print",
-      "count": 14,
-      "pass": 14,
-      "fail": 0,
-      "mean": 10.4,
-      "p50": 4.6,
-      "p95": 79.7,
-      "p99": 79.7
-    },
-    {
-      "component": "Feedback / Toaster",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 32.3,
-      "p50": 21.8,
-      "p95": 79.3,
-      "p99": 79.3
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/oauth-button.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 13.9,
-      "p50": 4.4,
-      "p95": 78.7,
-      "p99": 78.7
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/button.test.tsx",
-      "count": 14,
-      "pass": 14,
-      "fail": 0,
-      "mean": 10.3,
-      "p50": 3,
-      "p95": 78.6,
-      "p99": 78.6
-    },
-    {
-      "component": "Forms / Textarea",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 44.1,
-      "p50": 49.7,
-      "p95": 78.5,
-      "p99": 78.5
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/toggle.test.tsx",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 20,
-      "p50": 3.2,
-      "p95": 78.4,
-      "p99": 78.4
     },
     {
       "component": "packages/ui/src/feedback/__tests__/toaster.test.tsx",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 32.4,
-      "p50": 21.2,
-      "p95": 78.1,
-      "p99": 78.1
+      "mean": 37.4,
+      "p50": 24.8,
+      "p95": 92,
+      "p99": 92
     },
     {
-      "component": "Layout / Page header",
-      "count": 12,
-      "pass": 12,
+      "component": "Forms / Form",
+      "count": 10,
+      "pass": 10,
       "fail": 0,
-      "mean": 8.2,
-      "p50": 1.1,
-      "p95": 78.1,
-      "p99": 78.1
+      "mean": 14.6,
+      "p50": 2.2,
+      "p95": 91.5,
+      "p99": 91.5
     },
     {
-      "component": "packages/ui/src/forms/__tests__/textarea.test.tsx",
+      "component": "packages/ui/src/layout/__tests__/card.test.tsx",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 44.2,
-      "p50": 51,
-      "p95": 78,
-      "p99": 78
+      "mean": 33.8,
+      "p50": 8.6,
+      "p95": 91.1,
+      "p99": 91.1
+    },
+    {
+      "component": "Layout / Scroll area",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 19.5,
+      "p50": 5.5,
+      "p95": 90.9,
+      "p99": 90.9
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/onboarding-panel.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 14.4,
+      "p50": 5.4,
+      "p95": 90.8,
+      "p99": 90.8
+    },
+    {
+      "component": "Feedback / Impersonation banner",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 15.1,
+      "p50": 4.6,
+      "p95": 90.4,
+      "p99": 90.4
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/copy-button.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 46.3,
+      "p50": 3.1,
+      "p95": 89.5,
+      "p99": 89.5
     },
     {
       "component": "Forms / Toggle",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 20.1,
-      "p50": 3.7,
-      "p95": 77.8,
-      "p99": 77.8
+      "mean": 21.8,
+      "p50": 4.6,
+      "p95": 89.2,
+      "p99": 89.2
     },
     {
-      "component": "Data-display / Accordion",
-      "count": 2,
-      "pass": 2,
+      "component": "packages/ui/src/forms/__tests__/checkbox.test.tsx",
+      "count": 3,
+      "pass": 3,
       "fail": 0,
-      "mean": 44.7,
-      "p50": 11.8,
-      "p95": 77.5,
-      "p99": 77.5
+      "mean": 40.6,
+      "p50": 19.9,
+      "p95": 89.1,
+      "p99": 89.1
     },
     {
       "component": "Forms / Button",
       "count": 13,
       "pass": 13,
       "fail": 0,
-      "mean": 11,
-      "p50": 3,
-      "p95": 77.4,
-      "p99": 77.4
+      "mean": 12.3,
+      "p50": 3.7,
+      "p95": 88.7,
+      "p99": 88.7
     },
     {
-      "component": "packages/ui/src/layout/__tests__/page-header.test.tsx",
-      "count": 12,
-      "pass": 12,
+      "component": "Overlays / Context menu",
+      "count": 11,
+      "pass": 11,
       "fail": 0,
-      "mean": 8.1,
-      "p50": 1.1,
-      "p95": 77,
-      "p99": 77
+      "mean": 27,
+      "p50": 22.7,
+      "p95": 88.5,
+      "p99": 88.5
     },
     {
-      "component": "packages/ui/src/data-display/__tests__/metric-ticker.test.tsx",
-      "count": 5,
-      "pass": 5,
+      "component": "Src / Focus trap and print",
+      "count": 14,
+      "pass": 14,
       "fail": 0,
-      "mean": 19.8,
-      "p50": 5.6,
-      "p95": 76.9,
-      "p99": 76.9
+      "mean": 12,
+      "p50": 5.3,
+      "p95": 88.4,
+      "p99": 88.4
     },
     {
-      "component": "Data-display / Metric ticker",
-      "count": 5,
-      "pass": 5,
+      "component": "packages/ui/src/forms/__tests__/button.test.tsx",
+      "count": 14,
+      "pass": 14,
       "fail": 0,
-      "mean": 19.6,
-      "p50": 5.8,
-      "p95": 76.1,
-      "p99": 76.1
+      "mean": 11.4,
+      "p50": 3.5,
+      "p95": 88.4,
+      "p99": 88.4
     },
     {
-      "component": "packages/ui/src/feedback/__tests__/spinner.test.tsx",
-      "count": 2,
-      "pass": 2,
+      "component": "Core / Language toggle",
+      "count": 4,
+      "pass": 4,
       "fail": 0,
-      "mean": 40.1,
-      "p50": 4.3,
-      "p95": 75.8,
-      "p99": 75.8
+      "mean": 41.3,
+      "p50": 22.8,
+      "p95": 88.4,
+      "p99": 88.4
     },
     {
-      "component": "Forms / Switch",
+      "component": "Data-display / ActiveFilterBadge",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 39.9,
-      "p50": 28.2,
-      "p95": 75.8,
-      "p99": 75.8
+      "mean": 30.2,
+      "p50": 1.7,
+      "p95": 88.2,
+      "p99": 88.2
     },
     {
-      "component": "Feedback / Onboarding notice",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 13.2,
-      "p50": 3.2,
-      "p95": 75.3,
-      "p99": 75.3
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/onboarding-notice.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 13.3,
-      "p50": 3.6,
-      "p95": 75,
-      "p99": 75
-    },
-    {
-      "component": "Feedback / Spinner",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 39.2,
-      "p50": 3.4,
-      "p95": 75,
-      "p99": 75
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/accordion.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 42.6,
-      "p50": 10.3,
-      "p95": 74.9,
-      "p99": 74.9
-    },
-    {
-      "component": "Src / Async and queue hooks",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 8.3,
-      "p50": 1,
-      "p95": 74.5,
-      "p99": 74.5
-    },
-    {
-      "component": "Forms / Button group",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 7.3,
-      "p50": 1.3,
-      "p95": 73.5,
-      "p99": 73.5
-    },
-    {
-      "component": "packages/ui/src/overlays/__tests__/command.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 21,
-      "p50": 3.4,
-      "p95": 73.3,
-      "p99": 73.3
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/button-group.test.tsx",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 7.2,
-      "p50": 1.4,
-      "p95": 72.5,
-      "p99": 72.5
-    },
-    {
-      "component": "Overlays / Command",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 20.5,
-      "p50": 3.2,
-      "p95": 72.3,
-      "p99": 72.3
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/collapsible.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 22.7,
-      "p50": 5.5,
-      "p95": 71.7,
-      "p99": 71.7
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/line-items-card.test.tsx",
+      "component": "Navigation / Menubar",
       "count": 10,
       "pass": 10,
       "fail": 0,
-      "mean": 13.9,
-      "p50": 2.3,
-      "p95": 70.7,
-      "p99": 70.7
-    },
-    {
-      "component": "Data-display / Line items card",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 13.8,
-      "p50": 2.3,
-      "p95": 70.2,
-      "p99": 70.2
-    },
-    {
-      "component": "Data-display / Collapsible",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 22.1,
-      "p50": 6.2,
-      "p95": 69.9,
-      "p99": 69.9
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/label.test.tsx",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 19.7,
-      "p50": 2.8,
-      "p95": 69.7,
-      "p99": 69.7
+      "mean": 25.7,
+      "p50": 17.3,
+      "p95": 88.2,
+      "p99": 88.2
     },
     {
       "component": "Forms / File upload",
       "count": 15,
       "pass": 15,
       "fail": 0,
-      "mean": 11.4,
-      "p50": 5.3,
-      "p95": 69.4,
-      "p99": 69.4
+      "mean": 16.9,
+      "p50": 8.3,
+      "p95": 88.2,
+      "p99": 88.2
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/menubar.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 25.5,
+      "p50": 15.9,
+      "p95": 87.9,
+      "p99": 87.9
+    },
+    {
+      "component": "__tests__/visual-smoke.test.tsx",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 12.5,
+      "p50": 4.1,
+      "p95": 87.4,
+      "p99": 87.4
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/oauth-button.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 15.3,
+      "p50": 5,
+      "p95": 87.1,
+      "p99": 87.1
+    },
+    {
+      "component": "Forms / Textarea",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 46.6,
+      "p50": 49.4,
+      "p95": 86.1,
+      "p99": 86.1
+    },
+    {
+      "component": "Layout / Card",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 32.1,
+      "p50": 8.8,
+      "p95": 85.8,
+      "p99": 85.8
+    },
+    {
+      "component": "Feedback / Copy button",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 44.1,
+      "p50": 2.7,
+      "p95": 85.5,
+      "p99": 85.5
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/context-menu.test.tsx",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 23.7,
+      "p50": 16.4,
+      "p95": 85.2,
+      "p99": 85.2
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/otp-form.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 33.4,
+      "p50": 17.9,
+      "p95": 84.5,
+      "p99": 84.5
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/textarea.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 45.7,
+      "p50": 48.3,
+      "p95": 84.4,
+      "p99": 84.4
+    },
+    {
+      "component": "Forms / Switch",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 42.8,
+      "p50": 27.9,
+      "p95": 84.2,
+      "p99": 84.2
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/toggle.test.tsx",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 21,
+      "p50": 3.6,
+      "p95": 83.2,
+      "p99": 83.2
+    },
+    {
+      "component": "Src / V029 ui hardening",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 26.1,
+      "p50": 7.7,
+      "p95": 83.1,
+      "p99": 83.1
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/error-boundary.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 14.9,
+      "p50": 4.2,
+      "p95": 82.6,
+      "p99": 82.6
+    },
+    {
+      "component": "packages/ui/src/layout/__tests__/scroll-area.test.tsx",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 17,
+      "p50": 4.3,
+      "p95": 82.3,
+      "p99": 82.3
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/switch.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 42.6,
+      "p50": 29.3,
+      "p95": 82.3,
+      "p99": 82.3
+    },
+    {
+      "component": "Forms / Search field",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 31.2,
+      "p50": 9.9,
+      "p95": 82.2,
+      "p99": 82.2
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/onboarding-notice.test.tsx",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 16.7,
+      "p50": 3.9,
+      "p95": 81.5,
+      "p99": 81.5
+    },
+    {
+      "component": "Feedback / Sonner",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 42.5,
+      "p50": 3.9,
+      "p95": 81.2,
+      "p99": 81.2
+    },
+    {
+      "component": "Data-display / Line items card",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 16.1,
+      "p50": 2.7,
+      "p95": 81,
+      "p99": 81
+    },
+    {
+      "component": "Feedback / Toaster",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 32.2,
+      "p50": 20.2,
+      "p95": 80.5,
+      "p99": 80.5
+    },
+    {
+      "component": "Layout / Page header",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 8.4,
+      "p50": 1.2,
+      "p95": 79.8,
+      "p99": 79.8
+    },
+    {
+      "component": "Data-display / Accordion",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 45.2,
+      "p50": 11,
+      "p95": 79.4,
+      "p99": 79.4
+    },
+    {
+      "component": "packages/ui/src/layout/__tests__/page-header.test.tsx",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 8.3,
+      "p50": 1.2,
+      "p95": 79.3,
+      "p99": 79.3
+    },
+    {
+      "component": "Feedback / Spinner",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 41.4,
+      "p50": 3.5,
+      "p95": 79.3,
+      "p99": 79.3
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/line-items-card.test.tsx",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 16.6,
+      "p50": 2.8,
+      "p95": 77.6,
+      "p99": 77.6
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/button-group.test.tsx",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 7.5,
+      "p50": 1.1,
+      "p95": 77.4,
+      "p99": 77.4
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/metric-ticker.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 19.9,
+      "p50": 5.9,
+      "p95": 77,
+      "p99": 77
+    },
+    {
+      "component": "Feedback / Error boundary",
+      "count": 9,
+      "pass": 9,
+      "fail": 0,
+      "mean": 14.1,
+      "p50": 4.1,
+      "p95": 76.9,
+      "p99": 76.9
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/spinner.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 39.2,
+      "p50": 3.3,
+      "p95": 75.1,
+      "p99": 75.1
+    },
+    {
+      "component": "packages/ui/src/overlays/__tests__/command.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 21.3,
+      "p50": 3.9,
+      "p95": 74.7,
+      "p99": 74.7
+    },
+    {
+      "component": "Data-display / Collapsible",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 23.6,
+      "p50": 5.8,
+      "p95": 74.5,
+      "p99": 74.5
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/collapsible.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 23.4,
+      "p50": 6.1,
+      "p95": 74.4,
+      "p99": 74.4
+    },
+    {
+      "component": "Overlays / Command",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 20.6,
+      "p50": 3.4,
+      "p95": 74,
+      "p99": 74
+    },
+    {
+      "component": "Forms / Button group",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 7.2,
+      "p50": 1,
+      "p95": 73.8,
+      "p99": 73.8
+    },
+    {
+      "component": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
+      "count": 23,
+      "pass": 23,
+      "fail": 0,
+      "mean": 18.4,
+      "p50": 0.9,
+      "p95": 71.8,
+      "p99": 316.1
+    },
+    {
+      "component": "packages/analytics/src/__tests__/error-watchdog.test.ts",
+      "count": 14,
+      "pass": 14,
+      "fail": 0,
+      "mean": 7.7,
+      "p50": 0.9,
+      "p95": 71.3,
+      "p99": 71.3
+    },
+    {
+      "component": "__tests__ / Mobile pwa components",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 16.4,
+      "p50": 8,
+      "p95": 71,
+      "p99": 71
+    },
+    {
+      "component": "Forms / Multi select",
+      "count": 17,
+      "pass": 17,
+      "fail": 0,
+      "mean": 10.9,
+      "p50": 4.5,
+      "p95": 70.6,
+      "p99": 70.6
     },
     {
       "component": "Forms / Label",
@@ -1361,99 +1471,159 @@
       "pass": 5,
       "fail": 0,
       "mean": 19.9,
-      "p50": 3,
-      "p95": 69.3,
-      "p99": 69.3
+      "p50": 2.7,
+      "p95": 70.4,
+      "p99": 70.4
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/multi-select.test.tsx",
+      "count": 17,
+      "pass": 17,
+      "fail": 0,
+      "mean": 10.8,
+      "p50": 4.1,
+      "p95": 70.1,
+      "p99": 70.1
     },
     {
       "component": "Src / Mobile pwa components",
       "count": 10,
       "pass": 10,
       "fail": 0,
-      "mean": 15.2,
-      "p50": 7,
-      "p95": 66.9,
-      "p99": 66.9
+      "mean": 15.4,
+      "p50": 7.1,
+      "p95": 69.3,
+      "p99": 69.3
     },
     {
-      "component": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
-      "count": 23,
-      "pass": 23,
+      "component": "Feedback / Workspace banner",
+      "count": 8,
+      "pass": 8,
       "fail": 0,
-      "mean": 18,
-      "p50": 0.9,
-      "p95": 66.8,
-      "p99": 314.9
+      "mean": 13.7,
+      "p50": 2.2,
+      "p95": 68.4,
+      "p99": 68.4
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/label.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 19.5,
+      "p50": 3.1,
+      "p95": 67.6,
+      "p99": 67.6
     },
     {
       "component": "packages/ui/src/forms/__tests__/file-upload.test.tsx",
       "count": 15,
       "pass": 15,
       "fail": 0,
-      "mean": 11.1,
-      "p50": 5.1,
-      "p95": 66.7,
-      "p99": 66.7
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/error-boundary.test.tsx",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 12.4,
-      "p50": 3.4,
-      "p95": 66.6,
-      "p99": 66.6
-    },
-    {
-      "component": "__tests__ / Mobile pwa components",
-      "count": 10,
-      "pass": 10,
-      "fail": 0,
-      "mean": 14.7,
-      "p50": 6.6,
-      "p95": 66.3,
-      "p99": 66.3
-    },
-    {
-      "component": "Feedback / Error boundary",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 12.7,
-      "p50": 4.2,
-      "p95": 66.2,
-      "p99": 66.2
-    },
-    {
-      "component": "packages/auth/src/components/__tests__/feature-flags-and-impersonation-ui.test.tsx",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 20.1,
-      "p50": 18.7,
-      "p95": 64.7,
-      "p99": 64.7
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/workspace-banner.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 12.6,
-      "p50": 1.7,
-      "p95": 64.3,
-      "p99": 64.3
+      "mean": 11.6,
+      "p50": 6.3,
+      "p95": 67.2,
+      "p99": 67.2
     },
     {
       "component": "Overlays / Drawer",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 32.7,
-      "p50": 24.1,
-      "p95": 64.2,
-      "p99": 64.2
+      "mean": 32.4,
+      "p50": 22.2,
+      "p95": 66.7,
+      "p99": 66.7
+    },
+    {
+      "component": "packages/auth/src/components/__tests__/feature-flags-and-impersonation-ui.test.tsx",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 20.5,
+      "p50": 19.1,
+      "p95": 66.2,
+      "p99": 66.2
+    },
+    {
+      "component": "Feedback / Empty state",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 31.8,
+      "p50": 27.7,
+      "p95": 66,
+      "p99": 66
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/progress.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 10,
+      "p50": 1.8,
+      "p95": 65.5,
+      "p99": 65.5
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/search-field.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 26.3,
+      "p50": 7.7,
+      "p95": 64.8,
+      "p99": 64.8
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/proof-of-work-certificate.test.tsx",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 26.1,
+      "p50": 14.7,
+      "p95": 64.5,
+      "p99": 64.5
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/banner.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 33.7,
+      "p50": 29.6,
+      "p95": 64.1,
+      "p99": 64.1
+    },
+    {
+      "component": "lib/analytics/__tests__/engine.test.ts",
+      "count": 24,
+      "pass": 24,
+      "fail": 0,
+      "mean": 12.5,
+      "p50": 0.7,
+      "p95": 63.7,
+      "p99": 67.5
+    },
+    {
+      "component": "Navigation / Navigation menu",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 19.3,
+      "p50": 6.5,
+      "p95": 63.5,
+      "p99": 63.5
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/radar-sweep.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 14.8,
+      "p50": 3.8,
+      "p95": 63.2,
+      "p99": 63.2
     },
     {
       "component": "packages/ui/src/overlays/__tests__/drawer.test.tsx",
@@ -1461,139 +1631,139 @@
       "pass": 5,
       "fail": 0,
       "mean": 31.2,
-      "p50": 21.1,
-      "p95": 64.1,
-      "p99": 64.1
+      "p50": 21.7,
+      "p95": 62.7,
+      "p99": 62.7
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/breadcrumb.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 13.4,
+      "p50": 1.3,
+      "p95": 62.3,
+      "p99": 62.3
+    },
+    {
+      "component": "Data-display / Image viewer",
+      "count": 12,
+      "pass": 12,
+      "fail": 0,
+      "mean": 13.2,
+      "p50": 4.9,
+      "p95": 62.2,
+      "p99": 62.2
+    },
+    {
+      "component": "Feedback / Banner",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 33.4,
+      "p50": 30,
+      "p95": 62.2,
+      "p99": 62.2
     },
     {
       "component": "Data-display / Proof of work certificate",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 25.7,
-      "p50": 15.1,
-      "p95": 63.6,
-      "p99": 63.6
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/proof-of-work-certificate.test.tsx",
-      "count": 6,
-      "pass": 6,
-      "fail": 0,
-      "mean": 25.6,
-      "p50": 15.5,
-      "p95": 63.5,
-      "p99": 63.5
-    },
-    {
-      "component": "Feedback / Empty state",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 30.2,
-      "p50": 26.8,
-      "p95": 62.3,
-      "p99": 62.3
-    },
-    {
-      "component": "Forms / Multi select",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 9.4,
-      "p50": 4.3,
-      "p95": 61.7,
-      "p99": 61.7
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/multi-select.test.tsx",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 9.2,
-      "p50": 3.6,
-      "p95": 61.1,
-      "p99": 61.1
+      "mean": 24.7,
+      "p50": 14.2,
+      "p95": 61.4,
+      "p99": 61.4
     },
     {
       "component": "packages/ui/src/forms/__tests__/input-otp.test.tsx",
       "count": 7,
       "pass": 7,
       "fail": 0,
-      "mean": 16.4,
-      "p50": 6.4,
-      "p95": 60.4,
-      "p99": 60.4
+      "mean": 16.6,
+      "p50": 6.1,
+      "p95": 61.2,
+      "p99": 61.2
     },
     {
       "component": "packages/ui/src/feedback/__tests__/empty-state.test.tsx",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 29.4,
-      "p50": 26.2,
-      "p95": 60.4,
-      "p99": 60.4
+      "mean": 29.7,
+      "p50": 26.5,
+      "p95": 61,
+      "p99": 61
+    },
+    {
+      "component": "Feedback / Progress",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 9,
+      "p50": 1.5,
+      "p95": 60.2,
+      "p99": 60.2
+    },
+    {
+      "component": "Feedback / Progress ring",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 45.1,
+      "p50": 30.3,
+      "p95": 59.9,
+      "p99": 59.9
     },
     {
       "component": "packages/ui/src/navigation/__tests__/stepper.test.tsx",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 30,
-      "p50": 27.9,
-      "p95": 60.3,
-      "p99": 60.3
-    },
-    {
-      "component": "Forms / Search field",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 23.9,
-      "p50": 7,
-      "p95": 59.9,
-      "p99": 59.9
-    },
-    {
-      "component": "Feedback / Workspace banner",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 11.9,
-      "p50": 1.5,
-      "p95": 58.8,
-      "p99": 58.8
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/search-field.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 23.5,
-      "p50": 7.1,
-      "p95": 58.3,
-      "p99": 58.3
-    },
-    {
-      "component": "Navigation / Stepper",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 29.9,
+      "mean": 30.5,
       "p50": 29.7,
-      "p95": 58.1,
-      "p99": 58.1
+      "p95": 59.5,
+      "p99": 59.5
     },
     {
       "component": "Forms / Input otp",
       "count": 7,
       "pass": 7,
       "fail": 0,
-      "mean": 15.7,
-      "p50": 5,
-      "p95": 58,
-      "p99": 58
+      "mean": 17,
+      "p50": 6.6,
+      "p95": 59.4,
+      "p99": 59.4
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/toasters.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 15.2,
+      "p50": 5.7,
+      "p95": 59.3,
+      "p99": 59.3
+    },
+    {
+      "component": "Data-display / Radar sweep",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 14.2,
+      "p50": 3.4,
+      "p95": 59.3,
+      "p99": 59.3
+    },
+    {
+      "component": "Data-display / Bilingual tooltip",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 13,
+      "p50": 1.8,
+      "p95": 58.8,
+      "p99": 58.8
     },
     {
       "component": "Forms / Async select",
@@ -1601,49 +1771,149 @@
       "pass": 4,
       "fail": 0,
       "mean": 24.7,
-      "p50": 12.9,
-      "p95": 57.7,
-      "p99": 57.7
+      "p50": 14.2,
+      "p95": 58.7,
+      "p99": 58.7
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/skeleton.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 21.1,
+      "p50": 1.9,
+      "p95": 58.5,
+      "p99": 58.5
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/navigation-menu.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 17.9,
+      "p50": 4.9,
+      "p95": 58.3,
+      "p99": 58.3
     },
     {
       "component": "packages/ui/src/feedback/__tests__/sonner.test.tsx",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 17.7,
-      "p50": 10.8,
-      "p95": 57.5,
-      "p99": 57.5
+      "mean": 18,
+      "p50": 9.7,
+      "p95": 58,
+      "p99": 58
     },
     {
-      "component": "packages/ui/src/feedback/__tests__/banner.test.tsx",
+      "component": "Navigation / Stepper",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 30.5,
-      "p50": 27.8,
-      "p95": 57,
-      "p99": 57
+      "mean": 29.7,
+      "p50": 29.2,
+      "p95": 57.8,
+      "p99": 57.8
     },
     {
-      "component": "Feedback / Banner",
-      "count": 3,
-      "pass": 3,
+      "component": "packages/ui/src/data-display/__tests__/image-viewer.test.tsx",
+      "count": 12,
+      "pass": 12,
       "fail": 0,
-      "mean": 30.1,
-      "p50": 27,
-      "p95": 56.8,
-      "p99": 56.8
+      "mean": 13.1,
+      "p50": 4.6,
+      "p95": 57.6,
+      "p99": 57.6
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/workspace-banner.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 11.7,
+      "p50": 1.6,
+      "p95": 57.4,
+      "p99": 57.4
+    },
+    {
+      "component": "Feedback / Toasters",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 15.3,
+      "p50": 3.3,
+      "p95": 57.3,
+      "p99": 57.3
+    },
+    {
+      "component": "packages/ui/src/core/__tests__/item.test.tsx",
+      "count": 18,
+      "pass": 18,
+      "fail": 0,
+      "mean": 5.6,
+      "p50": 1,
+      "p95": 56.3,
+      "p99": 56.3
+    },
+    {
+      "component": "Layout / Separator",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 20.2,
+      "p50": 2.4,
+      "p95": 55.9,
+      "p99": 55.9
     },
     {
       "component": "packages/ui/src/forms/__tests__/async-select.test.tsx",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 22.6,
-      "p50": 11.9,
-      "p95": 55.3,
-      "p99": 55.3
+      "mean": 23.3,
+      "p50": 13.4,
+      "p95": 55.8,
+      "p99": 55.8
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/loading-state.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 12.8,
+      "p50": 5.2,
+      "p95": 55,
+      "p99": 55
+    },
+    {
+      "component": "Feedback / Loading state",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 11.8,
+      "p50": 4.5,
+      "p95": 54.6,
+      "p99": 54.6
+    },
+    {
+      "component": "Navigation / Breadcrumb",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 12.1,
+      "p50": 1.2,
+      "p95": 54.5,
+      "p99": 54.5
+    },
+    {
+      "component": "Feedback / Skeleton",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 19.4,
+      "p50": 1.1,
+      "p95": 54.1,
+      "p99": 54.1
     },
     {
       "component": "Core / Item",
@@ -1652,108 +1922,8 @@
       "fail": 0,
       "mean": 5.4,
       "p50": 0.9,
-      "p95": 55.3,
-      "p99": 55.3
-    },
-    {
-      "component": "packages/ui/src/core/__tests__/item.test.tsx",
-      "count": 18,
-      "pass": 18,
-      "fail": 0,
-      "mean": 5.5,
-      "p50": 0.9,
-      "p95": 55.2,
-      "p99": 55.2
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/radar-sweep.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 13.1,
-      "p50": 3,
-      "p95": 55.2,
-      "p99": 55.2
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/breadcrumb.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 11.9,
-      "p50": 1.1,
-      "p95": 55.1,
-      "p99": 55.1
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/navigation-menu.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 17.1,
-      "p50": 5.2,
-      "p95": 55.1,
-      "p99": 55.1
-    },
-    {
-      "component": "Data-display / Radar sweep",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 12.9,
-      "p50": 3.1,
-      "p95": 55.1,
-      "p99": 55.1
-    },
-    {
-      "component": "Feedback / Progress ring",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 41.6,
-      "p50": 28.2,
-      "p95": 55.1,
-      "p99": 55.1
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/image-viewer.test.tsx",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 12,
-      "p50": 5.9,
-      "p95": 55,
-      "p99": 55
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/loading-state.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 12.4,
-      "p50": 4.9,
-      "p95": 55,
-      "p99": 55
-    },
-    {
-      "component": "Feedback / Skeleton",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 19.6,
-      "p50": 1.1,
-      "p95": 55,
-      "p99": 55
-    },
-    {
-      "component": "Feedback / Sonner",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 28.8,
-      "p50": 2.7,
-      "p95": 55,
-      "p99": 55
+      "p95": 54,
+      "p99": 54
     },
     {
       "component": "hooks/__tests__/use-offline-queue.test.ts",
@@ -1762,458 +1932,458 @@
       "fail": 0,
       "mean": 5.9,
       "p50": 1.4,
-      "p95": 54.4,
-      "p99": 54.4
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/progress.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 8.4,
-      "p50": 1.5,
-      "p95": 54.4,
-      "p99": 54.4
-    },
-    {
-      "component": "Layout / Separator",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 19.6,
-      "p50": 2.4,
-      "p95": 54.4,
-      "p99": 54.4
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/progress-ring.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 40.3,
-      "p50": 26.4,
-      "p95": 54.3,
-      "p99": 54.3
-    },
-    {
-      "component": "Navigation / Navigation menu",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 16.6,
-      "p50": 4.5,
       "p95": 53.6,
       "p99": 53.6
-    },
-    {
-      "component": "lib/analytics/__tests__/engine.test.ts",
-      "count": 23,
-      "pass": 23,
-      "fail": 0,
-      "mean": 9.7,
-      "p50": 0.2,
-      "p95": 53.4,
-      "p99": 55
     },
     {
       "component": "packages/ui/src/layout/__tests__/separator.test.tsx",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 19.4,
-      "p50": 2.5,
-      "p95": 53.3,
-      "p99": 53.3
-    },
-    {
-      "component": "Navigation / Breadcrumb",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 11.9,
-      "p50": 1.3,
-      "p95": 53.1,
-      "p99": 53.1
-    },
-    {
-      "component": "packages/analytics/src/__tests__/engine.test.ts",
-      "count": 23,
-      "pass": 23,
-      "fail": 0,
-      "mean": 9.6,
-      "p50": 0.4,
-      "p95": 52.8,
+      "mean": 19.5,
+      "p50": 2.4,
+      "p95": 53.4,
       "p99": 53.4
     },
     {
-      "component": "packages/ui/src/feedback/__tests__/skeleton.test.tsx",
-      "count": 4,
-      "pass": 4,
+      "component": "packages/analytics/src/__tests__/engine.test.ts",
+      "count": 24,
+      "pass": 24,
       "fail": 0,
-      "mean": 18.7,
-      "p50": 1,
-      "p95": 52.7,
-      "p99": 52.7
-    },
-    {
-      "component": "Feedback / Loading state",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 11.6,
-      "p50": 4.4,
+      "mean": 9.2,
+      "p50": 0.3,
       "p95": 52.5,
-      "p99": 52.5
+      "p99": 53.1
     },
     {
-      "component": "Feedback / Progress",
-      "count": 8,
-      "pass": 8,
+      "component": "packages/ui/src/feedback/__tests__/progress-ring.test.tsx",
+      "count": 2,
+      "pass": 2,
       "fail": 0,
-      "mean": 8,
-      "p50": 1.4,
-      "p95": 52,
-      "p99": 52
-    },
-    {
-      "component": "Data-display / Image viewer",
-      "count": 12,
-      "pass": 12,
-      "fail": 0,
-      "mean": 11.4,
-      "p50": 6.2,
-      "p95": 51.2,
-      "p99": 51.2
+      "mean": 39.6,
+      "p50": 27.3,
+      "p95": 51.9,
+      "p99": 51.9
     },
     {
       "component": "packages/ui/src/data-display/__tests__/match-score-gauge.test.tsx",
       "count": 8,
       "pass": 8,
       "fail": 0,
-      "mean": 12.1,
-      "p50": 2.8,
-      "p95": 48.9,
-      "p99": 48.9
-    },
-    {
-      "component": "Data-display / Match score gauge",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
-      "mean": 11.2,
-      "p50": 2.7,
-      "p95": 48.6,
-      "p99": 48.6
-    },
-    {
-      "component": "Feedback / Toasters",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 12.4,
-      "p50": 2.1,
-      "p95": 47.2,
-      "p99": 47.2
+      "mean": 12.6,
+      "p50": 3,
+      "p95": 51.7,
+      "p99": 51.7
     },
     {
       "component": "packages/ui/src/data-display/__tests__/bilingual-tooltip.test.tsx",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 10.4,
+      "mean": 11.3,
       "p50": 1.8,
-      "p95": 46.5,
-      "p99": 46.5
+      "p95": 50.8,
+      "p99": 50.8
     },
     {
-      "component": "packages/ui/src/feedback/__tests__/toasters.test.tsx",
-      "count": 5,
-      "pass": 5,
+      "component": "Data-display / Match score gauge",
+      "count": 9,
+      "pass": 9,
       "fail": 0,
-      "mean": 11.5,
-      "p50": 2.3,
-      "p95": 46.1,
-      "p99": 46.1
-    },
-    {
-      "component": "Data-display / Bilingual tooltip",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 10.1,
-      "p50": 1.5,
-      "p95": 45.7,
-      "p99": 45.7
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/amount-summary-card.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 23.1,
-      "p50": 2.4,
-      "p95": 43.8,
-      "p99": 43.8
+      "mean": 11.6,
+      "p50": 3.2,
+      "p95": 50.7,
+      "p99": 50.7
     },
     {
       "component": "Data-display / Amount summary card",
       "count": 2,
       "pass": 2,
       "fail": 0,
-      "mean": 23,
+      "mean": 25.4,
       "p50": 2.7,
-      "p95": 43.3,
-      "p99": 43.3
+      "p95": 48.2,
+      "p99": 48.2
     },
     {
-      "component": "Src / Accessibility",
-      "count": 38,
-      "pass": 38,
+      "component": "lib/analytics/__tests__/react-analytics.test.tsx",
+      "count": 19,
+      "pass": 19,
       "fail": 0,
-      "mean": 15.1,
-      "p50": 11.3,
-      "p95": 39.9,
-      "p99": 135.6
+      "mean": 5.1,
+      "p50": 2,
+      "p95": 47.4,
+      "p99": 47.4
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/amount-summary-card.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 24.9,
+      "p50": 2.6,
+      "p95": 47.2,
+      "p99": 47.2
     },
     {
       "component": "__tests__ / Accessibility",
       "count": 38,
       "pass": 38,
       "fail": 0,
-      "mean": 15.2,
-      "p50": 12.4,
-      "p95": 36.4,
-      "p99": 138.1
+      "mean": 18.3,
+      "p50": 13.6,
+      "p95": 46.2,
+      "p99": 156.4
     },
     {
-      "component": "packages/analytics/src/__tests__/error-watchdog.test.ts",
-      "count": 11,
-      "pass": 11,
+      "component": "Src / Accessibility",
+      "count": 38,
+      "pass": 38,
       "fail": 0,
-      "mean": 4.6,
-      "p50": 0.6,
-      "p95": 36.1,
-      "p99": 36.1
-    },
-    {
-      "component": "Data-display / Pipeline kanban",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 11.8,
-      "p50": 2.3,
-      "p95": 32,
-      "p99": 32
-    },
-    {
-      "component": "Navigation / Sidebar",
-      "count": 37,
-      "pass": 37,
-      "fail": 0,
-      "mean": 4.2,
-      "p50": 1.3,
-      "p95": 32,
-      "p99": 58.4
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/sidebar.test.tsx",
-      "count": 37,
-      "pass": 37,
-      "fail": 0,
-      "mean": 4.2,
-      "p50": 1.3,
-      "p95": 31.5,
-      "p99": 60
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/pipeline-kanban.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 11.4,
-      "p50": 2,
-      "p95": 31.2,
-      "p99": 31.2
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/proof-of-work-card.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 11.6,
-      "p50": 3.1,
-      "p95": 30.3,
-      "p99": 30.3
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/timeline.test.tsx",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 5.8,
-      "p50": 2.2,
-      "p95": 30.1,
-      "p99": 30.1
-    },
-    {
-      "component": "Data-display / Proof of work card",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 11.4,
-      "p50": 2.8,
-      "p95": 30.1,
-      "p99": 30.1
+      "mean": 16.9,
+      "p50": 12.7,
+      "p95": 42,
+      "p99": 155.7
     },
     {
       "component": "Data-display / Quota card",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 11.2,
-      "p50": 2.2,
-      "p95": 29.8,
-      "p99": 29.8
-    },
-    {
-      "component": "Data-display / Timeline",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 5.7,
-      "p50": 2,
-      "p95": 29.6,
-      "p99": 29.6
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/data-table.test.tsx",
-      "count": 22,
-      "pass": 22,
-      "fail": 0,
-      "mean": 10,
-      "p50": 2.9,
-      "p95": 29.4,
-      "p99": 73.4
-    },
-    {
-      "component": "Data-display / Data table",
-      "count": 22,
-      "pass": 22,
-      "fail": 0,
-      "mean": 10.1,
-      "p50": 3.3,
-      "p95": 29.3,
-      "p99": 74.5
-    },
-    {
-      "component": "packages/analytics/src/__tests__/react-analytics.test.tsx",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 2.9,
-      "p50": 0.9,
-      "p95": 28.3,
-      "p99": 28.3
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/quota-card.test.tsx",
-      "count": 3,
-      "pass": 3,
-      "fail": 0,
-      "mean": 10.6,
-      "p50": 2,
-      "p95": 28.1,
-      "p99": 28.1
-    },
-    {
-      "component": "lib/analytics/__tests__/react-analytics.test.tsx",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 2.8,
-      "p50": 1,
-      "p95": 27.8,
-      "p99": 27.8
-    },
-    {
-      "component": "Data-display / Avatar",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 8.5,
-      "p50": 2.2,
-      "p95": 27.7,
-      "p99": 27.7
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/avatar.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 8.3,
-      "p50": 2.1,
-      "p95": 27.4,
-      "p99": 27.4
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/alert.test.tsx",
-      "count": 7,
-      "pass": 7,
-      "fail": 0,
-      "mean": 4.7,
-      "p50": 1.1,
-      "p95": 26.8,
-      "p99": 26.8
+      "mean": 18.8,
+      "p50": 8.4,
+      "p95": 42,
+      "p99": 42
     },
     {
       "component": "Data-display / Kpi card",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 8.8,
-      "p50": 3.1,
-      "p95": 26.5,
-      "p99": 26.5
+      "mean": 12.6,
+      "p50": 4.4,
+      "p95": 39.4,
+      "p99": 39.4
+    },
+    {
+      "component": "Layout / Detail grid",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 7,
+      "p50": 1.6,
+      "p95": 37.4,
+      "p99": 37.4
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/data-table.test.tsx",
+      "count": 22,
+      "pass": 22,
+      "fail": 0,
+      "mean": 11,
+      "p50": 3.2,
+      "p95": 33.6,
+      "p99": 87.5
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/proof-of-work-card.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 12.9,
+      "p50": 3.3,
+      "p95": 33.6,
+      "p99": 33.6
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/timeline.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 6.5,
+      "p50": 2.4,
+      "p95": 33.3,
+      "p99": 33.3
+    },
+    {
+      "component": "Data-display / Pipeline kanban",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 12,
+      "p50": 2.1,
+      "p95": 32.8,
+      "p99": 32.8
+    },
+    {
+      "component": "Data-display / Timeline",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 6.2,
+      "p50": 2.3,
+      "p95": 32.6,
+      "p99": 32.6
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/sidebar.test.tsx",
+      "count": 37,
+      "pass": 37,
+      "fail": 0,
+      "mean": 5.2,
+      "p50": 1.7,
+      "p95": 32.1,
+      "p99": 68.1
+    },
+    {
+      "component": "Data-display / Data table",
+      "count": 22,
+      "pass": 22,
+      "fail": 0,
+      "mean": 11.3,
+      "p50": 3.6,
+      "p95": 31.9,
+      "p99": 90.4
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/pipeline-kanban.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 11.7,
+      "p50": 2.3,
+      "p95": 31.6,
+      "p99": 31.6
+    },
+    {
+      "component": "Navigation / Sidebar",
+      "count": 37,
+      "pass": 37,
+      "fail": 0,
+      "mean": 4.5,
+      "p50": 1.6,
+      "p95": 31.5,
+      "p99": 60.8
+    },
+    {
+      "component": "Data-display / Proof of work card",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 12.3,
+      "p50": 3.8,
+      "p95": 31.3,
+      "p99": 31.3
+    },
+    {
+      "component": "Core / Typography",
+      "count": 13,
+      "pass": 13,
+      "fail": 0,
+      "mean": 3.7,
+      "p50": 1.3,
+      "p95": 30.7,
+      "p99": 30.7
+    },
+    {
+      "component": "packages/analytics/src/__tests__/react-analytics.test.tsx",
+      "count": 19,
+      "pass": 19,
+      "fail": 0,
+      "mean": 3,
+      "p50": 1,
+      "p95": 29.4,
+      "p99": 29.4
     },
     {
       "component": "packages/ui/src/data-display/__tests__/kpi-card.test.tsx",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 8.5,
-      "p50": 2.8,
-      "p95": 26.3,
-      "p99": 26.3
+      "mean": 10,
+      "p50": 3.7,
+      "p95": 28.7,
+      "p99": 28.7
     },
     {
-      "component": "packages/ui/src/data-display/__tests__/info-list.test.tsx",
+      "component": "packages/ui/src/data-display/__tests__/avatar.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 8.6,
+      "p50": 2.1,
+      "p95": 28.6,
+      "p99": 28.6
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/quota-card.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 10.9,
+      "p50": 2.5,
+      "p95": 28.6,
+      "p99": 28.6
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/alert.test.tsx",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 4.8,
+      "p50": 0.9,
+      "p95": 27.9,
+      "p99": 27.9
+    },
+    {
+      "component": "Data-display / Payment ledger",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 26.1,
+      "p50": 24.6,
+      "p95": 27.5,
+      "p99": 27.5
+    },
+    {
+      "component": "Data-display / Info list",
       "count": 8,
       "pass": 8,
       "fail": 0,
-      "mean": 4.7,
-      "p50": 1.4,
-      "p95": 26.2,
-      "p99": 26.2
+      "mean": 5.7,
+      "p50": 1.8,
+      "p95": 27.4,
+      "p99": 27.4
+    },
+    {
+      "component": "Data-display / Avatar",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 8.3,
+      "p50": 1.9,
+      "p95": 27.2,
+      "p99": 27.2
+    },
+    {
+      "component": "Feedback / Alert",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 4.8,
+      "p50": 0.9,
+      "p95": 27.1,
+      "p99": 27.1
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/salary-range-display.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 8.5,
+      "p50": 2.6,
+      "p95": 27,
+      "p99": 27
     },
     {
       "component": "packages/ui/src/data-display/__tests__/status-badge.test.tsx",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 6.2,
+      "mean": 6.4,
       "p50": 1.3,
+      "p95": 27,
+      "p99": 27
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/payment-ledger.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 25.4,
+      "p50": 24,
+      "p95": 26.9,
+      "p99": 26.9
+    },
+    {
+      "component": "Feedback / Empty",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 3.7,
+      "p50": 1.2,
+      "p95": 26.8,
+      "p99": 26.8
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/info-list.test.tsx",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 4.8,
+      "p50": 1.5,
+      "p95": 26.2,
+      "p99": 26.2
+    },
+    {
+      "component": "Data-display / Salary range display",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 8.3,
+      "p50": 2.5,
       "p95": 25.9,
       "p99": 25.9
     },
     {
-      "component": "lib/__tests__/telemetry.test.tsx",
-      "count": 3,
-      "pass": 3,
+      "component": "packages/ui/src/core/__tests__/kbd.test.tsx",
+      "count": 11,
+      "pass": 11,
       "fail": 0,
-      "mean": 9.5,
+      "mean": 3.4,
       "p50": 1.4,
-      "p95": 25.5,
-      "p99": 25.5
+      "p95": 25.8,
+      "p99": 25.8
+    },
+    {
+      "component": "Data-display / Status badge",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 6.1,
+      "p50": 1.3,
+      "p95": 25.6,
+      "p99": 25.6
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/empty.test.tsx",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 3.5,
+      "p50": 1.2,
+      "p95": 25.4,
+      "p99": 25.4
+    },
+    {
+      "component": "Core / Kbd",
+      "count": 11,
+      "pass": 11,
+      "fail": 0,
+      "mean": 3.4,
+      "p50": 1.3,
+      "p95": 25.4,
+      "p99": 25.4
+    },
+    {
+      "component": "packages/ui/src/core/__tests__/typography.test.tsx",
+      "count": 13,
+      "pass": 13,
+      "fail": 0,
+      "mean": 2.7,
+      "p50": 0.9,
+      "p95": 25,
+      "p99": 25
     },
     {
       "component": "packages/ui/src/layout/__tests__/detail-grid.test.tsx",
@@ -2221,279 +2391,179 @@
       "pass": 7,
       "fail": 0,
       "mean": 4.8,
-      "p50": 1.5,
-      "p95": 25.3,
-      "p99": 25.3
-    },
-    {
-      "component": "Data-display / Payment ledger",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 23.5,
-      "p50": 21.8,
-      "p95": 25.2,
-      "p99": 25.2
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/payment-ledger.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 23.9,
-      "p50": 22.7,
-      "p95": 25,
-      "p99": 25
-    },
-    {
-      "component": "Feedback / Alert",
-      "count": 7,
-      "pass": 7,
-      "fail": 0,
-      "mean": 4.4,
-      "p50": 0.9,
-      "p95": 25,
-      "p99": 25
-    },
-    {
-      "component": "Data-display / Salary range display",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 7.9,
-      "p50": 2.3,
+      "p50": 1.1,
       "p95": 24.9,
       "p99": 24.9
-    },
-    {
-      "component": "Data-display / Info list",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 4.6,
-      "p50": 1.7,
-      "p95": 24.8,
-      "p99": 24.8
-    },
-    {
-      "component": "Feedback / Skeleton list",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 13.2,
-      "p50": 1.7,
-      "p95": 24.8,
-      "p99": 24.8
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/badge.test.tsx",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 6.7,
-      "p50": 2.3,
-      "p95": 24.6,
-      "p99": 24.6
-    },
-    {
-      "component": "Core / Kbd",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 3.3,
-      "p50": 1.2,
-      "p95": 24.6,
-      "p99": 24.6
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/empty.test.tsx",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 3.4,
-      "p50": 1,
-      "p95": 24.5,
-      "p99": 24.5
-    },
-    {
-      "component": "Data-display / Status badge",
-      "count": 5,
-      "pass": 5,
-      "fail": 0,
-      "mean": 5.7,
-      "p50": 1.1,
-      "p95": 24.5,
-      "p99": 24.5
-    },
-    {
-      "component": "packages/ui/src/core/__tests__/kbd.test.tsx",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 3.3,
-      "p50": 1.3,
-      "p95": 24.3,
-      "p99": 24.3
-    },
-    {
-      "component": "Core / Typography",
-      "count": 13,
-      "pass": 13,
-      "fail": 0,
-      "mean": 2.6,
-      "p50": 0.9,
-      "p95": 24.3,
-      "p99": 24.3
-    },
-    {
-      "component": "Layout / Detail grid",
-      "count": 7,
-      "pass": 7,
-      "fail": 0,
-      "mean": 4.6,
-      "p50": 1,
-      "p95": 24.3,
-      "p99": 24.3
-    },
-    {
-      "component": "packages/ui/src/data-display/__tests__/salary-range-display.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 7.8,
-      "p50": 2.8,
-      "p95": 24.1,
-      "p99": 24.1
-    },
-    {
-      "component": "Feedback / Empty",
-      "count": 11,
-      "pass": 11,
-      "fail": 0,
-      "mean": 3.4,
-      "p50": 1.1,
-      "p95": 24.1,
-      "p99": 24.1
-    },
-    {
-      "component": "packages/ui/src/core/__tests__/typography.test.tsx",
-      "count": 13,
-      "pass": 13,
-      "fail": 0,
-      "mean": 2.6,
-      "p50": 0.9,
-      "p95": 24,
-      "p99": 24
-    },
-    {
-      "component": "india/__tests__/amount-summary-card-india.test.tsx",
-      "count": 7,
-      "pass": 7,
-      "fail": 0,
-      "mean": 3.7,
-      "p50": 0.5,
-      "p95": 23.5,
-      "p99": 23.5
     },
     {
       "component": "Data-display / Badge",
       "count": 5,
       "pass": 5,
       "fail": 0,
-      "mean": 6.3,
-      "p50": 2.3,
-      "p95": 23.4,
-      "p99": 23.4
+      "mean": 6.7,
+      "p50": 2.5,
+      "p95": 24.8,
+      "p99": 24.8
+    },
+    {
+      "component": "india/__tests__/amount-summary-card-india.test.tsx",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 3.9,
+      "p50": 0.5,
+      "p95": 24.7,
+      "p99": 24.7
+    },
+    {
+      "component": "packages/ui/src/data-display/__tests__/badge.test.tsx",
+      "count": 5,
+      "pass": 5,
+      "fail": 0,
+      "mean": 6.8,
+      "p50": 2.4,
+      "p95": 24.7,
+      "p99": 24.7
     },
     {
       "component": "packages/india/src/__tests__/amount-summary-card-india.test.tsx",
       "count": 8,
       "pass": 8,
       "fail": 0,
-      "mean": 3.3,
-      "p50": 0.5,
-      "p95": 23.3,
-      "p99": 23.3
-    },
-    {
-      "component": "packages/ui/src/layout/__tests__/aspect-ratio.test.tsx",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 7.7,
-      "p50": 1.7,
-      "p95": 23.3,
-      "p99": 23.3
+      "mean": 3.4,
+      "p50": 0.4,
+      "p95": 24,
+      "p99": 24
     },
     {
       "component": "Layout / Aspect ratio",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 7.2,
-      "p50": 1.5,
-      "p95": 22.1,
-      "p99": 22.1
-    },
-    {
-      "component": "packages/ui/src/feedback/__tests__/skeleton-list.test.tsx",
-      "count": 2,
-      "pass": 2,
-      "fail": 0,
-      "mean": 11.6,
-      "p50": 1.5,
-      "p95": 21.7,
-      "p99": 21.7
+      "mean": 7.9,
+      "p50": 1.8,
+      "p95": 23.9,
+      "p99": 23.9
     },
     {
       "component": "packages/auth/src/context/__tests__/auth-client-context.test.tsx",
       "count": 2,
       "pass": 2,
       "fail": 0,
-      "mean": 12.2,
-      "p50": 3.4,
-      "p95": 21.1,
-      "p99": 21.1
+      "mean": 13.6,
+      "p50": 3.6,
+      "p95": 23.7,
+      "p99": 23.7
+    },
+    {
+      "component": "lib/__tests__/telemetry.test.tsx",
+      "count": 3,
+      "pass": 3,
+      "fail": 0,
+      "mean": 8.8,
+      "p50": 1.6,
+      "p95": 23.5,
+      "p99": 23.5
+    },
+    {
+      "component": "Feedback / Skeleton list",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 12.1,
+      "p50": 1.6,
+      "p95": 22.7,
+      "p99": 22.7
+    },
+    {
+      "component": "packages/ui/src/layout/__tests__/aspect-ratio.test.tsx",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 7.5,
+      "p50": 1.6,
+      "p95": 22.6,
+      "p99": 22.6
+    },
+    {
+      "component": "packages/ui/src/feedback/__tests__/skeleton-list.test.tsx",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 12,
+      "p50": 1.5,
+      "p95": 22.4,
+      "p99": 22.4
     },
     {
       "component": "packages/ui/src/data-display/__tests__/chart.test.tsx",
       "count": 38,
       "pass": 38,
       "fail": 0,
-      "mean": 3.2,
-      "p50": 1.9,
-      "p95": 20.6,
-      "p99": 37
-    },
-    {
-      "component": "packages/ui/src/navigation/__tests__/pagination.test.tsx",
-      "count": 20,
-      "pass": 20,
-      "fail": 0,
-      "mean": 7.8,
-      "p50": 2.6,
-      "p95": 20.4,
-      "p99": 65.5
-    },
-    {
-      "component": "Navigation / Pagination",
-      "count": 20,
-      "pass": 20,
-      "fail": 0,
-      "mean": 7.7,
-      "p50": 2.7,
-      "p95": 20.3,
-      "p99": 64.6
+      "mean": 3.7,
+      "p50": 2.2,
+      "p95": 22.2,
+      "p99": 40.5
     },
     {
       "component": "Data-display / Chart",
       "count": 38,
       "pass": 38,
       "fail": 0,
-      "mean": 3.2,
-      "p50": 2,
-      "p95": 19.9,
-      "p99": 38.4
+      "mean": 3.6,
+      "p50": 2.3,
+      "p95": 22.1,
+      "p99": 41.9
+    },
+    {
+      "component": "packages/ui/src/navigation/__tests__/pagination.test.tsx",
+      "count": 20,
+      "pass": 20,
+      "fail": 0,
+      "mean": 9,
+      "p50": 3.8,
+      "p95": 21.9,
+      "p99": 69
+    },
+    {
+      "component": "Forms / Field",
+      "count": 24,
+      "pass": 24,
+      "fail": 0,
+      "mean": 4.6,
+      "p50": 1.3,
+      "p95": 21.5,
+      "p99": 53.8
+    },
+    {
+      "component": "Src / Compatibility matrix",
+      "count": 2,
+      "pass": 2,
+      "fail": 0,
+      "mean": 11.3,
+      "p50": 1.2,
+      "p95": 21.3,
+      "p99": 21.3
+    },
+    {
+      "component": "Navigation / Pagination",
+      "count": 20,
+      "pass": 20,
+      "fail": 0,
+      "mean": 7.9,
+      "p50": 3.4,
+      "p95": 20.6,
+      "p99": 66.3
+    },
+    {
+      "component": "packages/ui/src/forms/__tests__/input-group.test.tsx",
+      "count": 20,
+      "pass": 20,
+      "fail": 0,
+      "mean": 7.5,
+      "p50": 1.4,
+      "p95": 20.5,
+      "p99": 82.1
     },
     {
       "component": "packages/ui/src/forms/__tests__/field.test.tsx",
@@ -2501,59 +2571,59 @@
       "pass": 24,
       "fail": 0,
       "mean": 4.1,
-      "p50": 1,
-      "p95": 19.1,
-      "p99": 49.3
-    },
-    {
-      "component": "Forms / Field",
-      "count": 24,
-      "pass": 24,
-      "fail": 0,
-      "mean": 4.1,
-      "p50": 1,
-      "p95": 19.1,
-      "p99": 48.7
-    },
-    {
-      "component": "packages/ui/src/forms/__tests__/input-group.test.tsx",
-      "count": 20,
-      "pass": 20,
-      "fail": 0,
-      "mean": 6.9,
-      "p50": 1.2,
-      "p95": 18.3,
-      "p99": 76.3
+      "p50": 0.9,
+      "p95": 19.7,
+      "p99": 49.6
     },
     {
       "component": "Forms / Input group",
       "count": 20,
       "pass": 20,
       "fail": 0,
-      "mean": 6.7,
-      "p50": 1.2,
-      "p95": 17.9,
-      "p99": 74
+      "mean": 7.3,
+      "p50": 1.4,
+      "p95": 19.7,
+      "p99": 76.7
     },
     {
       "component": "packages/auth/src/context/__tests__/auth-context.test.tsx",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 13.1,
-      "p50": 11.9,
-      "p95": 16.4,
-      "p99": 16.4
+      "mean": 13.9,
+      "p50": 12.4,
+      "p95": 17.3,
+      "p99": 17.3
     },
     {
       "component": "lib/__tests__/utils-subpath.test.ts",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 5.7,
+      "mean": 5.9,
       "p50": 1,
-      "p95": 16,
-      "p99": 16
+      "p95": 16.5,
+      "p99": 16.5
+    },
+    {
+      "component": "lib/__tests__/masking.test.ts",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 4.3,
+      "p50": 0.1,
+      "p95": 15.9,
+      "p99": 15.9
+    },
+    {
+      "component": "packages/core/src/__tests__/v029-core-utils.test.ts",
+      "count": 13,
+      "pass": 13,
+      "fail": 0,
+      "mean": 2.7,
+      "p50": 1,
+      "p95": 14.4,
+      "p99": 14.4
     },
     {
       "component": "india/__tests__/upi-qr-card.test.tsx",
@@ -2561,37 +2631,27 @@
       "pass": 3,
       "fail": 0,
       "mean": 7.9,
-      "p50": 10,
+      "p50": 10.2,
       "p95": 13.2,
       "p99": 13.2
     },
     {
-      "component": "packages/india/src/__tests__/upi-qr-card.test.tsx",
+      "component": "packages/auth/src/core/__tests__/use-click-backpressure.test.ts",
+      "count": 10,
+      "pass": 10,
+      "fail": 0,
+      "mean": 2.4,
+      "p50": 1,
+      "p95": 13.2,
+      "p99": 13.2
+    },
+    {
+      "component": "hooks/__tests__/use-debounce.test.ts",
       "count": 3,
       "pass": 3,
       "fail": 0,
-      "mean": 7.7,
-      "p50": 9.9,
-      "p95": 13,
-      "p99": 13
-    },
-    {
-      "component": "packages/core/src/__tests__/v029-core-utils.test.ts",
-      "count": 13,
-      "pass": 13,
-      "fail": 0,
-      "mean": 2.4,
-      "p50": 0.9,
-      "p95": 12.9,
-      "p99": 12.9
-    },
-    {
-      "component": "lib/__tests__/masking.test.ts",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 3.4,
-      "p50": 0.1,
+      "mean": 5.1,
+      "p50": 1.9,
       "p95": 12.4,
       "p99": 12.4
     },
@@ -2600,50 +2660,50 @@
       "count": 15,
       "pass": 15,
       "fail": 0,
-      "mean": 1.8,
-      "p50": 1.2,
-      "p95": 11.6,
-      "p99": 11.6
-    },
-    {
-      "component": "hooks/__tests__/use-local-first-store.test.ts",
-      "count": 9,
-      "pass": 9,
-      "fail": 0,
       "mean": 2.4,
-      "p50": 1.1,
-      "p95": 10.9,
-      "p99": 10.9
+      "p50": 1.3,
+      "p95": 11.4,
+      "p99": 11.4
     },
     {
       "component": "hooks/__tests__/use-toast.test.ts",
       "count": 11,
       "pass": 11,
       "fail": 0,
-      "mean": 1.7,
-      "p50": 0.7,
-      "p95": 10.6,
-      "p99": 10.6
+      "mean": 1.8,
+      "p50": 0.8,
+      "p95": 11.4,
+      "p99": 11.4
     },
     {
       "component": "packages/mcp/src/__tests__/mcp.test.ts",
       "count": 4,
       "pass": 4,
       "fail": 0,
-      "mean": 3.3,
-      "p50": 1.1,
-      "p95": 10.4,
-      "p99": 10.4
+      "mean": 3.5,
+      "p50": 1,
+      "p95": 11.3,
+      "p99": 11.3
     },
     {
-      "component": "hooks/__tests__/use-debounce.test.ts",
-      "count": 3,
-      "pass": 3,
+      "component": "hooks/__tests__/use-local-first-store.test.ts",
+      "count": 9,
+      "pass": 9,
       "fail": 0,
-      "mean": 4.4,
-      "p50": 1.9,
-      "p95": 10.3,
-      "p99": 10.3
+      "mean": 2.1,
+      "p50": 0.9,
+      "p95": 10.9,
+      "p99": 10.9
+    },
+    {
+      "component": "__tests__/ssr-smoke.test.tsx",
+      "count": 74,
+      "pass": 74,
+      "fail": 0,
+      "mean": 4.2,
+      "p50": 0.7,
+      "p95": 10.1,
+      "p99": 211.9
     },
     {
       "component": "packages/core/src/__tests__/core.test.tsx",
@@ -2652,16 +2712,16 @@
       "fail": 0,
       "mean": 3.6,
       "p50": 1.2,
-      "p95": 10.2,
-      "p99": 10.2
+      "p95": 10.1,
+      "p99": 10.1
     },
     {
-      "component": "packages/auth/src/core/__tests__/use-click-backpressure.test.ts",
-      "count": 10,
-      "pass": 10,
+      "component": "lib/__tests__/blob-storage.test.ts",
+      "count": 17,
+      "pass": 17,
       "fail": 0,
-      "mean": 2.1,
-      "p50": 0.7,
+      "mean": 1.1,
+      "p50": 0.3,
       "p95": 10,
       "p99": 10
     },
@@ -2670,40 +2730,20 @@
       "count": 8,
       "pass": 8,
       "fail": 0,
-      "mean": 2.2,
-      "p50": 1.1,
-      "p95": 9.9,
-      "p99": 9.9
+      "mean": 2,
+      "p50": 0.8,
+      "p95": 9.4,
+      "p99": 9.4
     },
     {
       "component": "lib/__tests__/locations.test.ts",
       "count": 7,
       "pass": 7,
       "fail": 0,
-      "mean": 1.6,
+      "mean": 1.5,
       "p50": 0.2,
-      "p95": 9,
-      "p99": 9
-    },
-    {
-      "component": "lib/__tests__/blob-storage.test.ts",
-      "count": 17,
-      "pass": 17,
-      "fail": 0,
-      "mean": 1,
-      "p50": 0.3,
-      "p95": 8.5,
-      "p99": 8.5
-    },
-    {
-      "component": "__tests__/ssr-smoke.test.tsx",
-      "count": 74,
-      "pass": 74,
-      "fail": 0,
-      "mean": 3,
-      "p50": 0.5,
-      "p95": 7.8,
-      "p99": 147.3
+      "p95": 8.6,
+      "p99": 8.6
     },
     {
       "component": "lib/__tests__/utils.test.ts",
@@ -2712,38 +2752,38 @@
       "fail": 0,
       "mean": 0.6,
       "p50": 0.1,
-      "p95": 6.2,
-      "p99": 6.2
+      "p95": 6.1,
+      "p99": 6.1
     },
     {
-      "component": "lib/analytics/__tests__/queue.test.ts",
-      "count": 18,
-      "pass": 18,
+      "component": "packages/analytics/src/__tests__/queue.test.ts",
+      "count": 19,
+      "pass": 19,
       "fail": 0,
       "mean": 0.6,
-      "p50": 0.3,
+      "p50": 0.4,
       "p95": 3.4,
       "p99": 3.4
     },
     {
-      "component": "packages/analytics/src/__tests__/queue.test.ts",
-      "count": 18,
-      "pass": 18,
+      "component": "lib/analytics/__tests__/queue.test.ts",
+      "count": 19,
+      "pass": 19,
       "fail": 0,
       "mean": 0.6,
-      "p50": 0.3,
-      "p95": 3.1,
-      "p99": 3.1
+      "p50": 0.4,
+      "p95": 3.3,
+      "p99": 3.3
     },
     {
       "component": "lib/__tests__/export-utils.test.ts",
       "count": 35,
       "pass": 35,
       "fail": 0,
-      "mean": 0.6,
-      "p50": 0.4,
-      "p95": 2.9,
-      "p99": 2.9
+      "mean": 0.7,
+      "p50": 0.5,
+      "p95": 2.6,
+      "p99": 2.6
     },
     {
       "component": "packages/auth/src/core/__tests__/token-manager.test.ts",
@@ -2751,7 +2791,17 @@
       "pass": 10,
       "fail": 0,
       "mean": 0.9,
-      "p50": 0.6,
+      "p50": 0.5,
+      "p95": 2.6,
+      "p99": 2.6
+    },
+    {
+      "component": "Feedback / Success micro interaction",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 0.7,
+      "p50": 0.2,
       "p95": 2.6,
       "p99": 2.6
     },
@@ -2760,30 +2810,10 @@
       "count": 8,
       "pass": 8,
       "fail": 0,
-      "mean": 0.6,
+      "mean": 0.7,
       "p50": 0.2,
-      "p95": 2.2,
-      "p99": 2.2
-    },
-    {
-      "component": "Feedback / Success micro interaction",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 0.6,
-      "p50": 0.2,
-      "p95": 2.2,
-      "p99": 2.2
-    },
-    {
-      "component": "lib/analytics/__tests__/adapters.test.ts",
-      "count": 20,
-      "pass": 20,
-      "fail": 0,
-      "mean": 0.4,
-      "p50": 0.2,
-      "p95": 1.9,
-      "p99": 2.1
+      "p95": 2.5,
+      "p99": 2.5
     },
     {
       "component": "Src / Rsc utils",
@@ -2792,28 +2822,8 @@
       "fail": 0,
       "mean": 0.7,
       "p50": 0.4,
-      "p95": 1.8,
-      "p99": 1.9
-    },
-    {
-      "component": "lib/analytics/__tests__/session.test.ts",
-      "count": 18,
-      "pass": 18,
-      "fail": 0,
-      "mean": 0.5,
-      "p50": 0.2,
-      "p95": 1.8,
-      "p99": 1.8
-    },
-    {
-      "component": "packages/analytics/src/__tests__/session.test.ts",
-      "count": 18,
-      "pass": 18,
-      "fail": 0,
-      "mean": 0.5,
-      "p50": 0.2,
-      "p95": 1.7,
-      "p99": 1.7
+      "p95": 1.9,
+      "p99": 2
     },
     {
       "component": "packages/auth/src/core/__tests__/auth-client.test.ts",
@@ -2822,26 +2832,46 @@
       "fail": 0,
       "mean": 0.6,
       "p50": 0.4,
+      "p95": 1.8,
+      "p99": 1.8
+    },
+    {
+      "component": "lib/analytics/__tests__/adapters.test.ts",
+      "count": 21,
+      "pass": 21,
+      "fail": 0,
+      "mean": 0.4,
+      "p50": 0.2,
       "p95": 1.7,
-      "p99": 1.7
+      "p99": 2.1
     },
     {
       "component": "packages/analytics/src/__tests__/adapters.test.ts",
-      "count": 20,
-      "pass": 20,
+      "count": 21,
+      "pass": 21,
       "fail": 0,
       "mean": 0.4,
       "p50": 0.2,
       "p95": 1.6,
-      "p99": 2.1
+      "p99": 2.3
     },
     {
-      "component": "packages/auth/src/core/__tests__/jwt-and-permissions.test.ts",
-      "count": 6,
-      "pass": 6,
+      "component": "lib/analytics/__tests__/session.test.ts",
+      "count": 18,
+      "pass": 18,
       "fail": 0,
-      "mean": 0.5,
-      "p50": 0.4,
+      "mean": 0.4,
+      "p50": 0.2,
+      "p95": 1.6,
+      "p99": 1.6
+    },
+    {
+      "component": "packages/analytics/src/__tests__/session.test.ts",
+      "count": 18,
+      "pass": 18,
+      "fail": 0,
+      "mean": 0.4,
+      "p50": 0.2,
       "p95": 1.5,
       "p99": 1.5
     },
@@ -2851,9 +2881,19 @@
       "pass": 25,
       "fail": 0,
       "mean": 1,
-      "p50": 0.5,
+      "p50": 0.4,
       "p95": 1.4,
-      "p99": 9.8
+      "p99": 11.2
+    },
+    {
+      "component": "packages/core/src/__tests__/webview-helpers.test.ts",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 0.6,
+      "p50": 0.3,
+      "p95": 1.4,
+      "p99": 1.4
     },
     {
       "component": "lib/analytics/__tests__/dom-tracker.test.ts",
@@ -2863,17 +2903,27 @@
       "mean": 0.9,
       "p50": 0.4,
       "p95": 1.4,
-      "p99": 10.2
+      "p99": 10.8
     },
     {
       "component": "packages/auth/src/core/__tests__/feature-flags-and-impersonation.test.ts",
       "count": 9,
       "pass": 9,
       "fail": 0,
-      "mean": 0.4,
-      "p50": 0.3,
-      "p95": 1.4,
-      "p99": 1.4
+      "mean": 0.3,
+      "p50": 0.2,
+      "p95": 1.3,
+      "p99": 1.3
+    },
+    {
+      "component": "packages/auth/src/core/__tests__/jwt-and-permissions.test.ts",
+      "count": 6,
+      "pass": 6,
+      "fail": 0,
+      "mean": 0.5,
+      "p50": 0.4,
+      "p95": 1.3,
+      "p99": 1.3
     },
     {
       "component": "packages/india/src/__tests__/tax-paise.test.ts",
@@ -2882,18 +2932,48 @@
       "fail": 0,
       "mean": 0.4,
       "p50": 0.3,
-      "p95": 1.3,
-      "p99": 1.3
+      "p95": 1.2,
+      "p99": 1.2
+    },
+    {
+      "component": "__tests__/css-layer.test.ts",
+      "count": 7,
+      "pass": 7,
+      "fail": 0,
+      "mean": 0.6,
+      "p50": 0.6,
+      "p95": 1.1,
+      "p99": 1.1
     },
     {
       "component": "india/__tests__/upi.test.ts",
       "count": 6,
       "pass": 6,
       "fail": 0,
-      "mean": 0.4,
+      "mean": 0.3,
       "p50": 0.2,
-      "p95": 1.2,
-      "p99": 1.2
+      "p95": 1.1,
+      "p99": 1.1
+    },
+    {
+      "component": "packages/india/src/__tests__/datetime-money.test.ts",
+      "count": 8,
+      "pass": 8,
+      "fail": 0,
+      "mean": 0.4,
+      "p50": 0.4,
+      "p95": 1.1,
+      "p99": 1.1
+    },
+    {
+      "component": "__tests__/gate-ci.test.ts",
+      "count": 4,
+      "pass": 4,
+      "fail": 0,
+      "mean": 0.5,
+      "p50": 0.3,
+      "p95": 1,
+      "p99": 1
     },
     {
       "component": "packages/india/src/__tests__/upi.test.ts",
@@ -2902,8 +2982,8 @@
       "fail": 0,
       "mean": 0.4,
       "p50": 0.2,
-      "p95": 1.2,
-      "p99": 1.2
+      "p95": 1,
+      "p99": 1
     },
     {
       "component": "__tests__/auth-singleton.test.ts",
@@ -2916,54 +2996,14 @@
       "p99": 0.9
     },
     {
-      "component": "__tests__/css-layer.test.ts",
-      "count": 7,
-      "pass": 7,
-      "fail": 0,
-      "mean": 0.3,
-      "p50": 0.2,
-      "p95": 0.9,
-      "p99": 0.9
-    },
-    {
-      "component": "__tests__/gate-ci.test.ts",
-      "count": 4,
-      "pass": 4,
-      "fail": 0,
-      "mean": 0.5,
-      "p50": 0.3,
-      "p95": 0.9,
-      "p99": 0.9
-    },
-    {
-      "component": "packages/india/src/__tests__/datetime-money.test.ts",
-      "count": 8,
-      "pass": 8,
-      "fail": 0,
-      "mean": 0.3,
-      "p50": 0.2,
-      "p95": 0.9,
-      "p99": 0.9
-    },
-    {
       "component": "lib/__tests__/formatters.test.ts",
       "count": 63,
       "pass": 63,
       "fail": 0,
-      "mean": 0.3,
+      "mean": 0.4,
       "p50": 0.1,
       "p95": 0.4,
-      "p99": 13.2
-    },
-    {
-      "component": "india/__tests__/validators.test.ts",
-      "count": 22,
-      "pass": 22,
-      "fail": 0,
-      "mean": 0.2,
-      "p50": 0.1,
-      "p95": 0.3,
-      "p99": 1.3
+      "p99": 14
     },
     {
       "component": "lib/__tests__/validators.test.ts",
@@ -2976,120 +3016,140 @@
       "p99": 0.9
     },
     {
-      "component": "packages/india/src/__tests__/validators.test.ts",
-      "count": 23,
-      "pass": 23,
+      "component": "packages/india/src/__tests__/golden-vectors.test.ts",
+      "count": 117,
+      "pass": 117,
       "fail": 0,
       "mean": 0.1,
       "p50": 0.1,
       "p95": 0.3,
-      "p99": 1.1
+      "p99": 0.4
+    },
+    {
+      "component": "packages/india/src/__tests__/validators.test.ts",
+      "count": 23,
+      "pass": 23,
+      "fail": 0,
+      "mean": 0.2,
+      "p50": 0.1,
+      "p95": 0.3,
+      "p99": 1.2
+    },
+    {
+      "component": "india/__tests__/validators.test.ts",
+      "count": 22,
+      "pass": 22,
+      "fail": 0,
+      "mean": 0.1,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 1.2
     }
   ],
   "slowest": [
     {
-      "file": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
-      "component": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
-      "name": "SPA Resilience Utilities (@abeta.dev/core) chunkRecovery & lazyWithRetry retries dynamic imports with bounded exponential backoff and supports lazyWithRetry",
-      "durationMs": 314.9,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
-      "component": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
-      "name": "DataSheet & Editable Cell Kit renders grid, frozen left column (sm:sticky), sticky totals footer, sorting, filtering, density toggle, and passes axe",
-      "durationMs": 239.3,
-      "status": "passed"
-    },
-    {
       "file": "src/components/ui/core/__tests__/date-range-picker.test.tsx",
       "component": "Core / Date range picker",
       "name": "DatePickerWithRange component calls setDate and onSelect when apply button is clicked",
-      "durationMs": 226.1,
+      "durationMs": 462.6,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) hoists all @property rules to top-level CSS outside @layer abeta-ui / @layer react-libs (RL-03)",
+      "durationMs": 351,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) keeps @layer utilities above components and appends zero layers after utilities when tokens-base.css is imported AFTER tailwindcss (oklch host)",
+      "durationMs": 323.8,
+      "status": "passed"
+    },
+    {
+      "file": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
+      "component": "packages/core/src/__tests__/v030-spa-resilience.test.tsx",
+      "name": "SPA Resilience Utilities (@abeta.dev/core) chunkRecovery & lazyWithRetry retries dynamic imports with bounded exponential backoff and supports lazyWithRetry",
+      "durationMs": 316.1,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) locks canonical Tailwind v4 layer order and preserves hex host overrides when tokens-base.css precedes tailwindcss",
+      "durationMs": 311.2,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) uses @theme default inline in tokens-base.css so host semantic @theme tokens win regardless of import order (RL-03)",
+      "durationMs": 301,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) places a host utility class after .hover-elevate inside @layer utilities in compiled CSS",
+      "durationMs": 299.9,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/__tests__/tokens-layer-order.test.ts",
+      "component": "Src / Tokens layer order",
+      "name": "Tailwind CSS v4.3 @layer order & host-token overrides (UP-15) allows host @layer base { :root { --primary: ... } } overrides after importing theme.css in compiled Tailwind v4 CSS",
+      "durationMs": 299.9,
+      "status": "passed"
+    },
+    {
+      "file": "src/components/ui/forms/__tests__/select.test.tsx",
+      "component": "Forms / Select",
+      "name": "Select component opens dropdown, displays options, and selects an item",
+      "durationMs": 292,
+      "status": "passed"
+    },
+    {
+      "file": "src/components/ui/forms/__tests__/select.test.tsx",
+      "component": "Forms / Select",
+      "name": "Select component respects disabled state on trigger",
+      "durationMs": 273.1,
       "status": "passed"
     },
     {
       "file": "packages/ui/src/core/__tests__/date-range-picker.test.tsx",
       "component": "packages/ui/src/core/__tests__/date-range-picker.test.tsx",
       "name": "DatePickerWithRange component calls setDate and onSelect when apply button is clicked",
-      "durationMs": 217.5,
+      "durationMs": 261.1,
+      "status": "passed"
+    },
+    {
+      "file": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
+      "component": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
+      "name": "DataSheet & Editable Cell Kit renders grid, frozen left column (sm:sticky), sticky totals footer, sorting, filtering, density toggle, and passes axe",
+      "durationMs": 247.2,
+      "status": "passed"
+    },
+    {
+      "file": "src/components/ui/core/__tests__/date-range-picker.test.tsx",
+      "component": "Core / Date range picker",
+      "name": "DatePickerWithRange component does not wipe selection when defaultDate object identity changes on re-renders",
+      "durationMs": 224.2,
       "status": "passed"
     },
     {
       "file": "src/components/__tests__/comprehensive-matrix.test.tsx",
       "component": "components/__tests__/comprehensive-matrix.test.tsx",
       "name": "Comprehensive Matrix Interaction Coverage Forms High Density Integration with State & Axe Audits",
-      "durationMs": 198,
-      "status": "passed"
-    },
-    {
-      "file": "packages/push/src/__tests__/push.test.tsx",
-      "component": "packages/push/src/__tests__/push.test.tsx",
-      "name": "@abeta.dev/push/react accessible UI components renders PushPermissionBanner, NotificationPreferencesCard & NotificationBellInbox with 0 axe-core violations",
-      "durationMs": 193.5,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
-      "component": "packages/ui/src/data-sheet/__tests__/data-sheet.test.tsx",
-      "name": "DataSheet & Editable Cell Kit isolates storageKey switches, clamps activeCell after filter shrink, opens accessible Columns popover with Escape return, and restores editable cell focus",
-      "durationMs": 154.4,
+      "durationMs": 213.3,
       "status": "passed"
     },
     {
       "file": "src/__tests__/ssr-smoke.test.tsx",
       "component": "__tests__/ssr-smoke.test.tsx",
       "name": "React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydration) hydrates useLocalStorage, usePWAInstall, usePlatform, useOfflineQueue, and SonnerToaster with zero React 19 hydration mismatches",
-      "durationMs": 147.3,
-      "status": "passed"
-    },
-    {
-      "file": "src/components/ui/__tests__/accessibility.test.tsx",
-      "component": "__tests__ / Accessibility",
-      "name": "Accessibility (a11y) Automated Tests - Axe Violations MultiSelect has 0 accessibility violations in closed and open states",
-      "durationMs": 138.1,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/__tests__/v030-secondary-ui.test.tsx",
-      "component": "Src / V030 secondary ui",
-      "name": "v0.30.0 Secondary UI Leaf Primitives InfoTip (@abeta.dev/ui/info-tip) opens on hover, keyboard focus, and tap, dismisses on Escape/outside pointer, and passes axe",
-      "durationMs": 137,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/__tests__/accessibility.test.tsx",
-      "component": "Src / Accessibility",
-      "name": "Accessibility (a11y) Automated Tests - Axe Violations MultiSelect has 0 accessibility violations in closed and open states",
-      "durationMs": 135.6,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/forms/__tests__/combobox.test.tsx",
-      "component": "packages/ui/src/forms/__tests__/combobox.test.tsx",
-      "name": "Combobox keyboard navigation navigates options via ArrowDown, ArrowUp and selects via Enter",
-      "durationMs": 129,
-      "status": "passed"
-    },
-    {
-      "file": "src/components/ui/forms/__tests__/combobox.test.tsx",
-      "component": "Forms / Combobox",
-      "name": "Combobox keyboard navigation navigates options via ArrowDown, ArrowUp and selects via Enter",
-      "durationMs": 125.3,
-      "status": "passed"
-    },
-    {
-      "file": "src/components/ui/overlays/__tests__/dropdown-menu.test.tsx",
-      "component": "Overlays / Dropdown menu",
-      "name": "DropdownMenu Keyboard Navigations & Triggers should assert dynamic portal drop-downs rendering accessible menu items securely natively",
-      "durationMs": 124.9,
-      "status": "passed"
-    },
-    {
-      "file": "packages/ui/src/data-display/__tests__/pdf-viewer.test.tsx",
-      "component": "packages/ui/src/data-display/__tests__/pdf-viewer.test.tsx",
-      "name": "PdfViewer Component handles print button click by creating hidden iframe and triggering print",
-      "durationMs": 122.3,
+      "durationMs": 211.9,
       "status": "passed"
     }
   ]

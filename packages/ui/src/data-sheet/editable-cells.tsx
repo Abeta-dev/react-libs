@@ -504,7 +504,7 @@ export function EditableUrlCell({
 }: EditableUrlCellProps) {
   const editor = useImeEditableCell(readOnly);
   const validate = (raw: string): string | null =>
-    allowedHosts && allowedHosts.length > 0
+    allowedHosts !== undefined
       ? safeAllowedHostUrl(raw, allowedHosts, { httpsOnly: true, allowSubdomains })
       : safeHttpUrl(raw);
 

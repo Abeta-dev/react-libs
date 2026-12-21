@@ -5,8 +5,10 @@ import {
   PdfViewer,
   PdfCanvasViewer,
   SANDBOXED_PDF_DOCUMENT_OPTIONS,
+  configurePdfWorker,
   getSandboxedPdfOptions,
   isSafePdfUrl,
+  isSafePdfWorkerSrc,
   triggerPdfDownload,
   triggerPdfPrint,
   type PdfJsLike,
@@ -220,6 +222,15 @@ describe('PdfViewer Component', () => {
   it('handles print button click by creating hidden iframe and triggering print', async () => {
     const printSpy = vi.fn();
     const origCreateElement = document.createElement.bind(document);
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(new TextEncoder().encode('%PDF-1.4\n%%EOF'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf' },
+      })
+    ) as unknown as typeof fetch;
+    window.URL.createObjectURL = vi.fn(() => 'blob:https://example.com/verified-print');
+    window.URL.revokeObjectURL = vi.fn();
 
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
       const el = origCreateElement(tagName, ...args);
@@ -237,13 +248,17 @@ describe('PdfViewer Component', () => {
       return el;
     });
 
-    render(<PdfViewer file="https://example.com/print-sample.pdf" showPrint />);
-    const printBtn = await screen.findByRole('button', { name: /print/i });
-    fireEvent.click(printBtn);
+    try {
+      render(<PdfViewer file="https://example.com/print-sample.pdf" showPrint />);
+      const printBtn = await screen.findByRole('button', { name: /print/i });
+      fireEvent.click(printBtn);
 
-    await waitFor(() => {
-      expect(printSpy).toHaveBeenCalledTimes(1);
-    });
+      await waitFor(() => {
+        expect(printSpy).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('handles print button click with File object', async () => {
@@ -266,10 +281,10 @@ describe('PdfViewer Component', () => {
       return el;
     });
 
-    const createObjectURLSpy = vi.fn(() => 'blob:mock-print-url');
+    const createObjectURLSpy = vi.fn(() => 'blob:https://example.com/mock-print-url');
     window.URL.createObjectURL = createObjectURLSpy;
 
-    const mockFile = new File(['content'], 'printable.pdf', { type: 'application/pdf' });
+    const mockFile = new File(['%PDF-1.4\ncontent'], 'printable.pdf', { type: 'application/pdf' });
     render(<PdfViewer file={mockFile} showPrint />);
     const printBtn = await screen.findByRole('button', { name: /print/i });
     fireEvent.click(printBtn);
@@ -377,16 +392,32 @@ describe('PdfViewer Component', () => {
     appendChildSpy.mockRestore();
   });
 
-  it('allows safe URL schemes in handlePrint', async () => {
-    render(<PdfViewer file="https://example.com/test.pdf" showPrint={true} />);
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
-    });
+  it('allows safe verified PDF URLs in handlePrint', async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(new TextEncoder().encode('%PDF-1.7\n%%EOF'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf; charset=binary' },
+      })
+    ) as unknown as typeof fetch;
+    window.URL.createObjectURL = vi.fn(() => 'blob:https://example.com/safe-print');
+    window.URL.revokeObjectURL = vi.fn();
 
-    const appendChildSpy = vi.spyOn(document.body, 'appendChild');
-    fireEvent.click(screen.getByRole('button', { name: /print/i }));
-    expect(appendChildSpy).toHaveBeenCalled();
-    appendChildSpy.mockRestore();
+    try {
+      render(<PdfViewer file="https://example.com/test.pdf" showPrint={true} />);
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
+      });
+
+      const appendChildSpy = vi.spyOn(document.body, 'appendChild');
+      fireEvent.click(screen.getByRole('button', { name: /print/i }));
+      await waitFor(() => {
+        expect(appendChildSpy).toHaveBeenCalled();
+      });
+      appendChildSpy.mockRestore();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('never injects an unpkg.com CDN worker and enforces hardened sandboxed options by default', async () => {
@@ -530,8 +561,8 @@ describe('PdfViewer Component', () => {
         return el;
       });
 
-      const file = new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' });
-      triggerPdfPrint(file);
+      const file = new File(['%PDF-1.4\npdf'], 'invoice.pdf', { type: 'application/pdf' });
+      await triggerPdfPrint(file);
       expect(createdIframe).not.toBeNull();
       (createdIframe as unknown as HTMLIFrameElement).onload?.(new Event('load'));
       vi.advanceTimersByTime(100);
@@ -613,13 +644,76 @@ describe('PdfViewer Component', () => {
     expect(documentMountWorkerSrcHistory).toEqual(['/assets/sync-check.worker.mjs']);
   });
 
-  it('rejects blob:javascript: and blob:data: URLs while allowing valid-origin blob: URLs', () => {
+  it('rejects blob:null/, blob:javascript:, and blob:data: URLs while allowing valid-origin blob: URLs (RL-05)', () => {
     expect(isSafePdfUrl('blob:https://example.com/123')).toBe(true);
     expect(isSafePdfUrl('blob:http://localhost:3000/abc')).toBe(true);
-    expect(isSafePdfUrl('blob:null/550e8400-e29b-41d4-a716-446655440000')).toBe(true);
+    expect(isSafePdfUrl('blob:null/550e8400-e29b-41d4-a716-446655440000')).toBe(false);
     expect(isSafePdfUrl('blob:javascript:alert(1)')).toBe(false);
     expect(isSafePdfUrl('blob:data:text/html,<script>alert(1)</script>')).toBe(false);
     expect(isSafePdfUrl('blob:file:///etc/passwd')).toBe(false);
+  });
+
+  it('blocks HTML/SVG print XSS in triggerPdfPrint and validates workerSrc in configurePdfWorker (RL-05)', async () => {
+    const origFetch = globalThis.fetch;
+    const appendChildSpy = vi.spyOn(document.body, 'appendChild');
+
+    try {
+      // 1. Spoofed File with application/pdf MIME but HTML payload (missing %PDF- magic bytes)
+      const spoofedMimeFile = new File(['<html><script>alert(1)</script></html>'], 'evil.pdf', {
+        type: 'application/pdf',
+      });
+      await triggerPdfPrint(spoofedMimeFile);
+      expect(appendChildSpy).not.toHaveBeenCalled();
+
+      // 2. Non-PDF MIME File even if bytes start with %PDF-
+      const htmlMimeFile = new File(['%PDF-1.4<html></html>'], 'evil.html', {
+        type: 'text/html',
+      });
+      await triggerPdfPrint(htmlMimeFile);
+      expect(appendChildSpy).not.toHaveBeenCalled();
+
+      // 3. URL returning text/html or image/svg+xml must NEVER create an iframe in host origin
+      globalThis.fetch = vi.fn(async () =>
+        new Response('<svg onload="alert(1)"></svg>', {
+          status: 200,
+          headers: { 'Content-Type': 'image/svg+xml' },
+        })
+      ) as unknown as typeof fetch;
+      await triggerPdfPrint('https://example.com/actually-svg.pdf');
+      expect(appendChildSpy).not.toHaveBeenCalled();
+
+      // 4. URL returning application/pdf header but non-PDF body must be rejected
+      globalThis.fetch = vi.fn(async () =>
+        new Response('<html><body>XSS</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        })
+      ) as unknown as typeof fetch;
+      await triggerPdfPrint('https://example.com/spoofed-header.pdf');
+      expect(appendChildSpy).not.toHaveBeenCalled();
+
+      // 5. configurePdfWorker rejects javascript:, data:, http:, blob:, and protocol-relative workerSrc
+      expect(isSafePdfWorkerSrc('/assets/pdf.worker.mjs')).toBe(true);
+      expect(isSafePdfWorkerSrc('./pdf.worker.mjs')).toBe(true);
+      expect(isSafePdfWorkerSrc('https://cdn.example.com/pdf.worker.mjs')).toBe(true);
+      expect(isSafePdfWorkerSrc('javascript:alert(1)')).toBe(false);
+      expect(isSafePdfWorkerSrc('data:text/javascript,alert(1)')).toBe(false);
+      expect(isSafePdfWorkerSrc('http://evil.example/worker.js')).toBe(false);
+      expect(isSafePdfWorkerSrc('//evil.example/worker.js')).toBe(false);
+      expect(isSafePdfWorkerSrc('blob:https://example.com/worker')).toBe(false);
+
+      const host = { GlobalWorkerOptions: { workerSrc: '/safe/initial.mjs' } };
+      configurePdfWorker('javascript:alert(1)', host);
+      configurePdfWorker('data:text/javascript,evil()', host);
+      configurePdfWorker('http://insecure.example/worker.js', host);
+      expect(host.GlobalWorkerOptions.workerSrc).toBe('/safe/initial.mjs');
+
+      configurePdfWorker('https://cdn.example.com/pdf.worker.mjs', host);
+      expect(host.GlobalWorkerOptions.workerSrc).toBe('https://cdn.example.com/pdf.worker.mjs');
+    } finally {
+      appendChildSpy.mockRestore();
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('appends download anchor to document.body before click and strips query/hash from filename', () => {
@@ -644,9 +738,10 @@ describe('PdfViewer Component', () => {
     expect((clickedAnchor as HTMLAnchorElement | null)?.isConnected).toBe(false);
   });
 
-  it('cleans up print iframe when onload never fires and falls back to window.open on cross-origin SecurityError', () => {
+  it('cleans up print iframe when onload never fires and falls back to window.open on cross-origin SecurityError', async () => {
     vi.useFakeTimers();
     const originalOpen = window.open;
+    const origFetch = globalThis.fetch;
     try {
       const revokeSpy = vi.fn();
       window.URL.createObjectURL = vi.fn(() => 'blob:https://example.com/never-loads');
@@ -662,8 +757,8 @@ describe('PdfViewer Component', () => {
         return el;
       });
 
-      const file = new File(['pdf'], 'stalled.pdf', { type: 'application/pdf' });
-      triggerPdfPrint(file);
+      const file = new File(['%PDF-1.4\npdf'], 'stalled.pdf', { type: 'application/pdf' });
+      await triggerPdfPrint(file);
       expect(neverLoadedIframe).not.toBeNull();
       expect((neverLoadedIframe as unknown as HTMLIFrameElement).style.display).not.toBe('none');
       expect((neverLoadedIframe as unknown as HTMLIFrameElement).style.position).toBe('fixed');
@@ -676,6 +771,14 @@ describe('PdfViewer Component', () => {
       expect(revokeSpy).toHaveBeenCalledWith('blob:https://example.com/never-loads');
 
       // Cross-origin SecurityError falls back to window.open without leaking iframe
+      globalThis.fetch = vi.fn(async () =>
+        new Response(new TextEncoder().encode('%PDF-1.4\n%%EOF'), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        })
+      ) as unknown as typeof fetch;
+      window.URL.createObjectURL = vi.fn(() => 'blob:https://example.com/verified-protected');
+
       const openSpy = vi.fn(() => ({}) as Window);
       window.open = openSpy;
       let crossOriginIframe: HTMLIFrameElement | null = null;
@@ -701,16 +804,17 @@ describe('PdfViewer Component', () => {
         return el;
       });
 
-      triggerPdfPrint('https://cdn.example.org/protected.pdf');
+      await triggerPdfPrint('https://cdn.example.org/protected.pdf');
       (crossOriginIframe as unknown as HTMLIFrameElement).onload?.(new Event('load'));
       vi.advanceTimersByTime(100);
       expect(openSpy).toHaveBeenCalledWith(
-        'https://cdn.example.org/protected.pdf',
+        'blob:https://example.com/verified-protected',
         '_blank',
         'noopener,noreferrer'
       );
       expect((crossOriginIframe as unknown as HTMLIFrameElement).isConnected).toBe(false);
     } finally {
+      globalThis.fetch = origFetch;
       window.open = originalOpen;
       vi.useRealTimers();
     }

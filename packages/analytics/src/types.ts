@@ -42,9 +42,13 @@ export interface AnalyticsConfig {
   flushIntervalMs?: number | undefined;
   sessionTimeoutMs?: number | undefined;
   maxOfflineQueue?: number | undefined;
+  /** Maximum number of events buffered in memory before dropping oldest (defaults to `maxOfflineQueue`, 1000). */
+  maxMemoryQueue?: number | undefined;
   storagePrefix?: string | undefined;
   globalMetadata?: Record<string, unknown> | undefined;
   autoTrackDom?: boolean | undefined;
+  /** Opt-in flag to capture raw element `innerText`/`textContent` as fallback name when `data-track-name` and `aria-label` are absent (default: `false` to avoid scraping user PII). */
+  captureElementText?: boolean | undefined;
   autoTrackPages?: boolean | undefined;
   /**
    * @warning Monkey-patching window.history.pushState/replaceState can cause conflicts with client-side routers (Next.js App Router, Remix, React Router). Defaults to false.

@@ -95,7 +95,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       expect(reload).toHaveBeenCalledTimes(3);
 
-      // Privacy-mode throwing storage still throttles via in-memory timestamp
+      // RL-04: Privacy-mode / blocked / quota-full storage MUST NOT call reload (prevents infinite reload loop)
       const brokenStorage: ChunkRecoveryStorageLike = {
         getItem: () => {
           throw new Error("SecurityError");
@@ -111,9 +111,19 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         now: () => nowMs,
         cooldownMs: 30_000,
       });
-      expect(privateHandler.tryRecover(chunkErr).recovered).toBe(true);
-      expect(privateHandler.tryRecover(chunkErr).reason).toBe("throttled");
-      expect(privateReload).toHaveBeenCalledTimes(1);
+      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+      expect(privateReload).not.toHaveBeenCalled();
+
+      // Null storage (e.g. sandboxed iframe without sessionStorage) also fails safe without reloading
+      const nullStorageReload = vi.fn();
+      const nullStorageHandler = createChunkRecoveryHandler({
+        storage: null,
+        reload: nullStorageReload,
+        now: () => nowMs,
+        cooldownMs: 30_000,
+      });
+      expect(nullStorageHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+      expect(nullStorageReload).not.toHaveBeenCalled();
     });
 
     it("attaches and detaches window preload/error/rejection listeners including real prototype-backed browser events", () => {
@@ -187,7 +197,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(listeners.size).toBe(0);
     });
 
-    it("does not permanently throttle when the system clock steps backward", () => {
+    it("guards backward clock skew within cooldownMs while still recovering after larger NTP steps (RL-04)", () => {
       const storage = createMemoryStorage();
       let nowMs = 500_000;
       const reload = vi.fn();
@@ -202,7 +212,12 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       expect(reload).toHaveBeenCalledTimes(1);
 
-      // NTP step-back / future persisted timestamp must not trap recovery in throttled state
+      // Small backward clock skew within cooldownMs (< 30s) MUST stay throttled (Math.abs guard)
+      nowMs = 490_000;
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // Large NTP step-back (> cooldownMs) must not permanently lock recovery
       nowMs = 400_000;
       expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       expect(reload).toHaveBeenCalledTimes(2);
@@ -213,8 +228,8 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(reload).toHaveBeenCalledTimes(2);
     });
 
-    it("prevents infinite reload loops on backward clock skew + failing storage.setItem, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload", async () => {
-      // 1. Backward clock skew + failing setItem with stale future persisted timestamp
+    it("prevents infinite reload loops when storage.setItem fails, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload (RL-04)", async () => {
+      // 1. Failing storage.setItem (QuotaExceededError) MUST refuse to trigger reload so ErrorBoundary renders
       let nowMs = 400_000;
       const reload = vi.fn();
       const staleFutureStorage: ChunkRecoveryStorageLike = {
@@ -230,12 +245,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         cooldownMs: 30_000,
       });
       const chunkErr = new Error("Failed to fetch dynamically imported module");
-      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
       nowMs += 1;
-      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
-      nowMs += 1;
-      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+      expect(reload).not.toHaveBeenCalled();
 
       // 2. NaN / Infinity options must fall back safely instead of disabling cooldown or looping infinitely
       const nanReload = vi.fn();

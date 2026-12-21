@@ -18,12 +18,37 @@ export interface UpiQrDataUrlOptions {
 }
 
 /**
- * Narrow structural interface compatible with the `qrcode` npm package (`toString` + `toDataURL`).
+ * Narrow structural interface compatible with the `qrcode` npm package (`toDataURL`).
  * Inject via `qrEngine` or import `UpiQrCard` from `@abeta.dev/india/upi-qr` for static bundling.
  */
 export interface UpiQrEngine {
-  toString(text: string, options: UpiQrSvgOptions): Promise<string>;
+  toString?: ((text: string, options: UpiQrSvgOptions) => Promise<string>) | undefined;
   toDataURL(text: string, options: UpiQrDataUrlOptions): Promise<string>;
+}
+
+export interface UpiQrCardLabels {
+  /** Heading shown when QR rendering is unavailable. */
+  unavailableTitle?: string | undefined;
+  /** User-facing guidance shown when QR rendering is unavailable. */
+  unavailableMessage?: string | undefined;
+  /** Loading status text while the QR image is being generated. */
+  loadingMessage?: string | undefined;
+}
+
+const DEFAULT_UPI_QR_LABELS: Required<UpiQrCardLabels> = {
+  unavailableTitle: "QR preview unavailable",
+  unavailableMessage: "Pay directly using the UPI ID shown below.",
+  loadingMessage: "Generating QR...",
+};
+
+const SAFE_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function isSafePngDataUrl(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.startsWith("data:image/png;base64,") &&
+    SAFE_PNG_DATA_URL_RE.test(value)
+  );
 }
 
 export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -43,6 +68,8 @@ export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {
   onDownloadReady?: ((dataUrl: string) => void) | undefined;
   /** Standee header badge label */
   badgeLabel?: string | undefined;
+  /** Optional i18n labels for loading and fallback states */
+  labels?: UpiQrCardLabels | undefined;
   /**
    * Optional QR rendering engine (structurally compatible with the `qrcode` package default export).
    * When omitted, `UpiQrCard` attempts a non-fatal runtime load of optional peer `qrcode`
@@ -65,7 +92,7 @@ async function resolveQrEngine(injected?: UpiQrEngine): Promise<UpiQrEngine | nu
       toDataURL?: UpiQrEngine["toDataURL"];
     };
     const candidate = loaded.default ?? loaded;
-    if (typeof candidate?.toString === "function" && typeof candidate?.toDataURL === "function") {
+    if (typeof candidate?.toDataURL === "function") {
       return candidate as UpiQrEngine;
     }
     return null;
@@ -80,14 +107,12 @@ function useUpiQrAssets(
   upiUri: string,
   qrEngine: UpiQrEngine | undefined,
   onDownloadReady: ((dataUrl: string) => void) | undefined
-): { svgMarkup: string; pngDataUrl: string; status: QrLoadStatus } {
-  const [svgMarkup, setSvgMarkup] = React.useState<string>("");
+): { pngDataUrl: string; status: QrLoadStatus } {
   const [pngDataUrl, setPngDataUrl] = React.useState<string>("");
   const [status, setStatus] = React.useState<QrLoadStatus>("loading");
 
   React.useEffect(() => {
     if (!upiUri) {
-      setSvgMarkup("");
       setPngDataUrl("");
       setStatus("loading");
       return;
@@ -99,8 +124,7 @@ function useUpiQrAssets(
     void (async () => {
       const engine = await resolveQrEngine(qrEngine);
       if (!isMounted) return;
-      if (!engine) {
-        setSvgMarkup("");
+      if (!engine || typeof engine.toDataURL !== "function") {
         setPngDataUrl("");
         setStatus("unavailable");
         return;
@@ -114,20 +138,22 @@ function useUpiQrAssets(
       };
 
       try {
-        const [svg, url] = await Promise.all([
-          Promise.resolve(engine.toString(upiUri, { type: "svg", margin: 1, color: qrColor })),
-          Promise.resolve(engine.toDataURL(upiUri, { margin: 2, width: 400, color: qrColor })),
-        ]);
+        const url = await Promise.resolve(
+          engine.toDataURL(upiUri, { margin: 2, width: 400, color: qrColor })
+        );
         if (!isMounted) return;
-        setSvgMarkup(svg || "");
-        setPngDataUrl(url || "");
-        setStatus(svg ? "ready" : "unavailable");
-        if (url && onDownloadReady) {
+        if (!isSafePngDataUrl(url)) {
+          setPngDataUrl("");
+          setStatus("unavailable");
+          return;
+        }
+        setPngDataUrl(url);
+        setStatus("ready");
+        if (onDownloadReady) {
           onDownloadReady(url);
         }
       } catch {
         if (!isMounted) return;
-        setSvgMarkup("");
         setPngDataUrl("");
         setStatus("unavailable");
       }
@@ -138,35 +164,43 @@ function useUpiQrAssets(
     };
   }, [upiUri, qrEngine, onDownloadReady]);
 
-  return { svgMarkup, pngDataUrl, status };
+  return { pngDataUrl, status };
 }
 
 function UpiQrMatrixBox({
-  svgMarkup,
+  pngDataUrl,
   status,
   payeeName,
   size,
   compact,
+  labels,
 }: {
-  svgMarkup: string;
+  pngDataUrl: string;
   status: QrLoadStatus;
   payeeName: string;
   size: number;
   compact: boolean;
+  labels: Required<UpiQrCardLabels>;
 }) {
-  if (svgMarkup) {
+  if (pngDataUrl && isSafePngDataUrl(pngDataUrl)) {
     return (
       <div
-        role="img"
-        aria-label={`UPI QR Code for ${payeeName}`}
         style={compact ? undefined : { width: size, height: size }}
         className={
           compact
             ? "w-full max-w-[200px] aspect-square rounded-xl overflow-hidden bg-white p-2 shadow-xs border border-slate-200 dark:border-slate-800"
-            : "flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+            : "flex items-center justify-center"
         }
-        dangerouslySetInnerHTML={{ __html: svgMarkup }}
-      />
+      >
+        <img
+          src={pngDataUrl}
+          alt={`UPI QR Code for ${payeeName}`}
+          width={size}
+          height={size}
+          className="w-full h-full object-contain"
+          decoding="async"
+        />
+      </div>
     );
   }
 
@@ -178,9 +212,9 @@ function UpiQrMatrixBox({
         className="bg-slate-100 dark:bg-slate-800 rounded-lg p-3 flex flex-col items-center justify-center text-center gap-1 text-slate-600 dark:text-slate-300 text-[11px]"
       >
         <QrIcon className="w-7 h-7 text-slate-400" aria-hidden="true" />
-        <span className="font-semibold">QR preview unavailable</span>
+        <span className="font-semibold">{labels.unavailableTitle}</span>
         <span className="text-[10px] text-slate-500 dark:text-slate-400">
-          Install optional peer qrcode or use @abeta.dev/india/upi-qr
+          {labels.unavailableMessage}
         </span>
       </div>
     );
@@ -194,7 +228,7 @@ function UpiQrMatrixBox({
         compact ? "dark:bg-slate-800 rounded-xl" : "rounded-lg"
       )}
     >
-      Generating QR...
+      {labels.loadingMessage}
     </div>
   );
 }
@@ -211,6 +245,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
       className,
       onDownloadReady,
       badgeLabel = "0% Commission Direct UPI",
+      labels,
       qrEngine,
       ...props
     },
@@ -218,6 +253,14 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
   ) => {
     const [copied, setCopied] = React.useState(false);
     const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const resolvedLabels = React.useMemo<Required<UpiQrCardLabels>>(
+      () => ({
+        unavailableTitle: labels?.unavailableTitle ?? DEFAULT_UPI_QR_LABELS.unavailableTitle,
+        unavailableMessage: labels?.unavailableMessage ?? DEFAULT_UPI_QR_LABELS.unavailableMessage,
+        loadingMessage: labels?.loadingMessage ?? DEFAULT_UPI_QR_LABELS.loadingMessage,
+      }),
+      [labels?.loadingMessage, labels?.unavailableMessage, labels?.unavailableTitle]
+    );
 
     React.useEffect(() => {
       return () => {
@@ -243,20 +286,24 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
       }
     }, [upiId, payeeName, amount, transactionNote, validation.isValid]);
 
-    const { svgMarkup, pngDataUrl, status } = useUpiQrAssets(upiUri, qrEngine, onDownloadReady);
+    const { pngDataUrl, status } = useUpiQrAssets(upiUri, qrEngine, onDownloadReady);
 
-    const handleCopyVPA = () => {
+    const handleCopyVPA = async () => {
       if (!upiId) return;
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        void navigator.clipboard.writeText(upiId.trim());
-        setCopied(true);
-        if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-        copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
+      if (typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(upiId.trim());
+          setCopied(true);
+          if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+          copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
+        } catch {
+          setCopied(false);
+        }
       }
     };
 
     const handleDownload = () => {
-      if (!pngDataUrl || typeof document === "undefined") return;
+      if (!isSafePngDataUrl(pngDataUrl) || typeof document === "undefined") return;
       const a = document.createElement("a");
       a.href = pngDataUrl;
       const safeName = (payeeName || "UPI").replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -290,11 +337,12 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           {...props}
         >
           <UpiQrMatrixBox
-            svgMarkup={svgMarkup}
+            pngDataUrl={pngDataUrl}
             status={status}
             payeeName={payeeName}
             size={size}
             compact
+            labels={resolvedLabels}
           />
         </div>
       );
@@ -339,11 +387,12 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
         <div className="my-3 p-3 bg-white rounded-xl shadow-lg border-2 border-indigo-400/40">
           <UpiQrMatrixBox
-            svgMarkup={svgMarkup}
+            pngDataUrl={pngDataUrl}
             status={status}
             payeeName={payeeName}
             size={size}
             compact={false}
+            labels={resolvedLabels}
           />
         </div>
 

@@ -153,13 +153,26 @@ export function buildCsv(
   return options?.bom ? `\uFEFF${body}` : body;
 }
 
+function startsWithUnquotedDoubleQuote(str: string): boolean {
+  let idx = 0;
+  while (idx < str.length && isLeadingTrimSkipCode(str.charCodeAt(idx))) {
+    idx += 1;
+  }
+  return idx < str.length && str.charCodeAt(idx) === 34; // '"'
+}
+
 /**
  * Formats a single cell value as a CWE-1236-safe TSV field, neutralizing spreadsheet
- * formula triggers and replacing embedded tabs/newlines with spaces.
+ * formula triggers (including double-quote-wrapped payloads like `"=1+1"` that Excel
+ * and Google Sheets unquote on TSV paste) and replacing embedded tabs/newlines with spaces.
  */
 export function sanitizeTsvCell(val: unknown): string {
   const safe = sanitizeSpreadsheetValue(val);
-  return String(safe).replace(/[\t\r\n]+/g, " ");
+  const collapsed = String(safe).replace(/[\t\r\n]+/g, " ");
+  if (startsWithUnquotedDoubleQuote(collapsed)) {
+    return `'${collapsed}`;
+  }
+  return collapsed;
 }
 
 export interface TsvBuildOptions {

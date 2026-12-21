@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Standalone `@abeta.dev/ui` leaf subpaths (`AB-HR-06`):** Added `./mobile-bottom-nav` (`MobileBottomNav`, zero-Radix), `./skeleton` (`Skeleton`, zero-Radix), `./textarea` (`Textarea`, zero-Radix), and `./label` (`Label`, `@radix-ui/react-label` only) to `@abeta.dev/ui` `exports`, `typesVersions`, `COMPATIBILITY.md`, compiled-dist peer parity tests, directive checks, and packed-consumer Fixture 3 (`tsc --noEmit --skipLibCheck false`), bringing `@abeta.dev/ui` to 48 standalone UI micro-bundles (20 zero-Radix leaf subpaths).
+
+### Security & Fixed
+- **`@abeta.dev/auth` (`RL-01`):** Hardened `isValidRedirectUrl` against control-character (`\t`, `\n`, `\r`, `\x00`–`\x1f`, `\x7f`) and backslash open-redirect smuggling using sentinel-origin resolution and fail-closed `allowedOrigins: []` handling; replaced Node `crypto` dynamic import in PKCE helpers with universal Web Crypto `globalThis.crypto`.
+- **`@abeta.dev/push` (`RL-02`):** Fixed `PushClient.bindAuthLogout` compatibility with 0-argument `AuthClient.subscribe(() => void)` + `getSnapshot()`, seeded initial auth state, and treated `reauth_required` as logged out; serialized `unsubscribe()` behind in-flight `subscribe()`; added same-origin `notificationclick` navigation and icon URL validation to `templates/firebase-messaging-sw.js`; hardened SSE reconnect loops (stop retrying on HTTP 401/403, randomized full jitter, healthy-stream threshold before resetting backoff, and 256 KiB buffer cap via `MAX_SSE_BUFFER_LENGTH`).
+- **`@abeta.dev/ui` CSS (`RL-03`):** Hoisted all `@property` declarations to top-level CSS before `@layer abeta-ui` / `@layer react-libs` in standalone CSS builds (with automated regression test), and updated `tokens-base.css` to `@theme default inline` so host semantic `@theme` tokens always win regardless of import order.
+- **`@abeta.dev/core` (`RL-04`):** Prevented infinite chunk-recovery reload loops when `sessionStorage` writes fail (`writeTimestamp` fails closed without calling reload) and guarded backward clock skew in cooldown checks; hardened `sanitizeTsvCell` / `buildTsv` against CWE-1236 quoted formula injection (`"=..."`, `"+..."`, `"-..."`, `"@..."`).
+- **`@abeta.dev/ui` (`RL-05`):** Made `EditableUrlCell` fail closed on `allowedHosts: []`; hardened `isSafePdfUrl`, `configurePdfWorker` (`isSafePdfWorkerSrc` allowing safe same-origin relative paths or `https:` URLs), and async `triggerPdfPrint` (MIME `application/pdf` + `%PDF-` magic-byte verification for file and URL inputs); zeroed GPU canvas backing store on every PDF `file` change as well as unmount.
+- **`@abeta.dev/india` (`RL-06`):** Removed raw `dangerouslySetInnerHTML` SVG injection in `UpiQrCard`, rendering validated `data:image/png;base64,` images only, validating download data URLs, replacing raw developer install text with i18n `UpiQrCardLabels`, and wrapping clipboard writes in `try/catch`.
+- **`@abeta.dev/analytics` (`RL-07`):** Made `AnalyticsProvider` initialize strictly inside client-only `useEffect` (zero SSR global mutation) and honor `onError` via ref on initial mount in both development and production; hardened `createRuntimeErrorWatchdog` (skip `sendBeacon` when custom headers exist, 60 KiB `keepalive` guard, flush mutex, capped exponential backoff + 5-failure circuit breaker, trailing-slash self-endpoint matching, JSON secret + email/phone/PAN/Aadhaar PII redaction); capped `AnalyticsQueue` in-memory buffer (`maxMemoryQueue`), gated `HttpAdapter` `keepalive` at `MAX_KEEPALIVE_BYTES` (60 KiB), scrubbed sensitive URL query params in `AnalyticsEngine`, treated `textarea`/`select`/`[contenteditable]` as sensitive in `DomTracker`, and made `captureElementText` opt-in (`false` by default).
+
 ## [0.33.1] - 2026-12-21
 
 ### Fixed

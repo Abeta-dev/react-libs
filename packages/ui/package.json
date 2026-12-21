@@ -533,6 +533,46 @@
         "default": "./dist/confetti.cjs"
       }
     },
+    "./mobile-bottom-nav": {
+      "import": {
+        "types": "./dist/mobile-bottom-nav.d.ts",
+        "default": "./dist/mobile-bottom-nav.js"
+      },
+      "require": {
+        "types": "./dist/mobile-bottom-nav.d.cts",
+        "default": "./dist/mobile-bottom-nav.cjs"
+      }
+    },
+    "./skeleton": {
+      "import": {
+        "types": "./dist/skeleton.d.ts",
+        "default": "./dist/skeleton.js"
+      },
+      "require": {
+        "types": "./dist/skeleton.d.cts",
+        "default": "./dist/skeleton.cjs"
+      }
+    },
+    "./label": {
+      "import": {
+        "types": "./dist/label.d.ts",
+        "default": "./dist/label.js"
+      },
+      "require": {
+        "types": "./dist/label.d.cts",
+        "default": "./dist/label.cjs"
+      }
+    },
+    "./textarea": {
+      "import": {
+        "types": "./dist/textarea.d.ts",
+        "default": "./dist/textarea.js"
+      },
+      "require": {
+        "types": "./dist/textarea.d.cts",
+        "default": "./dist/textarea.cjs"
+      }
+    },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
     "./theme.css": "./dist/theme.css",
@@ -682,6 +722,18 @@
       ],
       "confetti": [
         "./dist/confetti.d.ts"
+      ],
+      "mobile-bottom-nav": [
+        "./dist/mobile-bottom-nav.d.ts"
+      ],
+      "skeleton": [
+        "./dist/skeleton.d.ts"
+      ],
+      "label": [
+        "./dist/label.d.ts"
+      ],
+      "textarea": [
+        "./dist/textarea.d.ts"
       ]
     }
   },

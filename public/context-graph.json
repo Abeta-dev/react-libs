@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1346,
-    "edges": 1826,
+    "nodes": 1355,
+    "edges": 1842,
     "ragChunks": 128,
     "deprecations": 7,
     "adrs": 7,
@@ -1431,7 +1431,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 20 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -6312,7 +6312,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 33
+      "symbolCount": 34
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ClampedCanvasBacking",
@@ -6531,6 +6531,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfWorkerSrc",
+      "type": "Symbol",
+      "name": "isSafePdfWorkerSrc",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:resolvePdfViewerLabels",
       "type": "Symbol",
       "name": "resolvePdfViewerLabels",
@@ -6566,7 +6575,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 31
+      "symbolCount": 32
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks",
@@ -8025,6 +8034,50 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/mobile-bottom-nav",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./mobile-bottom-nav",
+      "importPath": "@abeta.dev/ui/mobile-bottom-nav",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/skeleton",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./skeleton",
+      "importPath": "@abeta.dev/ui/skeleton",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/label",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./label",
+      "importPath": "@abeta.dev/ui/label",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/textarea",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./textarea",
+      "importPath": "@abeta.dev/ui/textarea",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -8094,7 +8147,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.33.1) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.33.1) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 20 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 48 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -8929,7 +8982,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 12
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:AmountSummaryCardIndia",
@@ -8968,6 +9021,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:UpiQrCardLabels",
+      "type": "Symbol",
+      "name": "UpiQrCardLabels",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:UpiQrEngine",
       "type": "Symbol",
       "name": "UpiQrEngine",
@@ -8985,7 +9047,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 5
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:skill:react-libs-india",
@@ -10193,7 +10255,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 32
+      "symbolCount": 33
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsAdapter",
@@ -10289,6 +10351,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:HttpAdapter",
       "type": "Symbol",
       "name": "HttpAdapter",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:MAX_KEEPALIVE_BYTES",
+      "type": "Symbol",
+      "name": "MAX_KEEPALIVE_BYTES",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -10507,7 +10578,16 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 42
+      "symbolCount": 43
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSnapshot",
+      "type": "Symbol",
+      "name": "AuthLogoutSnapshot",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
@@ -11901,7 +11981,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 24
+      "symbolCount": 25
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsAdapter",
@@ -11979,6 +12059,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:HttpAdapter",
       "type": "Symbol",
       "name": "HttpAdapter",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:MAX_KEEPALIVE_BYTES",
+      "type": "Symbol",
+      "name": "MAX_KEEPALIVE_BYTES",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/analytics",
       "runtime": "rsc-universal",
@@ -17257,6 +17346,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfWorkerSrc",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:resolvePdfViewerLabels",
       "relation": "exports_symbol"
     },
@@ -17389,6 +17483,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfWorkerSrc",
       "relation": "exports_symbol"
     },
     {
@@ -18997,6 +19096,55 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/mobile-bottom-nav",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/mobile-bottom-nav",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MobileBottomNav",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/mobile-bottom-nav",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MobileNavItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/skeleton",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/skeleton",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Skeleton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/label",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/label",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Label",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/textarea",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/textarea",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Textarea",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "relation": "exports_subpath",
       "runtime": "css"
@@ -19511,6 +19659,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india/react",
+      "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrCardLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india/react",
       "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrEngine",
       "relation": "exports_symbol"
     },
@@ -19523,6 +19676,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
       "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india/upi-qr",
+      "target": "urn:abeta:symbol:@abeta.dev/india:UpiQrCardLabels",
       "relation": "exports_symbol"
     },
     {
@@ -20506,6 +20664,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:MAX_KEEPALIVE_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:MixpanelAdapter",
       "relation": "exports_symbol"
     },
@@ -20610,6 +20773,11 @@
       "target": "urn:abeta:subpath:@abeta.dev/push",
       "relation": "exports_subpath",
       "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSnapshot",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
@@ -21406,6 +21574,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:HttpAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:MAX_KEEPALIVE_BYTES",
       "relation": "exports_symbol"
     },
     {

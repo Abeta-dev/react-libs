@@ -213,18 +213,29 @@ export function usePdfCanvasRender({
   const activeRenderRef = React.useRef<ActiveRenderHandle | null>(null);
   const lastCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
+  const releaseCanvasBacking = React.useCallback(() => {
+    const canvas = lastCanvasRef.current;
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+      lastCanvasRef.current = null;
+    }
+  }, []);
+
   React.useEffect(() => {
+    if (!pdfDoc) {
+      activeRenderRef.current?.task.cancel?.();
+      activeRenderRef.current = null;
+      releaseCanvasBacking();
+      return;
+    }
+
     return () => {
       activeRenderRef.current?.task.cancel?.();
       activeRenderRef.current = null;
-      const canvas = lastCanvasRef.current;
-      if (canvas) {
-        canvas.width = 0;
-        canvas.height = 0;
-        lastCanvasRef.current = null;
-      }
+      releaseCanvasBacking();
     };
-  }, []);
+  }, [pdfDoc, releaseCanvasBacking]);
 
   React.useEffect(() => {
     if (!pdfDoc) return;

@@ -2,10 +2,14 @@
 
 import type { PushStreamInit } from '../types';
 
+export const MAX_SSE_BUFFER_LENGTH = 256 * 1024;
+const MIN_HEALTHY_STREAM_MS = 5_000;
+
 export interface FetchSseHandlers {
   onOpen?: () => void;
   onEvent: (eventName: string, data: string) => void;
-  onError?: () => void;
+  onError?: (status?: number) => void;
+  onAuthError?: (status: 401 | 403) => void;
 }
 
 interface ParsedSseFrame {
@@ -42,6 +46,7 @@ function parseSseBlock(block: string): ParsedSseFrame | null {
 function drainSseBuffer(
   buffer: string,
   onFrame: (frame: ParsedSseFrame) => void,
+  maxFrameLength: number = MAX_SSE_BUFFER_LENGTH,
 ): string {
   let remaining = buffer;
   for (;;) {
@@ -58,6 +63,10 @@ function drainSseBuffer(
       sepLen = 2;
     } else {
       break;
+    }
+
+    if (splitIdx > maxFrameLength) {
+      throw new Error('SSE frame exceeded maximum allowed buffer size.');
     }
 
     const block = remaining.slice(0, splitIdx);
@@ -81,8 +90,20 @@ async function readSseBody(
     while (!isStopped() && !signal.aborted) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      buffer = drainSseBuffer(buffer, onFrame);
+      const decoded = decoder.decode(value, { stream: true });
+      if (
+        buffer.length + decoded.length > MAX_SSE_BUFFER_LENGTH &&
+        !decoded.includes('\n') &&
+        !buffer.endsWith('\n') &&
+        !buffer.endsWith('\r')
+      ) {
+        throw new Error('SSE buffer exceeded maximum allowed size.');
+      }
+      buffer += decoded;
+      buffer = drainSseBuffer(buffer, onFrame, MAX_SSE_BUFFER_LENGTH);
+      if (buffer.length > MAX_SSE_BUFFER_LENGTH) {
+        throw new Error('SSE buffer exceeded maximum allowed size.');
+      }
     }
   } finally {
     void reader.cancel().catch(() => undefined);
@@ -105,7 +126,9 @@ export function startAuthenticatedSseStream(
 
   const scheduleReconnect = (attempt: number) => {
     if (stopped || controller.signal.aborted) return;
-    const delayMs = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
+    const maxDelayMs = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
+    // Randomized full jitter in [50, maxDelayMs) to avoid thundering-herd reconnect storms
+    const delayMs = Math.max(50, Math.floor(Math.random() * maxDelayMs));
     retryTimer = setTimeout(() => {
       retryTimer = null;
       void connect(attempt + 1);
@@ -127,21 +150,31 @@ export function startAuthenticatedSseStream(
         credentials: init.credentials,
         signal: controller.signal,
       });
+      if (res.status === 401 || res.status === 403) {
+        stopped = true;
+        handlers.onAuthError?.(res.status);
+        handlers.onError?.(res.status);
+        return;
+      }
       if (!res.ok || !res.body) {
-        handlers.onError?.();
+        handlers.onError?.(res.status);
         scheduleReconnect(attempt);
         return;
       }
 
+      const openedAt = Date.now();
+      let receivedEvent = false;
       handlers.onOpen?.();
       await readSseBody(res.body, controller.signal, () => stopped, (frame) => {
+        receivedEvent = true;
         if (frame.id !== null) lastEventId = frame.id;
         handlers.onEvent(frame.eventName, frame.data);
       });
 
       if (!stopped && !controller.signal.aborted) {
         handlers.onError?.();
-        scheduleReconnect(0);
+        const stayedHealthy = receivedEvent || Date.now() - openedAt >= MIN_HEALTHY_STREAM_MS;
+        scheduleReconnect(stayedHealthy ? 0 : attempt);
       }
     } catch {
       if (!stopped && !controller.signal.aborted) {

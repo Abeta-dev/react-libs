@@ -428,4 +428,131 @@ describe("createRuntimeErrorWatchdog", () => {
 
     expect(watchdog.getPendingCount()).toBe(10);
   });
+
+  it("skips sendBeacon when custom headers are configured and uses fetch with keepalive <= 60 KiB", async () => {
+    const beaconMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      writable: true,
+      value: beaconMock,
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      headers: { Authorization: "Bearer service-header" },
+      transport: "beacon",
+      flushIntervalMs: 0,
+    });
+
+    watchdog.captureError(new Error("Authenticated unload error"));
+    const ok = await watchdog.flush({ useBeacon: true });
+
+    expect(ok).toBe(true);
+    expect(beaconMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer service-header");
+    expect(init.keepalive).toBe(true);
+
+    // Oversized payload > 60 KiB omits keepalive
+    watchdog.captureError(new Error("Huge stack"), { dump: "y".repeat(65 * 1024) });
+    const bigOk = await watchdog.flush({ useBeacon: true });
+    expect(bigOk).toBe(true);
+    expect(beaconMock).not.toHaveBeenCalled();
+    const [, bigInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(bigInit.keepalive).toBeUndefined();
+  });
+
+  it("coalesces concurrent flushes, applies capped exponential backoff, and trips circuit breaker after 5 failures", async () => {
+    let resolveInFlight: ((val: { ok: boolean; status: number }) => void) | undefined;
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Promise<{ ok: boolean; status: number }>((resolve) => {
+          resolveInFlight = resolve;
+        })
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      flushIntervalMs: 0,
+      throttleWindowMs: 0,
+    });
+
+    watchdog.captureError(new Error("Concurrent flush error"));
+    const f1 = watchdog.flush();
+    const f2 = watchdog.flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveInFlight?.({ ok: false, status: 503 });
+    expect(await Promise.all([f1, f2])).toEqual([false, false]);
+
+    // Immediately retrying during 1000ms backoff window does not invoke fetch
+    expect(await watchdog.flush()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Drive failures 2..5 with exponential backoff (1s, 2s, 4s, 8s)
+    fetchMock.mockResolvedValue({ ok: false, status: 503 });
+    for (const delay of [1_000, 2_000, 4_000, 8_000]) {
+      vi.advanceTimersByTime(delay);
+      expect(await watchdog.flush()).toBe(false);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    // Circuit breaker is now open for 60s (advancing 30s still skips fetch)
+    vi.advanceTimersByTime(30_000);
+    expect(await watchdog.flush()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    // After full 60s open window, probe succeeds and resets circuit breaker
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    vi.advanceTimersByTime(30_000);
+    expect(await watchdog.flush()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(watchdog.getPendingCount()).toBe(0);
+  });
+
+  it("normalizes trailing slashes in isSameEndpoint and scrubs JSON secrets plus PII (email, phone, PAN, Aadhaar)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors/",
+      flushIntervalMs: 0,
+      apiLoopDetection: { enabled: true, threshold: 2, windowMs: 5000 },
+    });
+
+    // Trailing slash variations must be recognized as self-endpoint
+    watchdog.recordApiError({ url: "https://telemetry.example.test/errors", status: 500 });
+    watchdog.recordApiError({ url: "https://telemetry.example.test/errors///?attempt=2", status: 500 });
+    expect(watchdog.recordApiRequest({ url: "https://telemetry.example.test/errors", method: "POST" })).toBe(false);
+    expect(watchdog.recordApiRequest({ url: "https://telemetry.example.test/errors/", method: "POST" })).toBe(false);
+    expect(watchdog.getPendingCount()).toBe(0);
+
+    watchdog.captureError(
+      new Error(
+        'Leak {"token":"tok_abc123","api_key": "key_xyz987"} for jane.doe@example.com PAN ABCDE1234F Aadhaar 2345 6789 0123 phone +91 98765 43210 alt 9876543210'
+      )
+    );
+    await watchdog.flush();
+
+    const parsed = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string
+    ) as { events: Array<{ message: string }> };
+    const msg = parsed.events[0]?.message ?? "";
+    expect(msg).not.toContain("tok_abc123");
+    expect(msg).not.toContain("key_xyz987");
+    expect(msg).not.toContain("jane.doe@example.com");
+    expect(msg).not.toContain("ABCDE1234F");
+    expect(msg).not.toContain("2345 6789 0123");
+    expect(msg).not.toContain("98765 43210");
+    expect(msg).not.toContain("9876543210");
+    expect(msg).toContain("[REDACTED]");
+    expect(msg).toContain("[REDACTED_EMAIL]");
+    expect(msg).toContain("[REDACTED_PAN]");
+    expect(msg).toContain("[REDACTED_AADHAAR]");
+    expect(msg).toContain("[REDACTED_PHONE]");
+  });
 });

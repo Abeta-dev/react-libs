@@ -133,9 +133,32 @@ export function getSandboxedPdfOptions(
   };
 }
 
+const WORKER_SENTINEL_ORIGIN = "https://abeta.invalid";
+
 /**
- * Explicitly configures a consumer-owned worker URL (e.g. Vite `?url` local bundle)
- * on a pdf.js host without ever mutating global state with third-party CDN URLs.
+ * Validates that a pdf.js `workerSrc` is either a safe same-origin relative path
+ * (rejecting `//`, backslashes, and control characters) or a credential-free `https:` URL.
+ * Rejects `javascript:`, `data:`, `blob:`, `http:`, and protocol-relative URLs.
+ */
+export function isSafePdfWorkerSrc(workerSrc: string): boolean {
+  if (typeof workerSrc !== "string" || hasControlChars(workerSrc)) return false;
+  const trimmed = workerSrc.trim();
+  if (!trimmed || trimmed.includes("\\") || trimmed.startsWith("//")) return false;
+  try {
+    if (trimmed.startsWith("/") || !hasSchemePrefix(trimmed)) {
+      return new URL(trimmed, `${WORKER_SENTINEL_ORIGIN}/`).origin === WORKER_SENTINEL_ORIGIN;
+    }
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && isSafeHttpParsed(parsed, trimmed);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Explicitly configures a validated consumer-owned worker URL (e.g. Vite `?url` local bundle
+ * or `https:` URL) on a pdf.js host without ever mutating global state with third-party CDN
+ * defaults or unsafe schemes (`javascript:`, `data:`, `http:`, `//`).
  */
 export function configurePdfWorker(
   workerSrc: string | undefined,
@@ -144,6 +167,7 @@ export function configurePdfWorker(
   if (typeof window === "undefined") return;
   const trimmed = typeof workerSrc === "string" ? workerSrc.trim() : "";
   if (!trimmed || !targetPdfjs?.GlobalWorkerOptions) return;
+  if (!isSafePdfWorkerSrc(trimmed)) return;
   targetPdfjs.GlobalWorkerOptions.workerSrc = trimmed;
 }
 
@@ -194,8 +218,8 @@ function hasSchemePrefix(value: string): boolean {
 }
 
 /**
- * Allows only credential-free `http:`, `https:`, valid-origin `blob:`, or safe
- * same-origin relative paths (rejecting C0/C1 control chars, backslashes,
+ * Allows only credential-free `http:`, `https:`, valid-origin `blob:` (never `blob:null/`),
+ * or safe same-origin relative paths (rejecting C0/C1 control chars, backslashes,
  * protocol-relative `//`, `user:pass@`, `javascript:`, `data:`, `file:`).
  */
 export function isSafePdfUrl(url: string): boolean {
@@ -218,13 +242,56 @@ export function isSafePdfUrl(url: string): boolean {
     }
     if (parsed.protocol !== "blob:") return false;
     const inner = parsed.pathname;
-    if (inner.startsWith("null/")) {
-      return inner.length > 5 && !inner.includes(":") && !inner.includes("\\");
+    if (inner.startsWith("null/") || inner.includes("\\")) {
+      return false;
     }
     const innerUrl = new URL(inner);
     return isSafeHttpParsed(innerUrl, inner);
   } catch {
     return false;
+  }
+}
+
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+
+const hasPdfMagic = (bytes: Uint8Array): boolean =>
+  bytes.byteLength >= 5 && PDF_MAGIC.every((b, i) => bytes.at(i) === b);
+
+const isPdfMime = (ct: string | null | undefined): boolean =>
+  typeof ct === "string" && (ct.split(";", 1)[0] ?? "").trim().toLowerCase() === "application/pdf";
+
+async function readLeadingBytes(blob: Blob): Promise<Uint8Array | null> {
+  try {
+    const slice = typeof blob.slice === "function" ? blob.slice(0, 5) : blob;
+    if (typeof slice.arrayBuffer === "function") return new Uint8Array(await slice.arrayBuffer());
+    if (typeof FileReader === "undefined") return null;
+    return await new Promise<Uint8Array | null>((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result instanceof ArrayBuffer ? new Uint8Array(r.result) : null);
+      r.onerror = () => resolve(null);
+      r.readAsArrayBuffer(slice);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string | null> {
+  if (typeof file !== "string") {
+    if (!isPdfMime(file.type)) return null;
+    const head = await readLeadingBytes(file);
+    return head && hasPdfMagic(head) ? URL.createObjectURL(file) : null;
+  }
+  if (!isSafePdfUrl(file) || typeof fetch !== "function") return null;
+  try {
+    const res = await fetch(file, { method: "GET" });
+    if (!res.ok || !isPdfMime(res.headers?.get?.("content-type"))) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return hasPdfMagic(bytes)
+      ? URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }))
+      : null;
+  } catch {
+    return null;
   }
 }
 
@@ -268,18 +335,13 @@ function createHiddenPrintIframe(src: string): HTMLIFrameElement {
   return iframe;
 }
 
-export function triggerPdfPrint(file: string | File): void {
+export async function triggerPdfPrint(file: string | File): Promise<void> {
   if (typeof document === "undefined" || !document.body) return;
-  let blobUrl: string | null = null;
-  let src = "";
 
-  if (typeof file === "string") {
-    if (!isSafePdfUrl(file)) return;
-    src = file;
-  } else {
-    blobUrl = URL.createObjectURL(file);
-    src = blobUrl;
-  }
+  const src = await resolveVerifiedPrintBlobUrl(file);
+  if (!src) return;
+
+  let blobUrl: string | null = src;
 
   const iframe = createHiddenPrintIframe(src);
   let cleaned = false;

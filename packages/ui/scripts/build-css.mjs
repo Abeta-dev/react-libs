@@ -12,10 +12,11 @@
 
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, appendFileSync, statSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 const PKG_ROOT = join(__dirname, '..');
 const MONOREPO_ROOT = join(PKG_ROOT, '..', '..');
 const INPUT_CSS = join(PKG_ROOT, 'src', 'styles', 'tailwind-bundle.css');
@@ -26,6 +27,180 @@ const THEME_CSS = join(PKG_ROOT, 'src', 'styles', 'theme.css');
 const OUTPUT_THEME_CSS = join(DIST_DIR, 'theme.css');
 const TOKENS_BASE_CSS = join(PKG_ROOT, 'src', 'styles', 'tokens-base.css');
 const OUTPUT_TOKENS_BASE_CSS = join(DIST_DIR, 'tokens-base.css');
+
+/**
+ * Per CSS Properties and Values API Level 1 & CSS Cascade 5, `@property` rules are
+ * ONLY valid at top-level stylesheet scope (never inside `@layer`). Hoists all
+ * `@property ... { ... }` rules out to top-level CSS before wrapping remaining rules
+ * inside `@layer <layerName> { ... }`.
+ */
+export function hoistAtPropertyAndWrapLayer(compiledCss, layerName) {
+  let charsetPrefix = '';
+  let input = compiledCss;
+  const charsetMatch = /^\s*(@charset\s+[^;]+;)/i.exec(input);
+  if (charsetMatch) {
+    charsetPrefix = `${charsetMatch[1]}\n`;
+    input = input.slice(charsetMatch[0].length);
+  }
+
+  const hoisted = [];
+  let remaining = '';
+  let i = 0;
+  const len = input.length;
+
+  while (i < len) {
+    if (input[i] === '\\' && i + 1 < len) {
+      remaining += input.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+
+    if (input[i] === '/' && input[i + 1] === '*') {
+      const end = input.indexOf('*/', i + 2);
+      if (end === -1) {
+        remaining += input.slice(i);
+        break;
+      }
+      remaining += input.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+
+    if (input[i] === '"' || input[i] === "'") {
+      const quote = input[i];
+      let j = i + 1;
+      while (j < len) {
+        if (input[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (input[j] === quote || input[j] === '\n' || input[j] === '\r') {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      remaining += input.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    if (
+      input[i] === '@' &&
+      input.slice(i, i + 9).toLowerCase() === '@property' &&
+      /\s/.test(input[i + 9] || '')
+    ) {
+      let j = i + 9;
+      let braceDepth = 0;
+      let foundOpen = false;
+      while (j < len) {
+        const ch = input[j];
+        if (ch === '\\' && j + 1 < len) {
+          j += 2;
+          continue;
+        }
+        if (ch === '/' && input[j + 1] === '*') {
+          const end = input.indexOf('*/', j + 2);
+          j = end === -1 ? len : end + 2;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          const q = ch;
+          j += 1;
+          while (j < len) {
+            if (input[j] === '\\') {
+              j += 2;
+              continue;
+            }
+            if (input[j] === q || input[j] === '\n' || input[j] === '\r') {
+              j += 1;
+              break;
+            }
+            j += 1;
+          }
+          continue;
+        }
+        if (ch === '{') {
+          braceDepth += 1;
+          foundOpen = true;
+        } else if (ch === '}') {
+          braceDepth -= 1;
+          if (foundOpen && braceDepth === 0) {
+            j += 1;
+            break;
+          }
+        }
+        j += 1;
+      }
+      hoisted.push(input.slice(i, j).trim());
+      i = j;
+      continue;
+    }
+
+    remaining += input[i];
+    i += 1;
+  }
+
+  const hoistedBlock = hoisted.length > 0 ? `${hoisted.join('\n')}\n` : '';
+  return `${charsetPrefix}${hoistedBlock}@layer ${layerName} {\n${remaining.trim()}\n}\n`;
+}
+
+/**
+ * Returns `true` if any `@property` at-rule appears at non-zero brace depth (e.g. inside `@layer`).
+ */
+export function hasNestedAtPropertyRule(css) {
+  let depth = 0;
+  let i = 0;
+  const len = css.length;
+  while (i < len) {
+    if (css[i] === '\\' && i + 1 < len) {
+      i += 2;
+      continue;
+    }
+    if (css[i] === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      if (end === -1) break;
+      i = end + 2;
+      continue;
+    }
+    if (css[i] === '"' || css[i] === "'") {
+      const quote = css[i];
+      i += 1;
+      while (i < len) {
+        if (css[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (css[i] === quote || css[i] === '\n' || css[i] === '\r') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+    if (css[i] === '{') {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (css[i] === '}') {
+      depth = Math.max(0, depth - 1);
+      i += 1;
+      continue;
+    }
+    if (
+      depth > 0 &&
+      css[i] === '@' &&
+      css.slice(i, i + 9).toLowerCase() === '@property' &&
+      /\s/.test(css[i + 9] || '')
+    ) {
+      return true;
+    }
+    i += 1;
+  }
+  return false;
+}
 
 async function buildCss() {
   console.log('🎨 Starting @abeta.dev/ui CSS bundle build...');
@@ -86,10 +261,10 @@ async function buildCss() {
     console.log('ℹ️  No dist/index.css found to append.');
   }
 
-  // 4. Encapsulate entire bundle inside @layer abeta-ui
-  console.log('🛡️  Encapsulating dist/style.css in @layer abeta-ui...');
+  // 4. Hoist all @property rules to top-level CSS, then encapsulate remaining rules in @layer abeta-ui
+  console.log('🛡️  Hoisting @property rules to top level and encapsulating dist/style.css in @layer abeta-ui...');
   const compiledCss = readFileSync(OUTPUT_CSS, 'utf8');
-  const layeredCss = `@layer abeta-ui {\n${compiledCss}\n}\n`;
+  const layeredCss = hoistAtPropertyAndWrapLayer(compiledCss, 'abeta-ui');
   writeFileSync(OUTPUT_CSS, layeredCss, 'utf8');
 
   // 5. Verify dist/style.css and dist/theme.css
@@ -110,8 +285,13 @@ async function buildCss() {
   const themeSizeKb = (themeStats.size / 1024).toFixed(2);
   const themeContent = readFileSync(OUTPUT_THEME_CSS, 'utf8');
 
-  if (!styleContent.startsWith('@layer abeta-ui')) {
+  if (!styleContent.includes('@layer abeta-ui {')) {
     console.error('❌ Verification failed: dist/style.css is not encapsulated in @layer abeta-ui');
+    process.exit(1);
+  }
+
+  if (hasNestedAtPropertyRule(styleContent)) {
+    console.error('❌ Verification failed: dist/style.css contains invalid @property rule nested inside @layer');
     process.exit(1);
   }
 
@@ -141,9 +321,13 @@ async function buildCss() {
     console.error(`❌ Verification failed: dist/tokens-base.css missing expected adapter tokens (${missingTokensBase.join(', ')})`);
     process.exit(1);
   }
-  const themeBlockMatch = /@theme\s+inline\s*\{([\s\S]*?)\}/.exec(tokensBaseContent);
+  if (/@theme\s+inline\s*\{/.test(tokensBaseContent)) {
+    console.error('❌ Verification failed: dist/tokens-base.css must use `@theme default inline {` so host `@theme` tokens always win regardless of import order!');
+    process.exit(1);
+  }
+  const themeBlockMatch = /@theme\s+default\s+inline\s*\{([\s\S]*?)\}/.exec(tokensBaseContent);
   if (!themeBlockMatch || /\s--color-accent\s*:|\s--font-sans\s*:|\s--font-display\s*:|\s--color-chart-1\s*:/.test(themeBlockMatch[1])) {
-    console.error('❌ Verification failed: dist/tokens-base.css @theme inline must NOT override colliding host tokens (--color-accent, --font-sans, --font-display, --color-chart-*)!');
+    console.error('❌ Verification failed: dist/tokens-base.css primary @theme default inline must NOT override colliding host tokens (--color-accent, --font-sans, --font-display, --color-chart-*)!');
     process.exit(1);
   }
   if (/hsl\(\s*var\(--/.test(tokensBaseContent)) {
@@ -195,11 +379,13 @@ async function buildCss() {
   }
 
   console.log(`✅ dist/style.css and dist/theme.css successfully generated and verified!`);
-  console.log(`   dist/style.css: ${styleSizeKb} KB (${styleStats.size.toLocaleString()} bytes) [@layer abeta-ui]`);
+  console.log(`   dist/style.css: ${styleSizeKb} KB (${styleStats.size.toLocaleString()} bytes) [hoisted @property + @layer abeta-ui]`);
   console.log(`   dist/theme.css: ${themeSizeKb} KB (${themeStats.size.toLocaleString()} bytes)`);
   console.log(`   Verified tokens & utilities: ${styleChecks.join(', ')} present.`);
 
   process.exit(0);
 }
 
-buildCss();
+if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
+  buildCss();
+}

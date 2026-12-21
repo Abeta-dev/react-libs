@@ -8,6 +8,7 @@ export type { WebPushEnvironment } from './support';
 export { persistPushDeviceMeta, readPushDeviceMeta } from './idb-meta';
 export type { PushDeviceMeta } from './idb-meta';
 export type {
+  AuthLogoutSnapshot,
   AuthLogoutSubscribable,
   MarkNotificationsReadInput,
   MarkNotificationsReadResult,

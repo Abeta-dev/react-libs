@@ -7,6 +7,11 @@ export interface DomTrackerOptions {
     interactionMetadata: Record<string, unknown>
   ) => void;
   maskPatterns?: RegExp[] | undefined;
+  /**
+   * Opt-in flag to capture element `innerText`/`textContent` when `data-track-name`
+   * and `aria-label` are absent. Defaults to `false` so raw user PII is never scraped by default.
+   */
+  captureElementText?: boolean | undefined;
 }
 
 /**
@@ -41,6 +46,7 @@ export function safeParseMetadata(raw: string | null): Record<string, unknown> {
 export class DomTracker {
   private onInteraction: DomTrackerOptions["onInteraction"];
   private maskPatterns: RegExp[];
+  private captureElementText: boolean;
   private isListening = false;
 
   private handleClickBound = this.handleClick.bind(this);
@@ -49,6 +55,7 @@ export class DomTracker {
 
   constructor(options: DomTrackerOptions) {
     this.onInteraction = options.onInteraction;
+    this.captureElementText = options.captureElementText === true;
     this.maskPatterns = options.maskPatterns ?? [
       /password/i,
       /secret/i,
@@ -77,8 +84,25 @@ export class DomTracker {
     this.isListening = false;
   }
 
+  private isContentEditableElement(el: HTMLElement): boolean {
+    const attr = el.getAttribute("contenteditable");
+    if (attr !== null) {
+      return attr.toLowerCase() !== "false";
+    }
+    if (el.isContentEditable) return true;
+    return el.closest('[contenteditable]:not([contenteditable="false"])') !== null;
+  }
+
   private isSensitiveElement(el: HTMLElement): boolean {
     if (el.hasAttribute("data-track-ignore")) return true;
+
+    if (
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement ||
+      this.isContentEditableElement(el)
+    ) {
+      return true;
+    }
 
     if (el instanceof HTMLInputElement) {
       if (el.type === "password" || el.type === "hidden") return true;
@@ -94,8 +118,10 @@ export class DomTracker {
   private findTrackableElement(target: EventTarget | null): HTMLElement | null {
     if (!target || !(target instanceof HTMLElement)) return null;
 
-    // Check if target or any parent is explicitly ignored
-    if (target.closest("[data-track-ignore]")) return null;
+    // Check if target or any parent is explicitly ignored or contenteditable
+    if (target.closest("[data-track-ignore]") || this.isContentEditableElement(target)) {
+      return null;
+    }
 
     // Find closest interactive element
     const trackable = target.closest<HTMLElement>(
@@ -116,14 +142,16 @@ export class DomTracker {
     const ariaLabel = el.getAttribute("aria-label");
     if (ariaLabel) return ariaLabel.trim();
 
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (el instanceof HTMLInputElement) {
       if (el.placeholder) return el.placeholder.trim();
       if (el.name) return el.name;
     }
 
-    const innerText = el.innerText || el.textContent;
-    if (innerText && innerText.trim()) {
-      return innerText.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (this.captureElementText) {
+      const innerText = el.innerText || el.textContent;
+      if (innerText && innerText.trim()) {
+        return innerText.trim().replace(/\s+/g, " ").slice(0, 80);
+      }
     }
 
     return el.tagName.toLowerCase();

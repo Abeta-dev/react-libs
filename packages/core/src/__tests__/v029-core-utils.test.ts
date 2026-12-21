@@ -193,11 +193,21 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     vi.restoreAllMocks();
   });
 
-  it("sanitizes TSV cells against CWE-1236 formula injection and tabs/newlines", () => {
+  it("sanitizes TSV cells against CWE-1236 formula injection (including quoted payloads) and tabs/newlines (RL-04)", () => {
     expect(sanitizeTsvCell("=SUM(A1:A2)")).toBe("'=SUM(A1:A2)");
     expect(sanitizeTsvCell("hello\tworld\nnext")).toBe("hello world next");
     expect(buildTsv(["Name", "Formula"], [["Alice", "=1+1"]])).toBe(
       "Name\tFormula\nAlice\t'=1+1"
+    );
+
+    // RL-04: Excel / Google Sheets unquote leading `"` in TSV paste -> must neutralize
+    expect(sanitizeTsvCell('"=1+1"')).toBe('\'"=1+1"');
+    expect(sanitizeTsvCell('"+cmd|\' /C calc\'!A0"')).toBe('\'"+cmd|\' /C calc\'!A0"');
+    expect(sanitizeTsvCell('"-2+3"')).toBe('\'"-2+3"');
+    expect(sanitizeTsvCell('"@SUM(1,2)"')).toBe('\'"@SUM(1,2)"');
+    expect(sanitizeTsvCell('  "=1+1"')).toBe('\'  "=1+1"');
+    expect(buildTsv(["Formula"], [['"=1+1"'], ['"+1+1"'], ['"-1+1"'], ['"@SUM(1,1)"']])).toBe(
+      'Formula\n\'"=1+1"\n\'"+1+1"\n\'"-1+1"\n\'"@SUM(1,1)"'
     );
   });
 

@@ -1,6 +1,7 @@
 import { persistPushDeviceMeta } from './idb-meta';
 import { getWebPushSupport } from './support';
 import type {
+  AuthLogoutSnapshot,
   AuthLogoutSubscribable,
   PushAdapter,
   PushBackendTransport,
@@ -82,6 +83,7 @@ export class PushClient {
 
   private snapshot: PushSnapshot;
   private inFlightOp: Promise<void> | null = null;
+  private inFlightOpKind: 'subscribe' | 'unsubscribe' | null = null;
   private broadcastChannel: BroadcastChannel | null = null;
   private unsubscribeAdapterForeground: (() => void) | null = null;
 
@@ -225,9 +227,12 @@ export class PushClient {
    * creates a subscription via the configured adapter, and registers the device on the backend.
    */
   async subscribe(): Promise<PushDeviceRecord | null> {
-    if (this.inFlightOp) {
+    while (this.inFlightOp) {
+      const activeKind = this.inFlightOpKind;
       await this.inFlightOp;
-      return this.snapshot.device;
+      if (activeKind === 'subscribe') {
+        return this.snapshot.device;
+      }
     }
 
     let createdDevice: PushDeviceRecord | null = null;
@@ -278,21 +283,30 @@ export class PushClient {
     })();
 
     this.inFlightOp = op;
+    this.inFlightOpKind = 'subscribe';
     try {
       await op;
     } finally {
-      this.inFlightOp = null;
+      if (this.inFlightOp === op) {
+        this.inFlightOp = null;
+        this.inFlightOpKind = null;
+      }
     }
     return createdDevice;
   }
 
   /**
    * Unsubscribes the browser PushSubscription and revokes the device record on the backend.
+   * If a `subscribe()` operation is currently in flight, awaits its completion and then
+   * proceeds to unsubscribe so logout revocation is never silently dropped.
    */
   async unsubscribe(): Promise<void> {
-    if (this.inFlightOp) {
+    while (this.inFlightOp) {
+      const activeKind = this.inFlightOpKind;
       await this.inFlightOp;
-      return;
+      if (activeKind === 'unsubscribe') {
+        return;
+      }
     }
 
     const op = (async () => {
@@ -322,10 +336,14 @@ export class PushClient {
     })();
 
     this.inFlightOp = op;
+    this.inFlightOpKind = 'unsubscribe';
     try {
       await op;
     } finally {
-      this.inFlightOp = null;
+      if (this.inFlightOp === op) {
+        this.inFlightOp = null;
+        this.inFlightOpKind = null;
+      }
     }
   }
 
@@ -349,12 +367,21 @@ export class PushClient {
    * transitions to an unauthenticated state so shared devices never leak notifications.
    */
   bindAuthLogout(authClient: AuthLogoutSubscribable): () => void {
-    let wasAuthenticated = false;
-    return authClient.subscribe((authSnap) => {
+    const readAuthState = (incoming?: AuthLogoutSnapshot) => {
+      const snap = incoming ?? authClient.getSnapshot?.();
       const isAuth =
-        authSnap.isAuthenticated === true || authSnap.status === 'authenticated';
+        snap?.isAuthenticated === true || snap?.status === 'authenticated';
       const isLoggedOut =
-        authSnap.isAuthenticated === false || authSnap.status === 'unauthenticated';
+        snap?.isAuthenticated === false ||
+        snap?.status === 'unauthenticated' ||
+        snap?.status === 'reauth_required';
+      return { isAuth, isLoggedOut };
+    };
+
+    let wasAuthenticated = readAuthState().isAuth;
+
+    return authClient.subscribe((authSnap) => {
+      const { isAuth, isLoggedOut } = readAuthState(authSnap);
       if (isAuth) {
         wasAuthenticated = true;
       } else if (wasAuthenticated && isLoggedOut) {

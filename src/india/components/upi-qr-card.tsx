@@ -25,6 +25,16 @@ export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {
   badgeLabel?: string | undefined;
 }
 
+const SAFE_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function isSafePngDataUrl(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.startsWith("data:image/png;base64,") &&
+    SAFE_PNG_DATA_URL_RE.test(value)
+  );
+}
+
 /**
  * @deprecated Importing UpiQrCard from '@abeta.dev/react-libs' or '@abeta.dev/react-libs/india/react' is deprecated. Migrate to '@abeta.dev/india/react'.
  */
@@ -44,7 +54,6 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
     },
     ref
   ) => {
-    const [svgMarkup, setSvgMarkup] = React.useState<string>("");
     const [pngDataUrl, setPngDataUrl] = React.useState<string>("");
     const [copied, setCopied] = React.useState(false);
     const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,34 +80,13 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
     React.useEffect(() => {
       if (!upiUri) {
-        setSvgMarkup("");
         setPngDataUrl("");
         return;
       }
 
       let isMounted = true;
 
-      // Generate SVG string for ultra-crisp vector rendering
-      QRCode.toString(
-        upiUri,
-        {
-          type: "svg",
-          margin: 1,
-          color: {
-            // eslint-disable-next-line design-tokens/no-hardcoded-colors
-            dark: "#0f172a",
-            // eslint-disable-next-line design-tokens/no-hardcoded-colors
-            light: "#ffffff",
-          },
-        },
-        (err, svg) => {
-          if (!err && isMounted && svg) {
-            setSvgMarkup(svg);
-          }
-        }
-      );
-
-      // Generate high-resolution PNG data URL for downloading/printing
+      // Generate high-resolution PNG data URL for safe <img> rendering & download (zero raw SVG HTML injection)
       QRCode.toDataURL(
         upiUri,
         {
@@ -112,7 +100,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           },
         },
         (err, url) => {
-          if (!err && isMounted && url) {
+          if (!err && isMounted && isSafePngDataUrl(url)) {
             setPngDataUrl(url);
             if (onDownloadReady) {
               onDownloadReady(url);
@@ -126,18 +114,22 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
       };
     }, [upiUri, onDownloadReady]);
 
-    const handleCopyVPA = () => {
+    const handleCopyVPA = async () => {
       if (!upiId) return;
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        navigator.clipboard.writeText(upiId.trim());
-        setCopied(true);
-        if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-        copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
+      if (typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(upiId.trim());
+          setCopied(true);
+          if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+          copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
+        } catch {
+          setCopied(false);
+        }
       }
     };
 
     const handleDownload = () => {
-      if (!pngDataUrl || typeof document === "undefined") return;
+      if (!isSafePngDataUrl(pngDataUrl) || typeof document === "undefined") return;
       const a = document.createElement("a");
       a.href = pngDataUrl;
       const safeName = (payeeName || "UPI").replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -170,13 +162,17 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           className={cn("flex flex-col items-center", className)}
           {...props}
         >
-          {svgMarkup ? (
-            <div
-              role="img"
-              aria-label={`UPI QR Code for ${payeeName}`}
-              className="w-full max-w-[200px] aspect-square rounded-xl overflow-hidden bg-white p-2 shadow-xs border border-slate-200 dark:border-slate-800"
-              dangerouslySetInnerHTML={{ __html: svgMarkup }}
-            />
+          {isSafePngDataUrl(pngDataUrl) ? (
+            <div className="w-full max-w-[200px] aspect-square rounded-xl overflow-hidden bg-white p-2 shadow-xs border border-slate-200 dark:border-slate-800">
+              <img
+                src={pngDataUrl}
+                alt={`UPI QR Code for ${payeeName}`}
+                width={size}
+                height={size}
+                className="w-full h-full object-contain"
+                decoding="async"
+              />
+            </div>
           ) : (
             <div
               style={{ width: size, height: size }}
@@ -230,14 +226,20 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
         {/* QR Code Presentation Box */}
         <div className="my-3 p-3 bg-white rounded-xl shadow-lg border-2 border-indigo-400/40">
-          {svgMarkup ? (
+          {isSafePngDataUrl(pngDataUrl) ? (
             <div
-              role="img"
-              aria-label={`UPI QR Code for ${payeeName}`}
               style={{ width: size, height: size }}
-              className="flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-              dangerouslySetInnerHTML={{ __html: svgMarkup }}
-            />
+              className="flex items-center justify-center"
+            >
+              <img
+                src={pngDataUrl}
+                alt={`UPI QR Code for ${payeeName}`}
+                width={size}
+                height={size}
+                className="w-full h-full object-contain"
+                decoding="async"
+              />
+            </div>
           ) : (
             <div
               style={{ width: size, height: size }}

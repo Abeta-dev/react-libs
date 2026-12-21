@@ -190,12 +190,13 @@ function readTimestamp(storage: ChunkRecoveryStorageLike | null, key: string): n
   }
 }
 
-function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): void {
-  if (!storage) return;
+function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): boolean {
+  if (!storage) return false;
   try {
     storage.setItem(key, String(ts));
+    return true;
   } catch {
-    // Ignore quota or privacy-mode storage errors; in-memory fallback still guards loops.
+    return false;
   }
 }
 
@@ -256,7 +257,7 @@ function resolveEventTarget(target?: ChunkEventTargetLike | null): ChunkEventTar
 }
 
 function isWithinCooldown(previousMs: number | null, currentMs: number, cooldownMs: number): boolean {
-  return previousMs !== null && currentMs >= previousMs && currentMs - previousMs < cooldownMs;
+  return previousMs !== null && Math.abs(currentMs - previousMs) < cooldownMs;
 }
 
 function resolveFiniteNonNegative(value: number | undefined, fallback: number): number {
@@ -301,8 +302,11 @@ export function createChunkRecoveryHandler(
     if (!triggerReload) {
       return { recovered: false, reason: "unavailable" };
     }
+    const persisted = writeTimestamp(storage, storageKey, currentMs);
+    if (!persisted) {
+      return { recovered: false, reason: "unavailable" };
+    }
     lastAttemptMs = currentMs;
-    writeTimestamp(storage, storageKey, currentMs);
     beforeReload?.();
     options?.onRecover?.(error);
     triggerReload();

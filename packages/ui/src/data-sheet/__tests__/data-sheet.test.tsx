@@ -238,6 +238,28 @@ describe("DataSheet & Editable Cell Kit", () => {
     expect(onCode).toHaveBeenCalledWith("SKU-99");
   });
 
+  it("fails closed in EditableUrlCell when allowedHosts is an empty array [] (RL-05)", () => {
+    const onUrl = vi.fn();
+    render(
+      <EditableUrlCell
+        value="https://example.com"
+        allowedHosts={[]}
+        onCommit={onUrl}
+        ariaLabel="Restricted website"
+      />
+    );
+
+    // Must NOT render an external link when allowedHosts is []
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restricted website" }));
+    const urlInput = screen.getByLabelText("Restricted website");
+    fireEvent.change(urlInput, { target: { value: "https://example.com/docs" } });
+    fireEvent.keyDown(urlInput, { key: "Enter" });
+    expect(onUrl).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
   it("exports accessorFn/nested columns, excludes __sheet_select__ from Ctrl+C, and fires onCopyTsv only on clipboard success", async () => {
     const onCopyTsv = vi.fn();
     const onExportCsv = vi.fn();

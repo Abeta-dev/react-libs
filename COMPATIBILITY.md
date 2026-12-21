@@ -49,7 +49,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
 | `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
+| `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 
 ### B. Radix / Widget-Backed Leaf Subpaths
@@ -59,6 +59,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
 | `./pdf-canvas` | `@radix-ui/react-slot`, `pdfjs-dist` (`>=4.0.0`, referenced in `.d.ts`; optional at runtime when injecting `pdfjsLib`) |
 | `./pdf` | `@radix-ui/react-slot`, `react-pdf` (`^10.0.0`), `pdfjs-dist` (`>=4.0.0`, peer of `react-pdf`) |
+| `./label` | `@radix-ui/react-label` |
 | `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
 | `./dialog`, `./sheet` | `@radix-ui/react-dialog` |
 | `./select` | `@radix-ui/react-select` |

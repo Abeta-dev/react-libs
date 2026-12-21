@@ -116,6 +116,26 @@ describe("Analytics Adapters", () => {
         "HttpAdapter delivery failed: HTTP 503 Service Unavailable"
       );
     });
+
+    it("enables keepalive for batches <= 60 KiB and omits keepalive for batches > 60 KiB", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      global.fetch = fetchMock;
+
+      const adapter = new HttpAdapter({
+        endpoint: "https://telemetry.example.com/events",
+      });
+
+      await adapter.track(mockEvent());
+      const [, smallInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(smallInit.keepalive).toBe(true);
+
+      const largeEvent = mockEvent({
+        metadata: { payload: "x".repeat(65 * 1024) },
+      });
+      await adapter.trackBatch([largeEvent]);
+      const [, largeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+      expect(largeInit.keepalive).toBeUndefined();
+    });
   });
 
   describe("MixpanelAdapter", () => {

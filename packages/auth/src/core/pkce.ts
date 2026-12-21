@@ -20,8 +20,8 @@ function base64UrlEncode(buffer: Uint8Array): string {
  */
 export function generateOAuthState(byteLength = 32): string {
   const bytes = new Uint8Array(byteLength);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
   } else {
     throw new Error('Web Crypto API (crypto.getRandomValues) is required to generate secure OAuth state');
   }
@@ -33,8 +33,8 @@ export function generateOAuthState(byteLength = 32): string {
  */
 export function generateCodeVerifier(byteLength = 32): string {
   const bytes = new Uint8Array(byteLength);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
   } else {
     throw new Error('Web Crypto API (crypto.getRandomValues) is required to generate secure PKCE verifier');
   }
@@ -46,57 +46,65 @@ export function generateCodeVerifier(byteLength = 32): string {
  */
 export async function generateCodeChallenge(codeVerifier: string): Promise<string> {
   if (
-    typeof crypto !== 'undefined' &&
-    crypto.subtle &&
-    typeof crypto.subtle.digest === 'function'
+    typeof globalThis.crypto !== 'undefined' &&
+    globalThis.crypto.subtle &&
+    typeof globalThis.crypto.subtle.digest === 'function'
   ) {
     const encoder = new TextEncoder();
     const data = encoder.encode(codeVerifier);
-    const digest = await crypto.subtle.digest('SHA-256', data);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
     return base64UrlEncode(new Uint8Array(digest));
   }
 
-  // Node.js fallback for SSR/testing environments
-  try {
-    const nodeCrypto = await import('node:crypto');
-    if (nodeCrypto?.createHash) {
-      const hash = nodeCrypto.createHash('sha256').update(codeVerifier).digest();
-      return base64UrlEncode(new Uint8Array(hash));
-    }
-  } catch {
-    // node:crypto unavailable
-  }
-
   throw new Error(
-    'generateCodeChallenge: Secure cryptography (crypto.subtle or node:crypto) is required for RFC 7636 S256 PKCE.'
+    'generateCodeChallenge: Web Crypto API (crypto.subtle.digest) is required for RFC 7636 S256 PKCE.'
   );
+}
+
+const REDIRECT_SENTINEL_ORIGIN = 'https://abeta.invalid';
+
+function hasAsciiControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
  * Validates a redirect URL against open-redirect and protocol-smuggling vulnerabilities.
- * Disallows javascript:, data:, vbscript:, and protocol-relative URLs (//).
- * If allowedOrigins is provided, ensures absolute URLs match an allowed origin.
+ * Disallows javascript:, data:, vbscript:, ASCII control characters, backslashes, and protocol-relative URLs (//).
+ * If allowedOrigins is provided (including `[]`), fails closed unless the absolute URL's origin is listed.
  */
 export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): boolean {
   if (!urlStr || typeof urlStr !== 'string') {
     return false;
   }
 
-  const trimmed = urlStr.trim();
-
-  // Reject protocol-relative and backslash-based attempts
-  if (
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('/\\') ||
-    trimmed.startsWith('\\\\') ||
-    trimmed.startsWith('\\/')
-  ) {
+  if (hasAsciiControlChars(urlStr)) {
     return false;
   }
 
-  // Pure relative paths (starting with / but not //) are safe same-origin redirects
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return true;
+  const trimmed = urlStr.trim();
+  if (!trimmed || hasAsciiControlChars(trimmed) || trimmed.includes('\\')) {
+    return false;
+  }
+
+  // Reject protocol-relative attempts
+  if (trimmed.startsWith('//')) {
+    return false;
+  }
+
+  // Pure relative paths (starting with / but not //) must resolve to the sentinel origin
+  if (trimmed.startsWith('/')) {
+    try {
+      const parsed = new URL(trimmed, REDIRECT_SENTINEL_ORIGIN);
+      return parsed.origin === REDIRECT_SENTINEL_ORIGIN;
+    } catch {
+      return false;
+    }
   }
 
   try {
@@ -112,8 +120,8 @@ export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): b
       return false;
     }
 
-    // If allowedOrigins provided, check against the whitelist
-    if (allowedOrigins && allowedOrigins.length > 0) {
+    // If allowedOrigins is provided, fail closed (even for empty array [])
+    if (allowedOrigins !== undefined) {
       return allowedOrigins.includes(parsed.origin);
     }
 
