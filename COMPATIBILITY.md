@@ -1,6 +1,6 @@
 # Compatibility Matrix & `v1.0.0` Stabilization Plan
 
-> **Applies to:** `@abeta.dev/*` ecosystem (`v0.33.0` planned; not yet tagged or published)  
+> **Applies to:** `@abeta.dev/*` ecosystem (`v0.33.1`)  
 > **Deprecation Policy:** [`deprecations.json`](./deprecations.json) (`N+2` minor window or next major)
 
 ---
@@ -93,6 +93,6 @@ No breaking removals happen until every gate below is green across at least two 
 | Milestone | Scope | Exit Gate |
 | :--- | :--- | :--- |
 | **Phase 1 — Packaging & Layer Stability (`v0.32.0`, this PR)** | Optional Radix/widget peers on `@abeta.dev/ui`, isolated `@abeta.dev/india/upi-qr` leaf & optional `qrcode` peer, `@abeta.dev/talent` leaf imports & minimal peers, pure structural `@abeta.dev/ui/hooks/use-toast` `.d.ts`, `@abeta.dev/core` peer range alignment, Tailwind v4 `@layer base` / `@layer components` cascade fix in `theme.css`/`tokens-base.css`, `COMPATIBILITY.md` with compiled-dist parity test. | Zero-Radix Vite + React 19 + `tsc --skipLibCheck false` client & SSR build (Fixture 3); `@abeta.dev/india/react` without `qrcode` in Node ESM + Vite SSR + esbuild (Fixture 4); standalone `@abeta.dev/talent` Vite client + SSR build (Fixture 5); Tailwind 4.3 layer-order & host-token fixture tests green; pure backend zero-`qrcode` fixture green (Fixture 1). |
-| **Phase 2 — Compliance & Runtime Parity (`v0.33.0`, planned)** | Cross-repo golden tax vectors (`go-fintech-india` ↔ `@abeta.dev/india`), `core/utils/webview` helpers, `pdf-canvas` browser fixture & Vite `?url` `workerSrc` recipe. | 100% golden-vector parity test pass; headless browser PDF test verified or explicitly documented where Chromium is absent. |
+| **Phase 2 — Compliance & Runtime Parity (`v0.33.1`)** | Cross-repo golden tax vectors (`go-fintech-india` ↔ `@abeta.dev/india`), `core/utils/webview` helpers, `pdf-canvas` browser fixture & Vite `?url` `workerSrc` recipe. | 100% golden-vector parity test pass; headless browser PDF test verified or explicitly documented where Chromium is absent. |
 | **Phase 3 — Sunset Audit & Deprecation Drain (`v0.34.0`+)** | Audit every active entry in [`deprecations.json`](./deprecations.json) (`@abeta.dev/react-libs`, `@abeta.dev/react-libs/analytics`, `AmountSummaryItem.tax_rate`, `transportCost`, `tdsPercentage`, `@abeta.dev/ui` `ImpersonationBanner`, `tokens-base.css` `@layer abeta-ui` placement). | Downstream consumer dry-run shows zero active uses of deprecated APIs; codemods or exact search/replace tables published in `MIGRATION.md`. |
 | **Phase 4 — Release Candidate & `v1.0.0` Freeze** | Real-browser E2E matrix (390px mobile + desktop, Light/Dark contrast, screen-reader spot checks on `DataSheet`, `Dialog`, `NotificationBellInbox`), React 18 CI verification lane, lockstep SemVer `1.0.0` peer ranges (`>=1.0.0 <2.0.0`), zero `--ignore-rules` `attw`, Sigstore provenance publish, and archive legacy omnibus `@abeta.dev/react-libs`. | 100% green CI + Playwright visual/a11y suite + 2-week RC soak with zero P0/P1 regressions across downstream apps. |

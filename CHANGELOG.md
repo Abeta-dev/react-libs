@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.1] - 2026-12-21
+
+### Fixed
+- **Release Pipeline (`publish.yml` & `scripts/verify-release-version.mjs`):** Updated the `@abeta.dev/ui` ↔ `@abeta.dev/core` pre-publish compatibility gate to validate `peerDependencies['@abeta.dev/core']` alongside `dependencies['@abeta.dev/core']` via a single shared SemVer range verifier (`node scripts/verify-release-version.mjs --ui-core-only`), fixing the `v0.32.0` peer-dependency migration regression and publishing all 9 `@abeta.dev/*` workspace packages cleanly to npm and GitHub Packages.
+- **Security Policy & Migration Docs:** Updated `SECURITY.md` active support series to `0.33.x` and updated `MIGRATION.md` and `COMPATIBILITY.md` to reflect published `v0.33.1` status.
+
 ## [0.33.0] - 2026-12-19
 
 ### Added

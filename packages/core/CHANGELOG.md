@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.33.1] - 2026-12-21
+
+### Changed
+- Lockstep `0.33.1` patch release alignment for `@abeta.dev/*` npm and GitHub Packages publication.
+
 ## [0.33.0] - 2026-12-19
 
 ### Added

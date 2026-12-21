@@ -10,6 +10,95 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(process.cwd());
+const uiCoreOnly = process.argv.includes('--ui-core-only');
+
+function parseNonNegativeInt(part) {
+  if (!part || part.length > 10) return null;
+  for (let i = 0; i < part.length; i += 1) {
+    const code = part.charCodeAt(i);
+    if (code < 48 || code > 57) return null;
+  }
+  return Number(part);
+}
+
+function parseSemver(version) {
+  const trimmed = String(version).trim();
+  const core = trimmed.split('-')[0] ?? '';
+  const parts = core.split('.');
+  if (parts.length !== 3) return null;
+  const nums = parts.map(parseNonNegativeInt);
+  if (nums.some((n) => n === null)) return null;
+  return nums;
+}
+
+function compareSemver(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+const COMPARATOR_OPS = ['>=', '<=', '>', '<', '^', '='];
+
+function satisfiesComparator(ver, comp) {
+  const trimmed = comp.trim();
+  if (!trimmed) return false;
+  let op = '=';
+  let rawVer = trimmed;
+  for (const candidate of COMPARATOR_OPS) {
+    if (trimmed.startsWith(candidate)) {
+      op = candidate;
+      rawVer = trimmed.slice(candidate.length);
+      break;
+    }
+  }
+  const target = parseSemver(rawVer);
+  if (!target) return false;
+  const cmp = compareSemver(ver, target);
+  if (op === '=') return cmp === 0;
+  if (op === '>=') return cmp >= 0;
+  if (op === '<=') return cmp <= 0;
+  if (op === '>') return cmp > 0;
+  if (op === '<') return cmp < 0;
+  if (op === '^') {
+    if (cmp < 0) return false;
+    if (target[0] > 0) return ver[0] === target[0];
+    if (target[1] > 0) return ver[0] === 0 && ver[1] === target[1];
+    return ver[0] === 0 && ver[1] === 0 && ver[2] === target[2];
+  }
+  return false;
+}
+
+function satisfiesRange(version, range) {
+  const parsed = parseSemver(version);
+  if (!parsed || typeof range !== 'string' || !range.trim()) return false;
+  const parts = range.trim().split(/\s+/);
+  return parts.length > 0 && parts.every((part) => satisfiesComparator(parsed, part));
+}
+
+function verifyUiCoreCompatibility() {
+  const corePackage = readJson('packages/core/package.json');
+  const uiPackage = readJson('packages/ui/package.json');
+  const range =
+    uiPackage.dependencies?.[corePackage.name] ??
+    uiPackage.peerDependencies?.[corePackage.name];
+  if (!range) {
+    fail(
+      `${uiPackage.name} must declare ${corePackage.name} in dependencies or peerDependencies.`
+    );
+  }
+  if (!satisfiesRange(corePackage.version, range)) {
+    fail(
+      `${uiPackage.name} declares ${corePackage.name} "${range}", which does not satisfy ${corePackage.version}.`
+    );
+  }
+  const section = uiPackage.dependencies?.[corePackage.name]
+    ? 'dependencies'
+    : 'peerDependencies';
+  console.log(
+    `✅ ${uiPackage.name}@${uiPackage.version} ${section}['${corePackage.name}']="${range}" satisfies ${corePackage.version}.`
+  );
+}
 
 function readJson(relativePath) {
   const path = join(root, relativePath);
@@ -45,6 +134,11 @@ function fail(message) {
 }
 
 try {
+  if (uiCoreOnly) {
+    verifyUiCoreCompatibility();
+    process.exit(0);
+  }
+
   const rootPackage = readJson('package.json');
   const authPackage = readJson('packages/auth/package.json');
   const requiredAuthVersion = rootPackage.dependencies?.[authPackage.name];
@@ -86,6 +180,7 @@ try {
     fail(`${rootPackage.name} must depend on ${authPackage.name} with the exact workspace version ${authPackage.version}; found ${requiredAuthVersion ?? 'no dependency'}.`);
   }
   console.log(`✅ ${rootPackage.name}@${rootPackage.version} pins ${authPackage.name}@${authPackage.version}.`);
+  verifyUiCoreCompatibility();
 
   const refType = process.env.GITHUB_REF_TYPE;
   const refName = process.env.GITHUB_REF_NAME;
