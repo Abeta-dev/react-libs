@@ -52,7 +52,7 @@ export const Default: Story = {
         <DialogHeader>
           <DialogTitle>Account Verification Required</DialogTitle>
           <DialogDescription>
-            Acme Corporation has submitted their compliance documents.
+            Abeta Cloud has submitted their compliance documents.
             Please review and confirm the verification status.
           </DialogDescription>
         </DialogHeader>
@@ -96,7 +96,7 @@ export const WithForm: Story = {
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
             <Label htmlFor="dlg-partner-name">Company Name</Label>
-            <Input id="dlg-partner-name" placeholder="Acme Pvt Ltd" />
+            <Input id="dlg-partner-name" placeholder="Abeta Labs Pvt Ltd" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="dlg-gst">Tax ID</Label>

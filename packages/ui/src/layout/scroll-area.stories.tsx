@@ -125,14 +125,14 @@ export const BothAxes: Story = {
 export const OrganizationList: Story = {
   render: () => {
     const organizations = [
-      { name: 'Acme Corporation',   code: 'ORG-001', status: 'Active' },
-      { name: 'Globex Industries',  code: 'ORG-002', status: 'Pending' },
-      { name: 'Initech Software',   code: 'ORG-003', status: 'Active' },
+      { name: 'Abeta Cloud',   code: 'ORG-001', status: 'Active' },
+      { name: 'Abeta Systems',  code: 'ORG-002', status: 'Pending' },
+      { name: 'Abeta Labs',   code: 'ORG-003', status: 'Active' },
       { name: 'Starlight Media',    code: 'ORG-004', status: 'Inactive' },
       { name: 'Nexus Technologies', code: 'ORG-005', status: 'Active' },
-      { name: 'Soylent Solutions',  code: 'ORG-006', status: 'Suspended' },
-      { name: 'Umbrella Systems',   code: 'ORG-007', status: 'Active' },
-      { name: 'Massive Dynamics',   code: 'ORG-008', status: 'Active' },
+      { name: 'Abeta Analytics',  code: 'ORG-006', status: 'Suspended' },
+      { name: 'Abeta Security',   code: 'ORG-007', status: 'Active' },
+      { name: 'Abeta Robotics',   code: 'ORG-008', status: 'Active' },
     ];
     return (
       <ScrollArea className="h-64 w-72 rounded-xl border">

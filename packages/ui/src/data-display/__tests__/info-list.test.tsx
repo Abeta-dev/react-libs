@@ -4,7 +4,7 @@ import { InfoList, InfoItem } from "../info-list";
 
 describe("InfoList", () => {
   const sampleItems: InfoItem[] = [
-    { label: "Entity Legal Name", value: "Acme Global Solutions Inc", hint: "Verified via Registry" },
+    { label: "Entity Legal Name", value: "Abeta Global Solutions Inc", hint: "Verified via Registry" },
     { label: "Tax Identification", value: "US-8492019" },
   ];
 
@@ -12,7 +12,7 @@ describe("InfoList", () => {
     render(<InfoList items={sampleItems} />);
 
     expect(screen.getByText("Entity Legal Name")).toBeInTheDocument();
-    expect(screen.getByText("Acme Global Solutions Inc")).toBeInTheDocument();
+    expect(screen.getByText("Abeta Global Solutions Inc")).toBeInTheDocument();
     expect(screen.getByText("Verified via Registry")).toBeInTheDocument();
     expect(screen.getByText("Tax Identification")).toBeInTheDocument();
     expect(screen.getByText("US-8492019")).toBeInTheDocument();

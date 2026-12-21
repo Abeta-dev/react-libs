@@ -91,7 +91,7 @@ function effectiveLayerOrder(css: string): string[] {
   return order;
 }
 
-describe("Tailwind CSS v4.3 @layer order & host-token overrides (UP-15)", () => {
+describe("Tailwind CSS @layer order & host-token overrides", () => {
   it("keeps @layer utilities above components and appends zero layers after utilities when tokens-base.css is imported AFTER tailwindcss (oklch host)", () => {
     const css = compileCss(join(REPO_ROOT, "examples", "host-tokens-oklch.css"));
     const order = effectiveLayerOrder(css);
@@ -241,7 +241,7 @@ describe("Tailwind CSS v4.3 @layer order & host-token overrides (UP-15)", () => 
     }
   });
 
-  it("hoists all @property rules to top-level CSS outside @layer abeta-ui / @layer react-libs (RL-03)", () => {
+  it("hoists all @property rules to top-level CSS outside @layer abeta-ui / @layer react-libs", () => {
     // Compile the real standalone Tailwind v4 bundle and run the exact build-css hoisting pipeline
     const rawMinified = compileCss(join(REPO_ROOT, "packages/ui/src/styles/tailwind-bundle.css"));
     const wrapped = hoistAtPropertyAndWrapLayer(rawMinified, "abeta-ui");
@@ -270,7 +270,7 @@ describe("Tailwind CSS v4.3 @layer order & host-token overrides (UP-15)", () => 
     }
   });
 
-  it("uses @theme default inline in tokens-base.css so host semantic @theme tokens win regardless of import order (RL-03)", () => {
+  it("uses @theme default inline in tokens-base.css so host semantic @theme tokens win regardless of import order", () => {
     const uiTokens = readFileSync(join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css"), "utf8");
     expect(uiTokens).not.toMatch(/@theme\s+inline\s*\{/);
     expect(uiTokens).toMatch(/@theme\s+default\s+inline\s*\{/);

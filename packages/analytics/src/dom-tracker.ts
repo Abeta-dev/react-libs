@@ -14,6 +14,8 @@ export interface DomTrackerOptions {
   captureElementText?: boolean | undefined;
 }
 
+const BLOCKED_METADATA_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 /**
  * Safely parses JSON metadata from untrusted DOM attributes,
  * mitigating Prototype Pollution (CWE-1321) and ignoring non-object structures.
@@ -21,17 +23,20 @@ export interface DomTrackerOptions {
 export function safeParseMetadata(raw: string | null): Record<string, unknown> {
   if (!raw || typeof raw !== "string") return {};
   try {
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
     }
+    const record = parsed as Record<string, unknown>;
     const clean: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (key === "__proto__" || key === "constructor" || key === "prototype") {
+    for (const key of Object.keys(record)) {
+      if (BLOCKED_METADATA_KEYS.has(key)) {
         continue;
       }
+      const desc = Object.getOwnPropertyDescriptor(record, key);
+      if (!desc) continue;
       Object.defineProperty(clean, key, {
-        value,
+        value: desc.value,
         writable: true,
         enumerable: true,
         configurable: true,

@@ -42,9 +42,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const INVOICES = [
-  { id: 'INV-001', name: 'Acme Corporation',   category: 'Enterprise Cloud', status: 'active',    due: '$12,450' },
-  { id: 'INV-002', name: 'Globex Industries',  category: 'Hardware',         status: 'pending',   due: '$8,720' },
-  { id: 'INV-003', name: 'Initech Software',   category: 'Developer Tools',  status: 'active',    due: '$20,875' },
+  { id: 'INV-001', name: 'Abeta Cloud',   category: 'Enterprise Cloud', status: 'active',    due: '$12,450' },
+  { id: 'INV-002', name: 'Abeta Systems',  category: 'Hardware',         status: 'pending',   due: '$8,720' },
+  { id: 'INV-003', name: 'Abeta Labs',   category: 'Developer Tools',  status: 'active',    due: '$20,875' },
   { id: 'INV-004', name: 'Starlight Media',    category: 'Media Streaming',  status: 'inactive',  due: '$0' },
   { id: 'INV-005', name: 'Nexus Technologies', category: 'Security Services',status: 'suspended', due: '$5,630' },
 ];

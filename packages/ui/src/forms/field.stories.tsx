@@ -115,7 +115,7 @@ export const Responsive: Story = {
       <FieldGroup>
         <Field {...args}>
           <FieldLabel htmlFor="field-company">Company</FieldLabel>
-          <Input id="field-company" placeholder="Acme Pvt Ltd" />
+          <Input id="field-company" placeholder="Abeta Labs Pvt Ltd" />
         </Field>
       </FieldGroup>
     </FieldStoryFrame>
@@ -209,7 +209,7 @@ export const GroupedFields: Story = {
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="g-name">Company Name</FieldLabel>
-            <Input id="g-name" placeholder="Acme Pvt Ltd" />
+            <Input id="g-name" placeholder="Abeta Labs Pvt Ltd" />
           </Field>
           <Field>
             <FieldLabel htmlFor="g-gst">Tax ID</FieldLabel>

@@ -644,7 +644,7 @@ describe('PdfViewer Component', () => {
     expect(documentMountWorkerSrcHistory).toEqual(['/assets/sync-check.worker.mjs']);
   });
 
-  it('rejects blob:null/, blob:javascript:, and blob:data: URLs while allowing valid-origin blob: URLs (RL-05)', () => {
+  it('rejects blob:null/, blob:javascript:, and blob:data: URLs while allowing valid-origin blob: URLs', () => {
     expect(isSafePdfUrl('blob:https://example.com/123')).toBe(true);
     expect(isSafePdfUrl('blob:http://localhost:3000/abc')).toBe(true);
     expect(isSafePdfUrl('blob:null/550e8400-e29b-41d4-a716-446655440000')).toBe(false);
@@ -653,7 +653,7 @@ describe('PdfViewer Component', () => {
     expect(isSafePdfUrl('blob:file:///etc/passwd')).toBe(false);
   });
 
-  it('blocks HTML/SVG print XSS in triggerPdfPrint and validates workerSrc in configurePdfWorker (RL-05)', async () => {
+  it('blocks HTML/SVG print XSS in triggerPdfPrint and validates workerSrc in configurePdfWorker', async () => {
     const origFetch = globalThis.fetch;
     const appendChildSpy = vi.spyOn(document.body, 'appendChild');
 

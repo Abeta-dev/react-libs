@@ -162,14 +162,14 @@ describe('Field Component Suite', () => {
       <Field>
         <FieldLabel htmlFor="name">Company Name</FieldLabel>
         <FieldContent>
-          <input id="name" placeholder="Acme Enterprise Ltd." />
+          <input id="name" placeholder="Abeta Enterprise Ltd." />
           <FieldDescription>Legal entity name as registered.</FieldDescription>
         </FieldContent>
         <FieldError errors={[{ message: 'Name is required' }]} />
       </Field>
     );
     expect(screen.getByText('Company Name')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Acme Enterprise Ltd.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Abeta Enterprise Ltd.')).toBeInTheDocument();
     expect(screen.getByText('Legal entity name as registered.')).toBeInTheDocument();
     expect(screen.getByText('Name is required')).toBeInTheDocument();
   });

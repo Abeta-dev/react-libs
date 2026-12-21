@@ -135,7 +135,7 @@ const INITIAL_LEDGER_ENTRIES: LedgerEntry[] = [
     key: "entry-1",
     reference_id: "ADV-2026-091",
     date: "2026-09-02T10:30:00Z",
-    description: "Advance mobilization payment to Acme Industrial Corp",
+    description: "Advance mobilization payment to Abeta Industrial Corp",
     type: "DR",
     amount: 300000,
     bill_status: "BILLED",
@@ -316,7 +316,7 @@ function ProcurementInvoicingWorkflow() {
         key: `entry-${Date.now()}`,
         reference_id: settlementVoucherId,
         date: new Date().toISOString(),
-        description: `Instant NPCI UPI Settlement to Acme Industrial Corp (${settlementVoucherId})`,
+        description: `Instant NPCI UPI Settlement to Abeta Industrial Corp (${settlementVoucherId})`,
         type: "DR",
         amount: finalNetPayable,
         bill_status: "SETTLED",
@@ -326,7 +326,7 @@ function ProcurementInvoicingWorkflow() {
       setLedgerEntries((prev) => [...prev, newEntry]);
 
       toast.success(`Payment of ${formatCurrency(finalNetPayable)} Settled via UPI!`, {
-        description: `NPCI UTR: 629810482910 • Settled to acme.industrial@okhdfcbank`,
+        description: `NPCI UTR: 629810482910 • Settled to abeta.industrial@okhdfcbank`,
       });
     }, 1500);
   };
@@ -403,7 +403,7 @@ function ProcurementInvoicingWorkflow() {
               <span className="text-muted-foreground flex items-center gap-1">
                 <Building className="w-3.5 h-3.5" /> Vendor Legal Entity
               </span>
-              <p className="font-bold text-slate-800 dark:text-slate-200">Acme Industrial Corp Pvt Ltd</p>
+              <p className="font-bold text-slate-800 dark:text-slate-200">Abeta Industrial Corp Pvt Ltd</p>
               <p className="font-mono text-[11px] text-primary">GSTIN: 27AABCU9603R1ZM</p>
             </div>
 
@@ -650,8 +650,8 @@ function ProcurementInvoicingWorkflow() {
 
           <div className="my-2">
             <UpiQrCard
-              upiId="acme.industrial@okhdfcbank"
-              payeeName="Acme Industrial Corp Pvt Ltd"
+              upiId="abeta.industrial@okhdfcbank"
+              payeeName="Abeta Industrial Corp Pvt Ltd"
               amount={finalNetPayable}
               transactionNote="PO-2026-IND-4491 Settlement"
               showStandee={true}

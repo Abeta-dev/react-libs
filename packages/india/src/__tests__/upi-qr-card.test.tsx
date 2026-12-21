@@ -39,7 +39,7 @@ describe("UpiQrCard Component (SSR, Injectable Engine & Leaf Export)", () => {
     expect(html).not.toContain("Merchant VPA");
   });
 
-  it("renders validated PNG <img> without dangerouslySetInnerHTML XSS and invokes onDownloadReady (RL-06)", async () => {
+  it("renders validated PNG <img> without dangerouslySetInnerHTML XSS and invokes onDownloadReady", async () => {
     const onDownloadReady = vi.fn();
     const fakeEngine: UpiQrEngine = {
       toString: vi.fn(async () => '<svg onload="alert(1)"><script>window.__xss=1</script></svg>'),
@@ -66,7 +66,7 @@ describe("UpiQrCard Component (SSR, Injectable Engine & Leaf Export)", () => {
     expect(onDownloadReady).toHaveBeenCalledWith("data:image/png;base64,QUJD");
   });
 
-  it("rejects non-PNG data URLs, renders clean i18n user-facing fallback, and guards rejected clipboard writes (RL-06)", async () => {
+  it("rejects non-PNG data URLs, renders clean i18n user-facing fallback, and guards rejected clipboard writes", async () => {
     const onDownloadReady = vi.fn();
     const evilEngine: UpiQrEngine = {
       toDataURL: vi.fn(async () => "javascript:alert(1)"),

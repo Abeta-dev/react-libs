@@ -9,7 +9,7 @@ import { Chip, ChipGroup } from "../forms/chip";
 import { NativeSelect } from "../forms/native-select";
 import { CountdownUndoToast } from "../feedback/countdown-undo-toast";
 
-describe("v0.30.0 Secondary UI Leaf Primitives", () => {
+describe("Secondary UI Leaf Primitives", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

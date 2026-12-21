@@ -21,7 +21,7 @@ interface InvoiceInterface {
   total: number;
 }
 
-describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
+describe("WCAG 2.2 AA & 390px Mobile Hardening", () => {
   it("hardens Button mobile heights, solid muted disabled primary/destructive, spinner a11y, and aria-busy", () => {
     const { rerender } = render(<Button variant="default" size="default">Save</Button>);
     const btn = screen.getByRole("button", { name: "Save" });
@@ -125,8 +125,8 @@ describe("v0.29.0 WCAG 2.2 AA & 390px Mobile Hardening", () => {
       { key: "total", header: "Total" },
     ];
     const rows: InvoiceInterface[] = [
-      { id: "INV-1", customer: "Acme Corp", total: 500 },
-      { id: "INV-2", customer: "Globex", total: 900 },
+      { id: "INV-1", customer: "Abeta Cloud", total: 500 },
+      { id: "INV-2", customer: "Abeta Systems", total: 900 },
     ];
 
     const { container } = render(

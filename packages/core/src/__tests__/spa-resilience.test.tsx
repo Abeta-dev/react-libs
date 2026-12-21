@@ -95,7 +95,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       expect(reload).toHaveBeenCalledTimes(3);
 
-      // RL-04: Privacy-mode / blocked / quota-full storage MUST NOT call reload (prevents infinite reload loop)
+      // Privacy-mode / blocked / quota-full storage MUST NOT call reload (prevents infinite reload loop)
       const brokenStorage: ChunkRecoveryStorageLike = {
         getItem: () => {
           throw new Error("SecurityError");
@@ -197,7 +197,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(listeners.size).toBe(0);
     });
 
-    it("guards backward clock skew within cooldownMs while still recovering after larger NTP steps (RL-04)", () => {
+    it("guards backward clock skew within cooldownMs while still recovering after larger NTP steps", () => {
       const storage = createMemoryStorage();
       let nowMs = 500_000;
       const reload = vi.fn();
@@ -228,7 +228,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(reload).toHaveBeenCalledTimes(2);
     });
 
-    it("prevents infinite reload loops when storage.setItem fails, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload (RL-04)", async () => {
+    it("prevents infinite reload loops when storage.setItem fails, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload", async () => {
       // 1. Failing storage.setItem (QuotaExceededError) MUST refuse to trigger reload so ErrorBoundary renders
       let nowMs = 400_000;
       const reload = vi.fn();

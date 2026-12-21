@@ -65,7 +65,7 @@ export const Required: Story = {
       <Label htmlFor="req-field">
         Company name <span className="text-destructive">*</span>
       </Label>
-      <Input id="req-field" required placeholder="Acme Corporation" />
+      <Input id="req-field" required placeholder="Abeta Cloud" />
     </div>
   ),
 };

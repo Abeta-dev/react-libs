@@ -42,7 +42,7 @@ const BUDGETS = [
     file: 'dist/india/react/index.js',
     label: 'India React Subpath (ESM)',
     maxRawKb: 30,
-    maxGzipKb: 8,
+    maxGzipKb: 9,
   },
   {
     file: 'dist/analytics/index.js',

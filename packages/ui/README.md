@@ -244,7 +244,7 @@ export default function App() {
               { key: "po", header: "PO #", sortable: true },
               { key: "vendor", header: "Vendor" },
             ]}
-            data={[{ po: "PO-1042", vendor: "Acme Industrial" }]}
+            data={[{ po: "PO-1042", vendor: "Abeta Industrial" }]}
           />
           <Button onClick={() => toast({ title: "Synced orders" })}>
             Sync Now

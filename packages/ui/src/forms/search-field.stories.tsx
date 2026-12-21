@@ -35,7 +35,7 @@ export const Default: Story = {
 
 export const WithValue: Story = {
   args: {
-    value: "Acme Logistics Global",
+    value: "Abeta Logistics Global",
     placeholder: "Search...",
     showClear: true,
   },

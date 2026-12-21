@@ -176,7 +176,7 @@ const vpaCheck = validateUpiId("billing@icici");
 if (vpaCheck.isValid) {
   const uri = generateUpiPayUri({
     upiId: "billing@icici",
-    payeeName: "Acme Industrial Supplies",
+    payeeName: "Abeta Industrial Supplies",
     amount: 145_000,
     transactionNote: "Invoice #INV-2026-042",
     transactionRef: "INV-2026-042",
@@ -241,7 +241,7 @@ export function InvoiceCheckoutPanel() {
 
       <UpiQrCard
         upiId="billing@icici"
-        payeeName="Acme Industrial Supplies"
+        payeeName="Abeta Industrial Supplies"
         amount={148_500}
         transactionNote="Invoice #INV-2026-042"
         showStandee

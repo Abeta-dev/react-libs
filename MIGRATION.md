@@ -491,7 +491,7 @@ export function CounterPayment() {
   return (
     <UpiQrCard
       upiId="merchant@icici"
-      payeeName="ACME Retail Store"
+      payeeName="Abeta Retail Store"
       amount={499}
       transactionNote="Counter Checkout #12"
       allowAmountEdit

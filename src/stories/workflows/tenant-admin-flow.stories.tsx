@@ -71,21 +71,21 @@ interface TenantInfo {
 const AVAILABLE_TENANTS: TenantInfo[] = [
   {
     id: "tnt-bom-01",
-    name: "Bharat Logistics & Supply Chain Hub",
+    name: "Abeta Logistics & Supply Chain Hub",
     region: "Asia Pacific (Mumbai, ap-south-1)",
     tier: "Enterprise Tier 1",
     activeVendors: 1420,
   },
   {
     id: "tnt-pnq-02",
-    name: "Tata Corus Manufacturing AP Hub",
+    name: "Abeta Precision Manufacturing Hub",
     region: "Asia Pacific (Pune, ap-south-2)",
     tier: "Enterprise Tier 2",
     activeVendors: 860,
   },
   {
     id: "tnt-amd-03",
-    name: "Adani Maritime & Terminal Network",
+    name: "Abeta Maritime & Terminal Network",
     region: "Asia Pacific (Gujarat, ap-west-1)",
     tier: "Government Sovereign Cluster",
     activeVendors: 2100,
@@ -140,8 +140,8 @@ const INITIAL_AUDIT_LOGS: AuditRecord[] = [
     id: "evt-9039",
     timestamp: "2026-09-21T06:55:40Z",
     action: "BANK_ACCOUNT_MODIFIED",
-    actor: "rajesh.s@acmeindustrial.com",
-    targetVendor: "Acme Industrial Corp",
+    actor: "rajesh.s@abetaindustrial.example",
+    targetVendor: "Abeta Industrial Corp",
     severity: "WARNING",
     ipAddress: "49.36.128.91",
     details: "Beneficiary bank account updated to HDFC Pimpri Branch (Pending dual approval)",
@@ -157,13 +157,13 @@ const INITIAL_AUDIT_LOGS: AuditRecord[] = [
     timestamp: "2026-09-21T06:12:18Z",
     action: "IMPERSONATION_STARTED",
     actor: "superadmin.anita@abeta.dev",
-    targetVendor: "Acme Industrial Corp",
+    targetVendor: "Abeta Industrial Corp",
     severity: "INFO",
     ipAddress: "14.139.110.2",
     details: "SuperAdmin initiated vendor impersonation session for support ticket #TKT-8819",
     payload: {
       ticket_id: "TKT-8819",
-      target_user: "rajesh.s@acmeindustrial.com",
+      target_user: "rajesh.s@abetaindustrial.example",
       session_ttl_mins: 30,
     },
   },
@@ -172,14 +172,14 @@ const INITIAL_AUDIT_LOGS: AuditRecord[] = [
     timestamp: "2026-09-21T05:40:02Z",
     action: "INVOICE_SETTLED_UPI",
     actor: "ap-finance@bharatlogistics.in",
-    targetVendor: "Acme Industrial Corp",
+    targetVendor: "Abeta Industrial Corp",
     severity: "INFO",
     ipAddress: "103.21.144.10",
     details: "Settled PO-2026-IND-4491 of ₹17,73,810 via direct NPCI UPI switch",
     payload: {
       invoice_number: "INV/2026/8821",
       utr: "629810482910",
-      upi_id: "acme.industrial@okhdfcbank",
+      upi_id: "abeta.industrial@okhdfcbank",
     },
   },
   {
@@ -245,9 +245,9 @@ function TenantAdminWorkflow() {
     isActive: true,
     user: {
       name: "Rajesh Sharma",
-      email: "rajesh.s@acmeindustrial.com",
+      email: "rajesh.s@abetaindustrial.example",
       role: "Lead Vendor Admin",
-      orgName: "Acme Industrial Corp",
+      orgName: "Abeta Industrial Corp",
     },
   });
 
@@ -571,7 +571,7 @@ function TenantAdminWorkflow() {
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  handleStartImpersonation("Acme Industrial Corp", "rajesh.s@acmeindustrial.com")
+                  handleStartImpersonation("Abeta Industrial Corp", "rajesh.s@abetaindustrial.example")
                 }
                 className="text-xs h-8 gap-1.5"
               >

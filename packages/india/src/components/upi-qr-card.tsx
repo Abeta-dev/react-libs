@@ -22,7 +22,7 @@ export interface UpiQrDataUrlOptions {
  * Inject via `qrEngine` or import `UpiQrCard` from `@abeta.dev/india/upi-qr` for static bundling.
  */
 export interface UpiQrEngine {
-  toString?: ((text: string, options: UpiQrSvgOptions) => Promise<string>) | undefined;
+  toString?: (((text: string, options: UpiQrSvgOptions) => Promise<string>) | (() => string)) | undefined;
   toDataURL(text: string, options: UpiQrDataUrlOptions): Promise<string>;
 }
 
@@ -44,11 +44,7 @@ const DEFAULT_UPI_QR_LABELS: Required<UpiQrCardLabels> = {
 const SAFE_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 
 function isSafePngDataUrl(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.startsWith("data:image/png;base64,") &&
-    SAFE_PNG_DATA_URL_RE.test(value)
-  );
+  return typeof value === "string" && SAFE_PNG_DATA_URL_RE.test(value);
 }
 
 export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -84,18 +80,14 @@ export interface UpiQrCardProps extends React.HTMLAttributes<HTMLDivElement> {
 const OPTIONAL_QR_SPECIFIER = ["qr", "code"].join("");
 
 async function resolveQrEngine(injected?: UpiQrEngine): Promise<UpiQrEngine | null> {
-  if (injected) return injected;
+  if (injected) return typeof injected.toDataURL === "function" ? injected : null;
   try {
     const loaded = (await import(/* @vite-ignore */ /* webpackIgnore: true */ OPTIONAL_QR_SPECIFIER)) as {
       default?: Partial<UpiQrEngine>;
-      toString?: UpiQrEngine["toString"];
       toDataURL?: UpiQrEngine["toDataURL"];
     };
     const candidate = loaded.default ?? loaded;
-    if (typeof candidate?.toDataURL === "function") {
-      return candidate as UpiQrEngine;
-    }
-    return null;
+    return typeof candidate?.toDataURL === "function" ? (candidate as UpiQrEngine) : null;
   } catch {
     return null;
   }
@@ -103,12 +95,21 @@ async function resolveQrEngine(injected?: UpiQrEngine): Promise<UpiQrEngine | nu
 
 type QrLoadStatus = "loading" | "ready" | "unavailable";
 
+const QR_COLORS = {
+  // eslint-disable-next-line design-tokens/no-hardcoded-colors
+  dark: "#0f172a",
+  // eslint-disable-next-line design-tokens/no-hardcoded-colors
+  light: "#ffffff",
+};
+
+const UPI_APP_BADGES = ["GPay", "PhonePe", "Paytm", "BHIM"] as const;
+
 function useUpiQrAssets(
   upiUri: string,
   qrEngine: UpiQrEngine | undefined,
   onDownloadReady: ((dataUrl: string) => void) | undefined
 ): { pngDataUrl: string; status: QrLoadStatus } {
-  const [pngDataUrl, setPngDataUrl] = React.useState<string>("");
+  const [pngDataUrl, setPngDataUrl] = React.useState("");
   const [status, setStatus] = React.useState<QrLoadStatus>("loading");
 
   React.useEffect(() => {
@@ -124,23 +125,13 @@ function useUpiQrAssets(
     void (async () => {
       const engine = await resolveQrEngine(qrEngine);
       if (!isMounted) return;
-      if (!engine || typeof engine.toDataURL !== "function") {
+      if (!engine) {
         setPngDataUrl("");
         setStatus("unavailable");
         return;
       }
-
-      const qrColor = {
-        // eslint-disable-next-line design-tokens/no-hardcoded-colors
-        dark: "#0f172a",
-        // eslint-disable-next-line design-tokens/no-hardcoded-colors
-        light: "#ffffff",
-      };
-
       try {
-        const url = await Promise.resolve(
-          engine.toDataURL(upiUri, { margin: 2, width: 400, color: qrColor })
-        );
+        const url = await engine.toDataURL(upiUri, { margin: 2, width: 400, color: QR_COLORS });
         if (!isMounted) return;
         if (!isSafePngDataUrl(url)) {
           setPngDataUrl("");
@@ -149,9 +140,7 @@ function useUpiQrAssets(
         }
         setPngDataUrl(url);
         setStatus("ready");
-        if (onDownloadReady) {
-          onDownloadReady(url);
-        }
+        onDownloadReady?.(url);
       } catch {
         if (!isMounted) return;
         setPngDataUrl("");
@@ -253,14 +242,11 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
   ) => {
     const [copied, setCopied] = React.useState(false);
     const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const resolvedLabels = React.useMemo<Required<UpiQrCardLabels>>(
-      () => ({
-        unavailableTitle: labels?.unavailableTitle ?? DEFAULT_UPI_QR_LABELS.unavailableTitle,
-        unavailableMessage: labels?.unavailableMessage ?? DEFAULT_UPI_QR_LABELS.unavailableMessage,
-        loadingMessage: labels?.loadingMessage ?? DEFAULT_UPI_QR_LABELS.loadingMessage,
-      }),
-      [labels?.loadingMessage, labels?.unavailableMessage, labels?.unavailableTitle]
-    );
+    const resolvedLabels: Required<UpiQrCardLabels> = {
+      unavailableTitle: labels?.unavailableTitle ?? DEFAULT_UPI_QR_LABELS.unavailableTitle,
+      unavailableMessage: labels?.unavailableMessage ?? DEFAULT_UPI_QR_LABELS.unavailableMessage,
+      loadingMessage: labels?.loadingMessage ?? DEFAULT_UPI_QR_LABELS.loadingMessage,
+    };
 
     React.useEffect(() => {
       return () => {
@@ -397,10 +383,11 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
         </div>
 
         <div className="flex items-center justify-center gap-1.5 my-1 text-[9px] font-bold text-slate-300">
-          <span className="bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">GPay</span>
-          <span className="bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">PhonePe</span>
-          <span className="bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">Paytm</span>
-          <span className="bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">BHIM</span>
+          {UPI_APP_BADGES.map((app) => (
+            <span key={app} className="bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">
+              {app}
+            </span>
+          ))}
         </div>
 
         <div className="mt-2.5 w-full flex items-center justify-between gap-1 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-indigo-500/20 text-xs">

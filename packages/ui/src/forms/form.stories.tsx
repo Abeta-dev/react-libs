@@ -40,8 +40,8 @@ interface VendorProfileFormValues {
 function DefaultFormDemo() {
   const form = useForm<VendorProfileFormValues>({
     defaultValues: {
-      companyName: "Acme Corporation",
-      contactEmail: "procurement@acme.com",
+      companyName: "Abeta Cloud",
+      contactEmail: "procurement@abeta.example",
       taxId: "GSTIN-1029384756",
     },
   });

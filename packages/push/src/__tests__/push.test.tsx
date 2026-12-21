@@ -999,7 +999,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     }
   });
 
-  it('wires real @abeta.dev/auth/core AuthClient into PushClient.bindAuthLogout without crashing on 0-arg subscribe, seeds initial state, and handles reauth_required (RL-02)', async () => {
+  it('wires real @abeta.dev/auth/core AuthClient into PushClient.bindAuthLogout without crashing on 0-arg subscribe, seeds initial state, and handles reauth_required', async () => {
     const createAuthAdapter = (): AuthClientAdapter => ({
       login: async () => ({
         accessToken: 'tok_live_1',
@@ -1072,7 +1072,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     authClientB.destroy();
   });
 
-  it('awaits in-flight subscribe() and then runs unsubscribe() instead of returning early (RL-02)', async () => {
+  it('awaits in-flight subscribe() and then runs unsubscribe() instead of returning early', async () => {
     let releaseRegister: (() => void) | null = null;
     const adapter = new MockPushAdapter();
     const unsubscribeAdapterSpy = vi.spyOn(adapter, 'unsubscribe');
@@ -1101,7 +1101,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     client.destroy();
   });
 
-  it('registers notificationclick and validates icon URLs in templates/firebase-messaging-sw.js (RL-02)', async () => {
+  it('registers notificationclick and validates icon URLs in templates/firebase-messaging-sw.js', async () => {
     let bgHandler: ((payload: Record<string, unknown>) => unknown) | null = null;
     const swListeners = new Map<string, (event: unknown) => void>();
     const shown: Array<{ title: string; opts: { icon: string; data: { clickPath: string } } }> = [];
@@ -1202,7 +1202,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     expect(navigatedUrls.at(-1)).toBe('https://app.abeta.dev/orders/99?tab=track');
   });
 
-  it('hardens startAuthenticatedSseStream against 401/403 retry storms, immediate server-close resets, jitterless backoff, and >256 KiB buffers (RL-02)', async () => {
+  it('hardens startAuthenticatedSseStream against 401/403 retry storms, immediate server-close resets, jitterless backoff, and >256 KiB buffers', async () => {
     vi.useFakeTimers();
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     try {

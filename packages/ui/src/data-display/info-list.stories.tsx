@@ -27,7 +27,7 @@ export const Default: Story = {
     items: [
       {
         label: "Legal Business Name",
-        value: "Acme Logistics Global Pvt Ltd",
+        value: "Abeta Logistics Global Pvt Ltd",
       },
       {
         label: "Tax ID / GSTIN",
@@ -39,7 +39,7 @@ export const Default: Story = {
       },
       {
         label: "Corporate Email",
-        value: "operations@acmelogistics.com",
+        value: "operations@abeta.example",
       },
     ],
   },
@@ -92,7 +92,7 @@ export const WithStatusAndBadges: Story = {
       },
       {
         label: "Portal Access",
-        value: <span className="font-medium text-indigo-600 hover:underline cursor-pointer">vendor-portal.acme.com</span>,
+        value: <span className="font-medium text-indigo-600 hover:underline cursor-pointer">vendor-portal.abeta.example</span>,
       },
     ],
   },

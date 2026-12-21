@@ -419,8 +419,8 @@ describe("Analytics Adapters", () => {
       adapter.trackBatch(events);
       expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Flushed Batch (2 events):", events);
 
-      adapter.identify("usr_99", { organization: "Acme" });
-      expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Identify User: usr_99", { organization: "Acme" });
+      adapter.identify("usr_99", { organization: "Abeta" });
+      expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Identify User: usr_99", { organization: "Abeta" });
 
       adapter.reset();
       expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Reset Identity");

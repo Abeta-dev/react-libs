@@ -37,9 +37,9 @@ const meta = {
   args: {
     impersonatedUser: {
       name: 'Sarah Jenkins',
-      email: 'sarah.j@acmesupplies.com',
+      email: 'sarah.j@abeta.example',
       role: 'Procurement Director',
-      orgName: 'Acme Global Supplies',
+      orgName: 'Abeta Global Supplies',
     },
     onEndImpersonation: () => {},
     isLoading: false,

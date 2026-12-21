@@ -49,14 +49,14 @@ type RecordItem = {
 };
 
 const SAMPLE_RECORDS: RecordItem[] = [
-  { id: 'REC-001', name: 'Acme Corporation',   category: 'Cloud Services', status: 'active',    city: 'New York',      score: 4.8 },
-  { id: 'REC-002', name: 'Globex Industries',  category: 'Hardware',       status: 'pending',   city: 'San Francisco', score: 3.9 },
-  { id: 'REC-003', name: 'Initech Software',   category: 'Developer Tools',status: 'active',    city: 'Austin',        score: 4.5 },
+  { id: 'REC-001', name: 'Abeta Cloud',   category: 'Cloud Services', status: 'active',    city: 'New York',      score: 4.8 },
+  { id: 'REC-002', name: 'Abeta Systems',  category: 'Hardware',       status: 'pending',   city: 'San Francisco', score: 3.9 },
+  { id: 'REC-003', name: 'Abeta Labs',   category: 'Developer Tools',status: 'active',    city: 'Austin',        score: 4.5 },
   { id: 'REC-004', name: 'Starlight Media',    category: 'Media',          status: 'inactive',  city: 'Los Angeles',   score: 3.2 },
   { id: 'REC-005', name: 'Nexus Technologies', category: 'Security',       status: 'active',    city: 'Seattle',       score: 4.7 },
-  { id: 'REC-006', name: 'Soylent Solutions',  category: 'Analytics',      status: 'suspended', city: 'Chicago',       score: 2.8 },
-  { id: 'REC-007', name: 'Umbrella Systems',   category: 'Cloud Services', status: 'active',    city: 'Boston',        score: 4.6 },
-  { id: 'REC-008', name: 'Massive Dynamics',   category: 'Robotics',       status: 'active',    city: 'Denver',        score: 4.3 },
+  { id: 'REC-006', name: 'Abeta Analytics',  category: 'Analytics',      status: 'suspended', city: 'Chicago',       score: 2.8 },
+  { id: 'REC-007', name: 'Abeta Security',   category: 'Cloud Services', status: 'active',    city: 'Boston',        score: 4.6 },
+  { id: 'REC-008', name: 'Abeta Robotics',   category: 'Robotics',       status: 'active',    city: 'Denver',        score: 4.3 },
 ];
 
 // Generate 20 rows for pagination demo
@@ -107,7 +107,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getByText('Record ID')).toBeInTheDocument();
-    expect(canvas.getByText('Acme Corporation')).toBeInTheDocument();
+    expect(canvas.getByText('Abeta Cloud')).toBeInTheDocument();
   },
 };
 

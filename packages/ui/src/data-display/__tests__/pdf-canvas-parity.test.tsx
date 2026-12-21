@@ -67,7 +67,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS memory cap & axe (UP-19)", () => {
+describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS memory cap, and accessibility", () => {
   it("resolves partial labels overrides onto DEFAULT_PDF_VIEWER_LABELS", () => {
     const resolved = resolvePdfViewerLabels({ next: "Siguiente" });
     expect(resolved.next).toBe("Siguiente");
@@ -341,7 +341,7 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     expect(destroyDoc).toHaveBeenCalled();
   });
 
-  it("zeroes previous GPU canvas backing store immediately when file prop changes without unmounting (RL-05)", async () => {
+  it("zeroes previous GPU canvas backing store immediately when file prop changes without unmounting", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       {} as CanvasRenderingContext2D
     );

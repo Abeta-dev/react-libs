@@ -88,7 +88,7 @@ export const DetailPanel: Story = {
       </DrawerTrigger>
       <DrawerContent>
         <DrawerHeader className="text-left">
-          <DrawerTitle>ORD-2026-0981 — Acme Corporation</DrawerTitle>
+          <DrawerTitle>ORD-2026-0981 — Abeta Cloud</DrawerTitle>
           <DrawerDescription>Processed 14 Mar 2026 · Central Facility</DrawerDescription>
         </DrawerHeader>
         <div className="px-4 pb-4 space-y-0">

@@ -182,7 +182,7 @@ export const TableRowMenu: Story = {
           <ContextMenuTrigger>
             <div className={`flex items-center justify-between px-4 py-3 rounded-lg border cursor-pointer select-none transition-colors hover:bg-muted/40 ${hidden ? 'opacity-40' : ''}`}>
               <div>
-                <p className="font-medium text-sm">Acme Corporation</p>
+                <p className="font-medium text-sm">Abeta Cloud</p>
                 <p className="text-xs text-muted-foreground">REC-001 · Enterprise · New York</p>
               </div>
               <div className="flex items-center gap-2">

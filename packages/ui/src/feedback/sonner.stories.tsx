@@ -44,7 +44,7 @@ export const AllVariants: Story = {
     <div className="p-6 flex flex-wrap gap-3">
       <Button
         variant="default"
-        onClick={() => toast.success('Order approved!', { description: 'ORD-2025-0421 has been sent to Acme Corporation.' })}
+        onClick={() => toast.success('Order approved!', { description: 'ORD-2025-0421 has been sent to Abeta Cloud.' })}
       >
         Success Toast
       </Button>

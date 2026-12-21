@@ -151,7 +151,7 @@ function WorkbenchApp() {
                   id="wb-vendor-name"
                   value={vendorName}
                   onChange={(e) => setVendorName(e.target.value)}
-                  placeholder="e.g. Acme Corp Pvt Ltd"
+                  placeholder="e.g. Abeta Systems Pvt Ltd"
                 />
               </div>
 

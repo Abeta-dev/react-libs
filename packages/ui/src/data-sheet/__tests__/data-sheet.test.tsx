@@ -238,7 +238,7 @@ describe("DataSheet & Editable Cell Kit", () => {
     expect(onCode).toHaveBeenCalledWith("SKU-99");
   });
 
-  it("fails closed in EditableUrlCell when allowedHosts is an empty array [] (RL-05)", () => {
+  it("fails closed in EditableUrlCell when allowedHosts is an empty array []", () => {
     const onUrl = vi.fn();
     render(
       <EditableUrlCell
@@ -279,8 +279,8 @@ describe("DataSheet & Editable Cell Kit", () => {
       secretDisplay?: string;
     }
     const nestedRows: NestedRow[] = [
-      { id: "n1", customer: { name: "Acme" }, units: 10, hiddenComputed: "LEAK_1", secretDisplay: "SECRET_1" },
-      { id: "n2", customer: { name: "Globex" }, units: 25, hiddenComputed: "LEAK_2", secretDisplay: "SECRET_2" },
+      { id: "n1", customer: { name: "Abeta Cloud" }, units: 10, hiddenComputed: "LEAK_1", secretDisplay: "SECRET_1" },
+      { id: "n2", customer: { name: "Abeta Systems" }, units: 25, hiddenComputed: "LEAK_2", secretDisplay: "SECRET_2" },
     ];
     const nestedCols: ColumnDef<NestedRow, unknown>[] = [
       { id: "customerName", header: "Customer", accessorFn: (r) => r.customer.name },
@@ -324,12 +324,12 @@ describe("DataSheet & Editable Cell Kit", () => {
         await Promise.resolve();
       });
       expect(onCopyTsv).toHaveBeenCalledTimes(1);
-      expect(onCopyTsv).toHaveBeenCalledWith("Acme\t10\nGlobex\t25");
+      expect(onCopyTsv).toHaveBeenCalledWith("Abeta Cloud\t10\nAbeta Systems\t25");
 
       fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
       expect(onExportCsv).toHaveBeenCalledTimes(1);
       const csv = onExportCsv.mock.calls[0]?.[0] as string;
-      expect(csv).toContain('"Acme","10"');
+      expect(csv).toContain('"Abeta Cloud","10"');
       expect(csv).not.toContain("LEAK_1");
       expect(csv).not.toContain("SECRET_1");
     } finally {

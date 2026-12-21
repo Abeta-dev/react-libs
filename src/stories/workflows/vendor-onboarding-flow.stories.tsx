@@ -112,8 +112,8 @@ interface FormData {
 }
 
 const INITIAL_FORM_DATA: FormData = {
-  legalName: "Acme Industrial Corp Pvt Ltd",
-  tradeName: "Acme Industrial",
+  legalName: "Abeta Industrial Corp Pvt Ltd",
+  tradeName: "Abeta Industrial",
   entityType: "pvt_ltd",
   businessCategory: "manufacturing",
   addressLine1: "Plot 42, MIDC Industrial Area, Phase II",
@@ -127,14 +127,14 @@ const INITIAL_FORM_DATA: FormData = {
   fssaiNumber: "",
   kycDocuments: [],
 
-  accountHolderName: "ACME INDUSTRIAL CORP PVT LTD",
+  accountHolderName: "ABETA INDUSTRIAL CORP PVT LTD",
   accountNumber: "50200049281726",
   confirmAccountNumber: "50200049281726",
   ifscCode: "HDFC0001234",
   bankName: "HDFC Bank Ltd",
   branchName: "Pimpri-Chinchwad Corporate Branch",
   accountType: "current",
-  upiId: "acmeindustrial@okhdfcbank",
+  upiId: "abetaindustrial@okhdfcbank",
   bankDocuments: [],
 
   agreeTerms: false,
@@ -490,7 +490,7 @@ function VendorOnboardingWorkflow() {
       createMockFileItem("Corporate_PAN_AABCU9603R.pdf", "application/pdf", 894000),
     ];
     const sampleBank = [
-      createMockFileItem("Cancelled_Cheque_HDFC_Acme.pdf", "application/pdf", 982300),
+      createMockFileItem("Cancelled_Cheque_HDFC_Abeta.pdf", "application/pdf", 982300),
     ];
 
     setFormData((prev) => ({
@@ -634,7 +634,7 @@ function VendorOnboardingWorkflow() {
                     value={formData.legalName}
                     onChange={(e) => setFormData({ ...formData, legalName: e.target.value })}
                     onBlur={() => handleBlur("legalName")}
-                    placeholder="e.g. Acme Industrial Corp Pvt Ltd"
+                    placeholder="e.g. Abeta Industrial Corp Pvt Ltd"
                     className={touchedFields["legalName"] && errors["legalName"] ? "border-destructive" : ""}
                   />
                   {touchedFields["legalName"] && errors["legalName"] ? (
@@ -655,7 +655,7 @@ function VendorOnboardingWorkflow() {
                     id="tradeName"
                     value={formData.tradeName}
                     onChange={(e) => setFormData({ ...formData, tradeName: e.target.value })}
-                    placeholder="e.g. Acme Industrial"
+                    placeholder="e.g. Abeta Industrial"
                   />
                 </div>
 
@@ -960,7 +960,7 @@ function VendorOnboardingWorkflow() {
                     value={formData.accountHolderName}
                     onChange={(e) => setFormData({ ...formData, accountHolderName: e.target.value.toUpperCase() })}
                     onBlur={() => handleBlur("accountHolderName")}
-                    placeholder="ACME INDUSTRIAL CORP PVT LTD"
+                    placeholder="ABETA INDUSTRIAL CORP PVT LTD"
                     className={`uppercase font-mono ${
                       touchedFields["accountHolderName"] && errors["accountHolderName"] ? "border-destructive" : ""
                     }`}
@@ -1077,7 +1077,7 @@ function VendorOnboardingWorkflow() {
                     id="upiId"
                     value={formData.upiId}
                     onChange={(e) => setFormData({ ...formData, upiId: e.target.value.toLowerCase() })}
-                    placeholder="acmeindustrial@okhdfcbank"
+                    placeholder="abetaindustrial@okhdfcbank"
                     className="font-mono text-xs"
                   />
                   <p className="text-[11px] text-muted-foreground">{t.upiHint}</p>
