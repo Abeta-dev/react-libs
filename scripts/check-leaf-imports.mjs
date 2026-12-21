@@ -392,8 +392,84 @@ function checkCompiledLeafBundles() {
   }
 }
 
+
+function parseCompatTableSubpaths(markdown, optionalPeers) {
+  const tableMap = new Map();
+  let inSection3 = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (line.startsWith('## 3. ')) { inSection3 = true; continue; }
+    if (inSection3 && line.startsWith('### C.')) break;
+    if (!inSection3 || !line.startsWith('|')) continue;
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const [subCell, peerCell] = cells;
+    if (!subCell || !peerCell || subCell === 'Subpath(s)' || subCell.startsWith(':---')) continue;
+    const subs = [...subCell.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => t.startsWith('.'));
+    if (subs.length === 0) continue;
+    const docPeers = new Set([...peerCell.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => optionalPeers.has(t)));
+    for (const s of subs) tableMap.set(s, docPeers);
+  }
+  return tableMap;
+}
+
+function collectOptionalPeerImports(filePaths, optionalPeers) {
+  const actual = new Set();
+  for (const fp of filePaths) {
+    const content = readFileSync(fp, 'utf8');
+    const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
+    let m;
+    while ((m = re.exec(content)) !== null) {
+      const spec = m[1];
+      const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec);
+      if (optionalPeers.has(pkg)) actual.add(pkg);
+    }
+  }
+  return actual;
+}
+
+function checkCompatibilityMatrixCompiledDist() {
+  const uiPkgDir = join(ROOT, 'packages/ui');
+  const uiPkg = JSON.parse(readFileSync(join(uiPkgDir, 'package.json'), 'utf8'));
+  const compatMd = readFileSync(join(ROOT, 'COMPATIBILITY.md'), 'utf8');
+  const optionalPeers = new Set(
+    Object.entries(uiPkg.peerDependenciesMeta ?? {})
+      .filter(([, meta]) => meta.optional === true)
+      .map(([name]) => name)
+  );
+  const tableMap = parseCompatTableSubpaths(compatMd, optionalPeers);
+  const allowedTransitive = new Map([['./pdf', new Set(['pdfjs-dist'])]]);
+  let checked = 0;
+  for (const [subpath, target] of Object.entries(uiPkg.exports)) {
+    if (typeof target === 'string') continue;
+    if (!tableMap.has(subpath)) {
+      fail(`COMPATIBILITY.md Section 3 is missing @abeta.dev/ui subpath "${subpath}"`);
+      continue;
+    }
+    if (subpath === '.') continue;
+    const jsPath = join(uiPkgDir, target.import.default);
+    const dtsPath = join(uiPkgDir, target.import.types);
+    if (!existsSync(jsPath) || !existsSync(dtsPath)) {
+      fail(`Missing compiled JS/DTS for ${subpath} while verifying COMPATIBILITY.md parity`);
+      continue;
+    }
+    checked++;
+    const actual = collectOptionalPeerImports([jsPath, dtsPath], optionalPeers);
+    const docPeers = tableMap.get(subpath) ?? new Set();
+    const trans = allowedTransitive.get(subpath) ?? new Set();
+    for (const p of actual) {
+      if (!docPeers.has(p)) fail(`COMPATIBILITY.md omits optional peer "${p}" imported by compiled ${subpath}`);
+    }
+    for (const p of docPeers) {
+      if (!trans.has(p) && !actual.has(p)) fail(`COMPATIBILITY.md over-lists optional peer "${p}" on ${subpath}`);
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${checked} @abeta.dev/ui compiled subpaths match COMPATIBILITY.md Section 3 optional peer matrix.`);
+  }
+}
+
 checkSourceImports();
 checkCompiledLeafBundles();
+checkCompatibilityMatrixCompiledDist();
 
 if (hasError) {
   console.error('\n❌ Leaf-Import CI Gate failed!');
