@@ -91,10 +91,11 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       ["./pdf", new Set(["pdfjs-dist"])],
     ]);
 
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/index.js"));
     for (const [subpath, target] of Object.entries(UI_PKG.exports)) {
       if (typeof target === "string") continue; // CSS export
       expect(tableMap.has(subpath), `COMPATIBILITY.md Section 3 is missing subpath "${subpath}"`).toBe(true);
-      if (subpath === ".") continue; // Root barrel summarized in prose row
+      if (subpath === "." || !hasCompiledDist) continue; // Compiled dist parity is also enforced unconditionally in scripts/check-leaf-imports.mjs after build:packages
 
       const jsPath = join(UI_PKG_DIR, target.import.default);
       const dtsPath = join(UI_PKG_DIR, target.import.types);
