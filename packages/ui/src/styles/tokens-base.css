@@ -31,7 +31,7 @@
 
 @layer theme, base, components, utilities;
 
-@theme inline {
+@theme default inline {
   --spacing-page: var(--abeta-page-padding);
   --radius-sm: calc(var(--abeta-radius) - 4px);
   --radius-md: calc(var(--abeta-radius) - 2px);

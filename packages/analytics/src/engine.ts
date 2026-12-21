@@ -9,6 +9,91 @@ import type {
   PageContext,
 } from "./types";
 
+const SENSITIVE_PARAM_TOKENS = new Set([
+  "token",
+  "code",
+  "key",
+  "secret",
+  "auth",
+  "authorization",
+  "password",
+  "passwd",
+  "pwd",
+  "jwt",
+  "cookie",
+  "credential",
+  "credentials",
+  "apikey",
+  "accesstoken",
+  "refreshtoken",
+  "idtoken",
+  "authtoken",
+  "clientsecret",
+]);
+
+function isSensitiveQueryParam(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (SENSITIVE_PARAM_TOKENS.has(lower)) return true;
+  const normalized = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  const parts = normalized.split(/[_-]+/);
+  return parts.some((part) => SENSITIVE_PARAM_TOKENS.has(part));
+}
+
+function scrubSearchParams(search: string): string {
+  if (!search || search === "?") return search;
+  const hasLeadingQuestion = search.startsWith("?");
+  const raw = hasLeadingQuestion ? search.slice(1) : search;
+  const params = new URLSearchParams(raw);
+  let mutated = false;
+  for (const key of Array.from(params.keys())) {
+    if (isSensitiveQueryParam(key)) {
+      params.set(key, "REDACTED");
+      mutated = true;
+    }
+  }
+  if (!mutated) return search;
+  const serialized = params.toString();
+  if (!hasLeadingQuestion) return serialized;
+  return serialized ? `?${serialized}` : "";
+}
+
+function scrubHashFragment(hash: string): string {
+  if (hash.length <= 1 || !hash.includes("=")) return hash;
+  const scrubbedHash = scrubSearchParams(hash.slice(1));
+  return scrubbedHash ? `#${scrubbedHash}` : "";
+}
+
+function scrubRelativeAnalyticsUrl(rawUrl: string): string {
+  const hIdx = rawUrl.indexOf("#");
+  const beforeHash = hIdx === -1 ? rawUrl : rawUrl.slice(0, hIdx);
+  const hash = hIdx === -1 ? "" : rawUrl.slice(hIdx);
+  const qIdx = beforeHash.indexOf("?");
+  if (qIdx === -1) {
+    return `${beforeHash}${scrubHashFragment(hash)}`;
+  }
+  const pathname = beforeHash.slice(0, qIdx);
+  const search = beforeHash.slice(qIdx);
+  return `${pathname}${scrubSearchParams(search)}${scrubHashFragment(hash)}`;
+}
+
+function scrubAnalyticsUrl(rawUrl: string): string {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.username = "";
+    parsed.password = "";
+    if (parsed.search) {
+      parsed.search = scrubSearchParams(parsed.search);
+    }
+    if (parsed.hash) {
+      parsed.hash = scrubHashFragment(parsed.hash);
+    }
+    return parsed.toString();
+  } catch {
+    return scrubRelativeAnalyticsUrl(rawUrl);
+  }
+}
+
 export class AnalyticsEngine {
   private config: AnalyticsConfig;
   private sessionManager: SessionManager;
@@ -34,6 +119,7 @@ export class AnalyticsEngine {
       batchSize: config.batchSize,
       flushIntervalMs: config.flushIntervalMs,
       maxOfflineQueue: config.maxOfflineQueue,
+      maxMemoryQueue: config.maxMemoryQueue,
       storagePrefix: config.storagePrefix,
       onError: config.onError,
     });
@@ -44,6 +130,7 @@ export class AnalyticsEngine {
           this.handleDomInteraction(component, metadata);
         },
         maskPatterns: config.maskPatterns,
+        captureElementText: config.captureElementText,
       });
       this.domTracker.start();
     }
@@ -78,11 +165,12 @@ export class AnalyticsEngine {
         referrer: "",
       };
     }
+    const scrubbedSearch = scrubSearchParams(window.location.search || "");
     return {
-      url: window.location.href,
-      path: window.location.pathname + window.location.search,
+      url: scrubAnalyticsUrl(window.location.href || ""),
+      path: `${window.location.pathname || ""}${scrubbedSearch}`,
       title: document.title || "",
-      referrer: document.referrer || "",
+      referrer: scrubAnalyticsUrl(document.referrer || ""),
     };
   }
 
@@ -167,9 +255,15 @@ export class AnalyticsEngine {
     customPage?: Partial<PageContext>,
     metadata: Record<string, unknown> = {}
   ): AnalyticsEvent {
-    const page: PageContext = {
+    const mergedPage: PageContext = {
       ...this.getCurrentPageContext(),
       ...(customPage || {}),
+    };
+    const page: PageContext = {
+      ...mergedPage,
+      url: scrubAnalyticsUrl(mergedPage.url),
+      path: scrubAnalyticsUrl(mergedPage.path),
+      referrer: scrubAnalyticsUrl(mergedPage.referrer),
     };
 
     const event: AnalyticsEvent = {
@@ -305,6 +399,9 @@ export class AnalyticsEngine {
       }
     }
     this.isInitialized = false;
+    if (globalAnalyticsEngine === this) {
+      globalAnalyticsEngine = null;
+    }
   }
 }
 

@@ -12,6 +12,10 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, appendFileSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  hasNestedAtPropertyRule,
+  hoistAtPropertyAndWrapLayer,
+} from '../packages/ui/scripts/build-css.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -76,10 +80,10 @@ async function buildCss() {
     console.log('ℹ️  No dist/index.css found to append.');
   }
 
-  // 3. Encapsulate entire bundle inside @layer react-libs
-  console.log('🛡️  Encapsulating dist/style.css in @layer react-libs...');
+  // 3. Hoist @property rules to top-level CSS, then encapsulate remaining rules in @layer react-libs
+  console.log('🛡️  Hoisting @property rules to top level and encapsulating dist/style.css in @layer react-libs...');
   const compiledCss = readFileSync(OUTPUT_CSS, 'utf8');
-  const layeredCss = `@layer react-libs {\n${compiledCss}\n}\n`;
+  const layeredCss = hoistAtPropertyAndWrapLayer(compiledCss, 'react-libs');
   writeFileSync(OUTPUT_CSS, layeredCss, 'utf8');
 
   // 4. Verify output
@@ -92,10 +96,15 @@ async function buildCss() {
   const sizeKb = (stats.size / 1024).toFixed(2);
   const content = readFileSync(OUTPUT_CSS, 'utf8');
 
-  // Verify @layer react-libs encapsulation
-  const isLayered = content.startsWith('@layer react-libs') || content.includes('@layer react-libs');
+  // Verify @layer react-libs encapsulation and zero nested @property rules
+  const isLayered = content.includes('@layer react-libs {');
   if (!isLayered) {
     console.error('❌ Verification failed: dist/style.css is not encapsulated in @layer react-libs');
+    process.exit(1);
+  }
+
+  if (hasNestedAtPropertyRule(content)) {
+    console.error('❌ Verification failed: dist/style.css contains invalid @property rule nested inside @layer');
     process.exit(1);
   }
 

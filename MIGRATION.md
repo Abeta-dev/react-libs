@@ -50,7 +50,7 @@ This guide documents architectural evolutions, modular package adoption, and ver
 Planned packaging, CSS layer, and compatibility hardening release (not yet tagged or published).
 
 1. **`@abeta.dev/ui` optional Radix & widget peers (UP-14).** All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` moved from `dependencies` to optional `peerDependencies`, and `@abeta.dev/ui/hooks/use-toast` now emits pure zero-Radix `.d.ts` types.
-   - All 17 zero-Radix leaf imports (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table`) require **zero** `@radix-ui/*` packages and pass `tsc --noEmit --skipLibCheck false`.
+   - All 20 zero-Radix leaf imports (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea`) require **zero** `@radix-ui/*` packages and pass `tsc --noEmit --skipLibCheck false`.
    - Consumers importing the `@abeta.dev/ui` root barrel (`.`) in a bundler keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See the exact compiled-dist-verified install matrix in [`COMPATIBILITY.md`](./COMPATIBILITY.md).
 2. **`@abeta.dev/core` & `@abeta.dev/talent` peer alignment (UP-20, behavioral note).** `@abeta.dev/core` moved to required `peerDependencies` (`>=0.31.0 <1.0.0`) on `@abeta.dev/ui` and `@abeta.dev/talent` so host apps share a single instance (`useFocusTrap` scroll lock, `usePWAInstall`). `@abeta.dev/talent` now imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`) and declares minimal required peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`). npm 7+ and pnpm auto-install non-optional peers; `--legacy-peer-deps`, npm 6, and strict Yarn PnP consumers must list them explicitly. `@abeta.dev/india` widened its optional `@abeta.dev/ui` peer to `>=0.31.0 <1.0.0`.
 3. **`@abeta.dev/india` optional `qrcode` peer & dedicated `./upi-qr` leaf (UP-16).** `qrcode` (`^1.5.4`) moved to optional `peerDependencies`, and static `qrcode` bundling is isolated to `@abeta.dev/india/upi-qr`. Importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` works in Node ESM, Vite SSR, and esbuild with zero `qrcode` installed; apps rendering `<UpiQrCard />` in Vite/Next.js/Webpack should import from `@abeta.dev/india/upi-qr` (or pass an explicit `qrEngine` prop) and install `qrcode`.
@@ -491,7 +491,7 @@ export function CounterPayment() {
   return (
     <UpiQrCard
       upiId="merchant@icici"
-      payeeName="ACME Retail Store"
+      payeeName="Abeta Retail Store"
       amount={499}
       transactionNote="Counter Checkout #12"
       allowAmountEdit

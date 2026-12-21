@@ -79,6 +79,10 @@ const LEAF_BATCH_B: Record<string, string> = {
   chart: "src/data-display/chart.tsx",
   carousel: "src/data-display/carousel.tsx",
   confetti: "src/feedback/success-micro-interaction.tsx",
+  "mobile-bottom-nav": "src/navigation/mobile-bottom-nav.tsx",
+  skeleton: "src/feedback/skeleton.tsx",
+  label: "src/forms/label.tsx",
+  textarea: "src/forms/textarea.tsx",
 };
 
 export default defineConfig((options) => {
@@ -89,7 +93,7 @@ export default defineConfig((options) => {
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
     // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
-    // 17 zero-Radix leaf subpaths require zero Radix peers)
+    // 20 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",

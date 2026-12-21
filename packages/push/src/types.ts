@@ -241,8 +241,14 @@ export interface PushSnapshot {
   error: string | null;
 }
 
+export interface AuthLogoutSnapshot {
+  status?: string | undefined;
+  isAuthenticated?: boolean | undefined;
+}
+
 export interface AuthLogoutSubscribable {
-  subscribe(listener: (snapshot: { status?: string; isAuthenticated?: boolean }) => void): () => void;
+  getSnapshot?: (() => AuthLogoutSnapshot) | undefined;
+  subscribe(listener: (snapshot?: AuthLogoutSnapshot) => void): () => void;
 }
 
 export interface PushClientOptions {

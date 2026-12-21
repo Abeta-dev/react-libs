@@ -1,5 +1,6 @@
 import * as React from "react";
 import { getAnalyticsEngine, initAnalytics, AnalyticsEngine } from "../engine";
+import { safeJsonStringify } from "../error-watchdog-scrub";
 import type { AnalyticsConfig, AnalyticsEvent, PageContext } from "../types";
 
 export interface AnalyticsContextValue {
@@ -36,7 +37,11 @@ function areMetadataEqual(
   b?: Record<string, unknown>
 ): boolean {
   if (a === b) return true;
-  return JSON.stringify(a || {}) === JSON.stringify(b || {});
+  try {
+    return safeJsonStringify(a || {}) === safeJsonStringify(b || {});
+  } catch {
+    return false;
+  }
 }
 
 function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean {
@@ -48,9 +53,12 @@ function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean 
     prev.flushIntervalMs !== next.flushIntervalMs ||
     prev.sessionTimeoutMs !== next.sessionTimeoutMs ||
     prev.maxOfflineQueue !== next.maxOfflineQueue ||
+    prev.maxMemoryQueue !== next.maxMemoryQueue ||
     prev.storagePrefix !== next.storagePrefix ||
     prev.autoTrackDom !== next.autoTrackDom ||
-    prev.autoTrackPages !== next.autoTrackPages
+    prev.captureElementText !== next.captureElementText ||
+    prev.autoTrackPages !== next.autoTrackPages ||
+    prev.patchHistory !== next.patchHistory
   ) {
     return false;
   }
@@ -71,24 +79,17 @@ export function AnalyticsProvider({
   engine: externalEngine,
   onError,
 }: AnalyticsProviderProps) {
-  const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngine | null>(() => {
-    if (externalEngine) return externalEngine;
-    if (config) {
-      return initAnalytics(config);
-    }
-    return getAnalyticsEngine();
-  });
+  // Never call initAnalytics() or read global singletons during SSR/render; initialize client-only in useEffect.
+  const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngine | null>(
+    () => externalEngine ?? null
+  );
 
-  const activeEngineRef = React.useRef<AnalyticsEngine | null>(engineInstance);
+  const activeEngineRef = React.useRef<AnalyticsEngine | null>(externalEngine ?? null);
   const onErrorRef = React.useRef(onError || config?.onError);
 
   React.useEffect(() => {
     onErrorRef.current = onError || config?.onError;
   }, [onError, config?.onError]);
-
-  React.useEffect(() => {
-    activeEngineRef.current = engineInstance;
-  }, [engineInstance]);
 
   const configRef = React.useRef<AnalyticsConfig | undefined>(config);
   const [configVersion, setConfigVersion] = React.useState(0);
@@ -102,38 +103,32 @@ export function AnalyticsProvider({
 
   React.useEffect(() => {
     if (externalEngine) {
-      setEngineInstance(externalEngine);
       activeEngineRef.current = externalEngine;
+      setEngineInstance(externalEngine);
       return;
     }
 
     const currentConf = configRef.current;
     if (currentConf) {
-      let engine = activeEngineRef.current;
-      if (!engine || configVersion > 0) {
-        if (engine && !externalEngine) {
-          engine.destroy();
-        }
-        engine = initAnalytics({
-          ...currentConf,
-          onError: (err: unknown) => onErrorRef.current?.(err),
-        });
-        activeEngineRef.current = engine;
-        setEngineInstance(engine);
-      }
+      const engine = initAnalytics({
+        ...currentConf,
+        onError: (err: unknown) => onErrorRef.current?.(err),
+      });
+      activeEngineRef.current = engine;
+      setEngineInstance(engine);
 
       return () => {
-        if (!externalEngine && activeEngineRef.current) {
-          activeEngineRef.current.destroy();
+        engine.destroy();
+        if (activeEngineRef.current === engine) {
           activeEngineRef.current = null;
           setEngineInstance(null);
         }
       };
-    } else {
-      const globalEng = getAnalyticsEngine();
-      activeEngineRef.current = globalEng;
-      setEngineInstance(globalEng);
     }
+
+    const globalEng = getAnalyticsEngine();
+    activeEngineRef.current = globalEng;
+    setEngineInstance(globalEng);
   }, [externalEngine, configVersion]);
 
   const value = React.useMemo<AnalyticsContextValue>(() => {

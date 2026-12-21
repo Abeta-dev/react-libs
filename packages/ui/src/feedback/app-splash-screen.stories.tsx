@@ -71,7 +71,7 @@ export const EnterpriseAuth: Story = {
     <div className="relative h-[500px] w-full max-w-sm rounded-2xl border border-border shadow-2xl overflow-hidden">
       <AppSplashScreen
         {...args}
-        title="Acme Logistics OS"
+        title="Abeta Logistics OS"
         subtitle="Tenant: US-East-1 • High Security"
         message="Verifying cryptographic session tokens..."
         icon={<ShieldCheck className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />}

@@ -34,6 +34,7 @@ export {
   configurePdfWorker,
   getSandboxedPdfOptions,
   isSafePdfUrl,
+  isSafePdfWorkerSrc,
   PDF_CANVAS_MAX_DIMENSION,
   PDF_CANVAS_MAX_PIXELS,
   SANDBOXED_PDF_DOCUMENT_OPTIONS,

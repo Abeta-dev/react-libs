@@ -68,7 +68,7 @@ describe("ImpersonationBanner", () => {
       <ImpersonationBanner
         impersonatedUser={{
           name: "Amit Kumar",
-          orgName: "Acme Logistics",
+          orgName: "Abeta Logistics",
         }}
         onEndImpersonation={handleExit}
         isLoading={true}

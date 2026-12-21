@@ -5,8 +5,15 @@ export interface AnalyticsQueueOptions {
   batchSize?: number | undefined;
   flushIntervalMs?: number | undefined;
   maxOfflineQueue?: number | undefined;
+  maxMemoryQueue?: number | undefined;
   storagePrefix?: string | undefined;
   onError?: ((err: unknown) => void) | undefined;
+}
+
+function resolvePositiveInt(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
 }
 
 export class AnalyticsQueue {
@@ -14,6 +21,7 @@ export class AnalyticsQueue {
   private batchSize: number;
   private flushIntervalMs: number;
   private maxOfflineQueue: number;
+  private maxMemoryQueue: number;
   private storageKey: string;
   private onError?: ((err: unknown) => void) | undefined;
 
@@ -23,9 +31,13 @@ export class AnalyticsQueue {
 
   constructor(options: AnalyticsQueueOptions) {
     this.adapters = options.adapters;
-    this.batchSize = options.batchSize ?? 10;
-    this.flushIntervalMs = options.flushIntervalMs ?? 5000;
-    this.maxOfflineQueue = options.maxOfflineQueue ?? 1000;
+    this.batchSize = resolvePositiveInt(options.batchSize, 10);
+    this.flushIntervalMs =
+      typeof options.flushIntervalMs === "number" && Number.isFinite(options.flushIntervalMs)
+        ? options.flushIntervalMs
+        : 5000;
+    this.maxOfflineQueue = resolvePositiveInt(options.maxOfflineQueue, 1000);
+    this.maxMemoryQueue = resolvePositiveInt(options.maxMemoryQueue, this.maxOfflineQueue);
     this.storageKey = `${options.storagePrefix ?? "va_analytics"}_offline_queue`;
     this.onError = options.onError;
 
@@ -66,6 +78,17 @@ export class AnalyticsQueue {
   }
 
   public enqueue(event: AnalyticsEvent): void {
+    if (this.memoryQueue.length >= this.maxMemoryQueue) {
+      this.memoryQueue.shift();
+      const overflowErr = new Error(
+        `AnalyticsQueue memory cap (${this.maxMemoryQueue}) reached; dropped oldest event.`
+      );
+      if (this.onError) {
+        this.onError(overflowErr);
+      } else if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn(`[AnalyticsQueue] ${overflowErr.message}`);
+      }
+    }
     this.memoryQueue.push(event);
 
     if (this.memoryQueue.length >= this.batchSize) {

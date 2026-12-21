@@ -11,6 +11,7 @@ import * as React from "react";
 import QRCode from "qrcode";
 import {
   UpiQrCard as BaseUpiQrCard,
+  type UpiQrCardLabels,
   type UpiQrCardProps,
   type UpiQrDataUrlOptions,
   type UpiQrEngine,
@@ -30,4 +31,4 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
 UpiQrCard.displayName = "UpiQrCard";
 
-export type { UpiQrCardProps, UpiQrDataUrlOptions, UpiQrEngine, UpiQrSvgOptions };
+export type { UpiQrCardLabels, UpiQrCardProps, UpiQrDataUrlOptions, UpiQrEngine, UpiQrSvgOptions };

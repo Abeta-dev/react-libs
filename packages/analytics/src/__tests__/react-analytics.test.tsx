@@ -1,4 +1,5 @@
 import * as React from "react";
+import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, renderHook } from "@testing-library/react";
 import {
@@ -256,7 +257,10 @@ describe("React Analytics Integration", () => {
       }
 
       const { rerender } = render(<Parent pass={1} />);
-      const initialEngine = capturedEngines[0]?.engine as { destroy: () => void };
+      // Initial synchronous render before useEffect has engine=null (SSR-safe); post-effect render has the engine
+      const nonNullEngines = capturedEngines.filter((entry) => entry.engine !== null);
+      const initialEngine = nonNullEngines[0]?.engine as { destroy: () => void };
+      expect(capturedEngines[0]?.engine).toBeNull();
       expect(initialEngine).toBeTruthy();
 
       const destroySpy = vi.spyOn(initialEngine, "destroy");
@@ -266,9 +270,10 @@ describe("React Analytics Integration", () => {
       }
 
       expect(destroySpy).not.toHaveBeenCalled();
-      expect(capturedEngines.length).toBe(5);
-      for (let i = 1; i < 5; i++) {
-        expect(capturedEngines[i]?.engine).toBe(initialEngine);
+      const postInitEngines = capturedEngines.filter((entry) => entry.engine !== null);
+      expect(postInitEngines.length).toBe(5);
+      for (let i = 1; i < postInitEngines.length; i++) {
+        expect(postInitEngines[i]?.engine).toBe(initialEngine);
       }
 
       destroySpy.mockRestore();
@@ -297,7 +302,8 @@ describe("React Analytics Integration", () => {
         </AnalyticsProvider>
       );
 
-      const engine1 = capturedEngines[0] as { destroy: () => void };
+      const engine1 = capturedEngines[capturedEngines.length - 1] as { destroy: () => void };
+      expect(engine1).toBeTruthy();
       const destroySpy = vi.spyOn(engine1, "destroy");
 
       // Rerender with different batchSize
@@ -578,7 +584,8 @@ describe("React Analytics Integration", () => {
         </AnalyticsProvider>
       );
 
-      const firstEngine = capturedEngines[0];
+      const firstEngine = capturedEngines[capturedEngines.length - 1];
+      expect(firstEngine).toBeTruthy();
 
       rerender(
         <AnalyticsProvider
@@ -597,6 +604,94 @@ describe("React Analytics Integration", () => {
 
       const secondEngine = capturedEngines[capturedEngines.length - 1];
       expect(secondEngine).not.toBe(firstEngine);
+
+      // Toggling patchHistory re-initializes engine and circular globalMetadata does not throw
+      const circMeta: Record<string, unknown> = { ok: true };
+      circMeta.self = circMeta;
+      expect(() =>
+        rerender(
+          <AnalyticsProvider
+            config={{
+              appId: "prefix-app",
+              sessionTimeoutMs: 20000,
+              maxOfflineQueue: 100,
+              storagePrefix: "p2",
+              patchHistory: true,
+              globalMetadata: circMeta,
+              autoTrackDom: false,
+              autoTrackPages: false,
+            }}
+          >
+            <ConfigConsumer />
+          </AnalyticsProvider>
+        )
+      ).not.toThrow();
+      const thirdEngine = capturedEngines[capturedEngines.length - 1];
+      expect(thirdEngine).not.toBe(secondEngine);
+    });
+
+    it("does not initialize engine or mutate global singleton during SSR renderToString", () => {
+      getAnalyticsEngine()?.destroy();
+      const beforeEngine = getAnalyticsEngine();
+
+      let ssrEngine: unknown = "unset";
+      function SsrConsumer() {
+        const { engine } = useAnalytics();
+        ssrEngine = engine;
+        return <div>SSR Child</div>;
+      }
+
+      const html = renderToString(
+        <AnalyticsProvider
+          config={{
+            appId: "ssr-no-global-mutation",
+            adapters: [mockAdapter],
+            autoTrackDom: false,
+            autoTrackPages: false,
+          }}
+        >
+          <SsrConsumer />
+        </AnalyticsProvider>
+      );
+
+      expect(html).toContain("SSR Child");
+      expect(ssrEngine).toBeNull();
+      expect(getAnalyticsEngine()).toBe(beforeEngine);
+    });
+
+    it("invokes onError via ref on initial mount in production mode without skipping", () => {
+      const prevNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const onErrorSpy = vi.fn();
+        const faultyAdapter: AnalyticsAdapter = {
+          name: "faulty_initial_prod_adapter",
+          onInit: () => {
+            throw new Error("Initial mount failure in production");
+          },
+          track: vi.fn(),
+        };
+
+        render(
+          <AnalyticsProvider
+            config={{
+              appId: "prod-initial-error",
+              adapters: [faultyAdapter],
+              autoTrackDom: false,
+              autoTrackPages: false,
+            }}
+            onError={onErrorSpy}
+          >
+            <div>Child</div>
+          </AnalyticsProvider>
+        );
+
+        expect(onErrorSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "Initial mount failure in production" })
+        );
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+      }
     });
   });
 });

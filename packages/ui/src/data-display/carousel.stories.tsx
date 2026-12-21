@@ -74,27 +74,27 @@ type Story = StoryObj<typeof meta>;
 
 const SLIDES = [
   {
-    title: "Acme Corporation",
+    title: "Abeta Cloud",
     subtitle: "Cloud infrastructure · New York",
     bg: "bg-emerald-50 dark:bg-emerald-950/20",
   },
   {
-    title: "Globex Industries",
+    title: "Abeta Systems",
     subtitle: "Enterprise systems · London",
     bg: "bg-amber-50  dark:bg-amber-950/20",
   },
   {
-    title: "Soylent Tech",
+    title: "Abeta Analytics",
     subtitle: "Data platforms · San Francisco",
     bg: "bg-rose-50   dark:bg-rose-950/20",
   },
   {
-    title: "Initech Solutions",
+    title: "Abeta Labs",
     subtitle: "Developer tooling · Austin",
     bg: "bg-sky-50    dark:bg-sky-950/20",
   },
   {
-    title: "Umbrella Software",
+    title: "Abeta Security",
     subtitle: "Security analytics · Seattle",
     bg: "bg-violet-50 dark:bg-violet-950/20",
   },

@@ -55,7 +55,7 @@ export const Default: Story = {
         <dl className="space-y-2 text-sm py-1">
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Client</dt>
-            <dd className="font-medium">Acme Corporation</dd>
+            <dd className="font-medium">Abeta Cloud</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Amount</dt>
@@ -95,7 +95,7 @@ export const WithSeparator: Story = {
     <Card className="w-[360px]">
       <CardHeader>
         <CardTitle>Company Profile</CardTitle>
-        <CardDescription>Acme Corp · ORG-001</CardDescription>
+        <CardDescription>Abeta Cloud · ORG-001</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center gap-3 py-1">
@@ -104,7 +104,7 @@ export const WithSeparator: Story = {
             <AvatarFallback>AC</AvatarFallback>
           </Avatar>
           <div>
-            <p className="font-semibold text-sm">Acme Corporation</p>
+            <p className="font-semibold text-sm">Abeta Cloud</p>
             <p className="text-xs text-muted-foreground">
               Cloud Infrastructure · San Francisco, CA
             </p>

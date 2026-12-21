@@ -1,8 +1,12 @@
 import * as React from 'react';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import * as vm from 'node:vm';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import axe from 'axe-core';
+import { AuthClient } from '../../../auth/src/core/auth-client';
+import type { AuthClientAdapter } from '../../../auth/src/types/client';
 import {
   PushClient,
   MockPushAdapter,
@@ -18,6 +22,10 @@ import {
 } from '../index';
 import { FcmPushAdapter } from '../fcm/index';
 import { attachWebPushHandlers, type ServiceWorkerScopeLike } from '../sw/index';
+import {
+  MAX_SSE_BUFFER_LENGTH,
+  startAuthenticatedSseStream,
+} from '../react/sse-stream';
 import {
   PushProvider,
   PushPermissionBanner,
@@ -183,6 +191,8 @@ describe('@abeta.dev/push core utilities', () => {
     expect(sanitizePushUrl('https://app.abeta.dev/pay/1', 'https://app.abeta.dev')).toBe('/pay/1');
     expect(sanitizePushUrl('https://evil.example/phish', 'https://app.abeta.dev')).toBe('/');
     expect(sanitizePushUrl('//evil.example/phish')).toBe('/');
+    expect(sanitizePushUrl('/..//evil.example/phish')).toBe('/');
+    expect(sanitizePushUrl('https://user:pass@app.abeta.dev/pay/1', 'https://app.abeta.dev')).toBe('/');
     expect(sanitizePushUrl('/orders\\evil')).toBe('/');
     expect(sanitizePushUrl('javascript:alert(1)')).toBe('/');
   });
@@ -989,5 +999,402 @@ describe('@abeta.dev/push/react accessible UI components', () => {
         });
       }
     }
+  });
+
+  it('wires real @abeta.dev/auth/core AuthClient into PushClient.bindAuthLogout without crashing on 0-arg subscribe, seeds initial state, and handles reauth_required', async () => {
+    const createAuthAdapter = (): AuthClientAdapter => ({
+      login: async () => ({
+        accessToken: 'tok_live_1',
+        expiresAt: Date.now() + 3_600_000,
+        user: { id: 'u-1', email: 'user@example.com' },
+      }),
+      signup: async () => ({ identifier: 'user@example.com' }),
+      inspectActivation: async () => ({ valid: true }),
+      completeActivation: async () => undefined,
+      resendActivation: async () => ({ identifier: 'user@example.com' }),
+      inspectInvitation: async () => ({ valid: true }),
+      acceptInvitation: async () => ({ accepted: true }),
+      forgotPassword: async () => undefined,
+      inspectPasswordReset: async () => ({ valid: true }),
+      resetPassword: async () => undefined,
+      changePassword: async () => undefined,
+      me: async () => ({ id: 'u-1', email: 'user@example.com' }),
+      refresh: async () => null,
+      logout: async () => undefined,
+    });
+
+    // Scenario A: AuthClient is ALREADY authenticated BEFORE bindAuthLogout is called -> logout revokes push
+    const authClientA = new AuthClient({
+      adapter: createAuthAdapter(),
+      csrf: { getToken: async () => 'csrf-1' },
+    });
+    await authClientA.login({ email: 'user@example.com', password: 'secret' });
+    expect(authClientA.getSnapshot().status).toBe('authenticated');
+
+    const adapterA = new MockPushAdapter();
+    const { transport: transportA, revoked: revokedA } = createMemoryTransport();
+    const pushClientA = new PushClient({ adapter: adapterA, transport: transportA });
+    await pushClientA.subscribe();
+    expect(pushClientA.getSnapshot().isSubscribed).toBe(true);
+
+    const unbindA = pushClientA.bindAuthLogout(authClientA);
+    await authClientA.logout();
+
+    await waitFor(() => {
+      expect(pushClientA.getSnapshot().isSubscribed).toBe(false);
+    });
+    expect(revokedA).toHaveLength(1);
+    unbindA();
+    pushClientA.destroy();
+    authClientA.destroy();
+
+    // Scenario B: AuthClient transitions authenticated -> reauth_required (e.g., changePassword) -> revokes push
+    const authClientB = new AuthClient({
+      adapter: createAuthAdapter(),
+      csrf: { getToken: async () => 'csrf-2' },
+    });
+    const adapterB = new MockPushAdapter();
+    const { transport: transportB, revoked: revokedB } = createMemoryTransport();
+    const pushClientB = new PushClient({ adapter: adapterB, transport: transportB });
+    const unbindB = pushClientB.bindAuthLogout(authClientB);
+
+    await authClientB.login({ email: 'user@example.com', password: 'secret' });
+    await pushClientB.subscribe();
+    expect(pushClientB.getSnapshot().isSubscribed).toBe(true);
+
+    await authClientB.changePassword({ currentPassword: 'secret', newPassword: 'new-secret' });
+    expect(authClientB.getSnapshot().status).toBe('reauth_required');
+
+    await waitFor(() => {
+      expect(pushClientB.getSnapshot().isSubscribed).toBe(false);
+    });
+    expect(revokedB).toHaveLength(1);
+    unbindB();
+    pushClientB.destroy();
+    authClientB.destroy();
+  });
+
+  it('awaits in-flight subscribe() and then runs unsubscribe() instead of returning early', async () => {
+    let releaseRegister: (() => void) | null = null;
+    const adapter = new MockPushAdapter();
+    const unsubscribeAdapterSpy = vi.spyOn(adapter, 'unsubscribe');
+    const { transport, revoked } = createMemoryTransport();
+    const origRegister = transport.registerDevice;
+    transport.registerDevice = vi.fn(async (reg) => {
+      await new Promise<void>((resolve) => {
+        releaseRegister = resolve;
+      });
+      return origRegister(reg);
+    });
+
+    const client = new PushClient({ adapter, transport });
+    const subPromise = client.subscribe();
+    await waitFor(() => expect(releaseRegister).not.toBeNull());
+
+    // Logout triggers unsubscribe() while subscribe() is still in flight
+    const unsubPromise = client.unsubscribe();
+    releaseRegister!();
+
+    await Promise.all([subPromise, unsubPromise]);
+
+    expect(unsubscribeAdapterSpy).toHaveBeenCalledTimes(1);
+    expect(revoked).toHaveLength(1);
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+    client.destroy();
+  });
+
+  it('registers notificationclick and validates icon URLs in templates/firebase-messaging-sw.js', async () => {
+    let bgHandler: ((payload: Record<string, unknown>) => unknown) | null = null;
+    const swListeners = new Map<string, (event: unknown) => void>();
+    const shown: Array<{ title: string; opts: { icon: string; data: { clickPath: string } } }> = [];
+    const openedWindows: string[] = [];
+    const focusedClients: string[] = [];
+    const navigatedUrls: string[] = [];
+
+    const swSelf = {
+      location: { origin: 'https://app.abeta.dev' },
+      addEventListener: (type: string, fn: (event: unknown) => void) => {
+        swListeners.set(type, fn);
+      },
+      registration: {
+        showNotification: (title: string, opts: { icon: string; data: { clickPath: string } }) => {
+          shown.push({ title, opts });
+        },
+      },
+      clients: {
+        matchAll: async () => [
+          {
+            url: 'https://app.abeta.dev/inbox',
+            focus: async () => {
+              focusedClients.push('focused');
+            },
+            navigate: async (url: string) => {
+              navigatedUrls.push(url);
+            },
+          },
+        ],
+        openWindow: async (url: string) => {
+          openedWindows.push(url);
+          return null;
+        },
+      },
+    };
+
+    const nodeRequire = createRequire(import.meta.url);
+    const swTemplatePath = nodeRequire.resolve('../../templates/firebase-messaging-sw.js');
+    const source = readFileSync(swTemplatePath, 'utf8');
+
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
+    vm.runInNewContext(source, {
+      self: swSelf,
+      URL,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => unknown) => {
+            bgHandler = fn;
+          },
+        }),
+      },
+    });
+
+    expect(bgHandler).not.toBeNull();
+    expect(swListeners.has('notificationclick')).toBe(true);
+
+    // Icon URL validation blocks javascript:, data:, //, /..//, backslash, and cross-origin http:
+    for (const badIcon of [
+      'javascript:alert(1)',
+      'data:image/svg+xml,<svg onload=alert(1)>',
+      '//evil.example/track.png',
+      '/..//evil.example/track.png',
+      '/\\evil.example/icon.png',
+      'http://evil.example/track.png',
+      '/icons/ok\r\n.png',
+    ]) {
+      bgHandler!({ notification: { title: 'T', body: 'B', icon: badIcon }, data: { clickPath: '/ok' } });
+      expect(shown.at(-1)?.opts.icon).toBe('/icons/icon-192.png');
+    }
+
+    // Path-normalized protocol-relative clickPath is rejected to '/'
+    bgHandler!({ notification: { title: 'T', body: 'B' }, data: { clickPath: '/..//evil.example/hijack' } });
+    expect(shown.at(-1)?.opts.data.clickPath).toBe('/');
+
+    bgHandler!({
+      notification: { title: 'T', body: 'B', icon: '/icons/custom.png' },
+      data: { clickPath: '/orders/99' },
+    });
+    expect(shown.at(-1)?.opts.icon).toBe('/icons/custom.png');
+
+    // notificationclick sanitizes evil clickPath to same-origin '/'
+    const close = vi.fn();
+    const waitPromises: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: 'https://evil.example/phish' }, close },
+      waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
+    });
+    await Promise.all(waitPromises);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(focusedClients).toEqual(['focused']);
+    expect(navigatedUrls).toEqual(['https://app.abeta.dev/']);
+    expect(openedWindows).toEqual([]);
+
+    // Valid relative path focuses & navigates same-origin window
+    const waitPromises2: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/orders/99?tab=track' }, close },
+      waitUntil: (p: Promise<unknown>) => waitPromises2.push(p),
+    });
+    await Promise.all(waitPromises2);
+    expect(navigatedUrls.at(-1)).toBe('https://app.abeta.dev/orders/99?tab=track');
+  });
+
+  it('hardens startAuthenticatedSseStream against 401/403 retry storms, immediate server-close resets, jitterless backoff, and >256 KiB buffers', async () => {
+    vi.useFakeTimers();
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      // 1. Stop retrying on HTTP 401 and 403 and notify caller
+      for (const status of [401, 403] as const) {
+        const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status }));
+        const onAuthError = vi.fn();
+        const onError = vi.fn();
+        const stop = startAuthenticatedSseStream(
+          async () => ({
+            url: 'https://bff.example/stream',
+            headers: {},
+            credentials: 'include',
+            fetchFn: fetchMock,
+          }),
+          { onEvent: vi.fn(), onAuthError, onError },
+        );
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(onAuthError).toHaveBeenCalledWith(status);
+        expect(onError).toHaveBeenCalledWith(status);
+        stop();
+      }
+
+      // 2. Immediate server-close without receiving any event does NOT reset backoff to 0, and applies randomized jitter (0.5 * cap)
+      let connectCount = 0;
+      const immediateCloseFetch = vi.fn<typeof fetch>(async () => {
+        connectCount += 1;
+        const emptyStream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.close();
+          },
+        });
+        return new Response(emptyStream, { status: 200 });
+      });
+
+      const stopClose = startAuthenticatedSseStream(
+        async () => ({
+          url: 'https://bff.example/stream',
+          headers: {},
+          credentials: 'include',
+          fetchFn: immediateCloseFetch,
+        }),
+        { onEvent: vi.fn() },
+      );
+
+      // attempt 0 closes -> delay = 0.5 * 1000 = 500ms -> attempt 1 closes -> delay = 0.5 * 2000 = 1000ms -> attempt 2 closes -> delay = 0.5 * 4000 = 2000ms
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectCount).toBe(1);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectCount).toBe(2);
+      // At +500ms more (1000ms total), should NOT have reconnected yet because attempt escalated to 1 (1000ms delay)
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectCount).toBe(2);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectCount).toBe(3);
+      stopClose();
+
+      // 3. Buffer cap (> 256 KiB without delimiter) cancels stream and reports error instead of growing unboundedly
+      const encoder = new TextEncoder();
+      const onOverflowError = vi.fn();
+      const onOverflowEvent = vi.fn();
+      let readerCancelled = false;
+      const overflowFetch = vi.fn<typeof fetch>(async () => {
+        const chunk = encoder.encode('a'.repeat(100_000));
+        let sent = 0;
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (sent < 4) {
+              sent += 1;
+              controller.enqueue(chunk);
+            }
+          },
+          cancel() {
+            readerCancelled = true;
+          },
+        });
+        return new Response(stream, { status: 200 });
+      });
+
+      const stopOverflow = startAuthenticatedSseStream(
+        async () => ({
+          url: 'https://bff.example/stream',
+          headers: {},
+          credentials: 'include',
+          fetchFn: overflowFetch,
+        }),
+        { onEvent: onOverflowEvent, onError: onOverflowError },
+      );
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(MAX_SSE_BUFFER_LENGTH).toBe(256 * 1024);
+      expect(onOverflowError).toHaveBeenCalled();
+      expect(onOverflowEvent).not.toHaveBeenCalled();
+      expect(readerCancelled).toBe(true);
+      stopOverflow();
+
+      // 4. Multi-byte UTF-8 split across chunks, split \r + \n boundary, and \r\r CR-only frames parse cleanly
+      const utf8Events: Array<{ name: string; data: string }> = [];
+      const emojiBytes = encoder.encode('event: notification\r\ndata: Hi 🚀');
+      const splitPoint = emojiBytes.length - 2; // Split 4-byte emoji mid-codepoint
+      const part1 = emojiBytes.slice(0, splitPoint);
+      const part2 = new Uint8Array([
+        ...emojiBytes.slice(splitPoint),
+        ...encoder.encode('\r'),
+      ]);
+      const part3 = encoder.encode('\ndata: line2\r\n\r\ndata: cr-only\r\r');
+      let utf8Calls = 0;
+      const utf8Fetch = vi.fn<typeof fetch>(async () => {
+        utf8Calls += 1;
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (utf8Calls === 1) {
+              controller.enqueue(part1);
+              controller.enqueue(part2);
+              controller.enqueue(part3);
+            }
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200 });
+      });
+
+      const stopUtf8 = startAuthenticatedSseStream(
+        async () => ({
+          url: 'https://bff.example/stream',
+          headers: {},
+          credentials: 'include',
+          fetchFn: utf8Fetch,
+        }),
+        { onEvent: (name, data) => utf8Events.push({ name, data }) },
+      );
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(utf8Events).toEqual([
+        { name: 'notification', data: 'Hi 🚀\nline2' },
+        { name: 'message', data: 'cr-only' },
+      ]);
+      stopUtf8();
+    } finally {
+      randomSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('prevents stale init() from overwriting unsubscribe(), always revokes backend device on adapter failure, and unbinds auth listeners on destroy()', async () => {
+    let releaseInitSub: ((val: { transport: 'web_vapid'; subscription: { endpoint: string; keys: { p256dh: string; auth: string } } } | null) => void) | null = null;
+    const adapter = new MockPushAdapter();
+    adapter.getExistingSubscription = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          releaseInitSub = resolve;
+        }),
+    );
+    const { transport, revoked } = createMemoryTransport();
+    const client = new PushClient({ adapter, transport });
+
+    // Start init() which will eventually report an existing subscription, but logout/unsubscribe runs before init resolves
+    const initPromise = client.init();
+    await client.subscribe();
+    expect(client.getSnapshot().isSubscribed).toBe(true);
+
+    // Even if local adapter.unsubscribe() throws, backend revokeDevice() MUST still be called
+    adapter.unsubscribe = vi.fn(async () => {
+      throw new Error('SW unreachable');
+    });
+    await client.unsubscribe();
+    expect(revoked).toHaveLength(1);
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+
+    // Now stale init() resolves with old subscription -> MUST NOT resurrect isSubscribed: true
+    releaseInitSub?.({
+      transport: 'web_vapid',
+      subscription: { endpoint: 'https://push.example/stale', keys: { p256dh: 'p', auth: 'a' } },
+    });
+    await initPromise;
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+
+    // bindAuthLogout listeners must be cleaned up automatically on client.destroy()
+    const authUnsubSpy = vi.fn();
+    client.bindAuthLogout({
+      subscribe: () => authUnsubSpy,
+    });
+    client.destroy();
+    expect(authUnsubSpy).toHaveBeenCalledTimes(1);
   });
 });

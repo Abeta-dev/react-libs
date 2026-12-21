@@ -183,19 +183,22 @@ function readTimestamp(storage: ChunkRecoveryStorageLike | null, key: string): n
   try {
     const raw = storage.getItem(key);
     if (!raw) return null;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) ? parsed : null;
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
-function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): void {
-  if (!storage) return;
+function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): boolean {
+  if (!storage) return false;
   try {
     storage.setItem(key, String(ts));
+    return true;
   } catch {
-    // Ignore quota or privacy-mode storage errors; in-memory fallback still guards loops.
+    return false;
   }
 }
 
@@ -256,7 +259,7 @@ function resolveEventTarget(target?: ChunkEventTargetLike | null): ChunkEventTar
 }
 
 function isWithinCooldown(previousMs: number | null, currentMs: number, cooldownMs: number): boolean {
-  return previousMs !== null && currentMs >= previousMs && currentMs - previousMs < cooldownMs;
+  return previousMs !== null && Math.abs(currentMs - previousMs) < cooldownMs;
 }
 
 function resolveFiniteNonNegative(value: number | undefined, fallback: number): number {
@@ -301,10 +304,17 @@ export function createChunkRecoveryHandler(
     if (!triggerReload) {
       return { recovered: false, reason: "unavailable" };
     }
+    const persisted = writeTimestamp(storage, storageKey, currentMs);
+    if (!persisted) {
+      return { recovered: false, reason: "unavailable" };
+    }
     lastAttemptMs = currentMs;
-    writeTimestamp(storage, storageKey, currentMs);
     beforeReload?.();
-    options?.onRecover?.(error);
+    try {
+      options?.onRecover?.(error);
+    } catch {
+      // Never allow an observational onRecover hook to block recovery reload.
+    }
     triggerReload();
     return { recovered: true, reason: "reloaded" };
   };

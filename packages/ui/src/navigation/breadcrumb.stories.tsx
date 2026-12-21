@@ -52,7 +52,7 @@ export const Default: Story = {
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage>Acme Corporation</BreadcrumbPage>
+          <BreadcrumbPage>Abeta Cloud</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
@@ -60,7 +60,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getByRole('navigation', { name: 'breadcrumb' })).toBeInTheDocument();
-    expect(canvas.getByText('Acme Corporation')).toHaveAttribute('aria-current', 'page');
+    expect(canvas.getByText('Abeta Cloud')).toHaveAttribute('aria-current', 'page');
   },
 };
 

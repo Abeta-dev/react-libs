@@ -410,7 +410,7 @@
       "version": "0.33.1",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./utils & ./hooks Facades over @abeta.dev/core, and 44 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 20 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -1480,7 +1480,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 33,
+          "symbolCount": 34,
           "symbols": [
             "ClampedCanvasBacking",
             "DEFAULT_PDF_VIEWER_LABELS",
@@ -1512,6 +1512,7 @@
             "configurePdfWorker",
             "getSandboxedPdfOptions",
             "isSafePdfUrl",
+            "isSafePdfWorkerSrc",
             "resolvePdfViewerLabels",
             "triggerPdfDownload",
             "triggerPdfPrint"
@@ -1523,7 +1524,7 @@
           "runtime": "browser-worker-client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 31,
+          "symbolCount": 32,
           "symbols": [
             "ClampedCanvasBacking",
             "DEFAULT_PDF_VIEWER_LABELS",
@@ -1553,6 +1554,7 @@
             "configurePdfWorker",
             "getSandboxedPdfOptions",
             "isSafePdfUrl",
+            "isSafePdfWorkerSrc",
             "resolvePdfViewerLabels",
             "triggerPdfDownload",
             "triggerPdfPrint"
@@ -2337,6 +2339,52 @@
           ]
         },
         {
+          "subpath": "./mobile-bottom-nav",
+          "importPath": "@abeta.dev/ui/mobile-bottom-nav",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "MobileBottomNav",
+            "MobileBottomNavProps",
+            "MobileNavItem"
+          ]
+        },
+        {
+          "subpath": "./skeleton",
+          "importPath": "@abeta.dev/ui/skeleton",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Skeleton"
+          ]
+        },
+        {
+          "subpath": "./label",
+          "importPath": "@abeta.dev/ui/label",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Label"
+          ]
+        },
+        {
+          "subpath": "./textarea",
+          "importPath": "@abeta.dev/ui/textarea",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Textarea"
+          ]
+        },
+        {
           "subpath": "./style.css",
           "importPath": "@abeta.dev/ui/style.css",
           "runtime": "css",
@@ -2546,7 +2594,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 11,
+          "symbolCount": 12,
           "symbols": [
             "AmountSummaryCardIndia",
             "AmountSummaryCardIndiaProps",
@@ -2555,6 +2603,7 @@
             "LanguageToggle",
             "LanguageToggleProps",
             "UpiQrCard",
+            "UpiQrCardLabels",
             "UpiQrCardProps",
             "UpiQrDataUrlOptions",
             "UpiQrEngine",
@@ -2567,9 +2616,10 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 5,
+          "symbolCount": 6,
           "symbols": [
             "UpiQrCard",
+            "UpiQrCardLabels",
             "UpiQrCardProps",
             "UpiQrDataUrlOptions",
             "UpiQrEngine",
@@ -2946,7 +2996,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 32,
+          "symbolCount": 33,
           "symbols": [
             "AnalyticsAdapter",
             "AnalyticsConfig",
@@ -2966,6 +3016,7 @@
             "GoogleAnalyticsAdapterOptions",
             "HttpAdapter",
             "HttpAdapterOptions",
+            "MAX_KEEPALIVE_BYTES",
             "MixpanelAdapter",
             "MixpanelAdapterOptions",
             "MixpanelClient",
@@ -3037,8 +3088,9 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 42,
+          "symbolCount": 43,
           "symbols": [
+            "AuthLogoutSnapshot",
             "AuthLogoutSubscribable",
             "BffPushTransportOptions",
             "MarkNotificationsReadInput",
@@ -3366,7 +3418,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 24,
+          "symbolCount": 25,
           "symbols": [
             "AnalyticsAdapter",
             "AnalyticsConfig",
@@ -3383,6 +3435,7 @@
             "GoogleAnalyticsAdapterOptions",
             "HttpAdapter",
             "HttpAdapterOptions",
+            "MAX_KEEPALIVE_BYTES",
             "MixpanelAdapter",
             "MixpanelAdapterOptions",
             "MixpanelClient",

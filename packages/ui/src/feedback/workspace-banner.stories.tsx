@@ -39,7 +39,7 @@ const meta = {
     },
   },
   args: {
-    title: 'Acme Global Logistics',
+    title: 'Abeta Global Logistics',
     subtitle: 'Primary Production Workspace • US-East Region',
     icon: Building2,
     gradientClassName: 'from-slate-900 to-slate-800',

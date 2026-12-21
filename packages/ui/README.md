@@ -23,7 +23,7 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 17 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
+> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 20 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
 
 ### Optional Peer Install Matrix (Summary — Authoritative Table in [`COMPATIBILITY.md`](../../COMPATIBILITY.md))
 
@@ -244,7 +244,7 @@ export default function App() {
               { key: "po", header: "PO #", sortable: true },
               { key: "vendor", header: "Vendor" },
             ]}
-            data={[{ po: "PO-1042", vendor: "Acme Industrial" }]}
+            data={[{ po: "PO-1042", vendor: "Abeta Industrial" }]}
           />
           <Button onClick={() => toast({ title: "Synced orders" })}>
             Sync Now

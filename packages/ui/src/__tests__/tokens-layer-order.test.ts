@@ -1,8 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  hasNestedAtPropertyRule,
+  hoistAtPropertyAndWrapLayer,
+} from "../../scripts/build-css.mjs";
 
 const REPO_ROOT = resolve(process.cwd());
 const TAILWIND_BIN = join(REPO_ROOT, "node_modules", ".bin", "tailwindcss");
@@ -87,7 +91,7 @@ function effectiveLayerOrder(css: string): string[] {
   return order;
 }
 
-describe("Tailwind CSS v4.3 @layer order & host-token overrides (UP-15)", () => {
+describe("Tailwind CSS @layer order & host-token overrides", () => {
   it("keeps @layer utilities above components and appends zero layers after utilities when tokens-base.css is imported AFTER tailwindcss (oklch host)", () => {
     const css = compileCss(join(REPO_ROOT, "examples", "host-tokens-oklch.css"));
     const order = effectiveLayerOrder(css);
@@ -232,6 +236,74 @@ describe("Tailwind CSS v4.3 @layer order & host-token overrides (UP-15)", () => 
       expect(css.slice(compIdx)).toContain(".hover-elevate");
       expect(css.slice(utilIdx, compIdx)).toContain("transition-property: none");
       expect(css).toContain("oklch(0.65 0.2 30)");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("hoists all @property rules to top-level CSS outside @layer abeta-ui / @layer react-libs", () => {
+    // Compile the real standalone Tailwind v4 bundle and run the exact build-css hoisting pipeline
+    const rawMinified = compileCss(join(REPO_ROOT, "packages/ui/src/styles/tailwind-bundle.css"));
+    const wrapped = hoistAtPropertyAndWrapLayer(rawMinified, "abeta-ui");
+
+    expect(wrapped).toContain("@layer abeta-ui {");
+    expect(hasNestedAtPropertyRule(wrapped)).toBe(false);
+
+    // Every @property declaration must appear BEFORE @layer abeta-ui { at brace depth 0
+    const layerStartIdx = wrapped.indexOf("@layer abeta-ui {");
+    expect(layerStartIdx).toBeGreaterThan(0);
+    expect(wrapped.slice(0, layerStartIdx)).toMatch(/@property\s+--/);
+    const insideLayer = wrapped.slice(layerStartIdx);
+    expect(insideLayer).not.toMatch(/@property\s+--/);
+
+    // Verify helper actively fails on invalid nested @property inside @layer
+    const invalidCss = '@layer abeta-ui { @property --tw-bad { syntax: "*"; inherits: false; } }';
+    expect(hasNestedAtPropertyRule(invalidCss)).toBe(true);
+
+    // Also verify built dist/style.css artifacts on disk when present
+    for (const rel of ["packages/ui/dist/style.css", "dist/style.css"]) {
+      const full = join(REPO_ROOT, rel);
+      if (existsSync(full)) {
+        const built = readFileSync(full, "utf8");
+        expect(hasNestedAtPropertyRule(built), `${rel} must never nest @property inside @layer`).toBe(false);
+      }
+    }
+  });
+
+  it("uses @theme default inline in tokens-base.css so host semantic @theme tokens win regardless of import order", () => {
+    const uiTokens = readFileSync(join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css"), "utf8");
+    expect(uiTokens).not.toMatch(/@theme\s+inline\s*\{/);
+    expect(uiTokens).toMatch(/@theme\s+default\s+inline\s*\{/);
+
+    const dir = mkdtempSync(join(tmpdir(), "abeta-tw4-theme-default-"));
+    const input = join(dir, "app.css");
+    const sample = join(dir, "sample.html");
+    const out = join(dir, "out.css");
+    try {
+      writeFileSync(sample, '<div class="bg-primary text-primary-foreground bg-background">ok</div>', "utf8");
+      const twEntry = join(REPO_ROOT, "node_modules", "tailwindcss", "index.css").replace(/\\/g, "/");
+      writeFileSync(
+        input,
+        [
+          `@import "${twEntry}";`,
+          // Host defines semantic @theme tokens BEFORE importing tokens-base.css
+          "@theme { --color-primary: oklch(0.58 0.22 260); --color-background: #fafafa; }",
+          `@import "${join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css").replace(/\\/g, "/")}";`,
+          `@source "${sample.replace(/\\/g, "/")}";`,
+        ].join("\n"),
+        "utf8"
+      );
+      execFileSync(TAILWIND_BIN, ["-i", input, "-o", out], {
+        cwd: REPO_ROOT,
+        stdio: "pipe",
+        encoding: "utf8",
+      });
+      const css = readFileSync(out, "utf8");
+      // Host @theme tokens MUST win even though tokens-base.css was imported afterwards
+      expect(css).toContain("oklch(0.58 0.22 260)");
+      expect(css).toContain("#fafafa");
+      expect(css).not.toMatch(/\.bg-primary\s*\{[^}]*var\(--abeta-primary\)/);
+      expect(css).not.toMatch(/\.bg-background\s*\{[^}]*var\(--abeta-surface\)/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -139,6 +139,68 @@ describe("AnalyticsEngine", () => {
     expect(event2.page.path).toBe("/settings");
   });
 
+  it("scrubs sensitive query parameters and credentials from href, search, and referrer", async () => {
+    const prevLocation = { ...mockWindow.location };
+    const doc = (globalThis as unknown as { document: { referrer: string } }).document;
+    const prevReferrer = doc.referrer;
+    try {
+      mockWindow.location.href =
+        "https://user:pass123@app.example.test/oauth/callback?code=oauth_code_99&token=tok_secret&api_key=key_abc&secret=s1&auth=a1&password=pw1&tab=billing";
+      mockWindow.location.pathname = "/oauth/callback";
+      mockWindow.location.search =
+        "?code=oauth_code_99&token=tok_secret&api_key=key_abc&secret=s1&auth=a1&password=pw1&tab=billing";
+      doc.referrer = "https://idp.example.test/authorize?access_token=ref_tok_88&next=home";
+
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+
+      const evt = engine.track("oauth_landed");
+      await engine.flush();
+
+      expect(evt.page.url).not.toContain("oauth_code_99");
+      expect(evt.page.url).not.toContain("tok_secret");
+      expect(evt.page.url).not.toContain("key_abc");
+      expect(evt.page.url).not.toContain("pass123");
+      expect(evt.page.url).toContain("tab=billing");
+      expect(evt.page.url).toContain("code=REDACTED");
+      expect(evt.page.url).toContain("token=REDACTED");
+      expect(evt.page.path).not.toContain("tok_secret");
+      expect(evt.page.path).not.toContain("pw1");
+      expect(evt.page.path).toContain("tab=billing");
+      expect(evt.page.referrer).not.toContain("ref_tok_88");
+      expect(evt.page.referrer).toContain("access_token=REDACTED");
+      expect(evt.page.referrer).toContain("next=home");
+
+      const customPageEvt = engine.trackPageView({
+        url: "https://app.example.test/reset?token=reset_999&step=2",
+        path: "/reset?password=p_secret&step=2",
+      });
+      expect(customPageEvt.page.url).not.toContain("reset_999");
+      expect(customPageEvt.page.url).toContain("step=2");
+      expect(customPageEvt.page.path).not.toContain("p_secret");
+      expect(customPageEvt.page.path).toContain("step=2");
+
+      // Relative path hash fragments without '?' and camelCase secret params must also be scrubbed
+      const hashOnlyEvt = engine.trackPageView({
+        path: "/oauth/callback#access_token=frag_tok_777&sessionToken=sess_888&tab=overview",
+      });
+      expect(hashOnlyEvt.page.path).not.toContain("frag_tok_777");
+      expect(hashOnlyEvt.page.path).not.toContain("sess_888");
+      expect(hashOnlyEvt.page.path).toContain("access_token=REDACTED");
+      expect(hashOnlyEvt.page.path).toContain("sessionToken=REDACTED");
+      expect(hashOnlyEvt.page.path).toContain("tab=overview");
+    } finally {
+      mockWindow.location.href = prevLocation.href;
+      mockWindow.location.pathname = prevLocation.pathname;
+      mockWindow.location.search = prevLocation.search;
+      doc.referrer = prevReferrer;
+    }
+  });
+
   describe("Batching and flush intervals", () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -471,6 +533,7 @@ describe("AnalyticsEngine", () => {
         engine.destroy();
         engine.destroy();
       }).not.toThrow();
+      expect(getAnalyticsEngine()).toBeNull();
     });
 
     it("destroys previous instance when initAnalytics is called again", () => {

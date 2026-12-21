@@ -195,6 +195,16 @@ describe('PdfViewer Component', () => {
   it('handles print button click by creating hidden iframe and triggering print', async () => {
     const printSpy = vi.fn();
     const origCreateElement = document.createElement.bind(document);
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/pdf' }),
+      arrayBuffer: async () => pdfBytes.buffer,
+    } as unknown as Response);
+    const createObjectURLSpy = vi.fn(() => 'blob:https://app.example/print-sample');
+    const revokeObjectURLSpy = vi.fn();
+    window.URL.createObjectURL = createObjectURLSpy;
+    window.URL.revokeObjectURL = revokeObjectURLSpy;
 
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string, ...args) => {
       const el = origCreateElement(tagName, ...args);
@@ -219,6 +229,7 @@ describe('PdfViewer Component', () => {
     await waitFor(() => {
       expect(printSpy).toHaveBeenCalledTimes(1);
     });
+    expect(fetchSpy).toHaveBeenCalledWith('https://example.com/print-sample.pdf', { method: 'GET' });
   });
 
   it('handles print button click with File object', async () => {
@@ -244,7 +255,7 @@ describe('PdfViewer Component', () => {
     const createObjectURLSpy = vi.fn(() => 'blob:mock-print-url');
     window.URL.createObjectURL = createObjectURLSpy;
 
-    const mockFile = new File(['content'], 'printable.pdf', { type: 'application/pdf' });
+    const mockFile = new File(['%PDF-1.4\ncontent'], 'printable.pdf', { type: 'application/pdf' });
     render(<PdfViewer file={mockFile} showPrint />);
     const printBtn = await screen.findByRole('button', { name: /print/i });
     fireEvent.click(printBtn);
@@ -345,6 +356,15 @@ describe('PdfViewer Component', () => {
   });
 
   it('allows safe URL schemes in handlePrint', async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/pdf' }),
+      arrayBuffer: async () => pdfBytes.buffer,
+    } as unknown as Response);
+    window.URL.createObjectURL = vi.fn(() => 'blob:https://app.example/test-pdf');
+    window.URL.revokeObjectURL = vi.fn();
+
     render(<PdfViewer file="https://example.com/test.pdf" showPrint={true} />);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
@@ -352,7 +372,9 @@ describe('PdfViewer Component', () => {
 
     const appendChildSpy = vi.spyOn(document.body, 'appendChild');
     fireEvent.click(screen.getByRole('button', { name: /print/i }));
-    expect(appendChildSpy).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(appendChildSpy).toHaveBeenCalled();
+    });
     appendChildSpy.mockRestore();
   });
 });

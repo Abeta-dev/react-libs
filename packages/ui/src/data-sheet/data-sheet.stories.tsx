@@ -177,8 +177,8 @@ interface InvoiceRecord {
 }
 
 const ALL_INVOICES: InvoiceRecord[] = [
-  { id: "inv-1", invoiceNo: "INV-2026-001", vendor: "Acme Precision", amountInr: 125000, status: "paid" },
-  { id: "inv-2", invoiceNo: "INV-2026-002", vendor: "Bharat Logistics", amountInr: 84500, status: "due_soon" },
+  { id: "inv-1", invoiceNo: "INV-2026-001", vendor: "Abeta Precision", amountInr: 125000, status: "paid" },
+  { id: "inv-2", invoiceNo: "INV-2026-002", vendor: "Abeta Logistics", amountInr: 84500, status: "due_soon" },
   { id: "inv-3", invoiceNo: "INV-2026-003", vendor: "Deccan Controls", amountInr: 312000, status: "overdue" },
   { id: "inv-4", invoiceNo: "INV-2026-004", vendor: "Kaveri Plastics", amountInr: 56000, status: "review" },
   { id: "inv-5", invoiceNo: "INV-2026-005", vendor: "Narmada Steel", amountInr: 198000, status: "draft" },

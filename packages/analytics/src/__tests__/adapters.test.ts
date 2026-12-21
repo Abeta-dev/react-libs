@@ -116,6 +116,37 @@ describe("Analytics Adapters", () => {
         "HttpAdapter delivery failed: HTTP 503 Service Unavailable"
       );
     });
+
+    it("enables keepalive for batches <= 60 KiB and omits keepalive for batches > 60 KiB", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      global.fetch = fetchMock;
+
+      const adapter = new HttpAdapter({
+        endpoint: "https://telemetry.example.com/events",
+      });
+
+      await adapter.track(mockEvent());
+      const [, smallInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(smallInit.keepalive).toBe(true);
+
+      const largeEvent = mockEvent({
+        metadata: { payload: "x".repeat(65 * 1024) },
+      });
+      await adapter.trackBatch([largeEvent]);
+      const [, largeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+      expect(largeInit.keepalive).toBeUndefined();
+
+      // Circular metadata and BigInt values serialize safely without throwing
+      const circularMeta: Record<string, unknown> = { amountPaise: 5000n };
+      circularMeta.self = circularMeta;
+      await expect(adapter.track(mockEvent({ metadata: circularMeta }))).resolves.not.toThrow();
+      const [, circInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+      const circParsed = JSON.parse(circInit.body as string) as {
+        events: Array<{ metadata: { amountPaise: string; self: string } }>;
+      };
+      expect(circParsed.events[0]?.metadata.amountPaise).toBe("5000");
+      expect(circParsed.events[0]?.metadata.self).toBe("[Circular]");
+    });
   });
 
   describe("MixpanelAdapter", () => {
@@ -399,8 +430,8 @@ describe("Analytics Adapters", () => {
       adapter.trackBatch(events);
       expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Flushed Batch (2 events):", events);
 
-      adapter.identify("usr_99", { organization: "Acme" });
-      expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Identify User: usr_99", { organization: "Acme" });
+      adapter.identify("usr_99", { organization: "Abeta" });
+      expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Identify User: usr_99", { organization: "Abeta" });
 
       adapter.reset();
       expect(infoSpy).toHaveBeenCalledWith("[TestLogger] Reset Identity");

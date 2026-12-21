@@ -19,9 +19,12 @@ function base64UrlEncode(buffer: Uint8Array): string {
  * Generates a cryptographically secure random state parameter for CSRF mitigation.
  */
 export function generateOAuthState(byteLength = 32): string {
+  if (!Number.isInteger(byteLength) || byteLength < 1 || byteLength > 65536) {
+    throw new RangeError('byteLength must be an integer between 1 and 65536');
+  }
   const bytes = new Uint8Array(byteLength);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
   } else {
     throw new Error('Web Crypto API (crypto.getRandomValues) is required to generate secure OAuth state');
   }
@@ -32,9 +35,12 @@ export function generateOAuthState(byteLength = 32): string {
  * Generates a high-entropy cryptographic code verifier for PKCE (RFC 7636).
  */
 export function generateCodeVerifier(byteLength = 32): string {
+  if (!Number.isInteger(byteLength) || byteLength < 32 || byteLength > 96) {
+    throw new RangeError('byteLength must be an integer between 32 and 96 (RFC 7636)');
+  }
   const bytes = new Uint8Array(byteLength);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
   } else {
     throw new Error('Web Crypto API (crypto.getRandomValues) is required to generate secure PKCE verifier');
   }
@@ -46,79 +52,99 @@ export function generateCodeVerifier(byteLength = 32): string {
  */
 export async function generateCodeChallenge(codeVerifier: string): Promise<string> {
   if (
-    typeof crypto !== 'undefined' &&
-    crypto.subtle &&
-    typeof crypto.subtle.digest === 'function'
+    typeof globalThis.crypto !== 'undefined' &&
+    globalThis.crypto.subtle &&
+    typeof globalThis.crypto.subtle.digest === 'function'
   ) {
     const encoder = new TextEncoder();
     const data = encoder.encode(codeVerifier);
-    const digest = await crypto.subtle.digest('SHA-256', data);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
     return base64UrlEncode(new Uint8Array(digest));
   }
 
-  // Node.js fallback for SSR/testing environments
-  try {
-    const nodeCrypto = await import('node:crypto');
-    if (nodeCrypto?.createHash) {
-      const hash = nodeCrypto.createHash('sha256').update(codeVerifier).digest();
-      return base64UrlEncode(new Uint8Array(hash));
-    }
-  } catch {
-    // node:crypto unavailable
-  }
-
   throw new Error(
-    'generateCodeChallenge: Secure cryptography (crypto.subtle or node:crypto) is required for RFC 7636 S256 PKCE.'
+    'generateCodeChallenge: Web Crypto API (crypto.subtle.digest) is required for RFC 7636 S256 PKCE.'
   );
+}
+
+const REDIRECT_SENTINEL_ORIGIN = 'https://abeta.invalid';
+
+function hasUnsafeRedirectChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x206f) ||
+      code === 0xfeff
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
  * Validates a redirect URL against open-redirect and protocol-smuggling vulnerabilities.
- * Disallows javascript:, data:, vbscript:, and protocol-relative URLs (//).
- * If allowedOrigins is provided, ensures absolute URLs match an allowed origin.
+ * Disallows javascript:, data:, vbscript:, C0/C1 control & bidi/zero-width characters,
+ * backslashes, userinfo credentials, path-normalized protocol-relative URLs (`/..//`),
+ * and protocol-relative URLs (`//`).
+ * If `allowedOrigins` is provided (including `[]`), fails closed unless the absolute URL's origin is listed.
+ * In SSR or opaque-origin (`'null'`) environments without `allowedOrigins`, absolute URLs fail closed.
  */
 export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): boolean {
-  if (!urlStr || typeof urlStr !== 'string') {
+  if (!urlStr || typeof urlStr !== 'string' || hasUnsafeRedirectChars(urlStr)) {
     return false;
   }
 
   const trimmed = urlStr.trim();
-
-  // Reject protocol-relative and backslash-based attempts
-  if (
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('/\\') ||
-    trimmed.startsWith('\\\\') ||
-    trimmed.startsWith('\\/')
-  ) {
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
     return false;
   }
 
-  // Pure relative paths (starting with / but not //) are safe same-origin redirects
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return true;
+  // Pure relative paths (starting with / but not //) must resolve to the sentinel origin
+  // and must not normalize into a protocol-relative pathname (e.g. `/..//evil.com`).
+  if (trimmed.startsWith('/')) {
+    try {
+      const parsed = new URL(trimmed, REDIRECT_SENTINEL_ORIGIN);
+      return (
+        parsed.origin === REDIRECT_SENTINEL_ORIGIN &&
+        parsed.pathname.startsWith('/') &&
+        !parsed.pathname.startsWith('//')
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // Non-slash inputs must be explicit absolute http(s):// URLs (never resolved against a base origin).
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return false;
   }
 
   try {
-    const currentOrigin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'http://localhost';
+    const parsed = new URL(trimmed);
 
-    const parsed = new URL(trimmed, currentOrigin);
-
-    // Reject dangerous schemes
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
       return false;
     }
 
-    // If allowedOrigins provided, check against the whitelist
-    if (allowedOrigins && allowedOrigins.length > 0) {
+    // If allowedOrigins is provided, fail closed (even for empty array [])
+    if (allowedOrigins !== undefined) {
       return allowedOrigins.includes(parsed.origin);
     }
 
-    // Default: Must match current origin
-    return parsed.origin === currentOrigin;
+    // Default: Must match current browser origin; fail closed in SSR or opaque 'null' origins
+    const currentOrigin =
+      typeof window !== 'undefined' &&
+      typeof window.location?.origin === 'string' &&
+      window.location.origin !== 'null'
+        ? window.location.origin
+        : null;
+
+    return currentOrigin !== null && parsed.origin === currentOrigin;
   } catch {
     return false;
   }

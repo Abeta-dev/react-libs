@@ -125,4 +125,47 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       }
     }
   });
+
+  it("exposes ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const zeroRadixLeaves = ["./mobile-bottom-nav", "./skeleton", "./textarea"] as const;
+    for (const sub of zeroRadixLeaves) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
+    }
+
+    expect(UI_PKG.exports["./label"], "Missing export ./label in packages/ui/package.json").toBeDefined();
+    expect([...(tableMap.get("./label") ?? [])]).toEqual(["@radix-ui/react-label"]);
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/mobile-bottom-nav.js"));
+    if (hasCompiledDist) {
+      for (const sub of zeroRadixLeaves) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+        ]);
+        expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
+      }
+
+      const labelTarget = UI_PKG.exports["./label"];
+      if (labelTarget && typeof labelTarget !== "string") {
+        const labelActual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.types), optionalPeers),
+        ]);
+        expect([...labelActual], "./label must only import @radix-ui/react-label").toEqual([
+          "@radix-ui/react-label",
+        ]);
+      }
+    }
+  });
 });

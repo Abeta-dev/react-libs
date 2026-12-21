@@ -14,3 +14,4 @@
 @source "../../packages/ui/src/data-display/data-table.tsx";
 @source "../../packages/ui/src/feedback/empty-state.tsx";
 @source "../../packages/ui/src/feedback/impersonation-banner.tsx";
+@source "../../packages/india/src/components/upi-qr-card.tsx";

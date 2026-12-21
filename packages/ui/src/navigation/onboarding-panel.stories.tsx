@@ -46,7 +46,7 @@ export const Default: Story = {
       <div className="space-y-4 max-w-lg">
         <div className="space-y-1.5">
           <Label htmlFor="c-name">Registered Business Name</Label>
-          <Input id="c-name" defaultValue="Acme Solutions Pvt Ltd" />
+          <Input id="c-name" defaultValue="Abeta Solutions Pvt Ltd" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="c-reg">Corporate Registration Number (CIN)</Label>

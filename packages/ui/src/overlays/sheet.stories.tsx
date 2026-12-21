@@ -50,7 +50,7 @@ export const Right: Story = {
       </SheetTrigger>
       <SheetContent side="right">
         <SheetHeader>
-          <SheetTitle>Acme Corporation</SheetTitle>
+          <SheetTitle>Abeta Cloud</SheetTitle>
           <SheetDescription>
             Update profile details. Changes are saved immediately.
           </SheetDescription>
@@ -58,7 +58,7 @@ export const Right: Story = {
         <div className="grid gap-4 py-4">
           <div className="grid gap-1.5">
             <Label htmlFor="sh-name">Company Name</Label>
-            <Input id="sh-name" defaultValue="Acme Corporation" />
+            <Input id="sh-name" defaultValue="Abeta Cloud" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sh-tax">Tax ID</Label>
@@ -66,7 +66,7 @@ export const Right: Story = {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sh-contact">Contact Email</Label>
-            <Input id="sh-contact" type="email" defaultValue="contact@acme.com" />
+            <Input id="sh-contact" type="email" defaultValue="contact@abeta.example" />
           </div>
         </div>
         <SheetFooter>

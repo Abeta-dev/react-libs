@@ -53,7 +53,7 @@ export const DeleteRecord: Story = {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove Acme Corporation?</AlertDialogTitle>
+          <AlertDialogTitle>Remove Abeta Cloud?</AlertDialogTitle>
           <AlertDialogDescription>
             This will permanently remove the record and all associated data
             and history. This action cannot be undone.
