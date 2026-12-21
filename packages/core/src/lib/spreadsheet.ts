@@ -168,7 +168,7 @@ function startsWithUnquotedDoubleQuote(str: string): boolean {
  */
 export function sanitizeTsvCell(val: unknown): string {
   const safe = sanitizeSpreadsheetValue(val);
-  const collapsed = String(safe).replace(/[\t\r\n]+/g, " ");
+  const collapsed = String(safe).replace(/[\t\r\n\v\f\u0085\u2028\u2029]+/g, " ");
   if (startsWithUnquotedDoubleQuote(collapsed)) {
     return `'${collapsed}`;
   }

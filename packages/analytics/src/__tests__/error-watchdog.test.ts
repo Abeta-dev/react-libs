@@ -555,4 +555,59 @@ describe("createRuntimeErrorWatchdog", () => {
     expect(msg).toContain("[REDACTED_AADHAAR]");
     expect(msg).toContain("[REDACTED_PHONE]");
   });
+
+  it("preserves shared non-circular siblings, fails closed on deep metadata secrets, scrubs camelCase/unquoted secrets, and respects credentials omit on beacon", async () => {
+    const beaconMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      writable: true,
+      value: beaconMock,
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      credentials: "omit",
+      transport: "beacon",
+      flushIntervalMs: 0,
+    });
+
+    const sharedNode = { region: "ap-south-1" };
+    watchdog.captureError(new Error("Header leak api_key: sk_live_secret_999"), {
+      primary: sharedNode,
+      secondary: sharedNode,
+      accessToken: "camel_secret_123",
+      clientSecret: "cs_secret_456",
+      deep: { l1: { l2: { l3: { l4: { password: "too_deep_password" } } } } },
+    });
+
+    expect(await watchdog.flush({ useBeacon: true })).toBe(true);
+    // credentials: "omit" must bypass sendBeacon (which always sends cookies) and use fetch
+    expect(beaconMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const parsed = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string
+    ) as {
+      events: Array<{
+        message: string;
+        metadata: {
+          primary: { region: string };
+          secondary: { region: string };
+          accessToken: string;
+          clientSecret: string;
+          deep: { l1: { l2: { l3: string } } };
+        };
+      }>;
+    };
+    const evt = parsed.events[0]!;
+    expect(evt.message).not.toContain("sk_live_secret_999");
+    expect(evt.metadata.primary).toEqual({ region: "ap-south-1" });
+    expect(evt.metadata.secondary).toEqual({ region: "ap-south-1" });
+    expect(evt.metadata.accessToken).toBe("[REDACTED]");
+    expect(evt.metadata.clientSecret).toBe("[REDACTED]");
+    expect(JSON.stringify(evt.metadata.deep)).not.toContain("too_deep_password");
+    expect(evt.metadata.deep.l1.l2.l3).toBe("[Truncated]");
+  });
 });

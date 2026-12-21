@@ -147,4 +147,40 @@ describe("UpiQrCard Component (SSR, Injectable Engine & Leaf Export)", () => {
       expect(img.src.startsWith("data:image/png;base64,")).toBe(true);
     });
   });
+
+  it("keeps QR generation stable when inline onDownloadReady changes and guards non-finite amount", async () => {
+    const toDataURL = vi.fn(async () => "data:image/png;base64,QUJD");
+    const engine: UpiQrEngine = { toDataURL };
+    const calls: string[] = [];
+
+    const { rerender, getByRole, queryByText } = render(
+      <UpiQrCard
+        upiId="stable@okicici"
+        payeeName="Stable Store"
+        amount={Number.POSITIVE_INFINITY}
+        qrEngine={engine}
+        onDownloadReady={(u) => calls.push(`v1:${u}`)}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByRole("img", { name: "UPI QR Code for Stable Store" })).toBeTruthy();
+    });
+    expect(toDataURL).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(["v1:data:image/png;base64,QUJD"]);
+    expect(queryByText(/∞/)).toBeNull();
+
+    // Passing a brand-new inline onDownloadReady callback must NOT re-trigger QR generation
+    rerender(
+      <UpiQrCard
+        upiId="stable@okicici"
+        payeeName="Stable Store"
+        amount={Number.POSITIVE_INFINITY}
+        qrEngine={engine}
+        onDownloadReady={(u) => calls.push(`v2:${u}`)}
+      />
+    );
+    await Promise.resolve();
+    expect(toDataURL).toHaveBeenCalledTimes(1);
+  });
 });

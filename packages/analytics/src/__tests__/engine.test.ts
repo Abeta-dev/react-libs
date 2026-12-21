@@ -183,6 +183,16 @@ describe("AnalyticsEngine", () => {
       expect(customPageEvt.page.url).toContain("step=2");
       expect(customPageEvt.page.path).not.toContain("p_secret");
       expect(customPageEvt.page.path).toContain("step=2");
+
+      // Relative path hash fragments without '?' and camelCase secret params must also be scrubbed
+      const hashOnlyEvt = engine.trackPageView({
+        path: "/oauth/callback#access_token=frag_tok_777&sessionToken=sess_888&tab=overview",
+      });
+      expect(hashOnlyEvt.page.path).not.toContain("frag_tok_777");
+      expect(hashOnlyEvt.page.path).not.toContain("sess_888");
+      expect(hashOnlyEvt.page.path).toContain("access_token=REDACTED");
+      expect(hashOnlyEvt.page.path).toContain("sessionToken=REDACTED");
+      expect(hashOnlyEvt.page.path).toContain("tab=overview");
     } finally {
       mockWindow.location.href = prevLocation.href;
       mockWindow.location.pathname = prevLocation.pathname;
@@ -523,6 +533,7 @@ describe("AnalyticsEngine", () => {
         engine.destroy();
         engine.destroy();
       }).not.toThrow();
+      expect(getAnalyticsEngine()).toBeNull();
     });
 
     it("destroys previous instance when initAnalytics is called again", () => {

@@ -135,19 +135,23 @@ export function getSandboxedPdfOptions(
 
 const WORKER_SENTINEL_ORIGIN = "https://abeta.invalid";
 
-/**
- * Validates that a pdf.js `workerSrc` is either a safe same-origin relative path
- * (rejecting `//`, backslashes, and control characters) or a credential-free `https:` URL.
- * Rejects `javascript:`, `data:`, `blob:`, `http:`, and protocol-relative URLs.
- */
+function isSafeRelativePdfPath(trimmed: string): boolean {
+  try {
+    const parsed = new URL(trimmed, `${WORKER_SENTINEL_ORIGIN}/`);
+    return parsed.origin === WORKER_SENTINEL_ORIGIN && !parsed.pathname.startsWith("//");
+  } catch {
+    return false;
+  }
+}
+
 export function isSafePdfWorkerSrc(workerSrc: string): boolean {
   if (typeof workerSrc !== "string" || hasControlChars(workerSrc)) return false;
   const trimmed = workerSrc.trim();
   if (!trimmed || trimmed.includes("\\") || trimmed.startsWith("//")) return false;
+  if (trimmed.startsWith("/") || !hasSchemePrefix(trimmed)) {
+    return isSafeRelativePdfPath(trimmed);
+  }
   try {
-    if (trimmed.startsWith("/") || !hasSchemePrefix(trimmed)) {
-      return new URL(trimmed, `${WORKER_SENTINEL_ORIGIN}/`).origin === WORKER_SENTINEL_ORIGIN;
-    }
     const parsed = new URL(trimmed);
     return parsed.protocol === "https:" && isSafeHttpParsed(parsed, trimmed);
   } catch {
@@ -217,23 +221,12 @@ function hasSchemePrefix(value: string): boolean {
   return prefix.includes(":");
 }
 
-/**
- * Allows only credential-free `http:`, `https:`, valid-origin `blob:` (never `blob:null/`),
- * or safe same-origin relative paths (rejecting C0/C1 control chars, backslashes,
- * protocol-relative `//`, `user:pass@`, `javascript:`, `data:`, `file:`).
- */
 export function isSafePdfUrl(url: string): boolean {
   if (typeof url !== "string" || hasControlChars(url)) return false;
   const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("//") || trimmed.startsWith("\\") || trimmed.startsWith("/\\")) {
-    return false;
-  }
-  if (trimmed.startsWith("/")) {
-    return /^\/(?![/\\])/.test(trimmed) && !trimmed.includes("\\");
-  }
-  if (!hasSchemePrefix(trimmed)) {
-    return !trimmed.includes("\\");
+  if (!trimmed || trimmed.includes("\\") || trimmed.startsWith("//")) return false;
+  if (trimmed.startsWith("/") || !hasSchemePrefix(trimmed)) {
+    return isSafeRelativePdfPath(trimmed);
   }
   try {
     const parsed = new URL(trimmed);
@@ -242,11 +235,8 @@ export function isSafePdfUrl(url: string): boolean {
     }
     if (parsed.protocol !== "blob:") return false;
     const inner = parsed.pathname;
-    if (inner.startsWith("null/") || inner.includes("\\")) {
-      return false;
-    }
-    const innerUrl = new URL(inner);
-    return isSafeHttpParsed(innerUrl, inner);
+    if (inner.startsWith("null/") || inner.includes("\\")) return false;
+    return isSafeHttpParsed(new URL(inner), inner);
   } catch {
     return false;
   }
@@ -277,6 +267,7 @@ async function readLeadingBytes(blob: Blob): Promise<Uint8Array | null> {
 }
 
 async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string | null> {
+  if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return null;
   if (typeof file !== "string") {
     if (!isPdfMime(file.type)) return null;
     const head = await readLeadingBytes(file);

@@ -4,7 +4,12 @@ import { OAuthButton } from '../oauth-button';
 import { OAuthButtonGroup } from '../oauth-button-group';
 import { AuthProvider } from '../../context/auth-context';
 import { MockAuthAdapter } from '../../core/mock-adapter';
-import { isValidRedirectUrl, generateCodeChallenge } from '../../core/pkce';
+import {
+  isValidRedirectUrl,
+  generateCodeChallenge,
+  generateCodeVerifier,
+  generateOAuthState,
+} from '../../core/pkce';
 
 describe('OAuthButton & OAuthButtonGroup', () => {
   it('renders Google button with accessible label and responds to clicks', () => {
@@ -108,6 +113,22 @@ describe('OAuthButton & OAuthButtonGroup', () => {
     expect(isValidRedirectUrl('http://localhost/steal', [])).toBe(false);
     expect(isValidRedirectUrl('https://trustedapp.com/callback', [])).toBe(false);
     expect(isValidRedirectUrl('   ')).toBe(false);
+
+    // Path-normalization protocol-relative smuggling, non-slash/malformed schemes, bidi/zero-width, C1 controls & userinfo
+    expect(isValidRedirectUrl('/..//evil.com')).toBe(false);
+    expect(isValidRedirectUrl('/./..//evil.com/path')).toBe(false);
+    expect(isValidRedirectUrl('evil.com')).toBe(false);
+    expect(isValidRedirectUrl('https:evil.com')).toBe(false);
+    expect(isValidRedirectUrl('\u200bjavascript:alert(1)')).toBe(false);
+    expect(isValidRedirectUrl('javascript\u200b:alert(1)')).toBe(false);
+    expect(isValidRedirectUrl('/\u0085/evil.com')).toBe(false);
+    expect(isValidRedirectUrl('https://evil.com@trustedapp.com/cb', ['https://trustedapp.com'])).toBe(false);
+
+    // PKCE byteLength validation bounds
+    expect(() => generateOAuthState(0)).toThrow(RangeError);
+    expect(() => generateCodeVerifier(16)).toThrow(RangeError);
+    expect(() => generateCodeVerifier(100)).toThrow(RangeError);
+    expect(generateCodeVerifier(32).length).toBe(43);
 
     // RFC 7636 S256 PKCE works via Web Crypto without node:crypto dynamic import
     // RFC 7636 Appendix B test vector: SHA256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")

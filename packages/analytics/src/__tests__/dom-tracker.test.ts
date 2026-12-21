@@ -240,12 +240,21 @@ describe("DomTracker Event Delegation", () => {
       expect(onInteraction.mock.calls[2]?.[0]?.name).toBe("form");
     });
 
-    it("ignores form submission when form has data-track-ignore attribute", () => {
+    it("ignores form submission when form or an ancestor has data-track-ignore attribute", () => {
       const form = document.createElement("form");
       form.setAttribute("data-track-ignore", "");
       document.body.appendChild(form);
 
       form.dispatchEvent(new Event("submit", { bubbles: true }));
+
+      const ignoredSection = document.createElement("section");
+      ignoredSection.setAttribute("data-track-ignore", "");
+      const nestedForm = document.createElement("form");
+      nestedForm.name = "nested_secret_form";
+      ignoredSection.appendChild(nestedForm);
+      document.body.appendChild(ignoredSection);
+
+      nestedForm.dispatchEvent(new Event("submit", { bubbles: true }));
       expect(onInteraction).not.toHaveBeenCalled();
     });
 
@@ -321,6 +330,19 @@ describe("DomTracker Event Delegation", () => {
 
         input.dispatchEvent(new Event("change", { bubbles: true }));
       });
+
+      // Sensitive id even when name is generic, plus sensitive autocomplete hints
+      const idInput = document.createElement("input");
+      idInput.name = "field_1";
+      idInput.id = "user_password";
+      document.body.appendChild(idInput);
+      idInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+      const otpInput = document.createElement("input");
+      otpInput.name = "field_2";
+      otpInput.setAttribute("autocomplete", "one-time-code");
+      document.body.appendChild(otpInput);
+      otpInput.dispatchEvent(new Event("change", { bubbles: true }));
 
       expect(onInteraction).not.toHaveBeenCalled();
     });

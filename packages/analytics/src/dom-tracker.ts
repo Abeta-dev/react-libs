@@ -98,6 +98,18 @@ export class DomTracker {
     return el.closest('[contenteditable]:not([contenteditable="false"])') !== null;
   }
 
+  private isSensitiveInputElement(el: HTMLInputElement): boolean {
+    if (el.type === "password" || el.type === "hidden") return true;
+    const autocomplete = el.getAttribute("autocomplete") || "";
+    if (/\b(?:current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp)\b/i.test(autocomplete)) {
+      return true;
+    }
+    const candidates = [el.name, el.id, autocomplete].filter(Boolean);
+    return candidates.some((candidate) =>
+      this.maskPatterns.some((pattern) => pattern.test(candidate))
+    );
+  }
+
   private isSensitiveElement(el: HTMLElement): boolean {
     if (el.hasAttribute("data-track-ignore")) return true;
 
@@ -109,15 +121,7 @@ export class DomTracker {
       return true;
     }
 
-    if (el instanceof HTMLInputElement) {
-      if (el.type === "password" || el.type === "hidden") return true;
-      const name = el.name || el.id || "";
-      for (const pattern of this.maskPatterns) {
-        if (pattern.test(name)) return true;
-      }
-    }
-
-    return false;
+    return el instanceof HTMLInputElement && this.isSensitiveInputElement(el);
   }
 
   private findTrackableElement(target: EventTarget | null): HTMLElement | null {
@@ -230,7 +234,7 @@ export class DomTracker {
 
   private handleSubmit(event: SubmitEvent): void {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    if (!form || form.hasAttribute("data-track-ignore")) return;
+    if (!form || form.closest("[data-track-ignore]")) return;
 
     let formId = form.getAttribute("data-component-id");
     if (!formId) {

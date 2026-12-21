@@ -18,6 +18,11 @@ const SENSITIVE_PARAM_TOKENS = new Set([
   "authorization",
   "password",
   "passwd",
+  "pwd",
+  "jwt",
+  "cookie",
+  "credential",
+  "credentials",
   "apikey",
   "accesstoken",
   "refreshtoken",
@@ -29,7 +34,8 @@ const SENSITIVE_PARAM_TOKENS = new Set([
 function isSensitiveQueryParam(key: string): boolean {
   const lower = key.toLowerCase();
   if (SENSITIVE_PARAM_TOKENS.has(lower)) return true;
-  const parts = lower.split(/[_-]+/);
+  const normalized = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  const parts = normalized.split(/[_-]+/);
   return parts.some((part) => SENSITIVE_PARAM_TOKENS.has(part));
 }
 
@@ -58,12 +64,15 @@ function scrubHashFragment(hash: string): string {
 }
 
 function scrubRelativeAnalyticsUrl(rawUrl: string): string {
-  const qIdx = rawUrl.indexOf("?");
-  if (qIdx === -1) return rawUrl;
-  const hIdx = rawUrl.indexOf("#", qIdx);
-  const pathname = rawUrl.slice(0, qIdx);
-  const search = hIdx === -1 ? rawUrl.slice(qIdx) : rawUrl.slice(qIdx, hIdx);
+  const hIdx = rawUrl.indexOf("#");
+  const beforeHash = hIdx === -1 ? rawUrl : rawUrl.slice(0, hIdx);
   const hash = hIdx === -1 ? "" : rawUrl.slice(hIdx);
+  const qIdx = beforeHash.indexOf("?");
+  if (qIdx === -1) {
+    return `${beforeHash}${scrubHashFragment(hash)}`;
+  }
+  const pathname = beforeHash.slice(0, qIdx);
+  const search = beforeHash.slice(qIdx);
   return `${pathname}${scrubSearchParams(search)}${scrubHashFragment(hash)}`;
 }
 
@@ -390,6 +399,9 @@ export class AnalyticsEngine {
       }
     }
     this.isInitialized = false;
+    if (globalAnalyticsEngine === this) {
+      globalAnalyticsEngine = null;
+    }
   }
 }
 

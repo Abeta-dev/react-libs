@@ -10,6 +10,12 @@ export interface AnalyticsQueueOptions {
   onError?: ((err: unknown) => void) | undefined;
 }
 
+function resolvePositiveInt(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
+
 export class AnalyticsQueue {
   private adapters: AnalyticsAdapter[];
   private batchSize: number;
@@ -25,10 +31,13 @@ export class AnalyticsQueue {
 
   constructor(options: AnalyticsQueueOptions) {
     this.adapters = options.adapters;
-    this.batchSize = options.batchSize ?? 10;
-    this.flushIntervalMs = options.flushIntervalMs ?? 5000;
-    this.maxOfflineQueue = options.maxOfflineQueue ?? 1000;
-    this.maxMemoryQueue = Math.max(1, options.maxMemoryQueue ?? this.maxOfflineQueue);
+    this.batchSize = resolvePositiveInt(options.batchSize, 10);
+    this.flushIntervalMs =
+      typeof options.flushIntervalMs === "number" && Number.isFinite(options.flushIntervalMs)
+        ? options.flushIntervalMs
+        : 5000;
+    this.maxOfflineQueue = resolvePositiveInt(options.maxOfflineQueue, 1000);
+    this.maxMemoryQueue = resolvePositiveInt(options.maxMemoryQueue, this.maxOfflineQueue);
     this.storageKey = `${options.storagePrefix ?? "va_analytics"}_offline_queue`;
     this.onError = options.onError;
 

@@ -23,7 +23,7 @@ function parseSseBlock(block: string): ParsedSseFrame | null {
   let id: string | null = null;
   const dataLines: string[] = [];
 
-  for (const rawLine of block.split(/\r?\n/)) {
+  for (const rawLine of block.split('\n')) {
     if (!rawLine || rawLine.startsWith(':')) continue;
     const colonIdx = rawLine.indexOf(':');
     const field = colonIdx === -1 ? rawLine : rawLine.slice(0, colonIdx);
@@ -50,31 +50,50 @@ function drainSseBuffer(
 ): string {
   let remaining = buffer;
   for (;;) {
-    const crlfIdx = remaining.indexOf('\r\n\r\n');
-    const lfIdx = remaining.indexOf('\n\n');
-    let splitIdx = -1;
-    let sepLen = 0;
-
-    if (crlfIdx !== -1 && (lfIdx === -1 || crlfIdx < lfIdx)) {
-      splitIdx = crlfIdx;
-      sepLen = 4;
-    } else if (lfIdx !== -1) {
-      splitIdx = lfIdx;
-      sepLen = 2;
-    } else {
+    const splitIdx = remaining.indexOf('\n\n');
+    if (splitIdx === -1) {
       break;
     }
-
     if (splitIdx > maxFrameLength) {
       throw new Error('SSE frame exceeded maximum allowed buffer size.');
     }
 
     const block = remaining.slice(0, splitIdx);
-    remaining = remaining.slice(splitIdx + sepLen);
+    remaining = remaining.slice(splitIdx + 2);
     const frame = parseSseBlock(block);
     if (frame) onFrame(frame);
   }
   return remaining;
+}
+
+function computeFirstFrameLength(buffer: string, normalized: string): number {
+  if (buffer.endsWith('\n') && normalized.startsWith('\n')) {
+    return buffer.length - 1;
+  }
+  const firstSep = normalized.indexOf('\n\n');
+  if (firstSep === -1) {
+    return buffer.length + normalized.length;
+  }
+  return buffer.length + firstSep;
+}
+
+function appendNormalizedSseChunk(
+  buffer: string,
+  normalized: string,
+  onFrame: (frame: ParsedSseFrame) => void,
+): string {
+  if (!normalized) return buffer;
+  if (
+    buffer.length + normalized.length > MAX_SSE_BUFFER_LENGTH &&
+    computeFirstFrameLength(buffer, normalized) > MAX_SSE_BUFFER_LENGTH
+  ) {
+    throw new Error('SSE buffer exceeded maximum allowed size.');
+  }
+  const next = drainSseBuffer(buffer + normalized, onFrame, MAX_SSE_BUFFER_LENGTH);
+  if (next.length > MAX_SSE_BUFFER_LENGTH) {
+    throw new Error('SSE buffer exceeded maximum allowed size.');
+  }
+  return next;
 }
 
 async function readSseBody(
@@ -86,28 +105,61 @@ async function readSseBody(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let pendingCr = false;
+
+  const consumeText = (decoded: string, isEof: boolean) => {
+    let chunk = pendingCr ? `\r${decoded}` : decoded;
+    pendingCr = false;
+    if (!isEof && chunk.endsWith('\r')) {
+      pendingCr = true;
+      chunk = chunk.slice(0, -1);
+    }
+    const normalized = chunk.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    buffer = appendNormalizedSseChunk(buffer, normalized, onFrame);
+  };
+
   try {
     while (!isStopped() && !signal.aborted) {
       const { done, value } = await reader.read();
-      if (done) break;
-      const decoded = decoder.decode(value, { stream: true });
-      if (
-        buffer.length + decoded.length > MAX_SSE_BUFFER_LENGTH &&
-        !decoded.includes('\n') &&
-        !buffer.endsWith('\n') &&
-        !buffer.endsWith('\r')
-      ) {
-        throw new Error('SSE buffer exceeded maximum allowed size.');
+      if (done) {
+        consumeText(decoder.decode(), true);
+        break;
       }
-      buffer += decoded;
-      buffer = drainSseBuffer(buffer, onFrame, MAX_SSE_BUFFER_LENGTH);
-      if (buffer.length > MAX_SSE_BUFFER_LENGTH) {
-        throw new Error('SSE buffer exceeded maximum allowed size.');
-      }
+      consumeText(decoder.decode(value, { stream: true }), false);
     }
   } finally {
     void reader.cancel().catch(() => undefined);
   }
+}
+
+function computeJitteredBackoffMs(attempt: number): number {
+  const maxDelayMs = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
+  return Math.max(50, Math.floor(Math.random() * maxDelayMs));
+}
+
+function resolveNextAttempt(attempt: number, openedAt: number | null, receivedEvent: boolean): number {
+  const stayedHealthy =
+    receivedEvent || (openedAt !== null && Date.now() - openedAt >= MIN_HEALTHY_STREAM_MS);
+  return stayedHealthy ? 0 : attempt;
+}
+
+async function openSseResponse(
+  getInit: () => Promise<PushStreamInit>,
+  lastEventId: string | null,
+  signal: AbortSignal,
+): Promise<Response | null> {
+  const init = await getInit();
+  if (signal.aborted) return null;
+  return init.fetchFn(init.url, {
+    method: 'GET',
+    headers: {
+      Accept: 'text/event-stream',
+      ...init.headers,
+      ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}),
+    },
+    credentials: init.credentials,
+    signal,
+  });
 }
 
 /**
@@ -124,62 +176,53 @@ export function startAuthenticatedSseStream(
   let lastEventId: string | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
+  const isActive = () => !stopped && !controller.signal.aborted;
+
   const scheduleReconnect = (attempt: number) => {
-    if (stopped || controller.signal.aborted) return;
-    const maxDelayMs = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
-    // Randomized full jitter in [50, maxDelayMs) to avoid thundering-herd reconnect storms
-    const delayMs = Math.max(50, Math.floor(Math.random() * maxDelayMs));
+    if (!isActive()) return;
     retryTimer = setTimeout(() => {
       retryTimer = null;
       void connect(attempt + 1);
-    }, delayMs);
+    }, computeJitteredBackoffMs(attempt));
   };
 
   const connect = async (attempt: number): Promise<void> => {
-    if (stopped || controller.signal.aborted) return;
+    if (!isActive()) return;
+    let openedAt: number | null = null;
+    let receivedEvent = false;
     try {
-      const init = await getInit();
-      if (stopped || controller.signal.aborted) return;
-      const res = await init.fetchFn(init.url, {
-        method: 'GET',
-        headers: {
-          Accept: 'text/event-stream',
-          ...init.headers,
-          ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}),
-        },
-        credentials: init.credentials,
-        signal: controller.signal,
-      });
+      const res = await openSseResponse(getInit, lastEventId, controller.signal);
+      if (!res || !isActive()) return;
+
       if (res.status === 401 || res.status === 403) {
+        void res.body?.cancel().catch(() => undefined);
         stopped = true;
         handlers.onAuthError?.(res.status);
         handlers.onError?.(res.status);
         return;
       }
       if (!res.ok || !res.body) {
+        void res.body?.cancel().catch(() => undefined);
         handlers.onError?.(res.status);
         scheduleReconnect(attempt);
         return;
       }
 
-      const openedAt = Date.now();
-      let receivedEvent = false;
+      openedAt = Date.now();
       handlers.onOpen?.();
       await readSseBody(res.body, controller.signal, () => stopped, (frame) => {
         receivedEvent = true;
         if (frame.id !== null) lastEventId = frame.id;
         handlers.onEvent(frame.eventName, frame.data);
       });
-
-      if (!stopped && !controller.signal.aborted) {
+      if (isActive()) {
         handlers.onError?.();
-        const stayedHealthy = receivedEvent || Date.now() - openedAt >= MIN_HEALTHY_STREAM_MS;
-        scheduleReconnect(stayedHealthy ? 0 : attempt);
+        scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedEvent));
       }
     } catch {
-      if (!stopped && !controller.signal.aborted) {
+      if (isActive()) {
         handlers.onError?.();
-        scheduleReconnect(attempt);
+        scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedEvent));
       }
     }
   };

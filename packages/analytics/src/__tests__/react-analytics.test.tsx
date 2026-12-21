@@ -604,6 +604,30 @@ describe("React Analytics Integration", () => {
 
       const secondEngine = capturedEngines[capturedEngines.length - 1];
       expect(secondEngine).not.toBe(firstEngine);
+
+      // Toggling patchHistory re-initializes engine and circular globalMetadata does not throw
+      const circMeta: Record<string, unknown> = { ok: true };
+      circMeta.self = circMeta;
+      expect(() =>
+        rerender(
+          <AnalyticsProvider
+            config={{
+              appId: "prefix-app",
+              sessionTimeoutMs: 20000,
+              maxOfflineQueue: 100,
+              storagePrefix: "p2",
+              patchHistory: true,
+              globalMetadata: circMeta,
+              autoTrackDom: false,
+              autoTrackPages: false,
+            }}
+          >
+            <ConfigConsumer />
+          </AnalyticsProvider>
+        )
+      ).not.toThrow();
+      const thirdEngine = capturedEngines[capturedEngines.length - 1];
+      expect(thirdEngine).not.toBe(secondEngine);
     });
 
     it("does not initialize engine or mutate global singleton during SSR renderToString", () => {

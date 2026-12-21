@@ -80,10 +80,12 @@ export class PushClient {
   private readonly onError: ((error: Error) => void) | undefined;
   private readonly listeners = new Set<() => void>();
   private readonly foregroundListeners = new Set<(payload: PushPayload) => void>();
+  private readonly authUnbinders = new Set<() => void>();
 
   private snapshot: PushSnapshot;
   private inFlightOp: Promise<void> | null = null;
   private inFlightOpKind: 'subscribe' | 'unsubscribe' | null = null;
+  private opEpoch = 0;
   private broadcastChannel: BroadcastChannel | null = null;
   private unsubscribeAdapterForeground: (() => void) | null = null;
 
@@ -182,11 +184,37 @@ export class PushClient {
     };
   }
 
+  private applyStaleInitMetadata(config: PushConfig | null, preferences: PushPreferences | null): void {
+    const partial: Partial<PushSnapshot> = {};
+    if (config && !this.snapshot.config) partial.config = config;
+    if (preferences && !this.snapshot.preferences) partial.preferences = preferences;
+    if (Object.keys(partial).length > 0) {
+      this.updateSnapshot(partial);
+    }
+  }
+
+  private buildDeviceRegistration(
+    sub: Awaited<ReturnType<PushAdapter['subscribe']>>,
+  ): Parameters<PushBackendTransport['registerDevice']>[0] {
+    return {
+      device_id: this.snapshot.deviceId,
+      platform: this.snapshot.support.platform,
+      transport: sub.transport,
+      ...(sub.subscription ? { subscription: sub.subscription } : {}),
+      ...(sub.token ? { token: sub.token } : {}),
+      locale: resolveLocale(),
+      timezone: resolveTimezone(),
+      ...(this.appVersion ? { app_version: this.appVersion } : {}),
+      ...(this.consentVersion ? { consent_version: this.consentVersion } : {}),
+    };
+  }
+
   /**
    * Loads backend push config, user preferences, and checks for an existing browser subscription
    * WITHOUT triggering a native permission prompt.
    */
   async init(): Promise<PushSnapshot> {
+    const startEpoch = this.opEpoch;
     const support = getWebPushSupport();
     try {
       const [config, existing, preferences] = await Promise.all([
@@ -195,11 +223,14 @@ export class PushClient {
         this.transport.getPreferences().catch(() => null),
       ]);
 
-      const isSubscribed = Boolean(existing);
-      let status = this.deriveInitialStatus(support);
-      if (isSubscribed) {
-        status = 'subscribed';
+      // If subscribe()/unsubscribe() ran while init() was in flight, avoid overwriting subscription state
+      if (this.opEpoch !== startEpoch || this.inFlightOp !== null) {
+        this.applyStaleInitMetadata(config, preferences);
+        return this.snapshot;
       }
+
+      const isSubscribed = Boolean(existing);
+      const status = isSubscribed ? 'subscribed' : this.deriveInitialStatus(support);
 
       this.updateSnapshot({
         support,
@@ -215,9 +246,11 @@ export class PushClient {
         platform: support.platform,
       });
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.onError?.(error);
-      this.updateSnapshot({ status: 'error', error: error.message });
+      if (this.opEpoch === startEpoch && this.inFlightOp === null) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        this.onError?.(error);
+        this.updateSnapshot({ status: 'error', error: error.message });
+      }
     }
     return this.snapshot;
   }
@@ -228,69 +261,58 @@ export class PushClient {
    */
   async subscribe(): Promise<PushDeviceRecord | null> {
     while (this.inFlightOp) {
+      const activeOp = this.inFlightOp;
       const activeKind = this.inFlightOpKind;
-      await this.inFlightOp;
-      if (activeKind === 'subscribe') {
+      await activeOp;
+      if (activeKind === 'subscribe' && !this.inFlightOp) {
         return this.snapshot.device;
       }
     }
 
-    let createdDevice: PushDeviceRecord | null = null;
-    const op = (async () => {
-      this.updateSnapshot({ status: 'subscribing', error: null });
-      try {
-        let config: PushConfig | null = this.snapshot.config;
-        if (!config) {
-          config = await this.transport.getConfig();
-        }
-        const sub = await this.adapter.subscribe(config?.vapid_public_key);
-        const device = await this.transport.registerDevice({
-          device_id: this.snapshot.deviceId,
-          platform: this.snapshot.support.platform,
-          transport: sub.transport,
-          ...(sub.subscription ? { subscription: sub.subscription } : {}),
-          ...(sub.token ? { token: sub.token } : {}),
-          locale: resolveLocale(),
-          timezone: resolveTimezone(),
-          ...(this.appVersion ? { app_version: this.appVersion } : {}),
-          ...(this.consentVersion ? { consent_version: this.consentVersion } : {}),
-        });
-        createdDevice = device;
-        this.updateSnapshot({
-          config,
-          device,
-          isSubscribed: true,
-          permission: 'granted',
-          status: 'subscribed',
-          error: null,
-        });
-        void persistPushDeviceMeta({
-          deviceId: this.snapshot.deviceId,
-          platform: this.snapshot.support.platform,
-        });
-        this.broadcastState('subscribed', true);
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error(String(err));
-        const denied = error.message.toLowerCase().includes('denied');
-        this.onError?.(error);
-        this.updateSnapshot({
-          status: denied ? 'denied' : 'error',
-          permission: denied ? 'denied' : this.snapshot.permission,
-          isSubscribed: false,
-          error: error.message,
-        });
-      }
-    })();
-
+    let releaseOp!: () => void;
+    const op = new Promise<void>((resolve) => {
+      releaseOp = resolve;
+    });
     this.inFlightOp = op;
     this.inFlightOpKind = 'subscribe';
+    this.opEpoch += 1;
+
+    let createdDevice: PushDeviceRecord | null = null;
     try {
-      await op;
+      this.updateSnapshot({ status: 'subscribing', error: null });
+      const config = this.snapshot.config ?? (await this.transport.getConfig());
+      const sub = await this.adapter.subscribe(config?.vapid_public_key);
+      const device = await this.transport.registerDevice(this.buildDeviceRegistration(sub));
+      createdDevice = device;
+      this.updateSnapshot({
+        config,
+        device,
+        isSubscribed: true,
+        permission: 'granted',
+        status: 'subscribed',
+        error: null,
+      });
+      void persistPushDeviceMeta({
+        deviceId: this.snapshot.deviceId,
+        platform: this.snapshot.support.platform,
+      });
+      this.broadcastState('subscribed', true);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      const denied = error.message.toLowerCase().includes('denied');
+      this.onError?.(error);
+      this.updateSnapshot({
+        status: denied ? 'denied' : 'error',
+        permission: denied ? 'denied' : this.snapshot.permission,
+        isSubscribed: false,
+        error: error.message,
+      });
     } finally {
       if (this.inFlightOp === op) {
         this.inFlightOp = null;
         this.inFlightOpKind = null;
       }
+      releaseOp();
     }
     return createdDevice;
   }
@@ -302,48 +324,59 @@ export class PushClient {
    */
   async unsubscribe(): Promise<void> {
     while (this.inFlightOp) {
+      const activeOp = this.inFlightOp;
       const activeKind = this.inFlightOpKind;
-      await this.inFlightOp;
-      if (activeKind === 'unsubscribe') {
+      await activeOp;
+      if (activeKind === 'unsubscribe' && !this.inFlightOp) {
         return;
       }
     }
 
-    const op = (async () => {
-      this.updateSnapshot({ status: 'unsubscribing', error: null });
-      try {
-        await this.adapter.unsubscribe();
-        await this.transport.revokeDevice(this.snapshot.deviceId).catch(() => undefined);
-        const support = getWebPushSupport();
-        let nextStatus: PushStatus = 'idle';
-        if (support.permission === 'denied') {
-          nextStatus = 'denied';
-        } else if (support.supported) {
-          nextStatus = 'prompt-ready';
-        }
-        this.updateSnapshot({
-          device: null,
-          isSubscribed: false,
-          status: nextStatus,
-          error: null,
-        });
-        this.broadcastState(nextStatus, false);
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error(String(err));
-        this.onError?.(error);
-        this.updateSnapshot({ status: 'error', error: error.message });
-      }
-    })();
-
+    let releaseOp!: () => void;
+    const op = new Promise<void>((resolve) => {
+      releaseOp = resolve;
+    });
     this.inFlightOp = op;
     this.inFlightOpKind = 'unsubscribe';
+    this.opEpoch += 1;
+
     try {
-      await op;
+      this.updateSnapshot({ status: 'unsubscribing', error: null });
+      let adapterErr: unknown;
+      try {
+        await this.adapter.unsubscribe();
+      } catch (err) {
+        adapterErr = err;
+      }
+      // Always revoke backend registration even if local browser adapter fails so logout stops delivery
+      await this.transport.revokeDevice(this.snapshot.deviceId).catch(() => undefined);
+      if (adapterErr !== undefined) {
+        throw adapterErr;
+      }
+      const support = getWebPushSupport();
+      let nextStatus: PushStatus = 'idle';
+      if (support.permission === 'denied') {
+        nextStatus = 'denied';
+      } else if (support.supported) {
+        nextStatus = 'prompt-ready';
+      }
+      this.updateSnapshot({
+        device: null,
+        isSubscribed: false,
+        status: nextStatus,
+        error: null,
+      });
+      this.broadcastState(nextStatus, false);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.onError?.(error);
+      this.updateSnapshot({ device: null, isSubscribed: false, status: 'error', error: error.message });
     } finally {
       if (this.inFlightOp === op) {
         this.inFlightOp = null;
         this.inFlightOpKind = null;
       }
+      releaseOp();
     }
   }
 
@@ -380,7 +413,7 @@ export class PushClient {
 
     let wasAuthenticated = readAuthState().isAuth;
 
-    return authClient.subscribe((authSnap) => {
+    const rawUnbind = authClient.subscribe((authSnap) => {
       const { isAuth, isLoggedOut } = readAuthState(authSnap);
       if (isAuth) {
         wasAuthenticated = true;
@@ -389,9 +422,23 @@ export class PushClient {
         void this.unsubscribe();
       }
     });
+
+    let unbound = false;
+    const unbind = () => {
+      if (unbound) return;
+      unbound = true;
+      this.authUnbinders.delete(unbind);
+      rawUnbind();
+    };
+    this.authUnbinders.add(unbind);
+    return unbind;
   }
 
   destroy(): void {
+    for (const unbind of Array.from(this.authUnbinders)) {
+      unbind();
+    }
+    this.authUnbinders.clear();
     this.unsubscribeAdapterForeground?.();
     this.unsubscribeAdapterForeground = null;
     try {

@@ -111,6 +111,11 @@ function useUpiQrAssets(
 ): { pngDataUrl: string; status: QrLoadStatus } {
   const [pngDataUrl, setPngDataUrl] = React.useState("");
   const [status, setStatus] = React.useState<QrLoadStatus>("loading");
+  const onDownloadReadyRef = React.useRef(onDownloadReady);
+
+  React.useEffect(() => {
+    onDownloadReadyRef.current = onDownloadReady;
+  }, [onDownloadReady]);
 
   React.useEffect(() => {
     if (!upiUri) {
@@ -140,7 +145,7 @@ function useUpiQrAssets(
         }
         setPngDataUrl(url);
         setStatus("ready");
-        onDownloadReady?.(url);
+        onDownloadReadyRef.current?.(url);
       } catch {
         if (!isMounted) return;
         setPngDataUrl("");
@@ -151,7 +156,7 @@ function useUpiQrAssets(
     return () => {
       isMounted = false;
     };
-  }, [upiUri, qrEngine, onDownloadReady]);
+  }, [upiUri, qrEngine]);
 
   return { pngDataUrl, status };
 }
@@ -213,7 +218,7 @@ function UpiQrMatrixBox({
     <div
       style={{ width: size, height: size }}
       className={cn(
-        "bg-slate-100 flex items-center justify-center text-xs text-slate-400 animate-pulse motion-reduce:animate-none",
+        "bg-slate-100 flex items-center justify-center text-xs text-slate-600 dark:text-slate-300 animate-pulse motion-reduce:animate-none",
         compact ? "dark:bg-slate-800 rounded-xl" : "rounded-lg"
       )}
     >
@@ -242,6 +247,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
   ) => {
     const [copied, setCopied] = React.useState(false);
     const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isMountedRef = React.useRef(true);
     const resolvedLabels: Required<UpiQrCardLabels> = {
       unavailableTitle: labels?.unavailableTitle ?? DEFAULT_UPI_QR_LABELS.unavailableTitle,
       unavailableMessage: labels?.unavailableMessage ?? DEFAULT_UPI_QR_LABELS.unavailableMessage,
@@ -249,9 +255,12 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
     };
 
     React.useEffect(() => {
+      isMountedRef.current = true;
       return () => {
+        isMountedRef.current = false;
         if (copyTimeoutRef.current) {
           clearTimeout(copyTimeoutRef.current);
+          copyTimeoutRef.current = null;
         }
       };
     }, []);
@@ -279,24 +288,30 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
       if (typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function") {
         try {
           await navigator.clipboard.writeText(upiId.trim());
+          if (!isMountedRef.current) return;
           setCopied(true);
           if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-          copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
+          copyTimeoutRef.current = setTimeout(() => {
+            if (isMountedRef.current) setCopied(false);
+          }, 2000);
         } catch {
-          setCopied(false);
+          if (isMountedRef.current) setCopied(false);
         }
       }
     };
 
     const handleDownload = () => {
-      if (!isSafePngDataUrl(pngDataUrl) || typeof document === "undefined") return;
+      if (!isSafePngDataUrl(pngDataUrl) || typeof document === "undefined" || !document.body) return;
       const a = document.createElement("a");
       a.href = pngDataUrl;
       const safeName = (payeeName || "UPI").replace(/[^a-zA-Z0-9_-]/g, "_");
       a.download = `${safeName}_UPI_QR.png`;
       document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      try {
+        a.click();
+      } finally {
+        a.remove();
+      }
     };
 
     if (!validation.isValid) {
@@ -304,12 +319,12 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
         <div
           ref={ref}
           className={cn(
-            "p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col items-center justify-center text-center text-slate-400 text-xs",
+            "p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col items-center justify-center text-center text-slate-600 dark:text-slate-300 text-xs",
             className
           )}
           {...props}
         >
-          <QrIcon className="w-8 h-8 text-slate-300 dark:text-slate-600 mb-2" aria-hidden="true" />
+          <QrIcon className="w-8 h-8 text-slate-400 dark:text-slate-500 mb-2" aria-hidden="true" />
           <span>Enter a valid UPI VPA to generate live payment QR</span>
         </div>
       );
@@ -360,7 +375,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           <h4 className="text-sm font-black text-white tracking-tight truncate">
             {payeeName}
           </h4>
-          {amount && amount > 0 ? (
+          {typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? (
             <p className="text-base font-extrabold text-amber-400 mt-0.5">
               {"₹" + amount.toLocaleString("en-IN")}
             </p>
@@ -402,7 +417,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           <button
             type="button"
             onClick={handleCopyVPA}
-            className="p-1.5 rounded text-indigo-300 hover:text-white hover:bg-slate-700 transition focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 flex items-center justify-center p-1.5 rounded text-indigo-300 hover:text-white hover:bg-slate-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             title={copied ? "Copied UPI VPA" : "Copy UPI VPA"}
             aria-label={copied ? "Copied UPI VPA" : "Copy UPI VPA"}
           >
@@ -412,6 +427,9 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             )}
           </button>
+          <span aria-live="polite" aria-atomic="true" className="sr-only">
+            {copied ? "UPI VPA copied to clipboard" : ""}
+          </span>
         </div>
 
         <div className="mt-3 w-full">
@@ -419,7 +437,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
             type="button"
             onClick={handleDownload}
             disabled={!pngDataUrl}
-            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 active:scale-98 text-slate-950 rounded-lg text-xs font-black shadow-sm transition disabled:opacity-50"
+            className="w-full min-h-11 sm:min-h-9 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 active:scale-98 text-slate-950 rounded-lg text-xs font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Download Counter Standee</span>

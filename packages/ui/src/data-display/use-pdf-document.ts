@@ -27,6 +27,15 @@ interface ActiveRenderHandle {
   promise: Promise<void>;
 }
 
+function safeCancelRenderTask(handle: ActiveRenderHandle | null | undefined): void {
+  if (!handle?.task.cancel) return;
+  try {
+    handle.task.cancel();
+  } catch {
+    // Ignore synchronous cancel errors from pdfjs-dist adapters
+  }
+}
+
 /**
  * Stabilizes `documentOptions` across parent re-renders using canonical JSON serialization
  * for plain objects and shallow own-key `Object.is` fallback for non-plain values
@@ -150,7 +159,7 @@ async function renderPdfPageToCanvas(params: {
   const { pdfDoc, canvas, pageNumber, scale, rotation, maxWidth, activeRenderRef, isCancelled } = params;
   const prior = activeRenderRef.current;
   if (prior) {
-    prior.task.cancel?.();
+    safeCancelRenderTask(prior);
     await prior.promise.catch(() => {});
   }
   if (isCancelled()) return;
@@ -224,14 +233,14 @@ export function usePdfCanvasRender({
 
   React.useEffect(() => {
     if (!pdfDoc) {
-      activeRenderRef.current?.task.cancel?.();
+      safeCancelRenderTask(activeRenderRef.current);
       activeRenderRef.current = null;
       releaseCanvasBacking();
       return;
     }
 
     return () => {
-      activeRenderRef.current?.task.cancel?.();
+      safeCancelRenderTask(activeRenderRef.current);
       activeRenderRef.current = null;
       releaseCanvasBacking();
     };
@@ -263,7 +272,7 @@ export function usePdfCanvasRender({
 
     return () => {
       cancelled = true;
-      activeRenderRef.current?.task.cancel?.();
+      safeCancelRenderTask(activeRenderRef.current);
     };
   }, [pdfDoc, canvasRef, pageNumber, scale, rotation, maxWidth, onLoadErrorRef]);
 }

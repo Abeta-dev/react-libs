@@ -19,6 +19,9 @@ function base64UrlEncode(buffer: Uint8Array): string {
  * Generates a cryptographically secure random state parameter for CSRF mitigation.
  */
 export function generateOAuthState(byteLength = 32): string {
+  if (!Number.isInteger(byteLength) || byteLength < 1 || byteLength > 65536) {
+    throw new RangeError('byteLength must be an integer between 1 and 65536');
+  }
   const bytes = new Uint8Array(byteLength);
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
@@ -32,6 +35,9 @@ export function generateOAuthState(byteLength = 32): string {
  * Generates a high-entropy cryptographic code verifier for PKCE (RFC 7636).
  */
 export function generateCodeVerifier(byteLength = 32): string {
+  if (!Number.isInteger(byteLength) || byteLength < 32 || byteLength > 96) {
+    throw new RangeError('byteLength must be an integer between 32 and 96 (RFC 7636)');
+  }
   const bytes = new Uint8Array(byteLength);
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
@@ -63,10 +69,17 @@ export async function generateCodeChallenge(codeVerifier: string): Promise<strin
 
 const REDIRECT_SENTINEL_ORIGIN = 'https://abeta.invalid';
 
-function hasAsciiControlChars(value: string): boolean {
+function hasUnsafeRedirectChars(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) {
+    if (
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x206f) ||
+      code === 0xfeff
+    ) {
       return true;
     }
   }
@@ -75,48 +88,46 @@ function hasAsciiControlChars(value: string): boolean {
 
 /**
  * Validates a redirect URL against open-redirect and protocol-smuggling vulnerabilities.
- * Disallows javascript:, data:, vbscript:, ASCII control characters, backslashes, and protocol-relative URLs (//).
- * If allowedOrigins is provided (including `[]`), fails closed unless the absolute URL's origin is listed.
+ * Disallows javascript:, data:, vbscript:, C0/C1 control & bidi/zero-width characters,
+ * backslashes, userinfo credentials, path-normalized protocol-relative URLs (`/..//`),
+ * and protocol-relative URLs (`//`).
+ * If `allowedOrigins` is provided (including `[]`), fails closed unless the absolute URL's origin is listed.
+ * In SSR or opaque-origin (`'null'`) environments without `allowedOrigins`, absolute URLs fail closed.
  */
 export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): boolean {
-  if (!urlStr || typeof urlStr !== 'string') {
-    return false;
-  }
-
-  if (hasAsciiControlChars(urlStr)) {
+  if (!urlStr || typeof urlStr !== 'string' || hasUnsafeRedirectChars(urlStr)) {
     return false;
   }
 
   const trimmed = urlStr.trim();
-  if (!trimmed || hasAsciiControlChars(trimmed) || trimmed.includes('\\')) {
-    return false;
-  }
-
-  // Reject protocol-relative attempts
-  if (trimmed.startsWith('//')) {
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
     return false;
   }
 
   // Pure relative paths (starting with / but not //) must resolve to the sentinel origin
+  // and must not normalize into a protocol-relative pathname (e.g. `/..//evil.com`).
   if (trimmed.startsWith('/')) {
     try {
       const parsed = new URL(trimmed, REDIRECT_SENTINEL_ORIGIN);
-      return parsed.origin === REDIRECT_SENTINEL_ORIGIN;
+      return (
+        parsed.origin === REDIRECT_SENTINEL_ORIGIN &&
+        parsed.pathname.startsWith('/') &&
+        !parsed.pathname.startsWith('//')
+      );
     } catch {
       return false;
     }
   }
 
+  // Non-slash inputs must be explicit absolute http(s):// URLs (never resolved against a base origin).
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return false;
+  }
+
   try {
-    const currentOrigin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'http://localhost';
+    const parsed = new URL(trimmed);
 
-    const parsed = new URL(trimmed, currentOrigin);
-
-    // Reject dangerous schemes
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
       return false;
     }
 
@@ -125,8 +136,15 @@ export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): b
       return allowedOrigins.includes(parsed.origin);
     }
 
-    // Default: Must match current origin
-    return parsed.origin === currentOrigin;
+    // Default: Must match current browser origin; fail closed in SSR or opaque 'null' origins
+    const currentOrigin =
+      typeof window !== 'undefined' &&
+      typeof window.location?.origin === 'string' &&
+      window.location.origin !== 'null'
+        ? window.location.origin
+        : null;
+
+    return currentOrigin !== null && parsed.origin === currentOrigin;
   } catch {
     return false;
   }

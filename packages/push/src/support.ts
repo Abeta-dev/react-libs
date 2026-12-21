@@ -181,50 +181,40 @@ export function urlBase64ToUint8Array(base64UrlString: string): Uint8Array<Array
   return new Uint8Array(buffer);
 }
 
-function hasAsciiControlChars(value: string): boolean {
+const PUSH_SENTINEL_ORIGIN = 'https://abeta.invalid';
+
+function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) {
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
       return true;
     }
   }
   return false;
 }
 
-/**
- * Guards against open-redirect vulnerabilities in push notification click handlers.
- * Allows only safe app-relative paths starting with `/` (rejecting `//`, `\`, control chars,
- * and cross-origin absolute URLs). Same-origin URLs are normalized to relative path+search+hash.
- */
-export function sanitizePushUrl(rawUrl: string | undefined | null, allowedOrigin?: string): string {
-  if (!rawUrl || typeof rawUrl !== 'string') {
+function normalizeRelativePushPath(trimmed: string): string {
+  if (trimmed.startsWith('//')) return '/';
+  try {
+    const parsed = new URL(trimmed, PUSH_SENTINEL_ORIGIN);
+    if (parsed.origin !== PUSH_SENTINEL_ORIGIN) return '/';
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : '/';
+  } catch {
     return '/';
   }
-  const trimmed = rawUrl.trim();
-  if (!trimmed || hasAsciiControlChars(trimmed) || trimmed.includes('\\')) {
-    return '/';
-  }
+}
 
-  if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//')) {
-      return '/';
-    }
-    return trimmed;
-  }
-
-  const effectiveOrigin =
-    allowedOrigin ?? (typeof self !== 'undefined' && self.location ? self.location.origin : '');
-  if (!effectiveOrigin) {
-    return '/';
-  }
-
+function normalizeSameOriginPushUrl(trimmed: string, effectiveOrigin: string): string {
   try {
     const parsed = new URL(trimmed);
     const originUrl = new URL(effectiveOrigin);
-    if (parsed.origin !== originUrl.origin) {
-      return '/';
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.origin !== originUrl.origin ||
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+    ) {
       return '/';
     }
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
@@ -232,4 +222,30 @@ export function sanitizePushUrl(rawUrl: string | undefined | null, allowedOrigin
   } catch {
     return '/';
   }
+}
+
+/**
+ * Guards against open-redirect vulnerabilities in push notification click handlers.
+ * Allows only safe app-relative paths starting with `/` (rejecting `//`, `/..//`, `\`, control chars,
+ * userinfo credentials, and cross-origin absolute URLs). Same-origin URLs are normalized to relative path+search+hash.
+ */
+export function sanitizePushUrl(rawUrl: string | undefined | null, allowedOrigin?: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) {
+    return '/';
+  }
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\')) {
+    return '/';
+  }
+
+  if (trimmed.startsWith('/')) {
+    return normalizeRelativePushPath(trimmed);
+  }
+
+  const selfOrigin =
+    typeof self !== 'undefined' && self.location?.origin && self.location.origin !== 'null'
+      ? self.location.origin
+      : '';
+  const effectiveOrigin = allowedOrigin ?? selfOrigin;
+  return effectiveOrigin ? normalizeSameOriginPushUrl(trimmed, effectiveOrigin) : '/';
 }

@@ -700,7 +700,10 @@ describe('PdfViewer Component', () => {
       expect(isSafePdfWorkerSrc('data:text/javascript,alert(1)')).toBe(false);
       expect(isSafePdfWorkerSrc('http://evil.example/worker.js')).toBe(false);
       expect(isSafePdfWorkerSrc('//evil.example/worker.js')).toBe(false);
+      expect(isSafePdfWorkerSrc('/..//evil.example/worker.js')).toBe(false);
       expect(isSafePdfWorkerSrc('blob:https://example.com/worker')).toBe(false);
+      expect(isSafePdfUrl('/..//evil.example/invoice.pdf')).toBe(false);
+      expect(isSafePdfUrl('/./..//evil.example/invoice.pdf')).toBe(false);
 
       const host = { GlobalWorkerOptions: { workerSrc: '/safe/initial.mjs' } };
       configurePdfWorker('javascript:alert(1)', host);

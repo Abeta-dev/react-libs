@@ -183,8 +183,10 @@ function readTimestamp(storage: ChunkRecoveryStorageLike | null, key: string): n
   try {
     const raw = storage.getItem(key);
     if (!raw) return null;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) ? parsed : null;
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -308,7 +310,11 @@ export function createChunkRecoveryHandler(
     }
     lastAttemptMs = currentMs;
     beforeReload?.();
-    options?.onRecover?.(error);
+    try {
+      options?.onRecover?.(error);
+    } catch {
+      // Never allow an observational onRecover hook to block recovery reload.
+    }
     triggerReload();
     return { recovered: true, reason: "reloaded" };
   };

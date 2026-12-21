@@ -1,5 +1,6 @@
 import * as React from "react";
 import { getAnalyticsEngine, initAnalytics, AnalyticsEngine } from "../engine";
+import { safeJsonStringify } from "../error-watchdog-scrub";
 import type { AnalyticsConfig, AnalyticsEvent, PageContext } from "../types";
 
 export interface AnalyticsContextValue {
@@ -36,7 +37,11 @@ function areMetadataEqual(
   b?: Record<string, unknown>
 ): boolean {
   if (a === b) return true;
-  return JSON.stringify(a || {}) === JSON.stringify(b || {});
+  try {
+    return safeJsonStringify(a || {}) === safeJsonStringify(b || {});
+  } catch {
+    return false;
+  }
 }
 
 function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean {
@@ -52,7 +57,8 @@ function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean 
     prev.storagePrefix !== next.storagePrefix ||
     prev.autoTrackDom !== next.autoTrackDom ||
     prev.captureElementText !== next.captureElementText ||
-    prev.autoTrackPages !== next.autoTrackPages
+    prev.autoTrackPages !== next.autoTrackPages ||
+    prev.patchHistory !== next.patchHistory
   ) {
     return false;
   }

@@ -304,6 +304,22 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       listeners.get("vite:preloadError")?.(preloadEvt);
       expect(callOrder).toEqual(["preventDefault", "reload"]);
       detach();
+
+      // 5. Corrupt non-numeric persisted timestamp is ignored and throwing onRecover must not block reload
+      const corruptStorage = createMemoryStorage();
+      corruptStorage.setItem("abeta:chunk-recovery-ts", "999999abc");
+      const resilientReload = vi.fn();
+      const resilientHandler = createChunkRecoveryHandler({
+        storage: corruptStorage,
+        reload: resilientReload,
+        now: () => 1_000_000,
+        cooldownMs: 30_000,
+        onRecover: () => {
+          throw new Error("telemetry failed");
+        },
+      });
+      expect(resilientHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(resilientReload).toHaveBeenCalledTimes(1);
     });
 
     it("retries dynamic imports with bounded exponential backoff and supports lazyWithRetry", async () => {

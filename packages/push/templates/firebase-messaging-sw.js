@@ -24,7 +24,7 @@ const SENTINEL_ORIGIN = 'https://abeta.invalid';
 function hasControlChars(value) {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) {
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
       return true;
     }
   }
@@ -37,26 +37,36 @@ function getEffectiveOrigin() {
     : SENTINEL_ORIGIN;
 }
 
-function sanitizeClickPath(rawPath) {
-  if (typeof rawPath !== 'string' || hasControlChars(rawPath)) return DEFAULT_CLICK_PATH;
-  const trimmed = rawPath.trim();
-  if (!trimmed || trimmed.includes('\\') || hasControlChars(trimmed)) {
-    return DEFAULT_CLICK_PATH;
+function normalizeRelativePath(trimmed, origin, fallback) {
+  if (trimmed.startsWith('//')) return fallback;
+  try {
+    const parsed = new URL(trimmed, origin);
+    if (parsed.origin !== origin) return fallback;
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : fallback;
+  } catch {
+    return fallback;
   }
+}
+
+function cleanRawUrl(raw) {
+  if (typeof raw !== 'string' || hasControlChars(raw)) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\')) return null;
+  return trimmed;
+}
+
+function sanitizeClickPath(rawPath) {
+  const trimmed = cleanRawUrl(rawPath);
+  if (!trimmed) return DEFAULT_CLICK_PATH;
   const origin = getEffectiveOrigin();
   if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//')) return DEFAULT_CLICK_PATH;
-    try {
-      const parsed = new URL(trimmed, origin);
-      if (parsed.origin !== origin) return DEFAULT_CLICK_PATH;
-      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    } catch {
-      return DEFAULT_CLICK_PATH;
-    }
+    return normalizeRelativePath(trimmed, origin, DEFAULT_CLICK_PATH);
   }
   try {
     const parsed = new URL(trimmed);
-    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.origin !== origin) {
+    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (parsed.username || parsed.password || !isHttp || parsed.origin !== origin) {
       return DEFAULT_CLICK_PATH;
     }
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
@@ -67,29 +77,16 @@ function sanitizeClickPath(rawPath) {
 }
 
 function sanitizeIconUrl(rawIcon) {
-  if (typeof rawIcon !== 'string' || hasControlChars(rawIcon)) return DEFAULT_ICON_URL;
-  const trimmed = rawIcon.trim();
-  if (!trimmed || trimmed.includes('\\') || hasControlChars(trimmed)) {
-    return DEFAULT_ICON_URL;
-  }
+  const trimmed = cleanRawUrl(rawIcon);
+  if (!trimmed) return DEFAULT_ICON_URL;
   const origin = getEffectiveOrigin();
   if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//')) return DEFAULT_ICON_URL;
-    try {
-      const parsed = new URL(trimmed, origin);
-      if (parsed.origin !== origin) return DEFAULT_ICON_URL;
-      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    } catch {
-      return DEFAULT_ICON_URL;
-    }
+    return normalizeRelativePath(trimmed, origin, DEFAULT_ICON_URL);
   }
   try {
     const parsed = new URL(trimmed);
     if (parsed.username || parsed.password) return DEFAULT_ICON_URL;
-    if (parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    if (parsed.protocol === 'http:' && parsed.origin === origin) {
+    if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.origin === origin)) {
       return parsed.toString();
     }
     return DEFAULT_ICON_URL;
@@ -99,7 +96,7 @@ function sanitizeIconUrl(rawIcon) {
 }
 
 function isSameOriginUrl(rawUrl, origin) {
-  if (!origin || origin === SENTINEL_ORIGIN) return true;
+  if (!origin || origin === SENTINEL_ORIGIN) return false;
   try {
     return new URL(rawUrl).origin === origin;
   } catch {
@@ -108,10 +105,10 @@ function isSameOriginUrl(rawUrl, origin) {
 }
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || payload.data?.title || 'New Notification';
-  const body = payload.notification?.body || payload.data?.body || '';
-  const clickPath = sanitizeClickPath(payload.data?.clickPath || payload.data?.click_path);
-  const icon = sanitizeIconUrl(payload.notification?.icon || payload.data?.iconUrl);
+  const title = payload?.notification?.title || payload?.data?.title || 'New Notification';
+  const body = payload?.notification?.body || payload?.data?.body || '';
+  const clickPath = sanitizeClickPath(payload?.data?.clickPath || payload?.data?.click_path);
+  const icon = sanitizeIconUrl(payload?.notification?.icon || payload?.data?.iconUrl);
 
   return self.registration.showNotification(title, {
     body,
@@ -121,8 +118,8 @@ messaging.onBackgroundMessage((payload) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const targetPath = sanitizeClickPath(event.notification.data?.clickPath);
+  event.notification?.close?.();
+  const targetPath = sanitizeClickPath(event.notification?.data?.clickPath);
   const origin = self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
     ? self.location.origin
     : '';

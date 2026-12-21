@@ -538,6 +538,22 @@ describe("AnalyticsQueue", () => {
       expect(warnSpy).toHaveBeenCalledTimes(1);
       warnQueue.destroy();
       warnSpy.mockRestore();
+
+      // NaN / non-finite maxMemoryQueue must fall back safely rather than disabling the cap
+      const nanQueue = new AnalyticsQueue({
+        adapters: [],
+        batchSize: Number.NaN,
+        flushIntervalMs: 0,
+        maxOfflineQueue: 2,
+        maxMemoryQueue: Number.NaN,
+        storagePrefix: "nan_queue_test",
+        onError: vi.fn(),
+      });
+      nanQueue.enqueue(createMockEvent("n1"));
+      nanQueue.enqueue(createMockEvent("n2"));
+      nanQueue.enqueue(createMockEvent("n3"));
+      expect(nanQueue.getPendingCount()).toBe(2);
+      nanQueue.destroy();
     });
   });
 });

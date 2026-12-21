@@ -209,6 +209,12 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(buildTsv(["Formula"], [['"=1+1"'], ['"+1+1"'], ['"-1+1"'], ['"@SUM(1,1)"']])).toBe(
       'Formula\n\'"=1+1"\n\'"+1+1"\n\'"-1+1"\n\'"@SUM(1,1)"'
     );
+    // Vertical tab, form feed, NEL, and Unicode line/paragraph separators must collapse into spaces
+    expect(sanitizeTsvCell("safe\u2028=1+1")).toBe("safe =1+1");
+    expect(sanitizeTsvCell("safe\u2029+1+1")).toBe("safe +1+1");
+    expect(sanitizeTsvCell("a\x0b=1+1")).toBe("a =1+1");
+    expect(sanitizeTsvCell("a\x0c-1+1")).toBe("a -1+1");
+    expect(sanitizeTsvCell('\u2028"=1+1"')).toBe('\' "=1+1"');
   });
 
   it("enforces exact hostname allowlist and rejects userinfo credentials in safeHttpUrl and safeAllowedHostUrl", async () => {

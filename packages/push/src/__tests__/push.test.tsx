@@ -191,6 +191,8 @@ describe('@abeta.dev/push core utilities', () => {
     expect(sanitizePushUrl('https://app.abeta.dev/pay/1', 'https://app.abeta.dev')).toBe('/pay/1');
     expect(sanitizePushUrl('https://evil.example/phish', 'https://app.abeta.dev')).toBe('/');
     expect(sanitizePushUrl('//evil.example/phish')).toBe('/');
+    expect(sanitizePushUrl('/..//evil.example/phish')).toBe('/');
+    expect(sanitizePushUrl('https://user:pass@app.abeta.dev/pay/1', 'https://app.abeta.dev')).toBe('/');
     expect(sanitizePushUrl('/orders\\evil')).toBe('/');
     expect(sanitizePushUrl('javascript:alert(1)')).toBe('/');
   });
@@ -1160,11 +1162,12 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     expect(bgHandler).not.toBeNull();
     expect(swListeners.has('notificationclick')).toBe(true);
 
-    // Icon URL validation blocks javascript:, data:, //, backslash, and cross-origin http:
+    // Icon URL validation blocks javascript:, data:, //, /..//, backslash, and cross-origin http:
     for (const badIcon of [
       'javascript:alert(1)',
       'data:image/svg+xml,<svg onload=alert(1)>',
       '//evil.example/track.png',
+      '/..//evil.example/track.png',
       '/\\evil.example/icon.png',
       'http://evil.example/track.png',
       '/icons/ok\r\n.png',
@@ -1172,6 +1175,10 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       bgHandler!({ notification: { title: 'T', body: 'B', icon: badIcon }, data: { clickPath: '/ok' } });
       expect(shown.at(-1)?.opts.icon).toBe('/icons/icon-192.png');
     }
+
+    // Path-normalized protocol-relative clickPath is rejected to '/'
+    bgHandler!({ notification: { title: 'T', body: 'B' }, data: { clickPath: '/..//evil.example/hijack' } });
+    expect(shown.at(-1)?.opts.data.clickPath).toBe('/');
 
     bgHandler!({
       notification: { title: 'T', body: 'B', icon: '/icons/custom.png' },
@@ -1300,9 +1307,94 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       expect(onOverflowEvent).not.toHaveBeenCalled();
       expect(readerCancelled).toBe(true);
       stopOverflow();
+
+      // 4. Multi-byte UTF-8 split across chunks, split \r + \n boundary, and \r\r CR-only frames parse cleanly
+      const utf8Events: Array<{ name: string; data: string }> = [];
+      const emojiBytes = encoder.encode('event: notification\r\ndata: Hi 🚀');
+      const splitPoint = emojiBytes.length - 2; // Split 4-byte emoji mid-codepoint
+      const part1 = emojiBytes.slice(0, splitPoint);
+      const part2 = new Uint8Array([
+        ...emojiBytes.slice(splitPoint),
+        ...encoder.encode('\r'),
+      ]);
+      const part3 = encoder.encode('\ndata: line2\r\n\r\ndata: cr-only\r\r');
+      let utf8Calls = 0;
+      const utf8Fetch = vi.fn<typeof fetch>(async () => {
+        utf8Calls += 1;
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (utf8Calls === 1) {
+              controller.enqueue(part1);
+              controller.enqueue(part2);
+              controller.enqueue(part3);
+            }
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200 });
+      });
+
+      const stopUtf8 = startAuthenticatedSseStream(
+        async () => ({
+          url: 'https://bff.example/stream',
+          headers: {},
+          credentials: 'include',
+          fetchFn: utf8Fetch,
+        }),
+        { onEvent: (name, data) => utf8Events.push({ name, data }) },
+      );
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(utf8Events).toEqual([
+        { name: 'notification', data: 'Hi 🚀\nline2' },
+        { name: 'message', data: 'cr-only' },
+      ]);
+      stopUtf8();
     } finally {
       randomSpy.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  it('prevents stale init() from overwriting unsubscribe(), always revokes backend device on adapter failure, and unbinds auth listeners on destroy()', async () => {
+    let releaseInitSub: ((val: { transport: 'web_vapid'; subscription: { endpoint: string; keys: { p256dh: string; auth: string } } } | null) => void) | null = null;
+    const adapter = new MockPushAdapter();
+    adapter.getExistingSubscription = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          releaseInitSub = resolve;
+        }),
+    );
+    const { transport, revoked } = createMemoryTransport();
+    const client = new PushClient({ adapter, transport });
+
+    // Start init() which will eventually report an existing subscription, but logout/unsubscribe runs before init resolves
+    const initPromise = client.init();
+    await client.subscribe();
+    expect(client.getSnapshot().isSubscribed).toBe(true);
+
+    // Even if local adapter.unsubscribe() throws, backend revokeDevice() MUST still be called
+    adapter.unsubscribe = vi.fn(async () => {
+      throw new Error('SW unreachable');
+    });
+    await client.unsubscribe();
+    expect(revoked).toHaveLength(1);
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+
+    // Now stale init() resolves with old subscription -> MUST NOT resurrect isSubscribed: true
+    releaseInitSub?.({
+      transport: 'web_vapid',
+      subscription: { endpoint: 'https://push.example/stale', keys: { p256dh: 'p', auth: 'a' } },
+    });
+    await initPromise;
+    expect(client.getSnapshot().isSubscribed).toBe(false);
+
+    // bindAuthLogout listeners must be cleaned up automatically on client.destroy()
+    const authUnsubSpy = vi.fn();
+    client.bindAuthLogout({
+      subscribe: () => authUnsubSpy,
+    });
+    client.destroy();
+    expect(authUnsubSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,3 +1,4 @@
+import { safeJsonStringify } from "../error-watchdog-scrub";
 import type { AnalyticsAdapter, AnalyticsEvent } from "../types";
 
 export interface HttpAdapterOptions {
@@ -51,7 +52,7 @@ export class HttpAdapter implements AnalyticsAdapter {
   public async trackBatch(events: AnalyticsEvent[]): Promise<void> {
     if (events.length === 0) return;
 
-    const payload = JSON.stringify({ events });
+    const payload = safeJsonStringify({ events });
     const headers = await this.resolveHeaders();
     const useKeepalive = getUtf8ByteLength(payload) <= MAX_KEEPALIVE_BYTES;
 
@@ -64,7 +65,9 @@ export class HttpAdapter implements AnalyticsAdapter {
     });
 
     if (!response.ok) {
+      void response.body?.cancel?.().catch(() => undefined);
       throw new Error(`HttpAdapter delivery failed: HTTP ${response.status} ${response.statusText}`);
     }
+    void response.body?.cancel?.().catch(() => undefined);
   }
 }

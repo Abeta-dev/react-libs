@@ -19,24 +19,59 @@ export interface WatchdogScrubber {
 
 const WATCHDOG_SECRET_KEYS = new Set([
   "access_token",
+  "accesstoken",
   "refresh_token",
+  "refreshtoken",
   "id_token",
+  "idtoken",
+  "session_token",
+  "sessiontoken",
+  "csrf_token",
+  "csrftoken",
   "api_key",
   "api-key",
   "apikey",
+  "x_api_key",
+  "x-api-key",
   "password",
   "passwd",
+  "pwd",
   "secret",
   "client_secret",
+  "clientsecret",
   "private_key",
+  "privatekey",
   "authorization",
   "auth_token",
+  "authtoken",
+  "cookie",
+  "set_cookie",
+  "set-cookie",
   "token",
 ]);
 
+const WATCHDOG_SECRET_TOKENS = new Set([
+  "password",
+  "passwd",
+  "pwd",
+  "secret",
+  "token",
+  "authorization",
+  "cookie",
+  "apikey",
+  "privatekey",
+]);
+
 const BLOCKED_META_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const SENSITIVE_META_KEY_RE =
-  /^(password|passwd|secret|token|authorization|cookie|api[_-]?key|access_token|refresh_token)$/i;
+const WATCHDOG_SENTINEL_ORIGIN = "https://abeta.invalid";
+
+function isSensitiveSecretKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (WATCHDOG_SECRET_KEYS.has(lower)) return true;
+  const snake = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  if (WATCHDOG_SECRET_KEYS.has(snake)) return true;
+  return snake.split(/[_-]+/).some((part) => WATCHDOG_SECRET_TOKENS.has(part));
+}
 
 export function buildFingerprint(parts: Array<string | number | undefined>): string {
   return parts
@@ -85,16 +120,21 @@ function normalizeTrailingSlashes(path: string): string {
 
 function scrubSensitiveKeyValues(value: string): string {
   const afterEq = value.replace(
-    /(\b[A-Za-z][A-Za-z0-9_-]{2,24})=([^\s&#;]+)/g,
+    /(\b[A-Za-z][A-Za-z0-9_-]{2,32})=([^\s&#;]+)/g,
     (match, key: string) =>
-      WATCHDOG_SECRET_KEYS.has(key.toLowerCase()) ? `${key}=[REDACTED]` : match
+      isSensitiveSecretKey(key) ? `${key}=[REDACTED]` : match
   );
-  return afterEq.replace(
-    /(["']?)([A-Za-z][A-Za-z0-9_-]{2,24})\1(\s*:\s*)(["'])[^"']*\4/g,
+  const afterQuotedColon = afterEq.replace(
+    /(["']?)([A-Za-z][A-Za-z0-9_-]{2,32})\1(\s*:\s*)(["'])[^"']*\4/g,
     (match, q1: string, key: string, sep: string, q2: string) =>
-      WATCHDOG_SECRET_KEYS.has(key.toLowerCase())
+      isSensitiveSecretKey(key)
         ? `${q1}${key}${q1}${sep}${q2}[REDACTED]${q2}`
         : match
+  );
+  return afterQuotedColon.replace(
+    /(\b[A-Za-z][A-Za-z0-9_-]{2,32})(\s*:\s*)(?!\[REDACTED\]|["'{[])([^\s,;}\]'"`]+)/g,
+    (match, key: string, sep: string) =>
+      isSensitiveSecretKey(key) ? `${key}${sep}[REDACTED]` : match
   );
 }
 
@@ -123,9 +163,11 @@ export function isSameEndpoint(targetUrl: string, watchdogEndpoint: string): boo
   if (normTarget === normEndpoint) return true;
   try {
     const base =
-      typeof window !== "undefined" && window.location?.origin
+      typeof window !== "undefined" &&
+      typeof window.location?.origin === "string" &&
+      window.location.origin !== "null"
         ? window.location.origin
-        : "http://localhost";
+        : WATCHDOG_SENTINEL_ORIGIN;
     const a = new URL(normTarget, base);
     const b = new URL(normEndpoint, base);
     return (
@@ -138,16 +180,19 @@ export function isSameEndpoint(targetUrl: string, watchdogEndpoint: string): boo
 }
 
 export function safeJsonStringify(value: unknown): string {
-  const seen = new WeakSet<object>();
-  return JSON.stringify(value, (_key, val: unknown) => {
+  const ancestors: object[] = [];
+  return JSON.stringify(value, function (this: unknown, _key: string, val: unknown) {
     if (typeof val === "bigint") {
       return val.toString();
     }
     if (val && typeof val === "object") {
-      if (seen.has(val)) {
+      while (ancestors.length > 0 && ancestors.at(-1) !== this) {
+        ancestors.pop();
+      }
+      if (ancestors.includes(val)) {
         return "[Circular]";
       }
-      seen.add(val);
+      ancestors.push(val);
     }
     return val;
   });
@@ -168,26 +213,31 @@ export function createWatchdogScrubber(options: WatchdogScrubOptions): WatchdogS
     return options.scrubSecrets ? defaultScrubSecrets(cleaned) : cleaned;
   };
 
-  const scrubMetadataValue = (val: unknown, depth: number, seen: WeakSet<object>): unknown => {
+  const scrubMetadataValue = (val: unknown, depth: number, ancestors: Set<object>): unknown => {
     if (typeof val === "string") return scrub(val) ?? val;
-    if (!val || typeof val !== "object" || depth <= 0) return val;
-    if (seen.has(val)) return "[Circular]";
-    seen.add(val);
-    if (Array.isArray(val)) {
-      return val.map((item) => scrubMetadataValue(item, depth - 1, seen));
+    if (!val || typeof val !== "object") return val;
+    if (ancestors.has(val)) return "[Circular]";
+    if (depth <= 0) return "[Truncated]";
+    ancestors.add(val);
+    try {
+      if (Array.isArray(val)) {
+        return val.map((item) => scrubMetadataValue(item, depth - 1, ancestors));
+      }
+      const record = val as Record<string, unknown>;
+      const entries: Array<[string, unknown]> = [];
+      for (const k of Object.keys(record)) {
+        if (BLOCKED_META_KEYS.has(k)) continue;
+        const desc = Object.getOwnPropertyDescriptor(record, k);
+        if (!desc) continue;
+        entries.push([
+          k,
+          isSensitiveSecretKey(k) ? "[REDACTED]" : scrubMetadataValue(desc.value, depth - 1, ancestors),
+        ]);
+      }
+      return Object.fromEntries(entries);
+    } finally {
+      ancestors.delete(val);
     }
-    const record = val as Record<string, unknown>;
-    const entries: Array<[string, unknown]> = [];
-    for (const k of Object.keys(record)) {
-      if (BLOCKED_META_KEYS.has(k)) continue;
-      const desc = Object.getOwnPropertyDescriptor(record, k);
-      if (!desc) continue;
-      entries.push([
-        k,
-        SENSITIVE_META_KEY_RE.test(k) ? "[REDACTED]" : scrubMetadataValue(desc.value, depth - 1, seen),
-      ]);
-    }
-    return Object.fromEntries(entries);
   };
 
   const scrubMetadata = (
@@ -196,11 +246,11 @@ export function createWatchdogScrubber(options: WatchdogScrubOptions): WatchdogS
   ): Record<string, unknown> | undefined => {
     if (!meta) return undefined;
     if (!options.sanitizeText && !options.scrubSecrets) return meta;
-    const seen = new WeakSet<object>();
+    const ancestors = new Set<object>();
     for (const src of sourceObjects) {
-      if (src) seen.add(src);
+      if (src) ancestors.add(src);
     }
-    return scrubMetadataValue(meta, 4, seen) as Record<string, unknown>;
+    return scrubMetadataValue(meta, 4, ancestors) as Record<string, unknown>;
   };
 
   const applySanitization = (

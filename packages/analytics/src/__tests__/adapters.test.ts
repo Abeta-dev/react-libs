@@ -135,6 +135,17 @@ describe("Analytics Adapters", () => {
       await adapter.trackBatch([largeEvent]);
       const [, largeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
       expect(largeInit.keepalive).toBeUndefined();
+
+      // Circular metadata and BigInt values serialize safely without throwing
+      const circularMeta: Record<string, unknown> = { amountPaise: 5000n };
+      circularMeta.self = circularMeta;
+      await expect(adapter.track(mockEvent({ metadata: circularMeta }))).resolves.not.toThrow();
+      const [, circInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+      const circParsed = JSON.parse(circInit.body as string) as {
+        events: Array<{ metadata: { amountPaise: string; self: string } }>;
+      };
+      expect(circParsed.events[0]?.metadata.amountPaise).toBe("5000");
+      expect(circParsed.events[0]?.metadata.self).toBe("[Circular]");
     });
   });
 
