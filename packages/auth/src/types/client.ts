@@ -113,6 +113,35 @@ export interface AuthClientOptions<TUser = AuthUser> {
   refreshThresholdMs?: number | undefined;
 }
 
+/**
+ * Structural public contract for `AuthClient` (zero `private` fields) so instances
+ * created from `@abeta.dev/auth/core` remain assignable to `<AuthClientProvider client={...}>`,
+ * `useAuthClient()`, and `createAuthenticatedFetch()` across separate `.d.ts` entrypoints.
+ */
+export interface AuthClientLike<TUser = AuthUser> {
+  getSnapshot: () => AuthClientSnapshot<TUser>;
+  subscribe: (listener: () => void) => () => void;
+  bootstrap(): Promise<AuthClientSnapshot<TUser>>;
+  login(credentials: PasswordCredentials): Promise<AuthClientSession<TUser>>;
+  signup(credentials: SignUpCredentials): Promise<PendingActivation>;
+  inspectActivation(token: string): Promise<ActivationInspection>;
+  completeActivation(params: ResetPasswordParams): Promise<void>;
+  resendActivation(identifier: string): Promise<PendingActivation>;
+  inspectInvitation(token: string): Promise<InvitationInspection>;
+  acceptInvitation(token: string): Promise<InvitationAccepted>;
+  forgotPassword(identifier: string): Promise<void>;
+  inspectPasswordReset(token: string): Promise<ActivationInspection>;
+  resetPassword(params: ResetPasswordParams): Promise<void>;
+  changePassword(params: { currentPassword: string; newPassword: string }): Promise<void>;
+  me(): Promise<TUser>;
+  capabilities(): Promise<AuthCapabilities>;
+  getAccessToken(): Promise<string | null>;
+  refresh(options?: { epoch?: number | undefined }): Promise<string | null>;
+  logout(): Promise<void>;
+  revokeAll(): Promise<void>;
+  destroy(): void;
+}
+
 export class AuthClientError extends Error {
   constructor(
     message: string,

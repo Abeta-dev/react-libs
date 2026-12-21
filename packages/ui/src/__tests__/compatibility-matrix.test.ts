@@ -18,19 +18,29 @@ function toPackageName(specifier: string): string {
   return specifier.split("/")[0] ?? specifier;
 }
 
-function extractOptionalPeersFromFile(filePath: string, optionalPeerSet: Set<string>): Set<string> {
+function stripJsComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^\S\r\n])\/\/[^\r\n]*/gm, "$1");
+}
+
+function extractOptionalPeersFromSource(source: string, optionalPeerSet: Set<string>): Set<string> {
   const found = new Set<string>();
-  if (!existsSync(filePath)) return found;
-  const content = readFileSync(filePath, "utf8");
+  const stripped = stripJsComments(source);
   const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) {
+  while ((m = re.exec(stripped)) !== null) {
     const pkg = toPackageName(m[1] ?? "");
     if (optionalPeerSet.has(pkg)) {
       found.add(pkg);
     }
   }
   return found;
+}
+
+function extractOptionalPeersFromFile(filePath: string, optionalPeerSet: Set<string>): Set<string> {
+  if (!existsSync(filePath)) return new Set<string>();
+  return extractOptionalPeersFromSource(readFileSync(filePath, "utf8"), optionalPeerSet);
 }
 
 function extractBacktickTokens(cell: string): string[] {
@@ -124,6 +134,35 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
         ).toBe(true);
       }
     }
+  });
+
+  it("ignores JSDoc and line-comment import examples without mangling URL strings", () => {
+    const peers = new Set(["pdfjs-dist", "@radix-ui/react-slot", "react-pdf"]);
+    const sample = [
+      "/**",
+      ' * Example: `import * as pdfjsLib from "pdfjs-dist"`',
+      " */",
+      '// import { Document } from "react-pdf";',
+      'import * as react from "react";',
+      "export const url = 'https://example.com/path';",
+    ].join("\n");
+    expect([...extractOptionalPeersFromSource(sample, peers)]).toEqual([]);
+
+    const withRealImport = `${sample}\nimport { Slot } from "@radix-ui/react-slot";\n`;
+    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-slot"]);
+  });
+
+  it("verifies compiled ./pdf-canvas JS and .d.ts have zero static optional peer or Radix imports", () => {
+    const jsPath = join(UI_PKG_DIR, "dist/pdf-canvas.js");
+    const dtsPath = join(UI_PKG_DIR, "dist/pdf-canvas.d.ts");
+    if (!existsSync(jsPath) || !existsSync(dtsPath)) return;
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    expect([...extractOptionalPeersFromFile(jsPath, optionalPeers)]).toEqual([]);
+    expect([...extractOptionalPeersFromFile(dtsPath, optionalPeers)]).toEqual([]);
   });
 
   it("exposes ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {

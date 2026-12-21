@@ -31,6 +31,7 @@ export type {
   ActivationInspection,
   AuthCapabilities,
   AuthClientAdapter,
+  AuthClientLike,
   AuthClientOptions,
   AuthClientSession,
   AuthClientSnapshot,

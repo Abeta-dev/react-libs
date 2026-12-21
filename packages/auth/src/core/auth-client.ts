@@ -3,6 +3,7 @@ import {
   AuthClientError,
   type ActivationInspection,
   type AuthCapabilities,
+  type AuthClientLike,
   type AuthClientOptions,
   type AuthClientSession,
   type AuthClientSnapshot,
@@ -24,7 +25,7 @@ const initialSnapshot = <TUser>(): AuthClientSnapshot<TUser> => Object.freeze({
  * Refresh is cookie-backed, deduplicated, and guarded by epochs so old work can
  * never restore a session after logout, account replacement, or cross-tab invalidation.
  */
-export class AuthClient<TUser = AuthUser> {
+export class AuthClient<TUser = AuthUser> implements AuthClientLike<TUser> {
   private snapshot: AuthClientSnapshot<TUser> = initialSnapshot<TUser>();
   private readonly listeners = new Set<() => void>();
   private refreshFlight: Promise<string | null> | null = null;
@@ -138,7 +139,7 @@ export class AuthClient<TUser = AuthUser> {
     return this.refresh();
   }
 
-  async refresh(options: { epoch?: number } = {}): Promise<string | null> {
+  async refresh(options: { epoch?: number | undefined } = {}): Promise<string | null> {
     if (this.snapshot.status === 'reauth_required' || this.refreshFlight) return this.snapshot.status === 'reauth_required' ? null : this.refreshFlight;
     const epoch = options.epoch ?? this.snapshot.epoch;
     if (this.destroyed || !this.isCurrent(epoch)) return null;

@@ -1,4 +1,4 @@
-import type { AuthClient } from './auth-client';
+import type { AuthClientLike } from '../types/client';
 
 export interface AuthenticatedFetchOptions extends RequestInit {
   /** Required for automatic replay of a body. Omit to make a request non-replayable. */
@@ -13,7 +13,7 @@ export interface AuthenticatedFetchClient {
 
 /** Creates a guarded bearer transport with exactly one eligible retry. */
 export function createAuthenticatedFetch<TUser>(
-  auth: AuthClient<TUser>,
+  auth: AuthClientLike<TUser>,
   allowedOrigin: string,
   fetchImpl: typeof fetch = fetch
 ): AuthenticatedFetchClient {

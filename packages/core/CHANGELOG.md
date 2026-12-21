@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.34.0] - 2026-12-21
+
+### Security & Fixed
+- Prevented infinite chunk-recovery reload loops when `sessionStorage` writes fail (`writeTimestamp` fails closed without calling reload) and guarded backward clock skew in cooldown checks.
+- Hardened `sanitizeTsvCell` / `buildTsv` against CWE-1236 quoted formula injection (`"=..."`, `"+..."`, `"-..."`, `"@..."`).
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

@@ -42,10 +42,12 @@ export {
   triggerPdfPrint,
   type ClampedCanvasBacking,
   type PdfDocumentSecurityOptions,
+  type PdfJsDocumentInitParameters,
   type PdfJsDocumentProxy,
   type PdfJsLike,
   type PdfJsLoadingTask,
   type PdfJsPageProxy,
+  type PdfJsRenderParams,
   type PdfJsRenderTask,
   type PdfJsViewport,
   type PdfJsWorkerHost,
@@ -111,6 +113,7 @@ export function PdfCanvasDocument({
 
   usePdfCanvasRender({
     pdfDoc,
+    pdfjsVersion: pdfjsLib.version,
     canvasRef,
     pageNumber,
     scale,

@@ -1,4 +1,5 @@
 import React from "react";
+import type * as PdfjsDist from "pdfjs-dist";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
@@ -21,7 +22,7 @@ import {
   type PdfViewerLabels,
 } from "../pdf-canvas-viewer";
 
-function createMockPdfjsLib(numPages = 3) {
+function createMockPdfjsLib(numPages = 3, version?: string) {
   const destroyDoc = vi.fn();
   const cleanupPage = vi.fn();
   const renderMock = vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
@@ -39,6 +40,7 @@ function createMockPdfjsLib(numPages = 3) {
     destroy: vi.fn(),
   }));
   const pdfjsLib: PdfJsLike = {
+    ...(version !== undefined ? { version } : {}),
     GlobalWorkerOptions: { workerSrc: "" },
     getDocument: getDocumentMock,
   };
@@ -111,6 +113,10 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     const prevBtn = screen.getByRole("button", { name: /पिछला/ });
     expect(nextBtn.className).toContain("min-h-11");
     expect(prevBtn.className).toContain("min-h-11");
+    expect(nextBtn.className).toContain("text-xs");
+    expect(prevBtn.className).toContain("text-xs");
+    expect(nextBtn.className).not.toContain("text-sm");
+    expect(prevBtn.className).not.toContain("text-sm");
 
     fireEvent.click(nextBtn);
     await waitFor(() => {
@@ -339,6 +345,106 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(destroyDoc).toHaveBeenCalled();
+  });
+
+  it("omits canvasContext and skips upfront canvas.getContext('2d') for pdfjs-dist v5/v6 (version >= 5) and accepts real pdfjs-dist without casts", async () => {
+    // Compile-time structural compatibility check: real `typeof import("pdfjs-dist")`
+    // must be directly assignable to `PdfJsLike` with zero type casts.
+    const acceptPdfJsLike = (mod: PdfJsLike): PdfJsLike => mod;
+    const typeCheck = (realMod: typeof PdfjsDist): PdfJsLike => acceptPdfJsLike(realMod);
+    expect(typeof typeCheck).toBe("function");
+
+    for (const version of ["5.4.296", "6.5.438"]) {
+      const getContextSpy = vi
+        .spyOn(HTMLCanvasElement.prototype, "getContext")
+        .mockReturnValue({} as CanvasRenderingContext2D);
+      const { pdfjsLib, renderMock } = createMockPdfjsLib(1, version);
+
+      const { unmount } = render(
+        <PdfCanvasViewer
+          file={`https://example.com/pdfjs-${version}.pdf`}
+          workerSrc="/assets/pdf.worker.min.mjs"
+          pdfjsLib={pdfjsLib}
+        />
+      );
+
+      await waitFor(() => {
+        expect(renderMock).toHaveBeenCalledTimes(1);
+      });
+
+      const canvasEl = screen.getByRole("img", { name: "PDF page 1" });
+      expect(getContextSpy).not.toHaveBeenCalled();
+      const calledParams = (renderMock.mock.calls[0] as unknown[] | undefined)?.[0] as Record<
+        string,
+        unknown
+      >;
+      expect(calledParams.canvas).toBe(canvasEl);
+      expect(calledParams.viewport).toEqual({
+        width: expect.any(Number),
+        height: expect.any(Number),
+      });
+      expect("canvasContext" in calledParams).toBe(false);
+
+      unmount();
+      getContextSpy.mockRestore();
+    }
+  });
+
+  it("acquires optimized 2D context and passes { canvas, canvasContext, viewport } for pdfjs-dist v4 and unversioned mocks", async () => {
+    const mockCtx = {} as CanvasRenderingContext2D;
+    const getContextSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(mockCtx);
+
+    // 1. Explicit v4.10.38 mock
+    const v4Mock = createMockPdfjsLib(1, "4.10.38");
+    const { unmount } = render(
+      <PdfCanvasViewer
+        file="https://example.com/v4-compat.pdf"
+        workerSrc="/assets/pdf.worker.min.mjs"
+        pdfjsLib={v4Mock.pdfjsLib}
+      />
+    );
+
+    await waitFor(() => {
+      expect(v4Mock.renderMock).toHaveBeenCalledTimes(1);
+    });
+
+    const v4Canvas = screen.getByRole("img", { name: "PDF page 1" });
+    expect(getContextSpy).toHaveBeenCalledWith("2d", { alpha: false, willReadFrequently: true });
+    expect(v4Mock.renderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canvas: v4Canvas,
+        canvasContext: mockCtx,
+        viewport: expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+      })
+    );
+    unmount();
+
+    // 2. Unversioned test mock
+    getContextSpy.mockClear();
+    const unversionedMock = createMockPdfjsLib(1);
+    render(
+      <PdfCanvasViewer
+        file="https://example.com/unversioned-compat.pdf"
+        workerSrc="/assets/pdf.worker.min.mjs"
+        pdfjsLib={unversionedMock.pdfjsLib}
+      />
+    );
+
+    await waitFor(() => {
+      expect(unversionedMock.renderMock).toHaveBeenCalledTimes(1);
+    });
+
+    const unversionedCanvas = screen.getByRole("img", { name: "PDF page 1" });
+    expect(getContextSpy).toHaveBeenCalledWith("2d", { alpha: false, willReadFrequently: true });
+    expect(unversionedMock.renderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canvas: unversionedCanvas,
+        canvasContext: mockCtx,
+        viewport: expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+      })
+    );
   });
 
   it("zeroes previous GPU canvas backing store immediately when file prop changes without unmounting", async () => {

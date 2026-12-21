@@ -1,6 +1,6 @@
 # DESIGN.md — Design System & Craft Specification
 
-> **@abeta.dev Design System Architecture (`v0.33.1`)**  
+> **@abeta.dev Design System Architecture (`v0.34.0`)**  
 > **Source of Truth:** `packages/ui/src/styles/theme.css`, `packages/ui/src/styles/tokens-base.css`, `src/styles/theme.css`, `src/styles/tokens-base.css`, & `src/styles/tailwind-bundle.css`  
 > **Foundation:** React 19 / 18, Tailwind CSS v4 (`@theme inline` & `@theme default inline`), Radix UI Headless Primitives  
 > **Standards Compliance:** WCAG 2.2 AA (`>= 4.5:1` solid & tinted surfaces across Light and Dark), Section 508, Impeccable Craft Guidelines
@@ -76,7 +76,7 @@ Anchored to a **4px base grid** (`--radius: 0.5rem`, `--page-padding: 1.5rem`):
 
 ## Components
 
-Every interactive surface across `@abeta.dev/ui` (48 standalone leaf micro-bundles incl. 20 zero-Radix leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
+Every interactive surface across `@abeta.dev/ui` (48 standalone leaf micro-bundles incl. 21 zero-Radix leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
 
 | Component Family | Key Primitives | Surface & Accessibility Contract |
 | :--- | :--- | :--- |

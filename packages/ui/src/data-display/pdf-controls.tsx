@@ -19,13 +19,14 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-import { Button } from "../forms/button";
 import { DEFAULT_PDF_VIEWER_LABELS, type ResolvedPdfViewerLabels } from "./pdf-labels";
 import { triggerPdfDownload, triggerPdfPrint } from "./pdf-viewer-actions";
 
-const TOOLBAR_BTN_CLASS = "h-11 w-11 min-h-11 min-w-11 sm:h-9 sm:w-9 sm:min-h-9 sm:min-w-9";
+const BASE_CONTROL_BTN_CLASS =
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover-elevate active-elevate-2";
+const TOOLBAR_BTN_CLASS = `${BASE_CONTROL_BTN_CLASS} border border-transparent h-11 w-11 min-h-11 min-w-11 sm:h-9 sm:w-9 sm:min-h-9 sm:min-w-9`;
 const TOOLBAR_ACTION_BTN_CLASS = `${TOOLBAR_BTN_CLASS} text-primary hover:text-primary hover:bg-primary/10`;
-const PAGINATION_BTN_CLASS = "min-h-11 sm:min-h-9";
+const PAGINATION_BTN_CLASS = `${BASE_CONTROL_BTN_CLASS} border border-button-outline shadow-xs active:shadow-none px-3 text-xs min-h-11 sm:min-h-9`;
 
 export function PdfLoadingState({
   label = DEFAULT_PDF_VIEWER_LABELS.loading,
@@ -134,50 +135,43 @@ export function PdfToolbar({
       {controls.map(({ id, label, title, onClick, Icon, dividerBefore }) => (
         <React.Fragment key={id}>
           {dividerBefore && <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />}
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
-            debounceSec={false}
             onClick={onClick}
             className={TOOLBAR_BTN_CLASS}
             aria-label={label}
             title={title}
           >
             <Icon className="h-4 w-4" aria-hidden={true} />
-          </Button>
+          </button>
         </React.Fragment>
       ))}
       {showDownload && (
         <>
           <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
             onClick={() => triggerPdfDownload(file)}
             className={TOOLBAR_ACTION_BTN_CLASS}
             aria-label={labels.download}
             title={labels.download}
           >
             <Download className="h-4 w-4" aria-hidden={true} />
-          </Button>
+          </button>
         </>
       )}
       {showPrint && (
         <>
           {!showDownload && <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />}
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
             onClick={() => triggerPdfPrint(file)}
             className={TOOLBAR_ACTION_BTN_CLASS}
             aria-label={labels.print}
             title={labels.print}
           >
             <Printer className="h-4 w-4" aria-hidden={true} />
-          </Button>
+          </button>
         </>
       )}
     </div>
@@ -201,31 +195,25 @@ export function PdfPaginationBar({
 }: PdfPaginationBarProps) {
   return (
     <div className="w-full border-t bg-background p-3 flex items-center justify-between gap-2">
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        debounceSec={false}
         onClick={onPrevious}
         disabled={pageNumber <= 1}
         className={PAGINATION_BTN_CLASS}
       >
         <ChevronLeft className="h-4 w-4 mr-1" aria-hidden="true" /> {labels.previous}
-      </Button>
+      </button>
       <p className="text-sm text-muted-foreground font-medium" aria-live="polite">
         {labels.pageOf(pageNumber, numPages)}
       </p>
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        debounceSec={false}
         onClick={onNext}
         disabled={pageNumber >= numPages}
         className={PAGINATION_BTN_CLASS}
       >
         {labels.next} <ChevronRight className="h-4 w-4 ml-1" aria-hidden="true" />
-      </Button>
+      </button>
     </div>
   );
 }

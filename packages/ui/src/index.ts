@@ -6,9 +6,9 @@
  * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation (`v0.32.0`):
  * All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
  * `react-resizable-panels` are optional peers; consumers importing any of the
- * 20 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * 21 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
  * `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./chip`,
- * `./info-tip`, `./native-select`, `./range-inputs`, `./countdown-undo-toast`,
+ * `./info-tip`, `./native-select`, `./pdf-canvas`, `./range-inputs`, `./countdown-undo-toast`,
  * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`,
  * `./mobile-bottom-nav`, `./skeleton`, `./textarea`)
  * require zero Radix packages. Heavy optional-peer widgets remain isolated exclusively

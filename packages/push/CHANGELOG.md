@@ -2,6 +2,17 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.34.0] - 2026-12-21
+
+### Added
+- Exported structural `PushClientLike` interface from both `@abeta.dev/push` and `@abeta.dev/push/react`, implemented by `PushClient`.
+
+### Security & Fixed
+- Typed `PushProviderProps.client`, `PushClientContext`, and `usePushClient()` against structural `PushClientLike` (zero `private` fields), fixing `TS2322` private-property declaration clashes when passing `new PushClient(...)` from `@abeta.dev/push` into `<PushProvider>` from `@abeta.dev/push/react`.
+- Guarded `PushClient` `BroadcastChannel` initialization and IndexedDB metadata persistence behind `typeof window !== 'undefined'` so Node.js SSR renders never open leaked `BroadcastChannel` handles that pin the server event loop.
+- Fixed `PushClient.bindAuthLogout` compatibility with 0-argument `AuthClient.subscribe(() => void)` + `getSnapshot()`, seeded initial auth state, treated `reauth_required` as logged out, and serialized `unsubscribe()` behind in-flight `subscribe()`.
+- Added same-origin `notificationclick` navigation and icon URL validation to `templates/firebase-messaging-sw.js`, and hardened SSE reconnect loops (stop retrying on HTTP 401/403, randomized full jitter, healthy-stream threshold, and 256 KiB buffer cap via `MAX_SSE_BUFFER_LENGTH`).
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

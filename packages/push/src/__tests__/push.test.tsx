@@ -16,6 +16,7 @@ import {
   sanitizePushUrl,
   persistPushDeviceMeta,
   type PushBackendTransport,
+  type PushClientLike,
   type PushConfig,
   type PushPreferences,
   type NotificationInboxItem,
@@ -32,7 +33,9 @@ import {
   NotificationPreferencesCard,
   NotificationBellInbox,
   useForegroundPush,
+  usePushClient,
   useWebPush,
+  type PushClientLike as ReactPushClientLike,
 } from '../react/index';
 
 function createMemoryTransport(): {
@@ -998,6 +1001,99 @@ describe('@abeta.dev/push/react accessible UI components', () => {
           value: prevRegistration,
         });
       }
+    }
+  });
+
+  it('supports structural PushClientLike across @abeta.dev/push and @abeta.dev/push/react without private-property clashes', async () => {
+    const adapter = new MockPushAdapter();
+    const { transport } = createMemoryTransport();
+    const realClient = new PushClient({ adapter, transport });
+    const snapshot = realClient.getSnapshot();
+    const initSpy = vi.fn(async () => snapshot);
+
+    // Pure structural implementation (zero PushClient private class fields)
+    const structuralClient: PushClientLike = {
+      adapter,
+      transport,
+      getSnapshot: () => snapshot,
+      subscribeSnapshot: () => () => undefined,
+      onForegroundMessage: () => () => undefined,
+      init: initSpy,
+      subscribe: async () => null,
+      unsubscribe: async () => undefined,
+      updatePreferences: async (patch) => transport.updatePreferences(patch),
+      recordReceipt: async () => undefined,
+      bindAuthLogout: () => () => undefined,
+      destroy: () => undefined,
+    };
+
+    const reactClientRef: ReactPushClientLike = realClient;
+    expect(reactClientRef.adapter).toBe(adapter);
+
+    function Inspector() {
+      const ctxClient = usePushClient();
+      return <span data-testid="structural-device">{ctxClient.getSnapshot().deviceId}</span>;
+    }
+
+    render(
+      <PushProvider client={structuralClient}>
+        <Inspector />
+      </PushProvider>,
+    );
+
+    expect(screen.getByTestId('structural-device')).toHaveTextContent(snapshot.deviceId);
+    await waitFor(() => {
+      expect(initSpy).toHaveBeenCalledTimes(1);
+    });
+    realClient.destroy();
+  });
+
+  it('does not open BroadcastChannel or persist IndexedDB metadata in SSR across constructor, init, and subscribe', async () => {
+    const originalWindow = globalThis.window;
+    const originalBroadcastChannel = globalThis.BroadcastChannel;
+    const originalIndexedDb = globalThis.indexedDB;
+    const bcSpy = vi.fn();
+    const idbOpenSpy = vi.fn();
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      configurable: true,
+      writable: true,
+      value: bcSpy,
+    });
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      writable: true,
+      value: { open: idbOpenSpy },
+    });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+    try {
+      const { transport } = createMemoryTransport();
+      const ssrClient = new PushClient({ adapter: new MockPushAdapter(), transport });
+      expect(ssrClient.getSnapshot().deviceId).toBe('ssr_device');
+      await ssrClient.init();
+      await ssrClient.subscribe();
+      expect(bcSpy).not.toHaveBeenCalled();
+      expect(idbOpenSpy).not.toHaveBeenCalled();
+      ssrClient.destroy();
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        writable: true,
+        value: originalWindow,
+      });
+      Object.defineProperty(globalThis, 'BroadcastChannel', {
+        configurable: true,
+        writable: true,
+        value: originalBroadcastChannel,
+      });
+      Object.defineProperty(globalThis, 'indexedDB', {
+        configurable: true,
+        writable: true,
+        value: originalIndexedDb,
+      });
     }
   });
 

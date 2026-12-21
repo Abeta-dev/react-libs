@@ -23,7 +23,7 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 20 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
+> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 21 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./pdf-canvas`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
 
 ### Optional Peer Install Matrix (Summary — Authoritative Table in [`COMPATIBILITY.md`](../../COMPATIBILITY.md))
 
@@ -31,6 +31,7 @@ npm install react@^19.0.0 react-dom@^19.0.0
 | :--- | :--- |
 | `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only; zero Radix `.d.ts` imports) |
 | `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./table` | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
+| `./pdf-canvas` | None statically (zero `.d.ts` or runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 | `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
@@ -38,7 +39,7 @@ npm install react@^19.0.0 react-dom@^19.0.0
 | `./select`, `./switch`, `./tabs`, `./slider`, `./toast`, `./popover`, `./tooltip` | Matching `@radix-ui/react-*` primitive |
 | `./drawer` | `vaul`, `@radix-ui/react-dialog` (for strict PnP & `skipLibCheck: false`) |
 | `./command`, `./combobox`, `./async-select` | `cmdk` (+ `@radix-ui/react-dialog` for `command`; + `@radix-ui/react-popover` & `@radix-ui/react-slot` for `combobox`) |
-| `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf`, `./pdf-canvas` | Matching widget peer (full compiled-dist verified table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
+| `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf` | Matching widget peer (full compiled-dist verified table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
 | `.` (root barrel) | All 27 `@radix-ui/react-*` primitives listed in `package.json`, `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`). |
 
 ---

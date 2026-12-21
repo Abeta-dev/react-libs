@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-21
+
+### Changed
+- Lockstep `0.34.0` minor release alignment for `@abeta.dev/*` ecosystem cross-entry `.d.ts` and `pdfjs-dist` v4/v5/v6 compatibility hardening.
+
 ## [0.33.1] - 2026-12-21
 
 ### Changed

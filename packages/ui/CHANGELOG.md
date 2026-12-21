@@ -5,6 +5,19 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-21
+
+### Added
+- Exported `PdfJsDocumentInitParameters` and `PdfJsRenderParams` from `@abeta.dev/ui/pdf-canvas` (and `@abeta.dev/ui/pdf`).
+- Added standalone leaf subpaths `./mobile-bottom-nav` (`MobileBottomNav`, zero-Radix), `./skeleton` (`Skeleton`, zero-Radix), `./textarea` (`Textarea`, zero-Radix), and `./label` (`Label`, `@radix-ui/react-label` only), bringing `@abeta.dev/ui` to 48 standalone UI micro-bundles (21 zero-Radix leaf subpaths).
+
+### Security & Fixed
+- Fixed `PdfJsLike` / `PdfJsPageProxy` structural TypeScript compatibility with `pdfjs-dist` v4, v5, and v6 (`import * as pdfjsLib from "pdfjs-dist"` now passes directly into `<PdfCanvasViewer pdfjsLib={pdfjsLib} />` with zero casts under `strict: true` and `exactOptionalPropertyTypes: true`), adding optional `PdfJsLike.version`.
+- Updated `usePdfCanvasRender` to adapt `page.render(...)` by `pdfjsLib.version`: on `pdfjs-dist` v5/v6 (`version >= 5`), skips upfront `canvas.getContext("2d")` and passes `{ canvas, viewport }` without `canvasContext` so pdf.js retains `alpha: false` / `willReadFrequently` optimization and v6 worker rendering; on v4 and unversioned mocks, acquires `{ alpha: false, willReadFrequently: true }` and passes `{ canvas, canvasContext, viewport }`.
+- Decoupled `pdf-controls.tsx` toolbar and pagination buttons from `@radix-ui/react-slot` (and removed conflicting `text-sm`/`text-xs` utility classes on pagination buttons), making `@abeta.dev/ui/pdf-canvas` 100% zero-Radix with zero `.d.ts` or static runtime optional-peer imports (`21` zero-Radix leaves in `ZERO_RADIX_LEAVES` and Fixture 3).
+- Hoisted all `@property` declarations to top-level CSS before `@layer abeta-ui` / `@layer react-libs` in standalone CSS builds and updated `tokens-base.css` to `@theme default inline` so host semantic `@theme` tokens always win regardless of import order.
+- Made `EditableUrlCell` fail closed on `allowedHosts: []`; hardened `isSafePdfUrl`, `configurePdfWorker` (`isSafePdfWorkerSrc`), and async `triggerPdfPrint` (`application/pdf` MIME + `%PDF-` magic-byte check); zeroed GPU canvas backing store on every PDF `file` change as well as unmount.
+
 ## [0.33.1] - 2026-12-21
 
 ### Fixed
