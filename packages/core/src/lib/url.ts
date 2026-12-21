@@ -107,7 +107,10 @@ export function safeAllowedHostUrl(
     if (httpsOnly && parsed.protocol !== "https:") {
       return null;
     }
-    const hostname = parsed.hostname.toLowerCase();
+    const hostname = normalizeAllowedHost(parsed.hostname);
+    if (!hostname) {
+      return null;
+    }
     const allowSubdomains = Boolean(options?.allowSubdomains);
 
     for (const rawAllowed of allowedHosts) {

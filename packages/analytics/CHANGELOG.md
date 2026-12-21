@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.33.0] - 2026-12-19
+
+### Changed
+- Lockstep `0.33.0` release alignment.
+
 ## [0.32.0] - 2026-12-19
 
 ### Changed

@@ -11,6 +11,7 @@
 
 export * from "./validators";
 export * from "./tax";
+export * from "./statutory-vectors";
 export * from "./constants";
 export * from "./locations";
 export * from "./whatsapp";

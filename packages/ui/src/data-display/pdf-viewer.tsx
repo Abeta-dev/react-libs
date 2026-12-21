@@ -7,7 +7,9 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import {
   configurePdfWorker,
+  isSafePdfUrl,
   PdfCanvasDocument,
+  PdfErrorState,
   PdfLoadingState,
   PdfViewerFrame,
   type PdfCanvasViewerProps,
@@ -18,13 +20,29 @@ export * from "./pdf-canvas-viewer";
 
 export type PdfViewerProps = PdfCanvasViewerProps;
 
+function UnsafePdfUrlGuard({
+  title,
+  message,
+  onError,
+}: {
+  title: string;
+  message: string;
+  onError: (err: Error) => void;
+}) {
+  React.useEffect(() => {
+    onError(new Error(message));
+  }, [message, onError]);
+
+  return <PdfErrorState title={title} message={message} />;
+}
+
 /**
  * CSP-safe, sandboxed PDF viewer supporting:
  * 1. Injectable `workerSrc` (local Vite `?url` / bundler worker — zero remote CDN script execution).
  * 2. Direct `pdfjs-dist` (v4/v5/v6) rendering via `pdfjsLib` (or custom `rendererAdapter`).
  * 3. Backward-compatible `react-pdf` rendering when `pdfjsLib` is omitted.
  * 4. Hardened `sandboxed = true` defaults (`enableScripting: false`, `isEvalSupported: false`,
- *    `disableAutoFetch: true`, `disableRange: true`).
+ *    `disableAutoFetch: true`, `disableRange: true`) and strict `isSafePdfUrl` validation.
  */
 export function PdfViewer({
   workerSrc,
@@ -42,11 +60,7 @@ export function PdfViewer({
     setReadyWorkerSrc(trimmedWorkerSrc);
   }, [trimmedWorkerSrc, targetPdfjs]);
 
-  const isWorkerReady =
-    !trimmedWorkerSrc ||
-    readyWorkerSrc === trimmedWorkerSrc ||
-    (typeof window !== "undefined" &&
-      targetPdfjs?.GlobalWorkerOptions?.workerSrc === trimmedWorkerSrc);
+  const isWorkerReady = !trimmedWorkerSrc || readyWorkerSrc === trimmedWorkerSrc;
 
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {
@@ -56,8 +70,17 @@ export function PdfViewer({
       if (pdfjsLib) {
         return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
       }
+      if (typeof engineProps.file === "string" && !isSafePdfUrl(engineProps.file)) {
+        return (
+          <UnsafePdfUrlGuard
+            title={engineProps.labels.errorTitle}
+            message={engineProps.labels.unsafeUrlMessage}
+            onError={engineProps.onLoadError}
+          />
+        );
+      }
       if (!isWorkerReady) {
-        return <PdfLoadingState />;
+        return <PdfLoadingState label={engineProps.labels.loading} />;
       }
       return (
         <Document
@@ -65,7 +88,7 @@ export function PdfViewer({
           options={engineProps.documentOptions}
           onLoadSuccess={engineProps.onLoadSuccess}
           onLoadError={engineProps.onLoadError}
-          loading={<PdfLoadingState />}
+          loading={<PdfLoadingState label={engineProps.labels.loading} />}
           error={null}
           className="shadow-sm border border-border"
         >
@@ -76,7 +99,9 @@ export function PdfViewer({
             width={engineProps.maxWidth}
             renderAnnotationLayer={!engineProps.sandboxed}
             renderTextLayer={true}
-            loading={<div className="h-[500px] w-[400px] bg-muted animate-pulse" />}
+            loading={
+              <div className="h-[500px] w-[400px] bg-muted animate-pulse motion-reduce:animate-none" />
+            }
           />
         </Document>
       );

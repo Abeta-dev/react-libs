@@ -1,6 +1,7 @@
 /**
  * @file pdf-viewer-actions.ts — Pure pdf.js security options, URL sanitization,
- * and download/print browser action helpers shared by PdfCanvasViewer & PdfViewer.
+ * iOS-safe canvas backing clamp, and download/print browser action helpers shared
+ * by PdfCanvasViewer & PdfViewer.
  */
 
 export interface PdfDocumentSecurityOptions {
@@ -16,6 +17,56 @@ export const SANDBOXED_PDF_DOCUMENT_OPTIONS: Readonly<PdfDocumentSecurityOptions
   disableAutoFetch: true,
   disableRange: true,
 });
+
+/** Maximum backing canvas edge length (px) to stay within iOS Safari / WebKit limits. */
+export const PDF_CANVAS_MAX_DIMENSION = 4096;
+
+/** Maximum backing canvas pixel area (16.7 MP = 4096 × 4096) to prevent iOS Safari blank canvas / Jetsam OOM. */
+export const PDF_CANVAS_MAX_PIXELS = 16_777_216;
+
+export interface ClampedCanvasBacking {
+  outputScale: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  cssWidth: number;
+  cssHeight: number;
+}
+
+/**
+ * Computes HiDPI canvas backing dimensions clamped strictly within
+ * `PDF_CANVAS_MAX_DIMENSION` (4096px) and `PDF_CANVAS_MAX_PIXELS` (16.7 MP),
+ * while preserving full CSS viewport display dimensions.
+ */
+export function computeClampedCanvasBacking(
+  viewportWidth: number,
+  viewportHeight: number,
+  dpr: number
+): ClampedCanvasBacking {
+  const safeW = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1;
+  const safeH = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 1;
+  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? Math.min(dpr, 2) : 1;
+
+  const dimScale = PDF_CANVAS_MAX_DIMENSION / Math.max(safeW, safeH);
+  const areaScale = Math.sqrt(PDF_CANVAS_MAX_PIXELS / (safeW * safeH));
+  const outputScale = Math.min(safeDpr, dimScale, areaScale);
+
+  const canvasWidth = Math.max(
+    1,
+    Math.min(PDF_CANVAS_MAX_DIMENSION, Math.floor(safeW * outputScale))
+  );
+  const canvasHeight = Math.max(
+    1,
+    Math.min(PDF_CANVAS_MAX_DIMENSION, Math.floor(safeH * outputScale))
+  );
+
+  return {
+    outputScale,
+    canvasWidth,
+    canvasHeight,
+    cssWidth: Math.max(1, Math.floor(safeW)),
+    cssHeight: Math.max(1, Math.floor(safeH)),
+  };
+}
 
 export interface PdfJsWorkerHost {
   GlobalWorkerOptions?: {
@@ -40,6 +91,7 @@ export interface PdfJsPageProxy {
     viewport: PdfJsViewport;
     transform?: number[];
   }) => PdfJsRenderTask;
+  cleanup?: () => boolean | void;
 }
 
 export interface PdfJsDocumentProxy {
@@ -100,30 +152,77 @@ export function toPdfError(err: unknown): Error {
   return new Error(typeof err === "string" ? err : "Failed to load PDF document");
 }
 
-function hasAsciiControlChars(value: string): boolean {
+/** Safely invokes `.destroy?.()` on a pdf.js document or loading task without unhandled rejections. */
+export function safeDestroyPdfTarget(
+  target: { destroy?: () => Promise<void> | void } | null | undefined
+): void {
+  if (!target?.destroy) return;
+  try {
+    void Promise.resolve(target.destroy()).catch(() => {});
+  } catch {
+    // Ignore synchronous destroy errors during unmount/cancellation cleanup
+  }
+}
+
+function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
     const c = value.charCodeAt(i);
-    if (c < 32 || c === 127) return true;
+    if (c <= 0x1f || (c >= 0x7f && c <= 0x9f)) return true;
   }
   return false;
 }
 
+function hasAuthorityUserinfo(url: string): boolean {
+  const schemeEnd = url.indexOf("://");
+  if (schemeEnd === -1) return false;
+  const afterScheme = url.slice(schemeEnd + 3);
+  const pathStart = afterScheme.search(/[/?#\\]/);
+  const authority = pathStart === -1 ? afterScheme : afterScheme.slice(0, pathStart);
+  return authority.includes("@");
+}
+
+function isSafeHttpParsed(parsed: URL, raw: string): boolean {
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  if (!parsed.hostname || parsed.username || parsed.password) return false;
+  return !hasAuthorityUserinfo(raw);
+}
+
+function hasSchemePrefix(value: string): boolean {
+  const firstDelimiter = value.search(/[/?#]/);
+  const prefix = firstDelimiter === -1 ? value : value.slice(0, firstDelimiter);
+  return prefix.includes(":");
+}
+
 /**
- * Allows only `http:`, `https:`, valid-origin `blob:`, or single-slash relative paths.
+ * Allows only credential-free `http:`, `https:`, valid-origin `blob:`, or safe
+ * same-origin relative paths (rejecting C0/C1 control chars, backslashes,
+ * protocol-relative `//`, `user:pass@`, `javascript:`, `data:`, `file:`).
  */
 export function isSafePdfUrl(url: string): boolean {
-  if (typeof url !== "string" || hasAsciiControlChars(url)) return false;
+  if (typeof url !== "string" || hasControlChars(url)) return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith("/")) return /^\/(?![/\\])/.test(trimmed);
+  if (trimmed.startsWith("//") || trimmed.startsWith("\\") || trimmed.startsWith("/\\")) {
+    return false;
+  }
+  if (trimmed.startsWith("/")) {
+    return /^\/(?![/\\])/.test(trimmed) && !trimmed.includes("\\");
+  }
+  if (!hasSchemePrefix(trimmed)) {
+    return !trimmed.includes("\\");
+  }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return true;
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return isSafeHttpParsed(parsed, trimmed);
+    }
     if (parsed.protocol !== "blob:") return false;
     const inner = parsed.pathname;
-    if (inner.startsWith("null/")) return inner.length > 5 && !inner.includes(":");
+    if (inner.startsWith("null/")) {
+      return inner.length > 5 && !inner.includes(":") && !inner.includes("\\");
+    }
     const innerUrl = new URL(inner);
-    return innerUrl.protocol === "http:" || innerUrl.protocol === "https:";
+    return isSafeHttpParsed(innerUrl, inner);
   } catch {
     return false;
   }
@@ -240,6 +339,9 @@ export async function buildPdfJsSource(
   documentOptions: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   if (typeof file === "string") {
+    if (!isSafePdfUrl(file)) {
+      throw new Error("Unsafe PDF URL");
+    }
     return { ...documentOptions, url: file };
   }
   const buffer = await file.arrayBuffer();
@@ -296,4 +398,23 @@ function serializeCanonicalJson(value: unknown, seen: Set<object>): string | nul
 export function serializeStablePdfOptionsKey(options?: Record<string, unknown>): string | null {
   if (!options) return "{}";
   return isPlainObject(options) ? serializeCanonicalJson(options, new Set()) : null;
+}
+
+/** Shallow own-key `Object.is` comparison used when `documentOptions` contains non-plain objects. */
+export function shallowEqualOwnKeys(
+  a: Record<string, unknown> | undefined,
+  b: Record<string, unknown> | undefined
+): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b) return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    const valA = Object.getOwnPropertyDescriptor(a, key)?.value;
+    const valB = Object.getOwnPropertyDescriptor(b, key)?.value;
+    if (!Object.is(valA, valB)) return false;
+  }
+  return true;
 }

@@ -2,7 +2,7 @@
 
 > Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, Radix UI primitives, strict TypeScript, and dual ESM/CJS outputs. Comprises eight modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
 
-- **Current Version**: `0.32.0`
+- **Current Version**: `0.33.0`
 - **Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
 - **Full Single-File AI Reference**: https://abeta-dev.github.io/react-libs/llms-full.txt
@@ -88,11 +88,13 @@ import "@abeta.dev/ui/style.css";
 - `validateGSTIN(value, { language?: 'en' | 'hi', verifyChecksum?: boolean })` verifies ISO/IEC 7064 Mod-36 check digit by default and returns `undefined` when valid, or a localized error message `string` when invalid.
 - `validateUpiId(upiId)` returns `{ isValid: boolean, error?: string }`.
 - `generateUpiPayUri` and `UpiQrCard` accept `upiId` (not `payeeVpa`), plus optional `payeeName`, `amount`, `transactionNote`.
-- `PdfViewer` (`@abeta.dev/ui/pdf`) and `PdfCanvasViewer` (`@abeta.dev/ui/pdf-canvas`) accept `file: string | File`, explicit local `workerSrc?: string`, `sandboxed?: boolean` (default `true`), `pdfjsLib?`, `rendererAdapter?`, and `onLoadSuccess?: (numPages: number) => void`.
+- `PdfViewer` (`@abeta.dev/ui/pdf`) and `PdfCanvasViewer` (`@abeta.dev/ui/pdf-canvas`) accept `file: string | File`, explicit local `workerSrc?: string`, `sandboxed?: boolean` (default `true`), `pdfjsLib?`, `rendererAdapter?`, `labels?: PdfViewerLabels` (`DEFAULT_PDF_VIEWER_LABELS`, `resolvePdfViewerLabels`), and `onLoadSuccess?: (numPages: number) => void`; `PdfCanvasViewer` serializes async render-cancel, clamps iOS 16.7 MP / 4096px via `computeClampedCanvasBacking`, calls `page.cleanup()`, enforces upfront `isSafePdfUrl` rejection, and renders a bitmap `<canvas role="img">` (use `PdfViewer` when a selectable text layer is required).
+- `@abeta.dev/india` (`v0.33.0`) exports BigInt statutory vector engines (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `deducteeKindFromPAN`, `getTdsTableForTaxYear`, `TAX_YEAR_TABLES`, `StatutoryCalculationError`) verified against 110 byte-identical `go-fintech-india` golden vectors (bare `"194A"` fails closed; explicit `194A(BANK_SENIOR)`→`1020`, `194A(BANK)`→`1021`, `194A(OTHER)`→`1022`, `194J(DIRECTOR)`→`1028`, `194R(KIND)`→`1034`).
+- `@abeta.dev/core` (`v0.33.0`) exports fail-closed HTTPS-only WebView & external link helpers (`externalLinkProps`, `openUrlSameView`, `getExternalBrowserHandoffUrl`, `openExternalBrowserHandoff`, `externalBrowserHandoffLinkProps`, `isSafeAndroidIntentBreakoutUrl`) delegating allowlists to `safeAllowedHostUrl` (`allowedHosts: []` fails closed; installed iOS PWAs excluded via `standalone`).
 - `ProofOfWorkCertificate` requires `certificateId`, `recipientName`, and `projectTitle`.
 - `Button` defaults `debounceSec` to `false` (opt-in double-click backpressure: pass `debounceSec={1}` or `debounceSec={true}` explicitly to enable cooldown).
 - `ImpersonationBanner` from `@abeta.dev/auth` is canonical (`labels`, countdown + `onExpired`, `blockedMessage`, `placement`); `@abeta.dev/ui`'s duplicate `ImpersonationBanner` is `@deprecated` (`v0.29.0` → sunset `v1.0.0`).
-- `DataSheet` (`@abeta.dev/ui/data-sheet`) isolates optional `@tanstack/react-table` (`>=8.20.0 <9.0.0`) off the `@abeta.dev/ui` root barrel; v0.32.0 adds `createSheetColumns` / `SheetColumn<T>`, `loadMore` / `hasMore` / `isLoadingMore`, `getRowTone`, the `selection` shorthand, versioned prefs and `migrateLegacyPrefs`.
+- `DataSheet` (`@abeta.dev/ui/data-sheet`) isolates optional `@tanstack/react-table` (`>=8.20.0 <9.0.0`) off the `@abeta.dev/ui` root barrel; `v0.31.0` added `createSheetColumns` / `SheetColumn<T>`, `loadMore` / `hasMore` / `isLoadingMore`, `getRowTone`, the `selection` shorthand, versioned prefs and `migrateLegacyPrefs`.
 - `useClickBackpressure(handler, options)` returns `{ execute, isPending, cancelCooldown, wrapHandler }`.
 - Call `initPwaInstallCapture()` from `@abeta.dev/core/hooks` (or `@abeta.dev/ui/hooks`) in your client entry file before React mounts to capture early `beforeinstallprompt` events.
 
@@ -102,7 +104,7 @@ import "@abeta.dev/ui/style.css";
 - [Live Storybook](https://abeta-dev.github.io/react-libs/): Interactive component playground, design tokens, and living enterprise workflows.
 - [README & Monorepo Hub](https://github.com/Abeta-dev/react-libs/blob/main/README.md): Package matrix, 30-second quickstarts, and full component reference.
 - [Compatibility Matrix & v1.0 Plan](https://github.com/Abeta-dev/react-libs/blob/main/COMPATIBILITY.md): Inter-package peer ranges, optional-peer leaf install matrix, and v1.0 stabilization plan.
-- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.32.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.33.0 and migrating from legacy `@abeta.dev/react-libs`.
 - [Next.js App Router Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router): Minimal Tailwind v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui` template.
 - [Vite + React 19 Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19): Zero-Tailwind `@abeta.dev/ui/style.css` + `@abeta.dev/india/react` + `@abeta.dev/talent` template.
 

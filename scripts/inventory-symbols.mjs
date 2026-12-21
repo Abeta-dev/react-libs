@@ -165,11 +165,15 @@ export function getExportedSymbols() {
           for (const dm of modDirectMatches) {
             symbols.add(dm[1]);
           }
-          const modNamedMatches = modContent.matchAll(/export\s*\{\s*([^}]+)\s*\}/g);
+          const modNamedMatches = [
+            ...modContent.matchAll(/export\s*\{\s*([^}]+)\s*\}/g),
+            ...modContent.matchAll(/export\s+type\s*\{\s*([^}]+)\s*\}/g),
+          ];
           for (const nm of modNamedMatches) {
             const parts = nm[1].split(',');
             for (const p of parts) {
-              const sym = p.trim().split(/\s+as\s+/).pop().trim();
+              const cleaned = p.trim().replace(/^type\s+/, '');
+              const sym = cleaned.split(/\s+as\s+/).pop().trim();
               if (sym && /^[A-Za-z0-9_]+$/.test(sym)) {
                 symbols.add(sym);
               }

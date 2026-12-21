@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-19
+
+### Added
+- **Cross-repo India statutory golden vectors (`@abeta.dev/india`, UP-17):** Added verbatim `go-fintech-india` v1 fixtures (`golden_gst_fy2025-26.json`, `golden_tds_fy2025-26.json`, `golden_tds_fy2026-27.json`; 110 vectors total with valid PANs and full boundary coverage, preserving `secondary`/`library`/`arithmetic` verification honesty — zero vectors marked `official`). Added pure BigInt engine (`calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `deducteeKindFromPAN`, `getTdsTableForTaxYear`, `TAX_YEAR_TABLES`, `StatutoryCalculationError`) unified on a single canonical `tds-registry.ts` (strict `194I` ₹50,000 monthly/single rent threshold, strict `194O` Individual/HUF + valid-PAN exemption, strict `isValidPAN` for `206AA`, GST `"99"`→`"99"` `INTER_STATE`, fail-closed bare `"194A"` routing `194A(BANK_SENIOR)`→`1020`, `194A(BANK)`→`1021`, `194A(OTHER)`→`1022`, plus `194J(DIRECTOR)`→`1028` and `194R(KIND)`→`1034`).
+- **In-app WebView & safe external link helpers (`@abeta.dev/core`, UP-18):** Added SSR-safe, fail-closed HTTPS-only `externalLinkProps`, `openUrlSameView`, `getExternalBrowserHandoffUrl`, `openExternalBrowserHandoff`, `externalBrowserHandoffLinkProps`, and `isSafeAndroidIntentBreakoutUrl` delegating hostname allowlisting to `safeAllowedHostUrl` (fail-closed on `allowedHosts: []`, FQDN trailing-dot normalization, installed iOS PWA `standalone` exclusion, `; wv;` Android WebView detection, and Twitterbot exclusion).
+- **`PdfCanvasViewer` i18n `labels`, concurrency/mobile hardening & parity (`@abeta.dev/ui/pdf-canvas`, UP-19):** Added `PdfViewerLabels`, `DEFAULT_PDF_VIEWER_LABELS`, `resolvePdfViewerLabels`, and `computeClampedCanvasBacking` (4096px / 16.7 MP iOS Safari backing-store clamp); serialized async `renderTask.cancel()` + `page.cleanup()` + unmount GPU canvas zeroing; enforced upfront `isSafePdfUrl` rejection before `pdfjsLib.getDocument` / `<Document>`; added docked `role="toolbar"`, `role="region"` keyboard shortcuts, 44px mobile pagination targets, decomposed modular files (`pdf-labels.ts`, `pdf-controls.tsx`, `use-pdf-document.ts`), injected `Dialog` shell + `axe-core` parity tests, real compiled `scripts/verify-pdf-browser.mjs` Chromium check, and Vite `?url` `workerSrc` recipe in `packages/ui/README.md`.
+
 ## [0.32.0] - 2026-12-19
 
 ### Changed

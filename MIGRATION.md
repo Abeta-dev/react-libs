@@ -29,6 +29,16 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.33.0
+
+100% additive and backward-compatible minor release (planned; not yet tagged or published).
+
+1. **`@abeta.dev/india` golden vectors & versioned BigInt tax tables (UP-17):** Use `calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `deducteeKindFromPAN`, `getTdsTableForTaxYear`, and `TAX_YEAR_TABLES` for exact BigInt paise math aligned 1:1 with `Abeta-dev/go-fintech-india` (110 byte-identical golden vectors). Bare `"194A"` fails closed (`TDS_SECTION_AMBIGUOUS`); pass explicit `194A(BANK_SENIOR)` (`1020`), `194A(BANK)` (`1021`), or `194A(OTHER)` (`1022`), alongside `194C_IND` (`1023`), `194C_OTH` (`1024`), `194J(DIRECTOR)` (`1028`), and `194R(KIND)` (`1034`). Verification honesty is preserved (`secondary`/`library`/`arithmetic`; never `official`).
+2. **`@abeta.dev/core` WebView & external link helpers (UP-18):** Replace custom `window.open` / `location.assign` / UA `.includes(...)` snippets with fail-closed HTTPS-only `externalLinkProps`, `openUrlSameView`, `getExternalBrowserHandoffUrl`, `openExternalBrowserHandoff`, `externalBrowserHandoffLinkProps`, and `isSafeAndroidIntentBreakoutUrl` (re-exported from `@abeta.dev/core`, `@abeta.dev/core/utils`, and `@abeta.dev/ui/utils`). Pass `allowHttp: true` explicitly if plaintext HTTP is needed; `allowedHosts: []` always fails closed.
+3. **`@abeta.dev/ui/pdf-canvas` i18n `labels`, iOS 16.7 MP clamp & Vite `?url` worker recipe (UP-19):** Pass `labels?: PdfViewerLabels` to localize every toolbar, pagination, loading, error, region, and canvas ARIA string. `PdfCanvasViewer` now serializes async render cancellations, clamps backing canvases to iOS Safari 4096px / 16.7 MP via `computeClampedCanvasBacking`, calls `page.cleanup()`, and rejects unsafe URLs upfront before `getDocument`. Use `import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url"` in Vite apps for zero-CDN CSP compliance. (Note: `PdfCanvasViewer` renders sandboxed bitmap `<canvas role="img">` without a selectable text layer; use `PdfViewer` or a custom `rendererAdapter` when selectable text is required.)
+
+---
+
 ## Upgrading to v0.32.0
 
 Planned packaging, CSS layer, and compatibility hardening release (not yet tagged or published).

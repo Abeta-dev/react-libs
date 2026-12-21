@@ -2,7 +2,7 @@
 
 > Comprehensive single-file technical reference for LLM coding assistants, AI agents, and engineers integrating `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy `@abeta.dev/react-libs` (v0.30.0).
 
-- **Version**: `0.32.0`
+- **Version**: `0.33.0`
 - **Runtime Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Module Formats**: Dual ESM (`import`) and CommonJS (`require`) with full `.d.ts` / `.d.cts` declarations
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
@@ -937,7 +937,7 @@ const client = new PushClient({
 ```
 
 
-## `@abeta.dev/ui/data-sheet` (`v0.32.0`) — adapter, append-on-demand, row tone, versioned prefs
+## `@abeta.dev/ui/data-sheet` (`v0.31.0`) — adapter, append-on-demand, row tone, versioned prefs
 
 ```tsx
 import { DataSheet, createSheetColumns, migrateLegacyPrefs } from "@abeta.dev/ui/data-sheet";
@@ -961,3 +961,9 @@ const columns = createSheetColumns<Invoice>([
 - `loadMore` / `hasMore` / `isLoadingMore` / `onLoadMoreError`: focus-safe `aria-disabled` + `aria-busy` button (`min-h-11 sm:min-h-9 pointer-coarse:min-h-11`), persistently mounted polite live region, explicit `idle | loading | error | done` state machine; unfiltered `ArrowDown` / `PageDown` / `Ctrl+End` on the last row triggers one append.
 - `getRowTone`: opaque desktop pinned `color-mix` compositing + border-style cue + screen-reader text on the first data cell, never color alone.
 - `migrateLegacyPrefs(key, adapter, storage?)` & `parseSheetPrefsDetailed(raw)`: one-time, idempotent, SSR-safe conversion of a legacy prefs shape into the versioned `{ v: 1 }` payload with `[40..2000]` rounded width bounds while preserving future `v >= 2` schemas untouched.
+
+## `v0.33.0` Additions — Cross-Repo India Statutory Vectors, WebView Handoff & `PdfCanvasViewer` Parity
+
+- **`@abeta.dev/india` (`statutory-vectors`)**: `calculateGstAmountBigInt`, `calculateTaxableFromInclusiveBigInt`, `calculateGstByStateBigInt`, `roundToNearestRupeeBigInt`, `calculateTdsWithThresholdBigInt`, `resolveTdsPaymentCode`, `deducteeKindFromPAN`, `getTdsTableForTaxYear`, `TAX_YEAR_TABLES`, `StatutoryCalculationError`. Verified against 110 byte-identical `go-fintech-india` fixtures (`FY2025-26`, `FY2026-27`). Bare `"194A"` fails closed; explicit `194A(BANK_SENIOR)` (`1020`), `194A(BANK)` (`1021`), `194A(OTHER)` (`1022`), `194J(DIRECTOR)` (`1028`), `194R(KIND)` (`1034`).
+- **`@abeta.dev/core` (`webview`)**: fail-closed HTTPS-only `externalLinkProps`, `openUrlSameView`, `getExternalBrowserHandoffUrl`, `openExternalBrowserHandoff`, `externalBrowserHandoffLinkProps`, `isSafeAndroidIntentBreakoutUrl` delegating allowlist checks to `safeAllowedHostUrl` (`allowedHosts: []` fails closed, FQDN trailing dots normalized, installed iOS PWAs excluded via `standalone`).
+- **`@abeta.dev/ui/pdf-canvas`**: `PdfViewerLabels`, `DEFAULT_PDF_VIEWER_LABELS`, `resolvePdfViewerLabels`, `computeClampedCanvasBacking` (4096px / 16.7 MP iOS Safari clamp), serialized async `renderTask.cancel()`, `page.cleanup()`, upfront `isSafePdfUrl` validation before `pdfjsLib.getDocument` / `<Document>`, docked `role="toolbar"`, `role="region"` keyboard navigation, and 44px mobile pagination targets.

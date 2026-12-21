@@ -169,17 +169,35 @@ export function InvoiceActions() {
 }
 ```
 
-For browser-only PDF viewing (`pdfjs-dist` workers), import `PdfViewer` from the dedicated `@abeta.dev/ui/pdf` subpath inside a client component (or via `next/dynamic(..., { ssr: false })`):
+For browser-only PDF viewing (`pdfjs-dist` workers), import `PdfViewer` from `@abeta.dev/ui/pdf` (or zero-`react-pdf` `PdfCanvasViewer` from `@abeta.dev/ui/pdf-canvas`) inside a client component (or via `next/dynamic(..., { ssr: false })`):
 
 ```tsx
 "use client";
 
-import { PdfViewer } from "@abeta.dev/ui/pdf";
+import * as pdfjsLib from "pdfjs-dist";
+import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url"; // Vite `?url` local worker (zero unpkg CDN)
+import { PdfCanvasViewer } from "@abeta.dev/ui/pdf-canvas";
 
 export function ContractPreview() {
-  return <PdfViewer file="/contracts/msa.pdf" showDownload showPrint />;
+  return (
+    <PdfCanvasViewer
+      file="/contracts/msa.pdf"
+      pdfjsLib={pdfjsLib}
+      workerSrc={workerSrc}
+      sandboxed
+      showDownload
+      showPrint
+      labels={{
+        zoomIn: "Zoom in",
+        zoomOut: "Zoom out",
+        pageOf: (page, total) => `Page ${page} of ${total}`,
+      }}
+    />
+  );
 }
 ```
+
+> **CSP, Mobile & Accessibility Note:** Zero external CDN worker URLs (`unpkg.com`) are ever injected. Using Vite's `?url` suffix emits `pdf.worker.min.mjs` under your own origin (`worker-src 'self'`). `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`). `PdfCanvasViewer` serializes async render cancellations, clamps HiDPI canvas backing to iOS Safari 4096px / 16.7 MP limits via `computeClampedCanvasBacking`, calls `page.cleanup()`, and renders a sandboxed bitmap `<canvas role="img">` without a selectable text layer (use `PdfViewer` or a custom `rendererAdapter` when selectable text or screen-reader text-layer parity is required).
 
 ### Vite + React 19
 

@@ -13,8 +13,28 @@ import {
   todayIST,
   type IstDateInput,
 } from "./datetime-money";
+import {
+  BPS_DENOMINATOR,
+  FY_2026_27_TDS_SECTIONS,
+  ITA_2025_EFFECTIVE_IST,
+  roundHalfUpDiv,
+  SECTION_194R_THRESHOLD_PAISE,
+  SECTION_206AA_194OQ_MIN_RATE_BPS,
+  SECTION_206AA_MIN_RATE_BPS,
+  type CanonicalTdsSectionCode,
+  type TdsSectionCode,
+  type TdsSectionMetadata,
+} from "./tds-registry";
 
-const ITA_2025_EFFECTIVE_IST = "2026-04-01";
+export {
+  FY_2026_27_TDS_SECTIONS,
+  SECTION_194R_THRESHOLD_PAISE,
+  SECTION_206AA_194OQ_MIN_RATE_BPS,
+  SECTION_206AA_MIN_RATE_BPS,
+  type CanonicalTdsSectionCode,
+  type TdsSectionCode,
+  type TdsSectionMetadata,
+};
 
 export interface GSTCalculationResult {
   baseAmount: number;
@@ -64,168 +84,6 @@ export function calculateTDS(baseAmount: number, tdsPercentage: number): number 
 }
 
 // ─── Exact Integer-Paise FY 2026-27 GST / TDS & Section 194R Engine ─────────
-
-/**
- * Annual aggregate threshold (`₹20,000` = `2,000,000` paise) above which
- * TDS @ 10% applies on business benefits/perquisites/barter under Section 194R
- * (Income-tax Act, 2025 Section 393(1)).
- */
-export const SECTION_194R_THRESHOLD_PAISE = 2_000_000;
-
-/** Statutory Section 206AA higher TDS rate (20% = 2,000 bps) when PAN is absent. */
-export const SECTION_206AA_MIN_RATE_BPS = 2_000;
-
-/**
- * Statutory Section 206AA(1) second-proviso reduced non-PAN TDS rate (5% = 500 bps)
- * for Sections 194O (e-commerce) and 194Q (purchase of goods).
- */
-export const SECTION_206AA_194OQ_MIN_RATE_BPS = 500;
-
-/**
- * Canonical cross-repo TDS section wire enum aligned 1:1 with `go-fintech-india`.
- */
-export type CanonicalTdsSectionCode =
-  | "none"
-  | "194C_IND"
-  | "194C_OTH"
-  | "194J_TECH"
-  | "194J_PROF"
-  | "194H"
-  | "194I_PLANT"
-  | "194I_LAND"
-  | "194Q"
-  | "194O"
-  | "194R";
-
-/**
- * Accepted TDS section inputs, including backward-compatible aliases
- * (`"194C"` -> `"194C_OTH"`, `"194J"` -> `"194J_PROF"`).
- */
-export type TdsSectionCode = CanonicalTdsSectionCode | "194C" | "194J";
-
-export interface TdsSectionMetadata {
-  section: CanonicalTdsSectionCode;
-  /** Rate in integer basis points (`1000` = 10%, `200` = 2%, `100` = 1%, `10` = 0.1%). */
-  defaultRateBps: number;
-  /** Section 206AA / ITA 2025 s.397(2) higher rate floor in bps when PAN is absent (`500` for 194O/194Q, `2000` for others). */
-  noPanMinRateBps: number;
-  section1961: string;
-  section2025: string;
-  /** FY 2026-27 Income-tax Act, 2025 ITNS 281N 4-digit TRACES challan code (effective 2026-04-01 IST). */
-  challanCode: string;
-  /** Legacy Income-tax Act, 1961 ITNS 281 challan code (prior to 2026-04-01 IST). */
-  legacyChallanCode: string;
-}
-
-const META_194C_OTH: Readonly<TdsSectionMetadata> = Object.freeze({
-  section: "194C_OTH",
-  defaultRateBps: 200,
-  noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-  section1961: "Section 194C",
-  section2025: "Section 393(1)",
-  challanCode: "1024",
-  legacyChallanCode: "94C",
-});
-
-const META_194J_PROF: Readonly<TdsSectionMetadata> = Object.freeze({
-  section: "194J_PROF",
-  defaultRateBps: 1_000,
-  noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-  section1961: "Section 194J",
-  section2025: "Section 393(1)",
-  challanCode: "1027",
-  legacyChallanCode: "94J",
-});
-
-export const FY_2026_27_TDS_SECTIONS: Readonly<
-  Record<TdsSectionCode, Readonly<TdsSectionMetadata>>
-> = Object.freeze({
-  none: Object.freeze({
-    section: "none",
-    defaultRateBps: 0,
-    noPanMinRateBps: 0,
-    section1961: "",
-    section2025: "",
-    challanCode: "",
-    legacyChallanCode: "",
-  }),
-  "194C_IND": Object.freeze({
-    section: "194C_IND",
-    defaultRateBps: 100,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194C (Individual/HUF)",
-    section2025: "Section 393(1)",
-    challanCode: "1023",
-    legacyChallanCode: "94C",
-  }),
-  "194C_OTH": META_194C_OTH,
-  "194C": META_194C_OTH,
-  "194J_TECH": Object.freeze({
-    section: "194J_TECH",
-    defaultRateBps: 200,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194J(1)(a)",
-    section2025: "Section 393(1)",
-    challanCode: "1026",
-    legacyChallanCode: "94J",
-  }),
-  "194J_PROF": META_194J_PROF,
-  "194J": META_194J_PROF,
-  "194H": Object.freeze({
-    section: "194H",
-    defaultRateBps: 200,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194H",
-    section2025: "Section 393(1)",
-    challanCode: "1006",
-    legacyChallanCode: "94H",
-  }),
-  "194I_PLANT": Object.freeze({
-    section: "194I_PLANT",
-    defaultRateBps: 200,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194I(a)",
-    section2025: "Section 393(1)",
-    challanCode: "1008",
-    legacyChallanCode: "94I",
-  }),
-  "194I_LAND": Object.freeze({
-    section: "194I_LAND",
-    defaultRateBps: 1_000,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194I(b)",
-    section2025: "Section 393(1)",
-    challanCode: "1009",
-    legacyChallanCode: "94I",
-  }),
-  "194Q": Object.freeze({
-    section: "194Q",
-    defaultRateBps: 10,
-    noPanMinRateBps: SECTION_206AA_194OQ_MIN_RATE_BPS,
-    section1961: "Section 194Q",
-    section2025: "Section 393(1)",
-    challanCode: "1031",
-    legacyChallanCode: "94Q",
-  }),
-  "194O": Object.freeze({
-    section: "194O",
-    defaultRateBps: 10,
-    noPanMinRateBps: SECTION_206AA_194OQ_MIN_RATE_BPS,
-    section1961: "Section 194O",
-    section2025: "Section 393(1)",
-    challanCode: "1035",
-    legacyChallanCode: "94O",
-  }),
-  "194R": Object.freeze({
-    section: "194R",
-    defaultRateBps: 1_000,
-    noPanMinRateBps: SECTION_206AA_MIN_RATE_BPS,
-    section1961: "Section 194R",
-    section2025: "Section 393(1)",
-    challanCode: "1033",
-    legacyChallanCode: "94R",
-  }),
-});
 
 export interface CalculateGstTdsPaiseInput {
   /** Monetary cash consideration in integer paise (exclusive base or inclusive gross). */
@@ -281,8 +139,6 @@ export interface GstTdsPaiseResult {
   challanCode: string;
 }
 
-const BPS_DENOMINATOR = 10_000n;
-
 function toNonNegIntPaise(value: number | undefined): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     return 0;
@@ -297,10 +153,8 @@ function percentToBps(percent: number | undefined): number {
   return Math.round(percent * 100);
 }
 
-/** Exact half-up integer division using BigInt — zero IEEE-754 floating-point drift. */
 function roundDivBigInt(numerator: bigint, denominator: bigint): number {
-  if (denominator <= 0n || numerator <= 0n) return 0;
-  return Number((numerator + denominator / 2n) / denominator);
+  return Number(roundHalfUpDiv(numerator, denominator));
 }
 
 function resolveChallanCode(

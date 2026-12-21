@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1309,
-    "edges": 1772,
-    "ragChunks": 126,
+    "nodes": 1346,
+    "edges": 1826,
+    "ragChunks": 128,
     "deprecations": 7,
     "adrs": 7,
     "groundingDocs": 4
@@ -42,7 +42,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -57,7 +57,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/core",
       "type": "Package",
       "name": "@abeta.dev/core",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 137
+      "symbolCount": 148
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -863,6 +863,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:getExternalBrowserHandoffUrl",
+      "type": "Symbol",
+      "name": "getExternalBrowserHandoffUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:getPlatformInfo",
       "type": "Symbol",
       "name": "getPlatformInfo",
@@ -893,6 +902,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:isRangeTextInvalid",
       "type": "Symbol",
       "name": "isRangeTextInvalid",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:isSafeAndroidIntentBreakoutUrl",
+      "type": "Symbol",
+      "name": "isSafeAndroidIntentBreakoutUrl",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -965,6 +983,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
       "type": "Symbol",
       "name": "normalizeRagTone",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:openExternalBrowserHandoff",
+      "type": "Symbol",
+      "name": "openExternalBrowserHandoff",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:openUrlSameView",
+      "type": "Symbol",
+      "name": "openUrlSameView",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1114,7 +1150,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 132
+      "symbolCount": 143
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1383,7 +1419,7 @@
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
-      "description": "Implementation guide for @abeta.dev/core (v0.32.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).",
+      "description": "Implementation guide for @abeta.dev/core (v0.33.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).",
       "path": "skills/react-libs-core/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
     },
@@ -1391,7 +1427,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
@@ -1430,7 +1466,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 656
+      "symbolCount": 667
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -5735,6 +5771,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:getExternalBrowserHandoffUrl",
+      "type": "Symbol",
+      "name": "getExternalBrowserHandoffUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:getPlatformInfo",
       "type": "Symbol",
       "name": "getPlatformInfo",
@@ -5792,6 +5837,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:isRangeTextInvalid",
       "type": "Symbol",
       "name": "isRangeTextInvalid",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:isSafeAndroidIntentBreakoutUrl",
+      "type": "Symbol",
+      "name": "isSafeAndroidIntentBreakoutUrl",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -5882,6 +5936,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
       "type": "Symbol",
       "name": "normalizeRagTone",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:openExternalBrowserHandoff",
+      "type": "Symbol",
+      "name": "openExternalBrowserHandoff",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
+      "type": "Symbol",
+      "name": "openUrlSameView",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6229,7 +6301,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 132
+      "symbolCount": 143
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -6240,7 +6312,43 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 24
+      "symbolCount": 33
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ClampedCanvasBacking",
+      "type": "Symbol",
+      "name": "ClampedCanvasBacking",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_PDF_VIEWER_LABELS",
+      "type": "Symbol",
+      "name": "DEFAULT_PDF_VIEWER_LABELS",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_DIMENSION",
+      "type": "Symbol",
+      "name": "PDF_CANVAS_MAX_DIMENSION",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_PIXELS",
+      "type": "Symbol",
+      "name": "PDF_CANVAS_MAX_PIXELS",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
@@ -6255,6 +6363,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
       "type": "Symbol",
       "name": "PdfCanvasViewer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfErrorState",
+      "type": "Symbol",
+      "name": "PdfErrorState",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/pdf",
       "runtime": "browser-worker-client",
@@ -6360,9 +6477,36 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerLabels",
+      "type": "Symbol",
+      "name": "PdfViewerLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ResolvedPdfViewerLabels",
+      "type": "Symbol",
+      "name": "ResolvedPdfViewerLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
       "type": "Symbol",
       "name": "SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeClampedCanvasBacking",
+      "type": "Symbol",
+      "name": "computeClampedCanvasBacking",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/pdf",
       "runtime": "browser-worker-client",
@@ -6381,6 +6525,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
       "type": "Symbol",
       "name": "isSafePdfUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/pdf",
+      "runtime": "browser-worker-client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:resolvePdfViewerLabels",
+      "type": "Symbol",
+      "name": "resolvePdfViewerLabels",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/pdf",
       "runtime": "browser-worker-client",
@@ -6413,7 +6566,7 @@
       "runtime": "browser-worker-client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 22
+      "symbolCount": 31
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks",
@@ -7941,7 +8094,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.32.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.33.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 17 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 44 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -7949,7 +8102,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -7991,7 +8144,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 75
+      "symbolCount": 99
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/india:CASH_80G_LIMIT_PAISE",
@@ -8021,6 +8174,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:DeducteeKind",
+      "type": "Symbol",
+      "name": "DeducteeKind",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:FY_2026_27_TDS_SECTIONS",
       "type": "Symbol",
       "name": "FY_2026_27_TDS_SECTIONS",
@@ -8033,6 +8195,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:GSTIN_ALPHABET",
       "type": "Symbol",
       "name": "GSTIN_ALPHABET",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:GoverningAct",
+      "type": "Symbol",
+      "name": "GoverningAct",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8105,6 +8276,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:IstDateInput",
       "type": "Symbol",
       "name": "IstDateInput",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:MAX_INT64_PAISE",
+      "type": "Symbol",
+      "name": "MAX_INT64_PAISE",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8228,6 +8408,69 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:StatutoryCalculationError",
+      "type": "Symbol",
+      "name": "StatutoryCalculationError",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:StatutoryErrorCode",
+      "type": "Symbol",
+      "name": "StatutoryErrorCode",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:StatutoryTdsSectionEntry",
+      "type": "Symbol",
+      "name": "StatutoryTdsSectionEntry",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:SupplyType",
+      "type": "Symbol",
+      "name": "SupplyType",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TAX_YEAR_TABLES",
+      "type": "Symbol",
+      "name": "TAX_YEAR_TABLES",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TaxYearKey",
+      "type": "Symbol",
+      "name": "TaxYearKey",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TaxYearTable",
+      "type": "Symbol",
+      "name": "TaxYearTable",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:TdsSectionCode",
       "type": "Symbol",
       "name": "TdsSectionCode",
@@ -8240,6 +8483,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:TdsSectionMetadata",
       "type": "Symbol",
       "name": "TdsSectionMetadata",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:TdsThresholdBigIntInput",
+      "type": "Symbol",
+      "name": "TdsThresholdBigIntInput",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8282,9 +8534,36 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:VerificationLevel",
+      "type": "Symbol",
+      "name": "VerificationLevel",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:calculateGSTSplit",
       "type": "Symbol",
       "name": "calculateGSTSplit",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:calculateGstAmountBigInt",
+      "type": "Symbol",
+      "name": "calculateGstAmountBigInt",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:calculateGstByStateBigInt",
+      "type": "Symbol",
+      "name": "calculateGstByStateBigInt",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8309,6 +8588,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:calculateTaxableFromInclusiveBigInt",
+      "type": "Symbol",
+      "name": "calculateTaxableFromInclusiveBigInt",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:calculateTdsWithThresholdBigInt",
+      "type": "Symbol",
+      "name": "calculateTdsWithThresholdBigInt",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:cleanPhoneNumber",
       "type": "Symbol",
       "name": "cleanPhoneNumber",
@@ -8321,6 +8618,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:computeGSTINCheckDigit",
       "type": "Symbol",
       "name": "computeGSTINCheckDigit",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:deducteeKindFromPAN",
+      "type": "Symbol",
+      "name": "deducteeKindFromPAN",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8426,6 +8732,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/india:getTdsTableForTaxYear",
+      "type": "Symbol",
+      "name": "getTdsTableForTaxYear",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/india:isCashDonationOver80GCap",
       "type": "Symbol",
       "name": "isCashDonationOver80GCap",
@@ -8492,6 +8807,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/india:resolveIncomeTaxActLabel",
       "type": "Symbol",
       "name": "resolveIncomeTaxActLabel",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:resolveTdsPaymentCode",
+      "type": "Symbol",
+      "name": "resolveTdsPaymentCode",
+      "package": "@abeta.dev/india",
+      "importPath": "@abeta.dev/india",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/india:roundToNearestRupeeBigInt",
+      "type": "Symbol",
+      "name": "roundToNearestRupeeBigInt",
       "package": "@abeta.dev/india",
       "importPath": "@abeta.dev/india",
       "runtime": "rsc-universal",
@@ -8658,7 +8991,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.32.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.33.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -8666,7 +8999,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -8909,7 +9242,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.32.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.33.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -8917,7 +9250,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -9815,7 +10148,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.32.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.33.0) — headless cookie-backed AuthClient, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers & hooks (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -9823,7 +10156,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -10129,7 +10462,7 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.32.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.33.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
     },
@@ -10137,7 +10470,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/push",
       "type": "Package",
       "name": "@abeta.dev/push",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
@@ -10735,7 +11068,7 @@
       "id": "urn:abeta:skill:react-libs-push",
       "type": "AgentSkill",
       "name": "react-libs-push",
-      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.32.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.33.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
       "path": "skills/react-libs-push/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
@@ -10743,7 +11076,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -10991,7 +11324,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.32.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.33.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -10999,7 +11332,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, or @abeta.dev/mcp.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -12047,7 +12380,7 @@
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.32.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.33.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -12679,6 +13012,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:getExternalBrowserHandoffUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:getPlatformInfo",
       "relation": "exports_symbol"
     },
@@ -12695,6 +13033,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:isRangeTextInvalid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:isSafeAndroidIntentBreakoutUrl",
       "relation": "exports_symbol"
     },
     {
@@ -12735,6 +13078,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:openExternalBrowserHandoff",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:openUrlSameView",
       "relation": "exports_symbol"
     },
     {
@@ -13235,6 +13588,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:getExternalBrowserHandoffUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:importWithRetry",
       "relation": "exports_symbol"
     },
@@ -13246,6 +13604,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:isRangeTextInvalid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:isSafeAndroidIntentBreakoutUrl",
       "relation": "exports_symbol"
     },
     {
@@ -13281,6 +13644,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:openExternalBrowserHandoff",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:openUrlSameView",
       "relation": "exports_symbol"
     },
     {
@@ -15907,6 +16280,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getExternalBrowserHandoffUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:getPlatformInfo",
       "relation": "exports_symbol"
     },
@@ -15938,6 +16316,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:isRangeTextInvalid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafeAndroidIntentBreakoutUrl",
       "relation": "exports_symbol"
     },
     {
@@ -15988,6 +16371,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:openExternalBrowserHandoff",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
       "relation": "exports_symbol"
     },
     {
@@ -16598,6 +16991,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getExternalBrowserHandoffUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:importWithRetry",
       "relation": "exports_symbol"
     },
@@ -16609,6 +17007,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:isRangeTextInvalid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:isSafeAndroidIntentBreakoutUrl",
       "relation": "exports_symbol"
     },
     {
@@ -16644,6 +17047,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:openExternalBrowserHandoff",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
       "relation": "exports_symbol"
     },
     {
@@ -16724,12 +17137,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ClampedCanvasBacking",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_PDF_VIEWER_LABELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_PIXELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfErrorState",
       "relation": "exports_symbol"
     },
     {
@@ -16789,7 +17227,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResolvedPdfViewerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeClampedCanvasBacking",
       "relation": "exports_symbol"
     },
     {
@@ -16800,6 +17253,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
       "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:resolvePdfViewerLabels",
       "relation": "exports_symbol"
     },
     {
@@ -16820,12 +17278,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ClampedCanvasBacking",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_PDF_VIEWER_LABELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PDF_CANVAS_MAX_PIXELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasDocument",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PdfCanvasViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfErrorState",
       "relation": "exports_symbol"
     },
     {
@@ -16880,7 +17363,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PdfViewerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResolvedPdfViewerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SANDBOXED_PDF_DOCUMENT_OPTIONS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeClampedCanvasBacking",
       "relation": "exports_symbol"
     },
     {
@@ -16891,6 +17389,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
       "target": "urn:abeta:symbol:@abeta.dev/ui:isSafePdfUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pdf-canvas",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:resolvePdfViewerLabels",
       "relation": "exports_symbol"
     },
     {
@@ -18567,12 +19070,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:DeducteeKind",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:FY_2026_27_TDS_SECTIONS",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:GSTIN_ALPHABET",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:GoverningAct",
       "relation": "exports_symbol"
     },
     {
@@ -18613,6 +19126,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:IstDateInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:MAX_INT64_PAISE",
       "relation": "exports_symbol"
     },
     {
@@ -18682,12 +19200,52 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:StatutoryCalculationError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:StatutoryErrorCode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:StatutoryTdsSectionEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:SupplyType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TAX_YEAR_TABLES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TaxYearKey",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TaxYearTable",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:TdsSectionCode",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:TdsSectionMetadata",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:TdsThresholdBigIntInput",
       "relation": "exports_symbol"
     },
     {
@@ -18712,7 +19270,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:VerificationLevel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:calculateGSTSplit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:calculateGstAmountBigInt",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:calculateGstByStateBigInt",
       "relation": "exports_symbol"
     },
     {
@@ -18727,12 +19300,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:calculateTaxableFromInclusiveBigInt",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:calculateTdsWithThresholdBigInt",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:cleanPhoneNumber",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:computeGSTINCheckDigit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:deducteeKindFromPAN",
       "relation": "exports_symbol"
     },
     {
@@ -18792,6 +19380,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:getTdsTableForTaxYear",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:isCashDonationOver80GCap",
       "relation": "exports_symbol"
     },
@@ -18828,6 +19421,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/india",
       "target": "urn:abeta:symbol:@abeta.dev/india:resolveIncomeTaxActLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:resolveTdsPaymentCode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/india",
+      "target": "urn:abeta:symbol:@abeta.dev/india:roundToNearestRupeeBigInt",
       "relation": "exports_symbol"
     },
     {
@@ -21024,7 +21627,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.32.0"
+      "range": "0.33.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",

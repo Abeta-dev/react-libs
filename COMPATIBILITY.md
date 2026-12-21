@@ -1,6 +1,6 @@
 # Compatibility Matrix & `v1.0.0` Stabilization Plan
 
-> **Applies to:** `@abeta.dev/*` ecosystem (`v0.32.0` planned; not yet tagged or published)  
+> **Applies to:** `@abeta.dev/*` ecosystem (`v0.33.0` planned; not yet tagged or published)  
 > **Deprecation Policy:** [`deprecations.json`](./deprecations.json) (`N+2` minor window or next major)
 
 ---
