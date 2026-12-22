@@ -4,3 +4,4 @@
 export * from "./provider";
 export * from "./track-area";
 export * from "./page-tracker";
+export * from "../../../../packages/analytics/src/react/use-throttled-route-ping";

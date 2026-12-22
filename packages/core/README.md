@@ -15,8 +15,8 @@ npm install @abeta.dev/core
 
 | Subpath | Runtime Tier | Directive | Contents |
 | :--- | :--- | :--- | :--- |
-| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `safeImageUrl`, `safeOAuthRedirectUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `toMinorStrict`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost` with opt-in `adaptivePrecision`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates` with Map traversal & `invalidDateValue`, `createServerClockOffsetTracker` with `deadbandMs`) |
-| `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` (includes `createOfflineRetryQueue`, `computeOfflineBackoffMs`, and `createEphemeralBlobRegistry`) |
+| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `safeImageUrl`, `safeOAuthRedirectUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `toMinorStrict`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost` with opt-in `adaptivePrecision`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `parseCacheEpochHeader`, `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, `createScopedHeaderStore`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates` with Map traversal & `invalidDateValue`, `createServerClockOffsetTracker` with `deadbandMs`) |
+| `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` (includes `createOfflineRetryQueue`, `computeOfflineBackoffMs`, `createEphemeralBlobRegistry`, `parseCacheEpochHeader`, `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, and `createScopedHeaderStore`) |
 | `@abeta.dev/core/media` | Universal / RSC / Node / Worker | None | Zero-dep EXIF/GPS-stripping canvas image compressor (`readJpegExifOrientation`, `shouldFallbackWebpToPng`, `computeTargetDimensions`, `getExifOrientationTransform`, `compressImageBlob`, `createImageCompressWorkerHandler` with fail-closed SVG/XML rejection & pre-decode image-bomb DoS caps) and compact ThumbHash codec (`rgbaToThumbHash`, `thumbHashToRgba`, `thumbHashToAverageRgba`, `thumbHashToApproximateAspectRatio`, `thumbHashToDataUrl`, `encodeThumbHashBase64`, `decodeThumbHashBase64`) |
 | `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue` (opt-in `retainFailed` FSM, scheduled exponential backoff timer, in-flight discard tombstones, `retryItem`/`discardItem`, and `scope`/`clearScope`/`clearAll`), `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` (roving tabindex + optional global `listenOnWindow` shortcuts) |
 
@@ -97,6 +97,46 @@ const SettingsRoute = lazyWithRetry(() => import("./routes/settings"), {
 // Or wrap arbitrary dynamic imports directly:
 const mod = await importWithRetry(() => import("./heavy-module"), {
   recoveryHandler,
+});
+```
+
+### Live Cache-Epoch Invalidation, API Version Tracking, Sign-Out Wiping & Scoped Request Headers
+
+```ts
+import {
+  createVersionCacheEvictor,
+  createLiveCacheInvalidator,
+  createApiVersionStore,
+  createSignOutStateWiper,
+  createScopedHeaderStore,
+} from "@abeta.dev/core/utils";
+
+const evictor = createVersionCacheEvictor({
+  appVersion: "1.0.0",
+  cachePrefixes: ["app-api-"],
+});
+
+const invalidator = createLiveCacheInvalidator({
+  currentVersion: "1.0.0",
+  evictor,
+  onInvalidate: ({ reason, next }) => {
+    console.info("cache invalidated:", reason, next);
+  },
+});
+invalidator.startDeployPoll();
+
+const apiVersion = createApiVersionStore({ expectedVersion: "1.0.0" });
+const workspaceHeader = createScopedHeaderStore({
+  headerName: "X-Workspace-Id",
+  storage: typeof localStorage !== "undefined" ? localStorage : null,
+});
+
+const signOutWiper = createSignOutStateWiper({
+  localStorage: { prefixes: ["app.user."] },
+  sessionStorage: { prefixes: ["app."], preserveKeys: ["abeta:chunk-recovery-ts"] },
+  indexedDBDatabases: ["app.outbox.v1"],
+  cachePrefixes: ["app-api-"],
+  onClear: [() => workspaceHeader.clear(), () => invalidator.resetUserEpoch()],
 });
 ```
 
