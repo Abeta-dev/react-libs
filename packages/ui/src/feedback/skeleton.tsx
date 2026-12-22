@@ -25,23 +25,38 @@ function Skeleton({
   );
 }
 
-export interface SkeletonListProps {
+const MAX_SKELETON_LIST_COUNT = 200;
+
+export interface SkeletonListProps extends React.HTMLAttributes<HTMLDivElement> {
   count?: number | undefined;
-  className?: string | undefined;
 }
 
 /**
  * SkeletonList — dark-mode-safe semantic placeholder list built with `Skeleton`
  * and design-system tokens (`bg-card`, `border-border`, `bg-muted`).
  */
-function SkeletonList({ count = 5, className }: SkeletonListProps) {
-  const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+function SkeletonList({
+  count = 5,
+  className,
+  role = "status",
+  "aria-busy": ariaBusy = true,
+  "aria-label": ariaLabel = "Loading",
+  ...props
+}: SkeletonListProps) {
+  const safeCount =
+    Number.isFinite(count) && count > 0
+      ? Math.min(Math.floor(count), MAX_SKELETON_LIST_COUNT)
+      : 0;
   return (
     <div
+      role={role}
+      aria-busy={ariaBusy}
+      aria-label={ariaLabel}
       className={cn(
         "space-y-4 w-full p-4 border border-border shadow-sm rounded-lg bg-card",
         className
       )}
+      {...props}
     >
       <div className="flex items-center gap-4 mb-6">
         <Skeleton className="h-10 w-64 bg-muted" />

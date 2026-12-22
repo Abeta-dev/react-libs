@@ -170,4 +170,18 @@ describe('AuthClient', () => {
     expect(response.status).toBe(200);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+
+  it('treats cross-realm / dual-bundle AuthClientError with terminal code as reauth_required', async () => {
+    const crossRealmError = Object.assign(new Error('Session expired in remote bundle'), {
+      name: 'AuthClientError',
+      code: 'SESSION_EXPIRED',
+      status: 500,
+    });
+    const refresh = vi.fn().mockRejectedValue(crossRealmError);
+    const client = new AuthClient({ adapter: adapter({ refresh }), csrf });
+    expect(await client.refresh()).toBeNull();
+    expect(client.getSnapshot().status).toBe('reauth_required');
+    expect(await client.refresh()).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 });

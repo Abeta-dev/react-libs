@@ -242,4 +242,60 @@ describe('Button Comprehensive Interaction Suite', () => {
             document.body.removeEventListener('keydown', ancestorKeyDown);
         }
     });
+
+    it('blocks slotted child onClick/Enter/Space handlers, forces tabIndex=-1, and omits invalid disabled/aria-disabled attributes on asChild links', () => {
+        const childClick = vi.fn();
+        const childKeyDown = vi.fn();
+
+        const { rerender } = render(
+            <Button asChild disabled>
+                <a
+                    href="https://example.com/pay"
+                    data-testid="slotted-link"
+                    tabIndex={0}
+                    onClick={childClick}
+                    onKeyDown={childKeyDown}
+                >
+                    Pay Now
+                </a>
+            </Button>
+        );
+
+        const disabledLink = screen.getByTestId('slotted-link');
+        expect(disabledLink).not.toHaveAttribute('disabled');
+        expect(disabledLink).toHaveAttribute('aria-disabled', 'true');
+        expect(disabledLink).toHaveAttribute('tabindex', '-1');
+
+        const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+        disabledLink.dispatchEvent(clickEvent);
+        expect(clickEvent.defaultPrevented).toBe(true);
+        expect(childClick).not.toHaveBeenCalled();
+
+        const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        disabledLink.dispatchEvent(enterEvent);
+        expect(enterEvent.defaultPrevented).toBe(true);
+        expect(childKeyDown).not.toHaveBeenCalled();
+
+        const spaceEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        disabledLink.dispatchEvent(spaceEvent);
+        expect(spaceEvent.defaultPrevented).toBe(true);
+        expect(childKeyDown).not.toHaveBeenCalled();
+
+        // Non-activation keys still reach child onKeyDown
+        const escEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        disabledLink.dispatchEvent(escEvent);
+        expect(childKeyDown).toHaveBeenCalledTimes(1);
+
+        // Enabled asChild link omits aria-disabled and disabled
+        rerender(
+            <Button asChild>
+                <a href="https://example.com/pay" data-testid="slotted-link">
+                    Pay Now
+                </a>
+            </Button>
+        );
+        const enabledLink = screen.getByTestId('slotted-link');
+        expect(enabledLink).not.toHaveAttribute('disabled');
+        expect(enabledLink).not.toHaveAttribute('aria-disabled');
+    });
 });

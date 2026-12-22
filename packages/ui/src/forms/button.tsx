@@ -68,29 +68,66 @@ function resolveDebounceSec(debounceSec: number | boolean | undefined): number |
   return false
 }
 
+interface SlottedChildProps {
+  children?: React.ReactNode
+  onClick?: React.MouseEventHandler<HTMLElement> | undefined
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement> | undefined
+  tabIndex?: number | undefined
+}
+
+function buildSlottedDisabledProps(
+  childProps: SlottedChildProps
+): Partial<SlottedChildProps> {
+  const childOnKeyDown = childProps.onKeyDown
+  return {
+    tabIndex: -1,
+    onClick: undefined,
+    onKeyDown: childOnKeyDown
+      ? (e: React.KeyboardEvent<HTMLElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            e.stopPropagation()
+            return
+          }
+          childOnKeyDown(e)
+        }
+      : undefined,
+  }
+}
+
 function renderButtonContent(
   children: React.ReactNode,
   isEffectiveLoading: boolean,
+  isEffectivelyDisabled: boolean,
   loadingText: string | undefined,
   canRenderAsSlot: boolean
 ): React.ReactNode {
-  if (!isEffectiveLoading) return children
-  const spinner = (
+  const spinner = isEffectiveLoading ? (
     <Loader2
       className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
       aria-hidden="true"
     />
-  )
-  if (canRenderAsSlot && React.isValidElement<{ children?: React.ReactNode }>(children)) {
-    return React.cloneElement(
-      children,
-      undefined,
+  ) : null
+
+  if (canRenderAsSlot && React.isValidElement<SlottedChildProps>(children)) {
+    if (!isEffectiveLoading && !isEffectivelyDisabled) {
+      return children
+    }
+    const disabledOverrides = isEffectivelyDisabled
+      ? buildSlottedDisabledProps(children.props)
+      : undefined
+    const nextChildren = isEffectiveLoading ? (
       <>
         {spinner}
         {loadingText ?? children.props.children}
       </>
+    ) : (
+      children.props.children
     )
+    return React.cloneElement(children, disabledOverrides, nextChildren)
   }
+
+  if (!isEffectiveLoading) return children
   return (
     <>
       {spinner}
@@ -130,7 +167,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const isEffectiveLoading = isLoading || (!isDebounceDisabled && isPending)
     const isEffectivelyDisabled = Boolean(disabled || isEffectiveLoading)
-    const canRenderAsSlot = asChild && React.isValidElement<{ children?: React.ReactNode }>(children)
+    const canRenderAsSlot = asChild && React.isValidElement<SlottedChildProps>(children)
     const Comp = canRenderAsSlot ? Slot : "button"
 
     let handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined = undefined
@@ -160,6 +197,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const renderedContent = renderButtonContent(
       children,
       isEffectiveLoading,
+      isEffectivelyDisabled,
       loadingText,
       canRenderAsSlot
     )
@@ -168,9 +206,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={isEffectivelyDisabled}
+        disabled={canRenderAsSlot ? undefined : isEffectivelyDisabled}
         aria-busy={isEffectiveLoading ? true : undefined}
-        aria-disabled={canRenderAsSlot ? isEffectivelyDisabled : undefined}
+        aria-disabled={canRenderAsSlot && isEffectivelyDisabled ? true : undefined}
         tabIndex={canRenderAsSlot && isEffectivelyDisabled ? -1 : tabIndex}
         onClick={handleClick}
         onKeyDown={handleKeyDown}

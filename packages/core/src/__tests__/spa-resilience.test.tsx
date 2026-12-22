@@ -1217,4 +1217,38 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(cItems[0]).toHaveFocus();
     expect(controlledChanges).toEqual([1, 0]);
   });
+
+  it("useTableKeyboardNav does not desync stateRef when a controlled parent rejects an active index update", () => {
+    const requestedIndices: number[] = [];
+    function RejectingControlledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex: 0,
+        onActiveIndexChange: (idx) => {
+          requestedIndices.push(idx);
+          // Deliberately reject the update (activeIndex remains 0)
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<RejectingControlledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    requestedIndices.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    // Because parent kept activeIndex at 0, BOTH ArrowDown presses must request index 1 (never phantom index 2)
+    expect(requestedIndices).toEqual([1, 1]);
+  });
 });

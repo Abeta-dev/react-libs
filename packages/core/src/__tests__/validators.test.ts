@@ -6,10 +6,12 @@ import {
   isValidEmail,
   isValidPhone,
   validateDateRange,
+  validateEmail,
   validatePassword,
   validatePositiveNumber,
   validateRequired,
   validateTimeRange,
+  validateUrl,
   type ValidationLanguage,
   type ValidationResult,
 } from "../utils/validators";
@@ -41,6 +43,9 @@ describe("@abeta.dev/core validators", () => {
     expect(isValidEmail("not-an-email")).toBe(false);
     expect(isValidEmail("a@b.c")).toBe(false);
     expect(isValidEmail(`${"a".repeat(250)}@example.com`)).toBe(false);
+    expect(validateEmail("user@example.com")).toBeUndefined();
+    expect(validateEmail(`a@${".".repeat(5_000)}!`)).toBeDefined();
+    expect(validateUrl(`https://example.com/${"a".repeat(2_050)}`)).toBeDefined();
   });
 
   it("normalizes and validates IN and INTL phone numbers", () => {
@@ -102,6 +107,8 @@ describe("@abeta.dev/core validators", () => {
     expect(validatePositiveNumber(Number.POSITIVE_INFINITY, "Fee").isValid).toBe(false);
     expect(validatePositiveNumber("   ", "Fee").error).toBe("Fee is required.");
     expect(validatePositiveNumber("abc", "राशि", { language: "hi" }).error).toContain("राशि");
+    expect(validatePositiveNumber("123abc", "Quantity").isValid).toBe(false);
+    expect(validatePositiveNumber("10px", "Width").isValid).toBe(false);
   });
 
   it("validates chronological date ranges and strict time ranges in EN and HI", () => {

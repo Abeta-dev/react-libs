@@ -28,4 +28,15 @@ describe('SkeletonList component', () => {
     expect(html).not.toContain('bg-slate-100');
     expect(html).not.toContain('bg-slate-50');
   });
+
+  it('announces loading status for screen readers, spreads HTML attributes, and clamps extreme counts', () => {
+    const { container } = render(
+      <SkeletonList count={10_000} data-testid="clamped-skeleton" aria-label="Loading invoices" />
+    );
+    const root = container.querySelector('[data-testid="clamped-skeleton"]');
+    expect(root).toHaveAttribute('role', 'status');
+    expect(root).toHaveAttribute('aria-busy', 'true');
+    expect(root).toHaveAttribute('aria-label', 'Loading invoices');
+    expect(container.querySelectorAll('.border-b')).toHaveLength(200);
+  });
 });

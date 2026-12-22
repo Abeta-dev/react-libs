@@ -279,20 +279,22 @@ export function usePdfCanvasRender({
     }
   }, []);
 
+  const cancelActiveRender = React.useCallback(() => {
+    safeCancelRenderTask(activeRenderRef.current);
+  }, []);
+
   React.useEffect(() => {
     if (!pdfDoc) {
-      safeCancelRenderTask(activeRenderRef.current);
-      activeRenderRef.current = null;
+      cancelActiveRender();
       releaseCanvasBacking();
       return;
     }
 
     return () => {
-      safeCancelRenderTask(activeRenderRef.current);
-      activeRenderRef.current = null;
+      cancelActiveRender();
       releaseCanvasBacking();
     };
-  }, [pdfDoc, releaseCanvasBacking]);
+  }, [pdfDoc, cancelActiveRender, releaseCanvasBacking]);
 
   React.useEffect(() => {
     if (!pdfDoc) return;
@@ -321,7 +323,7 @@ export function usePdfCanvasRender({
 
     return () => {
       cancelled = true;
-      safeCancelRenderTask(activeRenderRef.current);
+      cancelActiveRender();
     };
-  }, [pdfDoc, pdfjsVersion, canvasRef, pageNumber, scale, rotation, maxWidth, onLoadErrorRef]);
+  }, [pdfDoc, pdfjsVersion, canvasRef, pageNumber, scale, rotation, maxWidth, onLoadErrorRef, cancelActiveRender]);
 }

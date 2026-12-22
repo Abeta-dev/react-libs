@@ -63,21 +63,29 @@ export class FcmPushAdapter implements PushAdapter {
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      this.cachedToken = null;
+      return null;
+    }
     if (this.cachedToken) {
       return {
         transport: this.transport,
         token: this.cachedToken,
       };
     }
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
-      return null;
-    }
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       return null;
     }
     try {
       const existingRegistration = await navigator.serviceWorker.getRegistration(this.scope);
-      if (!existingRegistration) {
+      if (
+        !existingRegistration?.pushManager ||
+        typeof existingRegistration.pushManager.getSubscription !== 'function'
+      ) {
+        return null;
+      }
+      const existingPushSub = await existingRegistration.pushManager.getSubscription();
+      if (!existingPushSub) {
         return null;
       }
       const vapidKey = (this.fallbackVapidKey ?? '').trim();
@@ -133,10 +141,13 @@ export class FcmPushAdapter implements PushAdapter {
   }
 
   async unsubscribe(): Promise<void> {
-    if (this.sdk.deleteToken) {
-      await this.sdk.deleteToken(this.messaging);
+    try {
+      if (this.sdk.deleteToken) {
+        await this.sdk.deleteToken(this.messaging);
+      }
+    } finally {
+      this.cachedToken = null;
     }
-    this.cachedToken = null;
   }
 
   onForegroundMessage(listener: (payload: PushPayload) => void): () => void {

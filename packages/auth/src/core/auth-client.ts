@@ -42,7 +42,11 @@ function isAuthRefreshFailure(error: unknown): boolean {
   if (candidate.name === 'AuthRefreshError') return true;
   const status = readCandidateHttpStatus(candidate);
   if (status === 401 || status === 403) return true;
-  if (error instanceof AuthClientError && TERMINAL_REFRESH_ERROR_CODES.has(error.code)) {
+  if (
+    (error instanceof AuthClientError || candidate.name === 'AuthClientError') &&
+    typeof candidate.code === 'string' &&
+    TERMINAL_REFRESH_ERROR_CODES.has(candidate.code)
+  ) {
     return true;
   }
   return false;

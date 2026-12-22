@@ -707,4 +707,67 @@ describe("createRuntimeErrorWatchdog", () => {
     expect(sentBlob).toBeInstanceOf(Blob);
     expect(await sentBlob.text()).toBe('{"envelope":"beacon","count":1}');
   });
+
+  it("defends against mutating/undefined formatPayload, array getHeaders, and duplicate case-insensitive Content-Type", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValueOnce({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    // 1. Mutating events inside formatPayload must not corrupt the re-queued batch on failure
+    const mutatingWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      formatPayload: (events) => {
+        const snapshot = events.map((e) => e.message);
+        events.splice(0, events.length);
+        return { items: snapshot };
+      },
+      flushIntervalMs: 0,
+    });
+    mutatingWatchdog.captureError(new Error("Preserve me on retry"));
+    expect(await mutatingWatchdog.flush()).toBe(false);
+    expect(mutatingWatchdog.getPendingCount()).toBe(1);
+    vi.advanceTimersByTime(1_000);
+    expect(await mutatingWatchdog.flush()).toBe(true);
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({
+      items: ["Preserve me on retry"],
+    });
+
+    // 2. formatPayload returning undefined fails cleanly via onError and re-queues
+    const onError = vi.fn();
+    const undefinedWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      formatPayload: () => undefined,
+      onError,
+      flushIntervalMs: 0,
+    });
+    undefinedWatchdog.captureError(new Error("Unserializable batch"));
+    expect(await undefinedWatchdog.flush()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(undefinedWatchdog.getPendingCount()).toBe(1);
+
+    // 3. Lowercase content-type deduplicates cleanly and array getHeaders is ignored
+    const headerFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = headerFetch as unknown as typeof fetch;
+    const customCtWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      headers: { "Content-Type": "application/json" },
+      getHeaders: () => ({ "content-type": "application/ndjson", Authorization: "Bearer tok" }),
+      flushIntervalMs: 0,
+    });
+    customCtWatchdog.captureError(new Error("Header dedupe"));
+    expect(await customCtWatchdog.flush()).toBe(true);
+    const [, ctInit] = headerFetch.mock.calls[0] as [string, RequestInit];
+    const ctHeaders = ctInit.headers as Record<string, string>;
+    expect(Object.keys(ctHeaders).filter((k) => k.toLowerCase() === "content-type")).toHaveLength(1);
+    expect(ctHeaders["content-type"]).toBe("application/ndjson");
+
+    const arrayHeaderWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      getHeaders: () => ["bad-entry"] as unknown as Record<string, string>,
+      flushIntervalMs: 0,
+    });
+    arrayHeaderWatchdog.captureError(new Error("Array header guard"));
+    expect(await arrayHeaderWatchdog.flush()).toBe(true);
+    const [, arrInit] = headerFetch.mock.calls[1] as [string, RequestInit];
+    expect(arrInit.headers).toEqual({ "Content-Type": "application/json" });
+  });
 });

@@ -724,5 +724,31 @@ describe("useOfflineQueue Hook", () => {
         });
       }
     });
+
+    it("assigns strictly monotonic timestamps to concurrent same-millisecond enqueue calls before storage commits", async () => {
+      const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+      try {
+        const { result } = renderHook(() =>
+          useOfflineQueue<{ id: string; rev: number; timestamp?: number }>({
+            dbName: "concurrent_ts_db",
+            storeName: "concurrent_ts_store",
+          })
+        );
+
+        await act(async () => {
+          await Promise.all([
+            result.current.enqueue({ id: "a", rev: 1 }),
+            result.current.enqueue({ id: "b", rev: 2 }),
+          ]);
+        });
+
+        const itemA = result.current.queue.find((q) => q.id === "a");
+        const itemB = result.current.queue.find((q) => q.id === "b");
+        expect(itemA?.timestamp).toBe(1_700_000_000_000);
+        expect(itemB?.timestamp).toBe(1_700_000_000_001);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
   });
 });

@@ -18,6 +18,7 @@ import {
   PDF_CANVAS_MAX_PIXELS,
   PdfCanvasViewer,
   resolvePdfViewerLabels,
+  triggerPdfDownload,
   type PdfJsLike,
   type PdfViewerLabels,
 } from "../pdf-canvas-viewer";
@@ -556,5 +557,31 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
       expect(firstCanvas.height).toBe(0);
     });
     unmount();
+  });
+
+  it("defaults empty File.name to document.pdf in triggerPdfDownload and guards URL.revokeObjectURL", () => {
+    vi.useFakeTimers();
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:unnamed-pdf");
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {
+      throw new Error("stubbed revoke");
+    });
+    let capturedDownload: string | null = null;
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      capturedDownload = this.download;
+    });
+
+    try {
+      const unnamedFile = new File(["%PDF-1.7"], "", { type: "application/pdf" });
+      triggerPdfDownload(unnamedFile);
+      expect(capturedDownload).toBe("document.pdf");
+      // Advancing timers must not throw when URL.revokeObjectURL throws
+      expect(() => vi.advanceTimersByTime(10_500)).not.toThrow();
+      expect(revokeSpy).toHaveBeenCalledWith("blob:unnamed-pdf");
+    } finally {
+      clickSpy.mockRestore();
+      createSpy.mockRestore();
+      revokeSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

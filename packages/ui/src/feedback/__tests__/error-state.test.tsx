@@ -233,4 +233,16 @@ describe("ErrorState", () => {
     expect(html).not.toContain("text-slate-900");
     expect(html).not.toContain("text-slate-500");
   });
+
+  it("defaults to role=alert and renders action button with type=button", () => {
+    render(
+      <ErrorState
+        title="Payment Timeout"
+        actionLabel="Retry"
+        onAction={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Payment Timeout");
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute("type", "button");
+  });
 });

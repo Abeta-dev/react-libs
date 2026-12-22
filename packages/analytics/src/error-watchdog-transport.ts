@@ -35,8 +35,12 @@ function serializeWatchdogBatch(
   options: WatchdogTransportOptions,
   events: RuntimeErrorEvent[]
 ): string {
-  const body = options.formatPayload ? options.formatPayload(events) : { events };
-  return safeJsonStringify(body);
+  const body = options.formatPayload ? options.formatPayload([...events]) : { events };
+  const serialized: unknown = safeJsonStringify(body);
+  if (typeof serialized !== "string") {
+    throw new Error("Watchdog payload formatter did not produce a JSON-serializable value");
+  }
+  return serialized;
 }
 
 function trySendSerializedBeacon(
@@ -62,15 +66,29 @@ function trySendSerializedBeacon(
   }
 }
 
+function isPlainHeaderRecord(value: unknown): value is Record<string, string> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function buildFlushHeaders(
   options: WatchdogTransportOptions,
   dynamicHeaders?: Record<string, string>
 ): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    ...(options.headers ?? {}),
-    ...(dynamicHeaders ?? {}),
+  const entries: Array<[string, string]> = [["Content-Type", "application/json"]];
+  const applyRecord = (rec?: Record<string, string>) => {
+    if (!rec) return;
+    for (const [key, val] of Object.entries(rec)) {
+      const lower = key.toLowerCase();
+      const idx = entries.findIndex(([k]) => k.toLowerCase() === lower);
+      if (idx !== -1) {
+        entries.splice(idx, 1);
+      }
+      entries.push([key, val]);
+    }
   };
+  applyRecord(options.headers);
+  applyRecord(dynamicHeaders);
+  return Object.fromEntries(entries);
 }
 
 function isThenable<T>(value: unknown): value is PromiseLike<T> {
@@ -117,14 +135,14 @@ function resolveHeadersForFlush(
     if (!isThenable<Record<string, string>>(maybeHeaders)) {
       return buildFlushHeaders(
         options,
-        maybeHeaders && typeof maybeHeaders === "object" ? maybeHeaders : undefined
+        isPlainHeaderRecord(maybeHeaders) ? maybeHeaders : undefined
       );
     }
     return Promise.resolve(maybeHeaders).then(
       (resolved) =>
         buildFlushHeaders(
           options,
-          resolved && typeof resolved === "object" ? resolved : undefined
+          isPlainHeaderRecord(resolved) ? resolved : undefined
         ),
       (err: unknown) => {
         options.reportInternalError(err);

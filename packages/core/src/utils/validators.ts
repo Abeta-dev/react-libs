@@ -122,12 +122,16 @@ const createPatternValidator =
     reqHi: string,
     badEn: string,
     badHi: string,
-    strip?: RegExp
+    strip?: RegExp,
+    maxLength?: number
   ) =>
   (value?: string | null, options: ValidationOptions = {}): string | undefined => {
     let v = trimStr(value);
     if (strip) v = v.replace(strip, "");
     if (!v) return pickMsg(options, `${reqEn} is required`, `${reqHi} आवश्यक है`);
+    if (maxLength !== undefined && v.length > maxLength) {
+      return pickMsg(options, badEn, badHi);
+    }
     if (!re.test(v)) return pickMsg(options, badEn, badHi);
     return undefined;
   };
@@ -138,7 +142,9 @@ export const validateEmail = createPatternValidator(
   "Email address",
   "ईमेल पता",
   VALIDATION_MESSAGES.email,
-  VALIDATION_MESSAGES_HI.email
+  VALIDATION_MESSAGES_HI.email,
+  undefined,
+  254
 );
 
 export const validatePhone = createPatternValidator(
@@ -188,7 +194,9 @@ export const validateUrl = createPatternValidator(
   "URL",
   "URL",
   VALIDATION_MESSAGES.url,
-  VALIDATION_MESSAGES_HI.url
+  VALIDATION_MESSAGES_HI.url,
+  undefined,
+  2048
 );
 
 // ─── Extended Structural Form Validators ─────────────────────────────────────
@@ -289,7 +297,7 @@ export function validatePositiveNumber(
     });
   }
 
-  const num = typeof value === "number" ? value : Number.parseFloat(String(value).trim());
+  const num = typeof value === "number" ? value : Number(String(value).trim());
   if (!Number.isFinite(num)) {
     return failResult(
       options,

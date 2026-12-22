@@ -221,6 +221,32 @@ function createKeyDownHandler(stateRef: React.RefObject<NavRuntimeState>) {
   };
 }
 
+function useFocusRowCallback(
+  safeRowCount: number,
+  isControlled: boolean,
+  stateRef: React.MutableRefObject<NavRuntimeState>,
+  rowNodeMapRef: React.MutableRefObject<Map<number, HTMLElement>>,
+  setActiveIndex: (next: number) => void
+): (index: number) => void {
+  return React.useCallback(
+    (index: number) => {
+      const clamped = clampRowIndex(index, safeRowCount);
+      if (clamped < 0) return;
+      const prevActiveIndex = stateRef.current.activeIndex;
+      stateRef.current.activeIndex = clamped;
+      try {
+        setActiveIndex(clamped);
+        rowNodeMapRef.current.get(clamped)?.focus?.();
+      } finally {
+        if (isControlled) {
+          stateRef.current.activeIndex = prevActiveIndex;
+        }
+      }
+    },
+    [isControlled, rowNodeMapRef, safeRowCount, setActiveIndex, stateRef]
+  );
+}
+
 /**
  * Roving-tabindex keyboard navigation hook (`ArrowUp`, `ArrowDown`, `Home`, `End`,
  * `Enter`, `Space`, plus optional `j`/`k` Vim bindings) for non-DataSheet tables and lists.
@@ -271,22 +297,13 @@ export function useTableKeyboardNav(
   });
 
   const { rowNodeMapRef, getRowRef, getRowFocus } = useStableRowHandlers(safeRowCount, stateRef);
-  const focusRow = React.useCallback(
-    (index: number) => {
-      const clamped = clampRowIndex(index, safeRowCount);
-      if (clamped < 0) return;
-      stateRef.current.activeIndex = clamped;
-      setActiveIndex(clamped);
-      rowNodeMapRef.current.get(clamped)?.focus?.();
-    },
-    [rowNodeMapRef, safeRowCount, setActiveIndex]
-  );
+  const focusRow = useFocusRowCallback(safeRowCount, isControlled, stateRef, rowNodeMapRef, setActiveIndex);
 
   React.useEffect(() => {
     stateRef.current = { activeIndex, disabled, enableVimKeys, loop, onActivate, rowCount: safeRowCount, focusRow, setActiveIndex };
   }, [activeIndex, disabled, enableVimKeys, focusRow, loop, onActivate, safeRowCount, setActiveIndex]);
 
-  const handleKeyDown = React.useCallback((e: React.KeyboardEvent) => createKeyDownHandler(stateRef)(e), []);
+  const handleKeyDown = React.useMemo(() => createKeyDownHandler(stateRef), []);
 
   const getRowProps = React.useCallback(
     (index: number): TableKeyboardRowProps => ({

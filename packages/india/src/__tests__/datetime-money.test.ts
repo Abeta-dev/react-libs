@@ -51,6 +51,12 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(resolveIncomeTaxActLabel("2026-04-01T00:00:00", "80G(5D)", "ITA 2025 s.133")).toBe(
         "ITA 2025 s.133 (formerly 80G(5D))"
       );
+      // Lowercase RFC 3339 't', >3 fractional digits (WebKit-safe), and impossible calendar dates
+      expect(todayIST("2026-04-01t00:15:00")).toBe("2026-04-01");
+      expect(todayIST("2026-04-01T00:15:00.123456789")).toBe("2026-04-01");
+      expect(todayIST("2026-02-30T10:00:00")).toBe("");
+      expect(todayIST("2026-02-30")).toBe("");
+      expect(formatISTDate("2026-02-30T10:00:00")).toBe("");
     });
   });
 

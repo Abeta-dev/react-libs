@@ -139,36 +139,31 @@ export interface GstTdsPaiseResult {
   challanCode: string;
 }
 
-function toNonNegIntPaise(value: number | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return 0;
+const MAX_SAFE_BIGINT = 9007199254740991n;
+
+function assertSafePaise(value: bigint): number {
+  if (value > MAX_SAFE_BIGINT || value < -MAX_SAFE_BIGINT) {
+    throw new RangeError(`Paise overflow: ${value}`);
   }
-  return Math.trunc(value);
+  return Number(value);
+}
+
+function toNonNegIntPaise(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return 0;
+  return assertSafePaise(BigInt(Math.trunc(value)));
 }
 
 function percentToBps(percent: number | undefined): number {
-  if (typeof percent !== "number" || !Number.isFinite(percent) || percent <= 0) {
-    return 0;
-  }
+  if (typeof percent !== "number" || !Number.isFinite(percent) || percent <= 0) return 0;
   return Math.round(percent * 100);
 }
 
-const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
-const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+function safeAddPaise(a: number, b: number): number {
+  return assertSafePaise(BigInt(a) + BigInt(b));
+}
 
 function roundDivBigInt(numerator: bigint, denominator: bigint): number {
-  const rounded = roundHalfUpDiv(numerator, denominator);
-  const asNumber = Number(rounded);
-  if (
-    rounded > MAX_SAFE_BIGINT ||
-    rounded < MIN_SAFE_BIGINT ||
-    !Number.isSafeInteger(asNumber)
-  ) {
-    throw new RangeError(
-      `Calculated tax amount (${rounded.toString()} paise) exceeds Number.MAX_SAFE_INTEGER`
-    );
-  }
-  return asNumber;
+  return assertSafePaise(roundHalfUpDiv(numerator, denominator));
 }
 
 function resolveChallanCode(
@@ -239,7 +234,7 @@ function decomposeGstPaise(
     cgstPaise,
     sgstPaise,
     igstPaise,
-    grossInvoicePaise: basePaise + totalGstPaise,
+    grossInvoicePaise: safeAddPaise(basePaise, totalGstPaise),
   };
 }
 
@@ -294,7 +289,7 @@ function calculateSection194RPaise(
     ? basePaise
     : toNonNegIntPaise(input.barterBenefitPaise);
   const priorFYBarterBenefitPaise = toNonNegIntPaise(input.priorFYBarterBenefitPaise);
-  const cumulativeFYBarterPaise = priorFYBarterBenefitPaise + barterBenefitPaise;
+  const cumulativeFYBarterPaise = safeAddPaise(priorFYBarterBenefitPaise, barterBenefitPaise);
   const section194RTriggered =
     barterBenefitPaise > 0 && cumulativeFYBarterPaise > SECTION_194R_THRESHOLD_PAISE;
 
@@ -371,7 +366,7 @@ export function calculateGstTdsPaise(input: CalculateGstTdsPaiseInput): GstTdsPa
     hasPan
   );
 
-  const totalTdsPaise = cashTdsPaise + sec194R.section194RTdsPaise;
+  const totalTdsPaise = safeAddPaise(cashTdsPaise, sec194R.section194RTdsPaise);
   const netCashPayablePaise = Math.max(0, gst.grossInvoicePaise - totalTdsPaise);
   const tdsShortfallPaise = Math.max(0, totalTdsPaise - gst.grossInvoicePaise);
 

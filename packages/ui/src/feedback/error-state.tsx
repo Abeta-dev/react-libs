@@ -19,10 +19,12 @@ export function ErrorState({
   actionLabel,
   onAction,
   className,
+  role = "alert",
   ...props
 }: ErrorStateProps) {
   return (
     <Card
+      role={role}
       className={cn("px-6 py-10 text-center", className)}
       {...props}
     >
@@ -38,7 +40,7 @@ export function ErrorState({
         </p>
       ) : null}
       {actionLabel && onAction ? (
-        <Button className="mt-4" onClick={onAction}>
+        <Button type="button" className="mt-4" onClick={onAction}>
           {actionLabel}
         </Button>
       ) : null}

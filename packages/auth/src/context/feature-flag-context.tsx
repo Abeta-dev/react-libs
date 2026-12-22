@@ -57,7 +57,6 @@ export function FeatureFlagProvider({
   const controllerRef = React.useRef<AbortController | null>(null);
   const requestIdRef = React.useRef<number>(0);
   const fetcherRef = React.useRef(fetcher);
-  fetcherRef.current = fetcher;
   const hasFetcher = Boolean(fetcher);
 
   const executeFetch = React.useCallback(async () => {
@@ -91,6 +90,10 @@ export function FeatureFlagProvider({
       setLoading(false);
     }
   }, []);
+
+  React.useEffect(() => {
+    fetcherRef.current = fetcher;
+  }, [fetcher]);
 
   React.useEffect(() => {
     if (!hasFetcher) {

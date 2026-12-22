@@ -346,11 +346,29 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     ).toThrow(RangeError);
   });
 
-  it("throws RangeError when calculated BigInt paise tax overflows Number.MAX_SAFE_INTEGER", () => {
+  it("throws RangeError when calculated BigInt paise tax or summed totals overflow Number.MAX_SAFE_INTEGER", () => {
     expect(() =>
       calculateGstTdsPaise({
         amountPaise: Number.MAX_SAFE_INTEGER,
         gstRatePercent: 200,
+      })
+    ).toThrow(RangeError);
+
+    // grossInvoicePaise = basePaise + totalGstPaise must also reject silent MAX_SAFE_INTEGER overflow
+    expect(() =>
+      calculateGstTdsPaise({
+        amountPaise: Number.MAX_SAFE_INTEGER,
+        gstRatePercent: 18,
+      })
+    ).toThrow(RangeError);
+
+    // Cumulative 194R barter sum overflow must throw RangeError
+    expect(() =>
+      calculateGstTdsPaise({
+        amountPaise: 0,
+        gstRatePercent: 0,
+        priorFYBarterBenefitPaise: Number.MAX_SAFE_INTEGER,
+        barterBenefitPaise: 100,
       })
     ).toThrow(RangeError);
   });

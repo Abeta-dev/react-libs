@@ -304,6 +304,7 @@ interface OfflineQueueStoreContext<T extends BaseQueuedMutation> {
   mountedRef: { readonly current: boolean };
   hasMutatedRef: { current: boolean };
   queueRef: { current: T[] };
+  lastTimestampRef: { current: number };
   storageFallbackActiveRef: { current: boolean };
   dedupeKeyRef: { readonly current: ((item: T) => string | undefined) | undefined };
   onStorageErrorRef: { readonly current: ((error: Error) => void) | undefined };
@@ -369,14 +370,21 @@ async function persistFallbackAndSync<T extends BaseQueuedMutation>(
 function resolveMutationTimestamp<T extends BaseQueuedMutation>(
   explicitTimestamp: number | undefined,
   existingSameId: T | undefined,
+  lastTimestampRef: { current: number },
   preserveSuperseded: boolean
 ): number {
-  if (explicitTimestamp !== undefined) return explicitTimestamp;
-  const now = Date.now();
-  if (!preserveSuperseded && existingSameId && (existingSameId.timestamp ?? 0) >= now) {
-    return (existingSameId.timestamp ?? 0) + 1;
+  if (explicitTimestamp !== undefined) {
+    if (!preserveSuperseded && explicitTimestamp > lastTimestampRef.current) {
+      lastTimestampRef.current = explicitTimestamp;
+    }
+    return explicitTimestamp;
   }
-  return now;
+  const now = Date.now();
+  if (preserveSuperseded) return now;
+  const floor = Math.max(lastTimestampRef.current, existingSameId?.timestamp ?? 0);
+  const next = now > floor ? now : floor + 1;
+  lastTimestampRef.current = next;
+  return next;
 }
 
 async function enqueueIntoStore<T extends BaseQueuedMutation>(
@@ -389,6 +397,7 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
   const resolvedTimestamp = resolveMutationTimestamp(
     item.timestamp,
     existingSameId,
+    ctx.lastTimestampRef,
     preserveSuperseded
   );
   const candidate = {
@@ -537,6 +546,31 @@ async function flushQueuedItems<T extends BaseQueuedMutation>(
   return { successCount, failedCount, retriedCount, droppedCount };
 }
 
+function useInitialQueueHydration<T extends BaseQueuedMutation>(
+  dbName: string,
+  storeName: string,
+  fallbackKey: string,
+  getCtx: () => OfflineQueueStoreContext<T>,
+  hasMutatedRef: { readonly current: boolean }
+): void {
+  useEffect(() => {
+    let active = true;
+    const ctx = getCtx();
+    fetchItemsFromDB<T>(dbName, storeName)
+      .then((items) => {
+        if (active && !hasMutatedRef.current) commitQueueItems(ctx, items);
+      })
+      .catch(() => {
+        if (active && !hasMutatedRef.current) {
+          commitQueueItems(ctx, getLocalFallback<T>(fallbackKey));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [dbName, storeName, fallbackKey, getCtx, hasMutatedRef]);
+}
+
 function useOfflineQueueContext<T extends BaseQueuedMutation>(
   options: UseOfflineQueueOptions<T>,
   setQueue: (next: T[]) => void,
@@ -557,6 +591,7 @@ function useOfflineQueueContext<T extends BaseQueuedMutation>(
   const mountedRef = useRef(true);
   const hasMutatedRef = useRef(false);
   const queueRef = useRef<T[]>([]);
+  const lastTimestampRef = useRef(0);
   const storageFallbackActiveRef = useRef(false);
   const syncHandlerRef = useRef(options.syncHandler);
   const dedupeKeyRef = useRef(options.dedupeKey);
@@ -587,6 +622,7 @@ function useOfflineQueueContext<T extends BaseQueuedMutation>(
       mountedRef,
       hasMutatedRef,
       queueRef,
+      lastTimestampRef,
       storageFallbackActiveRef,
       dedupeKeyRef,
       onStorageErrorRef,
@@ -597,22 +633,7 @@ function useOfflineQueueContext<T extends BaseQueuedMutation>(
     [dbName, storeName, fallbackKey, safeMaxItems, safeMaxRetries, setQueue, setStorageError]
   );
 
-  useEffect(() => {
-    let active = true;
-    const ctx = getCtx();
-    fetchItemsFromDB<T>(dbName, storeName)
-      .then((items) => {
-        if (active && !hasMutatedRef.current) commitQueueItems(ctx, items);
-      })
-      .catch(() => {
-        if (active && !hasMutatedRef.current) {
-          commitQueueItems(ctx, getLocalFallback<T>(fallbackKey));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [dbName, storeName, fallbackKey, getCtx]);
+  useInitialQueueHydration(dbName, storeName, fallbackKey, getCtx, hasMutatedRef);
 
   return { getCtx, mountedRef, syncHandlerRef };
 }
