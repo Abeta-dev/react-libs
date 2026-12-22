@@ -395,6 +395,37 @@ function makePaymentCodeSpec(canonical: string, paymentCode: string): Readonly<P
   });
 }
 
+const MAX_NORMALIZED_SECTION_LEN = 32;
+const MAX_RAW_SECTION_LEN = 128;
+
+/**
+ * Normalizes a TDS payment section label for route lookup by stripping ASCII
+ * whitespace, hyphens (`-`), and underscores (`_`) and uppercasing ASCII letters —
+ * matching `go-fintech-india` `lookupPaymentCodeRoute` (bounded to 32 normalized ASCII bytes).
+ */
+export function normalizePaymentCodeSectionKey(section: string): string {
+  if (section.length > MAX_RAW_SECTION_LEN) {
+    return "";
+  }
+  let out = "";
+  for (let i = 0; i < section.length; i += 1) {
+    const code = section.charCodeAt(i);
+    if (
+      code === 32 ||
+      (code >= 9 && code <= 13) ||
+      code === 45 ||
+      code === 95
+    ) {
+      continue;
+    }
+    if (code > 127 || out.length >= MAX_NORMALIZED_SECTION_LEN) {
+      return "";
+    }
+    out += code >= 97 && code <= 122 ? String.fromCharCode(code - 32) : section.charAt(i);
+  }
+  return out;
+}
+
 function buildPaymentCodeRoutes(): ReadonlyMap<string, Readonly<PaymentCodeRoute>> {
   const defs: ReadonlyArray<PaymentCodeDef> = [
     { aliases: ["194A"], canonical: "194A", ambiguous: true, verification: "secondary" },
@@ -402,8 +433,8 @@ function buildPaymentCodeRoutes(): ReadonlyMap<string, Readonly<PaymentCodeRoute
     { aliases: ["194A(BANK)", "194A_BANK"], canonical: "194A(BANK)", directCode: "393(1)-1021", verification: "secondary" },
     { aliases: ["194A(OTHER)", "194A_OTHER"], canonical: "194A(OTHER)", directCode: "393(1)-1022", verification: "secondary" },
     { aliases: ["194C"], canonical: "194C", indSec: "194C_IND", directSec: "194C_OTH", byKind: true },
-    { aliases: ["194C_IND"], canonical: "194C", directSec: "194C_IND", impliedKind: "INDIVIDUAL_HUF" },
-    { aliases: ["194C_OTH"], canonical: "194C", directSec: "194C_OTH", impliedKind: "OTHER" },
+    { aliases: ["194C_IND", "194C(IND)"], canonical: "194C", directSec: "194C_IND", impliedKind: "INDIVIDUAL_HUF" },
+    { aliases: ["194C_OTH", "194C(OTH)"], canonical: "194C", directSec: "194C_OTH", impliedKind: "OTHER" },
     { aliases: ["194H"], canonical: "194H", directSec: "194H" },
     { aliases: ["194I"], canonical: "194I", ambiguous: true, verification: "library" },
     { aliases: ["194I(A)", "194I_PLANT"], canonical: "194I(a)", directSec: "194I_PLANT" },
@@ -415,7 +446,7 @@ function buildPaymentCodeRoutes(): ReadonlyMap<string, Readonly<PaymentCodeRoute
     { aliases: ["194O"], canonical: "194O", directSec: "194O" },
     { aliases: ["194Q"], canonical: "194Q", directSec: "194Q" },
     { aliases: ["194R"], canonical: "194R", directSec: "194R" },
-    { aliases: ["194R(INKIND)", "194R_INKIND"], canonical: "194R(INKIND)", directCode: "393(1)-1034", verification: "library" },
+    { aliases: ["194R(INKIND)", "194R_INKIND", "194R(KIND)", "194R_KIND"], canonical: "194R(INKIND)", directCode: "393(1)-1034", verification: "library" },
   ];
 
   const routes = new Map<string, Readonly<PaymentCodeRoute>>();
@@ -439,11 +470,11 @@ function buildPaymentCodeRoutes(): ReadonlyMap<string, Readonly<PaymentCodeRoute
     });
 
     for (const alias of def.aliases) {
-      routes.set(alias, route);
+      routes.set(normalizePaymentCodeSectionKey(alias), route);
     }
   }
   return routes;
 }
 
 export const PAYMENT_CODE_ROUTES: ReadonlyMap<string, Readonly<PaymentCodeRoute>> =
-  buildPaymentCodeRoutes();
+  /*#__PURE__*/ buildPaymentCodeRoutes();
