@@ -32,7 +32,14 @@ export * from "./lib/sign-out-state-wiper";
 export * from "./lib/scoped-header-store";
 export * from "./lib/webview";
 export * from "./lib/date-normalizer";
-export * from "./lib/clock-skew";
+export {
+  createServerClockOffsetTracker,
+  type ServerClockOffsetOptions,
+  type ServerClockOffsetSnapshot,
+  type ServerClockOffsetTracker,
+} from "./lib/clock-skew";
+export * from "./lib/dual-transport-client";
+export * from "./lib/slot-uploader";
 export {
   buildPrintDocumentHtml,
   printHtmlDocument,
