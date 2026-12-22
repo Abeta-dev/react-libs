@@ -40,6 +40,7 @@ const PACKAGE_DEFS = [
       { subpath: '.', file: 'packages/core/src/index.ts' },
       { subpath: './utils', file: 'packages/core/src/utils.ts' },
       { subpath: './hooks', file: 'packages/core/src/hooks/index.ts' },
+      { subpath: './media', file: 'packages/core/src/media/index.ts' },
     ],
   },
   {
@@ -206,7 +207,7 @@ function inferSubpathRuntime(pkgName, subpath) {
     subpath === './utils' ||
     subpath === './core' ||
     subpath === './analytics' ||
-    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils')) ||
+    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils' || subpath === './media')) ||
     (pkgName === '@abeta.dev/india' && subpath === '.') ||
     (pkgName === '@abeta.dev/analytics' && subpath === '.') ||
     (pkgName === '@abeta.dev/push' && (subpath === '.' || subpath === './fcm')) ||
@@ -260,6 +261,7 @@ function extractExportedSymbols(relFile, visited = new Set()) {
     '@abeta.dev/core': 'packages/core/src/index.ts',
     '@abeta.dev/core/utils': 'packages/core/src/utils.ts',
     '@abeta.dev/core/hooks': 'packages/core/src/hooks/index.ts',
+    '@abeta.dev/core/media': 'packages/core/src/media/index.ts',
   };
   const starRe = /export\s+\*\s+from\s+['"]([^'"]+)['"]/g;
   while ((m = starRe.exec(content)) !== null) {

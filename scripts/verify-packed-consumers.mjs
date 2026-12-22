@@ -144,6 +144,10 @@ for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '
 // 2. Assert pure ESM import and runtime execution for @abeta.dev/core
 const core = await import(corePkgName);
 const coreUtils = await import(\`\${corePkgName}/utils\`);
+const coreMedia = await import(\`\${corePkgName}/media\`);
+const sampleHash = coreMedia.rgbaToThumbHash(8, 8, new Uint8Array(8 * 8 * 4).fill(255));
+const sampleB64 = coreMedia.encodeThumbHashBase64(sampleHash);
+const samplePngUrl = coreMedia.thumbHashToDataUrl(coreMedia.decodeThumbHashBase64(sampleB64));
 if (
   core.cn('px-2', 'px-4') !== 'px-4' ||
   coreUtils.safeHttpUrl('javascript:alert(1)') !== null ||
@@ -153,9 +157,11 @@ if (
   !coreUtils.validatePositiveNumber(10, 'Qty').isValid ||
   !coreUtils.validateDateRange('2026-04-01', '2026-04-02').isValid ||
   !coreUtils.validateTimeRange('09:00', '10:00').isValid ||
-  !coreUtils.validatePassword('Pass1234!').isValid
+  !coreUtils.validatePassword('Pass1234!').isValid ||
+  coreMedia.readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9])) !== 1 ||
+  !samplePngUrl.startsWith('data:image/png;base64,')
 ) {
-  throw new Error(\`\${corePkgName} failed pure utility & validator verification.\`);
+  throw new Error(\`\${corePkgName} failed pure utility, validator, or media verification.\`);
 }
 
 // 3. Assert pure ESM import and runtime execution for @abeta.dev/india (Mod-36 checksum + FY 2026-27 paise tax)
@@ -223,7 +229,7 @@ if (!rscCheck.found || !rscCheck.rscSafe) {
 }
 
 // 7. Assert dist/index.js (ESM) and dist/index.cjs (CJS) have NO 'use client' directive
-for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
+for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, \`\${corePkgName}/media\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
   const esmEntry = fileURLToPath(import.meta.resolve(pkgName));
   const cjsEntry = require.resolve(pkgName);
   for (const [format, entryPath] of [['ESM', esmEntry], ['CJS', cjsEntry]]) {
@@ -310,6 +316,7 @@ const importTargets = [
   corePkgName,
   \`\${corePkgName}/utils\`,
   \`\${corePkgName}/hooks\`,
+  \`\${corePkgName}/media\`,
   uiPkgName,
   \`\${uiPkgName}/utils\`,
   \`\${uiPkgName}/hooks\`,
@@ -433,6 +440,7 @@ const clientEntrypoints = [
 const universalEntrypoints = [
   corePkgName,
   \`\${corePkgName}/utils\`,
+  \`\${corePkgName}/media\`,
   \`\${uiPkgName}/utils\`,
   indiaPkgName,
   \`\${authPkgName}/core\`,
@@ -501,6 +509,22 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     join(fullFixture, 'verify-types.tsx'),
     `import * as pdfjsLib from 'pdfjs-dist';
 import { isValidEmail, validatePassword, type ValidationResult, type ValidationLanguage } from '@abeta.dev/core/utils';
+import {
+  compressImageBlob,
+  computeTargetDimensions,
+  createImageCompressWorkerHandler,
+  decodeThumbHashBase64,
+  encodeThumbHashBase64,
+  readJpegExifOrientation,
+  rgbaToThumbHash,
+  shouldFallbackWebpToPng,
+  thumbHashToApproximateAspectRatio,
+  thumbHashToAverageRgba,
+  thumbHashToDataUrl,
+  thumbHashToRgba,
+  type CompressImageOptions,
+  type CompressedImageResult,
+} from '@abeta.dev/core/media';
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
@@ -515,10 +539,30 @@ declare const csrf: CsrfProvider;
 const lang: ValidationLanguage = 'en';
 const passCheck: ValidationResult = validatePassword('Pass1234', { language: lang });
 const emailOk: boolean = isValidEmail('user@example.com');
+const mediaOpts: CompressImageOptions = { maxDimension: 1280, quality: 0.8 };
+const mediaOrient: number = readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+const mediaFallback: boolean = shouldFallbackWebpToPng('image/webp', 'Safari/605.1.15');
+const mediaDims = computeTargetDimensions(1600, 1200, 800);
+const thumbBytes = rgbaToThumbHash(4, 4, new Uint8Array(64));
+const thumbUrl = thumbHashToDataUrl(decodeThumbHashBase64(encodeThumbHashBase64(thumbBytes)));
+const thumbAvg = thumbHashToAverageRgba(thumbBytes);
+const thumbRatio = thumbHashToApproximateAspectRatio(thumbBytes);
+const thumbRgba = thumbHashToRgba(thumbBytes);
+const workerHandler = createImageCompressWorkerHandler({ defaultOptions: mediaOpts });
+const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<CompressedImageResult> = compressImageBlob;
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
 void passCheck;
 void emailOk;
+void mediaOrient;
+void mediaFallback;
+void mediaDims;
+void thumbUrl;
+void thumbAvg;
+void thumbRatio;
+void thumbRgba;
+void workerHandler;
+void compressRef;
 void refreshErr;
 
 const pushClient = new PushClient({

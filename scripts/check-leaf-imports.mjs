@@ -122,6 +122,8 @@ const SERVER_PURE_BUNDLES = [
   'packages/core/dist/index.cjs',
   'packages/core/dist/utils.js',
   'packages/core/dist/utils.cjs',
+  'packages/core/dist/media.js',
+  'packages/core/dist/media.cjs',
   'packages/ui/dist/utils.js',
   'packages/ui/dist/utils.cjs',
   'packages/india/dist/index.js',

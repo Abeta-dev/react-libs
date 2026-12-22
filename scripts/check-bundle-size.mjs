@@ -171,6 +171,12 @@ const BUDGETS = [
     maxGzipKb: 19,
   },
   {
+    file: 'packages/core/dist/media.js',
+    label: '@abeta.dev/core Media (ESM)',
+    maxRawKb: 42,
+    maxGzipKb: 12,
+  },
+  {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 520,
