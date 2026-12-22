@@ -46,7 +46,7 @@ The repository consists of 8 domain packages under `packages/*` and an omnibus r
 react-libs/
 ├── packages/
 │   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
-│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 27 zero-Radix leaves, 50 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 32 zero-Radix leaves, 55 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, ./core PKCE/JWT/RBAC/impersonation, ./react, zero-Radix ./impersonation-banner, CSRF, semantic-token AuthCard)

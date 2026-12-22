@@ -778,7 +778,7 @@
       "version": "0.35.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 32 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 55 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 37 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 60 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -1018,7 +1018,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 873,
+          "symbolCount": 891,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1118,6 +1118,9 @@
             "CollapsibleTrigger",
             "CompensationRangeDisplay",
             "CompensationRangeDisplayProps",
+            "ComposerCommandItem",
+            "ComposerCommandMenu",
+            "ComposerCommandMenuProps",
             "ConfirmDialog",
             "ConfirmDialogProps",
             "ConnectionQualityInfo",
@@ -1176,6 +1179,10 @@
             "DetailGrid",
             "DetailGridProps",
             "DetectInAppWebViewOptions",
+            "DeviceFrame",
+            "DeviceFrameOrientation",
+            "DeviceFrameProps",
+            "DeviceFrameVariant",
             "DiagnosticQuiz",
             "DiagnosticQuizProps",
             "Dialog",
@@ -1337,6 +1344,8 @@
             "LineItem",
             "LineItemsCard",
             "LineItemsCardProps",
+            "LinkPreviewCard",
+            "LinkPreviewCardProps",
             "LiveCacheCheckDeployOptions",
             "LiveCacheDeployInvalidationEvent",
             "LiveCacheDeployPollOptions",
@@ -1354,6 +1363,9 @@
             "LoadingStateProps",
             "LocalFirstStoreOptions",
             "LocalFirstStoreResult",
+            "MarkdownInline",
+            "MarkdownInlineProps",
+            "MarkdownInlineToken",
             "MarkdownToken",
             "MaskOptions",
             "MatchScoreGauge",
@@ -1452,6 +1464,7 @@
             "PanelErrorBoundaryProps",
             "ParseCsvOptions",
             "ParseCsvResult",
+            "ParseMarkdownInlineOptions",
             "ParseSafeMarkdownOptions",
             "ParsedS3XmlError",
             "PaymentLedger",
@@ -1548,6 +1561,9 @@
             "ScrollPrependSnapshot",
             "SearchField",
             "SearchFieldProps",
+            "SectionAnchorBar",
+            "SectionAnchorBarProps",
+            "SectionAnchorItem",
             "Select",
             "SelectContent",
             "SelectGroup",
@@ -1797,6 +1813,7 @@
             "formatUnitCost",
             "formatWeight",
             "fromMinor",
+            "getComposerCommandOptionId",
             "getCountryName",
             "getDefaultCountryOptions",
             "getExternalBrowserHandoffUrl",
@@ -1832,6 +1849,7 @@
             "parseCacheEpochHeader",
             "parseContentDispositionFilename",
             "parseCsv",
+            "parseMarkdownInline",
             "parseNonNeg",
             "parseRetryAfterHeader",
             "parseS3XmlError",
@@ -3254,6 +3272,74 @@
             "SparklineLabels",
             "SparklineProps",
             "SparklineTone"
+          ]
+        },
+        {
+          "subpath": "./device-frame",
+          "importPath": "@abeta.dev/ui/device-frame",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "DeviceFrame",
+            "DeviceFrameOrientation",
+            "DeviceFrameProps",
+            "DeviceFrameVariant"
+          ]
+        },
+        {
+          "subpath": "./markdown-inline",
+          "importPath": "@abeta.dev/ui/markdown-inline",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "MarkdownInline",
+            "MarkdownInlineProps",
+            "MarkdownInlineToken",
+            "ParseMarkdownInlineOptions",
+            "parseMarkdownInline"
+          ]
+        },
+        {
+          "subpath": "./link-preview-card",
+          "importPath": "@abeta.dev/ui/link-preview-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "LinkPreviewCard",
+            "LinkPreviewCardProps"
+          ]
+        },
+        {
+          "subpath": "./composer-command-menu",
+          "importPath": "@abeta.dev/ui/composer-command-menu",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "ComposerCommandItem",
+            "ComposerCommandMenu",
+            "ComposerCommandMenuProps",
+            "getComposerCommandOptionId"
+          ]
+        },
+        {
+          "subpath": "./section-anchor-bar",
+          "importPath": "@abeta.dev/ui/section-anchor-bar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "SectionAnchorBar",
+            "SectionAnchorBarProps",
+            "SectionAnchorItem"
           ]
         },
         {

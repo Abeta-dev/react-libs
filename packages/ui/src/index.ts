@@ -6,14 +6,16 @@
  * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation (`v0.32.0`):
  * All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
  * `react-resizable-panels` are optional peers; consumers importing any of the
- * 32 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * 37 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
  * `./app-splash-screen`, `./card`, `./badge`, `./input`, `./table`, `./data-table`,
  * `./empty-state`, `./error-boundary`, `./install-pwa-banner`, `./network-status-banner`,
  * `./chip`, `./info-tip`, `./native-select`, `./pdf-canvas`, `./range-inputs`, `./range-slider`,
  * `./countdown-undo-toast`, `./rag-badge`, `./expiry-alert-strip`,
  * `./accessible-tab-bar`, `./responsive-dialog`,
  * `./mobile-bottom-nav`, `./skeleton`, `./textarea`, `./country-picker`,
- * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`)
+ * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`,
+ * `./device-frame`, `./markdown-inline`, `./link-preview-card`,
+ * `./composer-command-menu`, `./section-anchor-bar`)
  * require zero Radix packages. Heavy optional-peer widgets remain isolated exclusively
  * on their dedicated leaf subpaths (never re-exported from the root barrel):
  * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
@@ -67,6 +69,7 @@ export * from "./forms/toggle-group";
 export * from "./layout/aspect-ratio";
 export * from "./layout/card";
 export * from "./layout/detail-grid";
+export * from "./layout/device-frame";
 export * from "./layout/page-header";
 export * from "./layout/resizable";
 export * from "./layout/scroll-area";
@@ -88,6 +91,8 @@ export * from "./data-display/image-viewer";
 export * from "./data-display/info-list";
 export * from "./data-display/kpi-card";
 export * from "./data-display/line-items-card";
+export * from "./data-display/link-preview-card";
+export * from "./data-display/markdown-inline";
 export * from "./data-display/match-score-gauge";
 export * from "./data-display/metric-ticker";
 export * from "./data-display/payment-ledger";
@@ -125,6 +130,7 @@ export {
   type StandalonePaginationProps,
 } from "./navigation/pagination";
 export * from "./navigation/persona-dropdown";
+export * from "./navigation/section-anchor-bar";
 export {
   Sidebar,
   SidebarContent,
@@ -162,6 +168,7 @@ export * from "./navigation/tabs";
 // ─── Overlays & Drawers ──────────────────────────────────────────────────────
 // Note: Command (`cmdk`) and Drawer (`vaul`) are isolated to `@abeta.dev/ui/command` and `@abeta.dev/ui/drawer`.
 export * from "./overlays/alert-dialog";
+export * from "./overlays/composer-command-menu";
 export * from "./overlays/confirm-dialog";
 export * from "./overlays/context-menu";
 export * from "./overlays/create-entity-panel";

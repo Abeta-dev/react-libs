@@ -61,16 +61,20 @@ const ZERO_RADIX_LEAVES = [
   'badge',
   'card',
   'chip',
+  'composer-command-menu',
   'countdown-undo-toast',
   'country-picker',
   'data-table',
   'delta-pill',
+  'device-frame',
   'empty-state',
   'error-boundary',
   'expiry-alert-strip',
   'info-tip',
   'input',
   'install-pwa-banner',
+  'link-preview-card',
+  'markdown-inline',
   'mobile-bottom-nav',
   'native-select',
   'network-status-banner',
@@ -80,6 +84,7 @@ const ZERO_RADIX_LEAVES = [
   'range-inputs',
   'range-slider',
   'responsive-dialog',
+  'section-anchor-bar',
   'skeleton',
   'sparkline',
   'table',
@@ -131,6 +136,11 @@ const UI_LEAF_BUNDLES = [
   { file: 'async-combobox.js', allow: [] },
   { file: 'delta-pill.js', allow: [] },
   { file: 'sparkline.js', allow: [] },
+  { file: 'device-frame.js', allow: [] },
+  { file: 'markdown-inline.js', allow: [] },
+  { file: 'link-preview-card.js', allow: [] },
+  { file: 'composer-command-menu.js', allow: [] },
+  { file: 'section-anchor-bar.js', allow: [] },
   { file: 'hooks.js', allow: [] },
   { file: 'utils.js', allow: [] },
 ];
@@ -277,7 +287,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 32 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 37 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

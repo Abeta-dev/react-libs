@@ -8,12 +8,18 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Added five zero-Radix, domain-agnostic WCAG 2.2 AA leaf subpaths (exported from both their dedicated leaf subpaths and the `@abeta.dev/ui` root barrel, bringing `@abeta.dev/ui` to 55 standalone UI micro-bundles and 32 zero-Radix leaf subpaths):
+- Added five zero-Radix, domain-agnostic WCAG 2.2 AA data & input leaf subpaths (exported from both their dedicated leaf subpaths and the `@abeta.dev/ui` root barrel):
   - `./country-picker` (`CountryPicker`, `CountryOption`, `CountryPickerLabels`, `DEFAULT_ISO_COUNTRY_CODES`, `getDefaultCountryOptions`, `resolveCountryName`): searchable WAI-ARIA 1.2 combobox/listbox with keyboard navigation, outside-click/focus-out dismissal, localized ISO-3166 defaults, and `labels` i18n.
   - `./percentage-split-editor` (`PercentageSplitEditor`, `PercentageSplitRow`, `PercentageSplitOption`, `PercentageSplitEditorLabels`, `computeSplitTotals`, `normalizePercentageSplits`): multi-row percentage allocation editor with add/remove rows, live `role="status"` total/remaining summary, `"warn"` / `"clamp"` validation, exact basis-point integer arithmetic, and `BigInt` largest-remainder normalization.
   - `./async-combobox` (`AsyncCombobox`, `AsyncComboboxOption`, `AsyncComboboxLabels`): debounced async search combobox with `AbortController` stale-request cancellation, loading/empty/error + retry states, keyboard navigation, `minChars`, and clearable selection.
   - `./delta-pill` (`DeltaPill`, `DeltaPillLabels`, `DeltaDirection`, `DeltaPolarity`, `DeltaPillSize`): accessible metric delta badge with `invertPolarity` support, directional icon + sign, semantic tokens, and descriptive `aria-label`.
   - `./sparkline` (`Sparkline`, `SparklineLabels`, `SparklineTone`): lightweight pure-SVG inline sparkline with semantic token tones, optional gradient area fill, last-point dot, NaN/empty resilience, and `role="img"` trend summary.
+- Added five standalone zero-Radix WCAG 2.2 AA content/layout leaf subpaths (also exported from `@abeta.dev/ui`, bringing `@abeta.dev/ui` to 60 standalone UI micro-bundles and 37 zero-Radix leaves):
+  - `@abeta.dev/ui/device-frame` (`DeviceFrame`, `DeviceFrameProps`, `DeviceFrameVariant`, `DeviceFrameOrientation`): accessible responsive phone/tablet preview bezel with optional status bar chrome, custom title/`aria-label`, keyboard-scrollable viewport, and semantic surface/border tokens.
+  - `@abeta.dev/ui/markdown-inline` (`MarkdownInline`, `MarkdownInlineProps`, `MarkdownInlineToken`, `parseMarkdownInline`, `ParseMarkdownInlineOptions`): ReDoS-free linear-time inline Markdown React renderer supporting bold, italic, strikethrough, inline code, and `safeHttpUrl`-validated external links (`target="_blank"`, enforced `noopener noreferrer`) with zero `dangerouslySetInnerHTML`.
+  - `@abeta.dev/ui/link-preview-card` (`LinkPreviewCard`, `LinkPreviewCardProps`): rich and `compact` URL unfurl card validating `url` via `safeHttpUrl` and `imageUrl`/`faviconUrl` via `safeImageUrl` (`https:`-only by default), falling back gracefully on image/favicon `onError`, with `>= 44px` dismiss button and semantic tokens.
+  - `@abeta.dev/ui/composer-command-menu` (`ComposerCommandMenu`, `ComposerCommandMenuProps`, `ComposerCommandItem`, `getComposerCommandOptionId`): floating/inline slash-command and mention autocomplete `role="listbox"` with grouped/flat display, `ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape` keyboard support, `emptyMessage`, and WCAG AA `bg-abeta-accent-hover` tokens.
+  - `@abeta.dev/ui/section-anchor-bar` (`SectionAnchorBar`, `SectionAnchorBarProps`, `SectionAnchorItem`): sticky horizontal scrollable `<nav>` jump-link bar with `aria-current="location"`, optional `badge`, SSR-guarded IntersectionObserver scroll-spy, and `>= 44px` touch targets.
 
 ## [0.35.0] - 2026-12-22
 

@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1740,
-    "edges": 2566,
+    "nodes": 1757,
+    "edges": 2595,
     "ragChunks": 131,
     "deprecations": 7,
     "adrs": 7,
@@ -2930,7 +2930,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 32 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 55 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 37 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 60 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -2965,7 +2965,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 873
+      "symbolCount": 891
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3697,6 +3697,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandItem",
+      "type": "Symbol",
+      "name": "ComposerCommandItem",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandMenu",
+      "type": "Symbol",
+      "name": "ComposerCommandMenu",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ConfirmDialog",
       "type": "Symbol",
       "name": "ConfirmDialog",
@@ -4114,6 +4132,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DetailGrid",
       "type": "Symbol",
       "name": "DetailGrid",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrame",
+      "type": "Symbol",
+      "name": "DeviceFrame",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameOrientation",
+      "type": "Symbol",
+      "name": "DeviceFrameOrientation",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameVariant",
+      "type": "Symbol",
+      "name": "DeviceFrameVariant",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -5236,6 +5281,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LinkPreviewCard",
+      "type": "Symbol",
+      "name": "LinkPreviewCard",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheDeployInvalidationEvent",
       "type": "Symbol",
       "name": "LiveCacheDeployInvalidationEvent",
@@ -5329,6 +5383,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:LoadingState",
       "type": "Symbol",
       "name": "LoadingState",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInline",
+      "type": "Symbol",
+      "name": "MarkdownInline",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInlineToken",
+      "type": "Symbol",
+      "name": "MarkdownInlineToken",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6589,6 +6661,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:SearchField",
       "type": "Symbol",
       "name": "SearchField",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorBar",
+      "type": "Symbol",
+      "name": "SectionAnchorBar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorItem",
+      "type": "Symbol",
+      "name": "SectionAnchorItem",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -8404,6 +8494,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:getComposerCommandOptionId",
+      "type": "Symbol",
+      "name": "getComposerCommandOptionId",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:getCountryName",
       "type": "Symbol",
       "name": "getCountryName",
@@ -8695,6 +8794,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:parseCsv",
       "type": "Symbol",
       "name": "parseCsv",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:parseMarkdownInline",
+      "type": "Symbol",
+      "name": "parseMarkdownInline",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -11220,6 +11328,61 @@
       "symbolCount": 4
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/device-frame",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./device-frame",
+      "importPath": "@abeta.dev/ui/device-frame",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/markdown-inline",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./markdown-inline",
+      "importPath": "@abeta.dev/ui/markdown-inline",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/link-preview-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./link-preview-card",
+      "importPath": "@abeta.dev/ui/link-preview-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/composer-command-menu",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./composer-command-menu",
+      "importPath": "@abeta.dev/ui/composer-command-menu",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/section-anchor-bar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./section-anchor-bar",
+      "importPath": "@abeta.dev/ui/section-anchor-bar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -11289,7 +11452,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.35.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 32 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 55 standalone UI micro-bundles (incl. ./app-splash-screen, ./empty-state, ./error-boundary, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.35.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 37 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 60 standalone UI micro-bundles (incl. ./app-splash-screen, ./empty-state, ./error-boundary, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -19326,6 +19489,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ConfirmDialog",
       "relation": "exports_symbol"
     },
@@ -19557,6 +19730,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DetailGrid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrame",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameOrientation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameVariant",
       "relation": "exports_symbol"
     },
     {
@@ -20181,6 +20369,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LinkPreviewCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheDeployInvalidationEvent",
       "relation": "exports_symbol"
     },
@@ -20232,6 +20425,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:LoadingState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInlineToken",
       "relation": "exports_symbol"
     },
     {
@@ -20932,6 +21135,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SearchField",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorItem",
       "relation": "exports_symbol"
     },
     {
@@ -21941,6 +22154,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getComposerCommandOptionId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:getCountryName",
       "relation": "exports_symbol"
     },
@@ -22102,6 +22320,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:parseCsv",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseMarkdownInline",
       "relation": "exports_symbol"
     },
     {
@@ -25835,6 +26058,96 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SparklineTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/device-frame",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/device-frame",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrame",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/device-frame",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameOrientation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/device-frame",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeviceFrameVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/markdown-inline",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/markdown-inline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/markdown-inline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MarkdownInlineToken",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/markdown-inline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseMarkdownInline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/link-preview-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/link-preview-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LinkPreviewCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/composer-command-menu",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/composer-command-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/composer-command-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ComposerCommandMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/composer-command-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:getComposerCommandOptionId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/section-anchor-bar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/section-anchor-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/section-anchor-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorItem",
       "relation": "exports_symbol"
     },
     {
