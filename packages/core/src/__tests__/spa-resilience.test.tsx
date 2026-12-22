@@ -95,7 +95,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       expect(reload).toHaveBeenCalledTimes(3);
 
-      // Privacy-mode / blocked / quota-full storage MUST NOT call reload (prevents infinite reload loop)
+      // Privacy-mode / blocked storage falls back to a 1-shot in-memory timestamp map honoring cooldownMs
       const brokenStorage: ChunkRecoveryStorageLike = {
         getItem: () => {
           throw new Error("SecurityError");
@@ -111,10 +111,22 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         now: () => nowMs,
         cooldownMs: 30_000,
       });
-      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
-      expect(privateReload).not.toHaveBeenCalled();
+      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(privateReload).toHaveBeenCalledTimes(1);
 
-      // Null storage (e.g. sandboxed iframe without sessionStorage) also fails safe without reloading
+      nowMs += 10_000;
+      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(privateReload).toHaveBeenCalledTimes(1);
+
+      nowMs += 25_000;
+      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(privateReload).toHaveBeenCalledTimes(2);
+
+      privateHandler.clearThrottle();
+      expect(privateHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(privateReload).toHaveBeenCalledTimes(3);
+
+      // Null storage (e.g. sandboxed iframe without sessionStorage) also uses the 1-shot in-memory fallback
       const nullStorageReload = vi.fn();
       const nullStorageHandler = createChunkRecoveryHandler({
         storage: null,
@@ -122,8 +134,9 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         now: () => nowMs,
         cooldownMs: 30_000,
       });
-      expect(nullStorageHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
-      expect(nullStorageReload).not.toHaveBeenCalled();
+      expect(nullStorageHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(nullStorageHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(nullStorageReload).toHaveBeenCalledTimes(1);
     });
 
     it("attaches and detaches window preload/error/rejection listeners including real prototype-backed browser events", () => {
@@ -229,7 +242,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
     });
 
     it("prevents infinite reload loops when storage.setItem fails, handles NaN/Infinity options, cyclic/cross-realm causes, and calls preventDefault before reload", async () => {
-      // 1. Failing storage.setItem (QuotaExceededError) MUST refuse to trigger reload so ErrorBoundary renders
+      // 1. Failing storage.setItem (QuotaExceededError) still allows a single safe reload via in-memory fallback and throttles repeats
       let nowMs = 400_000;
       const reload = vi.fn();
       const staleFutureStorage: ChunkRecoveryStorageLike = {
@@ -245,10 +258,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         cooldownMs: 30_000,
       });
       const chunkErr = new Error("Failed to fetch dynamically imported module");
-      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
       nowMs += 1;
-      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
-      expect(reload).not.toHaveBeenCalled();
+      expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+      expect(reload).toHaveBeenCalledTimes(1);
 
       // 2. NaN / Infinity options must fall back safely instead of disabling cooldown or looping infinitely
       const nanReload = vi.fn();
@@ -347,7 +360,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(calls).toBe(3);
       expect(delays).toEqual([100, 200]);
 
-      // Exhausted retries trigger recoveryHandler
+      // Exhausted retries trigger recoveryHandler (hangOnReload: false rethrows immediately)
       const reload = vi.fn();
       const recoveryHandler = createChunkRecoveryHandler({
         storage: createMemoryStorage(),
@@ -358,7 +371,7 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
           async () => {
             throw new Error("Loading chunk 99 failed");
           },
-          { retries: 1, baseDelayMs: 0, recoveryHandler }
+          { retries: 1, baseDelayMs: 0, recoveryHandler, hangOnReload: false }
         )
       ).rejects.toThrow("Loading chunk 99 failed");
       expect(reload).toHaveBeenCalledTimes(1);
@@ -399,6 +412,263 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         expect(screen.getByText("Hello World")).toBeInTheDocument();
       });
       expect(lazyCalls).toBe(2);
+    });
+
+    it("guards reloads when navigator.onLine is false, supports checkOnline opt-out and injectable isOnline, and preserves cooldown", () => {
+      const onlineSpy = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        const storage = createMemoryStorage();
+        const reload = vi.fn();
+        const onRecover = vi.fn();
+        const listeners = new Map<string, (e: unknown) => void>();
+        const handler = createChunkRecoveryHandler({
+          storage,
+          reload,
+          onRecover,
+          now: () => 200_000,
+          cooldownMs: 30_000,
+        });
+        const chunkErr = new Error("Failed to fetch dynamically imported module");
+
+        // Offline -> skips reload and does NOT consume cooldown or call preventDefault/onRecover
+        expect(handler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "offline" });
+        expect(reload).not.toHaveBeenCalled();
+        expect(onRecover).not.toHaveBeenCalled();
+        expect(storage.map.size).toBe(0);
+
+        const detach = handler.attachWindowListeners({
+          addEventListener: (type, fn) => listeners.set(type, fn),
+          removeEventListener: (type) => listeners.delete(type),
+        });
+        const preloadEvent = new Event("vite:preloadError", { cancelable: true });
+        Object.defineProperty(preloadEvent, "payload", { value: chunkErr, configurable: true });
+        listeners.get("vite:preloadError")?.(preloadEvent);
+        expect(preloadEvent.defaultPrevented).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+        detach();
+
+        // Coming back online immediately allows recovery without waiting for cooldown
+        onlineSpy.mockReturnValue(true);
+        expect(handler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(onRecover).toHaveBeenCalledTimes(1);
+
+        // checkOnline: false opts out of navigator.onLine guard
+        onlineSpy.mockReturnValue(false);
+        const optOutReload = vi.fn();
+        const optOutHandler = createChunkRecoveryHandler({
+          storage: createMemoryStorage(),
+          reload: optOutReload,
+          checkOnline: false,
+        });
+        expect(optOutHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(optOutReload).toHaveBeenCalledTimes(1);
+
+        // Injectable isOnline overrides global navigator.onLine and handles throwing getters safely
+        const overrideReload = vi.fn();
+        const overrideOnlineHandler = createChunkRecoveryHandler({
+          storage: createMemoryStorage(),
+          reload: overrideReload,
+          isOnline: () => true,
+        });
+        expect(overrideOnlineHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(overrideReload).toHaveBeenCalledTimes(1);
+
+        const offlinePredReload = vi.fn();
+        const offlinePredHandler = createChunkRecoveryHandler({
+          storage: createMemoryStorage(),
+          reload: offlinePredReload,
+          isOnline: () => false,
+        });
+        expect(offlinePredHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "offline" });
+        expect(offlinePredReload).not.toHaveBeenCalled();
+
+        const throwingPredReload = vi.fn();
+        const throwingPredHandler = createChunkRecoveryHandler({
+          storage: createMemoryStorage(),
+          reload: throwingPredReload,
+          isOnline: () => {
+            throw new Error("connectivity probe failed");
+          },
+        });
+        expect(throwingPredHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(throwingPredReload).toHaveBeenCalledTimes(1);
+
+        // Hostile navigator.onLine getter fails open and still recovers cleanly
+        onlineSpy.mockImplementation(() => {
+          throw new Error("restricted navigator");
+        });
+        const hostileNavReload = vi.fn();
+        const hostileNavHandler = createChunkRecoveryHandler({
+          storage: createMemoryStorage(),
+          reload: hostileNavReload,
+        });
+        expect(hostileNavHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(hostileNavReload).toHaveBeenCalledTimes(1);
+
+        // Non-browser / unavailable reload returns reason: "unavailable" without crashing
+        onlineSpy.mockReturnValue(true);
+        const origLocationDesc = Object.getOwnPropertyDescriptor(globalThis, "location");
+        try {
+          vi.stubGlobal("location", {});
+          const noReloadHandler = createChunkRecoveryHandler({
+            storage: createMemoryStorage(),
+          });
+          expect(noReloadHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+          expect(noReloadHandler.attachWindowListeners(null)).toBeTypeOf("function");
+        } finally {
+          if (origLocationDesc) {
+            Object.defineProperty(globalThis, "location", origLocationDesc);
+          } else {
+            vi.unstubAllGlobals();
+          }
+        }
+      } finally {
+        onlineSpy.mockRestore();
+      }
+    });
+
+    it("returns a non-flashing pending promise on triggered reload in importWithRetry and lazyWithRetry, and rejects when recovery does not reload", async () => {
+      const reload = vi.fn();
+      const recoveryHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload,
+        now: () => 500_000,
+        cooldownMs: 30_000,
+      });
+
+      // 1. Default hangOnReload: true -> reload triggered and promise remains pending
+      const pendingPromise = importWithRetry(
+        async () => {
+          throw new Error("Loading chunk 404 failed");
+        },
+        { retries: 1, baseDelayMs: 0, recoveryHandler }
+      );
+      const raceResult = await Promise.race([
+        pendingPromise.then(
+          () => "resolved",
+          () => "rejected"
+        ),
+        new Promise<string>((resolve) => {
+          setTimeout(() => resolve("still-pending"), 25);
+        }),
+      ]);
+      expect(raceResult).toBe("still-pending");
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // 2. Subsequent attempt within cooldown (recovered: false) STILL rejects even with hangOnReload: true
+      await expect(
+        importWithRetry(
+          async () => {
+            throw new Error("Loading chunk 404 failed");
+          },
+          { retries: 0, baseDelayMs: 0, recoveryHandler }
+        )
+      ).rejects.toThrow("Loading chunk 404 failed");
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // 3. Offline recovery (recovered: false) STILL rejects immediately with hangOnReload: true
+      const offlineReload = vi.fn();
+      const offlineHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload: offlineReload,
+        isOnline: () => false,
+      });
+      await expect(
+        importWithRetry(
+          async () => {
+            throw new Error("Failed to fetch dynamically imported module");
+          },
+          { retries: 0, baseDelayMs: 0, recoveryHandler: offlineHandler }
+        )
+      ).rejects.toThrow("Failed to fetch dynamically imported module");
+      expect(offlineReload).not.toHaveBeenCalled();
+
+      // 4. lazyWithRetry keeps Suspense fallback mounted (no ErrorBoundary flash) when reload is triggered
+      class TestErrorBoundary extends React.Component<
+        { children: React.ReactNode },
+        { error: Error | null }
+      > {
+        override state: { error: Error | null } = { error: null };
+        static getDerivedStateFromError(error: Error) {
+          return { error };
+        }
+        override render() {
+          if (this.state.error) {
+            return <div role="alert">Boundary: {this.state.error.message}</div>;
+          }
+          return this.props.children;
+        }
+      }
+
+      const lazyReload = vi.fn();
+      const LazyPending = lazyWithRetry(
+        async () => {
+          throw new Error("Failed to fetch dynamically imported module");
+        },
+        {
+          retries: 0,
+          baseDelayMs: 0,
+          recoveryOptions: {
+            storage: createMemoryStorage(),
+            reload: lazyReload,
+            now: () => 600_000,
+          },
+        }
+      );
+
+      render(
+        <TestErrorBoundary>
+          <React.Suspense fallback={<div>Loading route...</div>}>
+            <LazyPending />
+          </React.Suspense>
+        </TestErrorBoundary>
+      );
+
+      await waitFor(() => {
+        expect(lazyReload).toHaveBeenCalledTimes(1);
+      });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 25);
+      });
+      expect(screen.getByText("Loading route...")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      // 5. lazyWithRetry with hangOnReload: false propagates to ErrorBoundary after calling reload
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const optOutLazyReload = vi.fn();
+        const LazyThrowing = lazyWithRetry(
+          async () => {
+            throw new Error("Loading chunk 55 failed");
+          },
+          {
+            retries: 0,
+            baseDelayMs: 0,
+            hangOnReload: false,
+            recoveryOptions: {
+              storage: createMemoryStorage(),
+              reload: optOutLazyReload,
+              now: () => 700_000,
+            },
+          }
+        );
+
+        render(
+          <TestErrorBoundary>
+            <React.Suspense fallback={<div>Loading throwing route...</div>}>
+              <LazyThrowing />
+            </React.Suspense>
+          </TestErrorBoundary>
+        );
+
+        await waitFor(() => {
+          expect(screen.getByRole("alert")).toHaveTextContent("Boundary: Loading chunk 55 failed");
+        });
+        expect(optOutLazyReload).toHaveBeenCalledTimes(1);
+      } finally {
+        consoleErrorSpy.mockRestore();
+      }
     });
   });
 

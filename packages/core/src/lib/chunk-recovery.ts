@@ -2,8 +2,8 @@
  * @file chunk-recovery.ts — Stale SPA chunk-load detection & throttled reload recovery.
  *
  * Pure RSC/Node-safe module (zero React, zero DOM assumptions). All browser
- * adapters (`storage`, `reload`, `now`, `sleep`) are injectable for deterministic
- * unit testing in Node environments.
+ * adapters (`storage`, `reload`, `now`, `isOnline`, `sleep`) are injectable for
+ * deterministic unit testing in Node environments.
  */
 
 export interface ChunkRecoveryStorageLike {
@@ -23,6 +23,17 @@ export interface ChunkRecoveryOptions {
   reload?: (() => void) | undefined;
   /** Injectable clock in epoch milliseconds (default: `Date.now`). */
   now?: (() => number) | undefined;
+  /**
+   * When `true` (default), skips triggering a hard reload while the browser reports
+   * offline (`navigator.onLine === false`) and returns `{ recovered: false, reason: "offline" }`
+   * so an active SPA is not replaced with a browser offline error page.
+   */
+  checkOnline?: boolean | undefined;
+  /**
+   * Injectable online-status predicate evaluated when `checkOnline` is `true`
+   * (defaults to checking `navigator.onLine !== false` when available).
+   */
+  isOnline?: (() => boolean) | undefined;
   /** Optional callback invoked right before triggering a hard reload. */
   onRecover?: ((error: unknown) => void) | undefined;
 }
@@ -30,6 +41,7 @@ export interface ChunkRecoveryOptions {
 export type ChunkRecoveryReason =
   | "reloaded"
   | "not_chunk_error"
+  | "offline"
   | "throttled"
   | "unavailable";
 
@@ -61,6 +73,13 @@ export interface ImportWithRetryOptions {
   shouldRetry?: ((error: unknown, attempt: number) => boolean) | undefined;
   /** Optional recovery handler triggered once retries are exhausted on a chunk error. */
   recoveryHandler?: ChunkRecoveryHandler | undefined;
+  /**
+   * When `true` (default), returns a pending promise if `recoveryHandler.tryRecover(error)`
+   * triggers a page reload (`recovered === true`), keeping React Suspense fallbacks mounted
+   * instead of flashing an error boundary before browser navigation takes over.
+   * Set to `false` to rethrow the error immediately after triggering reload.
+   */
+  hangOnReload?: boolean | undefined;
   /** Injectable async delay function for deterministic tests. */
   sleep?: ((ms: number) => Promise<void>) | undefined;
 }
@@ -192,13 +211,38 @@ function readTimestamp(storage: ChunkRecoveryStorageLike | null, key: string): n
   }
 }
 
-function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): boolean {
-  if (!storage) return false;
+function getDefaultIsOnline(): boolean {
+  try {
+    if (typeof navigator !== "undefined" && navigator && typeof navigator.onLine === "boolean") {
+      return navigator.onLine;
+    }
+  } catch {
+    // Restricted runtime or hostile navigator getter; assume online so recovery is not blocked.
+  }
+  return true;
+}
+
+function isRuntimeOnline(checkOnline: boolean, isOnline?: () => boolean): boolean {
+  if (!checkOnline) {
+    return true;
+  }
+  if (isOnline) {
+    try {
+      return isOnline() !== false;
+    } catch {
+      return true;
+    }
+  }
+  return getDefaultIsOnline();
+}
+
+function writeTimestamp(storage: ChunkRecoveryStorageLike | null, key: string, ts: number): void {
+  if (!storage) return;
   try {
     storage.setItem(key, String(ts));
-    return true;
   } catch {
-    return false;
+    // Restricted storage context (e.g. privacy mode, sandboxed iframe, or quota exceeded).
+    // The per-handler in-memory fallback map still enforces the cooldown guard.
   }
 }
 
@@ -268,8 +312,9 @@ function resolveFiniteNonNegative(value: number | undefined, fallback: number): 
 
 /**
  * Creates a throttled SPA chunk-recovery handler that triggers at most one hard
- * reload per `cooldownMs` window (backed by injectable `sessionStorage` + an
- * independent in-memory fallback guard for privacy-restricted browsers and clock skew).
+ * reload per `cooldownMs` window (backed by injectable `sessionStorage` with a
+ * per-handler in-memory timestamp fallback map for privacy-restricted browsers,
+ * storage quota errors, and clock skew, plus a `navigator.onLine` offline guard).
  */
 export function createChunkRecoveryHandler(
   options?: ChunkRecoveryOptions
@@ -277,7 +322,8 @@ export function createChunkRecoveryHandler(
   const storageKey = options?.storageKey ?? "abeta:chunk-recovery-ts";
   const cooldownMs = resolveFiniteNonNegative(options?.cooldownMs, 30_000);
   const now = options?.now ?? Date.now;
-  let lastAttemptMs: number | null = null;
+  const checkOnline = options?.checkOnline ?? true;
+  const fallbackTimestamps = new Map<string, number>();
 
   const resolveStorage = (): ChunkRecoveryStorageLike | null =>
     options?.storage !== undefined ? options.storage : getDefaultSessionStorage();
@@ -289,13 +335,17 @@ export function createChunkRecoveryHandler(
     if (!isChunkLoadError(error)) {
       return { recovered: false, reason: "not_chunk_error" };
     }
+    if (!isRuntimeOnline(checkOnline, options?.isOnline)) {
+      return { recovered: false, reason: "offline" };
+    }
     const rawNow = now();
     const currentMs = typeof rawNow === "number" && Number.isFinite(rawNow) ? rawNow : Date.now();
     const storage = resolveStorage();
     const persistedMs = readTimestamp(storage, storageKey);
+    const fallbackMs = fallbackTimestamps.get(storageKey) ?? null;
 
     if (
-      isWithinCooldown(lastAttemptMs, currentMs, cooldownMs) ||
+      isWithinCooldown(fallbackMs, currentMs, cooldownMs) ||
       isWithinCooldown(persistedMs, currentMs, cooldownMs)
     ) {
       return { recovered: false, reason: "throttled" };
@@ -304,11 +354,8 @@ export function createChunkRecoveryHandler(
     if (!triggerReload) {
       return { recovered: false, reason: "unavailable" };
     }
-    const persisted = writeTimestamp(storage, storageKey, currentMs);
-    if (!persisted) {
-      return { recovered: false, reason: "unavailable" };
-    }
-    lastAttemptMs = currentMs;
+    writeTimestamp(storage, storageKey, currentMs);
+    fallbackTimestamps.set(storageKey, currentMs);
     beforeReload?.();
     try {
       options?.onRecover?.(error);
@@ -322,7 +369,7 @@ export function createChunkRecoveryHandler(
   const tryRecover = (error: unknown): ChunkRecoveryResult => recoverInternal(error);
 
   const clearThrottle = (): void => {
-    lastAttemptMs = null;
+    fallbackTimestamps.delete(storageKey);
     try {
       resolveStorage()?.removeItem?.(storageKey);
     } catch {
@@ -343,9 +390,29 @@ function resolveRetryCount(rawRetries: number | undefined): number {
   return Math.min(5, Math.max(0, Math.floor(rawRetries)));
 }
 
+function createPendingReloadPromise<T>(): Promise<T> {
+  return new Promise<T>(() => {
+    // Intentionally never settles while browser navigation reloads the document.
+  });
+}
+
+function triggerRecoveryAndShouldHang(
+  error: unknown,
+  recoveryHandler: ChunkRecoveryHandler | undefined,
+  hangOnReload: boolean
+): boolean {
+  if (!recoveryHandler || !isChunkLoadError(error)) {
+    return false;
+  }
+  return recoveryHandler.tryRecover(error).recovered && hangOnReload;
+}
+
 /**
  * Retries a dynamic module importer with bounded exponential backoff on chunk-load
  * errors and optionally invokes a `ChunkRecoveryHandler` once retries are exhausted.
+ * When `recoveryHandler.tryRecover(error)` triggers a reload and `hangOnReload` is
+ * enabled (default `true`), returns a pending promise to avoid flashing an error
+ * boundary before browser navigation unloads the page.
  */
 export async function importWithRetry<T>(
   importer: () => Promise<T>,
@@ -356,6 +423,7 @@ export async function importWithRetry<T>(
   const maxDelayMs = Math.max(baseDelayMs, resolveFiniteNonNegative(options?.maxDelayMs, 4_000));
   const sleep = options?.sleep ?? defaultSleep;
   const shouldRetry = options?.shouldRetry ?? ((err: unknown) => isChunkLoadError(err));
+  const hangOnReload = options?.hangOnReload ?? true;
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -368,8 +436,8 @@ export async function importWithRetry<T>(
         if (delayMs > 0) await sleep(delayMs);
         continue;
       }
-      if (isChunkLoadError(error)) {
-        options?.recoveryHandler?.tryRecover(error);
+      if (triggerRecoveryAndShouldHang(error, options?.recoveryHandler, hangOnReload)) {
+        return createPendingReloadPromise<T>();
       }
       throw error;
     }

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/core` (`createChunkRecoveryHandler`, `importWithRetry`, `lazyWithRetry`):** Added a default-on `navigator.onLine` offline guard (`checkOnline` and `isOnline` on `ChunkRecoveryOptions`, returning `{ recovered: false, reason: "offline" }` without consuming cooldown), added a true 1-shot per-handler in-memory timestamp fallback map honoring `cooldownMs` when `sessionStorage` is absent or throws (private browsing, sandboxed iframes, or quota errors), and added `hangOnReload` (default `true`) on `ImportWithRetryOptions` and `LazyWithRetryOptions` so triggered chunk reloads return a pending promise instead of flashing error boundaries prior to navigation.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
