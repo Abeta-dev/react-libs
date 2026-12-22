@@ -444,7 +444,10 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
     <div
       data-slot="data-sheet"
       data-readonly={readOnly ? "true" : "false"}
-      className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}
+      className={cn(
+        "rounded-lg border border-border bg-card shadow-xs [&>[data-slot=sheet-grid-scroll]:last-child]:rounded-b-lg",
+        className
+      )}
     >
       <SheetToolbar
         globalFilter={ctrl.globalFilter}

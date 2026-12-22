@@ -70,6 +70,22 @@ export interface SafeAllowedHostUrlOptions {
   allowSubdomains?: boolean | undefined;
 }
 
+function isAsciiAlphaNum(code: number): boolean {
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+}
+
+function isValidDnsLabel(label: string): boolean {
+  if (label.length === 0 || label.length > 63) return false;
+  if (!isAsciiAlphaNum(label.charCodeAt(0)) || !isAsciiAlphaNum(label.charCodeAt(label.length - 1))) {
+    return false;
+  }
+  for (let i = 1; i < label.length - 1; i += 1) {
+    const code = label.charCodeAt(i);
+    if (!isAsciiAlphaNum(code) && code !== 45) return false;
+  }
+  return true;
+}
+
 function normalizeAllowedHost(rawHost: string): string {
   const lower = rawHost.trim().toLowerCase();
   let start = 0;
@@ -79,9 +95,60 @@ function normalizeAllowedHost(rawHost: string): string {
   return lower.slice(start, end);
 }
 
+function isIpv4Octet(part: string): boolean {
+  if (part.length === 0 || part.length > 3) return false;
+  for (let i = 0; i < part.length; i += 1) {
+    const code = part.charCodeAt(i);
+    if (code < 48 || code > 57) return false;
+  }
+  return Number.parseInt(part, 10) <= 255;
+}
+
+function isIpv4Literal(hostname: string): boolean {
+  const parts = hostname.split(".");
+  return parts.length === 4 && parts.every(isIpv4Octet);
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
+function isValidAllowlistEntry(normalized: string): boolean {
+  if (!normalized || normalized.length > 253) return false;
+  if (normalized === "[::1]") return true;
+  if (isIpv4Literal(normalized)) return true;
+  const labels = normalized.split(".");
+  return labels.every(isValidDnsLabel);
+}
+
+function canMatchSubdomains(normalized: string): boolean {
+  // Require at least two DNS labels (e.g. `example.com`) so single-label entries like `com`
+  // or `localhost` can never act as wildcards matching arbitrary domains.
+  return normalized.includes(".") && !isLoopbackHostname(normalized) && !isIpv4Literal(normalized);
+}
+
+function matchesAllowedHost(
+  hostname: string,
+  allowedHosts: ReadonlyArray<string>,
+  allowSubdomains: boolean
+): boolean {
+  for (const rawAllowed of allowedHosts) {
+    if (typeof rawAllowed !== "string") continue;
+    const normalized = normalizeAllowedHost(rawAllowed);
+    if (!isValidAllowlistEntry(normalized)) continue;
+    if (hostname === normalized) {
+      return true;
+    }
+    if (allowSubdomains && canMatchSubdomains(normalized) && hostname.endsWith(`.${normalized}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Validates a URL with `safeHttpUrl` and enforces an explicit hostname allowlist
- * using exact `URL.hostname` parsing (immune to substring/userinfo spoofing).
+ * using exact `URL.hostname` parsing (immune to substring/userinfo/single-label TLD spoofing).
  *
  * @returns Canonical `parsed.href` or `null` if invalid, wrong protocol, or host is not allowlisted.
  */
@@ -111,19 +178,9 @@ export function safeAllowedHostUrl(
     if (!hostname) {
       return null;
     }
-    const allowSubdomains = Boolean(options?.allowSubdomains);
-
-    for (const rawAllowed of allowedHosts) {
-      const normalized = normalizeAllowedHost(rawAllowed);
-      if (!normalized) continue;
-      if (hostname === normalized) {
-        return parsed.href;
-      }
-      if (allowSubdomains && hostname.endsWith(`.${normalized}`)) {
-        return parsed.href;
-      }
-    }
-    return null;
+    return matchesAllowedHost(hostname, allowedHosts, Boolean(options?.allowSubdomains))
+      ? parsed.href
+      : null;
   } catch {
     return null;
   }
@@ -137,12 +194,16 @@ export interface SafeImageUrlOptions {
   nowSec?: number | undefined;
   /**
    * Optional query parameter name carrying a Unix-seconds hexadecimal expiry timestamp
-   * (e.g. `"oe"` on signed CDN URLs). When present on the URL, the URL is rejected if
-   * any value for that parameter is malformed or `< nowSec`.
+   * (e.g. `"oe"` on signed CDN URLs). Matched case-insensitively; when present on the URL,
+   * the URL is rejected if any value for that parameter is malformed or `< nowSec`.
    */
   checkHexExpiryParam?: string | undefined;
   /** Require `https:` protocol only (default: `false`, permitting `https:` and `http:`). */
   httpsOnly?: boolean | undefined;
+  /** Optional hostname allowlist for SSRF / CDN host pinning (fails closed on empty `[]`). */
+  allowedHosts?: ReadonlyArray<string> | undefined;
+  /** Allow dot-delimited subdomains when `allowedHosts` is specified (default: `false`). */
+  allowSubdomains?: boolean | undefined;
 }
 
 const HEX_TIMESTAMP_RE = /^[0-9a-fA-F]{1,13}$/;
@@ -152,16 +213,15 @@ function isValidUnexpiredHexParam(
   paramName: string,
   nowSec: number
 ): boolean {
-  const values = searchParams.getAll(paramName);
-  if (values.length === 0) {
-    return true;
-  }
-  for (const rawHex of values) {
-    const trimmedHex = rawHex.trim();
-    if (!HEX_TIMESTAMP_RE.test(trimmedHex)) {
+  const lowerTarget = paramName.toLowerCase();
+  for (const [key, rawHex] of searchParams.entries()) {
+    if (key.toLowerCase() !== lowerTarget) {
+      continue;
+    }
+    if (!HEX_TIMESTAMP_RE.test(rawHex)) {
       return false;
     }
-    const expSec = Number.parseInt(trimmedHex, 16);
+    const expSec = Number.parseInt(rawHex, 16);
     if (!Number.isFinite(expSec) || expSec < nowSec) {
       return false;
     }
@@ -169,17 +229,44 @@ function isValidUnexpiredHexParam(
   return true;
 }
 
+function isImageHostAllowed(parsed: URL, options: SafeImageUrlOptions | undefined): boolean {
+  if (options?.allowedHosts === undefined) {
+    return true;
+  }
+  if (!Array.isArray(options.allowedHosts) || options.allowedHosts.length === 0) {
+    return false;
+  }
+  const hostname = normalizeAllowedHost(parsed.hostname);
+  return Boolean(
+    hostname && matchesAllowedHost(hostname, options.allowedHosts, Boolean(options.allowSubdomains))
+  );
+}
+
+function resolveImageNowSec(options: SafeImageUrlOptions | undefined): number | null {
+  if (options?.nowSec === undefined) {
+    return Math.floor(Date.now() / 1000);
+  }
+  if (typeof options.nowSec === "number" && Number.isFinite(options.nowSec) && options.nowSec >= 0) {
+    return options.nowSec;
+  }
+  return null;
+}
+
 /**
  * Validates an untrusted image URL (`https:` or `http:`, rejecting `javascript:`, `data:`,
- * control characters, and authority userinfo) and optionally rejects expired signed-CDN URLs
- * carrying a Unix-seconds hexadecimal expiry query parameter (such as `oe=`).
+ * control characters, backslashes, and authority userinfo), optionally enforces a fail-closed
+ * hostname allowlist, and optionally rejects expired signed-CDN URLs carrying a Unix-seconds
+ * hexadecimal expiry query parameter (such as `oe=`).
  *
- * @returns Canonical URL string (`parsed.href`) or `null` if invalid, unsafe, or expired.
+ * @returns Canonical URL string (`parsed.href`, preserving signed query encodings) or `null`.
  */
 export function safeImageUrl(
   raw: string | null | undefined,
   options?: SafeImageUrlOptions
 ): string | null {
+  if (typeof raw !== "string" || raw.includes("\\")) {
+    return null;
+  }
   const canonical = safeHttpUrl(raw);
   if (!canonical) {
     return null;
@@ -187,22 +274,15 @@ export function safeImageUrl(
 
   try {
     const parsed = new URL(canonical);
-    if (options?.httpsOnly && parsed.protocol !== "https:") {
+    if ((options?.httpsOnly && parsed.protocol !== "https:") || !isImageHostAllowed(parsed, options)) {
       return null;
     }
 
     const paramName =
       typeof options?.checkHexExpiryParam === "string" ? options.checkHexExpiryParam.trim() : "";
     if (paramName) {
-      let nowSec: number;
-      if (options?.nowSec === undefined) {
-        nowSec = Math.floor(Date.now() / 1000);
-      } else if (typeof options.nowSec === "number" && Number.isFinite(options.nowSec)) {
-        nowSec = options.nowSec;
-      } else {
-        return null;
-      }
-      if (!isValidUnexpiredHexParam(parsed.searchParams, paramName, nowSec)) {
+      const nowSec = resolveImageNowSec(options);
+      if (nowSec === null || !isValidUnexpiredHexParam(parsed.searchParams, paramName, nowSec)) {
         return null;
       }
     }
@@ -221,56 +301,13 @@ export interface SafeOAuthRedirectUrlOptions {
   allowLocalhostHttp?: boolean | undefined;
 }
 
-function isIpv4Octet(part: string): boolean {
-  if (part.length === 0 || part.length > 3) return false;
-  for (let i = 0; i < part.length; i += 1) {
-    const code = part.charCodeAt(i);
-    if (code < 48 || code > 57) return false;
-  }
-  return Number.parseInt(part, 10) <= 255;
-}
-
-function isIpv4Literal(hostname: string): boolean {
-  const parts = hostname.split(".");
-  return parts.length === 4 && parts.every(isIpv4Octet);
-}
-
-function isLoopbackHostname(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-}
-
-function isValidAllowlistEntry(normalized: string): boolean {
-  if (!normalized || normalized.length > 253) return false;
-  if (normalized === "[::1]") return true;
-  if (normalized.includes("*") || normalized.includes("/") || normalized.includes("\\")) return false;
-  if (normalized.includes(":") || /\s/.test(normalized)) return false;
-  return true;
-}
-
-function matchesOAuthAllowedHost(hostname: string, allowedHosts: readonly string[]): boolean {
-  for (const rawAllowed of allowedHosts) {
-    if (typeof rawAllowed !== "string") continue;
-    const normalized = normalizeAllowedHost(rawAllowed);
-    if (!isValidAllowlistEntry(normalized)) continue;
-    if (hostname === normalized) {
-      return true;
-    }
-    const allowSubdomainMatch =
-      !isLoopbackHostname(normalized) && !isIpv4Literal(normalized);
-    if (allowSubdomainMatch && hostname.endsWith(`.${normalized}`)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Strictly validates an OAuth redirect URL before navigating or redirecting.
  *
  * Enforces `https:` (or `http:` exclusively for loopback hosts when `allowLocalhostHttp: true`
  * and the loopback host is allowlisted), rejects control characters, userinfo credentials,
  * and backslashes anywhere in the input, and verifies `URL.hostname` matches `allowedHosts`
- * (exact host or dot-delimited subdomain).
+ * (exact host or dot-delimited subdomain of a valid multi-label allowlist domain).
  *
  * @returns Canonical URL string (`parsed.href`) or `null` if invalid or not allowlisted.
  */
@@ -310,7 +347,7 @@ export function safeOAuthRedirectUrl(
     if (!isHttps && !isAllowedLocalhostHttp) {
       return null;
     }
-    return matchesOAuthAllowedHost(hostname, allowedHosts) ? parsed.href : null;
+    return matchesAllowedHost(hostname, allowedHosts, true) ? parsed.href : null;
   } catch {
     return null;
   }

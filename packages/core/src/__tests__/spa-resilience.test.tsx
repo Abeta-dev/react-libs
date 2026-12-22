@@ -837,15 +837,30 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       const normSpoofed = normalizeDecodedDates(spoofedMap);
       expect(normSpoofed).not.toBeInstanceOf(Map);
 
-      // Cyclic Map handling (null, omit, throw)
+      // Cyclic Map handling (self-value and self-key: null, omit, throw)
       const cyclicMap = new Map<unknown, unknown>([["ok", new Date("2026-08-01T00:00:00Z")]]);
       cyclicMap.set("self", cyclicMap);
+      cyclicMap.set(cyclicMap, "self-key-val");
       const cyclicNull = normalizeDecodedDates(cyclicMap) as Map<unknown, unknown>;
       expect(cyclicNull.get("ok")).toBe("2026-08-01T00:00:00.000Z");
       expect(cyclicNull.get("self")).toBeNull();
+      expect(cyclicNull.get(null)).toBe("self-key-val");
       const cyclicOmit = normalizeDecodedDates(cyclicMap, { onCycle: "omit" }) as Map<unknown, unknown>;
       expect(cyclicOmit.has("self")).toBe(false);
+      expect(cyclicOmit.has(null)).toBe(false);
       expect(() => normalizeDecodedDates(cyclicMap, { onCycle: "throw" })).toThrow(TypeError);
+
+      // Set and RegExp instances are preserved untouched alongside Maps
+      const tagSet = new Set(["alpha", "beta"]);
+      const pattern = /^2026-\d{2}$/;
+      const mixed = normalizeDecodedDates({
+        tags: tagSet,
+        pattern,
+        dates: new Map([["d", new Date("2026-08-01T00:00:00Z")]]),
+      }) as { tags: Set<string>; pattern: RegExp; dates: Map<string, string> };
+      expect(mixed.tags).toBe(tagSet);
+      expect(mixed.pattern).toBe(pattern);
+      expect(mixed.dates.get("d")).toBe("2026-08-01T00:00:00.000Z");
 
       // Configurable invalidDateValue: "" | undefined | null (default)
       const withInvalid = {
@@ -949,6 +964,18 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       // Returning inside deadband clamps back to 0: 6000 + 0.5*(1000 - 6000) = 3500 <= 5000
       expect(tracker.updateFromServerTimestamp(localMs + 1_000, localMs)).toBe(0);
       expect(tracker.getOffsetMs()).toBe(0);
+
+      // Extreme finite timestamps whose delta overflows to Infinity are rejected without polluting state
+      const beforeOverflow = tracker.getSnapshot();
+      expect(tracker.updateFromServerTimestamp(1e308, -1e308)).toBeNull();
+      expect(tracker.getSnapshot()).toEqual(beforeOverflow);
+
+      // Invalid deadbandMs (NaN, Infinity, negative) safely defaults to 0
+      const nanDeadband = createServerClockOffsetTracker({
+        now: () => localMs,
+        deadbandMs: Number.NaN,
+      });
+      expect(nanDeadband.updateFromServerTimestamp(localMs + 250, localMs)).toBe(250);
     });
   });
 });
@@ -1258,7 +1285,7 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(keyDownSnapshots[0]).toBe(keyDownSnapshots.at(-1));
   });
 
-  it("useTableKeyboardNav supports global window shortcut mode (j/k, / search focus, drawer ArrowLeft/ArrowRight) while ignoring editable inputs", () => {
+  it("useTableKeyboardNav supports global window shortcut mode (j/k, / search focus, drawer ArrowLeft/ArrowRight) while ignoring editable inputs and ARIA controls", () => {
     const onActiveIndexChange = vi.fn();
     const onDrawerPrev = vi.fn();
     const onDrawerNext = vi.fn();
@@ -1294,6 +1321,8 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
           <div contentEditable suppressContentEditableWarning data-testid="rich-editor">
             <span>Editable child</span>
           </div>
+          <div role="textbox" tabIndex={0} aria-label="Custom textbox" />
+          <div role="slider" tabIndex={0} aria-label="Volume slider" aria-valuenow={50} />
           <div role="list">
             {rows.map((label, idx) => (
               <div key={label} role="listitem" {...nav.getRowProps(idx)}>
@@ -1311,6 +1340,8 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     const textarea = screen.getByLabelText("Notes");
     const select = screen.getByLabelText("Status");
     const richEditorChild = screen.getByText("Editable child");
+    const customTextbox = screen.getByRole("textbox", { name: "Custom textbox" });
+    const volumeSlider = screen.getByRole("slider", { name: "Volume slider" });
 
     // Global j / k navigate rows even when focus is on document.body (single callback per move)
     fireEvent.keyDown(window, { key: "j" });
@@ -1343,7 +1374,7 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(slashEvt.defaultPrevented).toBe(true);
     expect(searchInput).toHaveFocus();
 
-    // Events inside input / textarea / select / contenteditable are completely ignored
+    // Events inside input / textarea / select / contenteditable / ARIA textbox & slider are completely ignored
     const countBeforeInputs = onActiveIndexChange.mock.calls.length;
     fireEvent.keyDown(searchInput, { key: "j" });
     fireEvent.keyDown(window, { key: "j" }); // searchInput is still document.activeElement
@@ -1352,11 +1383,20 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     select.focus();
     fireEvent.keyDown(select, { key: "j" });
     fireEvent.keyDown(richEditorChild, { key: "j" });
+    customTextbox.focus();
+    fireEvent.keyDown(customTextbox, { key: "j" });
     expect(onActiveIndexChange).toHaveBeenCalledTimes(countBeforeInputs);
 
     // Blur editable element and enable drawerOpen -> ArrowLeft / ArrowRight step drawer
     (document.activeElement as HTMLElement | null)?.blur();
     rerender(<WindowNavDemo drawerOpen />);
+    volumeSlider.focus();
+    fireEvent.keyDown(volumeSlider, { key: "ArrowLeft" });
+    fireEvent.keyDown(volumeSlider, { key: "ArrowRight" });
+    expect(onDrawerPrev).not.toHaveBeenCalled();
+    expect(onDrawerNext).not.toHaveBeenCalled();
+
+    volumeSlider.blur();
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(onDrawerPrev).toHaveBeenCalledTimes(1);
@@ -1374,5 +1414,113 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     unmount();
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(onDrawerNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("useTableKeyboardNav fires onActiveIndexChange ONCE (not twice) per keyboard move in uncontrolled and controlled modes", () => {
+    const uncontrolledChanges: number[] = [];
+    function UncontrolledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        onActiveIndexChange: (idx) => uncontrolledChanges.push(idx),
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    const { unmount } = render(<UncontrolledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    uncontrolledChanges.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1]);
+
+    fireEvent.keyDown(items[1]!, { key: "End" });
+    expect(items[2]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2]);
+
+    fireEvent.keyDown(items[2]!, { key: "ArrowUp" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2, 1]);
+    unmount();
+
+    const controlledChanges: number[] = [];
+    function ControlledList() {
+      const [activeIndex, setActiveIndex] = React.useState(0);
+      const rows = ["C0", "C1", "C2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex,
+        onActiveIndexChange: (idx) => {
+          controlledChanges.push(idx);
+          setActiveIndex(idx);
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<ControlledList />);
+    const cItems = screen.getAllByRole("listitem");
+    cItems[0]!.focus();
+    controlledChanges.length = 0;
+
+    fireEvent.keyDown(cItems[0]!, { key: "ArrowDown" });
+    expect(cItems[1]).toHaveFocus();
+    expect(controlledChanges).toEqual([1]);
+
+    fireEvent.keyDown(cItems[1]!, { key: "Home" });
+    expect(cItems[0]).toHaveFocus();
+    expect(controlledChanges).toEqual([1, 0]);
+  });
+
+  it("useTableKeyboardNav does not desync stateRef when a controlled parent rejects an active index update", () => {
+    const requestedIndices: number[] = [];
+    function RejectingControlledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex: 0,
+        onActiveIndexChange: (idx) => {
+          requestedIndices.push(idx);
+          // Deliberately reject the update (activeIndex remains 0)
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<RejectingControlledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    requestedIndices.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    // Because parent kept activeIndex at 0, BOTH ArrowDown presses must request index 1 (never phantom index 2)
+    expect(requestedIndices).toEqual([1, 1]);
   });
 });

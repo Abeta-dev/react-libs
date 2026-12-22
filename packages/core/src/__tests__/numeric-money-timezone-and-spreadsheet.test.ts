@@ -146,7 +146,6 @@ describe("Multi-currency minor-unit money utilities", () => {
     expect(toMinorStrict("10.99", 2)).toBe(1099);
     expect(toMinorStrict("10.5", 2)).toBe(1050);
     expect(toMinorStrict("10", 2)).toBe(1000);
-    expect(toMinorStrict("10.", 2)).toBe(1000);
     expect(toMinorStrict(".25", 2)).toBe(25);
     expect(toMinorStrict("+12.34", 2)).toBe(1234);
     expect(toMinorStrict("1,234.56", 2)).toBe(123456);
@@ -169,6 +168,11 @@ describe("Multi-currency minor-unit money utilities", () => {
     expect(toMinorStrict(Number.MIN_VALUE, 2)).toBeNull();
     expect(toMinorStrict("10.5", 0)).toBeNull();
     expect(toMinorStrict("10.", 0)).toBeNull();
+    expect(toMinorStrict("10.", 2)).toBeNull();
+    expect(toMinorStrict("12.34abc", 2)).toBeNull();
+    expect(toMinorStrict("१२.३४", 2)).toBeNull();
+    expect(toMinorStrict("90071992547409.91", 2)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(toMinorStrict("90071992547409.92", 2)).toBeNull();
     expect(toMinorStrict("1.2555", 3)).toBeNull();
 
     // Negative values rejected by default, permitted only when allowNegative: true
@@ -244,10 +248,17 @@ describe("Multi-currency minor-unit money utilities", () => {
       formatUnitCost(42, 100_000, "USD", { adaptivePrecision: true, maxFractionDigits: 7 })
     ).toBe("$0.0000042");
 
-    // Zero, standard-scale rates, and tiny negatives stay clean without negative zero
+    // Zero, standard-scale rates, exact decimal ratios, and invalid perUnits fail closed
     expect(formatUnitCost(0, 100, "INR", { locale: "en-IN", adaptivePrecision: true })).toBe("₹0.00");
     expect(formatUnitCost(50000, 100, "USD", { adaptivePrecision: true })).toBe("$5.00");
     expect(formatUnitCost(-1, 100_000_000, "USD", { adaptivePrecision: true })).toBe("$0.00");
+    // 3 cents / 3000 units = exact $0.00001 (must not overshoot due to 0.03 / 3000 float drift)
+    expect(
+      formatUnitCost(3, 3000, "USD", { adaptivePrecision: true, minSignificantDigits: 1 })
+    ).toBe("$0.00001");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: 0 })).toBe("—");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: -10 })).toBe("—");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: Number.NaN })).toBe("—");
   });
 });
 
@@ -357,6 +368,9 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     ).toBe("https://media.example.com/img.webp");
     expect(safeAllowedHostUrl("http://cdn.example.com/a.png", ["cdn.example.com"])).toBeNull();
     expect(
+      safeAllowedHostUrl("https://evil.com/a.png", ["com"], { allowSubdomains: true })
+    ).toBeNull();
+    expect(
       safeAllowedHostUrl("http://cdn.example.com/a.png", ["cdn.example.com"], {
         httpsOnly: false,
       })
@@ -425,6 +439,39 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(
       safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: Number.NaN })
     ).toBeNull();
+    expect(
+      safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: -10 })
+    ).toBeNull();
+    // Case-insensitive expiry param matching & whitespace rejection
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?OE=00000001", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec,
+      })
+    ).toBeNull();
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?oe=%206775c480%20", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec - 1,
+      })
+    ).toBeNull();
+    // Preserves signed HMAC query parameter encodings verbatim & rejects backslashes
+    const hmacSigned =
+      "https://cdn.example.net/img.webp?sig=abc%2Bdef%2F123%3D&oe=6775c480";
+    expect(
+      safeImageUrl(hmacSigned, {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec - 1,
+        allowedHosts: ["example.net"],
+        allowSubdomains: true,
+      })
+    ).toBe(hmacSigned);
+    expect(safeImageUrl("https://cdn.example.net/img\\a.webp")).toBeNull();
+    expect(safeImageUrl(hmacSigned, { allowedHosts: [] })).toBeNull();
+    expect(safeImageUrl(hmacSigned, { allowedHosts: ["other.org"] })).toBeNull();
+    expect(
+      safeImageUrl("https://evil.com/img.png", { allowedHosts: ["com"], allowSubdomains: true })
+    ).toBeNull();
   });
 
   it("strictly validates OAuth redirect URLs with host allowlisting in safeOAuthRedirectUrl", () => {
@@ -486,8 +533,11 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(
       safeOAuthRedirectUrl("https://evil.localhost/cb", ["localhost"])
     ).toBeNull();
-    // Wildcard entries in allowlist are rejected safely
+    // Wildcard, single-label TLD, and malformed entries in allowlist are rejected safely
     expect(safeOAuthRedirectUrl("https://anything.com/cb", ["*"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://evil.com/cb", ["com"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://foo.bar/cb", ["foo..bar"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://example.com/cb", ["user@example.com"])).toBeNull();
   });
 
   it("runs downloadCsv with BOM and defers object URL revocation for Safari/Firefox", () => {

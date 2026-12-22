@@ -237,7 +237,11 @@ function parseStrictMajorStringToMinor(
 ): number | null {
   const tokens = parseDecimalTokens(raw, allowNegative);
   if (!tokens) return null;
-  if ((decimals === 0 && tokens.hasDot) || tokens.fracPart.length > decimals) {
+  if (
+    (tokens.hasDot && tokens.fracPart.length === 0) ||
+    (decimals === 0 && tokens.hasDot) ||
+    tokens.fracPart.length > decimals
+  ) {
     return null;
   }
 
@@ -432,12 +436,20 @@ export function formatUnitCost(
 
   const code = normalizeCurrencyCode(currency);
   const locale = options?.locale ?? "en-US";
-  const perUnits =
-    options?.perUnits && Number.isFinite(options.perUnits) && options.perUnits > 0
-      ? options.perUnits
-      : 1;
+  if (options?.perUnits !== undefined) {
+    if (!Number.isFinite(options.perUnits) || options.perUnits <= 0) {
+      return "—";
+    }
+  }
+  const perUnits = options?.perUnits ?? 1;
   const decimals = getCurrencyDecimals(code);
-  const rawMajorPerBatch = (fromMinor(totalMinor, code) / units) * perUnits;
+  const factor = minorFactor(code);
+  const numerator = totalMinor * perUnits;
+  const denominator = factor * units;
+  const rawMajorPerBatch =
+    Number.isFinite(numerator) && Number.isFinite(denominator) && denominator > 0
+      ? numerator / denominator
+      : (totalMinor / units) * (perUnits / factor);
   if (!Number.isFinite(rawMajorPerBatch)) {
     return "—";
   }

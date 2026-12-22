@@ -296,7 +296,12 @@ async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string 
   if (typeof file !== "string") {
     if (!isPdfMime(file.type)) return null;
     const head = await readLeadingBytes(file);
-    return head && hasPdfMagic(head) ? URL.createObjectURL(file) : null;
+    if (!head || !hasPdfMagic(head)) return null;
+    try {
+      return URL.createObjectURL(file);
+    } catch {
+      return null;
+    }
   }
   if (!isSafePdfUrl(file) || typeof fetch !== "function") return null;
   try {
@@ -314,6 +319,16 @@ async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string 
 const PDF_BLOB_REVOKE_DELAY_MS = 10_000;
 const PDF_PRINT_FALLBACK_CLEANUP_MS = 60_000;
 
+function safeRevokeObjectUrl(url: string): void {
+  if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore teardown errors in restricted or stubbed environments
+    }
+  }
+}
+
 export function triggerPdfDownload(file: string | File): void {
   if (typeof document === "undefined") return;
   let href: string;
@@ -325,9 +340,14 @@ export function triggerPdfDownload(file: string | File): void {
     const base = file.split(/[?#]/, 1)[0] ?? "";
     download = base.split("/").pop()?.trim() || "document.pdf";
   } else {
-    blobUrl = URL.createObjectURL(file);
+    if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
+    try {
+      blobUrl = URL.createObjectURL(file);
+    } catch {
+      return;
+    }
     href = blobUrl;
-    download = file.name;
+    download = file.name.trim() || "document.pdf";
   }
   const a = document.createElement("a");
   a.href = href;
@@ -339,7 +359,10 @@ export function triggerPdfDownload(file: string | File): void {
   } finally {
     a.parentNode?.removeChild(a);
   }
-  if (blobUrl) setTimeout(() => URL.revokeObjectURL(blobUrl), PDF_BLOB_REVOKE_DELAY_MS);
+  if (blobUrl) {
+    const toRevoke = blobUrl;
+    setTimeout(() => safeRevokeObjectUrl(toRevoke), PDF_BLOB_REVOKE_DELAY_MS);
+  }
 }
 
 function createHiddenPrintIframe(src: string): HTMLIFrameElement {
@@ -369,7 +392,7 @@ export async function triggerPdfPrint(file: string | File): Promise<void> {
     if (!blobUrl) return;
     const toRevoke = blobUrl;
     blobUrl = null;
-    setTimeout(() => URL.revokeObjectURL(toRevoke), delayMs);
+    setTimeout(() => safeRevokeObjectUrl(toRevoke), delayMs);
   };
 
   const cleanup = () => {

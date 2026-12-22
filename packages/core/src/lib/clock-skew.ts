@@ -237,13 +237,17 @@ function computeSmoothedOffset(
   return Math.round(clamp(smoothed, -maxAbsOffsetMs, maxAbsOffsetMs));
 }
 
-/**
- * Creates a server-vs-client clock offset tracker fed by HTTP `Date` response headers
- * with strict RFC 9110 / ISO-8601 parsing, EMA smoothing, and outlier clamping.
- */
-export function createServerClockOffsetTracker(
-  options?: ServerClockOffsetOptions
-): ServerClockOffsetTracker {
+interface ResolvedClockTrackerConfig {
+  alpha: number;
+  maxAbsOffsetMs: number;
+  maxStepDeltaMs: number | null;
+  deadbandMs: number;
+  now: () => number;
+}
+
+function resolveClockTrackerConfig(
+  options: ServerClockOffsetOptions | undefined
+): ResolvedClockTrackerConfig {
   const rawAlpha = options?.smoothingFactor ?? 0.3;
   const alpha = Number.isFinite(rawAlpha) ? clamp(rawAlpha, 0.01, 1) : 0.3;
   const maxAbsOffsetMs = Math.max(
@@ -258,7 +262,24 @@ export function createServerClockOffsetTracker(
     typeof options?.deadbandMs === "number" && Number.isFinite(options.deadbandMs)
       ? Math.max(0, options.deadbandMs)
       : 0;
-  const now = options?.now ?? Date.now;
+  return {
+    alpha,
+    maxAbsOffsetMs,
+    maxStepDeltaMs,
+    deadbandMs,
+    now: options?.now ?? Date.now,
+  };
+}
+
+/**
+ * Creates a server-vs-client clock offset tracker fed by HTTP `Date` response headers
+ * with strict RFC 9110 / ISO-8601 parsing, EMA smoothing, and outlier clamping.
+ */
+export function createServerClockOffsetTracker(
+  options?: ServerClockOffsetOptions
+): ServerClockOffsetTracker {
+  const { alpha, maxAbsOffsetMs, maxStepDeltaMs, deadbandMs, now } =
+    resolveClockTrackerConfig(options);
 
   let smoothedOffsetMs = 0;
   let sampleCount = 0;
@@ -277,10 +298,14 @@ export function createServerClockOffsetTracker(
     if (!Number.isFinite(serverMs) || !Number.isFinite(localMs)) {
       return null;
     }
+    const rawOffset = serverMs - localMs;
+    if (!Number.isFinite(rawOffset)) {
+      return null;
+    }
     smoothedOffsetMs = computeSmoothedOffset(
       smoothedOffsetMs,
       sampleCount,
-      serverMs - localMs,
+      rawOffset,
       alpha,
       maxAbsOffsetMs,
       maxStepDeltaMs
