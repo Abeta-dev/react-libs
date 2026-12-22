@@ -356,5 +356,109 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
       assertExpectedError(() => deducteeKindFromPAN("ABCDE1234F"), "ErrInvalidPAN", "invalid entity D");
       assertExpectedError(() => deducteeKindFromPAN("INVALID"), "ErrInvalidPAN", "malformed PAN");
     });
+
+    it("fails closed with ErrConflictingDeducteeKind when pre-qualified sections conflict with explicit deducteeKind (go-fintech-india v0.13.0 parity)", () => {
+      const conflictCases: ReadonlyArray<[string, string]> = [
+        ["194C_IND", "OTHER"],
+        ["194C(IND)", "OTHER"],
+        ["194C-IND", "OTHER"],
+        ["194C_OTH", "INDIVIDUAL_HUF"],
+        ["194C(OTH)", "INDIVIDUAL_HUF"],
+        ["194C-OTH", "INDIVIDUAL_HUF"],
+        ["194C_IND", "  other "],
+        ["194C_OTH", " individual_huf "],
+      ];
+
+      for (const [section, kind] of conflictCases) {
+        for (const asOf of ["2026-03-31", "2026-04-02"]) {
+          assertExpectedError(
+            () => resolveTdsPaymentCode(section, kind, asOf),
+            "ErrConflictingDeducteeKind",
+            `${section} vs ${kind} on ${asOf}`
+          );
+        }
+      }
+
+      // Matching or unspecified deducteeKind still resolves cleanly
+      for (const section of ["194C_IND", "194C(IND)", "194C-IND"]) {
+        for (const kind of ["", "INDIVIDUAL_HUF"]) {
+          const res = resolveTdsPaymentCode(section, kind, "2026-04-02");
+          expect(res.section).toBe("194C");
+          expect(res.deducteeKind).toBe("INDIVIDUAL_HUF");
+          expect(res.paymentCode).toBe("393(1)-1023");
+          expect(res.challanCode).toBe("1023");
+        }
+      }
+      for (const section of ["194C_OTH", "194C(OTH)", "194C-OTH"]) {
+        for (const kind of ["", "OTHER"]) {
+          const res = resolveTdsPaymentCode(section, kind, "2026-04-02");
+          expect(res.section).toBe("194C");
+          expect(res.deducteeKind).toBe("OTHER");
+          expect(res.paymentCode).toBe("393(1)-1024");
+          expect(res.challanCode).toBe("1024");
+        }
+      }
+
+      // Unknown deducteeKind still takes precedence over conflict check
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C_IND", "BOGUS", "2026-04-02"),
+        "ErrUnknownDeducteeKind",
+        "194C_IND vs BOGUS"
+      );
+
+      // Defensive runtime guards for non-string inputs
+      assertExpectedError(
+        () => resolveTdsPaymentCode(null as unknown as string, "", "2026-04-02"),
+        "ErrUnknownTDSPaymentSection",
+        "non-string section"
+      );
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C_IND", null as unknown as string, "2026-04-02"),
+        "ErrUnknownDeducteeKind",
+        "non-string deducteeKind"
+      );
+    });
+
+    it("normalizes hyphens, underscores, and whitespace uniformly across 194A(BANK-SENIOR) and 194R(KIND) aliases", () => {
+      for (const section of [
+        "194A(BANK-SENIOR)",
+        "194A(BANK_SENIOR)",
+        "194A_BANK_SENIOR",
+        "194A-BANK-SENIOR",
+        "194-A(BANK-SENIOR)",
+        "194A(BANK SENIOR)",
+        " 194-a (bank-senior) ",
+      ]) {
+        const res = resolveTdsPaymentCode(section, "", "2026-04-02");
+        expect(res.section, section).toBe("194A(BANK_SENIOR)");
+        expect(res.act, section).toBe("ITA_2025");
+        expect(res.paymentCode, section).toBe("393(1)-1020");
+        expect(res.challanCode, section).toBe("1020");
+      }
+
+      for (const section of [
+        "194R(KIND)",
+        "194R_KIND",
+        "194R-KIND",
+        "194-R (kind)",
+        "194R(INKIND)",
+        "194R_INKIND",
+        "194R(IN-KIND)",
+        "194R(IN_KIND)",
+        "194R(IN KIND)",
+      ]) {
+        const post = resolveTdsPaymentCode(section, "", "2026-04-02");
+        expect(post.section, section).toBe("194R(INKIND)");
+        expect(post.act, section).toBe("ITA_2025");
+        expect(post.paymentCode, section).toBe("393(1)-1034");
+        expect(post.challanCode, section).toBe("1034");
+
+        const pre = resolveTdsPaymentCode(section, "", "2026-03-31");
+        expect(pre.section, `${section} pre`).toBe("194R(INKIND)");
+        expect(pre.act, `${section} pre`).toBe("ITA_1961");
+        expect(pre.paymentCode, `${section} pre`).toBe("");
+        expect(pre.challanCode, `${section} pre`).toBe("");
+      }
+    });
   });
 });

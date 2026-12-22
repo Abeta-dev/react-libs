@@ -1,7 +1,7 @@
 /**
  * @file statutory-vectors.ts — Versioned FY 2025-26 / FY 2026-27 India GST & TDS
  * BigInt-paise engine with statutory citations and cross-repo golden-vector parity
- * with `Abeta-dev/go-fintech-india` (`schema_version: 1`, `v0.12.0`).
+ * with `Abeta-dev/go-fintech-india` (`schema_version: 1`, `v0.13.0`).
  *
  * Verification honesty:
  *   - No rate, threshold, or payment code here is tagged `"official"` because
@@ -16,6 +16,7 @@ import {
   BPS_DENOMINATOR,
   CANONICAL_TDS_SECTION_SPECS,
   ITA_2025_EFFECTIVE_IST,
+  normalizePaymentCodeSectionKey,
   PAYMENT_CODE_ROUTES,
   roundHalfUpDiv,
   TDS_SECTION_SPEC_MAP,
@@ -43,6 +44,7 @@ export type StatutoryErrorCode =
   | "ErrUnsupportedTDSSection"
   | "ErrAmbiguousTDSSection"
   | "ErrDeducteeKindRequired"
+  | "ErrConflictingDeducteeKind"
   | "ErrUnknownTDSPaymentSection"
   | "ErrUnknownDeducteeKind";
 
@@ -534,12 +536,24 @@ export function resolveTdsPaymentCode(
   deducteeKind: string,
   asOfDate: string | Date
 ): TdsPaymentCodeResult {
-  const normalizedSection = rawSection.replace(/[\s-]+/g, "").toUpperCase();
+  if (typeof rawSection !== "string") {
+    throw new StatutoryCalculationError(
+      "ErrUnknownTDSPaymentSection",
+      `Unknown TDS payment section: ${String(rawSection)}`
+    );
+  }
+  const normalizedSection = normalizePaymentCodeSectionKey(rawSection);
   const route = PAYMENT_CODE_ROUTES.get(normalizedSection);
   if (!route) {
     throw new StatutoryCalculationError("ErrUnknownTDSPaymentSection", `Unknown TDS payment section: ${rawSection}`);
   }
 
+  if (typeof deducteeKind !== "string") {
+    throw new StatutoryCalculationError(
+      "ErrUnknownDeducteeKind",
+      `Unknown deductee kind: ${String(deducteeKind)}`
+    );
+  }
   const normalizedKind = deducteeKind.trim().toUpperCase();
   if (!isValidDeducteeKind(normalizedKind)) {
     throw new StatutoryCalculationError("ErrUnknownDeducteeKind", `Unknown deductee kind: ${deducteeKind}`);
@@ -554,6 +568,12 @@ export function resolveTdsPaymentCode(
     throw new StatutoryCalculationError(
       "ErrDeducteeKindRequired",
       `Section ${route.canonical} requires deducteeKind (INDIVIDUAL_HUF or OTHER)`
+    );
+  }
+  if (route.impliedKind !== "" && normalizedKind !== "" && normalizedKind !== route.impliedKind) {
+    throw new StatutoryCalculationError(
+      "ErrConflictingDeducteeKind",
+      `Section ${rawSection} implies deducteeKind ${route.impliedKind}, conflicting with ${normalizedKind}`
     );
   }
 

@@ -92,6 +92,30 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatPaiseInr(Number.NaN)).toBe("₹0");
       expect(formatPaiseInr(Number.NaN, { showZeroDecimals: true })).toBe("₹0.00");
     });
+
+    it("formats bigint paise natively with exact Indian 3-2-2 grouping and zero precision loss beyond Number.MAX_SAFE_INTEGER", () => {
+      expect(formatPaiseInr(0n)).toBe("₹0");
+      expect(formatPaiseInr(0n, { showZeroDecimals: true })).toBe("₹0.00");
+      expect(formatPaiseInr(100_000n)).toBe("₹1,000");
+      expect(formatPaiseInr(100_000n, { showZeroDecimals: true })).toBe("₹1,000.00");
+      expect(formatPaiseInr(123_456_789n)).toBe("₹12,34,567.89");
+      expect(formatPaiseInr(-50_000n)).toBe("-₹500");
+      expect(formatPaiseInr(-50n)).toBe("-₹0.50");
+      expect(formatPaiseInr(5n)).toBe("₹0.05");
+      expect(formatPaiseInr(100_000_000_000n)).toBe("₹1,00,00,00,000");
+      // Exact int64 max (9_223_372_036_854_775_807n) & min (-9_223_372_036_854_775_808n)
+      expect(formatPaiseInr(9_223_372_036_854_775_807n)).toBe("₹92,23,37,20,36,85,47,758.07");
+      expect(formatPaiseInr(-9_223_372_036_854_775_808n)).toBe("-₹92,23,37,20,36,85,47,758.08");
+      // Beyond Number.MAX_SAFE_INTEGER where IEEE-754 float conversion would drop the least-significant paisa
+      expect(formatPaiseInr(10_000_000_000_000_000_001n)).toBe("₹1,00,00,00,00,00,00,00,000.01");
+      expect(formatPaiseInr(-10_000_000_000_000_000_001n)).toBe("-₹1,00,00,00,00,00,00,00,000.01");
+      expect(formatPaiseInr(10_000_000_000_000_000_000n, { showZeroDecimals: true })).toBe(
+        "₹1,00,00,00,00,00,00,00,000.00"
+      );
+      // Defensive runtime check for non-number / non-bigint inputs
+      expect(formatPaiseInr(null as unknown as number)).toBe("₹0");
+      expect(formatPaiseInr("100000" as unknown as number, { showZeroDecimals: true })).toBe("₹0.00");
+    });
   });
 
   describe("formatInrCompact", () => {
