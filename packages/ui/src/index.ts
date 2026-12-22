@@ -6,11 +6,12 @@
  * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation (`v0.32.0`):
  * All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
  * `react-resizable-panels` are optional peers; consumers importing any of the
- * 21 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * 26 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
  * `./card`, `./badge`, `./input`, `./table`, `./data-table`, `./chip`,
  * `./info-tip`, `./native-select`, `./pdf-canvas`, `./range-inputs`, `./countdown-undo-toast`,
  * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`,
- * `./mobile-bottom-nav`, `./skeleton`, `./textarea`)
+ * `./mobile-bottom-nav`, `./skeleton`, `./textarea`, `./country-picker`,
+ * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`)
  * require zero Radix packages. Heavy optional-peer widgets remain isolated exclusively
  * on their dedicated leaf subpaths (never re-exported from the root barrel):
  * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
@@ -34,9 +35,11 @@ export * from "./hooks/use-toast";
 // ─── Forms & Inputs ──────────────────────────────────────────────────────────
 // Note: AsyncSelect, Combobox (`cmdk`) and Form (`react-hook-form`) are isolated to
 // `@abeta.dev/ui/async-select`, `@abeta.dev/ui/combobox`, and `@abeta.dev/ui/form`.
+export * from "./forms/async-combobox";
 export * from "./forms/button";
 export * from "./forms/button-group";
 export * from "./forms/checkbox";
+export * from "./forms/country-picker";
 export * from "./forms/field";
 export * from "./forms/file-upload";
 export * from "./forms/filter-select";
@@ -45,6 +48,7 @@ export * from "./forms/input-group";
 export * from "./forms/input-otp";
 export * from "./forms/label";
 export * from "./forms/multi-select";
+export * from "./forms/percentage-split-editor";
 export * from "./forms/radio-group";
 export * from "./forms/range-inputs";
 export * from "./forms/search-field";
@@ -76,6 +80,7 @@ export * from "./data-display/badge";
 export * from "./data-display/bilingual-tooltip";
 export * from "./data-display/collapsible";
 export * from "./data-display/data-table";
+export * from "./data-display/delta-pill";
 export * from "./data-display/image-viewer";
 export * from "./data-display/info-list";
 export * from "./data-display/kpi-card";
@@ -90,6 +95,7 @@ export * from "./data-display/quota-card";
 export * from "./data-display/radar-sweep";
 export * from "./data-display/rag-badge";
 export * from "./data-display/salary-range-display";
+export * from "./data-display/sparkline";
 export * from "./data-display/status-badge";
 export * from "./data-display/table";
 export * from "./data-display/timeline";

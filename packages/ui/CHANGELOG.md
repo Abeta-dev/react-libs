@@ -7,6 +7,14 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added five zero-Radix, domain-agnostic WCAG 2.2 AA leaf subpaths (exported from both their dedicated leaf subpaths and the `@abeta.dev/ui` root barrel, bringing `@abeta.dev/ui` to 53 standalone UI micro-bundles and 26 zero-Radix leaf subpaths):
+  - `./country-picker` (`CountryPicker`, `CountryOption`, `CountryPickerLabels`, `DEFAULT_ISO_COUNTRY_CODES`, `getDefaultCountryOptions`, `resolveCountryName`): searchable WAI-ARIA 1.2 combobox/listbox with keyboard navigation, outside-click dismissal, localized ISO-3166 defaults, and `labels` i18n.
+  - `./percentage-split-editor` (`PercentageSplitEditor`, `PercentageSplitRow`, `PercentageSplitOption`, `PercentageSplitEditorLabels`, `computeSplitTotals`, `normalizePercentageSplits`): multi-row percentage allocation editor with add/remove rows, live `role="status"` total/remaining summary, `"warn"` / `"clamp"` validation, and largest-remainder normalization.
+  - `./async-combobox` (`AsyncCombobox`, `AsyncComboboxOption`, `AsyncComboboxLabels`): debounced async search combobox with `AbortController` stale-request cancellation, loading/empty/error + retry states, keyboard navigation, `minChars`, and clearable selection.
+  - `./delta-pill` (`DeltaPill`, `DeltaPillLabels`, `DeltaDirection`, `DeltaPolarity`, `DeltaPillSize`): accessible metric delta badge with `invertPolarity` support, directional icon + sign, semantic tokens, and descriptive `aria-label`.
+  - `./sparkline` (`Sparkline`, `SparklineLabels`, `SparklineTone`): lightweight pure-SVG inline sparkline with semantic token tones, optional gradient area fill, last-point dot, NaN/empty resilience, and `role="img"` trend summary.
+
 ### Fixed
 - Added `--color-abeta-accent-hover` and `--color-abeta-accent-hover-foreground` mappings to `theme.css` (matching `tokens-base.css`) and migrated hover, focus, active, and selected surface classes across `Calendar` (and `DatePickerWithRange`), `CommandItem` (and `AsyncSelect` / `Combobox`), `ContextMenu`, `Dialog`, `DropdownMenu`, `ExpiryAlertStrip`, `Item`, `Menubar`, `MultiSelect`, `NavigationMenu`, `Select`, and `Toggle` from `bg-accent` / `text-accent-foreground` to `bg-abeta-accent-hover` / `text-abeta-accent-hover-foreground` so host applications defining a saturated `--color-accent` never suffer WCAG AA contrast regressions.
 

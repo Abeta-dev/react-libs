@@ -13,7 +13,7 @@ const meta = {
       description: {
         component:
           '**@abeta.dev React Ecosystem (`v0.34.0`)** — 8 modular scoped packages ' +
-          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 48 UI micro-bundles · ' +
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 53 UI micro-bundles · ' +
           'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
@@ -176,7 +176,7 @@ export const ComponentDirectory: Story = {
             {[
               { label: 'v0.34.0', accent: true },
               { label: '8 Scoped Packages' },
-              { label: '48 UI Micro-Bundles' },
+              { label: '53 UI Micro-Bundles' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -194,7 +194,7 @@ export const ComponentDirectory: Story = {
         {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
           <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
-          <StatCard value="48" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
+          <StatCard value="53" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
           <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
           <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
           <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
@@ -229,13 +229,15 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   UI
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (48 Leaf Subpaths)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (53 Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 21 zero-Radix leaves) plus standalone leaves:
+                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 26 zero-Radix leaves) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>,
-                <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>InfoTip</code>,
-                <code>Chip</code>, <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.
+                <code>CountryPicker</code>, <code>PercentageSplitEditor</code>, <code>AsyncCombobox</code>,
+                <code>DeltaPill</code>, <code>Sparkline</code>, <code>ResponsiveDialog</code>,
+                <code>AccessibleTabBar</code>, <code>InfoTip</code>, <code>Chip</code>,
+                <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.
               </p>
             </div>
 

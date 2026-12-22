@@ -9,7 +9,7 @@ Closes # <!-- issue number (if applicable) -->
 Please check all packages modified by this PR:
 
 - [ ] `@abeta.dev/core` (`packages/core`) — Zero-Radix pure RSC utilities & SSR-hydration-safe React hooks
-- [ ] `@abeta.dev/ui` (`packages/ui`) — Core UI design system, Tailwind CSS v4 tokens (`theme.css`/`tokens-base.css`/`style.css`), 48 standalone UI micro-bundles & CSP-safe PDF viewers
+- [ ] `@abeta.dev/ui` (`packages/ui`) — Core UI design system, Tailwind CSS v4 tokens (`theme.css`/`tokens-base.css`/`style.css`), 53 standalone UI micro-bundles & CSP-safe PDF viewers
 - [ ] `@abeta.dev/india` (`packages/india`) — India statutory validators (Mod-36 GSTIN/PAN/IFSC/UPI), exact-paise GST/TDS/194R calculators & FinTech React cards
 - [ ] `@abeta.dev/talent` (`packages/talent`) — Proof-of-Work certificates, checkpoints, diagnostic quizzes & pipeline kanban
 - [ ] `@abeta.dev/auth` (`packages/auth`) — Headless cookie-backed auth client, JWT helpers, RBAC evaluator, feature flags, impersonation, React provider & auth UI forms

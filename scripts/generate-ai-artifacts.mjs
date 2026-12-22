@@ -48,7 +48,7 @@ const PACKAGE_DEFS = [
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 53 standalone UI micro-bundles.',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
@@ -102,6 +102,11 @@ const PACKAGE_DEFS = [
       { subpath: './skeleton', file: 'packages/ui/src/feedback/skeleton.tsx' },
       { subpath: './label', file: 'packages/ui/src/forms/label.tsx' },
       { subpath: './textarea', file: 'packages/ui/src/forms/textarea.tsx' },
+      { subpath: './country-picker', file: 'packages/ui/src/forms/country-picker.tsx' },
+      { subpath: './percentage-split-editor', file: 'packages/ui/src/forms/percentage-split-editor.tsx' },
+      { subpath: './async-combobox', file: 'packages/ui/src/forms/async-combobox.tsx' },
+      { subpath: './delta-pill', file: 'packages/ui/src/data-display/delta-pill.tsx' },
+      { subpath: './sparkline', file: 'packages/ui/src/data-display/sparkline.tsx' },
     ],
   },
   {

@@ -207,4 +207,40 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       }
     }
   });
+
+  it("exposes ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, and ./sparkline as zero-Radix leaves", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const newZeroRadixLeaves = [
+      "./country-picker",
+      "./percentage-split-editor",
+      "./async-combobox",
+      "./delta-pill",
+      "./sparkline",
+    ] as const;
+
+    for (const sub of newZeroRadixLeaves) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/country-picker.js"));
+    if (hasCompiledDist) {
+      for (const sub of newZeroRadixLeaves) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+        ]);
+        expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
+      }
+    }
+  });
 });

@@ -242,6 +242,36 @@ const BUDGETS = [
     maxRawKb: 12,
     maxGzipKb: 4,
   },
+  {
+    file: 'packages/ui/dist/country-picker.js',
+    label: '@abeta.dev/ui/country-picker',
+    maxRawKb: 26,
+    maxGzipKb: 7,
+  },
+  {
+    file: 'packages/ui/dist/percentage-split-editor.js',
+    label: '@abeta.dev/ui/percentage-split-editor',
+    maxRawKb: 22,
+    maxGzipKb: 6,
+  },
+  {
+    file: 'packages/ui/dist/async-combobox.js',
+    label: '@abeta.dev/ui/async-combobox',
+    maxRawKb: 24,
+    maxGzipKb: 6.5,
+  },
+  {
+    file: 'packages/ui/dist/delta-pill.js',
+    label: '@abeta.dev/ui/delta-pill',
+    maxRawKb: 8,
+    maxGzipKb: 3,
+  },
+  {
+    file: 'packages/ui/dist/sparkline.js',
+    label: '@abeta.dev/ui/sparkline',
+    maxRawKb: 10,
+    maxGzipKb: 3.5,
+  },
 ];
 
 function formatKb(bytes) {

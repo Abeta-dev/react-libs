@@ -49,7 +49,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
 | `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./data-table`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
+| `./accessible-tab-bar`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./pdf-canvas` | None (zero `.d.ts` or static runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 

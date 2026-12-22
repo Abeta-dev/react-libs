@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1410,
-    "edges": 1958,
+    "nodes": 1438,
+    "edges": 2009,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -1656,7 +1656,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 53 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -1691,7 +1691,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 695
+      "symbolCount": 724
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -1949,6 +1949,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:AspectRatio",
       "type": "Symbol",
       "name": "AspectRatio",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:AsyncCombobox",
+      "type": "Symbol",
+      "name": "AsyncCombobox",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxLabels",
+      "type": "Symbol",
+      "name": "AsyncComboboxLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxOption",
+      "type": "Symbol",
+      "name": "AsyncComboboxOption",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -2504,6 +2531,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CountryOption",
+      "type": "Symbol",
+      "name": "CountryOption",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CountryPicker",
+      "type": "Symbol",
+      "name": "CountryPicker",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CountryPickerLabels",
+      "type": "Symbol",
+      "name": "CountryPickerLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:CreateEntityPanel",
       "type": "Symbol",
       "name": "CreateEntityPanel",
@@ -2534,6 +2588,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:CycleHandlingStrategy",
       "type": "Symbol",
       "name": "CycleHandlingStrategy",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_ISO_COUNTRY_CODES",
+      "type": "Symbol",
+      "name": "DEFAULT_ISO_COUNTRY_CODES",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -2615,6 +2678,51 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:Debouncer",
       "type": "Symbol",
       "name": "Debouncer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeltaDirection",
+      "type": "Symbol",
+      "name": "DeltaDirection",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeltaPill",
+      "type": "Symbol",
+      "name": "DeltaPill",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillLabels",
+      "type": "Symbol",
+      "name": "DeltaPillLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillSize",
+      "type": "Symbol",
+      "name": "DeltaPillSize",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DeltaPolarity",
+      "type": "Symbol",
+      "name": "DeltaPolarity",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4196,6 +4304,51 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditor",
+      "type": "Symbol",
+      "name": "PercentageSplitEditor",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditorLabels",
+      "type": "Symbol",
+      "name": "PercentageSplitEditorLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitOption",
+      "type": "Symbol",
+      "name": "PercentageSplitOption",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitRow",
+      "type": "Symbol",
+      "name": "PercentageSplitRow",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitTotals",
+      "type": "Symbol",
+      "name": "PercentageSplitTotals",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:PersonaDropdown",
       "type": "Symbol",
       "name": "PersonaDropdown",
@@ -5195,6 +5348,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:Sparkline",
+      "type": "Symbol",
+      "name": "Sparkline",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SparklineLabels",
+      "type": "Symbol",
+      "name": "SparklineLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SparklineTone",
+      "type": "Symbol",
+      "name": "SparklineTone",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Spinner",
       "type": "Symbol",
       "name": "Spinner",
@@ -5816,6 +5996,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeSplitTotals",
+      "type": "Symbol",
+      "name": "computeSplitTotals",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "type": "Symbol",
       "name": "copyTextSafe",
@@ -6275,6 +6464,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:normalizePercentageSplits",
+      "type": "Symbol",
+      "name": "normalizePercentageSplits",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
       "type": "Symbol",
       "name": "normalizeRagTone",
@@ -6341,6 +6539,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:reducer",
       "type": "Symbol",
       "name": "reducer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:resolveCountryName",
+      "type": "Symbol",
+      "name": "resolveCountryName",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -8546,6 +8753,61 @@
       "symbolCount": 1
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./country-picker",
+      "importPath": "@abeta.dev/ui/country-picker",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 7
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./percentage-split-editor",
+      "importPath": "@abeta.dev/ui/percentage-split-editor",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 8
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/async-combobox",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./async-combobox",
+      "importPath": "@abeta.dev/ui/async-combobox",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./delta-pill",
+      "importPath": "@abeta.dev/ui/delta-pill",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./sparkline",
+      "importPath": "@abeta.dev/ui/sparkline",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -8615,7 +8877,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 48 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 53 standalone UI micro-bundles (incl. ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -14869,6 +15131,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncCombobox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Avatar",
       "relation": "exports_symbol"
     },
@@ -15174,6 +15451,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryPicker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryPickerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CreateEntityPanel",
       "relation": "exports_symbol"
     },
@@ -15190,6 +15482,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CycleHandlingStrategy",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_ISO_COUNTRY_CODES",
       "relation": "exports_symbol"
     },
     {
@@ -15235,6 +15532,31 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Debouncer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaDirection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPill",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillSize",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPolarity",
       "relation": "exports_symbol"
     },
     {
@@ -16114,6 +16436,31 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditorLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitRow",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitTotals",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:PersonaDropdown",
       "relation": "exports_symbol"
     },
@@ -16669,6 +17016,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Sparkline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SparklineLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SparklineTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Spinner",
       "relation": "exports_symbol"
     },
@@ -17014,6 +17376,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeSplitTotals",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -17269,6 +17636,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizePercentageSplits",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:normalizeRagTone",
       "relation": "exports_symbol"
     },
@@ -17305,6 +17677,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:reducer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:resolveCountryName",
       "relation": "exports_symbol"
     },
     {
@@ -20166,6 +20543,151 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/textarea",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Textarea",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryPicker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CountryPickerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_ISO_COUNTRY_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/country-picker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:resolveCountryName",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitEditorLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitRow",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PercentageSplitTotals",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeSplitTotals",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/percentage-split-editor",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:normalizePercentageSplits",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/async-combobox",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/async-combobox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncCombobox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/async-combobox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/async-combobox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AsyncComboboxOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaDirection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPill",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPillSize",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/delta-pill",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DeltaPolarity",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Sparkline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SparklineLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sparkline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SparklineTone",
       "relation": "exports_symbol"
     },
     {

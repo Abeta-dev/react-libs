@@ -573,6 +573,56 @@
         "default": "./dist/textarea.cjs"
       }
     },
+    "./country-picker": {
+      "import": {
+        "types": "./dist/country-picker.d.ts",
+        "default": "./dist/country-picker.js"
+      },
+      "require": {
+        "types": "./dist/country-picker.d.cts",
+        "default": "./dist/country-picker.cjs"
+      }
+    },
+    "./percentage-split-editor": {
+      "import": {
+        "types": "./dist/percentage-split-editor.d.ts",
+        "default": "./dist/percentage-split-editor.js"
+      },
+      "require": {
+        "types": "./dist/percentage-split-editor.d.cts",
+        "default": "./dist/percentage-split-editor.cjs"
+      }
+    },
+    "./async-combobox": {
+      "import": {
+        "types": "./dist/async-combobox.d.ts",
+        "default": "./dist/async-combobox.js"
+      },
+      "require": {
+        "types": "./dist/async-combobox.d.cts",
+        "default": "./dist/async-combobox.cjs"
+      }
+    },
+    "./delta-pill": {
+      "import": {
+        "types": "./dist/delta-pill.d.ts",
+        "default": "./dist/delta-pill.js"
+      },
+      "require": {
+        "types": "./dist/delta-pill.d.cts",
+        "default": "./dist/delta-pill.cjs"
+      }
+    },
+    "./sparkline": {
+      "import": {
+        "types": "./dist/sparkline.d.ts",
+        "default": "./dist/sparkline.js"
+      },
+      "require": {
+        "types": "./dist/sparkline.d.cts",
+        "default": "./dist/sparkline.cjs"
+      }
+    },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
     "./theme.css": "./dist/theme.css",
@@ -734,6 +784,21 @@
       ],
       "textarea": [
         "./dist/textarea.d.ts"
+      ],
+      "country-picker": [
+        "./dist/country-picker.d.ts"
+      ],
+      "percentage-split-editor": [
+        "./dist/percentage-split-editor.d.ts"
+      ],
+      "async-combobox": [
+        "./dist/async-combobox.d.ts"
+      ],
+      "delta-pill": [
+        "./dist/delta-pill.d.ts"
+      ],
+      "sparkline": [
+        "./dist/sparkline.d.ts"
       ]
     }
   },
