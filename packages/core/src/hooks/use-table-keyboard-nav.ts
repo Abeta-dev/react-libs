@@ -19,6 +19,22 @@ export interface UseTableKeyboardNavOptions {
   enableVimKeys?: boolean | undefined;
   /** Disable all keyboard handling when `true` (default: `false`). */
   disabled?: boolean | undefined;
+  /**
+   * Attach a global `window` `keydown` shortcut listener for `j`/`k` row navigation,
+   * `/` to focus `searchInputRef`, and `ArrowLeft`/`ArrowRight` stepping when `drawerOpen === true`.
+   * Ignores events while focus is inside `<input>`, `<textarea>`, `<select>`, `[contenteditable]`,
+   * or ARIA editable/slider/combobox controls.
+   * Default: `false`.
+   */
+  listenOnWindow?: boolean | undefined;
+  /** Optional search `<input>` ref focused when pressing `/` in global window shortcut mode. */
+  searchInputRef?: React.RefObject<HTMLInputElement | null> | undefined;
+  /** Enables `ArrowLeft` / `ArrowRight` stepping callbacks while a detail drawer is open (default: `false`). */
+  drawerOpen?: boolean | undefined;
+  /** Invoked on `ArrowLeft` when `listenOnWindow` and `drawerOpen` are both `true`. */
+  onDrawerPrev?: (() => void) | undefined;
+  /** Invoked on `ArrowRight` when `listenOnWindow` and `drawerOpen` are both `true`. */
+  onDrawerNext?: (() => void) | undefined;
 }
 
 export interface TableKeyboardRowProps {
@@ -45,6 +61,13 @@ function clampRowIndex(index: number, rowCount: number): number {
   return Math.min(safeCount - 1, Math.max(0, Math.floor(index)));
 }
 
+const ARIA_INPUT_WIDGET_SELECTOR =
+  "[role='textbox'],[role='searchbox'],[role='combobox'],[role='spinbutton'],[role='slider']";
+
+function isEditableContentAttr(value: string | null | undefined): boolean {
+  return value === "" || value === "true" || value === "plaintext-only";
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || typeof target !== "object" || !("tagName" in target)) {
     return false;
@@ -54,36 +77,19 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tag === "input" || tag === "textarea" || tag === "select") {
     return true;
   }
-  const ce = el.getAttribute?.("contenteditable");
-  return Boolean(el.isContentEditable || ce === "" || ce === "true" || ce === "plaintext-only");
+  if (el.isContentEditable || isEditableContentAttr(el.getAttribute?.("contenteditable"))) {
+    return true;
+  }
+  const closestCe = el.closest?.("[contenteditable]");
+  if (closestCe && isEditableContentAttr(closestCe.getAttribute("contenteditable"))) {
+    return true;
+  }
+  return Boolean(el.closest?.(ARIA_INPUT_WIDGET_SELECTOR));
 }
 
-const NESTED_INTERACTIVE_SELECTOR = [
-  "a[href]",
-  "button",
-  "input",
-  "select",
-  "textarea",
-  "summary",
-  "[contenteditable='']",
-  "[contenteditable='true']",
-  "[contenteditable='plaintext-only']",
-  "[role='button']",
-  "[role='link']",
-  "[role='checkbox']",
-  "[role='switch']",
-  "[role='radio']",
-  "[role='tab']",
-  "[role='menuitem']",
-  "[role='option']",
-  "[role='textbox']",
-  "[role='treeitem']",
-  "[role='listbox']",
-  "[role='slider']",
-  "[role='spinbutton']",
-  "[role='menu']",
-  "[role='combobox']",
-].join(", ");
+const NESTED_INTERACTIVE_SELECTOR =
+  "a[href],button,input,select,textarea,summary,[contenteditable=''],[contenteditable='true'],[contenteditable='plaintext-only'],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='option'],[role='treeitem'],[role='listbox'],[role='menu']," +
+  ARIA_INPUT_WIDGET_SELECTOR;
 
 function isNestedInteractiveElement(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
   if (!target || target === currentTarget || typeof target !== "object" || !("closest" in target)) {
@@ -145,10 +151,15 @@ function shouldIgnoreKeyEvent(event: React.KeyboardEvent, disabled: boolean, row
 interface NavRuntimeState {
   activeIndex: number;
   disabled: boolean;
+  drawerOpen: boolean;
   enableVimKeys: boolean;
+  windowVimKeys: boolean;
   loop: boolean;
   onActivate: ((index: number, event: React.KeyboardEvent) => void) | undefined;
+  onDrawerNext: (() => void) | undefined;
+  onDrawerPrev: (() => void) | undefined;
   rowCount: number;
+  searchInputRef: React.RefObject<HTMLInputElement | null> | undefined;
   focusRow: (index: number) => void;
   setActiveIndex: (index: number) => void;
 }
@@ -221,11 +232,61 @@ function createKeyDownHandler(stateRef: React.RefObject<NavRuntimeState>) {
   };
 }
 
+function shouldIgnoreWindowKeyEvent(event: KeyboardEvent, disabled: boolean): boolean {
+  if (
+    disabled ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    isEditableTarget(event.target)
+  ) {
+    return true;
+  }
+  return typeof document !== "undefined" && isEditableTarget(document.activeElement);
+}
+
+function handleWindowKeyDown(event: KeyboardEvent, cur: NavRuntimeState): void {
+  if (shouldIgnoreWindowKeyEvent(event, cur.disabled)) return;
+
+  if (event.key === "/") {
+    const searchEl = cur.searchInputRef?.current;
+    if (searchEl && typeof searchEl.focus === "function") {
+      event.preventDefault();
+      searchEl.focus();
+    }
+    return;
+  }
+
+  if (cur.drawerOpen) {
+    if (event.key === "ArrowLeft" && cur.onDrawerPrev) {
+      event.preventDefault();
+      cur.onDrawerPrev();
+      return;
+    }
+    if (event.key === "ArrowRight" && cur.onDrawerNext) {
+      event.preventDefault();
+      cur.onDrawerNext();
+      return;
+    }
+  }
+
+  if (!cur.windowVimKeys || cur.rowCount <= 0) return;
+  if (event.key === "j") {
+    event.preventDefault();
+    cur.focusRow(stepDown(cur.activeIndex, cur.rowCount, cur.loop));
+  } else if (event.key === "k") {
+    event.preventDefault();
+    cur.focusRow(stepUp(cur.activeIndex, cur.rowCount, cur.loop));
+  }
+}
+
 function useFocusRowCallback(
   safeRowCount: number,
   isControlled: boolean,
-  stateRef: React.MutableRefObject<NavRuntimeState>,
-  rowNodeMapRef: React.MutableRefObject<Map<number, HTMLElement>>,
+  stateRef: React.RefObject<NavRuntimeState>,
+  rowNodeMapRef: React.RefObject<Map<number, HTMLElement>>,
   setActiveIndex: (next: number) => void
 ): (index: number) => void {
   return React.useCallback(
@@ -247,25 +308,40 @@ function useFocusRowCallback(
   );
 }
 
-/**
- * Roving-tabindex keyboard navigation hook (`ArrowUp`, `ArrowDown`, `Home`, `End`,
- * `Enter`, `Space`, plus optional `j`/`k` Vim bindings) for non-DataSheet tables and lists.
- */
-export function useTableKeyboardNav(
-  options: UseTableKeyboardNavOptions
-): UseTableKeyboardNavResult {
-  const {
-    rowCount,
-    initialIndex = 0,
-    activeIndex: controlledIndex,
-    onActiveIndexChange,
-    onActivate,
-    loop = false,
-    enableVimKeys = false,
-    disabled = false,
-  } = options;
+function useWindowKeyboardShortcuts(
+  listenOnWindow: boolean,
+  disabled: boolean,
+  stateRef: React.RefObject<NavRuntimeState>
+): void {
+  React.useEffect(() => {
+    if (!listenOnWindow || disabled || typeof window === "undefined") {
+      return;
+    }
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      handleWindowKeyDown(event, stateRef.current);
+    };
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onWindowKeyDown);
+    };
+  }, [disabled, listenOnWindow, stateRef]);
+}
 
-  const safeRowCount = Number.isFinite(rowCount) && rowCount > 0 ? Math.floor(rowCount) : 0;
+function useSyncedNavStateRef(
+  stateRef: React.RefObject<NavRuntimeState>,
+  next: NavRuntimeState
+): void {
+  React.useEffect(() => {
+    stateRef.current = next;
+  });
+}
+
+function useNavActiveIndexState(
+  safeRowCount: number,
+  initialIndex: number,
+  controlledIndex: number | undefined,
+  onActiveIndexChange: ((index: number) => void) | undefined
+) {
   const isControlled = controlledIndex !== undefined;
   const [uncontrolledIndex, setUncontrolledIndex] = React.useState<number>(() =>
     clampRowIndex(initialIndex, safeRowCount)
@@ -285,26 +361,58 @@ export function useTableKeyboardNav(
     [isControlled, onActiveIndexChange, safeRowCount]
   );
 
-  const stateRef = React.useRef<NavRuntimeState>({
-    activeIndex,
-    disabled,
-    enableVimKeys,
-    loop,
+  return { isControlled, activeIndex, setActiveIndex };
+}
+
+/**
+ * Roving-tabindex keyboard navigation hook (`ArrowUp`, `ArrowDown`, `Home`, `End`,
+ * `Enter`, `Space`, optional `j`/`k` Vim bindings, plus optional global window shortcut mode
+ * with `/` search focus and `ArrowLeft`/`ArrowRight` drawer stepping) for non-DataSheet tables and lists.
+ */
+export function useTableKeyboardNav(
+  options: UseTableKeyboardNavOptions
+): UseTableKeyboardNavResult {
+  const {
+    rowCount,
+    initialIndex = 0,
+    activeIndex: controlledIndex,
+    onActiveIndexChange,
     onActivate,
-    rowCount: safeRowCount,
-    focusRow: () => {},
-    setActiveIndex,
+    loop = false,
+    enableVimKeys = false,
+    disabled = false,
+    listenOnWindow = false,
+    searchInputRef,
+    drawerOpen = false,
+    onDrawerPrev,
+    onDrawerNext,
+  } = options;
+  const windowVimKeys = options.enableVimKeys ?? true;
+  const safeRowCount = Number.isFinite(rowCount) && rowCount > 0 ? Math.floor(rowCount) : 0;
+  const { isControlled, activeIndex, setActiveIndex } = useNavActiveIndexState(
+    safeRowCount,
+    initialIndex,
+    controlledIndex,
+    onActiveIndexChange
+  );
+
+  const stateRef = React.useRef<NavRuntimeState>({
+    activeIndex, disabled, drawerOpen, enableVimKeys, windowVimKeys, loop,
+    onActivate, onDrawerNext, onDrawerPrev, rowCount: safeRowCount,
+    searchInputRef, focusRow: () => {}, setActiveIndex,
   });
 
   const { rowNodeMapRef, getRowRef, getRowFocus } = useStableRowHandlers(safeRowCount, stateRef);
   const focusRow = useFocusRowCallback(safeRowCount, isControlled, stateRef, rowNodeMapRef, setActiveIndex);
 
-  React.useEffect(() => {
-    stateRef.current = { activeIndex, disabled, enableVimKeys, loop, onActivate, rowCount: safeRowCount, focusRow, setActiveIndex };
-  }, [activeIndex, disabled, enableVimKeys, focusRow, loop, onActivate, safeRowCount, setActiveIndex]);
+  useSyncedNavStateRef(stateRef, {
+    activeIndex, disabled, drawerOpen, enableVimKeys, windowVimKeys, loop,
+    onActivate, onDrawerNext, onDrawerPrev, rowCount: safeRowCount,
+    searchInputRef, focusRow, setActiveIndex,
+  });
+  useWindowKeyboardShortcuts(listenOnWindow, disabled, stateRef);
 
   const handleKeyDown = React.useMemo(() => createKeyDownHandler(stateRef), []);
-
   const getRowProps = React.useCallback(
     (index: number): TableKeyboardRowProps => ({
       tabIndex: !disabled && index === activeIndex ? 0 : -1,

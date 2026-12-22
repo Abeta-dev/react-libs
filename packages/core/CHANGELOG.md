@@ -5,10 +5,23 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Added `parseCacheEpochHeader` (`g:<uint>:u:<uint>`) and `createLiveCacheInvalidator` (monotonic global/user cache-epoch tracking, `createVersionCacheEvictor` composition, and deadband-throttled `visibilitychange` deploy polling with clean `stop()`/`dispose()`).
-- Added `createApiVersionStore` tracking `X-App-Version` / `X-API-Version` response headers with mismatch detection and `useSyncExternalStore`-compatible subscriptions.
+- Added `parseCacheEpochHeader` (`g:<uint>:u:<uint>`) and `createLiveCacheInvalidator` (monotonic global/user cache-epoch tracking, `createVersionCacheEvictor` composition, and `AbortController`-backed deadband-throttled `visibilitychange` deploy polling with clean `stop()`/`dispose()`).
+- Added `createApiVersionStore` tracking `X-App-Version` / `X-API-Version` response headers with mismatch detection and cached frozen snapshots compatible with React `useSyncExternalStore`.
 - Added `createSignOutStateWiper` for deterministic allowlisted `localStorage`/`sessionStorage` cleanup (with `preserveKeys`), bounded-timeout IndexedDB deletion, Cache Storage prefix eviction, and `onClear` hooks returning structured `SignOutWipeReport`.
-- Added `createScopedHeaderStore` for validated active tenant/workspace/org HTTP request headers with optional storage persistence, cross-tab `storage` sync, and non-bypassable CRLF/control-character header-injection protection.
+- Added `createScopedHeaderStore` for validated active tenant/workspace/org HTTP request headers with optional storage persistence, cross-tab `storage` sync, and non-bypassable ASCII/CRLF header-injection protection.
+
+## [0.35.0] - 2026-12-22
+
+### Added
+- Migrated pure universal zero-DOM validators (`isValidEmail`, `isValidPhone`, `validateRequired`, `validatePositiveNumber`, `validateDateRange`, `validateTimeRange`, `validatePassword`, `cleanPhoneNumber`, `validateEmail`, `validatePhone`, `validatePostalCode`, `validateTaxId`, `validateBankAccount`, `validateRoutingCode`, `validateUrl`, `ValidationResult`, `ValidationLanguage`, `ValidationOptions`) into `@abeta.dev/core` and `@abeta.dev/core/utils`.
+- Added strict integer minor-unit parser `toMinorStrict` (`ToMinorStrictOptions`) and opt-in adaptive precision (`adaptivePrecision`, `minSignificantDigits`, `maxFractionDigits`) on `formatUnitCost` (`FormatUnitCostOptions`).
+- Added recursive genuine Map traversal and configurable `invalidDateValue` (`null`, `""`, or `undefined`) to `normalizeDecodedDates`, `deadbandMs` jitter deadband + finite-delta overflow guards to `createServerClockOffsetTracker`, `safeImageUrl` (`SafeImageUrlOptions`) + `safeOAuthRedirectUrl` (`SafeOAuthRedirectUrlOptions`), and opt-in global window keyboard shortcuts (`listenOnWindow`, `searchInputRef`, `drawerOpen`, `onDrawerPrev`, `onDrawerNext`) on `useTableKeyboardNav`.
+- Enhanced `createOfflineRetryQueue` and `useOfflineQueue` with opt-in inspectable `queued | sending | failed` FSM (`retainFailed`, `status`, `attempts`, `lastError`, `retryItem`, `discardItem`, `onItemFailed`), capped exponential backoff (`computeOfflineBackoffMs`, `baseBackoffMs`, `maxBackoffMs`, `nextRetryAt`, `getNextRetryAt`, automatic unmount-safe wake timer in `useOfflineQueue`), strictly-monotonic bounded in-flight discard tombstones (`maxTombstones`), and multi-scope isolation (`scope`, `clearScope`, `clearAll`, `listAll`).
+- Added pure, zero-dependency, session-only binary retry registry `createEphemeralBlobRegistry` (`put`, `get`, `has`, `delete`, `clear`, `size`, `totalBytes`, `keys`) with bounded FIFO `maxEntries`, optional `maxTotalBytes` byte-budget eviction, and exception-isolated `onEvict` callbacks.
+
+### Fixed
+- Hardened `createChunkRecoveryHandler`, `importWithRetry`, and `lazyWithRetry` with default-on `navigator.onLine` offline guard (`checkOnline`, `isOnline`, `recoverOnOnline`), non-clobbering cross-reload `window.name` persistence + bounded in-memory fallback, re-entrancy / throwing-clock / throwing-reload / 32-bit `setTimeout` guards, stale-SPA MIME-type detection, and `hangOnReload` (default `true`).
+- Fixed `useTableKeyboardNav` single-fire keyboard index transitions, guarded `useOfflineQueue` deletion against stale superseding settlements, and unified `useFocusTrap` ref-counted scroll-lock state on `globalThis[Symbol.for('@abeta.dev/core/focus-trap-state')]`.
 
 ## [0.34.0] - 2026-12-21
 

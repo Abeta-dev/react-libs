@@ -249,4 +249,77 @@ describe("createSignOutStateWiper", () => {
     const report = await wiper.wipe();
     expect(report.indexedDB).toHaveLength(1);
   });
+
+  it("preserves partial deletedCaches, avoids unhandled rejections or late errors mutation on cache timeout, and detaches IDB handlers", async () => {
+    vi.useFakeTimers();
+
+    let rejectLateKeys: ((err: Error) => void) | null = null;
+    const lateRejectingCaches: CacheStorageLike = {
+      keys: () =>
+        new Promise((_resolve, reject) => {
+          rejectLateKeys = reject;
+        }),
+      delete: async () => false,
+    };
+
+    const requests: SignOutIDBRequestLike[] = [];
+    const hungIdb: SignOutIDBFactoryLike = {
+      deleteDatabase: () => {
+        const req: SignOutIDBRequestLike = {
+          onsuccess: null,
+          onerror: null,
+          onblocked: null,
+        };
+        requests.push(req);
+        return req;
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      cachePrefixes: ["app-"],
+      cacheTimeoutMs: 20,
+      indexedDBDatabases: ["stuck.db"],
+      indexedDBTimeoutMs: 20,
+      caches: lateRejectingCaches,
+      indexedDB: hungIdb,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+    });
+
+    const pending = wiper.wipe();
+    await vi.advanceTimersByTimeAsync(25);
+    const report = await pending;
+    const errorCountAtResolution = report.errors.length;
+
+    // Late rejection after timeout must neither trigger unhandledRejection nor mutate report.errors
+    rejectLateKeys?.(new Error("late cache failure"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(report.errors).toHaveLength(errorCountAtResolution);
+
+    // IDB request handlers are detached on timeout so closures are not retained
+    expect(requests[0]?.onsuccess).toBeNull();
+    expect(requests[0]?.onerror).toBeNull();
+    expect(requests[0]?.onblocked).toBeNull();
+
+    // Partial cache deletions completed prior to timeout are preserved in report.deletedCaches
+    const partialCaches: CacheStorageLike = {
+      keys: async () => ["app-a", "app-b"],
+      delete: (name) =>
+        name === "app-a" ? Promise.resolve(true) : new Promise<boolean>(() => undefined),
+    };
+    const partialWiper = createSignOutStateWiper({
+      cachePrefixes: ["app-"],
+      cacheTimeoutMs: 20,
+      caches: partialCaches,
+      indexedDB: null,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+    });
+    const partialPending = partialWiper.wipe();
+    await vi.advanceTimersByTimeAsync(25);
+    const partialReport = await partialPending;
+    expect(partialReport.completed).toBe(false);
+    expect(partialReport.deletedCaches).toEqual(["app-a"]);
+  });
 });

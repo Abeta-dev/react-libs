@@ -7,6 +7,7 @@
  * never stall sign-out, clears matching Cache Storage prefixes, and runs in-memory reset hooks.
  */
 
+import { readGlobalProp } from "./header-store-utils";
 import type {
   CacheStorageLike,
   VersionCacheStorageLike,
@@ -116,25 +117,12 @@ function errorMessage(err: unknown): string {
   return "Operation failed";
 }
 
-function readDefaultGlobal<T>(
-  prop: "localStorage" | "sessionStorage" | "indexedDB" | "caches"
-): T | null {
-  try {
-    if (typeof globalThis !== "undefined" && prop in globalThis) {
-      const value = Reflect.get(globalThis, prop);
-      return value ? (value as T) : null;
-    }
-  } catch {
-    // Private browsing, sandboxed iframe, or SSR runtime.
-  }
-  return null;
-}
-
 function snapshotKeys(storage: VersionCacheStorageLike): string[] {
   if (typeof storage.keys === "function") return [...storage.keys()];
   const out: string[] = [];
   if (typeof storage.length === "number" && typeof storage.key === "function") {
-    for (let idx = 0; idx < storage.length; idx += 1) {
+    const len = storage.length;
+    for (let idx = 0; idx < len; idx += 1) {
       const key = storage.key(idx);
       if (typeof key === "string") out.push(key);
     }
@@ -206,6 +194,7 @@ function deleteSingleDatabase(
     let settled = false;
     let wasBlocked = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let req: SignOutIDBRequestLike | null = null;
 
     const finish = (status: SignOutIndexedDBStatus, err?: unknown) => {
       if (settled) return;
@@ -213,6 +202,16 @@ function deleteSingleDatabase(
       if (timer !== null) {
         clearTimeout(timer);
         timer = null;
+      }
+      if (req) {
+        try {
+          req.onsuccess = null;
+          req.onerror = null;
+          req.onblocked = null;
+        } catch {
+          // Ignore handler-detachment failures on read-only mock requests.
+        }
+        req = null;
       }
       if (status === "error") {
         errors.push({ stage: "indexedDB", target: name, message: errorMessage(err) });
@@ -222,9 +221,9 @@ function deleteSingleDatabase(
 
     timer = setTimeout(() => finish(wasBlocked ? "blocked" : "timed_out"), timeoutMs);
     try {
-      const req = idb.deleteDatabase(name);
+      req = idb.deleteDatabase(name);
       req.onsuccess = () => finish("deleted");
-      req.onerror = () => finish("error", req.error);
+      req.onerror = () => finish("error", req?.error);
       req.onblocked = () => {
         wasBlocked = true;
       };
@@ -245,34 +244,43 @@ async function wipeMatchingCaches(
 
   let timer: ReturnType<typeof setTimeout> | null = null;
   let timedOut = false;
+  const deleted: string[] = [];
 
   const clearWork = async (): Promise<string[]> => {
-    const names = await cacheStorage.keys();
+    let names: string[];
+    try {
+      names = await cacheStorage.keys();
+    } catch (err) {
+      if (!timedOut) {
+        errors.push({ stage: "caches", target: "*", message: errorMessage(err) });
+      }
+      return [...deleted];
+    }
     const matched = names.filter((n) => activePrefixes.some((p) => n.startsWith(p))).sort();
-    const deleted: string[] = [];
     for (const name of matched) {
       if (timedOut) break;
       try {
-        if (await cacheStorage.delete(name)) deleted.push(name);
+        const ok = await cacheStorage.delete(name);
+        if (!timedOut && ok) deleted.push(name);
       } catch (err) {
-        errors.push({ stage: "caches", target: name, message: errorMessage(err) });
+        if (!timedOut) {
+          errors.push({ stage: "caches", target: name, message: errorMessage(err) });
+        }
       }
     }
-    return deleted;
+    return [...deleted];
   };
 
   try {
+    const workPromise = clearWork().catch(() => [...deleted]);
     const timeoutPromise = new Promise<string[]>((resolve) => {
       timer = setTimeout(() => {
         timedOut = true;
         errors.push({ stage: "caches", target: "*", message: "Cache wipe timed out" });
-        resolve([]);
+        resolve([...deleted]);
       }, timeoutMs);
     });
-    return await Promise.race([clearWork(), timeoutPromise]);
-  } catch (err) {
-    errors.push({ stage: "caches", target: "*", message: errorMessage(err) });
-    return [];
+    return await Promise.race([workPromise, timeoutPromise]);
   } finally {
     if (timer !== null) clearTimeout(timer);
   }
@@ -307,19 +315,19 @@ async function executeWipeRun(
   const localAdapter =
     options.localStorageAdapter !== undefined
       ? options.localStorageAdapter
-      : readDefaultGlobal<VersionCacheStorageLike>("localStorage");
+      : readGlobalProp<VersionCacheStorageLike>("localStorage");
   const sessionAdapter =
     options.sessionStorageAdapter !== undefined
       ? options.sessionStorageAdapter
-      : readDefaultGlobal<VersionCacheStorageLike>("sessionStorage");
+      : readGlobalProp<VersionCacheStorageLike>("sessionStorage");
   const idbAdapter =
     options.indexedDB !== undefined
       ? options.indexedDB
-      : readDefaultGlobal<SignOutIDBFactoryLike>("indexedDB");
+      : readGlobalProp<SignOutIDBFactoryLike>("indexedDB");
   const cacheAdapter =
     options.caches !== undefined
       ? options.caches
-      : readDefaultGlobal<CacheStorageLike>("caches");
+      : readGlobalProp<CacheStorageLike>("caches");
 
   const removedLocalStorageKeys = wipeStorage("localStorage", localAdapter, options.localStorage, errors);
   const removedSessionStorageKeys = wipeStorage("sessionStorage", sessionAdapter, options.sessionStorage, errors);

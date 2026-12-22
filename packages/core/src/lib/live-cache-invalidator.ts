@@ -8,6 +8,11 @@
  * throttling and offline/error resilience.
  */
 
+import {
+  MAX_TIMER_DELAY_MS,
+  hasAsciiControlChar,
+  readGlobalProp,
+} from "./header-store-utils";
 import type {
   VersionCacheEvictor,
   VersionCacheStorageLike,
@@ -59,9 +64,14 @@ export interface LiveCacheFetchResponseLike {
   json(): Promise<unknown>;
 }
 
+export interface LiveCacheFetchInit {
+  cache?: "no-store";
+  signal?: AbortSignal | undefined;
+}
+
 export type LiveCacheFetchLike = (
   input: string,
-  init?: { cache?: "no-store" }
+  init?: LiveCacheFetchInit
 ) => Promise<LiveCacheFetchResponseLike>;
 
 export interface LiveCacheDeployPollOptions {
@@ -116,7 +126,7 @@ export interface LiveCacheInvalidator {
   observeHeader: (raw: string | null | undefined) => LiveCacheEpochInvalidationEvent | null;
   /** Reads `headerName` from an HTTP response-like object and delegates to `observeHeader`. */
   observeResponse: (response: LiveCacheResponseLike | null | undefined) => LiveCacheEpochInvalidationEvent | null;
-  /** Advances tracked epoch baseline without triggering invalidation (e.g. after a local admin flush). */
+  /** Monotonically advances tracked epoch baseline without triggering invalidation (e.g. after a local admin flush). */
   seedEpoch: (epoch: Partial<CacheEpoch>) => void;
   /** Returns the current tracked global/user epoch snapshot, or `null` until both are known. */
   getLastEpoch: () => CacheEpoch | null;
@@ -132,7 +142,7 @@ export interface LiveCacheInvalidator {
   resetUserEpoch: () => void;
   /** Resets tracked epochs and deploy check deadband state. */
   reset: () => void;
-  /** Permanently stops polling and detaches all listeners cleanly. */
+  /** Permanently stops polling, aborts any in-flight deploy check, and detaches all listeners cleanly. */
   dispose: () => void;
 }
 
@@ -161,6 +171,8 @@ interface InvalidatorState {
   currentDeployVersion: string | null;
   lastCheckAtMs: number | null;
   inFlightCheck: Promise<LiveCacheDeployInvalidationEvent | null> | null;
+  abortController: AbortController | null;
+  generation: number;
   activeDoc: LiveCacheVisibilityDocumentLike | null;
   visibilityListener: (() => void) | null;
   pollTimer: ReturnType<typeof setInterval> | null;
@@ -177,16 +189,6 @@ const MAX_VERSION_LENGTH = 128;
 const CACHE_EPOCH_RE = /^g:(\d+):u:(\d+)$/;
 const DEFAULT_VERSION_KEYS = ["version", "sha", "buildId", "label"] as const;
 
-function hasForbiddenControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code === 0x7f || (code < 0x20 && code !== 0x09)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Strictly parses a `g:<uint>:u:<uint>` cache-epoch header value
  * (wire-compatible with `go-libs/cacheepoch`).
@@ -194,7 +196,7 @@ function hasForbiddenControlChars(value: string): boolean {
 export function parseCacheEpochHeader(
   raw: string | null | undefined
 ): CacheEpoch | null {
-  if (typeof raw !== "string" || hasForbiddenControlChars(raw)) {
+  if (typeof raw !== "string" || hasAsciiControlChar(raw, true)) {
     return null;
   }
   const trimmed = raw.trim();
@@ -248,7 +250,7 @@ function removeStoredKey(storage: VersionCacheStorageLike | null, key: string): 
 }
 
 function normalizeVersionString(raw: unknown): string | null {
-  if (typeof raw !== "string" || hasForbiddenControlChars(raw)) return null;
+  if (typeof raw !== "string" || hasAsciiControlChar(raw, true)) return null;
   const trimmed = raw.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_VERSION_LENGTH) return null;
   return trimmed;
@@ -267,7 +269,7 @@ function defaultExtractVersion(payload: unknown): string | null {
 
 function sanitizeVersionUrl(raw: string | undefined): string | null {
   const candidate = (raw ?? DEFAULT_VERSION_URL).trim();
-  if (!candidate || hasForbiddenControlChars(candidate)) return null;
+  if (!candidate || hasAsciiControlChar(candidate, true)) return null;
   if (candidate.startsWith("/") && !candidate.startsWith("//")) return candidate;
   try {
     const parsed = new URL(candidate);
@@ -277,26 +279,9 @@ function sanitizeVersionUrl(raw: string | undefined): string | null {
   }
 }
 
-function resolveDefaultDocument(): LiveCacheVisibilityDocumentLike | null {
-  try {
-    if (typeof globalThis !== "undefined" && "document" in globalThis && globalThis.document) {
-      return globalThis.document as unknown as LiveCacheVisibilityDocumentLike;
-    }
-  } catch {
-    // SSR or restricted host.
-  }
-  return null;
-}
-
 function resolveDefaultFetch(): LiveCacheFetchLike | null {
-  try {
-    if (typeof globalThis !== "undefined" && typeof globalThis.fetch === "function") {
-      return globalThis.fetch.bind(globalThis) as unknown as LiveCacheFetchLike;
-    }
-  } catch {
-    // Unavailable.
-  }
-  return null;
+  const fn = readGlobalProp<typeof fetch>("fetch");
+  return typeof fn === "function" ? (fn.bind(globalThis) as unknown as LiveCacheFetchLike) : null;
 }
 
 function readOnlineStatus(custom?: () => boolean): boolean {
@@ -307,14 +292,8 @@ function readOnlineStatus(custom?: () => boolean): boolean {
       return true;
     }
   }
-  try {
-    if (typeof globalThis !== "undefined" && "navigator" in globalThis && globalThis.navigator) {
-      return globalThis.navigator.onLine !== false;
-    }
-  } catch {
-    // Fail open when navigator.onLine is restricted.
-  }
-  return true;
+  const nav = readGlobalProp<{ onLine?: boolean }>("navigator");
+  return nav ? nav.onLine !== false : true;
 }
 
 function safeNow(clock: () => number): number {
@@ -369,12 +348,26 @@ function resolveConfig(options: LiveCacheInvalidatorOptions): ResolvedConfig {
         ? minMs
         : DEFAULT_MIN_CHECK_INTERVAL_MS,
     pollIntervalMs:
-      typeof pollMs === "number" && Number.isFinite(pollMs) && pollMs > 0 ? pollMs : 0,
+      typeof pollMs === "number" && Number.isFinite(pollMs) && pollMs > 0
+        ? Math.min(pollMs, MAX_TIMER_DELAY_MS)
+        : 0,
     customFetch: options.fetch,
     customDoc: options.document,
     isOnline: options.isOnline,
     clock: options.now ?? Date.now,
   };
+}
+
+function abortActiveCheck(state: InvalidatorState): void {
+  if (state.abortController) {
+    try {
+      state.abortController.abort();
+    } catch {
+      // Ignore abort errors on polyfilled controllers.
+    }
+    state.abortController = null;
+  }
+  state.inFlightCheck = null;
 }
 
 function applyEpochHeader(
@@ -412,16 +405,26 @@ function applyEpochHeader(
   return event;
 }
 
+function isGenerationCurrent(state: InvalidatorState, generation: number): boolean {
+  return !state.disposed && state.generation === generation;
+}
+
 async function fetchDeployVersionChange(
   cfg: ResolvedConfig,
-  state: InvalidatorState
+  state: InvalidatorState,
+  generation: number,
+  signal: AbortSignal | undefined
 ): Promise<LiveCacheDeployInvalidationEvent | null> {
   const fetchFn = cfg.customFetch !== undefined ? cfg.customFetch : resolveDefaultFetch();
-  if (!fetchFn || !cfg.versionUrl) return null;
+  if (!fetchFn || !cfg.versionUrl || !isGenerationCurrent(state, generation)) return null;
   try {
-    const response = await fetchFn(cfg.versionUrl, { cache: "no-store" });
-    if (!response.ok) return null;
+    const init: LiveCacheFetchInit =
+      signal !== undefined ? { cache: "no-store", signal } : { cache: "no-store" };
+    const response = await fetchFn(cfg.versionUrl, init);
+    if (!isGenerationCurrent(state, generation) || !response.ok) return null;
     const payload = await response.json();
+    if (!isGenerationCurrent(state, generation)) return null;
+
     const remoteVersion = normalizeVersionString(cfg.extractVersion(payload));
     if (!remoteVersion || cfg.ignoreSet.has(remoteVersion)) return null;
     if (state.currentDeployVersion === null) {
@@ -438,6 +441,7 @@ async function fetchDeployVersionChange(
     state.currentDeployVersion = remoteVersion;
     if (cfg.evictor) {
       await cfg.evictor.evictNow(remoteVersion).catch(() => undefined);
+      if (!isGenerationCurrent(state, generation)) return null;
     }
     notifySafely(cfg.onInvalidate, event);
     return event;
@@ -470,7 +474,10 @@ function attachPollListeners(
 ): void {
   if (state.disposed) return;
   if (!state.visibilityListener) {
-    const doc = cfg.customDoc !== undefined ? cfg.customDoc : resolveDefaultDocument();
+    const doc =
+      cfg.customDoc !== undefined
+        ? cfg.customDoc
+        : readGlobalProp<LiveCacheVisibilityDocumentLike>("document");
     if (doc) {
       const listener = () => {
         const visible =
@@ -479,9 +486,13 @@ function attachPollListeners(
             : doc.hidden !== true;
         if (visible) triggerCheck();
       };
-      doc.addEventListener("visibilitychange", listener);
-      state.activeDoc = doc;
-      state.visibilityListener = listener;
+      try {
+        doc.addEventListener("visibilitychange", listener);
+        state.activeDoc = doc;
+        state.visibilityListener = listener;
+      } catch {
+        // Ignore restricted host addEventListener errors.
+      }
     }
   }
   if (cfg.pollIntervalMs > 0 && state.pollTimer === null) {
@@ -505,6 +516,8 @@ export function createLiveCacheInvalidator(
     currentDeployVersion: cfg.initialDeployVersion,
     lastCheckAtMs: null,
     inFlightCheck: null,
+    abortController: null,
+    generation: 0,
     activeDoc: null,
     visibilityListener: null,
     pollTimer: null,
@@ -523,8 +536,12 @@ export function createLiveCacheInvalidator(
       Math.abs(nowMs - state.lastCheckAtMs) < cfg.minCheckIntervalMs;
     if (inDeadband) return Promise.resolve(null);
     state.lastCheckAtMs = nowMs;
-    const promise = fetchDeployVersionChange(cfg, state).finally(() => {
+    const generation = state.generation;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    state.abortController = controller;
+    const promise = fetchDeployVersionChange(cfg, state, generation, controller?.signal).finally(() => {
       if (state.inFlightCheck === promise) state.inFlightCheck = null;
+      if (state.abortController === controller) state.abortController = null;
     });
     state.inFlightCheck = promise;
     return promise;
@@ -541,13 +558,18 @@ export function createLiveCacheInvalidator(
       }
     },
     seedEpoch: (epoch) => {
+      if (state.disposed) return;
       if (isValidEpochUint(epoch.global)) {
-        state.lastGlobal = epoch.global;
-        writeStoredUint(cfg.storage, cfg.globalKey, epoch.global);
+        const nextGlobal =
+          state.lastGlobal === null ? epoch.global : Math.max(state.lastGlobal, epoch.global);
+        state.lastGlobal = nextGlobal;
+        writeStoredUint(cfg.storage, cfg.globalKey, nextGlobal);
       }
       if (isValidEpochUint(epoch.user)) {
-        state.lastUser = epoch.user;
-        writeStoredUint(cfg.storage, cfg.userKey, epoch.user);
+        const nextUser =
+          state.lastUser === null ? epoch.user : Math.max(state.lastUser, epoch.user);
+        state.lastUser = nextUser;
+        writeStoredUint(cfg.storage, cfg.userKey, nextUser);
       }
     },
     getLastEpoch: () =>
@@ -558,12 +580,19 @@ export function createLiveCacheInvalidator(
     checkDeployVersion,
     startDeployPoll: (pollOptions) =>
       attachPollListeners(cfg, state, () => void checkDeployVersion(), Boolean(pollOptions?.immediate)),
-    stop: () => stopPollListeners(state),
+    stop: () => {
+      stopPollListeners(state);
+      abortActiveCheck(state);
+    },
     resetUserEpoch: () => {
+      if (state.disposed) return;
       state.lastUser = null;
       removeStoredKey(cfg.storage, cfg.userKey);
     },
     reset: () => {
+      if (state.disposed) return;
+      state.generation += 1;
+      abortActiveCheck(state);
       state.lastGlobal = null;
       state.lastUser = null;
       state.lastCheckAtMs = null;
@@ -573,7 +602,9 @@ export function createLiveCacheInvalidator(
     },
     dispose: () => {
       state.disposed = true;
+      state.generation += 1;
       stopPollListeners(state);
+      abortActiveCheck(state);
     },
   };
 }

@@ -3,10 +3,15 @@
  *
  * Pure RSC/Node-safe module managing an active scoped identifier in memory with
  * optional `Storage` persistence, cross-tab `storage` event synchronization, strict
- * non-bypassable CRLF/control-character header-injection protection, and ready-to-merge
- * HTTP header emission (`getHeaders()`).
+ * non-bypassable CRLF/control-character/non-ASCII header-injection protection, and
+ * ready-to-merge HTTP header emission (`getHeaders()`).
  */
 
+import {
+  hasInvalidHeaderValueChar,
+  notifyStoreListeners,
+  readGlobalProp,
+} from "./header-store-utils";
 import type { VersionCacheStorageLike } from "./version-cache-evictor";
 
 export interface ScopedHeaderStorageEventLike {
@@ -38,7 +43,7 @@ export interface ScopedHeaderStoreOptions {
   syncAcrossTabs?: boolean | undefined;
   /** Injectable event target for cross-tab `storage` events (defaults to `globalThis.window`). */
   eventTarget?: ScopedHeaderEventTargetLike | null | undefined;
-  /** Optional format validator (always layered on top of the non-bypassable CR/LF/control-char guard). */
+  /** Optional format validator (always layered on top of the non-bypassable ASCII/CRLF guard). */
   validateId?: RegExp | ((id: string) => boolean) | undefined;
   /** Maximum accepted identifier length (default: `128`). */
   maxLength?: number | undefined;
@@ -47,7 +52,7 @@ export interface ScopedHeaderStoreOptions {
 export interface ScopedHeaderStore {
   /** Returns the active validated identifier, or `null` when unset. */
   get: () => string | null;
-  /** Sets a validated identifier, or clears when passed `null`/`undefined`. Returns `false` if rejected. */
+  /** Sets a validated identifier, or clears when passed `null`/`undefined`. Returns `false` if rejected or disposed. */
   set: (id: string | null | undefined) => boolean;
   /** Clears the active identifier from memory and configured `storage`. */
   clear: () => void;
@@ -57,7 +62,7 @@ export interface ScopedHeaderStore {
   isValid: (value: unknown) => value is string;
   /** Subscribes to active identifier changes (compatible with `useSyncExternalStore`). */
   subscribe: (listener: ScopedHeaderListener) => () => void;
-  /** Detaches any cross-tab `storage` listener and clears subscribers cleanly. */
+  /** Permanently detaches any cross-tab `storage` listener and clears subscribers cleanly. */
   dispose: () => void;
 }
 
@@ -66,14 +71,6 @@ const DEFAULT_MAX_LENGTH = 128;
 const HTTP_TOKEN_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const DEFAULT_ID_RE = /^[A-Za-z0-9._:-]+$/;
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return true;
-  }
-  return false;
-}
 
 function assertValidHeaderName(raw: string | undefined): string {
   const name = (raw ?? DEFAULT_HEADER_NAME).trim();
@@ -96,8 +93,9 @@ function buildIdValidator(
     if (typeof value !== "string" || value.length === 0 || value.length > maxLength) {
       return false;
     }
-    // Non-bypassable HTTP header-injection guard: reject CR, LF, NUL, and all ASCII control chars.
-    if (hasControlChar(value)) {
+    // Non-bypassable HTTP header guard: reject CR/LF/NUL/control chars, non-ASCII ByteString
+    // hazards (including U+2028/U+2029/emoji), and leading/trailing whitespace.
+    if (hasInvalidHeaderValueChar(value) || value !== value.trim()) {
       return false;
     }
     if (custom instanceof RegExp) {
@@ -141,19 +139,8 @@ function writeStorageSafe(
 }
 
 function resolveDefaultWindowTarget(): ScopedHeaderEventTargetLike | null {
-  try {
-    if (
-      typeof globalThis !== "undefined" &&
-      "window" in globalThis &&
-      globalThis.window &&
-      typeof globalThis.window.addEventListener === "function"
-    ) {
-      return globalThis.window as unknown as ScopedHeaderEventTargetLike;
-    }
-  } catch {
-    // SSR or restricted host.
-  }
-  return null;
+  const win = readGlobalProp<ScopedHeaderEventTargetLike>("window");
+  return win && typeof win.addEventListener === "function" ? win : null;
 }
 
 function resolveInitialId(
@@ -184,7 +171,11 @@ function attachCrossTabSync(
     const candidate = event.key === null ? null : (event.newValue ?? null);
     onSync(isValid(candidate) ? candidate : null);
   };
-  target.addEventListener("storage", onStorage);
+  try {
+    target.addEventListener("storage", onStorage);
+  } catch {
+    return () => undefined;
+  }
 
   let detached = false;
   return () => {
@@ -198,24 +189,10 @@ function attachCrossTabSync(
   };
 }
 
-function notifySubscribers(
-  listeners: ReadonlySet<ScopedHeaderListener>,
-  next: string | null,
-  previous: string | null
-): void {
-  for (const listener of Array.from(listeners)) {
-    try {
-      listener(next, previous);
-    } catch {
-      // Isolate subscriber errors.
-    }
-  }
-}
-
 /**
  * Creates a validated scoped request-header store for active tenant, workspace,
  * or organization IDs with optional storage persistence, cross-tab sync, and
- * strict CRLF/control-character header-injection protection.
+ * strict CRLF/control-character/non-ASCII header-injection protection.
  */
 export function createScopedHeaderStore(
   options: ScopedHeaderStoreOptions = {}
@@ -233,13 +210,15 @@ export function createScopedHeaderStore(
   const shouldSync = options.syncAcrossTabs ?? storage !== null;
 
   let currentId = resolveInitialId(readStorageSafe(storage, storageKey), options.initialValue, isValid);
+  let disposed = false;
   const listeners = new Set<ScopedHeaderListener>();
 
   const applyValue = (next: string | null, persist: boolean): void => {
+    if (disposed) return;
     const prev = currentId;
     currentId = next;
     if (persist) writeStorageSafe(storage, storageKey, next);
-    if (prev !== next) notifySubscribers(listeners, next, prev);
+    if (prev !== next) notifyStoreListeners(listeners, next, prev);
   };
 
   const detachSync = attachCrossTabSync(
@@ -254,6 +233,7 @@ export function createScopedHeaderStore(
   return {
     get: () => currentId,
     set: (id) => {
+      if (disposed) return false;
       if (id === null || id === undefined) {
         applyValue(null, true);
         return true;
@@ -262,16 +242,22 @@ export function createScopedHeaderStore(
       applyValue(id, true);
       return true;
     },
-    clear: () => applyValue(null, true),
+    clear: () => {
+      if (disposed) return;
+      applyValue(null, true);
+    },
     getHeaders: () => (currentId !== null ? Object.fromEntries([[headerName, currentId]]) : {}),
     isValid,
     subscribe: (listener) => {
+      if (disposed) return () => undefined;
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
     dispose: () => {
+      if (disposed) return;
+      disposed = true;
       detachSync();
       listeners.clear();
     },

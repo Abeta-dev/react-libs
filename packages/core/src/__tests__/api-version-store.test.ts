@@ -141,4 +141,35 @@ describe("createApiVersionStore", () => {
     });
     expect(result.current).toBe("0.9.0");
   });
+
+  it("caches frozen getSnapshot references for direct React useSyncExternalStore usage", () => {
+    const store = createApiVersionStore({
+      initialVersion: "1.0.0",
+      expectedVersion: "1.0.0",
+    });
+
+    const firstSnap = store.getSnapshot();
+    expect(store.getSnapshot()).toBe(firstSnap);
+    expect(Object.isFrozen(firstSnap)).toBe(true);
+
+    const { result } = renderHook(() =>
+      useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+    );
+    expect(result.current).toBe(firstSnap);
+    expect(result.current.version).toBe("1.0.0");
+    expect(result.current.mismatched).toBe(false);
+
+    act(() => {
+      store.observeHeader("1.1.0");
+    });
+    expect(result.current.version).toBe("1.1.0");
+    expect(result.current.mismatched).toBe(true);
+    expect(store.getSnapshot()).toBe(result.current);
+
+    act(() => {
+      store.reset();
+    });
+    expect(result.current.version).toBe("1.0.0");
+    expect(result.current.mismatched).toBe(false);
+  });
 });

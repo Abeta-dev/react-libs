@@ -279,7 +279,10 @@ describe("parseCacheEpochHeader & createLiveCacheInvalidator", () => {
       });
       // Let in-flight check promise settle completely
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(fetchMock).toHaveBeenCalledWith("/version.json", { cache: "no-store" });
+      expect(fetchMock).toHaveBeenCalledWith("/version.json", {
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      });
       expect(events).toHaveLength(0);
 
       // Within 60s deadband (including small backward clock skew) -> throttled
@@ -416,6 +419,89 @@ describe("parseCacheEpochHeader & createLiveCacheInvalidator", () => {
       const [r1, r2] = await Promise.all([p1, p2]);
       expect(r1).toEqual({ reason: "deploy_version", previous: "1.0.0", next: "2.0.0" });
       expect(r2).toEqual(r1);
+    });
+
+    it("aborts and suppresses in-flight deploy checks on dispose()/reset(), clamps 32-bit pollIntervalMs, and prevents monotonic epoch downgrades in seedEpoch", async () => {
+      const observedSignals: AbortSignal[] = [];
+      let resolveFetch: ((ver: string) => void) | null = null;
+      const slowFetch = vi.fn<LiveCacheFetchLike>((_url, init) => {
+        if (init?.signal) observedSignals.push(init.signal);
+        return new Promise((resolve) => {
+          resolveFetch = (ver) =>
+            resolve({
+              ok: true,
+              json: async () => ({ version: ver }),
+            });
+        });
+      });
+      const evictNow = vi.fn(async () => ({
+        evicted: true,
+        previousVersion: "1.0.0",
+        currentVersion: "2.0.0",
+        deletedCaches: [],
+        deletedStorageKeys: [],
+        unregisteredWorkers: 0,
+        reason: "version_changed" as const,
+      }));
+      const onInvalidate = vi.fn();
+      const storage = createMemoryStorage();
+
+      const invalidator = createLiveCacheInvalidator({
+        currentVersion: "1.0.0",
+        storage,
+        evictor: { evictNow },
+        onInvalidate,
+        fetch: slowFetch,
+        minCheckIntervalMs: 0,
+      });
+
+      // seedEpoch is strictly monotonic and never downgrades existing epochs
+      invalidator.seedEpoch({ global: 10, user: 20 });
+      invalidator.seedEpoch({ global: 4, user: 5 });
+      expect(invalidator.getLastEpoch()).toEqual({ global: 10, user: 20 });
+
+      // reset() aborts in-flight check and prevents stale resolution from mutating state/evicting
+      const resetRace = invalidator.checkDeployVersion();
+      expect(observedSignals[0]?.aborted).toBe(false);
+      invalidator.reset();
+      expect(observedSignals[0]?.aborted).toBe(true);
+      resolveFetch?.("2.0.0");
+      expect(await resetRace).toBeNull();
+      expect(invalidator.getCurrentDeployVersion()).toBe("1.0.0");
+      expect(evictNow).not.toHaveBeenCalled();
+      expect(onInvalidate).not.toHaveBeenCalled();
+
+      // dispose() aborts in-flight check and blocks subsequent seedEpoch/resetUserEpoch mutations
+      const disposeRace = invalidator.checkDeployVersion();
+      invalidator.dispose();
+      expect(observedSignals[1]?.aborted).toBe(true);
+      resolveFetch?.("3.0.0");
+      expect(await disposeRace).toBeNull();
+      expect(invalidator.getCurrentDeployVersion()).toBe("1.0.0");
+      expect(evictNow).not.toHaveBeenCalled();
+      expect(onInvalidate).not.toHaveBeenCalled();
+
+      invalidator.seedEpoch({ global: 99, user: 99 });
+      expect(invalidator.getLastEpoch()).toBeNull();
+      expect(storage.map.size).toBe(0);
+
+      // Oversized pollIntervalMs (> 2^31 - 1) is clamped to 32-bit safe maximum instead of wrapping to 1ms
+      vi.useFakeTimers();
+      const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
+      const throwingDoc: LiveCacheVisibilityDocumentLike = {
+        addEventListener: () => {
+          throw new Error("listener blocked");
+        },
+        removeEventListener: () => undefined,
+      };
+      const clamped = createLiveCacheInvalidator({
+        document: throwingDoc,
+        pollIntervalMs: 9_999_999_999,
+        fetch: vi.fn<LiveCacheFetchLike>(),
+      });
+      expect(() => clamped.startDeployPoll()).not.toThrow();
+      expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 2_147_483_647);
+      clamped.dispose();
     });
   });
 });

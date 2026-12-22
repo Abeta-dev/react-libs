@@ -117,14 +117,43 @@ describe("createScopedHeaderStore", () => {
     expect(store.get()).toBe("tenant-prod:42");
     expect(store.getHeaders()).toEqual({ "X-Tenant-Id": "tenant-prod:42" });
 
-    // Even with a permissive custom predicate or stateful /g regex, control chars remain blocked
+    // Even with a permissive custom predicate or stateful /g regex, control chars, non-ASCII ByteString
+    // hazards, and leading/trailing whitespace remain blocked
     const customPredStore = createScopedHeaderStore({
       validateId: () => true,
     });
     expect(customPredStore.set("ok-value")).toBe(true);
     expect(customPredStore.set("bad\r\nheader")).toBe(false);
     expect(customPredStore.set("bad\tvalue")).toBe(false);
+    expect(customPredStore.set("org_\u2028line_sep")).toBe(false);
+    expect(customPredStore.set("org_\u{1f680}")).toBe(false);
+    expect(customPredStore.set(" leading-space")).toBe(false);
+    expect(customPredStore.set("trailing-space ")).toBe(false);
     expect(customPredStore.get()).toBe("ok-value");
+
+    // dispose() blocks subsequent mutations and subscriptions cleanly
+    const postDisposeListener = vi.fn();
+    customPredStore.dispose();
+    expect(customPredStore.set("after-dispose")).toBe(false);
+    const unsubAfterDispose = customPredStore.subscribe(postDisposeListener);
+    unsubAfterDispose();
+    customPredStore.clear();
+    expect(customPredStore.get()).toBe("ok-value");
+    expect(postDisposeListener).not.toHaveBeenCalled();
+
+    // Throwing addEventListener during cross-tab sync setup fails safely
+    const throwingTarget: ScopedHeaderEventTargetLike = {
+      addEventListener: () => {
+        throw new Error("storage listener denied");
+      },
+      removeEventListener: () => undefined,
+    };
+    const resilient = createScopedHeaderStore({
+      storage: createMemoryStorage(),
+      eventTarget: throwingTarget,
+    });
+    expect(resilient.set("ws_safe")).toBe(true);
+    resilient.dispose();
 
     const globalRegexStore = createScopedHeaderStore({
       validateId: /^org_[a-z0-9]+$/g,

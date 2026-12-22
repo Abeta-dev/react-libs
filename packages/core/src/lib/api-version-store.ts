@@ -6,6 +6,8 @@
  * subscribers cleanly (compatible with React's `useSyncExternalStore`).
  */
 
+import { hasAsciiControlChar, notifyStoreListeners } from "./header-store-utils";
+
 export interface ApiVersionResponseLike {
   readonly headers: {
     get(name: string): string | null;
@@ -24,11 +26,11 @@ export interface ApiVersionMismatchEvent {
 }
 
 export interface ApiVersionSnapshot {
-  version: string | null;
-  previousVersion: string | null;
-  expectedVersion: string | null;
-  mismatched: boolean;
-  observedCount: number;
+  readonly version: string | null;
+  readonly previousVersion: string | null;
+  readonly expectedVersion: string | null;
+  readonly mismatched: boolean;
+  readonly observedCount: number;
 }
 
 export type ApiVersionListener = (
@@ -60,7 +62,7 @@ export interface ApiVersionStore {
   getVersion: () => string | null;
   /** Returns `true` when the latest observed version mismatches `expectedVersion` or drifted mid-session. */
   hasMismatch: () => boolean;
-  /** Returns an immutable snapshot of store state. */
+  /** Returns a cached, frozen snapshot of store state (safe for React `useSyncExternalStore`). */
   getSnapshot: () => ApiVersionSnapshot;
   /** Subscribes to version updates (compatible with `useSyncExternalStore`). */
   subscribe: (listener: ApiVersionListener) => () => void;
@@ -73,6 +75,7 @@ interface VersionStoreState {
   previousVersion: string | null;
   observedCount: number;
   drifted: boolean;
+  snapshot: ApiVersionSnapshot;
 }
 
 const DEFAULT_HEADER_NAMES: ReadonlyArray<string> = [
@@ -80,14 +83,6 @@ const DEFAULT_HEADER_NAMES: ReadonlyArray<string> = [
   "X-API-Version",
 ];
 const DEFAULT_MAX_LENGTH = 128;
-
-function hasAsciiControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return true;
-  }
-  return false;
-}
 
 function sanitizeVersionHeader(raw: string | null | undefined, maxLength: number): string | null {
   if (typeof raw !== "string" || hasAsciiControlChar(raw)) return null;
@@ -102,20 +97,6 @@ function normalizeHeaderNames(names: ReadonlyArray<string> | undefined): Readonl
   return filtered.length > 0 ? filtered : DEFAULT_HEADER_NAMES;
 }
 
-function notifyAll(
-  listeners: ReadonlySet<ApiVersionListener>,
-  next: string | null,
-  previous: string | null
-): void {
-  for (const listener of Array.from(listeners)) {
-    try {
-      listener(next, previous);
-    } catch {
-      // Isolate subscriber errors so remaining subscribers still receive updates.
-    }
-  }
-}
-
 function callSafely<T extends unknown[]>(
   fn: ((...args: T) => void) | undefined,
   ...args: T
@@ -128,10 +109,30 @@ function callSafely<T extends unknown[]>(
   }
 }
 
-function isMismatched(state: VersionStoreState, expectedVersion: string | null): boolean {
-  if (state.version === null) return false;
-  if (expectedVersion !== null && state.version !== expectedVersion) return true;
-  return state.drifted;
+function isMismatched(
+  version: string | null,
+  drifted: boolean,
+  expectedVersion: string | null
+): boolean {
+  if (version === null) return false;
+  if (expectedVersion !== null && version !== expectedVersion) return true;
+  return drifted;
+}
+
+function freezeSnapshot(
+  version: string | null,
+  previousVersion: string | null,
+  expectedVersion: string | null,
+  drifted: boolean,
+  observedCount: number
+): ApiVersionSnapshot {
+  return Object.freeze({
+    version,
+    previousVersion,
+    expectedVersion,
+    mismatched: isMismatched(version, drifted, expectedVersion),
+    observedCount,
+  });
 }
 
 function recordObservedVersion(
@@ -142,7 +143,16 @@ function recordObservedVersion(
   options: ApiVersionStoreOptions
 ): boolean {
   state.observedCount += 1;
-  if (next === state.version) return false;
+  if (next === state.version) {
+    state.snapshot = freezeSnapshot(
+      state.version,
+      state.previousVersion,
+      expectedVersion,
+      state.drifted,
+      state.observedCount
+    );
+    return false;
+  }
 
   const prev = state.version;
   state.previousVersion = prev;
@@ -152,6 +162,13 @@ function recordObservedVersion(
   if (isVersionChanged) {
     state.drifted = true;
   }
+  state.snapshot = freezeSnapshot(
+    state.version,
+    state.previousVersion,
+    expectedVersion,
+    state.drifted,
+    state.observedCount
+  );
 
   callSafely(options.onChange, next, prev);
   if (isExpectedMismatch || isVersionChanged) {
@@ -162,7 +179,7 @@ function recordObservedVersion(
       reason: isExpectedMismatch ? "expected_mismatch" : "version_changed",
     });
   }
-  notifyAll(listeners, next, prev);
+  notifyStoreListeners(listeners, next, prev);
   return true;
 }
 
@@ -188,6 +205,7 @@ export function createApiVersionStore(
     previousVersion: null,
     observedCount: 0,
     drifted: false,
+    snapshot: freezeSnapshot(initialVersion, null, expectedVersion, false, 0),
   };
   const listeners = new Set<ApiVersionListener>();
 
@@ -203,9 +221,9 @@ export function createApiVersionStore(
       if (!response) return false;
       for (const name of headerNames) {
         try {
-          const value = response.headers.get(name);
-          if (sanitizeVersionHeader(value, maxLength) !== null) {
-            return observeHeader(value);
+          const next = sanitizeVersionHeader(response.headers.get(name), maxLength);
+          if (next !== null) {
+            return recordObservedVersion(state, listeners, next, expectedVersion, options);
           }
         } catch {
           return false;
@@ -214,14 +232,8 @@ export function createApiVersionStore(
       return false;
     },
     getVersion: () => state.version,
-    hasMismatch: () => isMismatched(state, expectedVersion),
-    getSnapshot: () => ({
-      version: state.version,
-      previousVersion: state.previousVersion,
-      expectedVersion,
-      mismatched: isMismatched(state, expectedVersion),
-      observedCount: state.observedCount,
-    }),
+    hasMismatch: () => state.snapshot.mismatched,
+    getSnapshot: () => state.snapshot,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
@@ -230,13 +242,21 @@ export function createApiVersionStore(
     },
     reset: () => {
       const prev = state.version;
+      const hadState =
+        prev !== initialVersion ||
+        state.previousVersion !== null ||
+        state.observedCount !== 0 ||
+        state.drifted;
       state.version = initialVersion;
       state.previousVersion = null;
       state.observedCount = 0;
       state.drifted = false;
+      if (hadState) {
+        state.snapshot = freezeSnapshot(initialVersion, null, expectedVersion, false, 0);
+      }
       if (prev !== state.version) {
         callSafely(options.onChange, state.version, prev);
-        notifyAll(listeners, state.version, prev);
+        notifyStoreListeners(listeners, state.version, prev);
       }
     },
   };
