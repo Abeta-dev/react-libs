@@ -197,7 +197,8 @@ function parseStrictIsoDate(trimmed: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function parseStrictHttpDate(trimmed: string): number | null {
+/** @internal Strict RFC 9110 / RFC 850 / asctime / ISO-8601 HTTP date parser shared across core modules. */
+export function parseStrictHttpDate(trimmed: string): number | null {
   if (trimmed.length < 20 || trimmed.length > 40) return null;
   return (
     parseImfFixdate(trimmed) ??

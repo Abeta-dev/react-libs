@@ -15,7 +15,7 @@ npm install @abeta.dev/core
 
 | Subpath | Runtime Tier | Directive | Contents |
 | :--- | :--- | :--- | :--- |
-| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`) |
+| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`, `createDualTransportClient`, `DualTransportApiError`, `uploadBlobToSlot`, `UploadSlotError`) |
 | `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` |
 | `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` |
 
@@ -70,5 +70,35 @@ const SettingsRoute = lazyWithRetry(() => import("./routes/settings"), {
 // Or wrap arbitrary dynamic imports directly:
 const mod = await importWithRetry(() => import("./heavy-module"), {
   recoveryHandler,
+});
+```
+
+### Dual-Transport JSON / Binary HTTP Client & Presigned Slot Uploads
+
+```ts
+import {
+  createDualTransportClient,
+  createServerClockOffsetTracker,
+  uploadBlobToSlot,
+} from "@abeta.dev/core/utils";
+
+const clockSkew = createServerClockOffsetTracker();
+const api = createDualTransportClient({
+  baseUrl: "https://api.example.com",
+  clockSkewTracker: clockSkew,
+  timeoutMs: 15_000,
+  // Optional zero-dependency binary codec injection (e.g. MessagePack or CBOR):
+  // binaryCodec: { mediaType: "application/msgpack", encode, decode },
+});
+
+const slot = await api.post<{ method: "PUT"; url: string; headers?: Record<string, string> }>(
+  "/v1/uploads",
+  { contentType: "image/webp" }
+);
+
+await uploadBlobToSlot(slot, fileBlob, {
+  onProgress: (loaded, total) => {
+    // Report upload byte progress cleanly
+  },
 });
 ```

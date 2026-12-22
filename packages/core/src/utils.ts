@@ -27,7 +27,14 @@ export * from "./lib/chunk-recovery";
 export * from "./lib/version-cache-evictor";
 export * from "./lib/webview";
 export * from "./lib/date-normalizer";
-export * from "./lib/clock-skew";
+export {
+  createServerClockOffsetTracker,
+  type ServerClockOffsetOptions,
+  type ServerClockOffsetSnapshot,
+  type ServerClockOffsetTracker,
+} from "./lib/clock-skew";
+export * from "./lib/dual-transport-client";
+export * from "./lib/slot-uploader";
 export {
   buildPrintDocumentHtml,
   printHtmlDocument,

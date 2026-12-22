@@ -142,6 +142,25 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
+/**
+ * Unspoofable cross-realm `Map` detection using ECMAScript's `[[MapData]]`
+ * internal slot check (`Map.prototype.entries.call`).
+ */
+function isGenuineMap(value: object): value is Map<unknown, unknown> {
+  if (value instanceof Map) {
+    return true;
+  }
+  if (Object.prototype.toString.call(value) !== "[object Map]") {
+    return false;
+  }
+  try {
+    Map.prototype.entries.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function normalizePrimitive(
   value: unknown,
   key: string | undefined,
@@ -229,6 +248,35 @@ function normalizePlainObject(
   }
 }
 
+function normalizeMap(
+  map: Map<unknown, unknown>,
+  depth: number,
+  state: WalkState,
+  cfg: ResolvedNormalizeConfig
+): WalkOutcome {
+  state.ancestors.add(map);
+  let pure = true;
+  try {
+    const nextMap = new Map<unknown, unknown>();
+    const iterator = Map.prototype.entries.call(map) as IterableIterator<[unknown, unknown]>;
+    for (const [entryKey, entryValue] of iterator) {
+      const keyHint = typeof entryKey === "string" ? entryKey : undefined;
+      const normalizedKey = walkNormalize(entryKey, undefined, depth + 1, state, cfg);
+      const normalizedVal = walkNormalize(entryValue, keyHint, depth + 1, state, cfg);
+      if (!normalizedKey.pure || !normalizedVal.pure) pure = false;
+      if (normalizedKey.value !== OMIT_SENTINEL && normalizedVal.value !== OMIT_SENTINEL) {
+        nextMap.set(normalizedKey.value, normalizedVal.value);
+      }
+    }
+    if (pure) {
+      state.memo.set(map, nextMap);
+    }
+    return { value: nextMap, pure };
+  } finally {
+    state.ancestors.delete(map);
+  }
+}
+
 function walkNormalize(
   value: unknown,
   key: string | undefined,
@@ -243,6 +291,10 @@ function walkNormalize(
   const genuineDateMs = readGenuineDateMs(value);
   if (genuineDateMs !== null) {
     return { value: formatDateMs(genuineDateMs, cfg.output), pure: true };
+  }
+
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return { value, pure: true };
   }
 
   if (state.ancestors.has(value)) {
@@ -261,6 +313,9 @@ function walkNormalize(
 
   if (Array.isArray(value)) {
     return normalizeArray(value, depth, state, cfg);
+  }
+  if (isGenuineMap(value)) {
+    return normalizeMap(value, depth, state, cfg);
   }
   return isPlainObject(value)
     ? normalizePlainObject(value, depth, state, cfg)
