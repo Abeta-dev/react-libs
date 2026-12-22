@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/core` & `@abeta.dev/core/utils` (`parseCacheEpochHeader`, `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, `createScopedHeaderStore`):** Added four pure RSC/Node-safe cache-epoch and session-store utilities (transparently re-exported via `@abeta.dev/ui/utils`): `parseCacheEpochHeader` (`g:<uint>:u:<uint>`) & `createLiveCacheInvalidator` (monotonic global/user epoch tracking, `createVersionCacheEvictor` composition, `AbortController`-backed lifecycle-safe deploy polling with `visibilitychange` deadband throttling, and clean `stop()`/`dispose()`), `createApiVersionStore` (cached frozen-snapshot reactive `X-App-Version`/`X-API-Version` observer compatible with `useSyncExternalStore`), `createSignOutStateWiper` (deterministic allowlisted `localStorage`/`sessionStorage` wiping with `preserveKeys`, bounded-timeout IndexedDB deletion, Cache Storage prefix cleanup, and `onClear` hooks returning `SignOutWipeReport`), and `createScopedHeaderStore` (validated active tenant/workspace/org HTTP header store with optional storage persistence, cross-tab sync, and non-bypassable ASCII/CRLF header-injection protection).
+
 ## [0.35.0] - 2026-12-22
 
 ### Added
