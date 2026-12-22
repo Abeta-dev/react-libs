@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 26 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 32 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -57,11 +57,14 @@ const ZERO_RADIX_LEAVES = [
   'hooks/use-toast',
   'accessible-tab-bar',
   'app-splash-screen',
+  'async-combobox',
   'badge',
   'card',
   'chip',
   'countdown-undo-toast',
+  'country-picker',
   'data-table',
+  'delta-pill',
   'empty-state',
   'error-boundary',
   'expiry-alert-strip',
@@ -72,11 +75,13 @@ const ZERO_RADIX_LEAVES = [
   'native-select',
   'network-status-banner',
   'pdf-canvas',
+  'percentage-split-editor',
   'rag-badge',
   'range-inputs',
   'range-slider',
   'responsive-dialog',
   'skeleton',
+  'sparkline',
   'table',
   'textarea',
 ];
@@ -121,6 +126,11 @@ const UI_LEAF_BUNDLES = [
   { file: 'skeleton.js', allow: [] },
   { file: 'label.js', allow: [] },
   { file: 'textarea.js', allow: [] },
+  { file: 'country-picker.js', allow: [] },
+  { file: 'percentage-split-editor.js', allow: [] },
+  { file: 'async-combobox.js', allow: [] },
+  { file: 'delta-pill.js', allow: [] },
+  { file: 'sparkline.js', allow: [] },
   { file: 'hooks.js', allow: [] },
   { file: 'utils.js', allow: [] },
 ];
@@ -267,7 +277,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 27 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 32 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

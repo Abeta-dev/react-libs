@@ -124,6 +124,11 @@ import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
 import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
 import { NativeSelect } from "../../packages/ui/src/forms/native-select";
 import { CountdownUndoToast } from "../../packages/ui/src/feedback/countdown-undo-toast";
+import { CountryPicker } from "../../packages/ui/src/forms/country-picker";
+import { PercentageSplitEditor } from "../../packages/ui/src/forms/percentage-split-editor";
+import { AsyncCombobox } from "../../packages/ui/src/forms/async-combobox";
+import { DeltaPill } from "../../packages/ui/src/data-display/delta-pill";
+import { Sparkline } from "../../packages/ui/src/data-display/sparkline";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -540,6 +545,24 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "CountryPicker",
+      element: <CountryPicker label="SSR Country" defaultValue="IN" />,
+    },
+    {
+      name: "PercentageSplitEditor",
+      element: (
+        <PercentageSplitEditor
+          legend="SSR Split"
+          options={[
+            { value: "us", label: "United States" },
+            { value: "in", label: "India" },
+          ]}
+          defaultRows={[{ key: "us", percentage: 60 }]}
+          showNormalize
+        />
+      ),
+    },
+    {
       name: "RangeSlider",
       element: (
         <RangeSlider
@@ -549,6 +572,23 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           onChange={() => {}}
         />
       ),
+    },
+    {
+      name: "AsyncCombobox",
+      element: (
+        <AsyncCombobox
+          label="SSR Async Search"
+          onSearch={async () => []}
+        />
+      ),
+    },
+    {
+      name: "DeltaPill",
+      element: <DeltaPill value={12.4} />,
+    },
+    {
+      name: "Sparkline",
+      element: <Sparkline data={[10, 15, 13, 22, 28]} showLastDot />,
     },
     {
       name: "AppSplashScreen",

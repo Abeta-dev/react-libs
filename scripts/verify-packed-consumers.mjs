@@ -352,6 +352,11 @@ const importTargets = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/country-picker\`,
+  \`\${uiPkgName}/percentage-split-editor\`,
+  \`\${uiPkgName}/async-combobox\`,
+  \`\${uiPkgName}/delta-pill\`,
+  \`\${uiPkgName}/sparkline\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   indiaPkgName,
@@ -440,6 +445,11 @@ const clientEntrypoints = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/country-picker\`,
+  \`\${uiPkgName}/percentage-split-editor\`,
+  \`\${uiPkgName}/async-combobox\`,
+  \`\${uiPkgName}/delta-pill\`,
+  \`\${uiPkgName}/sparkline\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -686,7 +696,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 27 zero-Radix subpaths incl. range-slider, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 32 zero-Radix subpaths incl. range-slider, country-picker, percentage-split-editor, async-combobox, delta-pill, sparkline, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -740,6 +750,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { CountryPicker } from '@abeta.dev/ui/country-picker';
+import { PercentageSplitEditor } from '@abeta.dev/ui/percentage-split-editor';
+import { AsyncCombobox } from '@abeta.dev/ui/async-combobox';
+import { DeltaPill } from '@abeta.dev/ui/delta-pill';
+import { Sparkline } from '@abeta.dev/ui/sparkline';
 
 const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
 
@@ -785,6 +800,15 @@ export function TypecheckedZeroRadixApp() {
       <Skeleton className="h-4 w-24" />
       <SkeletonList count={2} />
       <Textarea aria-label="Notes" defaultValue="" />
+      <CountryPicker label="Country" defaultValue="IN" />
+      <PercentageSplitEditor
+        legend="Split"
+        options={[{ value: 'us', label: 'United States' }]}
+        defaultRows={[{ key: 'us', percentage: 100 }]}
+      />
+      <AsyncCombobox label="Search" onSearch={async () => []} />
+      <DeltaPill value={12.4} />
+      <Sparkline data={[4, 8, 6, 12]} showLastDot />
       <MobileBottomNav
         items={[{ id: 'home', label: 'Home', icon: DummyNavIcon }]}
         activeId="home"
@@ -807,7 +831,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 27 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 32 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/country-picker, @abeta.dev/ui/percentage-split-editor, @abeta.dev/ui/async-combobox, @abeta.dev/ui/delta-pill, @abeta.dev/ui/sparkline, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -853,6 +877,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { CountryPicker } from '@abeta.dev/ui/country-picker';
+import { PercentageSplitEditor } from '@abeta.dev/ui/percentage-split-editor';
+import { AsyncCombobox } from '@abeta.dev/ui/async-combobox';
+import { DeltaPill } from '@abeta.dev/ui/delta-pill';
+import { Sparkline } from '@abeta.dev/ui/sparkline';
 
 const DummyNavIcon = ({ className }) => React.createElement('span', { className });
 
@@ -899,6 +928,15 @@ export function ZeroPeerApp() {
     React.createElement(PdfCanvasViewer, { file: '/invoice.pdf' }),
     React.createElement(Skeleton, { className: 'h-4 w-24' }),
     React.createElement(Textarea, { 'aria-label': 'Notes', defaultValue: '' }),
+    React.createElement(CountryPicker, { label: 'Country', defaultValue: 'IN' }),
+    React.createElement(PercentageSplitEditor, {
+      legend: 'Split',
+      options: [{ value: 'us', label: 'United States' }],
+      defaultRows: [{ key: 'us', percentage: 100 }],
+    }),
+    React.createElement(AsyncCombobox, { label: 'Async Search', onSearch: async () => [] }),
+    React.createElement(DeltaPill, { value: 12.4 }),
+    React.createElement(Sparkline, { data: [4, 8, 6, 12], showLastDot: true }),
     React.createElement(MobileBottomNav, {
       items: [{ id: 'home', label: 'Home', icon: DummyNavIcon }],
       activeId: 'home',
