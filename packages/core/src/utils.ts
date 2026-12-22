@@ -26,9 +26,20 @@ export * from "./lib/timezone";
 export * from "./lib/clipboard";
 export * from "./lib/chunk-recovery";
 export * from "./lib/version-cache-evictor";
+export * from "./lib/live-cache-invalidator";
+export * from "./lib/api-version-store";
+export * from "./lib/sign-out-state-wiper";
+export * from "./lib/scoped-header-store";
 export * from "./lib/webview";
 export * from "./lib/date-normalizer";
-export * from "./lib/clock-skew";
+export {
+  createServerClockOffsetTracker,
+  type ServerClockOffsetOptions,
+  type ServerClockOffsetSnapshot,
+  type ServerClockOffsetTracker,
+} from "./lib/clock-skew";
+export * from "./lib/dual-transport-client";
+export * from "./lib/slot-uploader";
 export * from "./lib/safe-markdown";
 export * from "./lib/template-variables";
 export * from "./lib/timeline-reconciler";

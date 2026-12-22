@@ -165,6 +165,8 @@ const SCOPED_CHECKS = [
       'packages/core/dist/index.cjs',
       'packages/core/dist/utils.js',
       'packages/core/dist/utils.cjs',
+      'packages/core/dist/media.js',
+      'packages/core/dist/media.cjs',
     ],
     cssFiles: [],
   },

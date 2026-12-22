@@ -14,11 +14,12 @@ export default defineConfig((options) => {
   }
 
   return [
-    // 1. Universal / Server-Safe Pure Utilities (Zero React, Zero 'use client' directive)
+    // 1. Universal / Server-Safe Pure Utilities & Media Codecs (Zero React, Zero 'use client' directive)
     {
       entry: {
         index: "src/index.ts",
         utils: "src/utils.ts",
+        media: "src/media/index.ts",
       },
       format: ["esm", "cjs"],
       dts: true,
