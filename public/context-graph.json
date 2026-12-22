@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1554,
-    "edges": 2237,
+    "nodes": 1586,
+    "edges": 2269,
     "ragChunks": 131,
     "deprecations": 7,
     "adrs": 7,
@@ -76,6 +76,9 @@
         "pwa",
         "csv",
         "xlsx",
+        "media",
+        "exif",
+        "thumbhash",
         "typescript",
         "abeta"
       ],
@@ -2053,6 +2056,296 @@
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
       "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/core/media",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": "./media",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 34
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:Canvas2DContextLike",
+      "type": "Symbol",
+      "name": "Canvas2DContextLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:CanvasSurfaceLike",
+      "type": "Symbol",
+      "name": "CanvasSurfaceLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_FALLBACK_JPEG_QUALITY",
+      "type": "Symbol",
+      "name": "DEFAULT_FALLBACK_JPEG_QUALITY",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_IMAGE_QUALITY",
+      "type": "Symbol",
+      "name": "DEFAULT_IMAGE_QUALITY",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_IMAGE_DIMENSION",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_IMAGE_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_BYTES",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_DIMENSION",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_PIXELS",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_PIXELS",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DecodedImageLike",
+      "type": "Symbol",
+      "name": "DecodedImageLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ExifOrientationMatrix",
+      "type": "Symbol",
+      "name": "ExifOrientationMatrix",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerRequest",
+      "type": "Symbol",
+      "name": "ImageCompressWorkerRequest",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerResponse",
+      "type": "Symbol",
+      "name": "ImageCompressWorkerResponse",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageOutputMimeType",
+      "type": "Symbol",
+      "name": "ImageOutputMimeType",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_BYTES",
+      "type": "Symbol",
+      "name": "MAX_THUMBHASH_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_DIMENSION",
+      "type": "Symbol",
+      "name": "MAX_THUMBHASH_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MIN_THUMBHASH_BYTES",
+      "type": "Symbol",
+      "name": "MIN_THUMBHASH_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ThumbHashAverageRgba",
+      "type": "Symbol",
+      "name": "ThumbHashAverageRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ThumbHashRgbaImage",
+      "type": "Symbol",
+      "name": "ThumbHashRgbaImage",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:compressImageBlob",
+      "type": "Symbol",
+      "name": "compressImageBlob",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:computeTargetDimensions",
+      "type": "Symbol",
+      "name": "computeTargetDimensions",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createImageCompressWorkerHandler",
+      "type": "Symbol",
+      "name": "createImageCompressWorkerHandler",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:decodeThumbHashBase64",
+      "type": "Symbol",
+      "name": "decodeThumbHashBase64",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:encodeThumbHashBase64",
+      "type": "Symbol",
+      "name": "encodeThumbHashBase64",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:getExifOrientationTransform",
+      "type": "Symbol",
+      "name": "getExifOrientationTransform",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:readJpegExifOrientation",
+      "type": "Symbol",
+      "name": "readJpegExifOrientation",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:rgbaToThumbHash",
+      "type": "Symbol",
+      "name": "rgbaToThumbHash",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:shouldFallbackWebpToPng",
+      "type": "Symbol",
+      "name": "shouldFallbackWebpToPng",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToApproximateAspectRatio",
+      "type": "Symbol",
+      "name": "thumbHashToApproximateAspectRatio",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToAverageRgba",
+      "type": "Symbol",
+      "name": "thumbHashToAverageRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToDataUrl",
+      "type": "Symbol",
+      "name": "thumbHashToDataUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToRgba",
+      "type": "Symbol",
+      "name": "thumbHashToRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
     },
     {
       "id": "urn:abeta:skill:react-libs-core",
@@ -16456,6 +16749,167 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:useTableKeyboardNav",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core/media",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:Canvas2DContextLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CanvasSurfaceLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_FALLBACK_JPEG_QUALITY",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_IMAGE_QUALITY",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_IMAGE_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_PIXELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DecodedImageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExifOrientationMatrix",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerRequest",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerResponse",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageOutputMimeType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MIN_THUMBHASH_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ThumbHashAverageRgba",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ThumbHashRgbaImage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:compressImageBlob",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeTargetDimensions",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createImageCompressWorkerHandler",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:decodeThumbHashBase64",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:encodeThumbHashBase64",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:getExifOrientationTransform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:readJpegExifOrientation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:rgbaToThumbHash",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:shouldFallbackWebpToPng",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToApproximateAspectRatio",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToAverageRgba",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToDataUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToRgba",
       "relation": "exports_symbol"
     },
     {
