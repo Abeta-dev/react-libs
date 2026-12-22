@@ -28,6 +28,11 @@ export * from "./lib/version-cache-evictor";
 export * from "./lib/webview";
 export * from "./lib/date-normalizer";
 export * from "./lib/clock-skew";
+export * from "./lib/safe-markdown";
+export * from "./lib/template-variables";
+export * from "./lib/timeline-reconciler";
+export * from "./lib/dwell-tracker";
+export * from "./lib/countries";
 export {
   buildPrintDocumentHtml,
   printHtmlDocument,
