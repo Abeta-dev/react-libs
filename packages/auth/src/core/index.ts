@@ -46,3 +46,18 @@ export {
   type ImpersonationErrorCode,
   type ImpersonationMode,
 } from './impersonation';
+export {
+  createOAuthStateStore,
+  type OAuthStateConsumeFailureReason,
+  type OAuthStateConsumeResult,
+  type OAuthStateStorage,
+  type OAuthStateStore,
+  type OAuthStateStoreOptions,
+} from './oauth-state-store';
+export {
+  createSessionHint,
+  type SessionHint,
+  type SessionHintListener,
+  type SessionHintOptions,
+  type SessionHintStorage,
+} from './session-hint';

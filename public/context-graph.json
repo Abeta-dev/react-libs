@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1410,
-    "edges": 1958,
+    "nodes": 1422,
+    "edges": 1978,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -9820,7 +9820,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 114
+      "symbolCount": 125
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -10336,6 +10336,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "type": "Symbol",
+      "name": "OAuthStateConsumeFailureReason",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "type": "Symbol",
+      "name": "OAuthStateStorage",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "type": "Symbol",
+      "name": "OAuthStateStore",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:OtpForm",
       "type": "Symbol",
       "name": "OtpForm",
@@ -10393,6 +10420,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:ResetPasswordParams",
       "type": "Symbol",
       "name": "ResetPasswordParams",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "type": "Symbol",
+      "name": "SessionHint",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "type": "Symbol",
+      "name": "SessionHintListener",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
+      "type": "Symbol",
+      "name": "SessionHintStorage",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -10462,9 +10516,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "type": "Symbol",
+      "name": "createOAuthStateStore",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
       "type": "Symbol",
       "name": "createPermissionEvaluator",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
+      "type": "Symbol",
+      "name": "createSessionHint",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -10668,7 +10740,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 41
+      "symbolCount": 52
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -10968,7 +11040,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 8
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsContextValue",
@@ -10998,6 +11070,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:RoutePingThrottleScope",
+      "type": "Symbol",
+      "name": "RoutePingThrottleScope",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:TrackArea",
       "type": "Symbol",
       "name": "TrackArea",
@@ -11010,6 +11091,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:useAnalytics",
       "type": "Symbol",
       "name": "useAnalytics",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:useThrottledRoutePing",
+      "type": "Symbol",
+      "name": "useThrottledRoutePing",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics/react",
       "runtime": "client",
@@ -12649,7 +12739,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 8
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsContextValue",
@@ -12679,6 +12769,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:RoutePingThrottleScope",
+      "type": "Symbol",
+      "name": "RoutePingThrottleScope",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:TrackArea",
       "type": "Symbol",
       "name": "TrackArea",
@@ -12691,6 +12790,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:useAnalytics",
       "type": "Symbol",
       "name": "useAnalytics",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:useThrottledRoutePing",
+      "type": "Symbol",
+      "name": "useThrottledRoutePing",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/analytics/react",
       "runtime": "client",
@@ -21160,6 +21268,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:OtpForm",
       "relation": "exports_symbol"
     },
@@ -21191,6 +21314,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ResetPasswordParams",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
       "relation": "exports_symbol"
     },
     {
@@ -21230,7 +21368,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
       "relation": "exports_symbol"
     },
     {
@@ -21471,6 +21619,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:PendingActivation",
       "relation": "exports_symbol"
     },
@@ -21491,12 +21654,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createAuthenticatedFetch",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
       "relation": "exports_symbol"
     },
     {
@@ -21815,12 +22003,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:RoutePingThrottleScope",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:TrackArea",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:useAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:useThrottledRoutePing",
       "relation": "exports_symbol"
     },
     {
@@ -22719,12 +22917,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:RoutePingThrottleScope",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:TrackArea",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:useAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:useThrottledRoutePing",
       "relation": "exports_symbol"
     },
     {
