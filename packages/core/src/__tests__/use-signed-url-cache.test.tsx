@@ -337,6 +337,8 @@ describe("useSignedUrlCache (@abeta.dev/core/hooks)", () => {
   it("ignores invalid entries in batch responses, respects enabled: false, and renders safely under SSR", async () => {
     const resolveBatch = vi.fn(async () => ({
       badEmpty: { url: "   ", expiresAtMs: 999_999 },
+      badJs: { url: "javascript:alert(1)", expiresAtMs: 999_999 },
+      badData: { url: "data:text/html,<script>alert(1)</script>", expiresAtMs: 999_999 },
       badExpiry: { url: "https://cdn.example.com/x", expiresAtMs: Number.NaN },
       missing: null,
       good: { url: "https://cdn.example.com/good", expiresAtMs: 999_999 },
@@ -346,7 +348,7 @@ describe("useSignedUrlCache (@abeta.dev/core/hooks)", () => {
       ({ enabled }) =>
         useSignedUrlCache({
           resolveBatch,
-          ids: ["badEmpty", "badExpiry", "missing", "good"],
+          ids: ["badEmpty", "badJs", "badData", "badExpiry", "missing", "good"],
           enabled,
           now: () => 1_000,
         }),
@@ -365,6 +367,8 @@ describe("useSignedUrlCache (@abeta.dev/core/hooks)", () => {
     expect(result.current.entries.size).toBe(1);
     expect(result.current.getUrl("good")).toBe("https://cdn.example.com/good");
     expect(result.current.getUrl("badEmpty")).toBeUndefined();
+    expect(result.current.getUrl("badJs")).toBeUndefined();
+    expect(result.current.getUrl("badData")).toBeUndefined();
     expect(result.current.getUrl("badExpiry")).toBeUndefined();
 
     function SsrHarness() {
@@ -376,5 +380,61 @@ describe("useSignedUrlCache (@abeta.dev/core/hooks)", () => {
     }
     const html = renderToString(<SsrHarness />);
     expect(html).toContain('data-loading="false"');
+  });
+
+  it("handles React StrictMode double-mount and schedules remaining pre-expiry timers even when an earlier ID fails refresh", async () => {
+    let nowMs = 10_000;
+    let call = 0;
+    let failDueNow = false;
+    const resolveBatch = vi.fn(async (ids: string[]) => {
+      call += 1;
+      if (failDueNow && ids.includes("due-now")) {
+        throw new Error("transient refresh error");
+      }
+      const out: Record<string, SignedUrlEntry> = {};
+      for (const id of ids) {
+        out[id] = {
+          url: `https://cdn.example.com/${id}?c=${call}`,
+          expiresAtMs: id === "due-now" ? nowMs + 70_000 : nowMs + 100_000,
+        };
+      }
+      return out;
+    });
+
+    const onError = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useSignedUrlCache({
+          resolveBatch,
+          ids: ["due-now", "later"],
+          refreshSkewMs: 60_000,
+          now: () => nowMs,
+          onError,
+        }),
+      { wrapper: React.StrictMode }
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.getUrl("later")).toContain("later");
+
+    // Advance 10s: due-now hits refresh and fails, later must STILL refresh at +40s
+    failDueNow = true;
+    nowMs += 10_000;
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    expect(onError).toHaveBeenCalled();
+
+    const callsBeforeLater = resolveBatch.mock.calls.length;
+    nowMs += 30_000;
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await Promise.resolve();
+    });
+    expect(resolveBatch.mock.calls.length).toBeGreaterThan(callsBeforeLater);
   });
 });

@@ -265,4 +265,42 @@ describe("useDwellReadObserver (@abeta.dev/core/hooks)", () => {
     const html = renderToString(<SsrHarness />);
     expect(html).toContain("SSR Item");
   });
+
+  it("clamps dwellMs to 32-bit max, cancels timers on pagehide, and bounds refCallbacks in O(1)", () => {
+    const onRead = vi.fn();
+    const { result } = renderHook(() =>
+      useDwellReadObserver({ onRead, dwellMs: 3_000_000_000, scopeKey: "initial" })
+    );
+    const obs = MockIntersectionObserver.instances[0]!;
+    const el = document.createElement("div");
+
+    act(() => {
+      result.current.observe("long", el);
+      obs.emit(el, true, 1);
+      vi.advanceTimersByTime(10_000);
+    });
+    // Must not overflow 32-bit setTimeout and fire in 1ms
+    expect(onRead).not.toHaveBeenCalled();
+
+    // pagehide cancels pending timers
+    const onRead2 = vi.fn();
+    const { result: r2 } = renderHook(() => useDwellReadObserver({ onRead: onRead2, dwellMs: 400 }));
+    const obs2 = MockIntersectionObserver.instances[1]!;
+    const el2 = document.createElement("div");
+    act(() => {
+      r2.current.observe("p1", el2);
+      obs2.emit(el2, true, 1);
+      vi.advanceTimersByTime(200);
+      window.dispatchEvent(new Event("pagehide"));
+      vi.advanceTimersByTime(500);
+    });
+    expect(onRead2).not.toHaveBeenCalled();
+
+    // High-cardinality getRef stays O(1)
+    const started = performance.now();
+    for (let i = 0; i < 1_500; i += 1) {
+      r2.current.getRef(`row-${i}`);
+    }
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });

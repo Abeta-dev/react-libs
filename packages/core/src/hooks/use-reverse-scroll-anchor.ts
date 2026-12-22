@@ -71,13 +71,16 @@ function normalizeThresholdPx(value: number | undefined): number {
 }
 
 function computeIsNearBottom(el: HTMLElement, thresholdPx: number): boolean {
-  return el.scrollHeight - el.scrollTop - el.clientHeight <= thresholdPx;
+  const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+  return Number.isFinite(distance) ? distance <= thresholdPx : true;
 }
 
 function applyScrollRestore(el: HTMLElement, snapshot: ScrollPrependSnapshot): number {
   const delta = el.scrollHeight - snapshot.scrollHeight;
-  if (delta !== 0) {
-    el.scrollTop = Math.max(0, snapshot.scrollTop + delta);
+  if (!Number.isFinite(delta) || delta === 0) return 0;
+  const nextTop = snapshot.scrollTop + delta;
+  if (Number.isFinite(nextTop)) {
+    el.scrollTop = Math.max(0, nextTop);
   }
   return delta;
 }
@@ -122,7 +125,8 @@ function usePrependActions<T extends HTMLElement>(
     (behavior: ScrollBehavior = "auto"): void => {
       const el = getActiveElement();
       if (!el) return;
-      const targetTop = Math.max(0, el.scrollHeight - el.clientHeight);
+      const rawTarget = el.scrollHeight - el.clientHeight;
+      const targetTop = Number.isFinite(rawTarget) ? Math.max(0, rawTarget) : 0;
       if (behavior === "smooth" && typeof el.scrollTo === "function") {
         el.scrollTo({ top: targetTop, behavior: "smooth" });
         return;

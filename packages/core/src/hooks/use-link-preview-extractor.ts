@@ -61,6 +61,7 @@ interface FetchRuntimeRefs<TPreview> {
 
 const DEFAULT_DEBOUNCE_MS = 350;
 const DEFAULT_MAX_CACHE_ENTRIES = 32;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 const EMPTY_PREVIEW_STATE = Object.freeze({
   resolvedUrl: null,
   preview: null,
@@ -70,7 +71,7 @@ const EMPTY_PREVIEW_STATE = Object.freeze({
 
 function clampDebounceMs(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? value
+    ? Math.min(MAX_TIMEOUT_MS, Math.floor(value))
     : DEFAULT_DEBOUNCE_MS;
 }
 
@@ -170,6 +171,7 @@ function usePreviewFetchEffect<TPreview>(
   isDismissed: boolean,
   safeDebounceMs: number,
   scopeKey: string | undefined,
+  resetEpoch: number,
   refs: FetchRuntimeRefs<TPreview>,
   setState: React.Dispatch<React.SetStateAction<PreviewState<TPreview>>>
 ): void {
@@ -201,6 +203,7 @@ function usePreviewFetchEffect<TPreview>(
     enabled,
     safeDebounceMs,
     scopeKey,
+    resetEpoch,
     fetchPreviewRef,
     onErrorRef,
     cacheRef,
@@ -260,6 +263,7 @@ export function useLinkPreviewExtractor<TPreview>(
 
   const [state, setState] = React.useState<PreviewState<TPreview>>(EMPTY_PREVIEW_STATE);
   const [dismissedUrl, setDismissedUrl] = React.useState<string | null>(null);
+  const [resetEpoch, setResetEpoch] = React.useState(0);
   const refs = usePreviewRuntimeRefs(fetchPreview, onError, safeMaxCache, cacheErrors, detectedUrl);
 
   React.useEffect(() => {
@@ -276,7 +280,7 @@ export function useLinkPreviewExtractor<TPreview>(
   }, [detectedUrl, dismissedUrl]);
 
   const isDismissed = detectedUrl !== null && dismissedUrl === detectedUrl;
-  usePreviewFetchEffect(enabled, detectedUrl, isDismissed, safeDebounceMs, scopeKey, refs, setState);
+  usePreviewFetchEffect(enabled, detectedUrl, isDismissed, safeDebounceMs, scopeKey, resetEpoch, refs, setState);
 
   const dismiss = React.useCallback(() => {
     const current = refs.detectedUrlRef.current;
@@ -287,6 +291,7 @@ export function useLinkPreviewExtractor<TPreview>(
   const reset = React.useCallback(() => {
     setDismissedUrl(null);
     setState(EMPTY_PREVIEW_STATE);
+    setResetEpoch((n) => n + 1);
   }, []);
 
   const clearCache = React.useCallback(() => {

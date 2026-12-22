@@ -58,6 +58,13 @@ describe("extractFirstSafeUrl & useLinkPreviewExtractor (@abeta.dev/core)", () =
       expect(extractFirstSafeUrl("[xss](javascript:alert(1)) and https://safe.example.com/path")).toBe(
         "https://safe.example.com/path"
       );
+
+      // O(N) linear time on 32K trailing closing parens
+      const started = performance.now();
+      expect(extractFirstSafeUrl(`https://abeta.dev/docs${")".repeat(32_000)}`)).toBe(
+        "https://abeta.dev/docs"
+      );
+      expect(performance.now() - started).toBeLessThan(150);
     });
   });
 
@@ -341,5 +348,70 @@ describe("extractFirstSafeUrl & useLinkPreviewExtractor (@abeta.dev/core)", () =
     }
     const html = renderToString(<SsrHarness />);
     expect(html).toContain('data-url="https://abeta.dev/docs"');
+  });
+
+  it("clamps debounceMs to 32-bit max and aborts/retries cleanly on reset()", async () => {
+    let attempt = 0;
+    const fetchPreview = vi.fn((url: string) => {
+      attempt += 1;
+      if (attempt === 1) return Promise.reject(new Error("boom"));
+      return Promise.resolve({ title: "Retried", url });
+    });
+
+    const { result } = renderHook(() =>
+      useLinkPreviewExtractor<DemoPreview>({
+        text: "https://retry.example.com/p",
+        fetchPreview,
+        debounceMs: 0,
+      })
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.error?.message).toBe("boom");
+
+    await act(async () => {
+      result.current.reset();
+      await Promise.resolve();
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.preview?.title).toBe("Retried");
+
+    // In-flight request is aborted when reset() is called mid-flight
+    let inFlightSignal: AbortSignal | undefined;
+    const hangingFetch = vi.fn(
+      (_url: string, signal: AbortSignal) =>
+        new Promise<DemoPreview | null>(() => {
+          inFlightSignal = signal;
+        })
+    );
+    const { result: r2 } = renderHook(() =>
+      useLinkPreviewExtractor<DemoPreview>({
+        text: "https://hang.example.com/p",
+        fetchPreview: hangingFetch,
+        debounceMs: 0,
+      })
+    );
+    expect(inFlightSignal?.aborted).toBe(false);
+    const firstSignal = inFlightSignal;
+    act(() => {
+      r2.current.reset();
+    });
+    expect(firstSignal?.aborted).toBe(true);
+
+    // 32-bit overflow clamp: debounceMs > 2^31 - 1 must NOT fire in 1ms
+    const slowFetch = vi.fn(async () => null);
+    renderHook(() =>
+      useLinkPreviewExtractor<DemoPreview>({
+        text: "https://clamp.example.com/p",
+        fetchPreview: slowFetch,
+        debounceMs: 3_000_000_000,
+      })
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    expect(slowFetch).not.toHaveBeenCalled();
   });
 });

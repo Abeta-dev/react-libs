@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { extractErrorMessage } from "../lib/http";
+import { safeHttpUrl } from "../lib/url";
 
 export interface SignedUrlEntry {
-  /** Resolved signed URL. */
+  /** Resolved signed HTTP(S) URL. */
   url: string;
   /** Expiration timestamp in milliseconds since Unix epoch. */
   expiresAtMs: number;
@@ -67,10 +68,10 @@ interface CacheInternals {
   inFlight: Map<string, Promise<void>>;
   generations: Map<string, number>;
   attemptedExpiry: Map<string, number>;
+  activeRuns: Set<symbol>;
   epoch: number;
   mounted: boolean;
   controller: AbortController | null;
-  activeRuns: number;
 }
 
 interface CacheRuntimeConfig {
@@ -133,14 +134,17 @@ function readValidEntry(
   batch: Record<string, SignedUrlEntry | null | undefined>,
   id: string
 ): SignedUrlEntry | null {
+  if (!Object.hasOwn(batch, id)) return null;
   const raw = Object.getOwnPropertyDescriptor(batch, id)?.value;
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
-  const url = Object.getOwnPropertyDescriptor(record, "url")?.value;
+  const rawUrl = Object.getOwnPropertyDescriptor(record, "url")?.value;
   const expiresAtMs = Object.getOwnPropertyDescriptor(record, "expiresAtMs")?.value;
-  if (typeof url !== "string" || url.trim().length === 0) return null;
+  if (typeof rawUrl !== "string") return null;
+  const safeUrl = safeHttpUrl(rawUrl);
+  if (!safeUrl) return null;
   if (typeof expiresAtMs !== "number" || !Number.isFinite(expiresAtMs)) return null;
-  return { url, expiresAtMs };
+  return { url: safeUrl, expiresAtMs };
 }
 
 function computeRefreshAtMs(expiresAtMs: number, resolvedAtMs: number, skewMs: number): number {
@@ -172,6 +176,9 @@ function evictExcessRecords(internals: CacheInternals, maxEntries: number): bool
     if (oldest === undefined) break;
     internals.records.delete(oldest);
     internals.attemptedExpiry.delete(oldest);
+    if (!internals.inFlight.has(oldest)) {
+      internals.generations.delete(oldest);
+    }
     evicted = true;
   }
   return evicted;
@@ -263,21 +270,21 @@ function clearInFlightIds(
 
 async function resolveMissingChunks(
   missing: string[],
+  controller: AbortController,
   internals: CacheInternals,
   configRef: React.RefObject<CacheRuntimeConfig>,
   setEntries: React.Dispatch<React.SetStateAction<ReadonlyMap<string, SignedUrlEntry>>>,
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>,
   promiseBox: { current: Promise<void> | null }
 ): Promise<void> {
-  const controller = getOrCreateController(internals);
-  if (!controller) return;
   const capturedEpoch = internals.epoch;
   const capturedGens = new Map<string, number>();
   for (const id of missing) {
     capturedGens.set(id, internals.generations.get(id) ?? 0);
   }
 
-  internals.activeRuns += 1;
+  const runToken = Symbol("signed-url-run");
+  internals.activeRuns.add(runToken);
   setIsLoading(true);
   try {
     const chunks = sliceIntoBatches(missing, configRef.current.batchSize);
@@ -288,8 +295,8 @@ async function resolveMissingChunks(
     }
   } finally {
     clearInFlightIds(missing, internals, promiseBox.current);
-    internals.activeRuns = Math.max(0, internals.activeRuns - 1);
-    if (internals.mounted) setIsLoading(internals.activeRuns > 0);
+    internals.activeRuns.delete(runToken);
+    if (internals.mounted) setIsLoading(internals.activeRuns.size > 0);
   }
 }
 
@@ -348,32 +355,54 @@ function usePreExpiryRefreshEffect(
     const targetIds = hasExplicitIds ? normalizedIds : Array.from(internals.records.keys());
     if (targetIds.length === 0) return;
 
-    const { dueIds, nextDelayMs } = computeNextRefreshPlan(
-      targetIds,
-      internals,
-      configRef.current.now(),
-      safeSkewMs
-    );
-    if (dueIds.length > 0) {
-      triggerDueRefresh(dueIds, internals, ensure);
-      return;
-    }
-    if (nextDelayMs === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
 
-    const timer = globalThis.setTimeout(() => {
-      const plan = computeNextRefreshPlan(
-        targetIds,
-        internals,
-        configRef.current.now(),
-        configRef.current.refreshSkewMs
-      );
-      if (plan.dueIds.length > 0) triggerDueRefresh(plan.dueIds, internals, ensure);
-    }, nextDelayMs);
+    const evaluateAndSchedule = (skewMs: number) => {
+      if (cancelled) return;
+      const plan = computeNextRefreshPlan(targetIds, internals, configRef.current.now(), skewMs);
+      if (plan.dueIds.length > 0) {
+        triggerDueRefresh(plan.dueIds, internals, ensure);
+      }
+      if (plan.nextDelayMs !== null) {
+        timer = globalThis.setTimeout(() => {
+          timer = null;
+          evaluateAndSchedule(configRef.current.refreshSkewMs);
+        }, plan.nextDelayMs);
+      }
+    };
+
+    evaluateAndSchedule(safeSkewMs);
 
     return () => {
-      globalThis.clearTimeout(timer);
+      cancelled = true;
+      if (timer !== null) globalThis.clearTimeout(timer);
     };
   }, [enabled, entries, hasExplicitIds, normalizedIds, safeSkewMs, internalsRef, configRef, ensure]);
+}
+
+function collectResolutionTargets(
+  unique: readonly string[],
+  internals: CacheInternals,
+  nowMs: number,
+  skewMs: number
+): { existingPromises: Set<Promise<void>>; missing: string[] } {
+  const existingPromises = new Set<Promise<void>>();
+  const missing: string[] = [];
+
+  for (const id of unique) {
+    const record = internals.records.get(id);
+    if (record && getEffectiveRefreshAtMs(record, skewMs) > nowMs && record.entry.expiresAtMs > nowMs) {
+      continue;
+    }
+    const inflight = internals.inFlight.get(id);
+    if (inflight) {
+      existingPromises.add(inflight);
+      continue;
+    }
+    missing.push(id);
+  }
+  return { existingPromises, missing };
 }
 
 function useCacheActions(
@@ -387,30 +416,30 @@ function useCacheActions(
     const unique = dedupeIds(requestedIds);
     if (unique.length === 0 || !internals.mounted) return;
 
-    const nowMs = configRef.current.now();
-    const skewMs = configRef.current.refreshSkewMs;
-    const existingPromises = new Set<Promise<void>>();
-    const missing: string[] = [];
-
-    for (const id of unique) {
-      const record = internals.records.get(id);
-      if (record && getEffectiveRefreshAtMs(record, skewMs) > nowMs && record.entry.expiresAtMs > nowMs) {
-        continue;
-      }
-      const inflight = internals.inFlight.get(id);
-      if (inflight) {
-        existingPromises.add(inflight);
-        continue;
-      }
-      missing.push(id);
-    }
+    const { existingPromises, missing } = collectResolutionTargets(
+      unique,
+      internals,
+      configRef.current.now(),
+      configRef.current.refreshSkewMs
+    );
 
     if (missing.length > 0) {
-      const promiseBox: { current: Promise<void> | null } = { current: null };
-      const runPromise = resolveMissingChunks(missing, internals, configRef, setEntries, setIsLoading, promiseBox);
-      promiseBox.current = runPromise;
-      for (const id of missing) internals.inFlight.set(id, runPromise);
-      existingPromises.add(runPromise);
+      const controller = getOrCreateController(internals);
+      if (controller) {
+        const promiseBox: { current: Promise<void> | null } = { current: null };
+        const runPromise = resolveMissingChunks(
+          missing,
+          controller,
+          internals,
+          configRef,
+          setEntries,
+          setIsLoading,
+          promiseBox
+        );
+        promiseBox.current = runPromise;
+        for (const id of missing) internals.inFlight.set(id, runPromise);
+        existingPromises.add(runPromise);
+      }
     }
 
     if (existingPromises.size > 0) await Promise.all(existingPromises);
@@ -442,7 +471,7 @@ function useCacheActions(
     internals.inFlight.clear();
     internals.generations.clear();
     internals.attemptedExpiry.clear();
-    internals.activeRuns = 0;
+    internals.activeRuns.clear();
     setIsLoading(false);
     setEntries(new Map());
   }, [internalsRef, setEntries, setIsLoading]);
@@ -459,10 +488,10 @@ function useSignedUrlLifecycle(
     inFlight: new Map(),
     generations: new Map(),
     attemptedExpiry: new Map(),
+    activeRuns: new Set(),
     epoch: 0,
     mounted: false,
     controller: null,
-    activeRuns: 0,
   });
 
   const configRef = React.useRef<CacheRuntimeConfig>(config);
@@ -483,6 +512,7 @@ function useSignedUrlLifecycle(
       ctrl.abort();
       internals.controller = null;
       internals.inFlight.clear();
+      internals.activeRuns.clear();
     };
   }, []);
 
@@ -498,9 +528,10 @@ function useSignedUrlLifecycle(
 /**
  * Chunked batch resolver and pre-expiry LRU cache for signed media URLs.
  *
- * Supports bounded LRU eviction (`maxEntries`), concurrent request coalescing,
- * proactive pre-expiry refresh (`refreshSkewMs`), single-ID invalidation on 403/load errors,
- * and clean `AbortController` cancellation on unmount.
+ * Supports fail-closed `safeHttpUrl` validation, bounded LRU eviction (`maxEntries`),
+ * concurrent request coalescing, proactive pre-expiry refresh (`refreshSkewMs`) with
+ * 32-bit timer rescheduling, single-ID invalidation on 403/load errors, and clean
+ * `AbortController` cancellation on unmount.
  */
 export function useSignedUrlCache(options: UseSignedUrlCacheOptions): UseSignedUrlCacheResult {
   const { resolveBatch, ids, batchSize, refreshSkewMs, maxEntries, enabled = true, now = Date.now, onError } = options;
@@ -536,9 +567,9 @@ export function useSignedUrlCache(options: UseSignedUrlCacheOptions): UseSignedU
     (id: string): SignedUrlEntry | undefined => {
       if (!id || entries.size === 0) return undefined;
       const entry = entries.get(id);
-      return entry && entry.expiresAtMs > configRef.current.now() ? entry : undefined;
+      return entry && entry.expiresAtMs > now() ? entry : undefined;
     },
-    [entries, configRef]
+    [entries, now]
   );
 
   const getUrl = React.useCallback((id: string): string | undefined => getEntry(id)?.url, [getEntry]);

@@ -155,20 +155,20 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 205,
+    maxRawKb: 215,
     maxGzipKb: 35,
   },
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 134,
-    maxGzipKb: 35,
+    maxRawKb: 154,
+    maxGzipKb: 38,
   },
   {
     file: 'packages/core/dist/hooks.js',
     label: '@abeta.dev/core Hooks (ESM)',
-    maxRawKb: 124,
-    maxGzipKb: 28,
+    maxRawKb: 142,
+    maxGzipKb: 32,
   },
   {
     file: 'packages/ui/dist/index.js',
@@ -213,10 +213,16 @@ const BUDGETS = [
     maxGzipKb: 5,
   },
   {
+    file: 'packages/ui/dist/range-slider.js',
+    label: '@abeta.dev/ui/range-slider',
+    maxRawKb: 16,
+    maxGzipKb: 5,
+  },
+  {
     file: 'packages/ui/dist/data-sheet.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 92,
-    maxGzipKb: 21,
+    maxRawKb: 136,
+    maxGzipKb: 29,
   },
   {
     file: 'packages/ui/dist/info-tip.js',

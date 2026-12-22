@@ -95,8 +95,10 @@ import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 
 // Scoped @abeta.dev/ui Primitives
 import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
+import { AppSplashScreen } from "../../packages/ui/src/feedback/app-splash-screen";
 import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
-import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { ErrorState, PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { NetworkRetryState, NetworkStatusBanner } from "../../packages/ui/src/feedback/network-status-banner";
 import { RagBadge } from "../../packages/ui/src/data-display/rag-badge";
 import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-strip";
 import { FeatureFlagProvider } from "../../packages/auth/src/context/feature-flag-context";
@@ -116,6 +118,7 @@ import {
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
+import { RangeSlider } from "../../packages/ui/src/forms/range-slider";
 import { DataSheet } from "../../packages/ui/src/data-sheet/index";
 import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
 import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
@@ -461,6 +464,23 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "ImpersonationBanner (showActor=false)",
+      element: (
+        <ImpersonationBanner
+          claim={{
+            actorId: "ops_1",
+            actorEmail: "ops@example.com",
+            subjectId: "usr_42",
+            mode: "read_only",
+            expiresAt: 1_800_000_000_000,
+          }}
+          subjectLabel="SSR Tenant"
+          showActor={false}
+          nowMs={1_799_000_000_000}
+        />
+      ),
+    },
+    {
       name: "RangeInputs",
       element: (
         <RangeInputs
@@ -518,6 +538,33 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           onUndo={() => {}}
         />
       ),
+    },
+    {
+      name: "RangeSlider",
+      element: (
+        <RangeSlider
+          label="SSR Price Range"
+          stops={[0, 1000, 5000, 10000, 50000, 100000]}
+          value={[1000, 50000]}
+          onChange={() => {}}
+        />
+      ),
+    },
+    {
+      name: "AppSplashScreen",
+      element: <AppSplashScreen title="SSR Workspace" message="Loading..." />,
+    },
+    {
+      name: "ErrorState",
+      element: <ErrorState title="SSR Error" description="Try again later" actionLabel="Retry" onAction={() => {}} />,
+    },
+    {
+      name: "NetworkStatusBanner",
+      element: <NetworkStatusBanner connectionQuality="slow" dismissible />,
+    },
+    {
+      name: "NetworkRetryState",
+      element: <NetworkRetryState pendingCount={2} onRetry={() => {}} />,
     },
   ];
 
@@ -692,16 +739,17 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     const tableNav = coreUseTableKeyboardNav({ rowCount: 3 });
     const signedUrls = coreUseSignedUrlCache({
       resolveBatch: async () => ({}),
-      enabled: false,
+      ids: [],
+      enabled: true,
     });
     const linkPreview = coreUseLinkPreviewExtractor({
       text: "Docs at https://abeta.dev/docs",
       fetchPreview: async () => null,
-      enabled: false,
+      enabled: true,
     });
     const dwellRead = coreUseDwellReadObserver({
       onRead: () => {},
-      enabled: false,
+      enabled: true,
     });
     const scrollAnchor = coreUseReverseScrollAnchor<HTMLDivElement>();
 
@@ -726,6 +774,20 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         <span>{offline.isOnline ? "online" : "offline"}</span>
         <span>{connection.quality}</span>
         <CoreSonnerToaster />
+        <CountdownUndoToast
+          open={true}
+          message="Hydration deadline test"
+          durationMs={5000}
+          expiresAtMs={1_900_000_000_000}
+          tickIntervalMs={60_000}
+          onUndo={() => {}}
+        />
+        <RangeSlider
+          label="Hydration range"
+          stops={[0, 1000, 5000, 10000]}
+          value={[1000, 5000]}
+          onChange={() => {}}
+        />
       </div>
     );
   }

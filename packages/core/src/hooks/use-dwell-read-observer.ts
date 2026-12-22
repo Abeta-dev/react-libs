@@ -48,7 +48,9 @@ interface ObserverRegistry {
 
 const DEFAULT_THRESHOLD = 0.5;
 const DEFAULT_DWELL_MS = 400;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 const MAX_CACHED_REF_CALLBACKS = 1000;
+const MAX_READ_IDS = 10_000;
 
 function clampThreshold(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
@@ -58,8 +60,16 @@ function clampThreshold(value: number | undefined): number {
 
 function clampDwellMs(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? value
+    ? Math.min(MAX_TIMEOUT_MS, Math.floor(value))
     : DEFAULT_DWELL_MS;
+}
+
+function markIdRead(readIds: Set<string>, id: string): void {
+  if (readIds.size >= MAX_READ_IDS) {
+    const oldest = readIds.values().next().value;
+    if (oldest !== undefined) readIds.delete(oldest);
+  }
+  readIds.add(id);
 }
 
 function readInitialFocusState(): boolean {
@@ -103,7 +113,7 @@ function createDwellGate(
     const handle = globalThis.setTimeout(() => {
       timers.delete(id);
       if (!visibleIds.has(id) || readIds.has(id) || !isEnvironmentReadable(windowFocused)) return;
-      readIds.add(id);
+      markIdRead(readIds, id);
       visibleIds.delete(id);
       onReadComplete(id);
       onReadRef.current(id);
@@ -227,11 +237,15 @@ function useDwellObserverLifecycle(
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onBlur);
+    window.addEventListener("pageshow", onVisibility);
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onBlur);
+      window.removeEventListener("pageshow", onVisibility);
       observer?.disconnect();
       if (registry.observer === observer) registry.observer = null;
       gate.dispose();
@@ -260,15 +274,13 @@ function getOrCreateRefCallback(
   observe: (targetId: string, element: Element | null) => void
 ): (element: Element | null) => void {
   let cb = registry.refCallbacks.get(id);
-  if (!cb) {
-    if (registry.refCallbacks.size >= MAX_CACHED_REF_CALLBACKS) {
-      for (const key of registry.refCallbacks.keys()) {
-        if (!registry.idToElement.has(key)) registry.refCallbacks.delete(key);
-      }
-    }
-    cb = (element: Element | null) => observe(id, element);
-    registry.refCallbacks.set(id, cb);
+  if (cb) return cb;
+  if (registry.refCallbacks.size >= MAX_CACHED_REF_CALLBACKS) {
+    const oldest = registry.refCallbacks.keys().next().value;
+    if (oldest !== undefined) registry.refCallbacks.delete(oldest);
   }
+  cb = (element: Element | null) => observe(id, element);
+  registry.refCallbacks.set(id, cb);
   return cb;
 }
 
@@ -308,9 +320,22 @@ export function useDwellReadObserver(
     reobserveAllUnread(registry);
   }, []);
 
+  const prevScopeKeyRef = React.useRef<string | undefined>(scopeKey);
   React.useEffect(() => {
-    if (scopeKey !== undefined) reset();
+    if (scopeKey !== prevScopeKeyRef.current) {
+      prevScopeKeyRef.current = scopeKey;
+      reset();
+    }
   }, [scopeKey, reset]);
+
+  React.useEffect(() => {
+    const registry = registryRef.current;
+    return () => {
+      registry.idToElement.clear();
+      registry.elementToId.clear();
+      registry.refCallbacks.clear();
+    };
+  }, []);
 
   const observe = React.useCallback(
     (id: string, element: Element | null): void => attachObservedElement(registryRef.current, id, element),

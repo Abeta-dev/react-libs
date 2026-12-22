@@ -17,7 +17,9 @@
     "noFallthroughCasesInSwitch": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@abeta.dev/auth/core": ["./src/core/index.ts"],
+      "@abeta.dev/auth/impersonation-banner": ["./src/components/impersonation-banner.tsx"]
     },
     "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
   },

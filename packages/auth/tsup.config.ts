@@ -7,6 +7,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     react: 'src/react.ts',
+    'impersonation-banner': 'src/components/impersonation-banner.tsx',
     'core/use-click-backpressure': 'src/core/use-click-backpressure.ts',
   },
   format: ['esm', 'cjs'],
