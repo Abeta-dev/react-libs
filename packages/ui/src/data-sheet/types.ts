@@ -202,7 +202,8 @@ export interface DataSheetProps<TData> {
   onLoadMoreError?: ((error: unknown) => void) | undefined;
   /**
    * Maps a row to a tone (`index` is the zero-based visible display row index in the sorted/filtered grid).
-   * Rendered with a border-style cue and screen-reader text on the first data cell, never color alone.
+   * Tints the full row (with opaque composited backgrounds on desktop pinned cells), pairs a
+   * left border-style cue on cell 0, and adds screen-reader text on the first data cell — never color alone.
    */
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Controlled row selection state. */
