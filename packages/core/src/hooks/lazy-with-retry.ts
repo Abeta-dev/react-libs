@@ -21,6 +21,12 @@ export interface LazyWithRetryOptions {
   recoveryOptions?: ChunkRecoveryOptions | undefined;
   /** Automatically trigger throttled hard-reload recovery on exhausted chunk errors (default: `true`). */
   autoRecover?: boolean | undefined;
+  /**
+   * Forwarded to `importWithRetry`: when `true` (default), keeps the Suspense
+   * fallback mounted while a triggered hard-reload navigates the browser instead
+   * of flashing an error boundary. Set to `false` to rethrow immediately.
+   */
+  hangOnReload?: boolean | undefined;
   /** Injectable async delay function for deterministic tests. */
   sleep?: ((ms: number) => Promise<void>) | undefined;
 }
@@ -44,6 +50,7 @@ export function lazyWithRetry<TProps extends object = Record<string, never>>(
       baseDelayMs: options?.baseDelayMs,
       maxDelayMs: options?.maxDelayMs,
       recoveryHandler: handler,
+      hangOnReload: options?.hangOnReload,
       sleep: options?.sleep,
     })
   );
