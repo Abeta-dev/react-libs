@@ -48,7 +48,7 @@ const PACKAGE_DEFS = [
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 27 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 50 standalone UI micro-bundles.',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 32 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./utils & ./hooks Facades over @abeta.dev/core, and 55 standalone UI micro-bundles.',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
@@ -104,6 +104,11 @@ const PACKAGE_DEFS = [
       { subpath: './skeleton', file: 'packages/ui/src/feedback/skeleton.tsx' },
       { subpath: './label', file: 'packages/ui/src/forms/label.tsx' },
       { subpath: './textarea', file: 'packages/ui/src/forms/textarea.tsx' },
+      { subpath: './device-frame', file: 'packages/ui/src/layout/device-frame.tsx' },
+      { subpath: './markdown-inline', file: 'packages/ui/src/data-display/markdown-inline.tsx' },
+      { subpath: './link-preview-card', file: 'packages/ui/src/data-display/link-preview-card.tsx' },
+      { subpath: './composer-command-menu', file: 'packages/ui/src/overlays/composer-command-menu.tsx' },
+      { subpath: './section-anchor-bar', file: 'packages/ui/src/navigation/section-anchor-bar.tsx' },
     ],
   },
   {

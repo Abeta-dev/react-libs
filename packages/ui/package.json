@@ -593,6 +593,56 @@
         "default": "./dist/textarea.cjs"
       }
     },
+    "./device-frame": {
+      "import": {
+        "types": "./dist/device-frame.d.ts",
+        "default": "./dist/device-frame.js"
+      },
+      "require": {
+        "types": "./dist/device-frame.d.cts",
+        "default": "./dist/device-frame.cjs"
+      }
+    },
+    "./markdown-inline": {
+      "import": {
+        "types": "./dist/markdown-inline.d.ts",
+        "default": "./dist/markdown-inline.js"
+      },
+      "require": {
+        "types": "./dist/markdown-inline.d.cts",
+        "default": "./dist/markdown-inline.cjs"
+      }
+    },
+    "./link-preview-card": {
+      "import": {
+        "types": "./dist/link-preview-card.d.ts",
+        "default": "./dist/link-preview-card.js"
+      },
+      "require": {
+        "types": "./dist/link-preview-card.d.cts",
+        "default": "./dist/link-preview-card.cjs"
+      }
+    },
+    "./composer-command-menu": {
+      "import": {
+        "types": "./dist/composer-command-menu.d.ts",
+        "default": "./dist/composer-command-menu.js"
+      },
+      "require": {
+        "types": "./dist/composer-command-menu.d.cts",
+        "default": "./dist/composer-command-menu.cjs"
+      }
+    },
+    "./section-anchor-bar": {
+      "import": {
+        "types": "./dist/section-anchor-bar.d.ts",
+        "default": "./dist/section-anchor-bar.js"
+      },
+      "require": {
+        "types": "./dist/section-anchor-bar.d.cts",
+        "default": "./dist/section-anchor-bar.cjs"
+      }
+    },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
     "./theme.css": "./dist/theme.css",
@@ -760,6 +810,21 @@
       ],
       "textarea": [
         "./dist/textarea.d.ts"
+      ],
+      "device-frame": [
+        "./dist/device-frame.d.ts"
+      ],
+      "markdown-inline": [
+        "./dist/markdown-inline.d.ts"
+      ],
+      "link-preview-card": [
+        "./dist/link-preview-card.d.ts"
+      ],
+      "composer-command-menu": [
+        "./dist/composer-command-menu.d.ts"
+      ],
+      "section-anchor-bar": [
+        "./dist/section-anchor-bar.d.ts"
       ]
     }
   },

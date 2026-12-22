@@ -120,6 +120,11 @@ import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
 import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
 import { NativeSelect } from "../../packages/ui/src/forms/native-select";
 import { CountdownUndoToast } from "../../packages/ui/src/feedback/countdown-undo-toast";
+import { DeviceFrame } from "../../packages/ui/src/layout/device-frame";
+import { MarkdownInline } from "../../packages/ui/src/data-display/markdown-inline";
+import { LinkPreviewCard } from "../../packages/ui/src/data-display/link-preview-card";
+import { ComposerCommandMenu } from "../../packages/ui/src/overlays/composer-command-menu";
+import { SectionAnchorBar } from "../../packages/ui/src/navigation/section-anchor-bar";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -561,6 +566,53 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
     {
       name: "NetworkRetryState",
       element: <NetworkRetryState pendingCount={2} onRetry={() => {}} />,
+    },
+    {
+      name: "DeviceFrame",
+      element: (
+        <DeviceFrame title="SSR Mobile Preview">
+          <div>Preview body</div>
+        </DeviceFrame>
+      ),
+    },
+    {
+      name: "MarkdownInline",
+      element: (
+        <MarkdownInline content="**Bold** *italic* ~~old~~ `code` [link](https://example.com)" />
+      ),
+    },
+    {
+      name: "LinkPreviewCard",
+      element: (
+        <LinkPreviewCard
+          url="https://example.com/guide"
+          title="SSR Link Preview"
+          description="Accessible unfurl card"
+        />
+      ),
+    },
+    {
+      name: "ComposerCommandMenu",
+      element: (
+        <ComposerCommandMenu
+          items={[{ id: "cmd", label: "Insert summary", shortcut: "/summary" }]}
+          onSelect={() => {}}
+        />
+      ),
+    },
+    {
+      name: "SectionAnchorBar",
+      element: (
+        <SectionAnchorBar
+          items={[
+            { id: "overview", label: "Overview" },
+            { id: "metrics", label: "Metrics", badge: 2 },
+          ]}
+          activeId="overview"
+          onSelect={() => {}}
+          scrollSpy
+        />
+      ),
     },
   ];
 

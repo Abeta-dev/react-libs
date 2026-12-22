@@ -216,4 +216,40 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       }
     }
   });
+
+  it("exposes ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, and ./section-anchor-bar as zero-Radix leaves", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const contentLayoutLeaves = [
+      "./device-frame",
+      "./markdown-inline",
+      "./link-preview-card",
+      "./composer-command-menu",
+      "./section-anchor-bar",
+    ] as const;
+
+    for (const sub of contentLayoutLeaves) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/device-frame.js"));
+    if (hasCompiledDist) {
+      for (const sub of contentLayoutLeaves) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+        ]);
+        expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
+      }
+    }
+  });
 });

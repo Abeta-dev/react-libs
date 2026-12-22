@@ -13,7 +13,7 @@ const meta = {
       description: {
         component:
           '**@abeta.dev React Ecosystem (`v0.34.0`)** — 8 modular scoped packages ' +
-          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 49 UI micro-bundles · ' +
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 55 UI micro-bundles · ' +
           'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
@@ -176,7 +176,7 @@ export const ComponentDirectory: Story = {
             {[
               { label: 'v0.34.0', accent: true },
               { label: '8 Scoped Packages' },
-              { label: '49 UI Micro-Bundles' },
+              { label: '55 UI Micro-Bundles' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -194,7 +194,7 @@ export const ComponentDirectory: Story = {
         {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
           <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
-          <StatCard value="49" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
+          <StatCard value="55" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
           <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
           <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
           <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
@@ -229,12 +229,14 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   UI
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (50 Leaf Subpaths)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (55 Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 27 zero-Radix leaves) plus standalone leaves:
+                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 32 zero-Radix leaves) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>, <code>RangeSlider</code>, <code>AppSplashScreen</code>,
-                <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>InfoTip</code>,
+                <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>DeviceFrame</code>,
+                <code>MarkdownInline</code>, <code>LinkPreviewCard</code>, <code>ComposerCommandMenu</code>,
+                <code>SectionAnchorBar</code>, <code>InfoTip</code>,
                 <code>Chip</code>, <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.
               </p>
             </div>
@@ -341,7 +343,7 @@ export const ComponentDirectory: Story = {
             title="Core UI Primitives & Layout"
             tierBadge="@abeta.dev/ui"
             items={[
-              'AspectRatio', 'Calendar', 'Card', 'DateRangePicker', 'DetailGrid', 'Item', 'Kbd',
+              'AspectRatio', 'Calendar', 'Card', 'DateRangePicker', 'DetailGrid', 'DeviceFrame', 'Item', 'Kbd',
               'PageHeader', 'Popover', 'ResizablePanelGroup', 'ScrollArea', 'Separator', 'Typography',
             ]}
           />
@@ -365,7 +367,7 @@ export const ComponentDirectory: Story = {
             items={[
               'Accordion', 'ActiveFilterBadge', 'AmountSummaryCard', 'Avatar', 'Badge', 'Carousel',
               'Chart', 'Collapsible', 'DataSheet', 'DataTable', 'ImageViewer', 'InfoList', 'KPICard',
-              'LineItemsCard', 'MetricTicker', 'PaymentLedger', 'PdfCanvasViewer', 'PdfViewer',
+              'LineItemsCard', 'LinkPreviewCard', 'MarkdownInline', 'MetricTicker', 'PaymentLedger', 'PdfCanvasViewer', 'PdfViewer',
               'QuotaCard', 'RagBadge', 'StatusBadge', 'Table', 'Timeline',
             ]}
           />
@@ -375,7 +377,7 @@ export const ComponentDirectory: Story = {
             title="Feedback, Resilience & Overlays"
             tierBadge="@abeta.dev/ui"
             items={[
-              'Alert', 'AlertDialog', 'AppSplashScreen', 'Banner', 'Command', 'ConfirmDialog',
+              'Alert', 'AlertDialog', 'AppSplashScreen', 'Banner', 'Command', 'ComposerCommandMenu', 'ConfirmDialog',
               'ContextMenu', 'CopyButton', 'CountdownUndoToast', 'CreateEntityPanel', 'Dialog', 'Drawer',
               'DropdownMenu', 'Empty', 'EmptyState', 'ErrorBoundary', 'ErrorState', 'ExpiryAlertStrip',
               'HoverCard', 'InfoTip', 'InstallPwaBanner', 'LoadingState', 'NetworkRetryState',
@@ -392,7 +394,7 @@ export const ComponentDirectory: Story = {
             tierBadge="@abeta.dev/ui"
             items={[
               'AccessibleTabBar', 'Breadcrumb', 'Menubar', 'MobileBottomNav', 'NavigationMenu',
-              'OnboardingPanel', 'Pagination', 'PersonaDropdown', 'Sidebar', 'Stepper', 'Tabs',
+              'OnboardingPanel', 'Pagination', 'PersonaDropdown', 'SectionAnchorBar', 'Sidebar', 'Stepper', 'Tabs',
             ]}
           />
 

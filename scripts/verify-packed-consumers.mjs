@@ -345,6 +345,11 @@ const importTargets = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/device-frame\`,
+  \`\${uiPkgName}/markdown-inline\`,
+  \`\${uiPkgName}/link-preview-card\`,
+  \`\${uiPkgName}/composer-command-menu\`,
+  \`\${uiPkgName}/section-anchor-bar\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   indiaPkgName,
@@ -433,6 +438,11 @@ const clientEntrypoints = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/device-frame\`,
+  \`\${uiPkgName}/markdown-inline\`,
+  \`\${uiPkgName}/link-preview-card\`,
+  \`\${uiPkgName}/composer-command-menu\`,
+  \`\${uiPkgName}/section-anchor-bar\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -696,6 +706,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { DeviceFrame } from '@abeta.dev/ui/device-frame';
+import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
+import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
+import { ComposerCommandMenu } from '@abeta.dev/ui/composer-command-menu';
+import { SectionAnchorBar } from '@abeta.dev/ui/section-anchor-bar';
 
 const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
 
@@ -756,6 +771,12 @@ export function TypecheckedZeroRadixApp() {
       <InstallPwaBanner appName="Portal" storage="local" snoozeTtlMs={259200000} variant="compact" />
       <NetworkStatusBanner connectionQuality="slow" dismissible />
       <NetworkRetryState onRetry={() => {}} />
+      <DeviceFrame title="Preview">
+        <MarkdownInline content="**Ready** [docs](https://example.com)" />
+      </DeviceFrame>
+      <LinkPreviewCard url="https://example.com" title="Example" />
+      <ComposerCommandMenu items={[{ id: 'a', label: 'Action' }]} onSelect={() => {}} />
+      <SectionAnchorBar items={[{ id: 'intro', label: 'Intro' }]} activeId="intro" onSelect={() => {}} />
     </main>
   );
 }
@@ -763,7 +784,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 27 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 32 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas, feedback & content/layout leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -809,6 +830,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { DeviceFrame } from '@abeta.dev/ui/device-frame';
+import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
+import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
+import { ComposerCommandMenu } from '@abeta.dev/ui/composer-command-menu';
+import { SectionAnchorBar } from '@abeta.dev/ui/section-anchor-bar';
 
 const DummyNavIcon = ({ className }) => React.createElement('span', { className });
 
@@ -865,7 +891,11 @@ export function ZeroPeerApp() {
     React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} })),
     React.createElement(InstallPwaBanner, { appName: 'Portal', storage: 'local', snoozeTtlMs: 259200000 }),
     React.createElement(NetworkStatusBanner, { connectionQuality: 'slow', dismissible: true }),
-    React.createElement(NetworkRetryState, { onRetry: () => {} })
+    React.createElement(NetworkRetryState, { onRetry: () => {} }),
+    React.createElement(DeviceFrame, { title: 'Preview' }, React.createElement(MarkdownInline, { content: '**Hello**' })),
+    React.createElement(LinkPreviewCard, { url: 'https://example.com', title: 'Example' }),
+    React.createElement(ComposerCommandMenu, { items: [{ id: 'a', label: 'Action' }], onSelect: () => {} }),
+    React.createElement(SectionAnchorBar, { items: [{ id: 'intro', label: 'Intro' }], activeId: 'intro', onSelect: () => {} })
   );
 }
 `

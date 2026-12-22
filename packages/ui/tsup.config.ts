@@ -87,6 +87,14 @@ const LEAF_BATCH_B: Record<string, string> = {
   textarea: "src/forms/textarea.tsx",
 };
 
+const LEAF_BATCH_C: Record<string, string> = {
+  "device-frame": "src/layout/device-frame.tsx",
+  "markdown-inline": "src/data-display/markdown-inline.tsx",
+  "link-preview-card": "src/data-display/link-preview-card.tsx",
+  "composer-command-menu": "src/overlays/composer-command-menu.tsx",
+  "section-anchor-bar": "src/navigation/section-anchor-bar.tsx",
+};
+
 export default defineConfig((options) => {
   if (!options.watch) {
     rmSync("dist", { recursive: true, force: true });
@@ -95,7 +103,7 @@ export default defineConfig((options) => {
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
     // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
-    // 27 zero-Radix leaf subpaths require zero Radix peers)
+    // 32 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",
@@ -146,6 +154,23 @@ export default defineConfig((options) => {
       external: EXTERNAL,
       async onSuccess() {
         cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_B));
+      },
+    },
+    // 1d. Standalone Client Leaf Micro-Bundles (Batch C — Zero-Radix Content & Layout Leaves)
+    {
+      entry: LEAF_BATCH_C,
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_C));
       },
     },
     // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)

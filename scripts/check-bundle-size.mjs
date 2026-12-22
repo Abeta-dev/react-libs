@@ -248,6 +248,36 @@ const BUDGETS = [
     maxRawKb: 12,
     maxGzipKb: 4,
   },
+  {
+    file: 'packages/ui/dist/device-frame.js',
+    label: '@abeta.dev/ui/device-frame',
+    maxRawKb: 12,
+    maxGzipKb: 4,
+  },
+  {
+    file: 'packages/ui/dist/markdown-inline.js',
+    label: '@abeta.dev/ui/markdown-inline',
+    maxRawKb: 14,
+    maxGzipKb: 4.5,
+  },
+  {
+    file: 'packages/ui/dist/link-preview-card.js',
+    label: '@abeta.dev/ui/link-preview-card',
+    maxRawKb: 14,
+    maxGzipKb: 4.5,
+  },
+  {
+    file: 'packages/ui/dist/composer-command-menu.js',
+    label: '@abeta.dev/ui/composer-command-menu',
+    maxRawKb: 16,
+    maxGzipKb: 5,
+  },
+  {
+    file: 'packages/ui/dist/section-anchor-bar.js',
+    label: '@abeta.dev/ui/section-anchor-bar',
+    maxRawKb: 14,
+    maxGzipKb: 4.5,
+  },
 ];
 
 function formatKb(bytes) {
