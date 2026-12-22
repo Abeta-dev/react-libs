@@ -57,7 +57,10 @@ export function resolvePdfViewerLabels(labels?: PdfViewerLabels): ResolvedPdfVie
     notConfiguredTitle: labels.notConfiguredTitle ?? DEFAULT_PDF_VIEWER_LABELS.notConfiguredTitle,
     notConfiguredMessage:
       labels.notConfiguredMessage ?? DEFAULT_PDF_VIEWER_LABELS.notConfiguredMessage,
-    unsafeUrlMessage: labels.unsafeUrlMessage ?? DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage,
+    unsafeUrlMessage:
+      typeof labels.unsafeUrlMessage === "string" && labels.unsafeUrlMessage.trim().length > 0
+        ? labels.unsafeUrlMessage.trim()
+        : DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage,
     viewerRegionAriaLabel:
       labels.viewerRegionAriaLabel ?? DEFAULT_PDF_VIEWER_LABELS.viewerRegionAriaLabel,
     toolbarAriaLabel: labels.toolbarAriaLabel ?? DEFAULT_PDF_VIEWER_LABELS.toolbarAriaLabel,

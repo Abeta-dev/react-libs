@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Added `--color-abeta-accent-hover` and `--color-abeta-accent-hover-foreground` mappings to `theme.css` (matching `tokens-base.css`) and migrated hover, focus, active, and selected surface classes across `Calendar` (and `DatePickerWithRange`), `CommandItem` (and `AsyncSelect` / `Combobox`), `ContextMenu`, `Dialog`, `DropdownMenu`, `ExpiryAlertStrip`, `Item`, `Menubar`, `MultiSelect`, `NavigationMenu`, `Select`, and `Toggle` from `bg-accent` / `text-accent-foreground` to `bg-abeta-accent-hover` / `text-abeta-accent-hover-foreground` so host applications defining a saturated `--color-accent` never suffer WCAG AA contrast regressions.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
