@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Enhanced `createOfflineRetryQueue` and `useOfflineQueue` with opt-in inspectable `queued | sending | failed` FSM (`retainFailed`, `status`, `attempts`, `lastError`, `retryItem`, `discardItem`, `onItemFailed`), capped exponential backoff (`computeOfflineBackoffMs`, `baseBackoffMs`, `maxBackoffMs`, `nextRetryAt`, `getNextRetryAt`, automatic unmount-safe wake timer in `useOfflineQueue`), strictly-monotonic bounded in-flight discard tombstones (`maxTombstones`), and multi-scope isolation (`scope`, `clearScope`, `clearAll`, `listAll`).
+- Added pure, zero-dependency, session-only binary retry registry `createEphemeralBlobRegistry` (`put`, `get`, `has`, `delete`, `clear`, `size`, `totalBytes`, `keys`) with bounded FIFO `maxEntries`, optional `maxTotalBytes` byte-budget eviction, and exception-isolated `onEvict` callbacks.
+
 ## [0.34.0] - 2026-12-21
 
 ### Security & Fixed

@@ -1,3 +1,14 @@
+import {
+  DEFAULT_MAX_BACKOFF_MS,
+  DEFAULT_MAX_TOMBSTONES,
+  findEarliestPendingRetryAt,
+  isEpochTombstoned,
+  isPendingItemEligible,
+  normalizeNonNegativeMs,
+  normalizePositiveInt,
+  recordBoundedEpoch,
+} from "./offline-queue-helpers";
+
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -116,8 +127,6 @@ export interface OfflineRetryQueue<T> {
   ) => Promise<OfflineRetryFlushResult<T>>;
 }
 
-const DEFAULT_MAX_BACKOFF_MS = 30_000;
-const DEFAULT_MAX_TOMBSTONES = 500;
 const MAX_BACKOFF_EXPONENT = 53;
 
 let fallbackEntrySequence = 0;
@@ -145,7 +154,7 @@ export function classifyHttpRetryStatus(status: number): OfflineRetryDecision {
 
 /**
  * Computes capped exponential backoff in milliseconds:
- * `min(maxBackoffMs, baseBackoffMs * 2^attempts)`.
+ * `min(maxBackoffMs, baseBackoffMs * 2^attempts)`, clamped to finite safe integers.
  */
 export function computeOfflineBackoffMs(
   attempts: number,
@@ -155,8 +164,10 @@ export function computeOfflineBackoffMs(
   if (!Number.isFinite(baseBackoffMs) || baseBackoffMs <= 0) return 0;
   const safeAttempts = Number.isFinite(attempts) ? Math.max(0, Math.floor(attempts)) : 0;
   const safeMax =
-    Number.isFinite(maxBackoffMs) && maxBackoffMs >= 0 ? maxBackoffMs : Number.POSITIVE_INFINITY;
-  return Math.min(safeMax, baseBackoffMs * Math.pow(2, Math.min(safeAttempts, MAX_BACKOFF_EXPONENT)));
+    Number.isFinite(maxBackoffMs) && maxBackoffMs >= 0 ? maxBackoffMs : Number.MAX_SAFE_INTEGER;
+  const raw = baseBackoffMs * Math.pow(2, Math.min(safeAttempts, MAX_BACKOFF_EXPONENT));
+  const finiteRaw = Number.isFinite(raw) ? raw : Number.MAX_SAFE_INTEGER;
+  return Math.min(safeMax, finiteRaw);
 }
 
 function normalizeError(err: unknown): Error {
@@ -189,14 +200,6 @@ export function classifyThrownOfflineError(
   const httpStatus = extractNumericStatus(err);
   const decision = httpStatus !== null ? classifyStatus(httpStatus) : "retry";
   return { status: decision === "drop" ? "drop" : "retry", detail };
-}
-
-function normalizePositiveInt(value: number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
-}
-
-function normalizeNonNegativeMs(value: number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : fallback;
 }
 
 function readOwn(rec: object, key: string): unknown {
@@ -242,6 +245,11 @@ function hydrateEntry<T>(raw: unknown): OfflineRetryEntry<T> | null {
   };
 }
 
+interface InFlightRecord {
+  createdAt: number;
+  scope: string | undefined;
+}
+
 interface RetryQueueRuntimeState<T> {
   storageKey: string;
   explicitStorage: StorageLike | null | undefined;
@@ -261,25 +269,10 @@ interface RetryQueueRuntimeState<T> {
   lastWriteFailed: boolean;
   clearEpoch: number;
   mutationEpoch: number;
-  inFlightEntries: Map<string, number>;
+  inFlightEntries: Map<string, InFlightRecord>;
   tombstones: Map<string, number>;
   scopeClearEpochs: Map<string, number>;
   flushChain: Promise<void>;
-}
-
-function recordBoundedEpoch(
-  map: Map<string, number>,
-  key: string,
-  epoch: number,
-  maxSize: number
-): void {
-  if (map.has(key)) map.delete(key);
-  map.set(key, epoch);
-  while (map.size > maxSize) {
-    const oldest = map.keys().next().value;
-    if (oldest === undefined) break;
-    map.delete(oldest);
-  }
 }
 
 function isEntryTombstoned<T>(
@@ -288,23 +281,24 @@ function isEntryTombstoned<T>(
   flightEpoch: number,
   flightClearEpoch: number
 ): boolean {
-  if (state.clearEpoch !== flightClearEpoch) return true;
-  const idTomb = state.tombstones.get(entry.id);
-  if (idTomb !== undefined && idTomb >= flightEpoch) return true;
-  if (entry.scope !== undefined) {
-    const scopeTomb = state.scopeClearEpochs.get(entry.scope);
-    if (scopeTomb !== undefined && scopeTomb >= flightEpoch) return true;
-  }
-  return false;
+  return isEpochTombstoned({
+    clearEpoch: state.clearEpoch,
+    flightClearEpoch,
+    tombstones: state.tombstones,
+    scopeClearEpochs: state.scopeClearEpochs,
+    id: entry.id,
+    scope: entry.scope,
+    flightEpoch,
+  });
 }
 
 function overlayInFlight<T>(
   entries: OfflineRetryEntry<T>[],
-  inFlight: Map<string, number>
+  inFlight: Map<string, InFlightRecord>
 ): OfflineRetryEntry<T>[] {
   if (inFlight.size === 0) return [...entries];
   return entries.map((e) =>
-    inFlight.get(e.id) === e.createdAt ? { ...e, status: "sending" as const } : e
+    inFlight.get(e.id)?.createdAt === e.createdAt ? { ...e, status: "sending" as const } : e
   );
 }
 
@@ -422,7 +416,6 @@ function discardEntryById<T>(
   state: RetryQueueRuntimeState<T>,
   id: string
 ): OfflineRetryPersistResult<T> {
-  state.mutationEpoch += 1;
   const remaining: OfflineRetryEntry<T>[] = [];
   let matched = false;
   for (const entry of readQueueEntries(state)) {
@@ -433,8 +426,19 @@ function discardEntryById<T>(
     }
     remaining.push(entry);
   }
-  if (matched || state.defaultScope === undefined || state.inFlightEntries.has(id)) {
+  const inFlight = state.inFlightEntries.get(id);
+  const inFlightInScope =
+    inFlight !== undefined &&
+    (state.defaultScope === undefined || inFlight.scope === state.defaultScope);
+  if (matched || state.defaultScope === undefined || inFlightInScope) {
+    state.mutationEpoch += 1;
     recordBoundedEpoch(state.tombstones, id, state.mutationEpoch, state.maxTombstones);
+  }
+  if (!matched) {
+    return {
+      entries: filterByScope(overlayInFlight(remaining, state.inFlightEntries), state.defaultScope),
+      persisted: resolveQueueStorage(state.explicitStorage) !== null,
+    };
   }
   return writeQueueEntries(state, remaining, state.defaultScope);
 }
@@ -444,13 +448,20 @@ function retryEntryById<T>(
   id: string
 ): OfflineRetryPersistResult<T> {
   const live = readQueueEntries(state);
-  if (state.inFlightEntries.has(id)) {
-    return { entries: filterByScope(live, state.defaultScope), persisted: true };
+  const inFlight = state.inFlightEntries.get(id);
+  if (
+    inFlight !== undefined &&
+    (state.defaultScope === undefined || inFlight.scope === state.defaultScope)
+  ) {
+    return {
+      entries: filterByScope(live, state.defaultScope),
+      persisted: resolveQueueStorage(state.explicitStorage) !== null,
+    };
   }
   let changed = false;
   const updated = live.map((entry) => {
     const inScope = state.defaultScope === undefined || entry.scope === state.defaultScope;
-    if (entry.id !== id || !inScope) return entry;
+    if (entry.id !== id || !inScope || entry.status === "sending") return entry;
     changed = true;
     const resetEntry: OfflineRetryEntry<T> = { ...entry, attempts: 0, status: "queued" };
     delete resetEntry.lastError;
@@ -458,10 +469,48 @@ function retryEntryById<T>(
     return resetEntry;
   });
   if (!changed) {
-    return { entries: filterByScope(live, state.defaultScope), persisted: true };
+    return {
+      entries: filterByScope(live, state.defaultScope),
+      persisted: resolveQueueStorage(state.explicitStorage) !== null,
+    };
   }
   state.mutationEpoch += 1;
   return writeQueueEntries(state, updated, state.defaultScope);
+}
+
+function enqueueQueueEntry<T>(
+  state: RetryQueueRuntimeState<T>,
+  payload: T,
+  meta?: OfflineRetryEnqueueMeta
+): OfflineRetryPersistResult<T> {
+  state.mutationEpoch += 1;
+  const current = readQueueEntries(state);
+  const dedupeKey = meta?.dedupeKey ?? state.getDedupeKey?.(payload);
+  const scope = meta?.scope ?? state.defaultScope;
+  const id = meta?.id ?? state.generateId();
+  const existingSameId = current.find((item) => item.id === id);
+  const rawNow = state.now();
+  const createdAt =
+    existingSameId && existingSameId.createdAt >= rawNow ? existingSameId.createdAt + 1 : rawNow;
+  const entry: OfflineRetryEntry<T> = {
+    id,
+    payload,
+    createdAt,
+    attempts: 0,
+    status: "queued",
+    ...(dedupeKey !== undefined ? { dedupeKey } : {}),
+    ...(scope !== undefined ? { scope } : {}),
+    ...(typeof meta?.nextRetryAt === "number" && Number.isFinite(meta.nextRetryAt)
+      ? { nextRetryAt: meta.nextRetryAt }
+      : {}),
+  };
+  const filtered = current.filter(
+    (existing) =>
+      existing.id !== id &&
+      (dedupeKey === undefined || existing.dedupeKey !== dedupeKey || existing.scope !== scope)
+  );
+  filtered.push(entry);
+  return writeQueueEntries(state, filtered, state.defaultScope);
 }
 
 function applySingleSettlement<T>(
@@ -543,31 +592,6 @@ function resolveSettlement<T>(
   };
 }
 
-function isEligible<T>(
-  entry: OfflineRetryEntry<T>,
-  scope: string | undefined,
-  ignoreBackoff: boolean,
-  currentNow: number
-): boolean {
-  if (scope !== undefined && entry.scope !== scope) return false;
-  if (entry.status === "failed" || entry.status === "sending") return false;
-  return ignoreBackoff || entry.nextRetryAt === undefined || entry.nextRetryAt <= currentNow;
-}
-
-function findNextRetryTimestamp<T>(
-  entries: OfflineRetryEntry<T>[],
-  scope: string | undefined
-): number | null {
-  let earliest: number | null = null;
-  for (const e of filterByScope(entries, scope)) {
-    if (e.status === "failed" || e.status === "sending") continue;
-    if (typeof e.nextRetryAt === "number" && Number.isFinite(e.nextRetryAt)) {
-      if (earliest === null || e.nextRetryAt < earliest) earliest = e.nextRetryAt;
-    }
-  }
-  return earliest;
-}
-
 interface FlushCounters {
   succeeded: number;
   retried: number;
@@ -583,14 +607,9 @@ async function processSnapshotEntry<T>(
   effectiveScope: string | undefined,
   counters: FlushCounters
 ): Promise<OfflineRetryPersistResult<T> | null> {
-  const stillLive = readQueueEntries(state).some(
-    (item) => item.id === entry.id && item.createdAt === entry.createdAt
-  );
-  if (!stillLive) return null;
-
   const flightEpoch = state.mutationEpoch;
   const flightClearEpoch = state.clearEpoch;
-  state.inFlightEntries.set(entry.id, entry.createdAt);
+  state.inFlightEntries.set(entry.id, { createdAt: entry.createdAt, scope: entry.scope });
 
   let normalized: { status: OfflineRetryDecision; detail?: string | undefined };
   try {
@@ -623,13 +642,17 @@ async function runSingleQueueFlush<T>(
   const counters: FlushCounters = { succeeded: 0, retried: 0, dropped: 0, failed: 0, skipped: 0 };
   let lastPersist: OfflineRetryPersistResult<T> | null = null;
 
-  for (const entry of snapshot) {
+  for (const snapshotEntry of snapshot) {
     if (state.clearEpoch !== startClearEpoch) break;
-    if (!isEligible(entry, effectiveScope, ignoreBackoff, state.now())) {
+    const liveEntry = readQueueEntries(state).find(
+      (item) => item.id === snapshotEntry.id && item.createdAt === snapshotEntry.createdAt
+    );
+    if (!liveEntry) continue;
+    if (!isPendingItemEligible(liveEntry, effectiveScope, ignoreBackoff, state.now())) {
       counters.skipped += 1;
       continue;
     }
-    const persisted = await processSnapshotEntry(state, entry, processor, effectiveScope, counters);
+    const persisted = await processSnapshotEntry(state, liveEntry, processor, effectiveScope, counters);
     if (persisted !== null) lastPersist = persisted;
   }
 
@@ -641,23 +664,16 @@ async function runSingleQueueFlush<T>(
   };
 }
 
-/**
- * Creates a pure, headless, bounded-FIFO offline retry queue with injectable storage,
- * deduplication, safe `QuotaExceededError` handling, `'retry'` vs `'drop'` separation,
- * inspectable `queued | sending | failed` FSM, exponential backoff (`nextRetryAt`),
- * in-flight discard tombstones, and multi-scope isolation.
- */
-export function createOfflineRetryQueue<T>(
+function createInitialRetryQueueState<T>(
   options: OfflineRetryQueueOptions<T>
-): OfflineRetryQueue<T> {
+): RetryQueueRuntimeState<T> {
   const now = options.now ?? (() => Date.now());
   const baseBackoffMs = normalizeNonNegativeMs(options.baseBackoffMs, 0);
   const maxBackoffMs = normalizeNonNegativeMs(
     options.maxBackoffMs,
     Math.max(DEFAULT_MAX_BACKOFF_MS, baseBackoffMs)
   );
-
-  const state: RetryQueueRuntimeState<T> = {
+  return {
     storageKey: options.storageKey,
     explicitStorage: options.storage,
     maxItems: normalizePositiveInt(options.maxItems, 100),
@@ -676,42 +692,23 @@ export function createOfflineRetryQueue<T>(
     lastWriteFailed: false,
     clearEpoch: 0,
     mutationEpoch: 0,
-    inFlightEntries: new Map<string, number>(),
+    inFlightEntries: new Map<string, InFlightRecord>(),
     tombstones: new Map<string, number>(),
     scopeClearEpochs: new Map<string, number>(),
     flushChain: Promise.resolve(),
   };
+}
 
-  const enqueue = (payload: T, meta?: OfflineRetryEnqueueMeta): OfflineRetryPersistResult<T> => {
-    state.mutationEpoch += 1;
-    const current = readQueueEntries(state);
-    const dedupeKey = meta?.dedupeKey ?? state.getDedupeKey?.(payload);
-    const scope = meta?.scope ?? state.defaultScope;
-    const id = meta?.id ?? state.generateId();
-    const existingSameId = current.find((item) => item.id === id);
-    const rawNow = state.now();
-    const createdAt =
-      existingSameId && existingSameId.createdAt >= rawNow ? existingSameId.createdAt + 1 : rawNow;
-    const entry: OfflineRetryEntry<T> = {
-      id,
-      payload,
-      createdAt,
-      attempts: 0,
-      status: "queued",
-      ...(dedupeKey !== undefined ? { dedupeKey } : {}),
-      ...(scope !== undefined ? { scope } : {}),
-      ...(typeof meta?.nextRetryAt === "number" && Number.isFinite(meta.nextRetryAt)
-        ? { nextRetryAt: meta.nextRetryAt }
-        : {}),
-    };
-    const filtered = current.filter(
-      (existing) =>
-        existing.id !== id &&
-        (dedupeKey === undefined || existing.dedupeKey !== dedupeKey || existing.scope !== scope)
-    );
-    filtered.push(entry);
-    return writeQueueEntries(state, filtered, state.defaultScope);
-  };
+/**
+ * Creates a pure, headless, bounded-FIFO offline retry queue with injectable storage,
+ * deduplication, safe `QuotaExceededError` handling, `'retry'` vs `'drop'` separation,
+ * inspectable `queued | sending | failed` FSM, exponential backoff (`nextRetryAt`),
+ * in-flight discard tombstones, and multi-scope isolation.
+ */
+export function createOfflineRetryQueue<T>(
+  options: OfflineRetryQueueOptions<T>
+): OfflineRetryQueue<T> {
+  const state = createInitialRetryQueueState(options);
 
   const flush = (
     processor: (entry: OfflineRetryEntry<T>) => Promise<OfflineRetryOutcome> | OfflineRetryOutcome,
@@ -728,7 +725,7 @@ export function createOfflineRetryQueue<T>(
   return {
     list: (scope?: string) => filterByScope(readQueueEntries(state), scope ?? state.defaultScope),
     listAll: () => readQueueEntries(state),
-    enqueue,
+    enqueue: (payload: T, meta?: OfflineRetryEnqueueMeta) => enqueueQueueEntry(state, payload, meta),
     remove: (id: string) => discardEntryById(state, id),
     discardItem: (id: string) => discardEntryById(state, id),
     retryItem: (id: string) => retryEntryById(state, id),
@@ -739,7 +736,7 @@ export function createOfflineRetryQueue<T>(
     clearScope: (scope: string) => clearScopeQueueEntries(state, scope),
     clearAll: () => clearAllQueueEntries(state),
     getNextRetryAt: (scope?: string) =>
-      findNextRetryTimestamp(readQueueEntries(state), scope ?? state.defaultScope),
+      findEarliestPendingRetryAt(filterByScope(readQueueEntries(state), scope ?? state.defaultScope)),
     flush,
   };
 }

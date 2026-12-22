@@ -43,6 +43,14 @@ interface PendingEviction<T extends Blob> {
   reason: EphemeralBlobEvictionReason;
 }
 
+interface BlobRegistryState<T extends Blob> {
+  maxEntries: number;
+  maxTotalBytes: number | undefined;
+  onEvict: ((id: string, blob: T, reason: EphemeralBlobEvictionReason) => void) | undefined;
+  entries: Map<string, StoredBlobRecord<T>>;
+  currentBytes: number;
+}
+
 function normalizeMaxEntries(value: number | undefined): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return 50;
@@ -68,6 +76,74 @@ function extractValidByteSize(blob: unknown): number | null {
   return Math.floor(rawSize);
 }
 
+function evictOldestBlob<T extends Blob>(
+  state: BlobRegistryState<T>,
+  reason: EphemeralBlobEvictionReason,
+  collected: PendingEviction<T>[]
+): boolean {
+  const oldestKey = state.entries.keys().next().value;
+  if (oldestKey === undefined) return false;
+  const oldest = state.entries.get(oldestKey);
+  state.entries.delete(oldestKey);
+  if (oldest) {
+    state.currentBytes = Math.max(0, state.currentBytes - oldest.byteSize);
+    collected.push({ id: oldestKey, blob: oldest.blob, reason });
+  }
+  return true;
+}
+
+function dispatchBlobEvictions<T extends Blob>(
+  onEvict: ((id: string, blob: T, reason: EphemeralBlobEvictionReason) => void) | undefined,
+  evicted: ReadonlyArray<PendingEviction<T>>
+): void {
+  if (!onEvict || evicted.length === 0) return;
+  for (const item of evicted) {
+    try {
+      onEvict(item.id, item.blob, item.reason);
+    } catch {
+      // Isolate individual eviction callback failures so remaining entries still get notified.
+    }
+  }
+}
+
+function putBlobEntry<T extends Blob>(state: BlobRegistryState<T>, id: string, blob: T): boolean {
+  if (typeof id !== "string" || id.length === 0) return false;
+  const byteSize = extractValidByteSize(blob);
+  if (byteSize === null) return false;
+  if (state.maxTotalBytes !== undefined && byteSize > state.maxTotalBytes) return false;
+
+  const existing = state.entries.get(id);
+  if (existing) {
+    state.entries.delete(id);
+    state.currentBytes = Math.max(0, state.currentBytes - existing.byteSize);
+  }
+
+  const evicted: PendingEviction<T>[] = [];
+  while (state.entries.size >= state.maxEntries) {
+    if (!evictOldestBlob(state, "max_entries", evicted)) break;
+  }
+  while (
+    state.maxTotalBytes !== undefined &&
+    state.currentBytes + byteSize > state.maxTotalBytes &&
+    state.entries.size > 0
+  ) {
+    if (!evictOldestBlob(state, "max_total_bytes", evicted)) break;
+  }
+
+  state.entries.set(id, { blob, byteSize });
+  state.currentBytes += byteSize;
+  dispatchBlobEvictions(state.onEvict, evicted);
+  return true;
+}
+
+function deleteBlobEntry<T extends Blob>(state: BlobRegistryState<T>, id: string): boolean {
+  const existing = state.entries.get(id);
+  if (!existing) return false;
+  state.entries.delete(id);
+  state.currentBytes = Math.max(0, state.currentBytes - existing.byteSize);
+  return true;
+}
+
 /**
  * Creates a bounded, session-only in-memory registry for non-serializable `File`/`Blob`
  * attachments keyed by offline queue item ID.
@@ -79,98 +155,25 @@ function extractValidByteSize(blob: unknown): number | null {
 export function createEphemeralBlobRegistry<T extends Blob = Blob>(
   options: EphemeralBlobRegistryOptions<T> = {}
 ): EphemeralBlobRegistry<T> {
-  const maxEntries = normalizeMaxEntries(options.maxEntries);
-  const maxTotalBytes = normalizeMaxTotalBytes(options.maxTotalBytes);
-  const onEvict = options.onEvict;
-
-  const entries = new Map<string, StoredBlobRecord<T>>();
-  let currentBytes = 0;
-
-  const evictOldest = (
-    reason: EphemeralBlobEvictionReason,
-    collected: PendingEviction<T>[]
-  ): boolean => {
-    const oldestKey = entries.keys().next().value;
-    if (oldestKey === undefined) {
-      return false;
-    }
-    const oldest = entries.get(oldestKey);
-    entries.delete(oldestKey);
-    if (oldest) {
-      currentBytes = Math.max(0, currentBytes - oldest.byteSize);
-      collected.push({ id: oldestKey, blob: oldest.blob, reason });
-    }
-    return true;
-  };
-
-  const put = (id: string, blob: T): boolean => {
-    if (typeof id !== "string" || id.length === 0) {
-      return false;
-    }
-    const byteSize = extractValidByteSize(blob);
-    if (byteSize === null) {
-      return false;
-    }
-    if (maxTotalBytes !== undefined && byteSize > maxTotalBytes) {
-      return false;
-    }
-
-    const existing = entries.get(id);
-    if (existing) {
-      entries.delete(id);
-      currentBytes = Math.max(0, currentBytes - existing.byteSize);
-    }
-
-    const evicted: PendingEviction<T>[] = [];
-    while (entries.size >= maxEntries) {
-      if (!evictOldest("max_entries", evicted)) break;
-    }
-    while (
-      maxTotalBytes !== undefined &&
-      currentBytes + byteSize > maxTotalBytes &&
-      entries.size > 0
-    ) {
-      if (!evictOldest("max_total_bytes", evicted)) break;
-    }
-
-    entries.set(id, { blob, byteSize });
-    currentBytes += byteSize;
-
-    if (onEvict) {
-      for (const item of evicted) {
-        onEvict(item.id, item.blob, item.reason);
-      }
-    }
-    return true;
-  };
-
-  const get = (id: string): T | undefined => entries.get(id)?.blob;
-
-  const has = (id: string): boolean => entries.has(id);
-
-  const remove = (id: string): boolean => {
-    const existing = entries.get(id);
-    if (!existing) {
-      return false;
-    }
-    entries.delete(id);
-    currentBytes = Math.max(0, currentBytes - existing.byteSize);
-    return true;
-  };
-
-  const clear = (): void => {
-    entries.clear();
-    currentBytes = 0;
+  const state: BlobRegistryState<T> = {
+    maxEntries: normalizeMaxEntries(options.maxEntries),
+    maxTotalBytes: normalizeMaxTotalBytes(options.maxTotalBytes),
+    onEvict: options.onEvict,
+    entries: new Map<string, StoredBlobRecord<T>>(),
+    currentBytes: 0,
   };
 
   return {
-    put,
-    get,
-    has,
-    delete: remove,
-    clear,
-    size: () => entries.size,
-    totalBytes: () => currentBytes,
-    keys: () => Array.from(entries.keys()),
+    put: (id: string, blob: T) => putBlobEntry(state, id, blob),
+    get: (id: string) => state.entries.get(id)?.blob,
+    has: (id: string) => state.entries.has(id),
+    delete: (id: string) => deleteBlobEntry(state, id),
+    clear: () => {
+      state.entries.clear();
+      state.currentBytes = 0;
+    },
+    size: () => state.entries.size,
+    totalBytes: () => state.currentBytes,
+    keys: () => Array.from(state.entries.keys()),
   };
 }

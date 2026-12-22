@@ -884,4 +884,169 @@ describe("@abeta.dev/core — createEphemeralBlobRegistry", () => {
     expect(uploadedBytes).toBe(uploadFile.size);
     expect(blobs.size()).toBe(0);
   });
+
+  it("isolates throwing onEvict callbacks so all evicted entries are notified and put succeeds", () => {
+    const notified: string[] = [];
+    const registry = createEphemeralBlobRegistry({
+      maxEntries: 5,
+      maxTotalBytes: 8,
+      onEvict: (id) => {
+        notified.push(id);
+        if (id === "b1") throw new Error("Simulated revoke error");
+      },
+    });
+    expect(registry.put("b1", new Blob(["1234"]))).toBe(true);
+    expect(registry.put("b2", new Blob(["5678"]))).toBe(true);
+    expect(registry.put("b3", new Blob(["1234567"]))).toBe(true);
+    expect(notified).toEqual(["b1", "b2"]);
+    expect(registry.keys()).toEqual(["b3"]);
+  });
+});
+
+describe("@abeta.dev/core — Adversarial Regression Guards (Epoch, Cross-Tenant, Stale Snapshot, Overflow)", () => {
+  it("never infinite-replays entries written after clearScope/discardItem (strict > tombstone epoch) and blocks cross-tenant in-flight tombstoning", async () => {
+    const storage = createMemoryStorage();
+    const qA = createOfflineRetryQueue<{ tag: string }>({
+      storageKey: "cross_tab_q",
+      storage,
+      scope: "tenant-a",
+      maxBackoffMs: -50, // negative cap falls back to default instead of disabling backoff
+      baseBackoffMs: 1000,
+    });
+    const qB = createOfflineRetryQueue<{ tag: string }>({
+      storageKey: "cross_tab_q",
+      storage,
+      scope: "tenant-b",
+    });
+
+    // Overflow guard: huge baseBackoffMs with Infinity maxBackoffMs stays finite
+    expect(Number.isFinite(computeOfflineBackoffMs(50, 1e308, Number.POSITIVE_INFINITY))).toBe(true);
+
+    // 1. qA clears tenant-a (mutationEpoch = 1, scopeClearEpochs['tenant-a'] = 1)
+    qA.clearScope("tenant-a");
+    // Another tab writes a fresh entry into tenant-a directly to shared storage
+    const qAOtherTab = createOfflineRetryQueue<{ tag: string }>({
+      storageKey: "cross_tab_q",
+      storage,
+      scope: "tenant-a",
+    });
+    qAOtherTab.enqueue({ tag: "fresh-after-clear" }, { id: "new-1" });
+
+    // qA flushes -> MUST succeed once and remove new-1 (NOT get blocked by pre-existing epoch 1!)
+    const proc = vi.fn(async () => "ok" as const);
+    const res1 = await qA.flush(proc);
+    expect(res1.succeeded).toBe(1);
+    expect(qA.list()).toHaveLength(0);
+    const res2 = await qA.flush(proc);
+    expect(res2.succeeded).toBe(0);
+    expect(proc).toHaveBeenCalledTimes(1);
+
+    // 2. Cross-tenant discardItem during tenant-a's in-flight flush MUST NOT cancel tenant-a's settlement
+    const shared = createOfflineRetryQueue<{ tag: string }>({
+      storageKey: "cross_tenant_inflight_q",
+      storage,
+      scope: "tenant-b",
+    });
+    shared.enqueue({ tag: "a-item" }, { id: "shared-id", scope: "tenant-a" });
+    const gate = createDeferred<"ok">();
+    let inFlight = false;
+    const flushA = shared.flush(
+      async () => {
+        inFlight = true;
+        return gate.promise;
+      },
+      { scope: "tenant-a" }
+    );
+    await vi.waitFor(() => expect(inFlight).toBe(true));
+
+    // tenant-b (defaultScope) tries to discard tenant-a's in-flight item -> MUST be ignored!
+    shared.discardItem("shared-id");
+    gate.resolve("ok");
+    const flushARes = await flushA;
+    expect(flushARes.succeeded).toBe(1);
+    expect(shared.list("tenant-a")).toHaveLength(0);
+
+    // 3. Negative maxBackoffMs falls back to default positive cap (backoff remains active)
+    qA.enqueue({ tag: "retry-me" }, { id: "neg-cap" });
+    const retryRes = await qA.flush(async () => "retry");
+    expect(retryRes.retried).toBe(1);
+    expect(qA.list()[0]?.nextRetryAt).toBeDefined();
+    expect(qB.list()).toHaveLength(0);
+  });
+
+  it("re-reads live entry state during multi-item flush so mid-flush retryItem applies immediately", async () => {
+    let clock = 10_000;
+    const storage = createMemoryStorage();
+    const queue = createOfflineRetryQueue<{ n: number }>({
+      storageKey: "live_flush_q",
+      storage,
+      retainFailed: true,
+      maxRetries: 2,
+      baseBackoffMs: 5000,
+      now: () => clock,
+    });
+    queue.enqueue({ n: 1 }, { id: "first" });
+    queue.enqueue({ n: 2 }, { id: "second", nextRetryAt: 50_000 });
+
+    const gate = createDeferred<"ok">();
+    const seen: Array<{ id: string; attempts: number }> = [];
+    const flushP = queue.flush(async (entry) => {
+      seen.push({ id: entry.id, attempts: entry.attempts });
+      if (entry.id === "first") return gate.promise;
+      return "ok";
+    });
+
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    // While 'first' is in-flight, user clicks retryItem('second'), clearing nextRetryAt!
+    queue.retryItem("second");
+    gate.resolve("ok");
+    const res = await flushP;
+    expect(res.succeeded).toBe(2);
+    expect(seen.map((s) => s.id)).toEqual(["first", "second"]);
+    clock += 100;
+  });
+
+  it("useOfflineQueue never resurrects evicted items and suppresses onItemFailed when superseded during flight", async () => {
+    const onItemFailed = vi.fn();
+    const gate = createDeferred<{ status: "drop"; reason: string }>();
+    const syncHandler = vi.fn(async (item: BaseQueuedMutation & { v: number }) => {
+      if (item.v === 1) return gate.promise;
+      return "ok" as const;
+    });
+
+    const { result } = renderHook(() =>
+      useOfflineQueue<{ id: string; v: number }>({
+        dbName: "no_resurrect_db",
+        storeName: "no_resurrect_store",
+        syncHandler,
+        retainFailed: true,
+        maxItems: 1,
+        onItemFailed,
+      })
+    );
+
+    await act(async () => {
+      await result.current.enqueue({ id: "old-1", v: 1 });
+    });
+
+    let flushPromise!: Promise<unknown>;
+    act(() => {
+      flushPromise = result.current.flushQueue();
+    });
+    await vi.waitFor(() => expect(result.current.queue[0]?.status).toBe("sending"));
+
+    // Enqueue a newer item while maxItems=1 -> evicts old-1 cleanly
+    await act(async () => {
+      await result.current.enqueue({ id: "new-2", v: 2 });
+    });
+    expect(result.current.queue.map((q) => q.id)).toEqual(["new-2"]);
+
+    // Old flight now settles with terminal drop -> MUST NOT resurrect old-1 or fire onItemFailed!
+    await act(async () => {
+      gate.resolve({ status: "drop", reason: "HTTP 422" });
+      await flushPromise;
+    });
+    expect(result.current.queue.map((q) => q.id)).toEqual(["new-2"]);
+    expect(onItemFailed).not.toHaveBeenCalled();
+  });
 });
