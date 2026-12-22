@@ -56,3 +56,57 @@ function InteractiveCountdownToast() {
 export const Interactive: Story = {
   render: () => <InteractiveCountdownToast />,
 };
+
+function DeadlineAndAsyncUndoDemo() {
+  const [open, setOpen] = React.useState(true);
+  const [expiresAtMs, setExpiresAtMs] = React.useState<number>(() => Date.now() + 8000);
+  const [isUndoing, setIsUndoing] = React.useState(false);
+  const [status, setStatus] = React.useState("Deadline-backed countdown running.");
+
+  return (
+    <div className="space-y-4 p-4">
+      <div className="flex items-center gap-3 text-sm">
+        <button
+          type="button"
+          onClick={() => {
+            setIsUndoing(false);
+            setExpiresAtMs(Date.now() + 8000);
+            setStatus("Deadline-backed countdown running.");
+            setOpen(true);
+          }}
+          className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+        >
+          Reset deadline (8s)
+        </button>
+        <span className="text-muted-foreground">{status}</span>
+      </div>
+
+      <CountdownUndoToast
+        open={open}
+        message="Record archived"
+        description="Countdown stays anchored to expiresAtMs across re-renders and pauses while undoing."
+        durationMs={8000}
+        expiresAtMs={expiresAtMs}
+        isUndoing={isUndoing}
+        labels={{ undoing: "Undoing..." }}
+        onUndo={() => {
+          setIsUndoing(true);
+          setStatus("Async undo request in flight...");
+          window.setTimeout(() => {
+            setIsUndoing(false);
+            setOpen(false);
+            setStatus("Record restored.");
+          }, 900);
+        }}
+        onCommit={() => {
+          setOpen(false);
+          setStatus("Archive committed.");
+        }}
+      />
+    </div>
+  );
+}
+
+export const AbsoluteDeadlineAndAsyncUndo: Story = {
+  render: () => <DeadlineAndAsyncUndoDemo />,
+};

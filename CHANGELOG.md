@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/ui/range-slider` (`RangeSlider`, `RangeSliderProps`, `RangeSliderLabels`):** Added a standalone zero-Radix dual-thumb discrete stop-array slider leaf built on native `<input type="range">` controls with non-linear `stops` mapping, `min <= max` clamping, keyboard arrow/PageUp/PageDown/Home/End navigation, `>= 44px` touch targets, `aria-label` / `aria-valuetext` + `formatLabel`, and semantic design tokens (`22` zero-Radix leaf subpaths / `49` standalone UI micro-bundles).
+- **`@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`):** Added optional absolute `expiresAtMs` deadline support (`expiresAtMs - Date.now()`, keeping active countdowns stable across parent re-renders and prop updates while preserving 100% backward compatibility with relative `durationMs`) and optional `isUndoing` async backpressure (disables the Undo button with `aria-busy="true"`, renders a spinning indicator, and pauses the countdown while in flight).
+
+### Fixed
+- **`@abeta.dev/ui/tokens-base.css` (`prefers-reduced-motion`):** Excluded `.animate-spin` loading indicators from the `@media (prefers-reduced-motion: reduce)` zero-duration override (`*:not(.animate-spin)`) so active loading spinners remain visibly spinning for reduced-motion users instead of appearing frozen.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

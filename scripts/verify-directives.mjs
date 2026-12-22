@@ -214,6 +214,8 @@ const SCOPED_CHECKS = [
       'packages/ui/dist/input-group.cjs',
       'packages/ui/dist/range-inputs.js',
       'packages/ui/dist/range-inputs.cjs',
+      'packages/ui/dist/range-slider.js',
+      'packages/ui/dist/range-slider.cjs',
       'packages/ui/dist/data-sheet.js',
       'packages/ui/dist/data-sheet.cjs',
       'packages/ui/dist/info-tip.js',

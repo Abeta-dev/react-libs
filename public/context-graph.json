@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1359,
-    "edges": 1854,
+    "nodes": 1362,
+    "edges": 1857,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -1431,7 +1431,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 22 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 49 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -6816,6 +6816,35 @@
       "symbolCount": 4
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./range-slider",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RangeSlider",
+      "type": "Symbol",
+      "name": "RangeSlider",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RangeSliderLabels",
+      "type": "Symbol",
+      "name": "RangeSliderLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -8165,7 +8194,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 48 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 22 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 49 standalone UI micro-bundles (incl. ./range-slider, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -18199,6 +18228,22 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/range-inputs",
       "target": "urn:abeta:symbol:@abeta.dev/ui:RangeInputsValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RangeSlider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RangeSliderLabels",
       "relation": "exports_symbol"
     },
     {

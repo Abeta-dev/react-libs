@@ -48,7 +48,7 @@ const PACKAGE_DEFS = [
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 22 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 49 standalone UI micro-bundles.',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
@@ -74,6 +74,7 @@ const PACKAGE_DEFS = [
       { subpath: './field', file: 'packages/ui/src/forms/field.tsx' },
       { subpath: './input-group', file: 'packages/ui/src/forms/input-group.tsx' },
       { subpath: './range-inputs', file: 'packages/ui/src/forms/range-inputs.tsx' },
+      { subpath: './range-slider', file: 'packages/ui/src/forms/range-slider.tsx' },
       { subpath: './data-sheet', file: 'packages/ui/src/data-sheet/index.ts' },
       { subpath: './info-tip', file: 'packages/ui/src/overlays/info-tip.tsx' },
       { subpath: './chip', file: 'packages/ui/src/forms/chip.tsx' },

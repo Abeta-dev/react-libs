@@ -104,9 +104,10 @@
 /* ─── Accessibility: Reduced Motion (WCAG 2.2) ─────────────────────────── */
 @layer base {
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    /* Exclude `.animate-spin` so active loading spinners stay visibly spinning instead of appearing frozen. */
+    *:not(.animate-spin),
+    *:not(.animate-spin)::before,
+    *:not(.animate-spin)::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;

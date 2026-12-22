@@ -293,6 +293,16 @@
         "default": "./dist/range-inputs.cjs"
       }
     },
+    "./range-slider": {
+      "import": {
+        "types": "./dist/range-slider.d.ts",
+        "default": "./dist/range-slider.js"
+      },
+      "require": {
+        "types": "./dist/range-slider.d.cts",
+        "default": "./dist/range-slider.cjs"
+      }
+    },
     "./data-sheet": {
       "import": {
         "types": "./dist/data-sheet.d.ts",
@@ -650,6 +660,9 @@
       ],
       "range-inputs": [
         "./dist/range-inputs.d.ts"
+      ],
+      "range-slider": [
+        "./dist/range-slider.d.ts"
       ],
       "data-sheet": [
         "./dist/data-sheet.d.ts"

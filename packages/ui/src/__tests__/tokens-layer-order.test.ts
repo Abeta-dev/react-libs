@@ -308,4 +308,49 @@ describe("Tailwind CSS @layer order & host-token overrides", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("excludes .animate-spin from prefers-reduced-motion freeze in tokens-base.css and compiled Tailwind v4 CSS", () => {
+    const uiTokens = readFileSync(join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css"), "utf8");
+    const rootTokens = readFileSync(join(REPO_ROOT, "src/styles/tokens-base.css"), "utf8");
+    expect(rootTokens).toBe(uiTokens);
+
+    const mediaIdx = uiTokens.indexOf("@media (prefers-reduced-motion: reduce)");
+    expect(mediaIdx).toBeGreaterThan(-1);
+    const openIdx = uiTokens.indexOf("{", mediaIdx);
+    const closeIdx = uiTokens.indexOf("\n  }", openIdx);
+    const reducedMotionBlock = uiTokens.slice(openIdx, closeIdx);
+    expect(reducedMotionBlock).toContain("*:not(.animate-spin)");
+    expect(reducedMotionBlock).toContain("animation-duration: 0.01ms !important");
+    const trimmedLines = reducedMotionBlock.split(/\r?\n/).map((line) => line.trim());
+    expect(trimmedLines).not.toContain("*,");
+
+    const dir = mkdtempSync(join(tmpdir(), "abeta-tw4-reduced-motion-"));
+    const input = join(dir, "app.css");
+    const sample = join(dir, "sample.html");
+    const out = join(dir, "out.css");
+    try {
+      writeFileSync(sample, '<div class="animate-spin animate-pulse">loading</div>', "utf8");
+      const twEntry = join(REPO_ROOT, "node_modules", "tailwindcss", "index.css").replace(/\\/g, "/");
+      writeFileSync(
+        input,
+        [
+          `@import "${twEntry}";`,
+          `@import "${join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css").replace(/\\/g, "/")}";`,
+          `@source "${sample.replace(/\\/g, "/")}";`,
+        ].join("\n"),
+        "utf8"
+      );
+      execFileSync(TAILWIND_BIN, ["-i", input, "-o", out], {
+        cwd: REPO_ROOT,
+        stdio: "pipe",
+        encoding: "utf8",
+      });
+      const css = readFileSync(out, "utf8");
+      expect(css).toContain(".animate-spin");
+      expect(css).toContain("*:not(.animate-spin)");
+      expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
