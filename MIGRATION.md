@@ -29,6 +29,26 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.35.0
+
+100% additive and backward-compatible minor release shipping enterprise parity upgrades across `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/auth`, `@abeta.dev/push`, `@abeta.dev/india`, `@abeta.dev/analytics`, and `@abeta.dev/talent`:
+
+1. **`@abeta.dev/ui` (50 Standalone Leaf Micro-Bundles / 27 Zero-Radix Leaves & WCAG AA Token Hardening):**
+   - Added zero-Radix leaf subpaths `@abeta.dev/ui/app-splash-screen` (`AppSplashScreen`) and `@abeta.dev/ui/range-slider` (`RangeSlider` discrete stop-array dual-thumb slider) and decoupled `./empty-state`, `./error-boundary`, `./install-pwa-banner`, and `./network-status-banner` from `@radix-ui/react-slot` via shared `buttonVariants` (`27` zero-Radix leaves verified with `tsc --skipLibCheck false`).
+   - Upgraded `@abeta.dev/ui/data-sheet` with `defaultVisibility` / `defaultVisible`, ResizeObserver `fillWidth`, `excludeFromExport` + CWE-1236-safe `footerExport` + selection-scoped toolbar Export/Copy, `isRowSelectable`, Shift+Click / Shift+Space range selection, `sortValue`, async states (`loading`, `skeletonRows`, `error`, `onRetry`, `empty`, `toolbarLeft`, `rowClassName`), full-row `getRowTone` compositing, and enhanced `Editable*Cell` primitives (`saving`, `error`, `commitMode`, `EditableMediaUrlCell`, `EditableCodeCell`).
+   - Hardened `CountdownUndoToast` (`expiresAtMs` SSR-safe deadline stability & `isUndoing` backpressure), `InstallPwaBanner` (i18n `labels`, TTL snooze, compact variant), `NetworkStatusBanner` (`connectionQuality`, state-aware `dismissible`, semantic tokens), `PdfCanvasViewer` (`pdfjs-dist` 5.0–5.3 `canvasContext` fix, live-updated `labels.unsafeUrlMessage`, sandboxed options hardening), `tokens-base.css` semantic shadow/color compatibility, `--color-abeta-accent-hover` WCAG AA hover surface isolation, and `prefers-reduced-motion` `.animate-spin` preservation (`2.5s` calm rotation).
+2. **`@abeta.dev/core` (Offline-Queue FSM, Ephemeral Blobs, Strict Money/URL/Date/Clock Helpers & Chunk Recovery):**
+   - Enhanced `createOfflineRetryQueue` and `useOfflineQueue` with opt-in `retainFailed` FSM (`queued | sending | failed`, `retryItem`, `discardItem`, `onItemFailed`), capped exponential backoff (`computeOfflineBackoffMs`, wake timer), in-flight discard tombstones, and multi-scope isolation (`scope`, `clearScope`, `clearAll`, `listAll`), paired with session-only `createEphemeralBlobRegistry`.
+   - Added pure universal validators (`@abeta.dev/core` / `./utils`), `toMinorStrict`, adaptive `formatUnitCost`, recursive Map traversal + `invalidDateValue` on `normalizeDecodedDates`, `deadbandMs` on `createServerClockOffsetTracker`, `safeImageUrl`, `safeOAuthRedirectUrl`, opt-in global window shortcuts on `useTableKeyboardNav`, and hardened `createChunkRecoveryHandler` / `importWithRetry` / `lazyWithRetry` with offline guards, `window.name` / in-memory fallbacks, and `hangOnReload`.
+3. **`@abeta.dev/auth` (Zero-React Core PKCE, Zero-Radix Impersonation Banner Leaf & `AuthRefreshError`):**
+   - Re-exported `generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge` (RFC 7636 §4.1 validated), and `isValidRedirectUrl` from `@abeta.dev/auth/core`, added zero-Radix `@abeta.dev/auth/impersonation-banner` (plus `showActor?: boolean`), and exported `AuthRefreshError` so `AuthClient.refresh()` invalidates sessions only on terminal `401`/`403` errors.
+4. **`@abeta.dev/push` (Authenticated SSE Streaming, 401 Refresh Retry, Heartbeat Watchdog & Leader Election):**
+   - Exported `startAuthenticatedSseStream`, `createSseParser`, `parseSseBlock`, `clampSseRetryMs`, `createTabLeaderElection`, and `startLeaderElectedSseStream` from both `@abeta.dev/push` and `@abeta.dev/push/react`, and restored reload-safe `FcmPushAdapter.getExistingSubscription()` token lookup.
+5. **`@abeta.dev/india` & `@abeta.dev/analytics`:**
+   - Enforced fail-closed `"ErrConflictingDeducteeKind"`, uniform hyphen/underscore/`194R(KIND)` TDS aliases, native `bigint` `formatPaiseInr`, and IST naive ISO parsing in `@abeta.dev/india`, and added `getHeaders` + `formatPayload` hooks to `createRuntimeErrorWatchdog` in `@abeta.dev/analytics`.
+
+---
+
 ## Upgrading to v0.34.0
 
 100% additive and backward-compatible minor release hardening cross-entry TypeScript `.d.ts` compatibility and `pdfjs-dist` v4/v5/v6 interoperability across `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/push`, and `@abeta.dev/auth`:
