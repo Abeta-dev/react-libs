@@ -13,15 +13,19 @@ import {
 import {
   computeClampedCanvasBacking,
   DEFAULT_PDF_VIEWER_LABELS,
+  getSandboxedPdfOptions,
   isSafePdfUrl,
   PDF_CANVAS_MAX_DIMENSION,
   PDF_CANVAS_MAX_PIXELS,
   PdfCanvasViewer,
   resolvePdfViewerLabels,
+  SANDBOXED_PDF_DOCUMENT_OPTIONS,
   triggerPdfDownload,
+  type PdfJsDocumentInitParameters,
   type PdfJsLike,
   type PdfViewerLabels,
 } from "../pdf-canvas-viewer";
+import { buildPdfJsSource } from "../pdf-viewer-actions";
 
 function createMockPdfjsLib(numPages = 3, version?: string) {
   const destroyDoc = vi.fn();
@@ -255,6 +259,197 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     });
     expect(getDocumentMock).not.toHaveBeenCalled();
     expect(onLoadError).toHaveBeenCalled();
+  });
+
+  it("renders localized labels.unsafeUrlMessage, live-updates locale on unsafe alerts, trims whitespace fallbacks, and transitions unsafe <-> safe cleanly without reloading valid PDFs", async () => {
+    const localizedMessage = "URL de PDF no segura";
+    const frenchMessage = "URL PDF non securisee";
+
+    // Direct buildPdfJsSource & resolvePdfViewerLabels checks (default, localized, empty/whitespace fallback, trimming, conflicting key stripping)
+    expect(resolvePdfViewerLabels({ unsafeUrlMessage: "   " }).unsafeUrlMessage).toBe(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(buildPdfJsSource("javascript:alert(1)", {})).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(
+      buildPdfJsSource("javascript:alert(1)", {}, localizedMessage)
+    ).rejects.toThrow(localizedMessage);
+    await expect(buildPdfJsSource("javascript:alert(1)", {}, "")).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(buildPdfJsSource("javascript:alert(1)", {}, "   ")).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(
+      buildPdfJsSource(
+        "  https://example.com/valid.pdf  ",
+        { ...SANDBOXED_PDF_DOCUMENT_OPTIONS, data: "should-be-stripped" },
+        localizedMessage
+      )
+    ).resolves.toEqual({
+      ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
+      url: "https://example.com/valid.pdf",
+    });
+
+    // Hardened URL checks: vbscript:, mixed-case JAVASCRIPT:, scheme-without-// userinfo (http:@evil.com, https:evil.com)
+    expect(isSafePdfUrl("vbscript:msgbox(1)")).toBe(false);
+    expect(isSafePdfUrl("JaVaScRiPt:alert(1)")).toBe(false);
+    expect(isSafePdfUrl("http:@evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("https:@evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("https:evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("blob:http:@evil.com/uuid")).toBe(false);
+
+    // End-to-end PdfCanvasViewer check: unsafe URL -> live locale update -> safe URL -> unsafe URL
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D
+    );
+    const { pdfjsLib: transLib, getDocumentMock: transGetDoc, destroyDoc: transDestroy } =
+      createMockPdfjsLib(2);
+    const onTransError = vi.fn();
+    const { rerender: rerenderTrans, unmount: unmountTrans } = render(
+      <PdfCanvasViewer
+        file="javascript:alert(1)"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
+    });
+    expect(transGetDoc).not.toHaveBeenCalled();
+    expect(onTransError).toHaveBeenCalledWith(expect.objectContaining({ message: localizedMessage }));
+
+    // Live locale change while already displaying unsafe URL alert MUST update alert text immediately
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="javascript:alert(1)"
+        pdfjsLib={transLib}
+        labels={{ errorTitle: "Erreur PDF", unsafeUrlMessage: frenchMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Erreur PDF")).toBeInTheDocument();
+    expect(screen.getByText(frenchMessage)).toBeInTheDocument();
+    expect(transGetDoc).not.toHaveBeenCalled();
+
+    // Transition unsafe -> safe clears alert synchronously and loads the valid PDF cleanly
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: frenchMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+      expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    });
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+
+    // Updating labels.unsafeUrlMessage while a valid PDF is loaded must NOT trigger a reload
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+
+    // Transition safe -> unsafe destroys previous document, clears pagination, and renders localized alert
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://user:pass@evil.example/invoice.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(screen.queryByText("Page 1 of 2")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
+    });
+    expect(transDestroy).toHaveBeenCalledTimes(1);
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    unmountTrans();
+  });
+
+  it("enforces all 8 hardened flags in SANDBOXED_PDF_DOCUMENT_OPTIONS and sanitizes external resource URL options in getSandboxedPdfOptions with zero-cast PdfJsDocumentInitParameters compatibility", () => {
+    const typedParams: PdfJsDocumentInitParameters = SANDBOXED_PDF_DOCUMENT_OPTIONS;
+    expect(typedParams).toEqual({
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      disableStream: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(getSandboxedPdfOptions()).toEqual({
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      disableStream: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(
+      getSandboxedPdfOptions(true, {
+        enableScripting: true,
+        isEvalSupported: true,
+        disableAutoFetch: false,
+        disableRange: false,
+        disableStream: false,
+        enableXfa: true,
+        useSystemFonts: true,
+        withCredentials: true,
+        docBaseUrl: "https://example.com/",
+        cMapUrl: "/assets/cmaps/",
+        standardFontDataUrl: "http://insecure.example/fonts/",
+        wasmUrl: "javascript:alert(1)",
+        iccUrl: "//evil.example/icc/",
+      })
+    ).toEqual({
+      docBaseUrl: "https://example.com/",
+      cMapUrl: "/assets/cmaps/",
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      disableStream: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(
+      getSandboxedPdfOptions(false, {
+        disableStream: false,
+        enableXfa: true,
+        useSystemFonts: true,
+        withCredentials: true,
+      })
+    ).toEqual({
+      disableStream: false,
+      enableXfa: true,
+      useSystemFonts: true,
+      withCredentials: true,
+    });
   });
 
   it("handles duplicate localized toolbar labels without duplicate React keys and preserves shallow-equal non-plain documentOptions without reload", async () => {

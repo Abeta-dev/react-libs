@@ -163,7 +163,7 @@ Planned packaging, CSS layer, and compatibility hardening release (not yet tagge
    - Call `initPwaInstallCapture()` in your client entry module (`src/main.tsx`) before React mounts to avoid missing early `beforeinstallprompt` events; `usePWAInstall` also detects iPadOS (`MacIntel` with touch points).
 6. **CSP-Safe Sandboxed PDF Viewer (`@abeta.dev/ui/pdf` & `@abeta.dev/ui/pdf-canvas`):**
    - `PdfViewer` no longer loads a worker script from `https://unpkg.com/...`. Pass a local bundled `workerSrc` (e.g. `import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"`) or a custom `rendererAdapter`.
-   - `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+   - `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`, `disableStream: true`, `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`, plus safe-URL sanitization on `cMapUrl`, `standardFontDataUrl`, `wasmUrl`, `iccUrl`, and `docBaseUrl`).
    - For consumers migrating off `react-pdf`, import `PdfCanvasViewer` from `@abeta.dev/ui/pdf-canvas` directly with `pdfjs-dist` v4/v5/v6.
 7. **`@abeta.dev/india` ISO/IEC 7064 Mod-36 GSTIN Checksum & FY 2026-27 Paise Engine:**
    - `validateGSTIN` now verifies the 15th-character ISO/IEC 7064 Mod-36 check digit by default (`computeGSTINCheckDigit` / `isValidGSTINChecksum`). If legacy test fixtures contain synthetic check digits, update them to real Mod-36 GSTINs (e.g. `27AADCA1234D1ZB`) or pass `{ verifyChecksum: false }` explicitly.
