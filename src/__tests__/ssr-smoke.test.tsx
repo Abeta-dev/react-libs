@@ -114,6 +114,7 @@ import {
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
+import { RangeSlider } from "../../packages/ui/src/forms/range-slider";
 import { DataSheet } from "../../packages/ui/src/data-sheet/index";
 import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
 import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
@@ -535,6 +536,17 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "RangeSlider",
+      element: (
+        <RangeSlider
+          label="SSR Price Range"
+          stops={[0, 1000, 5000, 10000, 50000, 100000]}
+          value={[1000, 50000]}
+          onChange={() => {}}
+        />
+      ),
+    },
+    {
       name: "AppSplashScreen",
       element: <AppSplashScreen title="SSR Workspace" message="Loading..." />,
     },
@@ -739,6 +751,20 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         <span>{offline.isOnline ? "online" : "offline"}</span>
         <span>{connection.quality}</span>
         <CoreSonnerToaster />
+        <CountdownUndoToast
+          open={true}
+          message="Hydration deadline test"
+          durationMs={5000}
+          expiresAtMs={1_900_000_000_000}
+          tickIntervalMs={60_000}
+          onUndo={() => {}}
+        />
+        <RangeSlider
+          label="Hydration range"
+          stops={[0, 1000, 5000, 10000]}
+          value={[1000, 5000]}
+          onChange={() => {}}
+        />
       </div>
     );
   }

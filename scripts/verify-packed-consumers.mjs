@@ -332,6 +332,7 @@ const importTargets = [
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/range-slider\`,
   \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/info-tip\`,
   \`\${uiPkgName}/chip\`,
@@ -422,6 +423,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/range-slider\`,
   \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/info-tip\`,
   \`\${uiPkgName}/chip\`,
@@ -640,7 +642,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 26 zero-Radix subpaths incl. hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 27 zero-Radix subpaths incl. range-slider, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -685,6 +687,7 @@ import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-st
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { RangeSlider } from '@abeta.dev/ui/range-slider';
 import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
@@ -723,6 +726,7 @@ export function TypecheckedZeroRadixApp() {
         ariaLabel="Tabs"
       />
       <RangeInputs min={100} max={500} scale={100} onChange={() => {}} legend="Budget" />
+      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} onChange={() => {}} />
       <InfoTip content="Info" />
       <ChipGroup legend="Tags">
         <Chip selected onSelectedChange={() => {}}>Active</Chip>
@@ -759,7 +763,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 26 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 27 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -796,6 +800,7 @@ import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-st
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { RangeSlider } from '@abeta.dev/ui/range-slider';
 import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
@@ -838,6 +843,7 @@ export function ZeroPeerApp() {
       ariaLabel: 'Zero peer tabs',
     }),
     React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
+    React.createElement(RangeSlider, { label: 'Budget tier', stops: [0, 1000, 5000, 10000], value: [1000, 5000], onChange: () => {} }),
     React.createElement(InfoTip, { content: 'Helpful info' }),
     React.createElement(ChipGroup, { legend: 'Tags' }, React.createElement(Chip, { selected: true, onSelectedChange: () => {} }, 'Active')),
     React.createElement(NativeSelect, { label: 'Region', options: [{ value: 'in', label: 'India' }] }),

@@ -213,6 +213,12 @@ const BUDGETS = [
     maxGzipKb: 5,
   },
   {
+    file: 'packages/ui/dist/range-slider.js',
+    label: '@abeta.dev/ui/range-slider',
+    maxRawKb: 16,
+    maxGzipKb: 5,
+  },
+  {
     file: 'packages/ui/dist/data-sheet.js',
     label: '@abeta.dev/ui/data-sheet',
     maxRawKb: 92,

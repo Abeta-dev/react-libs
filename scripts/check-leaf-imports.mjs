@@ -74,6 +74,7 @@ const ZERO_RADIX_LEAVES = [
   'pdf-canvas',
   'rag-badge',
   'range-inputs',
+  'range-slider',
   'responsive-dialog',
   'skeleton',
   'table',
@@ -100,6 +101,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'field.js', allow: [] },
   { file: 'input-group.js', allow: [] },
   { file: 'range-inputs.js', allow: [] },
+  { file: 'range-slider.js', allow: [] },
   { file: 'data-sheet.js', allow: ['@tanstack/react-table'] },
   { file: 'info-tip.js', allow: [] },
   { file: 'chip.js', allow: [] },
@@ -263,7 +265,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 26 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 27 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

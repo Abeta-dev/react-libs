@@ -53,6 +53,7 @@ const LEAF_BATCH_A: Record<string, string> = {
   field: "src/forms/field.tsx",
   "input-group": "src/forms/input-group.tsx",
   "range-inputs": "src/forms/range-inputs.tsx",
+  "range-slider": "src/forms/range-slider.tsx",
   "info-tip": "src/overlays/info-tip.tsx",
   chip: "src/forms/chip.tsx",
 };
@@ -94,7 +95,7 @@ export default defineConfig((options) => {
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
     // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
-    // 26 zero-Radix leaf subpaths require zero Radix peers)
+    // 27 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",
