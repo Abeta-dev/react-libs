@@ -1,0 +1,252 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import {
+  createSignOutStateWiper,
+  type CacheStorageLike,
+  type SignOutIDBFactoryLike,
+  type SignOutIDBRequestLike,
+  type VersionCacheStorageLike,
+} from "../utils";
+
+function createMapStorage(initial: Record<string, string> = {}): VersionCacheStorageLike & {
+  map: Map<string, string>;
+} {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    map,
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
+    },
+    get length() {
+      return map.size;
+    },
+    key: (index) => Array.from(map.keys()).at(index) ?? null,
+  };
+}
+
+describe("createSignOutStateWiper", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("deterministically wipes allowlisted localStorage/sessionStorage keys & prefixes, preserves guards, deletes IDB & caches, and runs onClear callbacks", async () => {
+    const local = createMapStorage({
+      "app.user.epoch": "7",
+      "app.inbox.draft.1": "hello",
+      "app.inbox.draft.2": "world",
+      "app.theme": "dark",
+    });
+    const session = createMapStorage({
+      "app.wizard.step": "2",
+      "app.pending": "1",
+      "app.reloadGuard": "keep-me",
+      "other.key": "untouched",
+    });
+
+    const deletedDbs: string[] = [];
+    const idb: SignOutIDBFactoryLike = {
+      deleteDatabase: (name) => {
+        deletedDbs.push(name);
+        const req: SignOutIDBRequestLike = {
+          onsuccess: null,
+          onerror: null,
+          onblocked: null,
+        };
+        queueMicrotask(() => {
+          (req.onsuccess as (() => void) | null)?.();
+        });
+        return req;
+      },
+    };
+
+    const cacheNames = new Set(["user-api-v1", "user-avatars-v2", "static-shell-v1"]);
+    const caches: CacheStorageLike = {
+      keys: async () => Array.from(cacheNames),
+      delete: async (name) => cacheNames.delete(name),
+    };
+
+    const cleared: string[] = [];
+    const wiper = createSignOutStateWiper({
+      localStorage: {
+        keys: ["app.user.epoch", "app.missing.key"],
+        prefixes: ["app.inbox."],
+      },
+      sessionStorage: {
+        keys: ["app.pending"],
+        prefixes: ["app."],
+        preserveKeys: ["app.reloadGuard"],
+      },
+      indexedDBDatabases: ["app.outbox.v1", "app.outbox.v1", "app.cache.v1"],
+      cachePrefixes: ["user-"],
+      onClear: [
+        () => {
+          cleared.push("memory");
+        },
+        async () => {
+          await Promise.resolve();
+          cleared.push("async-store");
+        },
+      ],
+      localStorageAdapter: local,
+      sessionStorageAdapter: session,
+      indexedDB: idb,
+      caches,
+    });
+
+    const report = await wiper.wipe();
+    expect(report).toEqual({
+      completed: true,
+      removedLocalStorageKeys: ["app.inbox.draft.1", "app.inbox.draft.2", "app.user.epoch"],
+      removedSessionStorageKeys: ["app.pending", "app.wizard.step"],
+      deletedCaches: ["user-api-v1", "user-avatars-v2"],
+      indexedDB: [
+        { name: "app.outbox.v1", status: "deleted" },
+        { name: "app.cache.v1", status: "deleted" },
+      ],
+      callbacksExecuted: 2,
+      errors: [],
+    });
+
+    expect(local.getItem("app.theme")).toBe("dark");
+    expect(session.getItem("app.reloadGuard")).toBe("keep-me");
+    expect(session.getItem("other.key")).toBe("untouched");
+    expect(Array.from(cacheNames)).toEqual(["static-shell-v1"]);
+    expect(deletedDbs).toEqual(["app.outbox.v1", "app.cache.v1"]);
+    expect(cleared).toEqual(["memory", "async-store"]);
+  });
+
+  it("enforces bounded IndexedDB timeout so hung or blocked IDB handles never stall sign-out", async () => {
+    vi.useFakeTimers();
+
+    const idb: SignOutIDBFactoryLike = {
+      deleteDatabase: (name) => {
+        const req: SignOutIDBRequestLike = {
+          onsuccess: null,
+          onerror: null,
+          onblocked: null,
+          error: name === "broken.db" ? new Error("disk locked") : undefined,
+        };
+        if (name === "blocked.db") {
+          queueMicrotask(() => {
+            (req.onblocked as (() => void) | null)?.();
+          });
+        } else if (name === "broken.db") {
+          queueMicrotask(() => {
+            (req.onerror as (() => void) | null)?.();
+          });
+        }
+        // "hung.db" never fires any handler
+        return req;
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      indexedDBDatabases: ["hung.db", "blocked.db", "broken.db"],
+      indexedDBTimeoutMs: 50,
+      indexedDB: idb,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+      caches: null,
+    });
+
+    const pending = wiper.wipe();
+    await vi.advanceTimersByTimeAsync(60);
+    const report = await pending;
+
+    expect(report.completed).toBe(false);
+    expect(report.indexedDB).toEqual([
+      { name: "hung.db", status: "timed_out" },
+      { name: "blocked.db", status: "blocked" },
+      { name: "broken.db", status: "error" },
+    ]);
+    expect(report.errors).toEqual([
+      { stage: "indexedDB", target: "broken.db", message: "disk locked" },
+    ]);
+  });
+
+  it("isolates storage, Cache API, synchronous IDB, and callback errors and coalesces concurrent wipes", async () => {
+    vi.useFakeTimers();
+    const onClearRuns = vi.fn();
+
+    const brokenStorage: VersionCacheStorageLike = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new Error("QuotaError");
+      },
+      keys: () => {
+        throw new Error("ListBlocked");
+      },
+    };
+
+    const hangingCaches: CacheStorageLike = {
+      keys: () => new Promise(() => undefined),
+      delete: async () => false,
+    };
+
+    const throwingIdb: SignOutIDBFactoryLike = {
+      deleteDatabase: () => {
+        throw new Error("IDB disabled in private mode");
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      localStorage: { keys: ["a"], prefixes: ["p."] },
+      indexedDBDatabases: ["db1"],
+      cachePrefixes: ["c-"],
+      cacheTimeoutMs: 25,
+      onClear: [
+        () => {
+          throw new Error("callback boom");
+        },
+        async () => {
+          onClearRuns();
+        },
+      ],
+      localStorageAdapter: brokenStorage,
+      sessionStorageAdapter: null,
+      indexedDB: throwingIdb,
+      caches: hangingCaches,
+    });
+
+    // Concurrent wipe calls coalesce onto one run
+    const p1 = wiper.wipe();
+    const p2 = wiper.wipe();
+    expect(p1).toBe(p2);
+
+    await vi.advanceTimersByTimeAsync(30);
+    const report = await p1;
+
+    expect(report.completed).toBe(false);
+    expect(report.callbacksExecuted).toBe(1);
+    expect(onClearRuns).toHaveBeenCalledTimes(1);
+    expect(report.indexedDB).toEqual([{ name: "db1", status: "error" }]);
+    expect(report.errors.map((e) => e.stage)).toEqual([
+      "localStorage",
+      "localStorage",
+      "indexedDB",
+      "onClear",
+      "caches",
+    ]);
+  });
+
+  it("accepts structural browser globalThis.indexedDB compatibility without type casts", async () => {
+    const adapter: SignOutIDBFactoryLike | null =
+      typeof globalThis.indexedDB !== "undefined" ? globalThis.indexedDB : null;
+    const wiper = createSignOutStateWiper({
+      indexedDBDatabases: ["noop.db"],
+      indexedDB: adapter,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+      caches: null,
+    });
+    const report = await wiper.wipe();
+    expect(report.indexedDB).toHaveLength(1);
+  });
+});
