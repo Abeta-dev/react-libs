@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/ui/data-sheet` (`DataSheet`, `SheetColumn`, `DataSheetProps`, `EditableMediaUrlCell`, `EditableCodeCell`, `EditableDateCell`, `EditableUrlCell`, `EditableTextCell`, `EditableMoneyCell`, `EditableCommitMode`, `computeFilledColumnWidths`, `compareSortValues`):** Added `defaultVisibility` / `defaultVisible` column defaults, SSR-safe ResizeObserver `fillWidth` proportional scaling, `excludeFromExport` + CWE-1236-safe `footerExport` + selection-scoped toolbar Export/Copy with count indicators, `isRowSelectable`, Shift+Click row-checkbox range selection, `sortValue` / `headerTitle` / `className` / `headerClassName`, async states & layout slots (`loading`, `skeletonRows`, `error`, `onRetry`, `empty`, `toolbarLeft`, `rowClassName`), `aria-haspopup="dialog"` on the column visibility trigger, and enhanced `Editable*Cell` primitives (`saving`, `error`, `commitMode`, `fallbackIso`, `overdue`, `linkLabel`, uppercase monospace `EditableCodeCell`, and `EditableMediaUrlCell`) while remaining 100% zero-Radix.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

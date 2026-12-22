@@ -14,14 +14,24 @@ import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
 import { normalizeSelectionRange } from "./sheet-export";
 import {
+  getColumnAlignClass,
+  resolveColumnWidth,
+  SheetEmptyRow,
+  SheetErrorRow,
+  SheetSkeletonRows,
+  SheetTotalsFooter,
+} from "./sheet-grid-states";
+import {
   SELECT_COLUMN_ID,
   type DataSheetColumnMeta,
+  type DataSheetError,
   type DataSheetRowTone,
   type ResolvedDataSheetLabels,
   type SheetCellCoord,
   type SheetDensity,
   type SheetSelectionRange,
 } from "./types";
+import { computeFilledColumnWidths, useSheetContainerWidth } from "./use-sheet-fill-width";
 
 export interface SheetGridProps<TData> {
   table: TanStackTable<TData>;
@@ -41,6 +51,20 @@ export interface SheetGridProps<TData> {
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Marks the grid `aria-busy` while rows are being appended. */
   busy?: boolean | undefined;
+  /** Proportionally scales non-resized columns to fill wide container widths. */
+  fillWidth?: boolean | undefined;
+  /** Renders skeleton placeholder rows while initial data is loading. */
+  loading?: boolean | undefined;
+  /** Number of skeleton placeholder rows when `loading` is `true` (default: `5`). */
+  skeletonRows?: number | undefined;
+  /** Error message or node rendered inside the grid with `role="alert"`. */
+  error?: DataSheetError | undefined;
+  /** Optional retry callback rendered as a button alongside `error`. */
+  onRetry?: (() => void) | undefined;
+  /** Custom empty-state content rendered when `data` is empty and no search filter is active. */
+  empty?: React.ReactNode | undefined;
+  /** Additional class name (or per-row callback) applied to body `<tr>` elements. */
+  rowClassName?: string | ((row: TData, index: number) => string | undefined) | undefined;
 }
 
 const TONE_BORDER_CLASS = new Map<DataSheetRowTone, string>([
@@ -77,14 +101,9 @@ function resolvePinnedBgClass(
   return "sm:bg-background";
 }
 
-function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string {
-  if (align === "right") return "text-right";
-  if (align === "center") return "text-center";
-  return "text-left";
-}
-
 function computePinnedLeftOffsets<TData>(
-  columns: ReadonlyArray<Column<TData, unknown>>
+  columns: ReadonlyArray<Column<TData, unknown>>,
+  columnWidths: ReadonlyMap<string, number> | null
 ): Map<string, number> {
   const offsets = new Map<string, number>();
   let leftPx = 0;
@@ -92,13 +111,15 @@ function computePinnedLeftOffsets<TData>(
     const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
     if (meta?.pinned === "left") {
       offsets.set(col.id, leftPx);
-      leftPx += col.getSize();
+      leftPx += resolveColumnWidth(col, columnWidths);
     }
   }
   return offsets;
 }
 
-function getHeaderAriaSort<TData>(header: Header<TData, unknown>): "ascending" | "descending" | "none" | undefined {
+function getHeaderAriaSort<TData>(
+  header: Header<TData, unknown>
+): "ascending" | "descending" | "none" | undefined {
   if (!header.column.getCanSort()) return undefined;
   const sorted = header.column.getIsSorted();
   if (sorted === "asc") return "ascending";
@@ -116,6 +137,7 @@ interface SheetHeaderRowProps<TData> {
   headers: Array<Header<TData, unknown>>;
   ariaRowIndex: number;
   pinnedOffsets: Map<string, number>;
+  columnWidths: ReadonlyMap<string, number> | null;
   enableColumnResizing: boolean;
   cellPadClass: string;
   labels: ResolvedDataSheetLabels;
@@ -125,6 +147,7 @@ function SheetHeaderRow<TData>({
   headers,
   ariaRowIndex,
   pinnedOffsets,
+  columnWidths,
   enableColumnResizing,
   cellPadClass,
   labels,
@@ -161,22 +184,24 @@ function SheetHeaderRow<TData>({
           <th
             key={header.id}
             scope="col"
+            title={meta?.headerTitle}
             aria-colindex={colIndex + 1}
             aria-sort={getHeaderAriaSort(header)}
             data-pinned={pinnedLeft !== undefined ? "left" : undefined}
             style={{
-              width: header.getSize(),
+              width: resolveColumnWidth(header.column, columnWidths),
               insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
             }}
             className={cn(
               "relative select-none border-r border-border/60 last:border-r-0 font-semibold text-xs text-muted-foreground align-middle",
               cellPadClass,
               getColumnAlignClass(meta?.align),
-              pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]"
+              pinnedLeft !== undefined &&
+                "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]",
+              meta?.headerClassName
             )}
           >
             {headerContent}
-
             {enableColumnResizing && header.column.getCanResize() ? (
               <button
                 type="button"
@@ -208,11 +233,13 @@ interface SheetBodyRowProps<TData> {
   selectedMinCol: number;
   selectedMaxCol: number;
   pinnedOffsets: Map<string, number>;
+  columnWidths: ReadonlyMap<string, number> | null;
   columnSizing: ColumnSizingState;
   columnVisibility: VisibilityState;
   cellPadClass: string;
   tone?: DataSheetRowTone | undefined;
   toneLabel?: string | undefined;
+  rowClassName?: string | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
 }
@@ -226,9 +253,19 @@ function resolveBodyCellClass(options: {
   pinnedLeft: number | undefined;
   isRowSelected: boolean;
   isActive: boolean;
+  cellClassName?: string | undefined;
 }): string {
-  const { cellPadClass, align, borderTone, cellTone, inRange, pinnedLeft, isRowSelected, isActive } =
-    options;
+  const {
+    cellPadClass,
+    align,
+    borderTone,
+    cellTone,
+    inRange,
+    pinnedLeft,
+    isRowSelected,
+    isActive,
+    cellClassName,
+  } = options;
   return cn(
     "border-r border-border/40 last:border-r-0 align-middle text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     cellPadClass,
@@ -237,7 +274,8 @@ function resolveBodyCellClass(options: {
     inRange ? "bg-primary/10" : cellTone && TONE_BG_CLASS.get(cellTone),
     pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0_var(--border)]",
     pinnedLeft !== undefined && resolvePinnedBgClass(inRange, cellTone, isRowSelected),
-    isActive && "ring-2 ring-inset ring-primary"
+    isActive && "ring-2 ring-inset ring-primary",
+    cellClassName
   );
 }
 
@@ -251,9 +289,11 @@ function SheetBodyRowInner<TData>({
   selectedMinCol,
   selectedMaxCol,
   pinnedOffsets,
+  columnWidths,
   cellPadClass,
   tone,
   toneLabel,
+  rowClassName,
   onCellClick,
   onCellKeyDown,
 }: SheetBodyRowProps<TData>) {
@@ -269,7 +309,8 @@ function SheetBodyRowInner<TData>({
       data-tone={activeTone}
       className={cn(
         "border-b border-border/70 transition-colors hover:bg-muted/40",
-        isRowSelected && "bg-primary/5"
+        isRowSelected && "bg-primary/5",
+        rowClassName
       )}
     >
       {cells.map((cell, colIndex) => {
@@ -298,7 +339,7 @@ function SheetBodyRowInner<TData>({
             onClick={(event) => onCellClick(coord, event)}
             onKeyDown={(event) => onCellKeyDown(coord, event)}
             style={{
-              width: cell.column.getSize(),
+              width: resolveColumnWidth(cell.column, columnWidths),
               insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
             }}
             className={resolveBodyCellClass({
@@ -310,6 +351,7 @@ function SheetBodyRowInner<TData>({
               pinnedLeft,
               isRowSelected,
               isActive,
+              cellClassName: meta?.className,
             })}
           >
             {showToneText ? <span className="sr-only">{toneLabel}: </span> : null}
@@ -322,84 +364,6 @@ function SheetBodyRowInner<TData>({
 }
 
 const SheetBodyRow = React.memo(SheetBodyRowInner) as typeof SheetBodyRowInner;
-
-interface SheetTotalsFooterProps<TData> {
-  visibleColumns: ReadonlyArray<Column<TData, unknown>>;
-  originalRows: readonly TData[];
-  pinnedOffsets: Map<string, number>;
-  cellPadClass: string;
-  ariaRowIndex: number;
-  totalsLabel: string;
-}
-
-function SheetTotalsFooter<TData>({
-  visibleColumns,
-  originalRows,
-  pinnedOffsets,
-  cellPadClass,
-  ariaRowIndex,
-  totalsLabel,
-}: SheetTotalsFooterProps<TData>) {
-  return (
-    <tfoot
-      data-slot="sheet-totals-footer"
-      className="sticky bottom-0 z-20 border-t-2 border-border bg-muted/95 font-semibold text-xs text-foreground"
-    >
-      <tr aria-rowindex={ariaRowIndex}>
-        {visibleColumns.map((col, idx) => {
-          const meta = col.columnDef.meta as DataSheetColumnMeta<TData> | undefined;
-          const pinnedLeft = pinnedOffsets.get(col.id);
-          const rawFooter = meta?.footerValue;
-          const fallbackFooter = idx === 0 ? totalsLabel : null;
-          const content =
-            typeof rawFooter === "function" ? rawFooter(originalRows) : (rawFooter ?? fallbackFooter);
-
-          return (
-            <td
-              key={col.id}
-              aria-colindex={idx + 1}
-              style={{
-                width: col.getSize(),
-                insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-              }}
-              className={cn(
-                "border-r border-border/50 last:border-r-0 tabular-nums",
-                cellPadClass,
-                getColumnAlignClass(meta?.align),
-                pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]"
-              )}
-            >
-              {content}
-            </td>
-          );
-        })}
-      </tr>
-    </tfoot>
-  );
-}
-
-function SheetEmptyRow({
-  ariaRowIndex,
-  colSpan,
-  hasFilter,
-  labels,
-}: {
-  ariaRowIndex: number;
-  colSpan: number;
-  hasFilter: boolean;
-  labels: ResolvedDataSheetLabels;
-}) {
-  return (
-    <tr aria-rowindex={ariaRowIndex}>
-      <td colSpan={colSpan} className="px-4 py-12 text-center text-sm text-muted-foreground">
-        <p className="font-medium text-foreground">
-          {hasFilter ? labels.noMatchingRows : labels.emptyTitle}
-        </p>
-        {!hasFilter ? <p className="mt-1 text-xs">{labels.emptyDescription}</p> : null}
-      </td>
-    </tr>
-  );
-}
 
 function resolveRowSelectedCols(
   rowIndex: number,
@@ -426,6 +390,7 @@ function resolveRowSelectedCols(
 
 interface SheetBodySectionProps<TData> {
   rows: ReadonlyArray<Row<TData>>;
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>;
   headerRowCount: number;
   visibleColCount: number;
   hasActiveInGrid: boolean;
@@ -433,18 +398,27 @@ interface SheetBodySectionProps<TData> {
   normalizedRange: ReturnType<typeof normalizeSelectionRange> | null;
   isCellSelected: ((coord: SheetCellCoord) => boolean) | undefined;
   pinnedOffsets: Map<string, number>;
+  columnWidths: ReadonlyMap<string, number> | null;
   columnSizing: ColumnSizingState;
   columnVisibility: VisibilityState;
   cellPadClass: string;
   hasFilter: boolean;
+  loading: boolean;
+  skeletonCount: number;
+  hasError: boolean;
+  error?: DataSheetError | undefined;
+  onRetry?: (() => void) | undefined;
+  empty?: React.ReactNode | undefined;
   labels: ResolvedDataSheetLabels;
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
+  rowClassName?: string | ((row: TData, index: number) => string | undefined) | undefined;
   onCellClick: (coord: SheetCellCoord, event: React.MouseEvent) => void;
   onCellKeyDown: (coord: SheetCellCoord, event: React.KeyboardEvent) => void;
 }
 
 function SheetBodySection<TData>({
   rows,
+  visibleColumns,
   headerRowCount,
   visibleColCount,
   hasActiveInGrid,
@@ -452,22 +426,62 @@ function SheetBodySection<TData>({
   normalizedRange,
   isCellSelected,
   pinnedOffsets,
+  columnWidths,
   columnSizing,
   columnVisibility,
   cellPadClass,
   hasFilter,
+  loading,
+  skeletonCount,
+  hasError,
+  error,
+  onRetry,
+  empty,
   labels,
   getRowTone,
+  rowClassName,
   onCellClick,
   onCellKeyDown,
 }: SheetBodySectionProps<TData>) {
+  const safeColSpan = Math.max(1, visibleColCount);
+
+  if (loading) {
+    return (
+      <tbody>
+        <SheetSkeletonRows
+          count={skeletonCount}
+          headerRowCount={headerRowCount}
+          visibleColumns={visibleColumns}
+          pinnedOffsets={pinnedOffsets}
+          columnWidths={columnWidths}
+          cellPadClass={cellPadClass}
+        />
+      </tbody>
+    );
+  }
+
+  if (hasError && error !== undefined) {
+    return (
+      <tbody>
+        <SheetErrorRow
+          ariaRowIndex={headerRowCount + 1}
+          colSpan={safeColSpan}
+          error={error}
+          onRetry={onRetry}
+          labels={labels}
+        />
+      </tbody>
+    );
+  }
+
   return (
     <tbody>
       {rows.length === 0 ? (
         <SheetEmptyRow
           ariaRowIndex={headerRowCount + 1}
-          colSpan={Math.max(1, visibleColCount)}
+          colSpan={safeColSpan}
           hasFilter={hasFilter}
+          empty={empty}
           labels={labels}
         />
       ) : (
@@ -479,11 +493,14 @@ function SheetBodySection<TData>({
             isCellSelected
           );
           const tone = getRowTone?.(row.original, rowIndex);
+          const resolvedRowClass =
+            typeof rowClassName === "function" ? rowClassName(row.original, rowIndex) : rowClassName;
           return (
             <SheetBodyRow
               key={row.id}
               tone={tone}
               toneLabel={tone ? labels.rowTone(tone) : undefined}
+              rowClassName={resolvedRowClass}
               row={row}
               rowIndex={rowIndex}
               ariaRowIndex={headerRowCount + rowIndex + 1}
@@ -493,6 +510,7 @@ function SheetBodySection<TData>({
               selectedMinCol={selectedMinCol}
               selectedMaxCol={selectedMaxCol}
               pinnedOffsets={pinnedOffsets}
+              columnWidths={columnWidths}
               columnSizing={columnSizing}
               columnVisibility={columnVisibility}
               cellPadClass={cellPadClass}
@@ -504,6 +522,26 @@ function SheetBodySection<TData>({
       )}
     </tbody>
   );
+}
+
+function isErrorActive(error: DataSheetError | undefined): boolean {
+  if (error === undefined || error === null || error === false) return false;
+  if (typeof error === "string") return error.trim().length > 0;
+  return true;
+}
+
+function resolveAriaRowCount(options: {
+  headerCount: number;
+  loading: boolean;
+  skeletonCount: number;
+  hasError: boolean;
+  rowCount: number;
+  showFooter: boolean;
+}): number {
+  const { headerCount, loading, skeletonCount, hasError, rowCount, showFooter } = options;
+  if (loading) return headerCount + skeletonCount;
+  if (hasError || rowCount === 0) return headerCount + 1;
+  return headerCount + rowCount + (showFooter ? 1 : 0);
 }
 
 /**
@@ -526,14 +564,45 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
     labels,
     getRowTone,
     busy,
+    fillWidth = false,
+    loading = false,
+    skeletonRows = 5,
+    error,
+    onRetry,
+    empty,
+    rowClassName,
   } = props;
   const { columnSizing, columnVisibility } = table.getState();
   const visibleColumns = table.getVisibleLeafColumns();
+  const { containerRef, containerWidth } = useSheetContainerWidth(fillWidth);
+
+  const columnWidths = React.useMemo(() => {
+    if (!fillWidth || containerWidth <= 0) return null;
+    const inputs = visibleColumns.map((col) => ({
+      id: col.id,
+      baseSize: col.getSize(),
+      minSize: col.columnDef.minSize ?? 40,
+      maxSize: col.columnDef.maxSize,
+      locked:
+        col.id === SELECT_COLUMN_ID ||
+        col.columnDef.enableResizing === false ||
+        Object.prototype.hasOwnProperty.call(columnSizing, col.id),
+    }));
+    return computeFilledColumnWidths(inputs, containerWidth);
+  }, [fillWidth, containerWidth, visibleColumns, columnSizing]);
+
   const pinnedOffsets = React.useMemo(
-    () => computePinnedLeftOffsets(visibleColumns),
+    () => computePinnedLeftOffsets(visibleColumns, columnWidths),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- columnSizing mutates column.getSize()
-    [visibleColumns, columnSizing]
+    [visibleColumns, columnSizing, columnWidths]
   );
+
+  const tableMinWidth = React.useMemo(() => {
+    if (!columnWidths) return table.getTotalSize();
+    return visibleColumns.reduce((sum, col) => sum + resolveColumnWidth(col, columnWidths), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- columnSizing mutates table.getTotalSize()
+  }, [columnWidths, visibleColumns, table, columnSizing]);
+
   const headerGroups = table.getHeaderGroups();
   const rows = table.getRowModel().rows;
   const originalRows = React.useMemo(() => rows.map((r) => r.original), [rows]);
@@ -543,12 +612,24 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
     [selectionRange]
   );
 
+  const hasError = !loading && isErrorActive(error);
+  const skeletonCount = Math.max(1, Math.min(50, Math.floor(skeletonRows)));
   const showFooter =
+    !loading &&
+    !hasError &&
     rows.length > 0 &&
     visibleColumns.some(
-      (col) => (col.columnDef.meta as DataSheetColumnMeta<TData> | undefined)?.footerValue !== undefined
+      (col) =>
+        (col.columnDef.meta as DataSheetColumnMeta<TData> | undefined)?.footerValue !== undefined
     );
-  const totalAriaRows = headerGroups.length + rows.length + (showFooter ? 1 : 0);
+  const totalAriaRows = resolveAriaRowCount({
+    headerCount: headerGroups.length,
+    loading,
+    skeletonCount,
+    hasError,
+    rowCount: rows.length,
+    showFooter,
+  });
   const hasActiveInGrid =
     activeCell !== null &&
     activeCell.row >= 0 &&
@@ -558,8 +639,10 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
 
   return (
     <div
+      ref={containerRef}
       data-slot="sheet-grid-scroll"
       data-density={density}
+      data-fill-width={fillWidth ? "true" : undefined}
       className={cn("w-full overflow-auto bg-background", maxHeightClassName)}
     >
       <table
@@ -567,10 +650,10 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
         role="grid"
         aria-label={caption ?? labels.gridAriaLabel}
         aria-multiselectable="true"
-        aria-busy={busy ? true : undefined}
+        aria-busy={busy || loading ? true : undefined}
         aria-rowcount={totalAriaRows}
         aria-colcount={visibleColumns.length}
-        style={{ minWidth: table.getTotalSize() }}
+        style={{ minWidth: tableMinWidth }}
         className="w-full border-collapse table-fixed"
       >
         {caption ? <caption className="sr-only">{caption}</caption> : null}
@@ -581,6 +664,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
               headers={headerGroup.headers}
               ariaRowIndex={groupIndex + 1}
               pinnedOffsets={pinnedOffsets}
+              columnWidths={columnWidths}
               enableColumnResizing={enableColumnResizing}
               cellPadClass={cellPadClass}
               labels={labels}
@@ -589,6 +673,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
         </thead>
         <SheetBodySection
           rows={rows}
+          visibleColumns={visibleColumns}
           headerRowCount={headerGroups.length}
           visibleColCount={visibleColumns.length}
           hasActiveInGrid={hasActiveInGrid}
@@ -596,12 +681,20 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
           normalizedRange={normalizedRange}
           isCellSelected={isCellSelected}
           pinnedOffsets={pinnedOffsets}
+          columnWidths={columnWidths}
           columnSizing={columnSizing}
           columnVisibility={columnVisibility}
           cellPadClass={cellPadClass}
           hasFilter={hasFilter}
+          loading={loading}
+          skeletonCount={skeletonCount}
+          hasError={hasError}
+          error={error}
+          onRetry={onRetry}
+          empty={empty}
           labels={labels}
           getRowTone={getRowTone}
+          rowClassName={rowClassName}
           onCellClick={onCellClick}
           onCellKeyDown={onCellKeyDown}
         />
@@ -610,6 +703,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
             visibleColumns={visibleColumns}
             originalRows={originalRows}
             pinnedOffsets={pinnedOffsets}
+            columnWidths={columnWidths}
             cellPadClass={cellPadClass}
             ariaRowIndex={headerGroups.length + rows.length + 1}
             totalsLabel={labels.totalsLabel}

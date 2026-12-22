@@ -30,6 +30,7 @@ export interface SheetToolbarProps<TData> {
   copiedFeedback: boolean;
   selectedCount: number;
   bulkActionsNode: React.ReactNode;
+  toolbarLeft?: React.ReactNode | undefined;
   toolbarEnd?: React.ReactNode | undefined;
   labels: ResolvedDataSheetLabels;
 }
@@ -93,6 +94,7 @@ function ColumnVisibilityMenu<TData>({
       <button
         ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={colsOpen}
         aria-controls={colsOpen ? panelId : undefined}
         onClick={() => setColsOpen((prev) => !prev)}
@@ -105,7 +107,7 @@ function ColumnVisibilityMenu<TData>({
       {colsOpen ? (
         <div
           id={panelId}
-          role="group"
+          role="dialog"
           aria-label={labels.columnsButton}
           data-slot="sheet-columns-menu"
           className="absolute right-0 z-30 mt-1.5 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
@@ -146,6 +148,16 @@ function ColumnVisibilityMenu<TData>({
   );
 }
 
+function resolveCopyButtonLabel(
+  copiedFeedback: boolean,
+  selectedCount: number,
+  labels: ResolvedDataSheetLabels
+): string {
+  if (copiedFeedback) return labels.copiedTsv;
+  if (selectedCount > 0) return labels.copyTsvSelected(selectedCount);
+  return labels.copyTsv;
+}
+
 /**
  * Responsive DataSheet toolbar featuring search filtering, bulk action slot,
  * density toggle, column visibility popover + layout reset, Copy TSV, and Export CSV.
@@ -166,11 +178,16 @@ export function SheetToolbar<TData>({
   copiedFeedback,
   selectedCount,
   bulkActionsNode,
+  toolbarLeft,
   toolbarEnd,
   labels,
 }: SheetToolbarProps<TData>) {
   const nextDensity: SheetDensity = density === "compact" ? "comfortable" : "compact";
   const densityLabel = density === "compact" ? labels.densityCompact : labels.densityComfortable;
+  const exportScope = selectedCount > 0 ? "selected" : "all";
+  const copyLabel = resolveCopyButtonLabel(copiedFeedback, selectedCount, labels);
+  const exportLabel =
+    selectedCount > 0 ? labels.exportCsvSelected(selectedCount) : labels.exportCsv;
   const btnClass =
     "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -180,6 +197,7 @@ export function SheetToolbar<TData>({
       className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+        {toolbarLeft}
         {enableSearch ? (
           <div className="relative w-full sm:w-64">
             <Search
@@ -234,17 +252,27 @@ export function SheetToolbar<TData>({
 
         {enableExport ? (
           <>
-            <button type="button" onClick={onCopyTsv} className={btnClass}>
+            <button
+              type="button"
+              onClick={onCopyTsv}
+              data-export-scope={exportScope}
+              className={btnClass}
+            >
               {copiedFeedback ? (
                 <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
               ) : (
                 <Copy aria-hidden="true" className="h-3.5 w-3.5" />
               )}
-              <span>{copiedFeedback ? labels.copiedTsv : labels.copyTsv}</span>
+              <span>{copyLabel}</span>
             </button>
-            <button type="button" onClick={onExportCsv} className={btnClass}>
+            <button
+              type="button"
+              onClick={onExportCsv}
+              data-export-scope={exportScope}
+              className={btnClass}
+            >
               <Download aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>{labels.exportCsv}</span>
+              <span>{exportLabel}</span>
             </button>
           </>
         ) : null}

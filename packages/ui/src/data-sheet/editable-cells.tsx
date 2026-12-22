@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import {
   dateInputToEndOfDayISO,
   formatMinorCurrency,
@@ -8,251 +7,29 @@ import {
   isoToDateInput,
   minorFactor,
   parseNonNeg,
-  safeAllowedHostUrl,
-  safeHttpUrl,
 } from "@abeta.dev/core/utils";
-import { ExternalLink } from "lucide-react";
 import { cn } from "../lib/utils";
+import {
+  CellDisplayTrigger,
+  useImeEditableCell,
+  ValidatedCellInput,
+  type BaseEditableCellProps,
+  type EditableCommitMode,
+} from "./editable-cell-primitives";
+import {
+  EditableMediaUrlCell,
+  EditableUrlCell,
+  type EditableMediaUrlCellProps,
+  type EditableUrlCellProps,
+} from "./editable-url-cells";
 
-interface BaseEditableCellProps {
-  readOnly?: boolean | undefined;
-  ariaLabel?: string | undefined;
-  placeholder?: string | undefined;
-  className?: string | undefined;
-}
-
-interface ImeEditorState {
-  editing: boolean;
-  draft: string;
-  error: string | null;
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  startEdit: (initialDraft: string) => void;
-  setDraft: React.Dispatch<React.SetStateAction<string>>;
-  setError: React.Dispatch<React.SetStateAction<string | null>>;
-  cancel: () => void;
-  finish: (restoreFocus?: boolean) => void;
-  isCancelled: () => boolean;
-  isSettled: () => boolean;
-  bindComposition: {
-    onCompositionStart: () => void;
-    onCompositionEnd: () => void;
-  };
-  isComposing: () => boolean;
-}
-
-function useImeEditableCell(readOnly: boolean): ImeEditorState {
-  const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
-  const composingRef = React.useRef(false);
-  const cancelledRef = React.useRef(false);
-  const settledRef = React.useRef(false);
-  const restoreFocusRef = React.useRef(false);
-  const inputRef = React.useRef<HTMLInputElement | null>(null);
-  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
-
-  const startEdit = React.useCallback(
-    (initialDraft: string) => {
-      if (readOnly) return;
-      cancelledRef.current = false;
-      settledRef.current = false;
-      restoreFocusRef.current = false;
-      setDraft(initialDraft);
-      setError(null);
-      setEditing(true);
-    },
-    [readOnly]
-  );
-
-  React.useEffect(() => {
-    if (readOnly && editing) {
-      cancelledRef.current = true;
-      settledRef.current = true;
-      restoreFocusRef.current = false;
-      setEditing(false);
-      setError(null);
-    }
-  }, [readOnly, editing]);
-
-  React.useEffect(() => {
-    if (editing && !readOnly && inputRef.current) {
-      inputRef.current.focus();
-      if (
-        inputRef.current.type !== "date" &&
-        typeof inputRef.current.select === "function"
-      ) {
-        inputRef.current.select();
-      }
-    } else if (!editing && restoreFocusRef.current) {
-      restoreFocusRef.current = false;
-      triggerRef.current?.focus();
-    }
-  }, [editing, readOnly]);
-
-  const cancel = React.useCallback(() => {
-    cancelledRef.current = true;
-    settledRef.current = true;
-    restoreFocusRef.current = true;
-    setEditing(false);
-    setError(null);
-  }, []);
-
-  const finish = React.useCallback((restoreFocus = false) => {
-    settledRef.current = true;
-    restoreFocusRef.current = restoreFocus;
-    setEditing(false);
-    setError(null);
-  }, []);
-
-  return {
-    editing: editing && !readOnly,
-    draft,
-    error,
-    inputRef,
-    triggerRef,
-    startEdit,
-    setDraft,
-    setError,
-    cancel,
-    finish,
-    isCancelled: () => cancelledRef.current,
-    isSettled: () => settledRef.current,
-    bindComposition: {
-      onCompositionStart: () => {
-        composingRef.current = true;
-      },
-      onCompositionEnd: () => {
-        composingRef.current = false;
-      },
-    },
-    isComposing: () => composingRef.current,
-  };
-}
-
-function handleImeKeyDown(
-  event: React.KeyboardEvent<HTMLInputElement>,
-  editor: ImeEditorState,
-  onCommit: (restoreFocus: boolean) => void
-): void {
-  if (editor.isComposing() || event.nativeEvent.isComposing) {
-    return;
-  }
-  if (event.key === "Enter") {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!editor.isSettled()) {
-      onCommit(true);
-    }
-  } else if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    editor.cancel();
-  }
-}
-
-function handleBlurCommit(
-  editor: ImeEditorState,
-  onCommit: (restoreFocus: boolean) => void
-): void {
-  if (editor.isCancelled() || editor.isSettled()) return;
-  onCommit(false);
-}
-
-const CELL_BUTTON_CLASS =
-  "w-full min-h-8 text-left truncate rounded px-1.5 py-0.5 text-sm transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const CELL_INPUT_CLASS =
-  "h-8 w-full rounded border border-ring bg-background px-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-interface CellDisplayTriggerProps {
-  editor: ImeEditorState;
-  readOnly: boolean;
-  ariaLabel: string;
-  initialDraft: string;
-  displayText: string;
-  isEmpty: boolean;
-  mono?: boolean | undefined;
-  className?: string | undefined;
-}
-
-function CellDisplayTrigger({
-  editor,
-  readOnly,
-  ariaLabel,
-  initialDraft,
-  displayText,
-  isEmpty,
-  mono,
-  className,
-}: CellDisplayTriggerProps) {
-  if (readOnly) {
-    const Tag = mono ? "code" : "span";
-    return <Tag className={cn("block truncate px-1.5 py-0.5", mono ? "font-mono text-xs" : "text-sm", className)}>{displayText}</Tag>;
-  }
-  return (
-    <button
-      ref={editor.triggerRef}
-      type="button"
-      data-sheet-edit-trigger="true"
-      aria-label={ariaLabel}
-      onClick={() => editor.startEdit(initialDraft)}
-      className={cn(CELL_BUTTON_CLASS, mono && "font-mono text-xs", isEmpty && "text-muted-foreground", className)}
-    >
-      {displayText}
-    </button>
-  );
-}
-
-interface ValidatedCellInputProps {
-  editor: ImeEditorState;
-  type: "text" | "url" | "date";
-  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"] | undefined;
-  ariaLabel: string;
-  onCommit: (restoreFocus: boolean) => void;
-  inputClassName?: string | undefined;
-}
-
-function ValidatedCellInput({
-  editor,
-  type,
-  inputMode,
-  ariaLabel,
-  onCommit,
-  inputClassName,
-}: ValidatedCellInputProps) {
-  const errorId = React.useId();
-
-  return (
-    <div className="space-y-0.5">
-      <input
-        ref={editor.inputRef}
-        type={type}
-        inputMode={inputMode}
-        value={editor.draft}
-        aria-label={ariaLabel}
-        aria-invalid={editor.error ? true : undefined}
-        aria-describedby={editor.error ? errorId : undefined}
-        onChange={(e) => {
-          editor.setDraft(e.target.value);
-          editor.setError(null);
-        }}
-        onBlur={() => handleBlurCommit(editor, onCommit)}
-        onKeyDown={(e) => handleImeKeyDown(e, editor, onCommit)}
-        {...editor.bindComposition}
-        className={cn(
-          CELL_INPUT_CLASS,
-          inputClassName,
-          editor.error && "border-destructive focus-visible:ring-destructive"
-        )}
-      />
-      {editor.error ? (
-        <p id={errorId} role="alert" className="text-[11px] text-destructive">
-          {editor.error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
+export {
+  EditableMediaUrlCell,
+  EditableUrlCell,
+  type EditableCommitMode,
+  type EditableMediaUrlCellProps,
+  type EditableUrlCellProps,
+};
 
 // ─── EditableTextCell ────────────────────────────────────────────────────────
 
@@ -266,12 +43,17 @@ export function EditableTextCell({
   value,
   onCommit,
   readOnly = false,
+  saving = false,
+  error,
+  commitMode = "blur",
+  saveLabel = "Save",
+  cancelLabel = "Cancel",
   ariaLabel = "Edit text cell",
   placeholder = "—",
   maxLength,
   className,
 }: EditableTextCellProps) {
-  const editor = useImeEditableCell(readOnly);
+  const editor = useImeEditableCell(readOnly, saving);
 
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
@@ -283,17 +65,18 @@ export function EditableTextCell({
 
   if (editor.editing) {
     return (
-      <input
-        ref={editor.inputRef}
+      <ValidatedCellInput
+        editor={editor}
         type="text"
-        value={editor.draft}
         maxLength={maxLength}
-        aria-label={ariaLabel}
-        onChange={(e) => editor.setDraft(e.target.value)}
-        onBlur={() => handleBlurCommit(editor, commit)}
-        onKeyDown={(e) => handleImeKeyDown(e, editor, commit)}
-        {...editor.bindComposition}
-        className={cn(CELL_INPUT_CLASS, className)}
+        ariaLabel={ariaLabel}
+        onCommit={commit}
+        commitMode={commitMode}
+        saving={saving}
+        externalError={error}
+        saveLabel={saveLabel}
+        cancelLabel={cancelLabel}
+        inputClassName={className}
       />
     );
   }
@@ -302,6 +85,8 @@ export function EditableTextCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
+      saving={saving}
+      externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={value}
       displayText={value || placeholder}
@@ -335,11 +120,16 @@ export function EditableMoneyCell({
   invalidMessage = "Enter a valid non-negative amount",
   onCommit,
   readOnly = false,
+  saving = false,
+  error,
+  commitMode = "blur",
+  saveLabel = "Save",
+  cancelLabel = "Cancel",
   ariaLabel = "Edit currency amount",
   placeholder = "—",
   className,
 }: EditableMoneyCellProps) {
-  const editor = useImeEditableCell(readOnly);
+  const editor = useImeEditableCell(readOnly, saving);
   const scale = minorFactor(currency);
 
   const commit = (restoreFocus: boolean) => {
@@ -368,6 +158,11 @@ export function EditableMoneyCell({
         inputMode={scale > 1 ? "decimal" : "numeric"}
         ariaLabel={ariaLabel}
         onCommit={commit}
+        commitMode={commitMode}
+        saving={saving}
+        externalError={error}
+        saveLabel={saveLabel}
+        cancelLabel={cancelLabel}
         inputClassName={cn("text-right tabular-nums", className)}
       />
     );
@@ -386,6 +181,8 @@ export function EditableMoneyCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
+      saving={saving}
+      externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={formatScaled(valueMinor, scale)}
       displayText={formatted}
@@ -400,6 +197,12 @@ export function EditableMoneyCell({
 export interface EditableDateCellProps extends BaseEditableCellProps {
   /** ISO-8601 timestamp string or `null` when unset. */
   valueIso: string | null | undefined;
+  /** Fallback ISO-8601 timestamp rendered muted when `valueIso` is unset. */
+  fallbackIso?: string | null | undefined;
+  /** Displays a semantic overdue badge alongside the formatted date (default: `false`). */
+  overdue?: boolean | undefined;
+  /** Localized text for the overdue badge (default: `"Overdue"`). */
+  overdueLabel?: string | undefined;
   /** IANA timezone for date-input conversion (default: `"UTC"`). */
   timeZone?: string | undefined;
   /** Optional custom display formatter. */
@@ -411,17 +214,27 @@ export interface EditableDateCellProps extends BaseEditableCellProps {
 
 export function EditableDateCell({
   valueIso,
+  fallbackIso,
+  overdue = false,
+  overdueLabel = "Overdue",
   timeZone = "UTC",
   formatDisplay,
   invalidMessage = "Enter a valid date",
   onCommit,
   readOnly = false,
+  saving = false,
+  error,
+  commitMode = "blur",
+  saveLabel = "Save",
+  cancelLabel = "Cancel",
   ariaLabel = "Edit date cell",
   placeholder = "—",
   className,
 }: EditableDateCellProps) {
-  const editor = useImeEditableCell(readOnly);
-  const dateInputVal = isoToDateInput(valueIso, timeZone);
+  const editor = useImeEditableCell(readOnly, saving);
+  const effectiveIso = valueIso || fallbackIso || null;
+  const isFallback = !valueIso && Boolean(fallbackIso);
+  const dateInputVal = isoToDateInput(effectiveIso, timeZone);
 
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
@@ -452,150 +265,92 @@ export function EditableDateCell({
         type="date"
         ariaLabel={ariaLabel}
         onCommit={commit}
+        commitMode={commitMode}
+        saving={saving}
+        externalError={error}
+        saveLabel={saveLabel}
+        cancelLabel={cancelLabel}
         inputClassName={cn("tabular-nums", className)}
       />
     );
   }
 
   let display: string;
-  if (!valueIso) {
+  if (!effectiveIso) {
     display = placeholder;
   } else if (formatDisplay) {
-    display = formatDisplay(valueIso, timeZone);
+    display = formatDisplay(effectiveIso, timeZone);
   } else {
     display = dateInputVal || placeholder;
   }
+
+  const overdueBadge = overdue ? (
+    <span
+      data-slot="editable-date-overdue"
+      className="inline-flex shrink-0 items-center rounded-full bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive"
+    >
+      {overdueLabel}
+    </span>
+  ) : null;
 
   return (
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
+      saving={saving}
+      externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={dateInputVal}
       displayText={display}
-      isEmpty={!valueIso}
+      isEmpty={!effectiveIso}
+      isFallback={isFallback}
+      suffix={overdueBadge}
       className={cn("tabular-nums", className)}
     />
   );
 }
 
-// ─── EditableUrlCell ─────────────────────────────────────────────────────────
-
-export interface EditableUrlCellProps extends BaseEditableCellProps {
-  value: string | null | undefined;
-  /** Optional host allowlist enforced via `safeAllowedHostUrl`. */
-  allowedHosts?: ReadonlyArray<string> | undefined;
-  /** Allow subdomains of `allowedHosts` (default: `false`). */
-  allowSubdomains?: boolean | undefined;
-  invalidMessage?: string | undefined;
-  onCommit: (nextUrl: string | null) => void;
-}
-
-export function EditableUrlCell({
-  value,
-  allowedHosts,
-  allowSubdomains = false,
-  invalidMessage = "Enter a valid http(s) URL",
-  onCommit,
-  readOnly = false,
-  ariaLabel = "Edit URL cell",
-  placeholder = "—",
-  className,
-}: EditableUrlCellProps) {
-  const editor = useImeEditableCell(readOnly);
-  const validate = (raw: string): string | null =>
-    allowedHosts !== undefined
-      ? safeAllowedHostUrl(raw, allowedHosts, { httpsOnly: true, allowSubdomains })
-      : safeHttpUrl(raw);
-
-  const commit = (restoreFocus: boolean) => {
-    const trimmed = editor.draft.trim();
-    if (trimmed.length === 0) {
-      editor.finish(restoreFocus);
-      if (value) onCommit(null);
-      return;
-    }
-    const safe = validate(trimmed);
-    if (!safe) {
-      editor.setError(invalidMessage);
-      return;
-    }
-    editor.finish(restoreFocus);
-    if (safe !== value) {
-      onCommit(safe);
-    }
-  };
-
-  if (editor.editing) {
-    return (
-      <ValidatedCellInput
-        editor={editor}
-        type="url"
-        ariaLabel={ariaLabel}
-        onCommit={commit}
-        inputClassName={className}
-      />
-    );
-  }
-
-  const safeHref = value ? validate(value) : null;
-
-  return (
-    <div className={cn("flex items-center gap-1 min-w-0", className)}>
-      {readOnly ? (
-        <span className="truncate px-1.5 py-0.5 text-sm">{value || placeholder}</span>
-      ) : (
-        <button
-          ref={editor.triggerRef}
-          type="button"
-          data-sheet-edit-trigger="true"
-          aria-label={ariaLabel}
-          onClick={() => editor.startEdit(value ?? "")}
-          className={cn(CELL_BUTTON_CLASS, "min-w-0 flex-1", !value && "text-muted-foreground")}
-        >
-          {value || placeholder}
-        </button>
-      )}
-      {safeHref ? (
-        <a
-          href={safeHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${safeHref}`}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-        </a>
-      ) : null}
-    </div>
-  );
-}
-
 // ─── EditableCodeCell ────────────────────────────────────────────────────────
 
+type CodeTransform = "uppercase" | "lowercase" | "none";
+
+function resolveCodeTransformClass(transform: CodeTransform): string | undefined {
+  if (transform === "uppercase") return "uppercase";
+  if (transform === "lowercase") return "lowercase";
+  return undefined;
+}
+
 export interface EditableCodeCellProps extends BaseEditableCellProps {
-  value: string;
-  /** Optional transform applied on commit (e.g. `"uppercase"` or `"lowercase"`). */
-  transform?: "uppercase" | "lowercase" | "none" | undefined;
+  value: string | null | undefined;
+  /** Transform applied on commit (default: `"uppercase"`). */
+  transform?: CodeTransform | undefined;
   /** Optional validation regex tested against the transformed value. */
   pattern?: RegExp | undefined;
+  maxLength?: number | undefined;
   invalidMessage?: string | undefined;
   onCommit: (nextCode: string) => void;
 }
 
 export function EditableCodeCell({
   value,
-  transform = "none",
+  transform = "uppercase",
   pattern,
+  maxLength,
   invalidMessage = "Invalid code format",
   onCommit,
   readOnly = false,
+  saving = false,
+  error,
+  commitMode = "blur",
+  saveLabel = "Save",
+  cancelLabel = "Cancel",
   ariaLabel = "Edit code cell",
   placeholder = "—",
   className,
 }: EditableCodeCellProps) {
-  const editor = useImeEditableCell(readOnly);
+  const editor = useImeEditableCell(readOnly, saving);
+  const safeValue = value ?? "";
+  const transformClass = resolveCodeTransformClass(transform);
 
   const normalizeCode = (raw: string): string => {
     const trimmed = raw.trim();
@@ -614,7 +369,7 @@ export function EditableCodeCell({
       }
     }
     editor.finish(restoreFocus);
-    if (next !== value) {
+    if (next !== safeValue) {
       onCommit(next);
     }
   };
@@ -624,9 +379,15 @@ export function EditableCodeCell({
       <ValidatedCellInput
         editor={editor}
         type="text"
+        maxLength={maxLength}
         ariaLabel={ariaLabel}
         onCommit={commit}
-        inputClassName={cn("font-mono text-xs", className)}
+        commitMode={commitMode}
+        saving={saving}
+        externalError={error}
+        saveLabel={saveLabel}
+        cancelLabel={cancelLabel}
+        inputClassName={cn("font-mono text-xs", transformClass, className)}
       />
     );
   }
@@ -635,12 +396,14 @@ export function EditableCodeCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
+      saving={saving}
+      externalError={error}
       ariaLabel={ariaLabel}
-      initialDraft={value}
-      displayText={value || placeholder}
-      isEmpty={!value}
+      initialDraft={safeValue}
+      displayText={safeValue || placeholder}
+      isEmpty={!safeValue}
       mono
-      className={className}
+      className={cn(safeValue && transformClass, className)}
     />
   );
 }

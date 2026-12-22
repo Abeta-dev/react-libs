@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/ui/data-sheet` (`DataSheet`, `SheetColumn`, `DataSheetColumnMeta`, `DataSheetProps`, `DataSheetLabels`, `EditableMediaUrlCell`, `EditableCodeCell`, `EditableDateCell`, `EditableUrlCell`, `EditableTextCell`, `EditableMoneyCell`, `EditableCommitMode`, `computeFilledColumnWidths`, `useSheetContainerWidth`, `compareSortValues`, `extractSheetMatrix`):**
+  - Wired column visibility defaults (`defaultVisibility` on `DataSheetProps` and `defaultVisible` on `SheetColumn` / `DataSheetColumnMeta`) through `createSheetColumns` and `useSheetState` while preserving persisted user overrides and clean reset behavior.
+  - Added SSR-safe ResizeObserver-backed proportional column scaling (`fillWidth`) via `computeFilledColumnWidths` and `useSheetContainerWidth`, keeping user manual resizes, fixed columns, and `minWidth`/`maxWidth` constraints intact.
+  - Enhanced CSV/TSV export (`sheet-export.ts`) with `excludeFromExport`, CWE-1236-safe `footerExport` summary rows, and selection-scoped toolbar Export CSV / Copy TSV defaults with selected-row count labels (`exportCsvSelected`, `copyTsvSelected`).
+  - Added `isRowSelectable` (disabling non-selectable checkboxes and excluding them from Select-All and range selection), Shift+Click row-checkbox contiguous range selection in display order, `sortValue` (with `compareSortValues`), `headerTitle`, `className`, and `headerClassName`.
+  - Added async state and layout slot props on `DataSheetProps`: `loading`, `skeletonRows`, `error`, `onRetry`, `empty`, `toolbarLeft`, and `rowClassName`, plus `aria-haspopup="dialog"` on the column visibility menu trigger.
+  - Enhanced all editable cells with `saving` (`aria-busy="true"` + spinner), inline `error` (`role="alert"`), and explicit Save/Cancel `commitMode` (`"blur" | "explicit"`); added `fallbackIso` + `overdue` badge on `EditableDateCell`, accessible `linkLabel` on `EditableUrlCell`, uppercase monospace defaults on `EditableCodeCell`, and fail-closed thumbnail preview `EditableMediaUrlCell` (keeping `@abeta.dev/ui/data-sheet` 100% zero-Radix).
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
