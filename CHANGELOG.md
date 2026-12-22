@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/push` & `@abeta.dev/push/react` (Authenticated SSE Streaming, Watchdog & Cross-Tab Leader Election):** Exported `startAuthenticatedSseStream`, `AuthenticatedSseOptions`, `SseEvent`, `SseStreamHandle`, `SseStreamStopFn`, `SseInitContext`, `FetchSseHandlers`, `parseSseBlock`, `createSseParser`, `clampSseRetryMs`, `MAX_SSE_BUFFER_LENGTH`, `DEFAULT_MIN_SSE_RETRY_MS`, `DEFAULT_MAX_SSE_RETRY_MS`, `createTabLeaderElection`, `TabLeaderElectionOptions`, `TabLeaderElectionHandle`, `startLeaderElectedSseStream`, `LeaderElectedSseOptions`, and `LeaderElectedSseStreamHandle` from both `@abeta.dev/push` and `@abeta.dev/push/react`. Added single HTTP 401/403 forced token-refresh retry (`getInit({ forceRefresh: true })` via `PushStreamInitOptions`, resetting on the first successful 200 connection and stopping fail-closed on consecutive 401/403), clamped SSE `retry:` directive support (`500ms..60000ms`), optional silent-socket `heartbeatTimeoutMs` watchdog abort + exponential backoff reconnect, and SSR-safe BroadcastChannel + localStorage lease leader election with cross-tab SSE fan-out and `Last-Event-ID` failover continuity.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
