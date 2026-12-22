@@ -5,6 +5,24 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Added pure TypeScript, zero-React `createOAuthStateStore` (with CSPRNG `issue()` via `crypto.getRandomValues`, single-use `consume()`, TTL expiry, and fail-closed `sessionStorage` + bounded in-memory fallback) and `createSessionHint` (non-secret `"1"` UX session-presence flag with optional cross-tab `"storage"` sync) to `@abeta.dev/auth/core` and `@abeta.dev/auth`.
+
+## [0.35.0] - 2026-12-22
+
+### Added
+- Exported `AuthRefreshError` from `@abeta.dev/auth/core` and `@abeta.dev/auth` to distinguish terminal refresh authentication failures (`401`/`403`) from transient offline or `5xx` network errors.
+- Re-exported RFC 7636 PKCE and open-redirect helpers (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`) from `@abeta.dev/auth/core` (zero-React, SSR-safe).
+- Added dedicated zero-Radix `'use client'` leaf subpath `@abeta.dev/auth/impersonation-banner` exporting `ImpersonationBanner`, `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, and `ImpersonationMode`.
+- Added optional `showActor?: boolean` prop (default `true`) on `ImpersonationBanner` so consumers can hide the acting operator parenthetical cleanly without overriding `labels.actorFormat`.
+
+### Fixed
+- Stored `fetcher` in a ref inside `FeatureFlagProvider` so inline arrow functions never trigger infinite refetch loops, and updated `AuthClient.refresh()` to invalidate sessions with `reauth_required` strictly on terminal auth errors (`401`/`403`/`AuthRefreshError`).
+- Enforced RFC 7636 §4.1 verifier validation (`43..128` unreserved ASCII characters) in `generateCodeChallenge`, blocked Unicode line/paragraph separators (`\u2028`/`\u2029`) and normalized pure `http:`/`https:` origin entries in `isValidRedirectUrl`.
+- Hardened `ImpersonationBanner` to omit empty actor spans when actor fields are blank, guard async `onExit` state updates against unmount, and avoid per-tick countdown timer allocations.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

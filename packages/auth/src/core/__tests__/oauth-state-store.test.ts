@@ -256,6 +256,58 @@ describe("createOAuthStateStore", () => {
     const store = createOAuthStateStore<{ ok: boolean }>({ storage: stuckStorage, now: () => 500 });
     expect(store.consume("stuck-state")).toEqual({ valid: true, payload: { ok: true } });
     expect(store.consume("stuck-state")).toEqual({ valid: false, reason: "missing" });
+
+    // clear() on stuck storage MUST NOT re-enable replay of previously consumed or cleared states
+    store.clear();
+    expect(store.consume("stuck-state")).toEqual({ valid: false, reason: "missing" });
+  });
+
+  it("issues CSPRNG states via crypto.getRandomValues, enforces memory precedence on QuotaExceeded overwrite, and rejects non-positive per-call TTL", () => {
+    const now = 10_000;
+    const store = createOAuthStateStore<{ step: number }>({
+      defaultTtlMs: 30_000,
+      now: () => now,
+    });
+
+    const issuedA = store.issue({ step: 1 });
+    const issuedB = store.issue({ step: 2 });
+    expect(issuedA).toMatch(/^[0-9a-f]{64}$/);
+    expect(issuedB).toMatch(/^[0-9a-f]{64}$/);
+    expect(issuedA).not.toBe(issuedB);
+    expect(store.consume(issuedA)).toEqual({ valid: true, payload: { step: 1 } });
+    expect(store.consume(issuedA)).toEqual({ valid: false, reason: "missing" });
+
+    // Non-positive ttlMs falls back to defaultTtlMs instead of writing already-expired garbage
+    store.save("non-positive-ttl", { step: 3 }, 0);
+    store.save("negative-ttl", { step: 4 }, -5_000);
+    expect(store.consume("non-positive-ttl")).toEqual({ valid: true, payload: { step: 3 } });
+    expect(store.consume("negative-ttl")).toEqual({ valid: true, payload: { step: 4 } });
+
+    // When overwriting an existing state and storage.setItem throws QuotaExceededError,
+    // consume() must return the newer in-memory record and never replay the stale stored copy.
+    let blockWrites = false;
+    const backing = new Map<string, string>();
+    const flakyStorage: OAuthStateStorage = {
+      getItem: (key) => backing.get(key) ?? null,
+      setItem: (key, value) => {
+        if (blockWrites) throw new DOMException("QuotaExceeded", "QuotaExceededError");
+        backing.set(key, value);
+      },
+      removeItem: (key) => {
+        if (blockWrites) throw new DOMException("Blocked", "SecurityError");
+        backing.delete(key);
+      },
+    };
+    const flakyStore = createOAuthStateStore<{ ver: number }>({
+      storage: flakyStorage,
+      now: () => now,
+    });
+    flakyStore.save("shared-nonce", { ver: 1 });
+    blockWrites = true;
+    flakyStore.save("shared-nonce", { ver: 2 });
+    expect(flakyStore.consume("shared-nonce")).toEqual({ valid: true, payload: { ver: 2 } });
+    // Even though stale v1 remained in read-only storage, replay is blocked fail-closed
+    expect(flakyStore.consume("shared-nonce")).toEqual({ valid: false, reason: "missing" });
   });
 
   it("handles missing sessionStorage getter throwing, invalid inputs, prototype keys, and bad clocks safely", () => {

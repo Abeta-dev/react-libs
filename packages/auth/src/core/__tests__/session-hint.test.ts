@@ -221,4 +221,32 @@ describe("createSessionHint", () => {
       }
     }
   });
+
+  it("syncs pre-subscribe cross-tab writes, tolerates undefined storageArea, and isolates throwing addEventListener", () => {
+    const hint = createSessionHint();
+    // Another tab signs in before any subscriber registers
+    localStorage.setItem("abeta:session-hint", "1");
+    const observed: boolean[] = [];
+    const unsub = hint.subscribe((signedIn) => observed.push(signedIn));
+
+    // Another tab clears with storageArea undefined (synthetic event) -> must still notify false!
+    localStorage.removeItem("abeta:session-hint");
+    const synthetic = new StorageEvent("storage", { key: "abeta:session-hint", newValue: null });
+    Object.defineProperty(synthetic, "storageArea", { configurable: true, value: undefined });
+    window.dispatchEvent(synthetic);
+    expect(observed).toEqual([false]);
+    unsub();
+
+    // Throwing window.addEventListener does not crash subscribe()
+    const addSpy = vi.spyOn(window, "addEventListener").mockImplementation(() => {
+      throw new Error("listener blocked");
+    });
+    const resilientHint = createSessionHint();
+    const unsubResilient = resilientHint.subscribe(() => undefined);
+    expect(() => {
+      resilientHint.markSignedIn();
+      unsubResilient();
+    }).not.toThrow();
+    addSpy.mockRestore();
+  });
 });

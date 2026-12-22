@@ -420,4 +420,57 @@ describe("useThrottledRoutePing", () => {
       );
     }).not.toThrow();
   });
+
+  it("strips query strings, hash fragments, full origins, and control chars to prevent PII/token leakage and enforces true per-route LRU", () => {
+    let now = 1_700_000_000_000;
+    const onPing = vi.fn();
+
+    const { rerender } = renderHook(
+      (props: UseThrottledRoutePingOptions) => useThrottledRoutePing(props),
+      {
+        initialProps: {
+          pathname: "/auth/callback?token=super-secret&email=user@example.com#access_token=jwt123",
+          onPing,
+          throttleMs: 10_000,
+          throttleScope: "per-route",
+          now: () => now,
+        },
+      }
+    );
+
+    expect(onPing).toHaveBeenCalledTimes(1);
+    expect(onPing).toHaveBeenLastCalledWith("/auth/callback");
+
+    // Different query string on the same route stays throttled (same sanitized path)
+    now += 1_000;
+    rerender({
+      pathname: "/auth/callback?token=other-secret#frag2",
+      onPing,
+      throttleMs: 10_000,
+      throttleScope: "per-route",
+      now: () => now,
+    });
+    expect(onPing).toHaveBeenCalledTimes(1);
+
+    // Full URL with origin/userinfo/query/hash emits pathname only
+    rerender({
+      pathname: "https://user:pass@app.example.com/reset\r\n?code=999#state=abc",
+      onPing,
+      throttleMs: 10_000,
+      throttleScope: "per-route",
+      now: () => now,
+    });
+    expect(onPing).toHaveBeenCalledTimes(2);
+    expect(onPing).toHaveBeenLastCalledWith("/reset");
+
+    // Pure query/hash string with no path is ignored
+    rerender({
+      pathname: "?secret=1#frag",
+      onPing,
+      throttleMs: 10_000,
+      throttleScope: "per-route",
+      now: () => now,
+    });
+    expect(onPing).toHaveBeenCalledTimes(2);
+  });
 });

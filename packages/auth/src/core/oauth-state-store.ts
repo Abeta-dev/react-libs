@@ -7,11 +7,14 @@
  * (e.g., Safari Private mode, restricted WebViews, sandboxed iframes, or SSR).
  */
 
-export interface OAuthStateStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
+import { generateOAuthState } from "./pkce";
+import {
+  readSafeClock,
+  resolveBrowserStorage,
+  type BrowserStorageLike,
+} from "./storage-utils";
+
+export type OAuthStateStorage = BrowserStorageLike;
 
 export interface OAuthStateStoreOptions {
   /** Storage key used to persist pending state records (default: `"abeta:oauth-state"`). */
@@ -37,6 +40,8 @@ export type OAuthStateConsumeResult<TPayload = Record<string, unknown>> =
   | { valid: false; reason: OAuthStateConsumeFailureReason };
 
 export interface OAuthStateStore<TPayload = Record<string, unknown>> {
+  /** Generates a CSPRNG nonce via `crypto.getRandomValues` (`generateOAuthState`), persists it, and returns the state token. */
+  issue(payload?: TPayload, ttlMs?: number, byteLength?: number): string;
   /** Persists a one-shot OAuth state record with optional payload and TTL override. */
   save(state: string, payload?: TPayload, ttlMs?: number): void;
   /** Atomically validates and deletes a pending OAuth state record (single-use). */
@@ -56,39 +61,14 @@ type EnvelopeReadResult =
   | { status: "empty" }
   | { status: "unavailable" }
   | { status: "malformed" }
-  | { status: "ok"; entries: unknown[] };
+  | { status: "ok"; entries: unknown[]; raw: string };
 
 const DEFAULT_STORAGE_KEY = "abeta:oauth-state";
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_MAX_ENTRIES = 20;
 const ENVELOPE_VERSION = 1;
 const MAX_FAILED_DELETE_STATES = 100;
-
-function resolveDefaultSessionStorage(): OAuthStateStorage | null {
-  try {
-    const candidate = typeof globalThis !== "undefined" ? globalThis.sessionStorage : undefined;
-    if (
-      candidate &&
-      typeof candidate.getItem === "function" &&
-      typeof candidate.setItem === "function" &&
-      typeof candidate.removeItem === "function"
-    ) {
-      return candidate;
-    }
-  } catch {
-    // Restricted WebViews or sandboxed iframes can throw SecurityError on sessionStorage access.
-  }
-  return null;
-}
-
-function readSafeNow(clock: () => number): number {
-  try {
-    const value = clock();
-    return Number.isFinite(value) ? value : Date.now();
-  } catch {
-    return Date.now();
-  }
-}
+const MAX_PARSED_ENTRIES_FLOOR = 200;
 
 function timingSafeStringEqual(a: string, b: string): boolean {
   const maxLen = Math.max(a.length, b.length);
@@ -101,16 +81,22 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function ownProp(obj: Record<string, unknown>, key: string): unknown {
+  return Object.getOwnPropertyDescriptor(obj, key)?.value;
+}
+
 function isStoredRecord(item: unknown): item is StoredOAuthStateEntry {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     return false;
   }
   const rec = item as Record<string, unknown>;
+  const stateVal = ownProp(rec, "state");
+  const expiresAtVal = ownProp(rec, "expiresAt");
   return (
-    typeof rec.state === "string" &&
-    rec.state.length > 0 &&
-    typeof rec.expiresAt === "number" &&
-    Number.isFinite(rec.expiresAt)
+    typeof stateVal === "string" &&
+    stateVal.length > 0 &&
+    typeof expiresAtVal === "number" &&
+    Number.isFinite(expiresAtVal)
   );
 }
 
@@ -123,26 +109,39 @@ function safeRemoveItem(storage: OAuthStateStorage, key: string): boolean {
   }
 }
 
-function readStorageEnvelope(storage: OAuthStateStorage, key: string): EnvelopeReadResult {
-  let raw: string | null;
+function safeGetItem(storage: OAuthStateStorage, key: string): { ok: true; raw: string | null } | { ok: false } {
   try {
-    raw = storage.getItem(key);
+    return { ok: true, raw: storage.getItem(key) };
   } catch {
+    return { ok: false };
+  }
+}
+
+function readStorageEnvelope(
+  storage: OAuthStateStorage,
+  key: string,
+  maxScanEntries: number
+): EnvelopeReadResult {
+  const got = safeGetItem(storage, key);
+  if (!got.ok) {
     return { status: "unavailable" };
   }
-  if (raw === null) {
+  if (got.raw === null) {
     return { status: "empty" };
   }
   try {
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(got.raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { status: "malformed" };
     }
     const envelope = parsed as Record<string, unknown>;
-    if (envelope.v !== ENVELOPE_VERSION || !Array.isArray(envelope.entries)) {
+    const version = ownProp(envelope, "v");
+    const entries = ownProp(envelope, "entries");
+    if (version !== ENVELOPE_VERSION || !Array.isArray(entries)) {
       return { status: "malformed" };
     }
-    return { status: "ok", entries: envelope.entries };
+    const bounded = entries.length > maxScanEntries ? entries.slice(entries.length - maxScanEntries) : entries;
+    return { status: "ok", entries: bounded, raw: got.raw };
   } catch {
     return { status: "malformed" };
   }
@@ -193,24 +192,22 @@ function evaluateMatchedRecord<TPayload>(
   record: Record<string, unknown>,
   currentNow: number
 ): OAuthStateConsumeResult<TPayload> {
-  if (typeof record.expiresAt !== "number" || !Number.isFinite(record.expiresAt)) {
+  const expiresAt = ownProp(record, "expiresAt");
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) {
     return { valid: false, reason: "malformed" };
   }
-  if (currentNow >= record.expiresAt) {
+  if (currentNow >= expiresAt) {
     return { valid: false, reason: "expired" };
   }
-  return { valid: true, payload: record.payload as TPayload | undefined };
+  return { valid: true, payload: ownProp(record, "payload") as TPayload | undefined };
 }
 
-function trackFailedDelete(failedDeletes: Set<string>, state: string): void {
-  failedDeletes.add(state);
-  while (failedDeletes.size > MAX_FAILED_DELETE_STATES) {
-    const oldest = failedDeletes.values().next().value;
-    if (oldest === undefined) {
-      break;
-    }
-    failedDeletes.delete(oldest);
+function recordFailedDelete(ctx: InternalStoreState, state: string): void {
+  if (ctx.failedDeletes.size >= MAX_FAILED_DELETE_STATES && !ctx.failedDeletes.has(state)) {
+    ctx.storageDeleteBroken = true;
+    return;
   }
+  ctx.failedDeletes.add(state);
 }
 
 function partitionStorageEntries(
@@ -225,7 +222,8 @@ function partitionStorageEntries(
       continue;
     }
     const rec = item as Record<string, unknown>;
-    if (typeof rec.state === "string" && timingSafeStringEqual(rec.state, state)) {
+    const recState = ownProp(rec, "state");
+    if (typeof recState === "string" && timingSafeStringEqual(recState, state)) {
       matched = rec;
       continue;
     }
@@ -240,17 +238,41 @@ interface InternalStoreState {
   storageKey: string;
   defaultTtlMs: number;
   maxEntries: number;
+  maxScanEntries: number;
   resolveStorage: () => OAuthStateStorage | null;
   nowFn: () => number;
   memoryEntries: StoredOAuthStateEntry[];
   failedDeletes: Set<string>;
+  clearedStorageRaw: string | null;
+  storageDeleteBroken: boolean;
 }
 
-function consumeFromMemory<TPayload>(
+function purgeStateFromStorageBestEffort(
   ctx: InternalStoreState,
+  storage: OAuthStateStorage,
   state: string,
   currentNow: number
-): OAuthStateConsumeResult<TPayload> {
+): void {
+  const env = readStorageEnvelope(storage, ctx.storageKey, ctx.maxScanEntries);
+  if (env.status !== "ok") {
+    return;
+  }
+  const { matched, remaining } = partitionStorageEntries(env.entries, state, currentNow);
+  if (!matched) {
+    return;
+  }
+  const capped = capEntries(remaining, ctx.maxEntries);
+  if (!writeEntriesToStorage(storage, ctx.storageKey, capped) && !safeRemoveItem(storage, ctx.storageKey)) {
+    recordFailedDelete(ctx, state);
+  }
+}
+
+function consumeFromMemoryIfPresent<TPayload>(
+  ctx: InternalStoreState,
+  storage: OAuthStateStorage | null,
+  state: string,
+  currentNow: number
+): OAuthStateConsumeResult<TPayload> | null {
   let matched: StoredOAuthStateEntry | null = null;
   const remaining: StoredOAuthStateEntry[] = [];
   for (const entry of ctx.memoryEntries) {
@@ -264,7 +286,10 @@ function consumeFromMemory<TPayload>(
   }
   ctx.memoryEntries = remaining;
   if (!matched) {
-    return { valid: false, reason: "missing" };
+    return null;
+  }
+  if (storage !== null) {
+    purgeStateFromStorageBestEffort(ctx, storage, state, currentNow);
   }
   return evaluateMatchedRecord<TPayload>(matched as unknown as Record<string, unknown>, currentNow);
 }
@@ -275,7 +300,10 @@ function consumeFromStorage<TPayload>(
   state: string,
   currentNow: number
 ): OAuthStateConsumeResult<TPayload> | null {
-  const env = readStorageEnvelope(storage, ctx.storageKey);
+  if (ctx.storageDeleteBroken) {
+    return null;
+  }
+  const env = readStorageEnvelope(storage, ctx.storageKey, ctx.maxScanEntries);
   if (env.status === "malformed") {
     safeRemoveItem(storage, ctx.storageKey);
     ctx.memoryEntries = pruneAndDedupeEntries(ctx.memoryEntries, currentNow, state);
@@ -284,22 +312,52 @@ function consumeFromStorage<TPayload>(
   if (env.status !== "ok") {
     return null;
   }
+  if (ctx.clearedStorageRaw !== null && env.raw === ctx.clearedStorageRaw) {
+    return null;
+  }
 
   const { matched, remaining } = partitionStorageEntries(env.entries, state, currentNow);
   if (!matched) {
     return null;
   }
 
+  const cappedRemaining = capEntries(remaining, ctx.maxEntries);
   ctx.memoryEntries = pruneAndDedupeEntries(ctx.memoryEntries, currentNow, state);
-  const persisted = writeEntriesToStorage(storage, ctx.storageKey, remaining);
+  const persisted = writeEntriesToStorage(storage, ctx.storageKey, cappedRemaining);
   if (!persisted) {
     const removed = safeRemoveItem(storage, ctx.storageKey);
     if (!removed) {
-      trackFailedDelete(ctx.failedDeletes, state);
+      recordFailedDelete(ctx, state);
     }
-    ctx.memoryEntries = capEntries([...ctx.memoryEntries, ...remaining], ctx.maxEntries);
+    ctx.memoryEntries = capEntries([...ctx.memoryEntries, ...cappedRemaining], ctx.maxEntries);
   }
   return evaluateMatchedRecord<TPayload>(matched, currentNow);
+}
+
+function tryPersistToStorage(
+  ctx: InternalStoreState,
+  storage: OAuthStateStorage,
+  activeMemory: StoredOAuthStateEntry[],
+  nextRecord: StoredOAuthStateEntry,
+  currentNow: number
+): boolean {
+  const env = readStorageEnvelope(storage, ctx.storageKey, ctx.maxScanEntries);
+  if (env.status === "unavailable") {
+    return false;
+  }
+  const ignoreStaleCleared =
+    env.status === "ok" && ctx.clearedStorageRaw !== null && env.raw === ctx.clearedStorageRaw;
+  const storedValid =
+    env.status === "ok" && !ignoreStaleCleared ? env.entries.filter(isStoredRecord) : [];
+  const base = pruneAndDedupeEntries([...storedValid, ...activeMemory], currentNow, nextRecord.state);
+  const nextEntries = capEntries([...base, nextRecord], ctx.maxEntries);
+  if (!writeEntriesToStorage(storage, ctx.storageKey, nextEntries)) {
+    return false;
+  }
+  ctx.memoryEntries = [];
+  ctx.clearedStorageRaw = null;
+  ctx.storageDeleteBroken = false;
+  return true;
 }
 
 function persistNewEntry<TPayload>(
@@ -311,32 +369,23 @@ function persistNewEntry<TPayload>(
   if (typeof state !== "string" || state.trim().length === 0) {
     throw new RangeError("OAuth state must be a non-empty string.");
   }
-  const currentNow = readSafeNow(ctx.nowFn);
-  const resolvedTtl = ttlMs !== undefined && Number.isFinite(ttlMs) ? ttlMs : ctx.defaultTtlMs;
+  const currentNow = readSafeClock(ctx.nowFn);
+  const resolvedTtl =
+    ttlMs !== undefined && Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : ctx.defaultTtlMs;
+  const rawExpiresAt = currentNow + resolvedTtl;
   const nextRecord: StoredOAuthStateEntry = {
     state,
     createdAt: currentNow,
-    expiresAt: currentNow + resolvedTtl,
+    expiresAt: Number.isFinite(rawExpiresAt) ? rawExpiresAt : Number.MAX_SAFE_INTEGER,
     ...(payload !== undefined ? { payload } : {}),
   };
 
   ctx.failedDeletes.delete(state);
   const activeMemory = pruneAndDedupeEntries(ctx.memoryEntries, currentNow, state);
   const storage = ctx.resolveStorage();
-
-  if (storage !== null) {
-    const env = readStorageEnvelope(storage, ctx.storageKey);
-    if (env.status !== "unavailable") {
-      const storedValid = env.status === "ok" ? env.entries.filter(isStoredRecord) : [];
-      const base = pruneAndDedupeEntries([...storedValid, ...activeMemory], currentNow, state);
-      const nextEntries = capEntries([...base, nextRecord], ctx.maxEntries);
-      if (writeEntriesToStorage(storage, ctx.storageKey, nextEntries)) {
-        ctx.memoryEntries = [];
-        return;
-      }
-    }
+  if (storage !== null && tryPersistToStorage(ctx, storage, activeMemory, nextRecord, currentNow)) {
+    return;
   }
-
   ctx.memoryEntries = capEntries([...activeMemory, nextRecord], ctx.maxEntries);
 }
 
@@ -364,37 +413,68 @@ export function createOAuthStateStore<TPayload = Record<string, unknown>>(
     storageKey,
     defaultTtlMs,
     maxEntries,
-    resolveStorage: () => (options?.storage !== undefined ? options.storage : resolveDefaultSessionStorage()),
+    maxScanEntries: Math.max(maxEntries * 4, MAX_PARSED_ENTRIES_FLOOR),
+    resolveStorage: () =>
+      options?.storage !== undefined ? options.storage : resolveBrowserStorage("sessionStorage"),
     nowFn: options?.now ?? Date.now,
     memoryEntries: [],
     failedDeletes: new Set<string>(),
+    clearedStorageRaw: null,
+    storageDeleteBroken: false,
   };
 
   const consume = (state: string): OAuthStateConsumeResult<TPayload> => {
     if (typeof state !== "string" || state.length === 0 || ctx.failedDeletes.has(state)) {
       return { valid: false, reason: "missing" };
     }
-    const currentNow = readSafeNow(ctx.nowFn);
+    const currentNow = readSafeClock(ctx.nowFn);
     const storage = ctx.resolveStorage();
+    // Memory entries take precedence over storage so a newer save() that fell back to memory
+    // on QuotaExceededError never yields an older overwritten record still in storage.
+    const memoryResult = consumeFromMemoryIfPresent<TPayload>(ctx, storage, state, currentNow);
+    if (memoryResult !== null) {
+      return memoryResult;
+    }
     if (storage !== null) {
       const storageResult = consumeFromStorage<TPayload>(ctx, storage, state, currentNow);
       if (storageResult !== null) {
         return storageResult;
       }
     }
-    return consumeFromMemory<TPayload>(ctx, state, currentNow);
+    return { valid: false, reason: "missing" };
   };
 
   const clear = (): void => {
     ctx.memoryEntries = [];
-    ctx.failedDeletes.clear();
     const storage = ctx.resolveStorage();
-    if (storage !== null) {
-      safeRemoveItem(storage, ctx.storageKey);
+    if (storage === null) {
+      ctx.failedDeletes.clear();
+      ctx.clearedStorageRaw = null;
+      ctx.storageDeleteBroken = false;
+      return;
+    }
+    if (safeRemoveItem(storage, ctx.storageKey)) {
+      ctx.failedDeletes.clear();
+      ctx.clearedStorageRaw = null;
+      ctx.storageDeleteBroken = false;
+      return;
+    }
+    // Fail-closed: storage refused removal, so snapshot current raw payload and keep
+    // failedDeletes intact so previously stored/consumed tokens cannot be replayed.
+    const stuck = safeGetItem(storage, ctx.storageKey);
+    if (stuck.ok && stuck.raw !== null) {
+      ctx.clearedStorageRaw = stuck.raw;
+    } else {
+      ctx.storageDeleteBroken = true;
     }
   };
 
   return {
+    issue: (payload, ttlMs, byteLength = 32) => {
+      const state = generateOAuthState(byteLength);
+      persistNewEntry(ctx, state, payload, ttlMs);
+      return state;
+    },
     save: (state, payload, ttlMs) => persistNewEntry(ctx, state, payload, ttlMs),
     consume,
     clear,

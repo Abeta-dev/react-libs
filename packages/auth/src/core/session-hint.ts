@@ -7,11 +7,9 @@
  * bootstrap refresh requests when no session is likely active.
  */
 
-export interface SessionHintStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
+import { resolveBrowserStorage, type BrowserStorageLike } from "./storage-utils";
+
+export type SessionHintStorage = BrowserStorageLike;
 
 export interface SessionHintOptions {
   /** Storage key used for the non-secret boolean hint (default: `"abeta:session-hint"`). */
@@ -47,23 +45,6 @@ export interface SessionHint {
 
 const DEFAULT_SESSION_HINT_KEY = "abeta:session-hint";
 const SESSION_HINT_MARKER = "1";
-
-function resolveDefaultLocalStorage(): SessionHintStorage | null {
-  try {
-    const candidate = typeof globalThis !== "undefined" ? globalThis.localStorage : undefined;
-    if (
-      candidate &&
-      typeof candidate.getItem === "function" &&
-      typeof candidate.setItem === "function" &&
-      typeof candidate.removeItem === "function"
-    ) {
-      return candidate;
-    }
-  } catch {
-    // Private browsing modes or sandboxed iframes may throw SecurityError on localStorage access.
-  }
-  return null;
-}
 
 function readFromStorage(
   storage: SessionHintStorage | null,
@@ -122,16 +103,24 @@ function attachStorageSyncListener(
       return;
     }
     const currentStorage = resolveStorage();
-    if (event.storageArea !== null && currentStorage !== null && event.storageArea !== currentStorage) {
+    if (event.storageArea != null && currentStorage !== null && event.storageArea !== currentStorage) {
       return;
     }
     const nextValue = event.key === null ? false : event.newValue === SESSION_HINT_MARKER;
     onExternalChange(nextValue);
   };
-  window.addEventListener("storage", handler);
+  try {
+    window.addEventListener("storage", handler);
+  } catch {
+    return null;
+  }
   return () => {
-    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-      window.removeEventListener("storage", handler);
+    try {
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("storage", handler);
+      }
+    } catch {
+      // Ignore teardown errors on restricted hosts.
     }
   };
 }
@@ -147,12 +136,12 @@ export function createSessionHint(options?: SessionHintOptions): SessionHint {
       : DEFAULT_SESSION_HINT_KEY;
 
   const resolveStorage = (): SessionHintStorage | null =>
-    options?.storage !== undefined ? options.storage : resolveDefaultLocalStorage();
+    options?.storage !== undefined ? options.storage : resolveBrowserStorage("localStorage");
 
   const shouldSyncAcrossTabs =
     options?.syncAcrossTabs ??
     (options?.storage === undefined ||
-      (options.storage !== null && options.storage === resolveDefaultLocalStorage()));
+      (options.storage !== null && options.storage === resolveBrowserStorage("localStorage")));
 
   const initialRead = readFromStorage(resolveStorage(), storageKey);
   let memoryValue = initialRead.ok ? initialRead.value : false;
@@ -188,6 +177,9 @@ export function createSessionHint(options?: SessionHintOptions): SessionHint {
   const subscribe = (listener: SessionHintListener): (() => void) => {
     listeners.add(listener);
     if (shouldSyncAcrossTabs && listeners.size === 1 && detachStorageSync === null) {
+      // Sync baseline from storage before listening so cross-tab writes prior to subscribe()
+      // do not leave memoryValue stale.
+      isLikelySignedIn();
       detachStorageSync = attachStorageSyncListener(storageKey, resolveStorage, (nextValue) => {
         if (nextValue === memoryValue) {
           return;
