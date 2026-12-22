@@ -15,7 +15,7 @@ npm install @abeta.dev/analytics
 | Import Path | Runtime | Exports |
 | :--- | :--- | :--- |
 | `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
-| `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker` |
+| `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`, `useThrottledRoutePing` |
 
 ## Headless / Server / Node Usage
 

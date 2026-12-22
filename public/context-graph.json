@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1516,
-    "edges": 2165,
+    "nodes": 1630,
+    "edges": 2357,
     "ragChunks": 131,
     "deprecations": 7,
     "adrs": 7,
@@ -76,6 +76,9 @@
         "pwa",
         "csv",
         "xlsx",
+        "media",
+        "exif",
+        "thumbhash",
         "typescript",
         "abeta"
       ],
@@ -95,7 +98,52 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 218
+      "symbolCount": 259
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionListener",
+      "type": "Symbol",
+      "name": "ApiVersionListener",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionMismatchEvent",
+      "type": "Symbol",
+      "name": "ApiVersionMismatchEvent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionResponseLike",
+      "type": "Symbol",
+      "name": "ApiVersionResponseLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionSnapshot",
+      "type": "Symbol",
+      "name": "ApiVersionSnapshot",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionStore",
+      "type": "Symbol",
+      "name": "ApiVersionStore",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -110,6 +158,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:BinaryCodec",
       "type": "Symbol",
       "name": "BinaryCodec",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:CacheEpoch",
+      "type": "Symbol",
+      "name": "CacheEpoch",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -359,6 +416,96 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheDeployInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheDeployInvalidationEvent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheEpochInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheEpochInvalidationEvent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchInit",
+      "type": "Symbol",
+      "name": "LiveCacheFetchInit",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchLike",
+      "type": "Symbol",
+      "name": "LiveCacheFetchLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchResponseLike",
+      "type": "Symbol",
+      "name": "LiveCacheFetchResponseLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidationEvent",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationReason",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidationReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidator",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidator",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheResponseLike",
+      "type": "Symbol",
+      "name": "LiveCacheResponseLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:LiveCacheVisibilityDocumentLike",
+      "type": "Symbol",
+      "name": "LiveCacheVisibilityDocumentLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "type": "Symbol",
       "name": "NormalizedDateOutput",
@@ -584,6 +731,42 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderEventTargetLike",
+      "type": "Symbol",
+      "name": "ScopedHeaderEventTargetLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderListener",
+      "type": "Symbol",
+      "name": "ScopedHeaderListener",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStorageEventLike",
+      "type": "Symbol",
+      "name": "ScopedHeaderStorageEventLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStore",
+      "type": "Symbol",
+      "name": "ScopedHeaderStore",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
       "type": "Symbol",
       "name": "SensitiveDataType",
@@ -623,6 +806,96 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:ServiceWorkerRegistrationLike",
       "type": "Symbol",
       "name": "ServiceWorkerRegistrationLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
+      "type": "Symbol",
+      "name": "SignOutIDBFactoryLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
+      "type": "Symbol",
+      "name": "SignOutIDBRequestLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBOutcome",
+      "type": "Symbol",
+      "name": "SignOutIndexedDBOutcome",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBStatus",
+      "type": "Symbol",
+      "name": "SignOutIndexedDBStatus",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutStateWiper",
+      "type": "Symbol",
+      "name": "SignOutStateWiper",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutStorageWipeSpec",
+      "type": "Symbol",
+      "name": "SignOutStorageWipeSpec",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeCallback",
+      "type": "Symbol",
+      "name": "SignOutWipeCallback",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeError",
+      "type": "Symbol",
+      "name": "SignOutWipeError",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeReport",
+      "type": "Symbol",
+      "name": "SignOutWipeReport",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeStage",
+      "type": "Symbol",
+      "name": "SignOutWipeStage",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -881,6 +1154,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createApiVersionStore",
+      "type": "Symbol",
+      "name": "createApiVersionStore",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:createChunkRecoveryHandler",
       "type": "Symbol",
       "name": "createChunkRecoveryHandler",
@@ -926,6 +1208,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createLiveCacheInvalidator",
+      "type": "Symbol",
+      "name": "createLiveCacheInvalidator",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
       "type": "Symbol",
       "name": "createOfflineRetryQueue",
@@ -935,9 +1226,27 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createScopedHeaderStore",
+      "type": "Symbol",
+      "name": "createScopedHeaderStore",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:createServerClockOffsetTracker",
       "type": "Symbol",
       "name": "createServerClockOffsetTracker",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createSignOutStateWiper",
+      "type": "Symbol",
+      "name": "createSignOutStateWiper",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1349,6 +1658,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:parseCacheEpochHeader",
+      "type": "Symbol",
+      "name": "parseCacheEpochHeader",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:parseContentDispositionFilename",
       "type": "Symbol",
       "name": "parseContentDispositionFilename",
@@ -1654,7 +1972,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 213
+      "symbolCount": 254
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1938,6 +2256,296 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/core/media",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": "./media",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 34
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:Canvas2DContextLike",
+      "type": "Symbol",
+      "name": "Canvas2DContextLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:CanvasSurfaceLike",
+      "type": "Symbol",
+      "name": "CanvasSurfaceLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_FALLBACK_JPEG_QUALITY",
+      "type": "Symbol",
+      "name": "DEFAULT_FALLBACK_JPEG_QUALITY",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_IMAGE_QUALITY",
+      "type": "Symbol",
+      "name": "DEFAULT_IMAGE_QUALITY",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_IMAGE_DIMENSION",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_IMAGE_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_BYTES",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_DIMENSION",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_PIXELS",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_INPUT_PIXELS",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:DecodedImageLike",
+      "type": "Symbol",
+      "name": "DecodedImageLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ExifOrientationMatrix",
+      "type": "Symbol",
+      "name": "ExifOrientationMatrix",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerRequest",
+      "type": "Symbol",
+      "name": "ImageCompressWorkerRequest",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerResponse",
+      "type": "Symbol",
+      "name": "ImageCompressWorkerResponse",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ImageOutputMimeType",
+      "type": "Symbol",
+      "name": "ImageOutputMimeType",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_BYTES",
+      "type": "Symbol",
+      "name": "MAX_THUMBHASH_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_DIMENSION",
+      "type": "Symbol",
+      "name": "MAX_THUMBHASH_DIMENSION",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:MIN_THUMBHASH_BYTES",
+      "type": "Symbol",
+      "name": "MIN_THUMBHASH_BYTES",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ThumbHashAverageRgba",
+      "type": "Symbol",
+      "name": "ThumbHashAverageRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ThumbHashRgbaImage",
+      "type": "Symbol",
+      "name": "ThumbHashRgbaImage",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:compressImageBlob",
+      "type": "Symbol",
+      "name": "compressImageBlob",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:computeTargetDimensions",
+      "type": "Symbol",
+      "name": "computeTargetDimensions",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createImageCompressWorkerHandler",
+      "type": "Symbol",
+      "name": "createImageCompressWorkerHandler",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:decodeThumbHashBase64",
+      "type": "Symbol",
+      "name": "decodeThumbHashBase64",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:encodeThumbHashBase64",
+      "type": "Symbol",
+      "name": "encodeThumbHashBase64",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:getExifOrientationTransform",
+      "type": "Symbol",
+      "name": "getExifOrientationTransform",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:readJpegExifOrientation",
+      "type": "Symbol",
+      "name": "readJpegExifOrientation",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:rgbaToThumbHash",
+      "type": "Symbol",
+      "name": "rgbaToThumbHash",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:shouldFallbackWebpToPng",
+      "type": "Symbol",
+      "name": "shouldFallbackWebpToPng",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToApproximateAspectRatio",
+      "type": "Symbol",
+      "name": "thumbHashToApproximateAspectRatio",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToAverageRgba",
+      "type": "Symbol",
+      "name": "thumbHashToAverageRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToDataUrl",
+      "type": "Symbol",
+      "name": "thumbHashToDataUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:thumbHashToRgba",
+      "type": "Symbol",
+      "name": "thumbHashToRgba",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
@@ -1988,7 +2596,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 745
+      "symbolCount": 786
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -2225,6 +2833,51 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionListener",
+      "type": "Symbol",
+      "name": "ApiVersionListener",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionMismatchEvent",
+      "type": "Symbol",
+      "name": "ApiVersionMismatchEvent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionResponseLike",
+      "type": "Symbol",
+      "name": "ApiVersionResponseLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionSnapshot",
+      "type": "Symbol",
+      "name": "ApiVersionSnapshot",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionStore",
+      "type": "Symbol",
+      "name": "ApiVersionStore",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AppLocale",
       "type": "Symbol",
       "name": "AppLocale",
@@ -2435,6 +3088,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:ButtonGroupText",
       "type": "Symbol",
       "name": "ButtonGroupText",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CacheEpoch",
+      "type": "Symbol",
+      "name": "CacheEpoch",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4016,6 +4678,96 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheDeployInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheDeployInvalidationEvent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheEpochInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheEpochInvalidationEvent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchInit",
+      "type": "Symbol",
+      "name": "LiveCacheFetchInit",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchLike",
+      "type": "Symbol",
+      "name": "LiveCacheFetchLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchResponseLike",
+      "type": "Symbol",
+      "name": "LiveCacheFetchResponseLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationEvent",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidationEvent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationReason",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidationReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidator",
+      "type": "Symbol",
+      "name": "LiveCacheInvalidator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheResponseLike",
+      "type": "Symbol",
+      "name": "LiveCacheResponseLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheVisibilityDocumentLike",
+      "type": "Symbol",
+      "name": "LiveCacheVisibilityDocumentLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:LoadingState",
       "type": "Symbol",
       "name": "LoadingState",
@@ -5132,6 +5884,42 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderEventTargetLike",
+      "type": "Symbol",
+      "name": "ScopedHeaderEventTargetLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderListener",
+      "type": "Symbol",
+      "name": "ScopedHeaderListener",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStorageEventLike",
+      "type": "Symbol",
+      "name": "ScopedHeaderStorageEventLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStore",
+      "type": "Symbol",
+      "name": "ScopedHeaderStore",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ScrollArea",
       "type": "Symbol",
       "name": "ScrollArea",
@@ -5594,6 +6382,96 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:SidebarTrigger",
       "type": "Symbol",
       "name": "SidebarTrigger",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
+      "type": "Symbol",
+      "name": "SignOutIDBFactoryLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
+      "type": "Symbol",
+      "name": "SignOutIDBRequestLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBOutcome",
+      "type": "Symbol",
+      "name": "SignOutIndexedDBOutcome",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBStatus",
+      "type": "Symbol",
+      "name": "SignOutIndexedDBStatus",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutStateWiper",
+      "type": "Symbol",
+      "name": "SignOutStateWiper",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutStorageWipeSpec",
+      "type": "Symbol",
+      "name": "SignOutStorageWipeSpec",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeCallback",
+      "type": "Symbol",
+      "name": "SignOutWipeCallback",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeError",
+      "type": "Symbol",
+      "name": "SignOutWipeError",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeReport",
+      "type": "Symbol",
+      "name": "SignOutWipeReport",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeStage",
+      "type": "Symbol",
+      "name": "SignOutWipeStage",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6374,6 +7252,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createApiVersionStore",
+      "type": "Symbol",
+      "name": "createApiVersionStore",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:createChunkRecoveryHandler",
       "type": "Symbol",
       "name": "createChunkRecoveryHandler",
@@ -6419,6 +7306,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createLiveCacheInvalidator",
+      "type": "Symbol",
+      "name": "createLiveCacheInvalidator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:createOfflineRetryQueue",
       "type": "Symbol",
       "name": "createOfflineRetryQueue",
@@ -6428,9 +7324,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createScopedHeaderStore",
+      "type": "Symbol",
+      "name": "createScopedHeaderStore",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:createServerClockOffsetTracker",
       "type": "Symbol",
       "name": "createServerClockOffsetTracker",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createSignOutStateWiper",
+      "type": "Symbol",
+      "name": "createSignOutStateWiper",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6881,6 +7795,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
       "type": "Symbol",
       "name": "openUrlSameView",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:parseCacheEpochHeader",
+      "type": "Symbol",
+      "name": "parseCacheEpochHeader",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -7390,7 +8313,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 213
+      "symbolCount": 254
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -10571,7 +11494,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 114
+      "symbolCount": 125
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -11087,6 +12010,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "type": "Symbol",
+      "name": "OAuthStateConsumeFailureReason",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "type": "Symbol",
+      "name": "OAuthStateStorage",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "type": "Symbol",
+      "name": "OAuthStateStore",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:OtpForm",
       "type": "Symbol",
       "name": "OtpForm",
@@ -11144,6 +12094,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:ResetPasswordParams",
       "type": "Symbol",
       "name": "ResetPasswordParams",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "type": "Symbol",
+      "name": "SessionHint",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "type": "Symbol",
+      "name": "SessionHintListener",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
+      "type": "Symbol",
+      "name": "SessionHintStorage",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -11213,9 +12190,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "type": "Symbol",
+      "name": "createOAuthStateStore",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
       "type": "Symbol",
       "name": "createPermissionEvaluator",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
+      "type": "Symbol",
+      "name": "createSessionHint",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -11419,7 +12414,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 45
+      "symbolCount": 56
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -11730,7 +12725,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 8
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsContextValue",
@@ -11760,6 +12755,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:RoutePingThrottleScope",
+      "type": "Symbol",
+      "name": "RoutePingThrottleScope",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:TrackArea",
       "type": "Symbol",
       "name": "TrackArea",
@@ -11772,6 +12776,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:useAnalytics",
       "type": "Symbol",
       "name": "useAnalytics",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:useThrottledRoutePing",
+      "type": "Symbol",
+      "name": "useThrottledRoutePing",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics/react",
       "runtime": "client",
@@ -13609,7 +14622,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 8
+      "symbolCount": 11
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsContextValue",
@@ -13639,6 +14652,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:RoutePingThrottleScope",
+      "type": "Symbol",
+      "name": "RoutePingThrottleScope",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:TrackArea",
       "type": "Symbol",
       "name": "TrackArea",
@@ -13651,6 +14673,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:useAnalytics",
       "type": "Symbol",
       "name": "useAnalytics",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics/react",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:useThrottledRoutePing",
+      "type": "Symbol",
+      "name": "useThrottledRoutePing",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/analytics/react",
       "runtime": "client",
@@ -14131,12 +15162,42 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionMismatchEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:BinaryCodec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CacheEpoch",
       "relation": "exports_symbol"
     },
     {
@@ -14276,6 +15337,56 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheDeployInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheEpochInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchInit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheVisibilityDocumentLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "relation": "exports_symbol"
     },
@@ -14401,6 +15512,26 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderEventTargetLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStorageEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
       "relation": "exports_symbol"
     },
@@ -14422,6 +15553,56 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:ServiceWorkerRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutStateWiper",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutStorageWipeSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeCallback",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeReport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeStage",
       "relation": "exports_symbol"
     },
     {
@@ -14566,6 +15747,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:createChunkRecoveryHandler",
       "relation": "exports_symbol"
     },
@@ -14591,12 +15777,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createLiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:createServerClockOffsetTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createSignOutStateWiper",
       "relation": "exports_symbol"
     },
     {
@@ -14826,6 +16027,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseCacheEpochHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:parseContentDispositionFilename",
       "relation": "exports_symbol"
     },
@@ -14997,12 +16203,42 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionMismatchEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:BinaryCodec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CacheEpoch",
       "relation": "exports_symbol"
     },
     {
@@ -15137,6 +16373,56 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheDeployInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheEpochInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchInit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheFetchResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidationReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:LiveCacheVisibilityDocumentLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "relation": "exports_symbol"
     },
@@ -15257,6 +16543,26 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderEventTargetLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStorageEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:SensitiveDataType",
       "relation": "exports_symbol"
     },
@@ -15278,6 +16584,56 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:ServiceWorkerRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIndexedDBStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutStateWiper",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutStorageWipeSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeCallback",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeReport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutWipeStage",
       "relation": "exports_symbol"
     },
     {
@@ -15422,6 +16778,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:createChunkRecoveryHandler",
       "relation": "exports_symbol"
     },
@@ -15447,12 +16808,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createLiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:createOfflineRetryQueue",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:createServerClockOffsetTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createSignOutStateWiper",
       "relation": "exports_symbol"
     },
     {
@@ -15668,6 +17044,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:openUrlSameView",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:parseCacheEpochHeader",
       "relation": "exports_symbol"
     },
     {
@@ -15987,6 +17368,167 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core/media",
+      "relation": "exports_subpath",
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:Canvas2DContextLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:CanvasSurfaceLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_FALLBACK_JPEG_QUALITY",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_IMAGE_QUALITY",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_IMAGE_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DEFAULT_MAX_INPUT_PIXELS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:DecodedImageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ExifOrientationMatrix",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerRequest",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageCompressWorkerResponse",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ImageOutputMimeType",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MAX_THUMBHASH_DIMENSION",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:MIN_THUMBHASH_BYTES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ThumbHashAverageRgba",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ThumbHashRgbaImage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:compressImageBlob",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeTargetDimensions",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createImageCompressWorkerHandler",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:decodeThumbHashBase64",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:encodeThumbHashBase64",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:getExifOrientationTransform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:readJpegExifOrientation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:rgbaToThumbHash",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:shouldFallbackWebpToPng",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToApproximateAspectRatio",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToAverageRgba",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToDataUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToRgba",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:skill:react-libs-core",
       "target": "urn:abeta:pkg:@abeta.dev/core",
       "relation": "skill_covers"
@@ -16134,6 +17676,31 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionMismatchEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:AppLocale",
       "relation": "exports_symbol"
     },
@@ -16250,6 +17817,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ButtonGroupText",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CacheEpoch",
       "relation": "exports_symbol"
     },
     {
@@ -17129,6 +18701,56 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheDeployInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheEpochInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchInit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheVisibilityDocumentLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:LoadingState",
       "relation": "exports_symbol"
     },
@@ -17749,6 +19371,26 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderEventTargetLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStorageEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollArea",
       "relation": "exports_symbol"
     },
@@ -18005,6 +19647,56 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutStateWiper",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutStorageWipeSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeCallback",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeReport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeStage",
       "relation": "exports_symbol"
     },
     {
@@ -18439,6 +20131,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createChunkRecoveryHandler",
       "relation": "exports_symbol"
     },
@@ -18464,12 +20161,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createLiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createOfflineRetryQueue",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createServerClockOffsetTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createSignOutStateWiper",
       "relation": "exports_symbol"
     },
     {
@@ -18720,6 +20432,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseCacheEpochHeader",
       "relation": "exports_symbol"
     },
     {
@@ -19005,12 +20722,42 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionMismatchEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:AppLocale",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:BinaryCodec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CacheEpoch",
       "relation": "exports_symbol"
     },
     {
@@ -19145,6 +20892,56 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheDeployInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheEpochInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchInit",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheFetchResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidationReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheResponseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LiveCacheVisibilityDocumentLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NormalizedDateOutput",
       "relation": "exports_symbol"
     },
@@ -19265,6 +21062,26 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderEventTargetLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStorageEventLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SensitiveDataType",
       "relation": "exports_symbol"
     },
@@ -19286,6 +21103,56 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ServiceWorkerRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIndexedDBStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutStateWiper",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutStorageWipeSpec",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeCallback",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeReport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutWipeStage",
       "relation": "exports_symbol"
     },
     {
@@ -19430,6 +21297,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createApiVersionStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createChunkRecoveryHandler",
       "relation": "exports_symbol"
     },
@@ -19455,12 +21327,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createLiveCacheInvalidator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createOfflineRetryQueue",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createScopedHeaderStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createServerClockOffsetTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createSignOutStateWiper",
       "relation": "exports_symbol"
     },
     {
@@ -19676,6 +21563,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:openUrlSameView",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:parseCacheEpochHeader",
       "relation": "exports_symbol"
     },
     {
@@ -22887,6 +24779,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:OtpForm",
       "relation": "exports_symbol"
     },
@@ -22918,6 +24825,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:ResetPasswordParams",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
       "relation": "exports_symbol"
     },
     {
@@ -22957,7 +24879,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
       "relation": "exports_symbol"
     },
     {
@@ -23198,6 +25130,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateConsumeFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:PendingActivation",
       "relation": "exports_symbol"
     },
@@ -23218,12 +25165,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createAuthenticatedFetch",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createOAuthStateStore",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:createPermissionEvaluator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:createSessionHint",
       "relation": "exports_symbol"
     },
     {
@@ -23593,12 +25565,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:RoutePingThrottleScope",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:TrackArea",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:useAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:useThrottledRoutePing",
       "relation": "exports_symbol"
     },
     {
@@ -24717,12 +26699,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:RoutePingThrottleScope",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:TrackArea",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:useAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:useThrottledRoutePing",
       "relation": "exports_symbol"
     },
     {

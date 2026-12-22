@@ -84,6 +84,21 @@ export {
   type ImpersonationErrorCode,
   type ImpersonationMode,
 } from './core/impersonation';
+export {
+  createOAuthStateStore,
+  type OAuthStateConsumeFailureReason,
+  type OAuthStateConsumeResult,
+  type OAuthStateStorage,
+  type OAuthStateStore,
+  type OAuthStateStoreOptions,
+} from './core/oauth-state-store';
+export {
+  createSessionHint,
+  type SessionHint,
+  type SessionHintListener,
+  type SessionHintOptions,
+  type SessionHintStorage,
+} from './core/session-hint';
 
 // Context & Hooks
 export {
