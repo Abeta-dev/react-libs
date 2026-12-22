@@ -35,6 +35,8 @@ export interface AsyncComboboxLabels {
   retry?: string | undefined;
   /** Accessible label for the clear-selection button. */
   clearSelection?: string | undefined;
+  /** Polite screen-reader summary generator when search returns one or more matches. */
+  resultsAvailable?: ((count: number) => string) | undefined;
 }
 
 interface ResolvedAsyncLabels {
@@ -47,6 +49,7 @@ interface ResolvedAsyncLabels {
   error: string;
   retry: string;
   clearSelection: string;
+  resultsAvailable: (count: number) => string;
 }
 
 export interface AsyncComboboxProps<TMeta = unknown> {
@@ -104,6 +107,7 @@ const DEFAULT_ASYNC_LABELS: ResolvedAsyncLabels = {
   error: "Failed to load results.",
   retry: "Retry",
   clearSelection: "Clear selection",
+  resultsAvailable: (count) => (count === 1 ? "1 result available" : `${count} results available`),
 };
 
 function resolveAsyncLabels(labels?: AsyncComboboxLabels): ResolvedAsyncLabels {
@@ -117,6 +121,7 @@ function resolveAsyncLabels(labels?: AsyncComboboxLabels): ResolvedAsyncLabels {
     error: labels?.error ?? DEFAULT_ASYNC_LABELS.error,
     retry: labels?.retry ?? DEFAULT_ASYNC_LABELS.retry,
     clearSelection: labels?.clearSelection ?? DEFAULT_ASYNC_LABELS.clearSelection,
+    resultsAvailable: labels?.resultsAvailable ?? DEFAULT_ASYNC_LABELS.resultsAvailable,
   };
 }
 
@@ -128,7 +133,7 @@ function computeLiveStatusText<TMeta>(
   if (searchState.status === "loading") return labels.loading;
   if (searchState.status !== "success") return "";
   if (searchState.results.length === 0) return labels.empty(query.trim());
-  return `${searchState.results.length} results available`;
+  return labels.resultsAvailable(searchState.results.length);
 }
 
 function AsyncOptionRow<TMeta>({
@@ -292,7 +297,7 @@ function AsyncResultsPanel<TMeta>({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={onRetry}
-            className="inline-flex min-h-9 sm:min-h-7 shrink-0 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 sm:min-h-7 shrink-0 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw aria-hidden="true" className="h-3 w-3" />
             <span>{labels.retry}</span>
@@ -322,6 +327,43 @@ function AsyncResultsPanel<TMeta>({
       </ul>
     </div>
   );
+}
+
+function dispatchAsyncComboboxKeyDown<TMeta>(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  params: {
+    disabled: boolean;
+    isOpen: boolean;
+    results: ReadonlyArray<AsyncComboboxOption<TMeta>>;
+    activeIndex: number;
+    setOpen: (next: boolean) => void;
+    setActiveIndex: (next: number) => void;
+    commitSelection: (option: AsyncComboboxOption<TMeta>) => void;
+    closePopup: () => void;
+  }
+): void {
+  if (params.disabled) return;
+  if (!params.isOpen) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      params.setOpen(true);
+    }
+    return;
+  }
+  const nav = resolveComboboxKey(event.key, params.results, params.activeIndex);
+  if (nav.action === "move") {
+    event.preventDefault();
+    params.setActiveIndex(nav.nextIndex);
+  } else if (nav.action === "select") {
+    const chosen = params.results.at(nav.nextIndex);
+    if (chosen) {
+      event.preventDefault();
+      params.commitSelection(chosen);
+    }
+  } else if (nav.action === "close") {
+    event.preventDefault();
+    params.closePopup();
+  }
 }
 
 function useAsyncComboboxState<TMeta>({
@@ -360,7 +402,7 @@ function useAsyncComboboxState<TMeta>({
     query,
     debounceMs,
     minChars: safeMinChars,
-    active: isOpen && isEditing,
+    active: isOpen && (isEditing || safeMinChars === 0),
     retryNonce,
     onSearch,
     fallbackError,
@@ -377,6 +419,12 @@ function useAsyncComboboxState<TMeta>({
     setActiveIndex(-1);
   }, []);
 
+  React.useEffect(() => {
+    if (disabled) {
+      closePopup();
+    }
+  }, [disabled, closePopup]);
+
   const commitSelection = React.useCallback(
     (option: AsyncComboboxOption<TMeta> | null) => {
       if (!isControlled) setUncontrolledValue(option);
@@ -387,22 +435,16 @@ function useAsyncComboboxState<TMeta>({
   );
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
-    const nav = resolveComboboxKey(event.key, searchState.results, activeIndex);
-    if (nav.action === "move") {
-      event.preventDefault();
-      if (!isOpen) setOpen(true);
-      setActiveIndex(nav.nextIndex);
-    } else if (nav.action === "select" && isOpen) {
-      const chosen = searchState.results.at(nav.nextIndex);
-      if (chosen) {
-        event.preventDefault();
-        commitSelection(chosen);
-      }
-    } else if (nav.action === "close" && isOpen) {
-      event.preventDefault();
-      closePopup();
-    }
+    dispatchAsyncComboboxKeyDown(event, {
+      disabled,
+      isOpen,
+      results: searchState.results,
+      activeIndex,
+      setOpen,
+      setActiveIndex,
+      commitSelection,
+      closePopup,
+    });
   };
 
   return {
@@ -439,11 +481,18 @@ interface AsyncInputControlsProps<TMeta> {
 
 function AsyncInputControls<TMeta>({ control, clearLabel, combo }: AsyncInputControlsProps<TMeta>) {
   const { inputRef, isInvalid, disabled, clearable } = control;
+  const suppressNextFocusOpenRef = React.useRef(false);
   const inputProps = getComboboxInputProps(control, {
     expanded: combo.showPopover,
     busy: combo.searchState.status === "loading",
     value: combo.inputValue,
-    onFocus: combo.handleFocus,
+    onFocus: () => {
+      if (suppressNextFocusOpenRef.current) {
+        suppressNextFocusOpenRef.current = false;
+        return;
+      }
+      combo.handleFocus();
+    },
     onChange: combo.handleChange,
     onKeyDown: combo.handleKeyDown,
   });
@@ -462,11 +511,15 @@ function AsyncInputControls<TMeta>({ control, clearLabel, combo }: AsyncInputCon
         <button
           type="button"
           aria-label={clearLabel}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             combo.commitSelection(null);
-            inputRef.current?.focus();
+            if (typeof document !== "undefined" && document.activeElement !== inputRef.current) {
+              suppressNextFocusOpenRef.current = true;
+              inputRef.current?.focus();
+            }
           }}
-          className="inline-flex h-8 w-8 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>

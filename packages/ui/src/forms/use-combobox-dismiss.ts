@@ -123,8 +123,8 @@ export function getComboboxOptionProps({
 }
 
 /**
- * Closes a combobox popover whenever a pointer/mouse press lands outside `containerRef`.
- * Synchronizes `onDismiss` via `useEffect` (React 19 concurrent-render safe).
+ * Closes a combobox popover whenever pointer/mouse press or keyboard focus (`focusin`)
+ * moves outside `containerRef`. Synchronizes `onDismiss` via `useEffect` (React 19 safe).
  */
 export function useOutsideDismiss(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -140,7 +140,7 @@ export function useOutsideDismiss(
   React.useEffect(() => {
     if (!open || typeof document === "undefined") return;
 
-    const handleOutside = (event: MouseEvent | PointerEvent) => {
+    const handleOutside = (event: Event) => {
       const target = event.target;
       const container = containerRef.current;
       if (container && target instanceof Node && !container.contains(target)) {
@@ -150,11 +150,30 @@ export function useOutsideDismiss(
 
     document.addEventListener("pointerdown", handleOutside);
     document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("focusin", handleOutside);
     return () => {
       document.removeEventListener("pointerdown", handleOutside);
       document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("focusin", handleOutside);
     };
   }, [containerRef, open]);
+}
+
+/**
+ * Merges a forwarded ref with an internal mutable ref object without unsafe type casts.
+ */
+export function mergeElementRefs<T>(
+  forwardedRef: React.ForwardedRef<T>,
+  internalRef: React.MutableRefObject<T | null>
+): (node: T | null) => void {
+  return (node: T | null) => {
+    internalRef.current = node;
+    if (typeof forwardedRef === "function") {
+      forwardedRef(node);
+    } else if (forwardedRef) {
+      forwardedRef.current = node;
+    }
+  };
 }
 
 /**

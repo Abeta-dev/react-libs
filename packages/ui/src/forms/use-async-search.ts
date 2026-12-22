@@ -66,9 +66,11 @@ export function useAsyncSearch<TMeta>({
     errorText: null,
   });
 
+  const meetsMinChars = query.trim().length >= minChars;
+
   React.useEffect(() => {
     const trimmed = debouncedQuery.trim();
-    if (!active || trimmed.length < minChars) {
+    if (!active || !meetsMinChars || trimmed.length < minChars) {
       requestIdRef.current += 1;
       setState({ status: "idle", results: [], errorText: null });
       return;
@@ -84,7 +86,8 @@ export function useAsyncSearch<TMeta>({
       .then(() => onSearchRef.current(trimmed, controller.signal))
       .then((items) => {
         if (controller.signal.aborted || requestIdRef.current !== requestId) return;
-        setState({ status: "success", results: items, errorText: null });
+        const safeItems = Array.isArray(items) ? items : [];
+        setState({ status: "success", results: safeItems, errorText: null });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || requestIdRef.current !== requestId || isAbortError(err)) {
@@ -97,7 +100,7 @@ export function useAsyncSearch<TMeta>({
     return () => {
       controller.abort();
     };
-  }, [debouncedQuery, minChars, active, retryNonce, fallbackError]);
+  }, [meetsMinChars, debouncedQuery, minChars, active, retryNonce, fallbackError]);
 
   return state;
 }

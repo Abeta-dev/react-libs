@@ -145,4 +145,39 @@ describe("CountryPicker (@abeta.dev/ui/country-picker)", () => {
     expect(screen.getByRole("combobox")).toBeDisabled();
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("dismisses on focusin outside (Tab out), keeps 44px mobile touch targets, and does not reopen on clear or hijack Home/End while closed", () => {
+    const onChange = vi.fn();
+    render(
+      <div>
+        <CountryPicker label="Country" options={SAMPLE_OPTIONS} defaultValue="IN" onChange={onChange} />
+        <button type="button">Next field</button>
+      </div>
+    );
+
+    const input = screen.getByRole("combobox", { name: "Country" });
+    const clearBtn = screen.getByRole("button", { name: "Clear country selection" });
+    const toggleBtn = screen.getByRole("button", { name: "Toggle country list" });
+    expect(clearBtn.className).toContain("h-11");
+    expect(clearBtn.className).toContain("w-11");
+    expect(toggleBtn.className).toContain("h-11");
+    expect(toggleBtn.className).toContain("w-11");
+
+    // Home/End when closed must not be prevented
+    const homeEvent = new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true });
+    input.dispatchEvent(homeEvent);
+    expect(homeEvent.defaultPrevented).toBe(false);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+
+    // Clear button clears without immediately reopening listbox
+    fireEvent.click(clearBtn);
+    expect(onChange).toHaveBeenCalledWith(null, null);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+
+    // Open then Tab focus to outside button closes listbox via focusin
+    fireEvent.focus(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    fireEvent.focusIn(screen.getByRole("button", { name: "Next field" }));
+    expect(input).toHaveAttribute("aria-expanded", "false");
+  });
 });

@@ -11,7 +11,7 @@ import {
 } from "./country-codes";
 import {
   FieldFeedbackMessages, findNextEnabledIndex, getComboboxInputProps, getComboboxOptionProps,
-  getComboboxShellClassName, joinDescribedBy, resolveComboboxKey,
+  getComboboxShellClassName, joinDescribedBy, mergeElementRefs, resolveComboboxKey,
   scrollOptionIntoView, useOutsideDismiss, type ComboboxControlBaseProps,
 } from "./use-combobox-dismiss";
 
@@ -183,8 +183,9 @@ function CountryListbox({
         options.map((option, index) => {
           const isSelected =
             selectedCode !== null && option.code.toUpperCase() === selectedCode.toUpperCase();
+          const safeCode = option.code.replace(/\s+/g, "-");
           const optionProps = getComboboxOptionProps({
-            id: `${inputId}-option-${option.code}`,
+            id: `${inputId}-option-${safeCode}`,
             isSelected,
             isActive: index === activeIndex,
             disabled: option.disabled,
@@ -242,10 +243,13 @@ function useCountryPickerState({
   const [query, setQuery] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(-1);
 
-  const filteredOptions = React.useMemo(
-    () => filterCountryOptions(catalog, hasTyped ? query : "", maxResults),
-    [catalog, hasTyped, query, maxResults]
-  );
+  const filteredOptions = React.useMemo(() => {
+    const base = filterCountryOptions(catalog, hasTyped ? query : "", maxResults);
+    if (!hasTyped && selectedOption && !base.some((o) => o.code.toUpperCase() === selectedOption.code.toUpperCase())) {
+      return [selectedOption, ...base.slice(0, Math.max(0, base.length - 1))];
+    }
+    return base;
+  }, [catalog, hasTyped, query, maxResults, selectedOption]);
 
   const closeAndReset = React.useCallback(() => {
     setOpen(false);
@@ -253,6 +257,12 @@ function useCountryPickerState({
     setQuery("");
     setActiveIndex(-1);
   }, []);
+
+  React.useEffect(() => {
+    if (disabled) {
+      closeAndReset();
+    }
+  }, [disabled, closeAndReset]);
 
   const commitSelection = React.useCallback(
     (option: CountryOption | null) => {
@@ -286,7 +296,7 @@ function useCountryPickerState({
   return {
     selectedCode,
     isOpen,
-    displayValue: hasTyped ? query : (selectedOption?.name ?? ""),
+    displayValue: hasTyped ? query : (selectedOption?.name ?? selectedCode ?? ""),
     filteredOptions,
     activeIndex,
     setActiveIndex,
@@ -299,30 +309,35 @@ function useCountryPickerState({
 
 interface CountryInputControlsProps {
   control: ComboboxControlBaseProps;
+  inputCallbackRef: (node: HTMLInputElement | null) => void;
   labels: ResolvedCountryPickerLabels;
   picker: ReturnType<typeof useCountryPickerState>;
 }
 
-function CountryInputControls({ control, labels, picker }: CountryInputControlsProps) {
+function CountryInputControls({ control, inputCallbackRef, labels, picker }: CountryInputControlsProps) {
   const { inputRef, disabled, clearable, isInvalid } = control;
+  const suppressNextFocusOpenRef = React.useRef(false);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return;
-    if (!picker.isOpen && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      picker.openList();
+    if (!picker.isOpen) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        picker.openList();
+      }
       return;
     }
     const nav = resolveComboboxKey(event.key, picker.filteredOptions, picker.activeIndex);
     if (nav.action === "move") {
       event.preventDefault();
       picker.setActiveIndex(nav.nextIndex);
-    } else if (nav.action === "select" && picker.isOpen) {
+    } else if (nav.action === "select") {
       const chosen = picker.filteredOptions.at(nav.nextIndex);
       if (chosen) {
         event.preventDefault();
         picker.commitSelection(chosen);
       }
-    } else if (nav.action === "close" && picker.isOpen) {
+    } else if (nav.action === "close") {
       event.preventDefault();
       picker.closeAndReset();
     }
@@ -331,7 +346,13 @@ function CountryInputControls({ control, labels, picker }: CountryInputControlsP
   const inputProps = getComboboxInputProps(control, {
     expanded: picker.isOpen,
     value: picker.displayValue,
-    onFocus: picker.openList,
+    onFocus: () => {
+      if (suppressNextFocusOpenRef.current) {
+        suppressNextFocusOpenRef.current = false;
+        return;
+      }
+      picker.openList();
+    },
     onChange: picker.handleInputChange,
     onKeyDown: handleKeyDown,
   });
@@ -339,16 +360,20 @@ function CountryInputControls({ control, labels, picker }: CountryInputControlsP
   return (
     <div className={getComboboxShellClassName(isInvalid, disabled)}>
       <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <input ref={inputRef} {...inputProps} />
+      <input ref={inputCallbackRef} {...inputProps} />
       {clearable && picker.selectedCode && !disabled ? (
         <button
           type="button"
           aria-label={labels.clearSelection}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             picker.commitSelection(null);
-            inputRef.current?.focus();
+            if (typeof document !== "undefined" && document.activeElement !== inputRef.current) {
+              suppressNextFocusOpenRef.current = true;
+              inputRef.current?.focus();
+            }
           }}
-          className="inline-flex h-8 w-8 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
@@ -367,7 +392,7 @@ function CountryInputControls({ control, labels, picker }: CountryInputControlsP
             inputRef.current?.focus();
           }
         }}
-        className="inline-flex h-8 w-8 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground disabled:pointer-events-none"
+        className="inline-flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground disabled:pointer-events-none"
       >
         <ChevronDown
           aria-hidden="true"
@@ -429,16 +454,20 @@ export const CountryPicker = React.forwardRef<HTMLInputElement, CountryPickerPro
 
     const containerRef = React.useRef<HTMLDivElement>(null);
     const listRef = React.useRef<HTMLUListElement>(null);
-    const internalInputRef = React.useRef<HTMLInputElement>(null);
-
-    React.useImperativeHandle(ref, () => internalInputRef.current as HTMLInputElement);
+    const internalInputRef = React.useRef<HTMLInputElement | null>(null);
+    const mergedInputRef = React.useMemo(
+      () => mergeElementRefs(ref, internalInputRef),
+      [ref]
+    );
     useOutsideDismiss(containerRef, picker.isOpen, picker.closeAndReset);
 
     const activeOption =
       picker.isOpen && picker.activeIndex >= 0
         ? picker.filteredOptions.at(picker.activeIndex)
         : undefined;
-    const activeOptionId = activeOption ? `${inputId}-option-${activeOption.code}` : undefined;
+    const activeOptionId = activeOption
+      ? `${inputId}-option-${activeOption.code.replace(/\s+/g, "-")}`
+      : undefined;
 
     React.useEffect(() => {
       if (picker.isOpen) scrollOptionIntoView(listRef.current, activeOptionId);
@@ -468,7 +497,12 @@ export const CountryPicker = React.forwardRef<HTMLInputElement, CountryPickerPro
         {name ? <input type="hidden" name={name} value={picker.selectedCode ?? ""} /> : null}
 
         <div className="relative">
-          <CountryInputControls control={control} labels={resolvedLabels} picker={picker} />
+          <CountryInputControls
+            control={control}
+            inputCallbackRef={mergedInputRef}
+            labels={resolvedLabels}
+            picker={picker}
+          />
           {picker.isOpen ? (
             <CountryListbox
               listboxId={listboxId}

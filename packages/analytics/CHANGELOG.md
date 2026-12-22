@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.35.0] - 2026-12-22
+
+### Added
+- Added optional `getHeaders?: () => Record<string, string> | Promise<Record<string, string>>` (evaluated per flush, merged over static `headers`, automatically bypassing `sendBeacon`) and `formatPayload?: (events: RuntimeErrorEvent[]) => unknown` extensibility hooks to `RuntimeErrorWatchdogConfig` (`createRuntimeErrorWatchdog`).
+
 ## [0.34.0] - 2026-12-21
 
 ### Security & Fixed

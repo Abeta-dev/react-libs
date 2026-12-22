@@ -31,6 +31,22 @@ const meta = {
       description: 'Current browser/network connectivity state.',
       table: { category: 'State', defaultValue: { summary: 'true' } },
     },
+    connectionQuality: {
+      control: 'radio',
+      options: ['online', 'slow', 'offline'],
+      description: 'Coarse connectivity tier (offline, slow, or online).',
+      table: { category: 'State' },
+    },
+    dismissible: {
+      control: 'boolean',
+      description: 'Allows dismissing the current status tier (reappears on tier change).',
+      table: { category: 'Behavior', defaultValue: { summary: 'false' } },
+    },
+    onDismiss: {
+      action: 'dismissed',
+      description: 'Callback fired when the user dismisses the banner.',
+      table: { category: 'Events' },
+    },
     isReconnecting: {
       control: 'boolean',
       description: 'Indicates an active reconnection attempt.',
@@ -115,6 +131,37 @@ export const BackOnlineConfirmation: Story = {
     pendingCount: 0,
     showWhenOnline: true,
     onRetry: undefined,
+  },
+};
+
+export const SlowConnectionDismissible: Story = {
+  args: {
+    connectionQuality: 'slow',
+    pendingCount: 2,
+    dismissible: true,
+    onDismiss: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const status = canvas.getByRole('status');
+    await expect(status).toHaveAttribute('data-quality', 'slow');
+    const dismissButton = canvas.getByRole('button', { name: /dismiss network status banner/i });
+    await userEvent.click(dismissButton);
+    await expect(args.onDismiss).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const LocalizedFrench: Story = {
+  args: {
+    connectionQuality: 'slow',
+    pendingCount: 5,
+    dismissible: true,
+    labels: {
+      slow: 'Connexion lente détectée. Certaines mises à jour peuvent prendre plus de temps.',
+      retry: 'Réessayer',
+      dismiss: "Fermer l'alerte réseau",
+      pendingCount: (n) => `${n} en attente`,
+    },
   },
 };
 

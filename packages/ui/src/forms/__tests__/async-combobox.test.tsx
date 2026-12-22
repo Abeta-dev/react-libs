@@ -179,4 +179,42 @@ describe("AsyncCombobox (@abeta.dev/ui/async-combobox)", () => {
     fireEvent.mouseDown(screen.getByRole("button", { name: "Outside" }));
     expect(input).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("loads options on focus when minChars=0 with a preselected value, localizes resultsAvailable, and keeps 44px mobile controls", async () => {
+    vi.useFakeTimers();
+    const onSearch = vi.fn(async () => [{ value: "nyc", label: "New York" }]);
+
+    render(
+      <div>
+        <AsyncCombobox
+          label="Hub"
+          minChars={0}
+          debounceMs={50}
+          defaultValue={{ value: "lon", label: "London" }}
+          onSearch={onSearch}
+          labels={{ resultsAvailable: (count) => `${count} matches ready` }}
+        />
+        <button type="button">Outside</button>
+      </div>
+    );
+
+    const clearBtn = screen.getByRole("button", { name: "Clear selection" });
+    expect(clearBtn.className).toContain("h-11");
+    expect(clearBtn.className).toContain("w-11");
+
+    const input = screen.getByRole("combobox", { name: "Hub" });
+    fireEvent.focus(input);
+    await act(async () => {
+      vi.advanceTimersByTime(60);
+      await Promise.resolve();
+    });
+
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("option", { name: "New York" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 matches ready");
+
+    // Keyboard focus leaving container closes popover
+    fireEvent.focusIn(screen.getByRole("button", { name: "Outside" }));
+    expect(input).toHaveAttribute("aria-expanded", "false");
+  });
 });

@@ -109,6 +109,33 @@ function resolvePositiveDimension(value: number, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+function resolveYBounds(
+  values: ReadonlyArray<number>,
+  explicitMin: number | undefined,
+  explicitMax: number | undefined
+): { minBound: number; span: number } {
+  let dataMin = values.at(0) ?? 0;
+  let dataMax = dataMin;
+  for (const v of values) {
+    if (v < dataMin) dataMin = v;
+    if (v > dataMax) dataMax = v;
+  }
+
+  const hasExplicitMin = typeof explicitMin === "number" && Number.isFinite(explicitMin);
+  const hasExplicitMax = typeof explicitMax === "number" && Number.isFinite(explicitMax);
+  let minBound = hasExplicitMin ? explicitMin : dataMin;
+  let maxBound = hasExplicitMax ? explicitMax : dataMax;
+
+  if (hasExplicitMin && !hasExplicitMax) {
+    maxBound = Math.max(maxBound, minBound);
+  } else if (!hasExplicitMin && hasExplicitMax) {
+    minBound = Math.min(minBound, maxBound);
+  } else if (minBound > maxBound) {
+    [minBound, maxBound] = [maxBound, minBound];
+  }
+  return { minBound, span: maxBound - minBound };
+}
+
 function computeSparklineGeometry(
   values: ReadonlyArray<number>,
   width: number,
@@ -122,18 +149,7 @@ function computeSparklineGeometry(
     return [{ x: width / 2, y: height / 2 }];
   }
 
-  let dataMin = values.at(0) ?? 0;
-  let dataMax = dataMin;
-  for (const v of values) {
-    if (v < dataMin) dataMin = v;
-    if (v > dataMax) dataMax = v;
-  }
-
-  const minBound =
-    typeof explicitMin === "number" && Number.isFinite(explicitMin) ? explicitMin : dataMin;
-  const maxBound =
-    typeof explicitMax === "number" && Number.isFinite(explicitMax) ? explicitMax : dataMax;
-  const span = maxBound - minBound;
+  const { minBound, span } = resolveYBounds(values, explicitMin, explicitMax);
   const innerWidth = Math.max(1, width - pad * 2);
   const innerHeight = Math.max(1, height - pad * 2);
 

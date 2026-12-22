@@ -132,4 +132,76 @@ describe("PercentageSplitEditor (@abeta.dev/ui/percentage-split-editor)", () => 
     expect(screen.getByLabelText("United States percentage")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove United States" })).toBeDisabled();
   });
+
+  it("supports exact basis-point math without float drift, interactive trailing decimals, negative clamping, and 44px mobile controls", () => {
+    // Exact integer/basis-point total without float drift (0.1 + 0.2 === 0.3, 33.33*2 + 33.34 === 100)
+    expect(
+      computeSplitTotals([
+        { key: "a", percentage: 0.1 },
+        { key: "b", percentage: 0.2 },
+      ])
+    ).toEqual({ total: 0.3, remaining: 99.7, isOverLimit: false });
+    expect(
+      computeSplitTotals([
+        { key: "a", percentage: 33.33 },
+        { key: "b", percentage: 33.33 },
+        { key: "c", percentage: 33.34 },
+      ])
+    ).toEqual({ total: 100, remaining: 0, isOverLimit: false });
+
+    // BigInt normalization conserves exact sum even for huge weights and excludes zero-weight rows
+    const hugeSplit = normalizePercentageSplits(
+      [
+        { key: "a", percentage: 1e308 },
+        { key: "b", percentage: 1e308 },
+        { key: "c", percentage: 0 },
+      ],
+      100,
+      2
+    );
+    expect(hugeSplit.map((r) => r.percentage)).toEqual([50, 50, 0]);
+
+    const exactSplit = normalizePercentageSplits(
+      [
+        { key: "a", percentage: 33.33 },
+        { key: "b", percentage: 33.33 },
+        { key: "c", percentage: 33.34 },
+      ],
+      100,
+      2
+    );
+    expect(exactSplit.map((r) => r.percentage)).toEqual([33.33, 33.33, 33.34]);
+
+    const { container } = render(
+      <PercentageSplitEditor
+        legend="Decimal shares"
+        options={OPTIONS}
+        defaultRows={[{ key: "us", percentage: 12 }]}
+        allowDecimals
+        showNormalize
+        error="External error"
+      />
+    );
+
+    const fieldset = container.querySelector("fieldset");
+    expect(fieldset).not.toHaveAttribute("aria-invalid");
+    const usInput = screen.getByLabelText("United States percentage");
+    expect(usInput).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Auto-normalize" }).className).toContain("min-h-11");
+
+    // Interactive decimal typing preserves trailing "." and ".0" while focused, canonicalizes on blur
+    fireEvent.change(usInput, { target: { value: "12." } });
+    expect(usInput).toHaveValue("12.");
+    fireEvent.change(usInput, { target: { value: "12.0" } });
+    expect(usInput).toHaveValue("12.0");
+    fireEvent.change(usInput, { target: { value: "12.05" } });
+    expect(usInput).toHaveValue("12.05");
+    fireEvent.blur(usInput);
+    expect(usInput).toHaveValue("12.05");
+
+    // Negative input clamps to 0 instead of inverting sign to +50
+    fireEvent.change(usInput, { target: { value: "-50" } });
+    expect(usInput).toHaveValue("0");
+    expect(screen.getByRole("status")).toHaveTextContent("Total: 0% / 100%");
+  });
 });

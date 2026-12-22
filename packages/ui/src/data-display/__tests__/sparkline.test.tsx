@@ -97,4 +97,15 @@ describe("Sparkline (@abeta.dev/ui/sparkline)", () => {
     expect(svgs[0]).not.toHaveAttribute("aria-label");
     expect(svgs[1]).toHaveAttribute("aria-label", "Up $10->$20 (2)");
   });
+
+  it("normalizes inverted or out-of-range explicit min/max bounds without NaN coordinates", () => {
+    const { container } = render(
+      <div>
+        <Sparkline data={[10, 20, 30]} min={50} />
+        <Sparkline data={[10, 20, 30]} min={100} max={0} />
+      </div>
+    );
+    expect(container.innerHTML).not.toContain("NaN");
+    expect(container.querySelectorAll('[data-slot="sparkline-line"]')).toHaveLength(2);
+  });
 });

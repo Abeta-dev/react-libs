@@ -9,6 +9,7 @@ import {
   computeSplitTotals,
   normalizePercentageSplits,
   parsePercentageInput,
+  sanitizePercentageDraft,
   type PercentageSplitRow,
   type PercentageSplitTotals,
 } from "./percentage-split-math";
@@ -130,12 +131,24 @@ function resolveBarTone(isOverLimit: boolean, total: number, maxTotal: number): 
   return "bg-primary";
 }
 
+function resolveRowDisplayValue(
+  draftText: string | null,
+  percentage: number | null,
+  allowDecimals: boolean
+): string {
+  if (draftText !== null && parsePercentageInput(draftText, allowDecimals) === percentage) {
+    return draftText;
+  }
+  return percentage === null ? "" : String(percentage);
+}
+
 function SplitRowItem({
   row,
   rowLabel,
   inputId,
   allowDecimals,
   isOverLimit,
+  hasFieldError,
   maxTotal,
   disabled,
   inputAriaLabel,
@@ -148,6 +161,7 @@ function SplitRowItem({
   inputId: string;
   allowDecimals: boolean;
   isOverLimit: boolean;
+  hasFieldError: boolean;
   maxTotal: number;
   disabled: boolean;
   inputAriaLabel: string;
@@ -155,8 +169,12 @@ function SplitRowItem({
   onPercentageChange: (key: string, nextValue: number | null) => void;
   onRemove: (key: string) => void;
 }) {
+  const [draftText, setDraftText] = React.useState<string | null>(null);
+  const displayedValue = resolveRowDisplayValue(draftText, row.percentage, allowDecimals);
+
   const rowInvalid =
     isOverLimit ||
+    hasFieldError ||
     (row.percentage !== null &&
       (!Number.isFinite(row.percentage) || row.percentage < 0 || row.percentage > maxTotal));
 
@@ -174,13 +192,16 @@ function SplitRowItem({
           id={inputId}
           type="text"
           inputMode={allowDecimals ? "decimal" : "numeric"}
-          value={row.percentage === null ? "" : String(row.percentage)}
+          value={displayedValue}
           placeholder="0"
           disabled={disabled}
           aria-invalid={rowInvalid ? true : undefined}
           onChange={(event) => {
-            onPercentageChange(row.key, parsePercentageInput(event.target.value, allowDecimals));
+            const sanitized = sanitizePercentageDraft(event.target.value, allowDecimals);
+            setDraftText(sanitized);
+            onPercentageChange(row.key, parsePercentageInput(sanitized, allowDecimals));
           }}
+          onBlur={() => setDraftText(null)}
           className={cn(
             "h-11 sm:h-9 w-full rounded-md border border-input bg-background pl-3 pr-7 text-right text-base md:text-sm tabular-nums text-foreground shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             rowInvalid && "border-destructive focus-visible:ring-destructive"
@@ -298,7 +319,7 @@ function SplitSummaryFooter({
             <button
               type="button"
               onClick={onNormalize}
-              className="inline-flex min-h-9 sm:min-h-7 items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 sm:min-h-7 items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Scale aria-hidden="true" className="h-3.5 w-3.5" />
               <span>{labels.normalizeButton}</span>
@@ -451,6 +472,7 @@ interface SplitRowsListProps {
   optionLabelMap: Map<string, string>;
   allowDecimals: boolean;
   isOverLimit: boolean;
+  hasFieldError: boolean;
   maxTotal: number;
   disabled: boolean;
   labels: ResolvedSplitLabels;
@@ -461,16 +483,18 @@ interface SplitRowsListProps {
 function SplitRowsList(props: SplitRowsListProps) {
   return (
     <div className="flex flex-col gap-2">
-      {props.rows.map((row) => {
+      {props.rows.map((row, idx) => {
         const rowLabel = row.label ?? props.optionLabelMap.get(row.key) ?? row.key;
+        const safeKey = row.key.replace(/[^a-zA-Z0-9_-]/g, "_") || String(idx);
         return (
           <SplitRowItem
             key={row.key}
             row={row}
             rowLabel={rowLabel}
-            inputId={`${props.baseId}-row-${row.key}`}
+            inputId={`${props.baseId}-row-${safeKey}-${idx}`}
             allowDecimals={props.allowDecimals}
             isOverLimit={props.isOverLimit}
+            hasFieldError={props.hasFieldError}
             maxTotal={props.maxTotal}
             disabled={props.disabled}
             inputAriaLabel={props.labels.percentageInputLabel(rowLabel)}
@@ -511,7 +535,7 @@ export function PercentageSplitEditor(props: PercentageSplitEditorProps) {
   });
 
   const { total, remaining, isOverLimit } = state.totals;
-  const isInvalid = Boolean(error) || Boolean(invalid) || isOverLimit;
+  const hasFieldError = Boolean(error) || Boolean(invalid);
   const canAddMore = state.rows.length < safeMaxRows && state.availableOptions.length > 0;
   const canNormalize = showNormalize && !disabled && total > 0 && total !== safeMaxTotal;
   const describedBy = joinDescribedBy([
@@ -523,7 +547,6 @@ export function PercentageSplitEditor(props: PercentageSplitEditorProps) {
   return (
     <fieldset
       data-slot="percentage-split-editor"
-      aria-invalid={isInvalid ? true : undefined}
       aria-describedby={describedBy}
       className={cn("flex min-w-0 flex-col gap-2.5 border-0 p-0 m-0", className)}
     >
@@ -535,6 +558,7 @@ export function PercentageSplitEditor(props: PercentageSplitEditorProps) {
         optionLabelMap={state.optionLabelMap}
         allowDecimals={allowDecimals}
         isOverLimit={isOverLimit}
+        hasFieldError={hasFieldError}
         maxTotal={safeMaxTotal}
         disabled={disabled}
         labels={resolvedLabels}
@@ -546,7 +570,7 @@ export function PercentageSplitEditor(props: PercentageSplitEditorProps) {
         <SplitAddRowSelect
           id={`${baseId}-add`}
           disabled={disabled}
-          invalidEmpty={Boolean(invalid) && state.rows.length === 0}
+          invalidEmpty={hasFieldError && state.rows.length === 0}
           hasRows={state.rows.length > 0}
           options={state.availableOptions}
           labels={resolvedLabels}

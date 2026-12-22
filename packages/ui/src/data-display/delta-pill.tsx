@@ -76,13 +76,14 @@ function formatDeltaMagnitude(
   absValue: number,
   decimals: number | undefined
 ): { formatted: string; isZero: boolean } {
-  if (decimals !== undefined) {
+  if (typeof decimals === "number" && Number.isFinite(decimals)) {
     const clamped = Math.min(6, Math.max(0, Math.floor(decimals)));
     const threshold = 0.5 * 10 ** -clamped;
     if (absValue < threshold) {
       return { formatted: (0).toFixed(clamped), isZero: true };
     }
-    return { formatted: absValue.toFixed(clamped), isZero: false };
+    const formatted = absValue.toFixed(clamped);
+    return { formatted, isZero: Number(formatted) === 0 };
   }
 
   if (absValue < 0.05) {

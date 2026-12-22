@@ -8,6 +8,7 @@ import {
   EditableTextCell,
   EditableCodeCell,
   EditableDateCell,
+  EditableMediaUrlCell,
   EditableMoneyCell,
   EditableUrlCell,
   type DataSheetColumnMeta,
@@ -257,4 +258,220 @@ function AdapterLoadMoreAndToneDemo() {
 
 export const AdapterLoadMoreAndTone: Story = {
   render: () => <AdapterLoadMoreAndToneDemo />,
+};
+
+interface CatalogItem {
+  id: string;
+  title: string;
+  code: string;
+  priorityRank: number;
+  priceMinor: number;
+  expiresIso: string | null;
+  fallbackExpiryIso: string;
+  overdue: boolean;
+  specUrl: string | null;
+  thumbnailUrl: string | null;
+  internalNotes: string;
+  locked?: boolean;
+}
+
+const CATALOG_ITEMS: CatalogItem[] = [
+  {
+    id: "c1",
+    title: "Modular Sensor Array",
+    code: "MSA-01",
+    priorityRank: 2,
+    priceMinor: 14900,
+    expiresIso: "2026-07-01T23:59:59.999Z",
+    fallbackExpiryIso: "2026-12-31T23:59:59.999Z",
+    overdue: false,
+    specUrl: "https://example.com/specs/msa-01",
+    thumbnailUrl: "https://example.com/media/msa-01.png",
+    internalNotes: "Warehouse A",
+  },
+  {
+    id: "c2",
+    title: "Telemetry Gateway",
+    code: "TGW-02",
+    priorityRank: 1,
+    priceMinor: 29900,
+    expiresIso: null,
+    fallbackExpiryIso: "2026-03-15T23:59:59.999Z",
+    overdue: true,
+    specUrl: "https://example.com/specs/tgw-02",
+    thumbnailUrl: null,
+    internalNotes: "Requires calibration",
+  },
+  {
+    id: "c3",
+    title: "Archived Relay Unit",
+    code: "ARU-03",
+    priorityRank: 3,
+    priceMinor: 8900,
+    expiresIso: "2026-10-10T23:59:59.999Z",
+    fallbackExpiryIso: "2026-12-31T23:59:59.999Z",
+    overdue: false,
+    specUrl: null,
+    thumbnailUrl: null,
+    internalNotes: "Read-only archive",
+    locked: true,
+  },
+];
+
+function EnterpriseParityDemo() {
+  const [rows, setRows] = React.useState<CatalogItem[]>(CATALOG_ITEMS);
+  const [viewState, setViewState] = React.useState<"ready" | "loading" | "error" | "empty">("ready");
+
+  const updateRow = React.useCallback(
+    <K extends keyof CatalogItem>(id: string, key: K, value: CatalogItem[K]) => {
+      setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [key]: value } : r)));
+    },
+    []
+  );
+
+  const columns = React.useMemo(
+    () =>
+      createSheetColumns<CatalogItem>([
+        defineSheetColumn<CatalogItem, "title">({
+          accessor: "title",
+          header: "Item",
+          headerTitle: "Catalog item name",
+          pin: "left",
+          width: 200,
+          sortable: true,
+          editable: true,
+          footer: (all) => `${all.length} items`,
+          footerExport: "Total",
+          render: (val, row) => (
+            <EditableTextCell
+              value={val}
+              commitMode="explicit"
+              ariaLabel={`Edit item ${row.code}`}
+              onCommit={(next) => updateRow(row.id, "title", next)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "code">({
+          accessor: "code",
+          header: "Code",
+          width: 120,
+          sortValue: (row) => row.priorityRank,
+          editable: true,
+          render: (val, row) => (
+            <EditableCodeCell
+              value={val}
+              ariaLabel={`Edit code for ${row.title}`}
+              onCommit={(next) => updateRow(row.id, "code", next)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "priceMinor">({
+          accessor: "priceMinor",
+          header: "Unit Price",
+          align: "right",
+          width: 140,
+          exportValue: (row) => row.priceMinor / 100,
+          footer: (all) =>
+            `$${(all.reduce((s, r) => s + r.priceMinor, 0) / 100).toFixed(2)}`,
+          footerExport: (all) =>
+            (all.reduce((s, r) => s + r.priceMinor, 0) / 100).toFixed(2),
+          render: (val, row) => (
+            <EditableMoneyCell
+              valueMinor={val}
+              currency="USD"
+              ariaLabel={`Edit price for ${row.title}`}
+              onCommit={(next) => updateRow(row.id, "priceMinor", next ?? 0)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "expiresIso">({
+          accessor: "expiresIso",
+          header: "Expiry",
+          width: 180,
+          editable: true,
+          render: (val, row) => (
+            <EditableDateCell
+              valueIso={val}
+              fallbackIso={row.fallbackExpiryIso}
+              overdue={row.overdue}
+              ariaLabel={`Edit expiry for ${row.title}`}
+              onCommit={(next) => updateRow(row.id, "expiresIso", next)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "specUrl">({
+          accessor: "specUrl",
+          header: "Spec",
+          width: 160,
+          editable: true,
+          render: (val, row) => (
+            <EditableUrlCell
+              value={val}
+              linkLabel="Open spec"
+              ariaLabel={`Edit spec URL for ${row.title}`}
+              onCommit={(next) => updateRow(row.id, "specUrl", next)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "thumbnailUrl">({
+          accessor: "thumbnailUrl",
+          header: "Media",
+          width: 180,
+          editable: true,
+          excludeFromExport: true,
+          render: (val, row) => (
+            <EditableMediaUrlCell
+              value={val}
+              linkLabel="Preview asset"
+              previewAlt={`${row.title} thumbnail`}
+              ariaLabel={`Edit media URL for ${row.title}`}
+              onCommit={(next) => updateRow(row.id, "thumbnailUrl", next)}
+            />
+          ),
+        }),
+        defineSheetColumn<CatalogItem, "internalNotes">({
+          accessor: "internalNotes",
+          header: "Internal Notes",
+          defaultVisible: false,
+          width: 180,
+        }),
+      ]),
+    [updateRow]
+  );
+
+  return (
+    <DataSheet
+      columns={columns}
+      data={viewState === "empty" ? [] : rows}
+      getRowId={(r) => r.id}
+      fillWidth
+      selection
+      isRowSelectable={(r) => !r.locked}
+      loading={viewState === "loading"}
+      skeletonRows={3}
+      error={viewState === "error" ? "Unable to fetch catalog records." : undefined}
+      onRetry={() => setViewState("ready")}
+      empty={<p className="text-sm font-medium text-foreground">No catalog entries available.</p>}
+      rowClassName={(r) => (r.locked ? "opacity-75" : undefined)}
+      toolbarLeft={
+        <div className="flex items-center gap-1">
+          {(["ready", "loading", "error", "empty"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setViewState(mode)}
+              className="rounded border border-border px-2 py-1 text-xs capitalize hover:bg-muted"
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+      }
+      caption="Enterprise Catalog Sheet"
+    />
+  );
+}
+
+export const EnterpriseParityFeatures: Story = {
+  render: () => <EnterpriseParityDemo />,
 };

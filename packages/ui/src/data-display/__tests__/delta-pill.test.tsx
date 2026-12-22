@@ -92,4 +92,17 @@ describe("DeltaPill (@abeta.dev/ui/delta-pill)", () => {
     expect(custom.querySelector("svg")).toBeNull();
     expect(container.querySelectorAll('[data-slot="delta-pill"]')).toHaveLength(1);
   });
+
+  it("handles non-finite decimals gracefully without NaN or negative zero", () => {
+    render(
+      <div>
+        <DeltaPill value={12.4} decimals={Number.NaN} />
+        <DeltaPill value={-0.0001} decimals={2} />
+      </div>
+    );
+    const pills = screen.getAllByRole("img");
+    expect(pills[0]).toHaveTextContent("+12.4%");
+    expect(pills[1]).toHaveTextContent("0.00%");
+    expect(pills[1]).toHaveAttribute("data-direction", "flat");
+  });
 });

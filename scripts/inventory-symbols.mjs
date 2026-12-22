@@ -68,6 +68,7 @@ export function getExportedSymbols() {
     'packages/ui/src/forms/async-select.tsx',
     'packages/ui/src/forms/form.tsx',
     'packages/ui/src/forms/range-inputs.tsx',
+    'packages/ui/src/forms/range-slider.tsx',
     'packages/ui/src/data-sheet/index.ts',
     'packages/ui/src/overlays/info-tip.tsx',
     'packages/ui/src/forms/chip.tsx',

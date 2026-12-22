@@ -11,17 +11,32 @@ export interface SheetExportColumn<TData> {
   id: string;
   header: string;
   getValue: (row: TData) => unknown;
+  /** When `true`, omits this column from extracted headers and cell matrices. */
+  excludeFromExport?: boolean | undefined;
+  /** Optional summary footer cell emitted at the bottom of exported CSV/TSV when defined. */
+  footerExport?: string | ((rows: readonly TData[]) => string) | undefined;
 }
 
 /**
- * Extracts visible headers and 2D cell matrix from sheet rows and export columns.
+ * Extracts visible headers and 2D cell matrix from sheet rows and export columns,
+ * omitting `excludeFromExport` columns and appending a `footerExport` summary row when defined.
  */
 export function extractSheetMatrix<TData>(
   rows: readonly TData[],
   columns: readonly SheetExportColumn<TData>[]
 ): { headers: string[]; matrix: unknown[][] } {
-  const headers = columns.map((col) => col.header);
-  const matrix = rows.map((row) => columns.map((col) => col.getValue(row)));
+  const exportable = columns.filter((col) => !col.excludeFromExport);
+  const headers = exportable.map((col) => col.header);
+  const matrix: unknown[][] = rows.map((row) => exportable.map((col) => col.getValue(row)));
+  const hasFooterExport = exportable.some((col) => col.footerExport !== undefined);
+  if (rows.length > 0 && hasFooterExport) {
+    matrix.push(
+      exportable.map((col) => {
+        if (col.footerExport === undefined) return "";
+        return typeof col.footerExport === "function" ? col.footerExport(rows) : col.footerExport;
+      })
+    );
+  }
   return { headers, matrix };
 }
 

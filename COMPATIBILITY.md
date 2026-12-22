@@ -1,6 +1,6 @@
 # Compatibility Matrix & `v1.0.0` Stabilization Plan
 
-> **Applies to:** `@abeta.dev/*` ecosystem (`v0.34.0`)  
+> **Applies to:** `@abeta.dev/*` ecosystem (`v0.35.0`)  
 > **Deprecation Policy:** [`deprecations.json`](./deprecations.json) (`N+2` minor window or next major)
 
 ---
@@ -49,7 +49,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
 | `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./mobile-bottom-nav`, `./native-select`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./responsive-dialog`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
+| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./empty-state`, `./error-boundary`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./pdf-canvas` | None (zero `.d.ts` or static runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 
@@ -57,7 +57,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 
 | Subpath(s) | Optional Peers Needed |
 | :--- | :--- |
-| `./button`, `./copy-button`, `./empty-state`, `./error-boundary`, `./input-group`, `./install-pwa-banner`, `./network-status-banner` | `@radix-ui/react-slot` |
+| `./button`, `./copy-button`, `./input-group` | `@radix-ui/react-slot` |
 | `./pdf` | `react-pdf` (`^10.0.0`), `pdfjs-dist` (`>=4.0.0`, peer of `react-pdf`) |
 | `./label` | `@radix-ui/react-label` |
 | `./field` | `@radix-ui/react-label`, `@radix-ui/react-separator` |
@@ -76,7 +76,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./calendar` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `react-day-picker` (`^9.14.0`) |
 | `./date-range-picker` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `date-fns` (`^4.1.0`), `react-day-picker` (`^9.14.0`) |
 | `./form` | `@radix-ui/react-label`, `@radix-ui/react-slot`, `react-hook-form` (`^7.72.0`) |
-| `./chart` | `@radix-ui/react-slot`, `recharts` (`>=3.0.0 <4.0.0`) |
+| `./chart` | `recharts` (`>=3.0.0 <4.0.0`) |
 | `./carousel` | `@radix-ui/react-slot`, `embla-carousel-react` (`^8.6.0`) |
 | `./confetti` | `canvas-confetti` (`^1.9.4`) |
 | `.` (root barrel) | All 27 `@radix-ui/react-*` primitives listed in `packages/ui/package.json`, plus `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers: `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `date-fns`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`) |
