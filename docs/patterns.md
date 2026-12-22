@@ -9,7 +9,7 @@
 
 - **Client modules** (hooks, DOM APIs, Radix UI primitives) MUST start with `'use client';` at line 1 (verified in the first 40 bytes of compiled `dist/*.js` and `dist/*.cjs` by `scripts/verify-directives.mjs`).
 - **Universal / server modules** (`@abeta.dev/core` `.`/`./utils`, `@abeta.dev/ui/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/push` `.`/`./fcm`/`./sw`, `@abeta.dev/mcp`, root `./utils`, `./india`, `./analytics`) MUST NEVER contain `'use client'` anywhere in source or compiled output — including inside prose strings or tool descriptions (use `"React client boundary"` / `"useClientRequired: true"` in docs/metadata strings emitted into universal bundles).
-- **Heavy browser workers** (`pdfjs-dist` in `PdfViewer` and `PdfCanvasViewer`) MUST stay isolated in `./pdf` and `./pdf-canvas` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/react-libs/pdf`), MUST NEVER reference external CDN worker URLs (`unpkg.com`), and MUST default to `sandboxed = true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+- **Heavy browser workers** (`pdfjs-dist` in `PdfViewer` and `PdfCanvasViewer`) MUST stay isolated in `./pdf` and `./pdf-canvas` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/react-libs/pdf`), MUST NEVER reference external CDN worker URLs (`unpkg.com`), and MUST default to `sandboxed = true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`, `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`).
 
 ---
 

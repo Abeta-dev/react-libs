@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/ui/pdf-canvas` (`labels.unsafeUrlMessage` & `SANDBOXED_PDF_DOCUMENT_OPTIONS`):** Wired resolved `labels.unsafeUrlMessage` through `PdfCanvasDocument` and `usePdfJsDocument` into `buildPdfJsSource` (with backward-compatible fallback to `DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage`) so i18n consumers receive localized unsafe-URL errors, and hardened `SANDBOXED_PDF_DOCUMENT_OPTIONS` / `PdfDocumentSecurityOptions` / `PdfJsDocumentInitParameters` with `enableXfa: false`, `useSystemFonts: false`, and `withCredentials: false` alongside `enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, and `disableRange: true`.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

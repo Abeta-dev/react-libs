@@ -13,14 +13,18 @@ import {
 import {
   computeClampedCanvasBacking,
   DEFAULT_PDF_VIEWER_LABELS,
+  getSandboxedPdfOptions,
   isSafePdfUrl,
   PDF_CANVAS_MAX_DIMENSION,
   PDF_CANVAS_MAX_PIXELS,
   PdfCanvasViewer,
   resolvePdfViewerLabels,
+  SANDBOXED_PDF_DOCUMENT_OPTIONS,
+  type PdfJsDocumentInitParameters,
   type PdfJsLike,
   type PdfViewerLabels,
 } from "../pdf-canvas-viewer";
+import { buildPdfJsSource } from "../pdf-viewer-actions";
 
 function createMockPdfjsLib(numPages = 3, version?: string) {
   const destroyDoc = vi.fn();
@@ -254,6 +258,154 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     });
     expect(getDocumentMock).not.toHaveBeenCalled();
     expect(onLoadError).toHaveBeenCalled();
+  });
+
+  it("renders localized labels.unsafeUrlMessage in PdfCanvasViewer and buildPdfJsSource for unsafe URLs without reloading valid PDFs on label changes", async () => {
+    const localizedMessage = "URL de PDF no segura";
+
+    // Direct buildPdfJsSource checks (default, localized, empty-string fallback, valid URL)
+    await expect(buildPdfJsSource("javascript:alert(1)", {})).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(
+      buildPdfJsSource("javascript:alert(1)", {}, localizedMessage)
+    ).rejects.toThrow(localizedMessage);
+    await expect(buildPdfJsSource("javascript:alert(1)", {}, "")).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
+    await expect(
+      buildPdfJsSource("https://example.com/valid.pdf", SANDBOXED_PDF_DOCUMENT_OPTIONS, localizedMessage)
+    ).resolves.toEqual({
+      ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
+      url: "https://example.com/valid.pdf",
+    });
+
+    // End-to-end PdfCanvasViewer check with javascript: URL
+    const { pdfjsLib: jsLib, getDocumentMock: jsGetDoc } = createMockPdfjsLib(2);
+    const onJsError = vi.fn();
+    const { unmount: unmountJs } = render(
+      <PdfCanvasViewer
+        file="javascript:alert(1)"
+        pdfjsLib={jsLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onJsError}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
+    });
+    expect(jsGetDoc).not.toHaveBeenCalled();
+    expect(onJsError).toHaveBeenCalledWith(expect.objectContaining({ message: localizedMessage }));
+    unmountJs();
+
+    // End-to-end PdfCanvasViewer check with unsafe userinfo URL
+    const { pdfjsLib: userinfoLib, getDocumentMock: userinfoGetDoc } = createMockPdfjsLib(2);
+    const onUserinfoError = vi.fn();
+    const { unmount: unmountUserinfo } = render(
+      <PdfCanvasViewer
+        file="https://user:pass@evil.example/invoice.pdf"
+        pdfjsLib={userinfoLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onUserinfoError}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
+    });
+    expect(userinfoGetDoc).not.toHaveBeenCalled();
+    expect(onUserinfoError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: localizedMessage })
+    );
+    unmountUserinfo();
+
+    // Updating labels.unsafeUrlMessage while a valid PDF is loaded must not trigger a reload
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D
+    );
+    const { pdfjsLib: validLib, getDocumentMock: validGetDoc } = createMockPdfjsLib(2);
+    const { rerender, unmount: unmountValid } = render(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={validLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+    });
+    expect(validGetDoc).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={validLib}
+        labels={{ unsafeUrlMessage: "URL PDF non securisee" }}
+      />
+    );
+    expect(validGetDoc).toHaveBeenCalledTimes(1);
+    unmountValid();
+  });
+
+  it("enforces all 7 hardened flags in SANDBOXED_PDF_DOCUMENT_OPTIONS and getSandboxedPdfOptions with zero-cast PdfJsDocumentInitParameters compatibility", () => {
+    const typedParams: PdfJsDocumentInitParameters = SANDBOXED_PDF_DOCUMENT_OPTIONS;
+    expect(typedParams).toEqual({
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(getSandboxedPdfOptions()).toEqual({
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(
+      getSandboxedPdfOptions(true, {
+        enableScripting: true,
+        isEvalSupported: true,
+        disableAutoFetch: false,
+        disableRange: false,
+        enableXfa: true,
+        useSystemFonts: true,
+        withCredentials: true,
+        docBaseUrl: "https://example.com/",
+      })
+    ).toEqual({
+      docBaseUrl: "https://example.com/",
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+
+    expect(
+      getSandboxedPdfOptions(false, {
+        enableXfa: true,
+        useSystemFonts: true,
+        withCredentials: true,
+      })
+    ).toEqual({
+      enableXfa: true,
+      useSystemFonts: true,
+      withCredentials: true,
+    });
   });
 
   it("handles duplicate localized toolbar labels without duplicate React keys and preserves shallow-equal non-plain documentOptions without reload", async () => {

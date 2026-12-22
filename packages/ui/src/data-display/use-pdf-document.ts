@@ -88,10 +88,16 @@ export function usePdfJsDocument(
   workerSrc: string | undefined,
   documentOptions: Record<string, unknown>,
   onLoadSuccessRef: { readonly current: (info: { numPages: number }) => void },
-  onLoadErrorRef: { readonly current: (error: Error) => void }
+  onLoadErrorRef: { readonly current: (error: Error) => void },
+  unsafeUrlMessage?: string
 ): { pdfDoc: PdfJsDocumentProxy | null; loading: boolean } {
   const [pdfDoc, setPdfDoc] = React.useState<PdfJsDocumentProxy | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const unsafeUrlMessageRef = React.useRef(unsafeUrlMessage);
+
+  React.useEffect(() => {
+    unsafeUrlMessageRef.current = unsafeUrlMessage;
+  }, [unsafeUrlMessage]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -104,7 +110,11 @@ export function usePdfJsDocument(
     const loadDocument = async () => {
       try {
         configurePdfWorker(workerSrc, pdfjsLib);
-        const source = await buildPdfJsSource(file, documentOptions);
+        const source = await buildPdfJsSource(
+          file,
+          documentOptions,
+          unsafeUrlMessageRef.current
+        );
         if (cancelled) return;
         loadingTask = pdfjsLib.getDocument(source);
         const doc = await loadingTask.promise;

@@ -108,7 +108,8 @@ export function PdfCanvasDocument({
     workerSrc,
     documentOptions,
     onLoadSuccessRef,
-    onLoadErrorRef
+    onLoadErrorRef,
+    labels.unsafeUrlMessage
   );
 
   usePdfCanvasRender({
@@ -160,7 +161,8 @@ export interface PdfCanvasViewerProps {
   workerSrc?: string | undefined;
   /**
    * Enforces hardened pdf.js document options (`enableScripting: false`,
-   * `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`).
+   * `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`,
+   * `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`).
    * Defaults to `true`.
    */
   sandboxed?: boolean | undefined;

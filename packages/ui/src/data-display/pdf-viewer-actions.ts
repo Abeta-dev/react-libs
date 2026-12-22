@@ -4,11 +4,16 @@
  * by PdfCanvasViewer & PdfViewer.
  */
 
+import { DEFAULT_PDF_VIEWER_LABELS } from "./pdf-labels";
+
 export interface PdfDocumentSecurityOptions {
   enableScripting: boolean;
   isEvalSupported: boolean;
   disableAutoFetch: boolean;
   disableRange: boolean;
+  enableXfa: boolean;
+  useSystemFonts: boolean;
+  withCredentials: boolean;
 }
 
 export const SANDBOXED_PDF_DOCUMENT_OPTIONS: Readonly<PdfDocumentSecurityOptions> = Object.freeze({
@@ -16,6 +21,9 @@ export const SANDBOXED_PDF_DOCUMENT_OPTIONS: Readonly<PdfDocumentSecurityOptions
   isEvalSupported: false,
   disableAutoFetch: true,
   disableRange: true,
+  enableXfa: false,
+  useSystemFonts: false,
+  withCredentials: false,
 });
 
 /** Maximum backing canvas edge length (px) to stay within iOS Safari / WebKit limits. */
@@ -119,7 +127,9 @@ export type PdfJsDocumentInitParameters = {
   withCredentials?: boolean | undefined;
   password?: string | undefined;
   enableScripting?: boolean | undefined;
+  enableXfa?: boolean | undefined;
   isEvalSupported?: boolean | undefined;
+  useSystemFonts?: boolean | undefined;
   disableAutoFetch?: boolean | undefined;
   disableRange?: boolean | undefined;
   disableStream?: boolean | undefined;
@@ -414,11 +424,12 @@ export async function triggerPdfPrint(file: string | File): Promise<void> {
 
 export async function buildPdfJsSource(
   file: string | File,
-  documentOptions: Record<string, unknown>
+  documentOptions: Record<string, unknown>,
+  unsafeUrlMessage: string = DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
 ): Promise<PdfJsDocumentInitParameters> {
   if (typeof file === "string") {
     if (!isSafePdfUrl(file)) {
-      throw new Error("Unsafe PDF URL");
+      throw new Error(unsafeUrlMessage || DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage);
     }
     return { ...documentOptions, url: file };
   }
