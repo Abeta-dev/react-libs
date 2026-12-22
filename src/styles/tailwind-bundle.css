@@ -23,4 +23,14 @@
 @source "../../packages/ui/src/forms/input-group.tsx";
 @source "../../packages/ui/src/forms/slider.tsx";
 @source "../../packages/ui/src/data-display/radar-sweep.tsx";
+@source "../../packages/ui/src/core/calendar.tsx";
+@source "../../packages/ui/src/core/item.tsx";
+@source "../../packages/ui/src/forms/multi-select.tsx";
+@source "../../packages/ui/src/forms/select.tsx";
+@source "../../packages/ui/src/forms/toggle.tsx";
+@source "../../packages/ui/src/navigation/menubar.tsx";
+@source "../../packages/ui/src/navigation/navigation-menu.tsx";
+@source "../../packages/ui/src/overlays/menu-styles.ts";
+@source "../../packages/ui/src/overlays/context-menu.tsx";
+@source "../../packages/ui/src/overlays/dropdown-menu.tsx";
 @source "../../packages/india/src/components/upi-qr-card.tsx";
