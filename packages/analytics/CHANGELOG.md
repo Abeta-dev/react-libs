@@ -2,7 +2,7 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
-## [Unreleased]
+## [0.36.0] - 2026-12-22
 
 ### Added
 - Added `'use client'` hook `useThrottledRoutePing` (`UseThrottledRoutePingOptions`, `RoutePingThrottleScope`) to `@abeta.dev/analytics/react` with query/hash PII stripping, global/per-route LRU throttling, hidden-tab gating, optional `visibilitychange`/`focus` pings, and automatic unmount cleanup.

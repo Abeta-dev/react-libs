@@ -9,7 +9,7 @@
  * userinfo URLs, etc.) safely degrade to literal text tokens.
  */
 
-import { safeHttpUrl } from "./url";
+import { safeHttpUrl, trimTrailingUrlPunctuation } from "./url";
 
 /** Default maximum UTF-16 input length scanned by `parseSafeMarkdown` (64 KiB). */
 export const DEFAULT_SAFE_MARKDOWN_MAX_LENGTH = 65_536;
@@ -55,7 +55,6 @@ interface ScanCache {
 }
 
 const ESCAPABLE_CHARS = new Set(["\\", "_", "*", "~", "[", "]", "`"]);
-const TRAILING_URL_PUNCT = new Set([".", ",", "!", "?", ";", ":", "]", "}", ">", "'", '"']);
 const MAILTO_LOCAL_EXTRA = new Set([".", "_", "-", "+"]);
 
 function isAsciiAlphaNum(code: number): boolean {
@@ -297,31 +296,6 @@ function scanMarkdownLink(
   return { token: { type: "link", label, href: safeHref }, next: closeParen + 1 };
 }
 
-function trimTrailingUrlPunct(
-  src: string,
-  start: number,
-  initialEnd: number,
-  openParens: number,
-  initialCloseParens: number
-): number {
-  let end = initialEnd;
-  let closeParens = initialCloseParens;
-  while (end > start) {
-    const tail = src.charAt(end - 1);
-    if (TRAILING_URL_PUNCT.has(tail)) {
-      end -= 1;
-      continue;
-    }
-    if (tail === ")" && closeParens > openParens) {
-      closeParens -= 1;
-      end -= 1;
-      continue;
-    }
-    break;
-  }
-  return end;
-}
-
 function scanBareUrl(
   src: string,
   start: number,
@@ -332,20 +306,14 @@ function scanBareUrl(
   if (!isBareUrlBoundary(src, start)) return null;
 
   let end = start;
-  let openParens = 0;
-  let closeParens = 0;
   while (end < lineEnd && !isBareUrlStopCode(src.charCodeAt(end))) {
-    const code = src.charCodeAt(end);
-    if (code === 40) openParens += 1;
-    else if (code === 41) closeParens += 1;
     end += 1;
   }
 
-  const trimmedEnd = trimTrailingUrlPunct(src, start, end, openParens, closeParens);
-  const raw = src.slice(start, trimmedEnd);
+  const raw = trimTrailingUrlPunctuation(src.slice(start, end));
   const safeHref = safeHttpUrl(raw);
   if (safeHref === null) return null;
-  return { token: { type: "link", label: raw, href: safeHref }, next: trimmedEnd };
+  return { token: { type: "link", label: raw, href: safeHref }, next: start + raw.length };
 }
 
 function tryMatchStarEmphasis(

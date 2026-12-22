@@ -29,6 +29,22 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.36.0
+
+100% additive and backward-compatible minor release expanding `@abeta.dev/ui` to **60 standalone UI micro-bundles (37 zero-Radix leaves)**, launching universal `@abeta.dev/core/media`, and shipping pure runtime stores, dual-transport networking, inline Markdown/template/timeline/dwell utilities, SSR-safe media/scroll hooks, OAuth state/session hints, and route activity pings:
+
+1. **`@abeta.dev/ui` (60 Standalone Leaf Micro-Bundles / 37 Zero-Radix Leaves):**
+   - Added five zero-Radix data & input leaf subpaths (`./country-picker`, `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`) and five zero-Radix content & layout leaf subpaths (`./device-frame`, `./markdown-inline`, `./link-preview-card`, `./composer-command-menu`, `./section-anchor-bar`), each verified with `axe-core`, SSR smoke, and `tsc --skipLibCheck false` with zero `@radix-ui/*` packages installed.
+2. **`@abeta.dev/core` (`./media`, Cache-Epoch/Session Stores, Dual-Transport & Slot Uploader, Text/Timeline/Dwell/Country Utilities & 4 SSR-Safe Hooks):**
+   - Launched zero-dependency universal `@abeta.dev/core/media` (`compressImageBlob`, `createImageCompressWorkerHandler`, `readJpegExifOrientation`, `shouldFallbackWebpToPng`, `computeTargetDimensions`, `getExifOrientationTransform`, and pure ThumbHash codecs `rgbaToThumbHash` / `thumbHashToDataUrl` / `encodeThumbHashBase64` / `decodeThumbHashBase64`).
+   - Added pure RSC/Node-safe `parseCacheEpochHeader` / `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, `createScopedHeaderStore`, `createDualTransportClient` / `uploadBlobToSlot`, `parseSafeMarkdown`, `extractTemplateVariables` / `interpolateTemplate` / `findTriggerAtCaret` / `resolvePillNavigationKey`, `reconcileTimeline`, `createDwellTracker`, `ISO_COUNTRY_CODES` / `getCountryName` / `listIsoCountries`, `extractFirstSafeUrl`, and `trimTrailingUrlPunctuation`.
+   - Added SSR-hydration-safe `@abeta.dev/core/hooks` (`useSignedUrlCache`, `useLinkPreviewExtractor`, `useDwellReadObserver`, `useReverseScrollAnchor`), transparently re-exported via `@abeta.dev/ui/hooks`.
+3. **`@abeta.dev/auth` & `@abeta.dev/analytics`:**
+   - Added pure TypeScript zero-React `createOAuthStateStore` and `createSessionHint` to `@abeta.dev/auth/core` & `@abeta.dev/auth`.
+   - Added `'use client'` `useThrottledRoutePing` to `@abeta.dev/analytics/react` with query/hash PII stripping, LRU throttling, and hidden-tab gating.
+
+---
+
 ## Upgrading to v0.35.0
 
 100% additive and backward-compatible minor release shipping enterprise parity upgrades across `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/auth`, `@abeta.dev/push`, `@abeta.dev/india`, `@abeta.dev/analytics`, and `@abeta.dev/talent`:

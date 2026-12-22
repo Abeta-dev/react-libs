@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "../lib/utils";
-import { safeHttpUrl } from "../lib/url";
+import { safeHttpUrl, trimTrailingUrlPunctuation } from "../lib/url";
 
 export type MarkdownInlineToken =
   | { type: "text"; text: string }
@@ -41,7 +41,6 @@ export interface MarkdownInlineProps
 const DEFAULT_MAX_INPUT_CHARS = 16_000;
 const MAX_URL_SCAN_CHARS = 2_048;
 const ESCAPABLE_CHARS = new Set(["\\", "*", "_", "~", "`", "[", "]"]);
-const TRAILING_URL_PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "]", "}", ">", "'", '"']);
 
 interface ScanCache {
   lineEnd: number;
@@ -198,29 +197,6 @@ function scanMarkdownLink(
   return { token, next: closeParen + 1 };
 }
 
-function trimBareUrlEnd(
-  src: string,
-  start: number,
-  initialEnd: number,
-  openParens: number,
-  initialCloseParens: number
-): number {
-  let end = initialEnd;
-  let closeParens = initialCloseParens;
-  while (end > start) {
-    const tail = src.charAt(end - 1);
-    if (TRAILING_URL_PUNCTUATION.has(tail)) {
-      end -= 1;
-    } else if (tail === ")" && closeParens > openParens) {
-      closeParens -= 1;
-      end -= 1;
-    } else {
-      break;
-    }
-  }
-  return end;
-}
-
 function scanBareUrl(
   src: string,
   start: number,
@@ -232,19 +208,13 @@ function scanBareUrl(
   if (!head.startsWith("https://") && !head.startsWith("http://")) return null;
 
   let end = start;
-  let openParens = 0;
-  let closeParens = 0;
   while (end < lineEnd && !isWhitespaceChar(src.charAt(end))) {
-    const c = src.charAt(end);
-    if (c === "(") openParens += 1;
-    else if (c === ")") closeParens += 1;
     end += 1;
   }
-  const trimmedEnd = trimBareUrlEnd(src, start, end, openParens, closeParens);
-  const raw = src.slice(start, trimmedEnd);
+  const raw = trimTrailingUrlPunctuation(src.slice(start, end));
   const safeHref = safeHttpUrl(raw);
   if (!safeHref) return null;
-  return { token: { type: "link", label: raw, href: safeHref }, next: trimmedEnd };
+  return { token: { type: "link", label: raw, href: safeHref }, next: start + raw.length };
 }
 
 interface DelimiterSpec {

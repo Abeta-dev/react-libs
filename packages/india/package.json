@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/india",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
   "keywords": [
     "india",
