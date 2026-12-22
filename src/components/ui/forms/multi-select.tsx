@@ -411,8 +411,8 @@ export const MultiSelect = React.forwardRef<HTMLDivElement, MultiSelectProps>(
                         }}
                         className={cn(
                           "relative flex items-center justify-between rounded-sm px-2 py-1.5 text-sm cursor-pointer select-none transition-colors",
-                          "hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:outline-none",
-                          (isSelected || isCurrentActive) && "bg-accent/50 font-medium",
+                          "hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground focus:outline-none",
+                          (isSelected || isCurrentActive) && "bg-abeta-accent-hover/50 text-abeta-accent-hover-foreground font-medium",
                           isItemDisabled && "pointer-events-none opacity-50"
                         )}
                       >

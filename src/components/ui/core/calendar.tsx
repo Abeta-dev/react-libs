@@ -123,7 +123,7 @@ function CalendarMonthCaption({
           <button
             type="button"
             aria-label={`Select month, currently ${currentMonthLabel}`}
-            className="h-8 px-2 text-sm font-semibold hover:bg-accent rounded-md flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 px-2 text-sm font-semibold hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground rounded-md flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {currentMonthLabel}
             <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
@@ -149,7 +149,7 @@ function CalendarMonthCaption({
                   "text-sm p-2 rounded-md transition-colors",
                   currentMonth === m.value
                     ? "bg-primary text-primary-foreground hover:bg-primary"
-                    : "hover:bg-accent",
+                    : "hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground",
                 )}
               >
                 {m.label.slice(0, 3)}
@@ -171,7 +171,7 @@ function CalendarMonthCaption({
           <button
             type="button"
             aria-label={`Select year, currently ${currentYear}`}
-            className="h-8 px-2 text-sm font-semibold hover:bg-accent rounded-md flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 px-2 text-sm font-semibold hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground rounded-md flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {currentYear}
             <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
@@ -199,7 +199,7 @@ function CalendarMonthCaption({
                   "text-sm p-2 rounded-md transition-colors",
                   year === currentYear
                     ? "bg-primary text-primary-foreground"
-                    : "hover:bg-accent",
+                    : "hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground",
                 )}
               >
                 {year}
@@ -365,7 +365,7 @@ function Calendar({
           day: "relative flex items-center justify-center p-0 h-9 w-9",
           day_button: cn(
             "relative rdp-day_button h-9 w-9 rounded-full p-0 text-sm font-normal transition-colors",
-            "hover:bg-accent hover:text-accent-foreground",
+            "hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground",
             "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/30",
           ),
 
