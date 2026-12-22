@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.35.0] - 2026-12-22
 
 ### Added
 - **`@abeta.dev/core` & `@abeta.dev/core/hooks` (`createOfflineRetryQueue`, `computeOfflineBackoffMs`, `useOfflineQueue`):** Added opt-in inspectable `queued | sending | failed` FSM (`retainFailed`, `status`, `attempts`, `lastError`, `retryItem`, `discardItem`, `onItemFailed`), scheduled exponential backoff (`baseBackoffMs`, `maxBackoffMs`, `nextRetryAt`, `getNextRetryAt`, and unmount-safe automatic wake timer scheduling in `useOfflineQueue`), bounded in-flight discard tombstone protection preventing mid-flight settlement resurrection, and multi-scope isolation (`scope`, `clearScope`, `clearAll`, `listAll`) with 100% backward compatibility.
