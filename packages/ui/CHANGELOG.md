@@ -5,6 +5,15 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Added standalone zero-Radix `@abeta.dev/ui/range-slider` leaf (`RangeSlider`, `RangeSliderProps`, `RangeSliderLabels`) with discrete non-linear stop-array mapping, `min <= max` clamping, full LTR/RTL keyboard and pointer-captured drag navigation, `id`/`aria-describedby` support, single-stop geometry, `>= 44px` touch targets, and WCAG 2.2 AA `axe-core` coverage (`22` zero-Radix leaf subpaths / `49` standalone UI micro-bundles).
+- Added SSR-hydration-safe `expiresAtMs` absolute deadline stability and `isUndoing` async backpressure (`aria-busy="true"`, polite `sr-only` live-region announcement, paused countdown, and disabled Dismiss/Escape guard) to `@abeta.dev/ui/countdown-undo-toast` (`CountdownUndoToast`).
+
+### Fixed
+- Updated `@media (prefers-reduced-motion: reduce)` across `tokens-base.css` and `theme.css` to exclude `.animate-spin` from the `0.01ms` freeze while slowing `.animate-spin` to a calm `2.5s` cadence, enforcing `transition-duration: 0.01ms !important` and `scroll-behavior: auto !important`, and preserving `motion-reduce:animate-none` opt-outs.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

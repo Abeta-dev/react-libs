@@ -284,4 +284,108 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     const disabledAudit = await axe.run(container);
     expect(disabledAudit.violations).toEqual([]);
   });
+
+  it("supports RTL (dir='rtl') keyboard/pointer directions, pointer-captured track dragging, single-stop geometry, and blocks spurious readOnly onValueCommit", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onValueCommit = vi.fn();
+
+    // 1. readOnly pointerUp must NEVER fire onValueCommit
+    const { rerender } = render(
+      <RangeSlider
+        id="price-range-field"
+        aria-describedby="price-help"
+        label="Budget"
+        stops={PRICE_STOPS}
+        value={[5000, 50000]}
+        onChange={onChange}
+        onValueCommit={onValueCommit}
+        readOnly
+      />
+    );
+    const roMin = screen.getByRole("slider", { name: "Minimum value" });
+    expect(roMin).toHaveAttribute("aria-describedby", "price-help");
+    fireEvent.pointerUp(roMin);
+    expect(onValueCommit).not.toHaveBeenCalled();
+
+    // 2. Single-stop geometry centers both thumbs at 50% with 0% filled bar width
+    rerender(<RangeSlider stops={[500]} value={[500, 500]} onChange={onChange} />);
+    const singleRange = document.querySelector('[data-slot="range-slider-range"]') as HTMLElement;
+    expect(singleRange.style.width).toBe("0%");
+
+    // 3. Continuous track pointerDown -> pointerMove -> pointerUp drag with pointer capture
+    onChange.mockClear();
+    onValueCommit.mockClear();
+    rerender(
+      <RangeSlider
+        label="Budget"
+        stops={PRICE_STOPS}
+        defaultValue={[0, 1000000]}
+        onChange={onChange}
+        onValueCommit={onValueCommit}
+      />
+    );
+    const control = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
+    const track = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 600,
+      bottom: 6,
+      width: 600,
+      height: 6,
+      toJSON: () => ({}),
+    });
+    const setCap = vi.fn();
+    control.setPointerCapture = setCap;
+    fireEvent.pointerDown(control, { clientX: 100, pointerId: 7 });
+    expect(setCap).toHaveBeenCalledWith(7);
+    expect(onChange).toHaveBeenLastCalledWith([1000, 1000000]);
+    expect(onValueCommit).not.toHaveBeenCalled();
+    fireEvent.pointerMove(control, { clientX: 300, pointerId: 7 });
+    expect(onChange).toHaveBeenLastCalledWith([10000, 1000000]);
+    fireEvent.pointerUp(control, { clientX: 300, pointerId: 7 });
+    expect(onValueCommit).toHaveBeenCalledTimes(1);
+    expect(onValueCommit).toHaveBeenLastCalledWith([10000, 1000000]);
+
+    // 4. RTL direction reverses ArrowLeft/ArrowRight and track pointer fraction
+    onChange.mockClear();
+    rerender(
+      <div dir="rtl">
+        <RangeSlider
+          label="RTL Budget"
+          stops={PRICE_STOPS}
+          defaultValue={[10000, 1000000]}
+          onChange={onChange}
+        />
+      </div>
+    );
+    const minInput = screen.getByRole("slider", { name: "Minimum value" });
+    minInput.focus();
+    // In RTL, ArrowLeft increases min from index 3 (10000) -> index 4 (50000)
+    await user.keyboard("{ArrowLeft}");
+    expect(onChange).toHaveBeenLastCalledWith([50000, 1000000]);
+    // In RTL, ArrowRight decreases min back to index 3 (10000)
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith([10000, 1000000]);
+    // In RTL, clicking left side of track (x = 0) targets high end (index 6 -> max), right side (x = 500) targets index 1 -> min
+    const rtlControl = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
+    const rtlTrack = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
+    vi.spyOn(rtlTrack, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 600,
+      bottom: 6,
+      width: 600,
+      height: 6,
+      toJSON: () => ({}),
+    });
+    fireEvent.pointerDown(rtlControl, { clientX: 500, pointerId: 9 });
+    expect(onChange).toHaveBeenLastCalledWith([1000, 1000000]);
+    fireEvent.pointerUp(rtlControl, { clientX: 500, pointerId: 9 });
+  });
 });

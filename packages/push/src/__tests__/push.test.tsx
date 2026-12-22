@@ -310,6 +310,121 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
     Object.defineProperty(globalThis, 'Notification', { configurable: true, value: originalNotification });
   });
 
+  it('restores existing FCM subscription after page reload only when an active PushSubscription exists and permission remains granted', async () => {
+    const originalNotification = globalThis.Notification;
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    let activePushSub: { endpoint: string } | null = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sub-1',
+    };
+    const getSubscription = vi.fn(async () => activePushSub);
+    const mockRegistration = {
+      scope: '/',
+      pushManager: { getSubscription },
+    } as unknown as ServiceWorkerRegistration;
+    const getRegistration = vi.fn(async () => mockRegistration);
+    const register = vi.fn();
+    const getToken = vi.fn(async () => 'fcm-restored-token-42');
+
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: { permission: 'granted', requestPermission: vi.fn() },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration, register },
+    });
+
+    try {
+      const fcm = new FcmPushAdapter({
+        messaging: { app: 'mock' },
+        messagingSdk: { getToken },
+        vapidKey: 'vapid-reload-key',
+        scope: '/',
+      });
+
+      // Fresh instance (cachedToken === null) with active PushSubscription: restores token without registering SW
+      const existing = await fcm.getExistingSubscription();
+      expect(existing).toEqual({ transport: 'fcm_web', token: 'fcm-restored-token-42' });
+      expect(getRegistration).toHaveBeenCalledWith('/');
+      expect(getSubscription).toHaveBeenCalledTimes(1);
+      expect(register).not.toHaveBeenCalled();
+      expect(getToken).toHaveBeenCalledWith(
+        { app: 'mock' },
+        { vapidKey: 'vapid-reload-key', serviceWorkerRegistration: mockRegistration },
+      );
+
+      // Subsequent call returns cached token without re-querying SDK while permission stays granted
+      const cached = await fcm.getExistingSubscription();
+      expect(cached).toEqual({ transport: 'fcm_web', token: 'fcm-restored-token-42' });
+      expect(getToken).toHaveBeenCalledTimes(1);
+
+      // Mid-session permission revocation must invalidate cachedToken and return null
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'denied', requestPermission: vi.fn() },
+      });
+      expect(await fcm.getExistingSubscription()).toBeNull();
+      expect(getToken).toHaveBeenCalledTimes(1);
+
+      // Opted-out user (permission still granted + SW present, but pushManager.getSubscription() is null)
+      // MUST NOT silently call sdk.getToken() and re-subscribe the user
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'granted', requestPermission: vi.fn() },
+      });
+      activePushSub = null;
+      const optedOutFcm = new FcmPushAdapter({
+        messaging: { app: 'mock' },
+        messagingSdk: { getToken },
+        vapidKey: 'vapid-reload-key',
+        scope: '/',
+      });
+      expect(await optedOutFcm.getExistingSubscription()).toBeNull();
+      expect(getToken).toHaveBeenCalledTimes(1);
+
+      // unsubscribe() must clear cachedToken even if sdk.deleteToken rejects offline
+      activePushSub = { endpoint: 'https://fcm.googleapis.com/fcm/send/sub-2' };
+      const failingDeleteFcm = new FcmPushAdapter({
+        messaging: { app: 'mock' },
+        messagingSdk: {
+          getToken: vi.fn(async () => 'fcm-offline-token'),
+          deleteToken: vi.fn(async () => {
+            throw new Error('offline');
+          }),
+        },
+      });
+      expect(await failingDeleteFcm.getExistingSubscription()).toEqual({
+        transport: 'fcm_web',
+        token: 'fcm-offline-token',
+      });
+      await expect(failingDeleteFcm.unsubscribe()).rejects.toThrow('offline');
+      activePushSub = null;
+      expect(await failingDeleteFcm.getExistingSubscription()).toBeNull();
+
+      // Fresh instance when permission is 'default' must return null without querying SDK
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'default', requestPermission: vi.fn() },
+      });
+      const fcmDefault = new FcmPushAdapter({
+        messaging: {},
+        messagingSdk: { getToken },
+      });
+      expect(await fcmDefault.getExistingSubscription()).toBeNull();
+      expect(getToken).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
   it('attaches hardened Service Worker push & notificationclick handlers with open-redirect protection', async () => {
     const listeners = new Map<string, (e: unknown) => void>();
     const showNotification = vi.fn(async () => undefined);

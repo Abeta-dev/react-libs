@@ -309,20 +309,30 @@ describe("Tailwind CSS @layer order & host-token overrides", () => {
     }
   });
 
-  it("excludes .animate-spin from prefers-reduced-motion freeze in tokens-base.css and compiled Tailwind v4 CSS", () => {
+  it("excludes .animate-spin from prefers-reduced-motion 0.01ms freeze while applying calm 2.5s cadence across tokens-base.css and theme.css", () => {
     const uiTokens = readFileSync(join(REPO_ROOT, "packages/ui/src/styles/tokens-base.css"), "utf8");
     const rootTokens = readFileSync(join(REPO_ROOT, "src/styles/tokens-base.css"), "utf8");
+    const uiTheme = readFileSync(join(REPO_ROOT, "packages/ui/src/styles/theme.css"), "utf8");
+    const rootTheme = readFileSync(join(REPO_ROOT, "src/styles/theme.css"), "utf8");
     expect(rootTokens).toBe(uiTokens);
+    expect(rootTheme).toBe(uiTheme);
 
-    const mediaIdx = uiTokens.indexOf("@media (prefers-reduced-motion: reduce)");
-    expect(mediaIdx).toBeGreaterThan(-1);
-    const openIdx = uiTokens.indexOf("{", mediaIdx);
-    const closeIdx = uiTokens.indexOf("\n  }", openIdx);
-    const reducedMotionBlock = uiTokens.slice(openIdx, closeIdx);
-    expect(reducedMotionBlock).toContain("*:not(.animate-spin)");
-    expect(reducedMotionBlock).toContain("animation-duration: 0.01ms !important");
-    const trimmedLines = reducedMotionBlock.split(/\r?\n/).map((line) => line.trim());
-    expect(trimmedLines).not.toContain("*,");
+    for (const [label, css] of [
+      ["tokens-base.css", uiTokens],
+      ["theme.css", uiTheme],
+    ] as const) {
+      const mediaIdx = css.indexOf("@media (prefers-reduced-motion: reduce)");
+      expect(mediaIdx, `${label} must define prefers-reduced-motion`).toBeGreaterThan(-1);
+      const openIdx = css.indexOf("{", mediaIdx);
+      const closeIdx = css.indexOf("\n  }", openIdx);
+      const reducedMotionBlock = css.slice(openIdx, closeIdx);
+      expect(reducedMotionBlock).toContain("*:not(.animate-spin)");
+      expect(reducedMotionBlock).toContain("animation-duration: 0.01ms !important");
+      expect(reducedMotionBlock).toContain(".animate-spin");
+      expect(reducedMotionBlock).toContain("animation-duration: 2.5s !important");
+      const trimmedLines = reducedMotionBlock.split(/\r?\n/).map((line) => line.trim());
+      expect(trimmedLines).not.toContain("*,");
+    }
 
     const dir = mkdtempSync(join(tmpdir(), "abeta-tw4-reduced-motion-"));
     const input = join(dir, "app.css");
@@ -348,6 +358,7 @@ describe("Tailwind CSS @layer order & host-token overrides", () => {
       const css = readFileSync(out, "utf8");
       expect(css).toContain(".animate-spin");
       expect(css).toContain("*:not(.animate-spin)");
+      expect(css).toContain("2.5s");
       expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -716,6 +716,20 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         <span>{offline.isOnline ? "online" : "offline"}</span>
         <span>{connection.quality}</span>
         <CoreSonnerToaster />
+        <CountdownUndoToast
+          open={true}
+          message="Hydration deadline test"
+          durationMs={5000}
+          expiresAtMs={1_900_000_000_000}
+          tickIntervalMs={60_000}
+          onUndo={() => {}}
+        />
+        <RangeSlider
+          label="Hydration range"
+          stops={[0, 1000, 5000, 10000]}
+          value={[1000, 5000]}
+          onChange={() => {}}
+        />
       </div>
     );
   }

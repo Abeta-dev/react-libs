@@ -312,4 +312,28 @@ describe("CountdownUndoToast (expiresAtMs deadline & isUndoing backpressure)", (
     expect(busyResults.violations).toEqual([]);
     unmount();
   });
+
+  it("announces in-flight isUndoing state politely in role='status' and blocks Dismiss button & Escape while isUndoing=true", () => {
+    const onDismiss = vi.fn();
+    render(
+      <CountdownUndoToast
+        open={true}
+        message="Invoice archived"
+        durationMs={5000}
+        isUndoing={true}
+        labels={{ undo: "Undo", undoing: "Restoring invoice...", dismiss: "Dismiss" }}
+        onUndo={vi.fn()}
+        onDismiss={onDismiss}
+      />
+    );
+
+    const statusRegion = screen.getByRole("status");
+    expect(statusRegion.textContent).toContain("Restoring invoice...");
+
+    const dismissBtn = screen.getByRole("button", { name: "Dismiss" });
+    expect(dismissBtn).toBeDisabled();
+    fireEvent.click(dismissBtn);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
 });

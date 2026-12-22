@@ -59,9 +59,19 @@ export const Interactive: Story = {
 
 function DeadlineAndAsyncUndoDemo() {
   const [open, setOpen] = React.useState(true);
-  const [expiresAtMs, setExpiresAtMs] = React.useState<number>(() => Date.now() + 8000);
+  const [expiresAtMs, setExpiresAtMs] = React.useState<number | undefined>(undefined);
   const [isUndoing, setIsUndoing] = React.useState(false);
   const [status, setStatus] = React.useState("Deadline-backed countdown running.");
+  const undoTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    setExpiresAtMs(Date.now() + 8000);
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div className="space-y-4 p-4">
@@ -69,6 +79,10 @@ function DeadlineAndAsyncUndoDemo() {
         <button
           type="button"
           onClick={() => {
+            if (undoTimerRef.current !== null) {
+              window.clearTimeout(undoTimerRef.current);
+              undoTimerRef.current = null;
+            }
             setIsUndoing(false);
             setExpiresAtMs(Date.now() + 8000);
             setStatus("Deadline-backed countdown running.");
@@ -92,7 +106,8 @@ function DeadlineAndAsyncUndoDemo() {
         onUndo={() => {
           setIsUndoing(true);
           setStatus("Async undo request in flight...");
-          window.setTimeout(() => {
+          undoTimerRef.current = window.setTimeout(() => {
+            undoTimerRef.current = null;
             setIsUndoing(false);
             setOpen(false);
             setStatus("Record restored.");
