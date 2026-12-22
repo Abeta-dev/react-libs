@@ -358,9 +358,14 @@ function validateTdsThresholdArgs(input: TdsThresholdBigIntInput): {
   if (!Number.isInteger(input.fyStartYear) || input.fyStartYear <= 0) {
     throw new StatutoryCalculationError("ErrInvalidFinancialYear", `Invalid financial year: ${String(input.fyStartYear)}`);
   }
-  const spec = TDS_SECTION_SPEC_MAP.get(input.section.trim().toUpperCase());
+  const normalizedSection =
+    typeof input.section === "string" ? input.section.trim().toUpperCase() : "";
+  const spec = TDS_SECTION_SPEC_MAP.get(normalizedSection);
   if (!spec) {
-    throw new StatutoryCalculationError("ErrUnsupportedTDSSection", `Unsupported TDS section: ${input.section}`);
+    throw new StatutoryCalculationError(
+      "ErrUnsupportedTDSSection",
+      `Unsupported TDS section: ${String(input.section)}`
+    );
   }
   const cumulativeAmountPaise = input.priorFyTotalPaise + input.grossPaise;
   if (cumulativeAmountPaise > MAX_INT64_PAISE) {
@@ -536,6 +541,8 @@ export function resolveTdsPaymentCode(
   deducteeKind: string,
   asOfDate: string | Date
 ): TdsPaymentCodeResult {
+  const dateKey = parseStrictAsOfDateIst(asOfDate);
+
   if (typeof rawSection !== "string") {
     throw new StatutoryCalculationError(
       "ErrUnknownTDSPaymentSection",
@@ -577,7 +584,6 @@ export function resolveTdsPaymentCode(
     );
   }
 
-  const dateKey = parseStrictAsOfDateIst(asOfDate);
   const resolvedKind: DeducteeKind = route.impliedKind || normalizedKind;
 
   if (dateKey < ITA_2025_EFFECTIVE_IST) {

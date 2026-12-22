@@ -138,7 +138,7 @@ function runVector(v: GoldenVector): void {
   }
 }
 
-describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", () => {
+describe("@abeta.dev/india — go-fintech-india shared golden vectors", () => {
   it("loads all 110 canonical vectors (33 GST + 26 TDS FY25-26 + 51 TDS FY26-27) with valid PANs and zero placeholder/official claims", () => {
     const counts = FILES.map((f) => f.vectors.length);
     expect(counts).toEqual([33, 26, 51]);
@@ -357,7 +357,7 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
       assertExpectedError(() => deducteeKindFromPAN("INVALID"), "ErrInvalidPAN", "malformed PAN");
     });
 
-    it("fails closed with ErrConflictingDeducteeKind when pre-qualified sections conflict with explicit deducteeKind (go-fintech-india v0.13.0 parity)", () => {
+    it("fails closed with ErrConflictingDeducteeKind when pre-qualified sections conflict with explicit deducteeKind", () => {
       const conflictCases: ReadonlyArray<[string, string]> = [
         ["194C_IND", "OTHER"],
         ["194C(IND)", "OTHER"],
@@ -399,6 +399,45 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
         }
       }
 
+      // PAN-derived deducteeKind conflict parity (PAN 4th char vs pre-qualified section)
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C_IND", deducteeKindFromPAN("ABCCE1234F"), "2026-04-02"),
+        "ErrConflictingDeducteeKind",
+        "194C_IND vs Company PAN"
+      );
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C_OTH", deducteeKindFromPAN("ABCPE1234F"), "2026-04-02"),
+        "ErrConflictingDeducteeKind",
+        "194C_OTH vs Individual PAN"
+      );
+      expect(
+        resolveTdsPaymentCode("194C_IND", deducteeKindFromPAN("ABCHE1234F"), "2026-04-02").paymentCode
+      ).toBe("393(1)-1023");
+
+      // ErrInvalidDate takes precedence before section/kind/conflict checks (go-fintech-india parity)
+      assertExpectedError(
+        () => resolveTdsPaymentCode("195", "BOGUS", ""),
+        "ErrInvalidDate",
+        "invalid date precedes unknown section"
+      );
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C_IND", "OTHER", "not-a-date"),
+        "ErrInvalidDate",
+        "invalid date precedes conflicting deductee kind"
+      );
+
+      // Non-ASCII whitespace and overlong section strings fail closed (bounded ASCII normalizer)
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194A\u00A0(BANK)", "", "2026-04-02"),
+        "ErrUnknownTDSPaymentSection",
+        "non-ASCII whitespace rejected"
+      );
+      assertExpectedError(
+        () => resolveTdsPaymentCode("194C".repeat(20), "OTHER", "2026-04-02"),
+        "ErrUnknownTDSPaymentSection",
+        "overlong section rejected"
+      );
+
       // Unknown deducteeKind still takes precedence over conflict check
       assertExpectedError(
         () => resolveTdsPaymentCode("194C_IND", "BOGUS", "2026-04-02"),
@@ -416,6 +455,18 @@ describe("@abeta.dev/india — go-fintech-india shared golden vectors (UP-17)", 
         () => resolveTdsPaymentCode("194C_IND", null as unknown as string, "2026-04-02"),
         "ErrUnknownDeducteeKind",
         "non-string deducteeKind"
+      );
+      assertExpectedError(
+        () =>
+          calculateTdsWithThresholdBigInt({
+            section: null as unknown as string,
+            grossPaise: 100n,
+            priorFyTotalPaise: 0n,
+            pan: "ABCPE1234F",
+            fyStartYear: 2026,
+          }),
+        "ErrUnsupportedTDSSection",
+        "non-string threshold section"
       );
     });
 

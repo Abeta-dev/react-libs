@@ -99,7 +99,9 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatPaiseInr(100_000n)).toBe("₹1,000");
       expect(formatPaiseInr(100_000n, { showZeroDecimals: true })).toBe("₹1,000.00");
       expect(formatPaiseInr(123_456_789n)).toBe("₹12,34,567.89");
+      expect(formatPaiseInr(12_345_678_900n, { showZeroDecimals: true })).toBe("₹12,34,56,789.00");
       expect(formatPaiseInr(-50_000n)).toBe("-₹500");
+      expect(formatPaiseInr(-105n)).toBe("-₹1.05");
       expect(formatPaiseInr(-50n)).toBe("-₹0.50");
       expect(formatPaiseInr(5n)).toBe("₹0.05");
       expect(formatPaiseInr(100_000_000_000n)).toBe("₹1,00,00,00,000");
@@ -112,6 +114,13 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatPaiseInr(10_000_000_000_000_000_000n, { showZeroDecimals: true })).toBe(
         "₹1,00,00,00,00,00,00,00,000.00"
       );
+      // Non-integer / negative-zero / non-finite / large-integer number edge cases unified on BigInt math
+      expect(formatPaiseInr(-0.5)).toBe("₹0");
+      expect(formatPaiseInr(105.9)).toBe("₹1.05");
+      expect(formatPaiseInr(-105.9)).toBe("-₹1.05");
+      expect(formatPaiseInr(Number.POSITIVE_INFINITY)).toBe("₹0");
+      expect(formatPaiseInr(Number.NEGATIVE_INFINITY, { showZeroDecimals: true })).toBe("₹0.00");
+      expect(formatPaiseInr(1e23)).toBe("₹99,99,99,99,99,99,99,99,16,113.92");
       // Defensive runtime check for non-number / non-bigint inputs
       expect(formatPaiseInr(null as unknown as number)).toBe("₹0");
       expect(formatPaiseInr("100000" as unknown as number, { showZeroDecimals: true })).toBe("₹0.00");

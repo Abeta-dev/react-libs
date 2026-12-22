@@ -395,13 +395,35 @@ function makePaymentCodeSpec(canonical: string, paymentCode: string): Readonly<P
   });
 }
 
+const MAX_NORMALIZED_SECTION_LEN = 32;
+const MAX_RAW_SECTION_LEN = 128;
+
 /**
  * Normalizes a TDS payment section label for route lookup by stripping ASCII
- * whitespace, hyphens (`-`), and underscores (`_`) and uppercasing — matching
- * `go-fintech-india` `lookupPaymentCodeRoute` (`v0.13.0`).
+ * whitespace, hyphens (`-`), and underscores (`_`) and uppercasing ASCII letters —
+ * matching `go-fintech-india` `lookupPaymentCodeRoute` (bounded to 32 normalized ASCII bytes).
  */
 export function normalizePaymentCodeSectionKey(section: string): string {
-  return section.replace(/[\s_-]+/g, "").toUpperCase();
+  if (section.length > MAX_RAW_SECTION_LEN) {
+    return "";
+  }
+  let out = "";
+  for (let i = 0; i < section.length; i += 1) {
+    const code = section.charCodeAt(i);
+    if (
+      code === 32 ||
+      (code >= 9 && code <= 13) ||
+      code === 45 ||
+      code === 95
+    ) {
+      continue;
+    }
+    if (code > 127 || out.length >= MAX_NORMALIZED_SECTION_LEN) {
+      return "";
+    }
+    out += code >= 97 && code <= 122 ? String.fromCharCode(code - 32) : section.charAt(i);
+  }
+  return out;
 }
 
 function buildPaymentCodeRoutes(): ReadonlyMap<string, Readonly<PaymentCodeRoute>> {

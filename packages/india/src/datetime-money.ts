@@ -121,11 +121,6 @@ function groupIndianDigits(digits: string): string {
   return groups.join(",");
 }
 
-function groupIndianInteger(whole: number): string {
-  const digits = whole >= 1e21 ? BigInt(whole).toString() : String(whole);
-  return groupIndianDigits(digits);
-}
-
 function formatTrimmedNumber(value: number, maxDecimals: number): string {
   if (maxDecimals === 0) {
     return String(Math.round(value));
@@ -210,25 +205,21 @@ export function formatPaiseInr(
   options?: FormatPaiseInrOptions
 ): string {
   const showZero = options?.showZeroDecimals === true;
+  let intPaise: bigint;
   if (typeof paise === "bigint") {
-    const sign = paise < 0n ? "-" : "";
-    const absPaise = paise < 0n ? -paise : paise;
-    const wholeRupees = absPaise / 100n;
-    const remPaise = absPaise % 100n;
-    const decimals =
-      remPaise > 0n || showZero ? `.${remPaise.toString().padStart(2, "0")}` : "";
-    return `${sign}₹${groupIndianDigits(wholeRupees.toString())}${decimals}`;
-  }
-  if (typeof paise !== "number" || !Number.isFinite(paise)) {
+    intPaise = paise;
+  } else if (typeof paise === "number" && Number.isFinite(paise)) {
+    intPaise = BigInt(Math.trunc(paise));
+  } else {
     return showZero ? "₹0.00" : "₹0";
   }
-  const intPaise = Math.trunc(paise);
-  const sign = intPaise < 0 ? "-" : "";
-  const absPaise = Math.abs(intPaise);
-  const wholeRupees = Math.floor(absPaise / 100);
-  const remPaise = absPaise % 100;
-  const decimals = remPaise > 0 || showZero ? `.${String(remPaise).padStart(2, "0")}` : "";
-  return `${sign}₹${groupIndianInteger(wholeRupees)}${decimals}`;
+  const sign = intPaise < 0n ? "-" : "";
+  const absPaise = intPaise < 0n ? -intPaise : intPaise;
+  const wholeRupees = absPaise / 100n;
+  const remPaise = absPaise % 100n;
+  const decimals =
+    remPaise > 0n || showZero ? `.${remPaise.toString().padStart(2, "0")}` : "";
+  return `${sign}₹${groupIndianDigits(wholeRupees.toString())}${decimals}`;
 }
 
 /**
