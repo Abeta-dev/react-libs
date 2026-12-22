@@ -40,6 +40,11 @@ export {
 } from "./lib/clock-skew";
 export * from "./lib/dual-transport-client";
 export * from "./lib/slot-uploader";
+export * from "./lib/safe-markdown";
+export * from "./lib/template-variables";
+export * from "./lib/timeline-reconciler";
+export * from "./lib/dwell-tracker";
+export * from "./lib/countries";
 export {
   buildPrintDocumentHtml,
   printHtmlDocument,
