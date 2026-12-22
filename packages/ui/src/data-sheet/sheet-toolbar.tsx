@@ -177,7 +177,7 @@ export function SheetToolbar<TData>({
   return (
     <div
       data-slot="sheet-toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
         {enableSearch ? (

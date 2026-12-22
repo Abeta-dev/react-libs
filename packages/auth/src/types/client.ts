@@ -154,3 +154,20 @@ export class AuthClientError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
+
+/**
+ * Terminal refresh-token authentication failure (e.g. HTTP 401/403 or revoked session)
+ * indicating that automatic retries must stop and explicit re-authentication is required.
+ */
+export class AuthRefreshError extends AuthClientError {
+  constructor(
+    message: string,
+    code: string = 'REAUTH_REQUIRED',
+    status: number = 401,
+    options?: { cause?: unknown }
+  ) {
+    super(message, code, status, options);
+    this.name = 'AuthRefreshError';
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}

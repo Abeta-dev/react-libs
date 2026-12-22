@@ -13,6 +13,7 @@ import {
 } from "@abeta.dev/core/utils";
 import { ExternalLink } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useSheetCellTabIndex } from "./cell-active-context";
 
 interface BaseEditableCellProps {
   readOnly?: boolean | undefined;
@@ -185,6 +186,7 @@ function CellDisplayTrigger({
   mono,
   className,
 }: CellDisplayTriggerProps) {
+  const tabIndex = useSheetCellTabIndex();
   if (readOnly) {
     const Tag = mono ? "code" : "span";
     return <Tag className={cn("block truncate px-1.5 py-0.5", mono ? "font-mono text-xs" : "text-sm", className)}>{displayText}</Tag>;
@@ -193,6 +195,7 @@ function CellDisplayTrigger({
     <button
       ref={editor.triggerRef}
       type="button"
+      tabIndex={tabIndex}
       data-sheet-edit-trigger="true"
       aria-label={ariaLabel}
       onClick={() => editor.startEdit(initialDraft)}
@@ -503,6 +506,7 @@ export function EditableUrlCell({
   className,
 }: EditableUrlCellProps) {
   const editor = useImeEditableCell(readOnly);
+  const cellTabIndex = useSheetCellTabIndex();
   const validate = (raw: string): string | null =>
     allowedHosts !== undefined
       ? safeAllowedHostUrl(raw, allowedHosts, { httpsOnly: true, allowSubdomains })
@@ -548,6 +552,7 @@ export function EditableUrlCell({
         <button
           ref={editor.triggerRef}
           type="button"
+          tabIndex={cellTabIndex}
           data-sheet-edit-trigger="true"
           aria-label={ariaLabel}
           onClick={() => editor.startEdit(value ?? "")}
@@ -561,6 +566,7 @@ export function EditableUrlCell({
           href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
+          tabIndex={cellTabIndex}
           aria-label={`Open ${safeHref}`}
           onClick={(e) => e.stopPropagation()}
           className="inline-flex min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -12,7 +12,7 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 | Import | Runtime | Directive | Zero-Leak Guarantee |
 | :--- | :--- | :--- | :--- |
 | `@abeta.dev/push` | Universal / RSC / Browser | None | Zero React, zero `firebase`, zero `@abeta.dev/ui` |
-| `@abeta.dev/push/fcm` | Browser (Optional) | None | Optional `firebase` peer injected via `messagingSdk` |
+| `@abeta.dev/push/fcm` | Browser (Optional) | None | Optional `firebase` peer injected via `messagingSdk`; restores existing FCM subscription across reloads when notification permission is granted |
 | `@abeta.dev/push/sw` | `ServiceWorkerGlobalScope` | None | Zero React, zero DOM |
 | `@abeta.dev/push/react` | React Client Components | `'use client'` | WCAG 2.2 AA semantic Tailwind CSS v4 tokens |
 
@@ -31,7 +31,8 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
    ```
    When `tenantId`, `userId`, `getHeaders` (e.g. `Authorization: Bearer ...`), or custom `fetchFn` is configured, `createBffPushTransport` automatically provides `getStreamInit()` so `useNotificationInbox` streams over authenticated `fetch`-SSE instead of headerless `EventSource`.
 3. **Bind Shared-Device Logout Revocation**: Call `client.bindAuthLogout(authClient)` alongside `@abeta.dev/auth/core` so logout automatically unsubscribes and calls `DELETE /api/v1/push/devices/:deviceId`.
-4. **Mount Soft-Ask UI & Bell Inbox (`@abeta.dev/push/react`)**:
+4. **Standalone Authenticated SSE & Cross-Tab Leader Election (`@abeta.dev/push` / `@abeta.dev/push/react`)**: Use `startAuthenticatedSseStream` (single 401/403 forced-refresh retry via `getInit({ forceRefresh: true })`, clamped `retry:` directives, silent-socket `heartbeatTimeoutMs` watchdog, bounded linear `createSseParser`) or `startLeaderElectedSseStream` + `createTabLeaderElection` (single shared HTTP socket per origin with `BroadcastChannel` fan-out and `Last-Event-ID` failover).
+5. **Mount Soft-Ask UI & Bell Inbox (`@abeta.dev/push/react`)**:
    - Wrap app shell in `<PushProvider client={client}>` (typed with structural `PushClientLike` across `@abeta.dev/push` and `@abeta.dev/push/react`).
    - Render `<PushPermissionBanner />` (handles soft-ask, iOS Safari Add-to-Home-Screen guidance, Denied recovery, and full optional `labels` i18n — never prompts on mount).
    - Render `<NotificationBellInbox />` (durable `/api/v1/notifications` + live `/api/v1/notifications/stream` SSE + sanitized click navigation + sibling `sr-only` live region + `>= 44px` mobile header actions + zero-dep keyboard focus trap with `Escape` restoration + full optional `labels` i18n) and `<NotificationPreferencesCard />` (serialized PATCH queue, draft rollback on failure, active-typing protection, `>= 44px` mobile targets, full optional `labels` i18n).

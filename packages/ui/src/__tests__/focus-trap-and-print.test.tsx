@@ -88,6 +88,55 @@ describe("useFocusTrap", () => {
     expect(document.activeElement).toBe(container);
     expect(container).toHaveAttribute("tabindex", "-1");
   });
+
+  it("shares activeTrapStack and scroll-lock counter across dual-bundled instances via globalThis Symbol.for", async () => {
+    document.body.style.overflow = "auto";
+    const stateSymbol = Symbol.for("@abeta.dev/core/focus-trap-state");
+
+    // Simulate a second ESM/CJS copy of useFocusTrap loaded separately via vi.resetModules()
+    vi.resetModules();
+    const secondModule = await import("../../../core/src/hooks/use-focus-trap");
+    const useFocusTrapInstanceB = secondModule.useFocusTrap;
+
+    function DualTrapHarness({ openA, openB }: { openA: boolean; openB: boolean }) {
+      const refA = React.useRef<HTMLDivElement>(null);
+      const refB = React.useRef<HTMLDivElement>(null);
+      useFocusTrap(refA, openA, undefined, { lockBodyScroll: true });
+      useFocusTrapInstanceB(refB, openB, undefined, { lockBodyScroll: true });
+      return (
+        <div>
+          <div ref={refA}>
+            <button type="button">A</button>
+          </div>
+          <div ref={refB}>
+            <button type="button">B</button>
+          </div>
+        </div>
+      );
+    }
+
+    const { rerender, unmount } = render(<DualTrapHarness openA={true} openB={true} />);
+    const sharedState = Reflect.get(globalThis, stateSymbol) as {
+      activeTrapStack: HTMLElement[];
+      activeScrollLocks: number;
+      savedBodyOverflow: string | null;
+    };
+    expect(sharedState).toBeDefined();
+    expect(sharedState.activeScrollLocks).toBe(2);
+    expect(sharedState.activeTrapStack).toHaveLength(2);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Closing only trap A must keep body scroll locked while trap B is still open
+    rerender(<DualTrapHarness openA={false} openB={true} />);
+    expect(sharedState.activeScrollLocks).toBe(1);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Closing trap B restores original body overflow
+    rerender(<DualTrapHarness openA={false} openB={false} />);
+    expect(sharedState.activeScrollLocks).toBe(0);
+    expect(document.body.style.overflow).toBe("auto");
+    unmount();
+  });
 });
 
 describe("printHtmlDocument", () => {

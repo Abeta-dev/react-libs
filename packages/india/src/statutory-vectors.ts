@@ -512,9 +512,9 @@ function parseStrictAsOfDateIst(asOfDate: string | Date): string {
     if (!isRealCalendarDate(Number(yStr), Number(mStr), Number(dStr))) {
       throw new StatutoryCalculationError("ErrInvalidDate", `Invalid calendar date in timestamp: ${asOfDate}`);
     }
-    const parsed = new Date(trimmed);
-    if (Number.isFinite(parsed.getTime())) {
-      return todayIST(parsed);
+    const resolvedIst = todayIST(trimmed);
+    if (resolvedIst) {
+      return resolvedIst;
     }
   }
   throw new StatutoryCalculationError("ErrInvalidDate", `Invalid asOfDate format: ${asOfDate}`);

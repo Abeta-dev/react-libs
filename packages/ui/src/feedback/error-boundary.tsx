@@ -4,7 +4,9 @@ import * as React from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "../forms/button";
 import { cn } from "../lib/utils";
-import { ErrorState } from "./error-state";
+import { ErrorState, type ErrorStateProps } from "./error-state";
+
+export { ErrorState, type ErrorStateProps };
 
 export interface FallbackProps {
   error: Error;

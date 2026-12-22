@@ -165,7 +165,9 @@ export function PdfToolbar({
           {!showDownload && <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />}
           <button
             type="button"
-            onClick={() => triggerPdfPrint(file)}
+            onClick={() => {
+              void triggerPdfPrint(file).catch(() => {});
+            }}
             className={TOOLBAR_ACTION_BTN_CLASS}
             aria-label={labels.print}
             title={labels.print}

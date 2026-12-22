@@ -62,4 +62,5 @@ export type {
   StorageLike,
   TabLeaderElectionHandle,
   TabLeaderElectionOptions,
+  TabLeaderSharedOptions,
 } from '../tab-leader';

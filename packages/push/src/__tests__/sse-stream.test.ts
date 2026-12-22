@@ -803,4 +803,170 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
       });
     }
   });
+
+  it('handles non-buffering single-newline keepalive comments, UTF-8 BOM, oversized frame bounds, and go-libs/sse wire frames', () => {
+    const events: SseEvent[] = [];
+    const comments: string[] = [];
+    const retries: number[] = [];
+
+    const parser = createSseParser({
+      maxBufferLength: 64,
+      onEvent: (ev) => events.push(ev),
+      onComment: (c) => comments.push(c),
+      onRetry: (ms) => retries.push(ms),
+    });
+
+    // Leading UTF-8 BOM + go-libs/sse initial retry handshake + 20 single-newline comments (> 64 bytes total!)
+    parser.feed('\uFEFFretry: 3000\n\n');
+    for (let i = 0; i < 20; i += 1) {
+      parser.feed(': keepalive\n');
+    }
+    parser.feed('id: go-1\nevent: delta\ndata: line1\ndata: line2\n\n');
+
+    expect(retries).toEqual([3_000]);
+    expect(comments).toHaveLength(20);
+    expect(comments[0]).toBe('keepalive');
+    expect(events).toEqual([{ event: 'delta', data: 'line1\nline2', id: 'go-1' }]);
+    expect(parser.getLastEventId()).toBe('go-1');
+
+    // Oversized data frame still fails closed on maxBufferLength
+    expect(() => parser.feed(`data: ${'x'.repeat(100)}\n\n`)).toThrow(/maximum allowed/i);
+  });
+
+  it('clamps 32-bit timer overflows, stops cleanly on external AbortSignal, and preserves id:-only cursors on timeout', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+
+    // 32-bit setTimeout overflow cap in clampSseRetryMs
+    expect(clampSseRetryMs(9_000_000_000, 500, 9_000_000_000)).toBe(2_147_483_647);
+
+    // 1. Pre-aborted external AbortSignal stops the stream cleanly (isStopped() === true)
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const fetchNever = vi.fn<typeof fetch>();
+    const abortedHandle = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      getInit: () => ({ signal: preAborted.signal }),
+      fetchFn: fetchNever,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fetchNever).not.toHaveBeenCalled();
+    expect(abortedHandle.isStopped()).toBe(true);
+
+    // 2. id:-only block followed by heartbeat timeout preserves lastEventId on reconnect
+    let attempt = 0;
+    const seenIds: Array<string | undefined> = [];
+    const fetchIdOnly = vi.fn<typeof fetch>(async (_url, init) => {
+      attempt += 1;
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seenIds.push(headers['Last-Event-ID']);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (attempt === 1) {
+            controller.enqueue(encoder.encode('id: cursor-only-42\n\n'));
+          }
+        },
+      });
+      return new Response(stream, { status: 200 });
+    });
+
+    const idHandle = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      fetchFn: fetchIdOnly,
+      heartbeatTimeoutMs: 2_000,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(idHandle.getLastEventId()).toBe('cursor-only-42');
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(seenIds[1]).toBe('cursor-only-42');
+    idHandle.stop();
+  });
+
+  it('clamps heartbeatMs < leaseMs, steps down immediately on conflicting storage writes, and carries lastEventId to late-joining followers', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    const { BroadcastChannelCtor } = createMockBroadcastChannelRegistry();
+    const storage = createMemoryStorage();
+    let clock = 10_000;
+    const now = () => clock;
+
+    // 1. Misconfigured heartbeatMs >= leaseMs clamps below leaseMs so leader stays healthy
+    const clampedLeader = createTabLeaderElection({
+      channelName: 'clamped-hb-ch',
+      leaseMs: 1_000,
+      heartbeatMs: 5_000,
+      tabId: 'tab-clamped',
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      now,
+    });
+    expect(clampedLeader.isLeader()).toBe(true);
+    clock += 600;
+    await vi.advanceTimersByTimeAsync(600);
+    // Heartbeat fired at <= 500ms and renewed lease past 10_600
+    const renewed = JSON.parse(storage.getItem('abeta_tab_leader:clamped-hb-ch') ?? '{}') as {
+      expiresAt: number;
+    };
+    expect(renewed.expiresAt).toBeGreaterThan(clock);
+
+    // Conflicting storage event while leader immediately steps down without waiting for heartbeat
+    const conflictingLease = JSON.stringify({ leaderId: 'tab-other', expiresAt: clock + 5_000 });
+    storage.setItem('abeta_tab_leader:clamped-hb-ch', conflictingLease);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'abeta_tab_leader:clamped-hb-ch',
+        newValue: conflictingLease,
+      }),
+    );
+    expect(clampedLeader.isLeader()).toBe(false);
+    clampedLeader.stop();
+
+    // 2. Late-joining follower receives leader's lastEventId on SSE_STATUS_QUERY -> SSE_OPEN
+    const seenLastIds: Array<string | undefined> = [];
+    const controllers: Array<ReadableStreamDefaultController<Uint8Array>> = [];
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seenLastIds.push(headers['Last-Event-ID']);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controllers.push(controller);
+        },
+      });
+      return new Response(stream, { status: 200 });
+    });
+
+    const leader = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'late-cursor-ch',
+      tabId: 'tab-1',
+      fetchFn: fetchMock,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    controllers[0]!.enqueue(encoder.encode('id: evt-500\ndata: before-join\n\n'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(leader.getLastEventId()).toBe('evt-500');
+
+    // Tab 2 joins AFTER evt-500 was already delivered; leader then closes before any new event
+    const lateFollower = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'late-cursor-ch',
+      tabId: 'tab-2',
+      fetchFn: fetchMock,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: vi.fn(),
+    });
+    expect(lateFollower.getLastEventId()).toBe('evt-500');
+
+    leader.stop();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(lateFollower.isLeader()).toBe(true);
+    expect(seenLastIds).toEqual([undefined, 'evt-500']);
+    lateFollower.stop();
+  });
 });

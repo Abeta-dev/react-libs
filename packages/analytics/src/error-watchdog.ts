@@ -63,6 +63,17 @@ export interface RuntimeErrorWatchdogConfig {
   endpoint: string;
   /** Optional static headers included with `fetch` requests. */
   headers?: Record<string, string> | undefined;
+  /**
+   * Optional dynamic header resolver evaluated on every flush and merged on top of static
+   * `headers` (e.g. rotating Bearer tokens or CSRF headers). Bypasses `sendBeacon` in favor
+   * of `fetch` because `sendBeacon` cannot attach custom headers.
+   */
+  getHeaders?: (() => Record<string, string> | Promise<Record<string, string>>) | undefined;
+  /**
+   * Optional custom payload envelope formatter transforming a batch of `RuntimeErrorEvent`s
+   * into any JSON-serializable body (defaults to `{ events }`).
+   */
+  formatPayload?: ((events: RuntimeErrorEvent[]) => unknown) | undefined;
   /** Optional Fetch API credentials mode. */
   credentials?: RequestCredentials | undefined;
   /** Deduplication window in ms for identical error fingerprints (default: 5000). */
@@ -494,6 +505,8 @@ export function createRuntimeErrorWatchdog(
   const flusher = createWatchdogFlusher({
     endpoint: config.endpoint,
     headers: config.headers,
+    getHeaders: config.getHeaders,
+    formatPayload: config.formatPayload,
     credentials: config.credentials,
     transport,
     maxQueueSize,

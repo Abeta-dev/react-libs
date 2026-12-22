@@ -595,4 +595,86 @@ describe("DataSheet & Editable Cell Kit", () => {
       selSpy.mockRestore();
     }
   });
+
+  it("prevents ColumnVisibilityMenu clipping by keeping overflow-hidden off the root container and enforces WAI-ARIA single roving tab stop across EditableCells & SheetCheckbox", () => {
+    const columns: ColumnDef<RowItem, unknown>[] = [
+      {
+        accessorKey: "name",
+        header: "Name",
+        meta: { editable: true },
+        cell: ({ row }) => (
+          <EditableTextCell
+            value={row.original.name}
+            onCommit={vi.fn()}
+            ariaLabel={`Edit name ${row.original.id}`}
+          />
+        ),
+      },
+      {
+        accessorKey: "url",
+        header: "URL",
+        meta: { editable: true },
+        cell: ({ row }) => (
+          <EditableUrlCell
+            value={row.original.url}
+            onCommit={vi.fn()}
+            ariaLabel={`Edit url ${row.original.id}`}
+          />
+        ),
+      },
+    ];
+
+    const { container } = render(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableRowSelection
+      />
+    );
+
+    // Root container must NOT clip the ColumnVisibilityMenu dropdown
+    const root = container.querySelector('[data-slot="data-sheet"]') as HTMLElement;
+    expect(root.className).not.toContain("overflow-hidden");
+    const scrollWrapper = container.querySelector('[data-slot="sheet-grid-scroll"]') as HTMLElement;
+    expect(scrollWrapper.className).toContain("overflow-auto");
+
+    // Open ColumnVisibilityMenu popover and verify it mounts inside the unclipped root
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    expect(container.querySelector('[data-slot="sheet-columns-menu"]')).toBeInTheDocument();
+
+    // WAI-ARIA roving tabindex: initially only (0,0) gridcell has tabindex="0";
+    // ALL body CellDisplayTriggers, URL links, and row SheetCheckboxes have tabindex="-1"
+    const tbody = container.querySelector("tbody") as HTMLElement;
+    const initialTabbables = Array.from(tbody.querySelectorAll('[tabindex="0"]'));
+    expect(initialTabbables).toHaveLength(1);
+    expect(initialTabbables[0]?.tagName).toBe("TD");
+
+    const editTriggers = Array.from(tbody.querySelectorAll('[data-sheet-edit-trigger="true"]'));
+    expect(editTriggers.length).toBeGreaterThanOrEqual(4);
+    for (const btn of editTriggers) {
+      expect(btn).toHaveAttribute("tabindex", "-1");
+    }
+
+    const rowCheckboxes = Array.from(tbody.querySelectorAll('input[type="checkbox"]'));
+    expect(rowCheckboxes).toHaveLength(2);
+    for (const cb of rowCheckboxes) {
+      expect(cb).toHaveAttribute("tabindex", "-1");
+    }
+
+    // Header select-all checkbox stays naturally tabbable (not -1)
+    const headerCheckbox = container.querySelector('thead input[type="checkbox"]') as HTMLInputElement;
+    expect(headerCheckbox).not.toHaveAttribute("tabindex", "-1");
+
+    // Activating cell (1, 1) makes ONLY that cell's trigger tabIndex=0 while all other rows/cols stay -1
+    const cell11 = container.querySelector('td[data-row="1"][data-col="1"]') as HTMLTableCellElement;
+    fireEvent.click(cell11);
+    const activeTrigger = cell11.querySelector('[data-sheet-edit-trigger="true"]');
+    expect(activeTrigger).toHaveAttribute("tabindex", "0");
+
+    const inactiveTriggers = editTriggers.filter((el) => el !== activeTrigger);
+    for (const btn of inactiveTriggers) {
+      expect(btn).toHaveAttribute("tabindex", "-1");
+    }
+  });
 });
