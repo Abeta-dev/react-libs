@@ -2,7 +2,11 @@ import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ErrorState } from "../error-state";
-import { ErrorBoundary } from "../error-boundary";
+import {
+  ErrorBoundary,
+  ErrorState as ErrorStateFromBoundaryLeaf,
+  type ErrorStateProps,
+} from "../error-boundary";
 
 describe("ErrorState", () => {
   it("renders title, description and triggers action on click", () => {
@@ -211,5 +215,34 @@ describe("ErrorState", () => {
     expect(card).toHaveAttribute("role", "alert");
     expect(card).toHaveAttribute("id", "error-state-security");
     expect(card.className).toContain("custom-error-border");
+  });
+
+  it("is exported from @abeta.dev/ui/error-boundary leaf and uses dark-mode-safe semantic design tokens", () => {
+    expect(ErrorStateFromBoundaryLeaf).toBe(ErrorState);
+    const props: ErrorStateProps = {
+      title: "Semantic Error",
+      description: "Tokenized description",
+    };
+    const { container } = render(<ErrorStateFromBoundaryLeaf {...props} />);
+    const html = container.innerHTML;
+    expect(html).toContain("bg-destructive/10");
+    expect(html).toContain("text-destructive");
+    expect(html).toContain("text-foreground");
+    expect(html).toContain("text-muted-foreground");
+    expect(html).not.toContain("bg-rose-50");
+    expect(html).not.toContain("text-slate-900");
+    expect(html).not.toContain("text-slate-500");
+  });
+
+  it("defaults to role=alert and renders action button with type=button", () => {
+    render(
+      <ErrorState
+        title="Payment Timeout"
+        actionLabel="Retry"
+        onAction={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Payment Timeout");
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute("type", "button");
   });
 });

@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
+import { SheetCellActiveContext } from "./cell-active-context";
 import { normalizeSelectionRange } from "./sheet-export";
 import {
   SELECT_COLUMN_ID,
@@ -313,7 +314,9 @@ function SheetBodyRowInner<TData>({
             })}
           >
             {showToneText ? <span className="sr-only">{toneLabel}: </span> : null}
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            <SheetCellActiveContext.Provider value={isActive}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </SheetCellActiveContext.Provider>
           </td>
         );
       })}

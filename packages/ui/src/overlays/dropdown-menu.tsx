@@ -5,6 +5,12 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Check, ChevronRight, Circle } from "lucide-react"
 
 import { cn } from "../lib/utils"
+import {
+  MENU_CHOICE_ITEM_CLASS,
+  MENU_INDICATOR_SLOT_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_SUB_TRIGGER_CLASS,
+} from "./menu-styles"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 
@@ -27,7 +33,8 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground data-[state=open]:bg-abeta-accent-hover data-[state=open]:text-abeta-accent-hover-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+      MENU_SUB_TRIGGER_CLASS,
+      "gap-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
       inset && "pl-8",
       className
     )}
@@ -85,7 +92,8 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0",
+      MENU_ITEM_CLASS,
+      "gap-2 transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
       inset && "pl-8",
       className
     )}
@@ -101,13 +109,14 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      MENU_CHOICE_ITEM_CLASS,
+      "transition-colors",
       className
     )}
     {...(checked !== undefined ? { checked } : {})}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className={MENU_INDICATOR_SLOT_CLASS}>
       <DropdownMenuPrimitive.ItemIndicator>
         <Check className="h-4 w-4" />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -125,12 +134,13 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      MENU_CHOICE_ITEM_CLASS,
+      "transition-colors",
       className
     )}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className={MENU_INDICATOR_SLOT_CLASS}>
       <DropdownMenuPrimitive.ItemIndicator>
         {/* Phase 5 fix: larger filled circle for better radio indicator visibility */}
         <Circle className="h-2.5 w-2.5 fill-current" />

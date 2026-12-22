@@ -141,7 +141,7 @@ function hslToRelativeLuminance(h: number, sPercent: number, lPercent: number): 
     [r1, g1, b1] = [c, 0, x];
   }
   const linearize = (channel: number): number =>
-    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   const r = linearize(r1 + m);
   const g = linearize(g1 + m);
   const b = linearize(b1 + m);
@@ -160,10 +160,14 @@ function contrastRatioFromHsl(
 }
 
 describe("@abeta.dev/ui accent-hover token migration & WCAG AA contrast isolation", () => {
-  it("contains zero bg-accent or text-accent-foreground hover/surface classes across packages/ui/src and src/components/ui", () => {
+  it("contains zero bg-accent or text-accent-foreground hover/surface classes across all workspace UI source trees", () => {
     const scanRoots = [
       join(REPO_ROOT, "packages", "ui", "src"),
       join(REPO_ROOT, "src", "components", "ui"),
+      join(REPO_ROOT, "packages", "talent", "src"),
+      join(REPO_ROOT, "packages", "auth", "src"),
+      join(REPO_ROOT, "packages", "india", "src"),
+      join(REPO_ROOT, "packages", "push", "src"),
     ];
     const violations: string[] = [];
 
@@ -183,7 +187,7 @@ describe("@abeta.dev/ui accent-hover token migration & WCAG AA contrast isolatio
     expect(violations).toEqual([]);
   });
 
-  it("uses bg-abeta-accent-hover across all migrated UI components", () => {
+  it("uses bg-abeta-accent-hover across all migrated UI components (including shared menu-styles)", () => {
     const migratedFiles = [
       "packages/ui/src/core/calendar.tsx",
       "packages/ui/src/core/item.tsx",
@@ -194,9 +198,8 @@ describe("@abeta.dev/ui accent-hover token migration & WCAG AA contrast isolatio
       "packages/ui/src/navigation/menubar.tsx",
       "packages/ui/src/navigation/navigation-menu.tsx",
       "packages/ui/src/overlays/command.tsx",
-      "packages/ui/src/overlays/context-menu.tsx",
       "packages/ui/src/overlays/dialog.tsx",
-      "packages/ui/src/overlays/dropdown-menu.tsx",
+      "packages/ui/src/overlays/menu-styles.ts",
     ];
 
     for (const relPath of migratedFiles) {
@@ -204,6 +207,15 @@ describe("@abeta.dev/ui accent-hover token migration & WCAG AA contrast isolatio
       expect(content, `${relPath} should use bg-abeta-accent-hover`).toContain(
         "bg-abeta-accent-hover"
       );
+    }
+
+    for (const menuFile of [
+      "packages/ui/src/overlays/context-menu.tsx",
+      "packages/ui/src/overlays/dropdown-menu.tsx",
+      "packages/ui/src/navigation/menubar.tsx",
+    ]) {
+      const content = readFileSync(join(REPO_ROOT, menuFile), "utf8");
+      expect(content, `${menuFile} should consume shared menu-styles`).toContain("menu-styles");
     }
   });
 
@@ -261,6 +273,39 @@ describe("@abeta.dev/ui accent-hover token migration & WCAG AA contrast isolatio
         parseHslToken(darkThemeBlock, "--accent-foreground")
       )
     ).toBeGreaterThanOrEqual(4.5);
+
+    // Verify WCAG 2.2 AA (>= 3:1) focus-visible ring contrast on abeta-accent-hover across Light, Dark, and .theme-orange
+    expect(
+      contrastRatioFromHsl(
+        parseHslToken(lightTokensBlock, "--abeta-accent-hover"),
+        parseHslToken(lightTokensBlock, "--abeta-ring")
+      )
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatioFromHsl(
+        parseHslToken(darkTokensBlock, "--abeta-accent-hover"),
+        parseHslToken(darkTokensBlock, "--abeta-ring")
+      )
+    ).toBeGreaterThanOrEqual(3);
+    const orangeLightBlock = extractCssSelectorBlock(uiTheme, ".theme-orange");
+    const orangeDarkBlock = extractCssSelectorBlock(uiTheme, ".theme-orange.dark");
+    expect(
+      contrastRatioFromHsl(
+        parseHslToken(lightThemeBlock, "--accent"),
+        parseHslToken(orangeLightBlock, "--ring")
+      )
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatioFromHsl(
+        parseHslToken(darkThemeBlock, "--accent"),
+        parseHslToken(orangeDarkBlock, "--ring")
+      )
+    ).toBeGreaterThanOrEqual(3);
+
+    // Calendar day button must use high-contrast semantic focus-visible:ring-ring (never low-contrast ring-primary/30)
+    const calendarSrc = readFileSync(join(REPO_ROOT, "packages/ui/src/core/calendar.tsx"), "utf8");
+    expect(calendarSrc).toContain("focus-visible:ring-2 focus-visible:ring-ring");
+    expect(calendarSrc).not.toContain("ring-primary/30");
   });
 
   it("isolates bg-abeta-accent-hover from saturated host --color-accent overrides in compiled Tailwind v4 CSS (tokens-base.css and theme.css)", () => {
