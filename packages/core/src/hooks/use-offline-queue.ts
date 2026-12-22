@@ -1,24 +1,26 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   classifyThrownOfflineError,
+  computeOfflineBackoffMs,
   normalizeOfflineOutcome,
 } from "../lib/offline-retry-queue";
+
+export type OfflineQueueItemStatus = "queued" | "sending" | "failed";
 
 export interface BaseQueuedMutation {
   id: string;
   timestamp?: number | undefined;
   retryCount?: number | undefined;
+  attempts?: number | undefined;
+  status?: OfflineQueueItemStatus | undefined;
+  lastError?: string | undefined;
+  nextRetryAt?: number | undefined;
+  scope?: string | undefined;
   dedupeKey?: string | undefined;
 }
 
-/**
- * Outcome returned by `syncHandler`:
- * - `true` | `'ok'` | `{ status: 'ok' }`: succeeded -> remove from queue.
- * - `'drop'` | `{ status: 'drop', reason? }`: non-retryable client failure (e.g. HTTP 4xx) -> drop immediately.
- * - `false` | `'retry'` | `{ status: 'retry', error? }`: transient/5xx failure -> increment `retryCount` up to `maxRetries`.
- */
 export type SyncOutcome =
   | boolean
   | "ok"
@@ -33,38 +35,56 @@ export interface OfflineQueueFlushResult {
   failedCount: number;
   retriedCount: number;
   droppedCount: number;
+  skippedCount?: number | undefined;
+  retainedFailedCount?: number | undefined;
 }
 
 export type OfflineQueueDropReason = "non_retryable" | "max_retries" | "max_items";
+export type OfflineQueueFailureReason = "non_retryable" | "max_retries";
 
 export interface UseOfflineQueueOptions<T extends BaseQueuedMutation> {
   dbName?: string | undefined;
   storeName?: string | undefined;
   syncHandler?: ((item: T) => Promise<SyncOutcome> | SyncOutcome) | undefined;
   maxRetries?: number | undefined;
-  /** Bounded FIFO capacity; oldest queued mutations are evicted when exceeded. */
   maxItems?: number | undefined;
-  /** Optional deduplication key extractor; matching queued entries are replaced in place. */
   dedupeKey?: ((item: T) => string | undefined) | undefined;
   autoSyncOnOnline?: boolean | undefined;
-  /** Invoked when local persistence fails (e.g. `QuotaExceededError`). */
+  retainFailed?: boolean | undefined;
+  baseBackoffMs?: number | undefined;
+  maxBackoffMs?: number | undefined;
+  scope?: string | undefined;
+  maxTombstones?: number | undefined;
+  now?: (() => number) | undefined;
   onStorageError?: ((error: Error) => void) | undefined;
-  /** Invoked when a queued mutation is evicted (4xx non-retryable, maxRetries, or maxItems). */
   onItemDropped?: ((item: T, reason: OfflineQueueDropReason, detail?: string) => void) | undefined;
+  onItemFailed?: ((item: T, reason: OfflineQueueFailureReason, detail?: string) => void) | undefined;
 }
 
 export interface OfflineQueueState<T extends BaseQueuedMutation> {
   isOnline: boolean;
   pendingCount: number;
+  failedCount: number;
   isSyncing: boolean;
   queue: T[];
-  /** Most recent storage error (such as `QuotaExceededError`), or `null` when persistence is healthy. */
   storageError: Error | null;
   enqueue: (item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  retryItem: (id: string) => Promise<boolean>;
+  discardItem: (id: string) => Promise<void>;
   clear: () => Promise<void>;
+  clearScope: (scope: string) => Promise<void>;
+  clearAll: () => Promise<void>;
   flushQueue: () => Promise<OfflineQueueFlushResult>;
   syncQueue?: (() => Promise<OfflineQueueFlushResult>) | undefined;
+}
+
+const DEFAULT_MAX_BACKOFF_MS = 30_000;
+const DEFAULT_MAX_TOMBSTONES = 500;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+function defaultNow(): number {
+  return Date.now();
 }
 
 function isIndexedDBAvailable(): boolean {
@@ -77,16 +97,12 @@ function isIndexedDBAvailable(): boolean {
 
 function openDB(dbName: string, storeName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (!isIndexedDBAvailable()) {
-      return reject(new Error("IndexedDB unavailable"));
-    }
+    if (!isIndexedDBAvailable()) return reject(new Error("IndexedDB unavailable"));
     try {
       const req = window.indexedDB.open(dbName, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(storeName)) {
-          db.createObjectStore(storeName, { keyPath: "id" });
-        }
+        if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: "id" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error("Failed to open IndexedDB"));
@@ -94,6 +110,48 @@ function openDB(dbName: string, storeName: string): Promise<IDBDatabase> {
       reject(err);
     }
   });
+}
+
+async function withStoreTx<R>(
+  dbName: string,
+  storeName: string,
+  mode: IDBTransactionMode,
+  exec: (store: IDBObjectStore, setResult: (value: R) => void, fail: (err: unknown) => void) => void,
+  initialResult: R
+): Promise<R> {
+  const db = await openDB(dbName, storeName);
+  try {
+    return await new Promise<R>((resolve, reject) => {
+      let result = initialResult;
+      const tx = db.transaction(storeName, mode);
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+      exec(
+        tx.objectStore(storeName),
+        (value) => {
+          result = value;
+        },
+        reject
+      );
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function fetchItemsFromDB<T>(dbName: string, storeName: string): Promise<T[]> {
+  return withStoreTx<T[]>(
+    dbName,
+    storeName,
+    "readonly",
+    (store, setResult, fail) => {
+      const req = store.getAll();
+      req.onsuccess = () => setResult((req.result as T[]) || []);
+      req.onerror = () => fail(req.error || new Error("Failed to read store"));
+    },
+    []
+  );
 }
 
 function getLocalFallback<T>(key: string): T[] {
@@ -114,23 +172,31 @@ function setLocalFallback<T>(key: string, items: T[]): { persisted: boolean; err
     localStorage.setItem(key, JSON.stringify(items));
     return { persisted: true };
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    return { persisted: false, error };
+    return { persisted: false, error: err instanceof Error ? err : new Error(String(err)) };
   }
 }
 
-async function fetchItemsFromDB<T>(dbName: string, storeName: string): Promise<T[]> {
-  const db = await openDB(dbName, storeName);
-  try {
-    return await new Promise<T[]>((resolve, reject) => {
-      const tx = db.transaction(storeName, "readonly");
-      const req = tx.objectStore(storeName).getAll();
-      req.onsuccess = () => resolve((req.result as T[]) || []);
-      req.onerror = () => reject(req.error || new Error("Failed to read store"));
-    });
-  } finally {
-    db.close();
-  }
+function resolveHydratedStatus(
+  status: OfflineQueueItemStatus | undefined,
+  isSending: boolean
+): OfflineQueueItemStatus {
+  if (isSending) return "sending";
+  return status === "failed" ? "failed" : "queued";
+}
+
+function normalizeHydratedList<T extends BaseQueuedMutation>(
+  items: T[],
+  inFlight: Map<string, number>
+): T[] {
+  return items.map((item) => {
+    const isSending = inFlight.get(item.id) === (item.timestamp ?? 0);
+    const nextStatus = resolveHydratedStatus(item.status, isSending);
+    const attempts = item.attempts ?? item.retryCount ?? 0;
+    if (item.status === nextStatus && item.attempts === attempts && item.retryCount === attempts) {
+      return item;
+    }
+    return { ...item, status: nextStatus, attempts, retryCount: attempts };
+  });
 }
 
 function applyDedupeAndBound<T extends BaseQueuedMutation>(
@@ -140,12 +206,11 @@ function applyDedupeAndBound<T extends BaseQueuedMutation>(
 ): { next: T[]; evicted: T[]; replacedIds: string[] } {
   const replacedIds: string[] = [];
   const filtered: T[] = [];
-
   for (const item of existing) {
     const sameId = item.id === incoming.id;
     const sameDedupe =
+      item.scope === incoming.scope &&
       incoming.dedupeKey !== undefined &&
-      item.dedupeKey !== undefined &&
       item.dedupeKey === incoming.dedupeKey;
     if (sameId || sameDedupe) {
       if (!sameId) replacedIds.push(item.id);
@@ -161,138 +226,177 @@ function applyDedupeAndBound<T extends BaseQueuedMutation>(
     const evictedIds = new Set(evicted.map((x) => x.id));
     return { next: filtered.filter((x) => !evictedIds.has(x.id)), evicted, replacedIds };
   }
-
   return { next: filtered, evicted: [], replacedIds };
 }
 
-function hasSupersededEntry<T extends BaseQueuedMutation>(
-  existing: T[],
-  candidate: T
-): boolean {
+function hasSupersededEntry<T extends BaseQueuedMutation>(existing: T[], candidate: T): boolean {
   const candidateTs = candidate.timestamp ?? 0;
-  return existing.some((item) => {
-    if (item.id === candidate.id) {
-      return (item.timestamp ?? 0) > candidateTs;
-    }
-    return (
-      candidate.dedupeKey !== undefined &&
-      item.dedupeKey !== undefined &&
-      item.dedupeKey === candidate.dedupeKey
-    );
-  });
+  return existing.some((item) =>
+    item.id === candidate.id
+      ? (item.timestamp ?? 0) > candidateTs
+      : item.scope === candidate.scope &&
+        candidate.dedupeKey !== undefined &&
+        item.dedupeKey === candidate.dedupeKey
+  );
 }
 
-function isItemEvicted<T extends BaseQueuedMutation>(evicted: T[], itemId: string): boolean {
-  return evicted.some((dropped) => dropped.id === itemId);
+function buildResetQueuedItem<T extends BaseQueuedMutation>(item: T): T {
+  const next: T = { ...item, status: "queued", attempts: 0, retryCount: 0 };
+  delete next.lastError;
+  delete next.nextRetryAt;
+  return next;
 }
 
-/**
- * Atomically reads existing records, deletes replaced/evicted IDs, and puts the new item
- * inside a single `readwrite` IndexedDB transaction on one DB connection.
- */
-async function enqueueItemInDB<T extends BaseQueuedMutation>(
+function buildSettledMutation<T extends BaseQueuedMutation>(
+  item: T,
+  status: "queued" | "failed",
+  nextAttempts: number,
+  detail: string | undefined,
+  nextRetryAt: number | undefined
+): T {
+  const next: T = { ...item, status, attempts: nextAttempts, retryCount: nextAttempts };
+  const resolvedError = detail ?? item.lastError;
+  if (resolvedError !== undefined) next.lastError = resolvedError;
+  else delete next.lastError;
+  if (nextRetryAt !== undefined) next.nextRetryAt = nextRetryAt;
+  else delete next.nextRetryAt;
+  return next;
+}
+
+function enqueueItemInDB<T extends BaseQueuedMutation>(
   dbName: string,
   storeName: string,
   fullItem: T,
   maxItems: number | undefined,
-  preserveSuperseded: boolean = false
+  preserveSuperseded: boolean,
+  isCancelled?: () => boolean
 ): Promise<{ items: T[]; evicted: T[] }> {
-  const db = await openDB(dbName, storeName);
-  try {
-    return await new Promise<{ items: T[]; evicted: T[] }>((resolve, reject) => {
-      const tx = db.transaction(storeName, "readwrite");
-      const store = tx.objectStore(storeName);
-      const getReq = store.getAll();
-      let outcome: { items: T[]; evicted: T[] } = { items: [], evicted: [] };
-
-      getReq.onsuccess = () => {
-        const existing = (getReq.result as T[]) || [];
-        if (preserveSuperseded && hasSupersededEntry(existing, fullItem)) {
-          outcome = { items: existing, evicted: [] };
+  return withStoreTx<{ items: T[]; evicted: T[] }>(
+    dbName,
+    storeName,
+    "readwrite",
+    (store, setResult, fail) => {
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const existing = (req.result as T[]) || [];
+        if (isCancelled?.() || (preserveSuperseded && hasSupersededEntry(existing, fullItem))) {
+          setResult({ items: existing, evicted: [] });
           return;
         }
         const { next, evicted, replacedIds } = applyDedupeAndBound(existing, fullItem, maxItems);
-        outcome = { items: next, evicted };
+        setResult({ items: next, evicted });
         for (const id of replacedIds) store.delete(id);
         for (const dropped of evicted) store.delete(dropped.id);
-        if (!isItemEvicted(evicted, fullItem.id)) {
-          store.put(fullItem);
-        }
+        if (!evicted.some((d) => d.id === fullItem.id)) store.put(fullItem);
       };
-      getReq.onerror = () => reject(getReq.error || new Error("Failed to read store"));
-      tx.oncomplete = () => resolve(outcome);
-      tx.onerror = () => reject(tx.error || new Error("Failed to enqueue item in IndexedDB"));
-      tx.onabort = () => reject(tx.error || new Error("IndexedDB enqueue transaction aborted"));
-    });
-  } finally {
-    db.close();
-  }
+      req.onerror = () => fail(req.error || new Error("Failed to read store"));
+    },
+    { items: [], evicted: [] }
+  );
 }
 
-async function removeItemFromDB<T extends BaseQueuedMutation>(
+function removeItemFromDB<T extends BaseQueuedMutation>(
   dbName: string,
   storeName: string,
   id: string,
-  expectedEnqueuedAt?: number
+  expectedEnqueuedAt?: number,
+  activeScope?: string
 ): Promise<boolean> {
-  const db = await openDB(dbName, storeName);
-  try {
-    return await new Promise<boolean>((resolve, reject) => {
-      const tx = db.transaction(storeName, "readwrite");
-      const store = tx.objectStore(storeName);
-      let deleted = false;
-      if (expectedEnqueuedAt === undefined) {
-        const req = store.delete(id);
-        req.onsuccess = () => {
-          deleted = true;
-        };
-        req.onerror = () => reject(req.error || new Error("IndexedDB delete failed"));
-      } else {
-        const getReq = store.get(id);
-        getReq.onsuccess = () => {
-          const current = getReq.result as T | undefined;
-          if (!current) {
-            deleted = false;
-            return;
-          }
-          if ((current.timestamp ?? 0) <= expectedEnqueuedAt) {
-            store.delete(id);
-            deleted = true;
-          }
-        };
-        getReq.onerror = () => reject(getReq.error || new Error("IndexedDB read failed"));
-      }
-      tx.oncomplete = () => resolve(deleted);
-      tx.onerror = () => reject(tx.error || new Error("IndexedDB transaction failed"));
-      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
-    });
-  } finally {
-    db.close();
-  }
+  return withStoreTx<boolean>(
+    dbName,
+    storeName,
+    "readwrite",
+    (store, setResult, fail) => {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const current = req.result as T | undefined;
+        if (
+          !current ||
+          (activeScope !== undefined && current.scope !== activeScope) ||
+          (expectedEnqueuedAt !== undefined && (current.timestamp ?? 0) > expectedEnqueuedAt)
+        ) {
+          return;
+        }
+        store.delete(id);
+        setResult(true);
+      };
+      req.onerror = () => fail(req.error || new Error("IndexedDB read failed"));
+    },
+    false
+  );
 }
 
-async function runSimpleWriteInDB(
+function clearScopeInDB<T extends BaseQueuedMutation>(
   dbName: string,
   storeName: string,
-  mutate: (store: IDBObjectStore) => IDBRequest
-): Promise<void> {
-  const db = await openDB(dbName, storeName);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, "readwrite");
-      const req = mutate(tx.objectStore(storeName));
-      req.onerror = () => reject(req.error || new Error("IndexedDB write failed"));
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error("IndexedDB transaction failed"));
-      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
-    });
-  } finally {
-    db.close();
-  }
+  targetScope: string
+): Promise<T[]> {
+  return withStoreTx<T[]>(
+    dbName,
+    storeName,
+    "readwrite",
+    (store, setResult, fail) => {
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const remaining: T[] = [];
+        for (const record of (req.result as T[]) || []) {
+          if (record.scope === targetScope) store.delete(record.id);
+          else remaining.push(record);
+        }
+        setResult(remaining);
+      };
+      req.onerror = () => fail(req.error || new Error("Failed to read store"));
+    },
+    []
+  );
+}
+
+function retryItemInDB<T extends BaseQueuedMutation>(
+  dbName: string,
+  storeName: string,
+  id: string,
+  activeScope: string | undefined
+): Promise<{ updated: boolean; items: T[] }> {
+  return withStoreTx<{ updated: boolean; items: T[] }>(
+    dbName,
+    storeName,
+    "readwrite",
+    (store, setResult, fail) => {
+      const req = store.getAll();
+      req.onsuccess = () => {
+        let updated = false;
+        const next = ((req.result as T[]) || []).map((rec) => {
+          if (rec.id !== id || (activeScope !== undefined && rec.scope !== activeScope)) return rec;
+          updated = true;
+          const resetRec = buildResetQueuedItem(rec);
+          store.put(resetRec);
+          return resetRec;
+        });
+        setResult({ updated, items: next });
+      };
+      req.onerror = () => fail(req.error || new Error("Failed to read store"));
+    },
+    { updated: false, items: [] }
+  );
 }
 
 function isOffline(): boolean {
   return typeof navigator !== "undefined" && !navigator.onLine;
+}
+
+function recordBoundedEpoch(
+  map: Map<string, number>,
+  key: string,
+  epoch: number,
+  maxSize: number
+): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, epoch);
+  while (map.size > maxSize) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
 }
 
 interface OfflineQueueStoreContext<T extends BaseQueuedMutation> {
@@ -301,40 +405,63 @@ interface OfflineQueueStoreContext<T extends BaseQueuedMutation> {
   fallbackKey: string;
   safeMaxItems: number | undefined;
   safeMaxRetries: number;
+  retainFailed: boolean;
+  baseBackoffMs: number;
+  maxBackoffMs: number;
+  scope: string | undefined;
+  maxTombstones: number;
   mountedRef: { readonly current: boolean };
   hasMutatedRef: { current: boolean };
-  queueRef: { current: T[] };
+  allQueueRef: { current: T[] };
   lastTimestampRef: { current: number };
   storageFallbackActiveRef: { current: boolean };
+  mutationEpochRef: { current: number };
+  clearEpochRef: { current: number };
+  inFlightRef: { readonly current: Map<string, number> };
+  tombstonesRef: { readonly current: Map<string, number> };
+  scopeClearEpochsRef: { readonly current: Map<string, number> };
+  nowRef: { readonly current: () => number };
   dedupeKeyRef: { readonly current: ((item: T) => string | undefined) | undefined };
   onStorageErrorRef: { readonly current: ((error: Error) => void) | undefined };
   onItemDroppedRef: {
     readonly current: ((item: T, reason: OfflineQueueDropReason, detail?: string) => void) | undefined;
   };
-  setQueue: (next: T[]) => void;
+  onItemFailedRef: {
+    readonly current: ((item: T, reason: OfflineQueueFailureReason, detail?: string) => void) | undefined;
+  };
+  setAllQueue: (next: T[]) => void;
   setStorageError: (err: Error | null) => void;
+}
+
+function isHookItemTombstoned<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  item: T,
+  flightEpoch: number,
+  flightClearEpoch: number
+): boolean {
+  if (ctx.clearEpochRef.current !== flightClearEpoch) return true;
+  const idTomb = ctx.tombstonesRef.current.get(item.id);
+  if (idTomb !== undefined && idTomb >= flightEpoch) return true;
+  if (item.scope !== undefined) {
+    const scopeTomb = ctx.scopeClearEpochsRef.current.get(item.scope);
+    if (scopeTomb !== undefined && scopeTomb >= flightEpoch) return true;
+  }
+  return false;
 }
 
 function commitQueueItems<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   nextItems: T[]
 ): void {
-  ctx.queueRef.current = nextItems;
-  if (ctx.mountedRef.current) ctx.setQueue(nextItems);
+  const normalized = normalizeHydratedList(nextItems, ctx.inFlightRef.current);
+  ctx.allQueueRef.current = normalized;
+  if (ctx.mountedRef.current) ctx.setAllQueue(normalized);
 }
 
-function reportFallbackPersist<T extends BaseQueuedMutation>(
-  ctx: OfflineQueueStoreContext<T>,
-  result: { persisted: boolean; error?: Error | undefined }
-): void {
-  if (result.error) {
-    ctx.storageFallbackActiveRef.current = true;
-    if (ctx.mountedRef.current) ctx.setStorageError(result.error);
-    ctx.onStorageErrorRef.current?.(result.error);
-  } else if (result.persisted) {
-    ctx.storageFallbackActiveRef.current = false;
-    if (ctx.mountedRef.current) ctx.setStorageError(null);
-  }
+function readFallbackExisting<T extends BaseQueuedMutation>(ctx: OfflineQueueStoreContext<T>): T[] {
+  return ctx.storageFallbackActiveRef.current
+    ? [...ctx.allQueueRef.current]
+    : getLocalFallback<T>(ctx.fallbackKey);
 }
 
 async function refreshQueueFromStorage<T extends BaseQueuedMutation>(
@@ -344,13 +471,10 @@ async function refreshQueueFromStorage<T extends BaseQueuedMutation>(
     const items = await fetchItemsFromDB<T>(ctx.dbName, ctx.storeName);
     ctx.storageFallbackActiveRef.current = false;
     commitQueueItems(ctx, items);
-    return items;
+    return ctx.allQueueRef.current;
   } catch {
-    const fallback = ctx.storageFallbackActiveRef.current
-      ? [...ctx.queueRef.current]
-      : getLocalFallback<T>(ctx.fallbackKey);
-    commitQueueItems(ctx, fallback);
-    return fallback;
+    commitQueueItems(ctx, readFallbackExisting(ctx));
+    return ctx.allQueueRef.current;
   }
 }
 
@@ -358,9 +482,16 @@ async function persistFallbackAndSync<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   next: T[]
 ): Promise<void> {
-  const result = setLocalFallback(ctx.fallbackKey, next);
-  reportFallbackPersist(ctx, result);
-  if (result.persisted) {
+  const sanitized = next.map((x) => (x.status === "sending" ? { ...x, status: "queued" as const } : x));
+  const result = setLocalFallback(ctx.fallbackKey, sanitized);
+  if (result.error) {
+    ctx.storageFallbackActiveRef.current = true;
+    if (ctx.mountedRef.current) ctx.setStorageError(result.error);
+    ctx.onStorageErrorRef.current?.(result.error);
+    commitQueueItems(ctx, next);
+  } else if (result.persisted) {
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
     await refreshQueueFromStorage(ctx);
   } else {
     commitQueueItems(ctx, next);
@@ -371,7 +502,8 @@ function resolveMutationTimestamp<T extends BaseQueuedMutation>(
   explicitTimestamp: number | undefined,
   existingSameId: T | undefined,
   lastTimestampRef: { current: number },
-  preserveSuperseded: boolean
+  preserveSuperseded: boolean,
+  now: () => number
 ): number {
   if (explicitTimestamp !== undefined) {
     if (!preserveSuperseded && explicitTimestamp > lastTimestampRef.current) {
@@ -379,37 +511,51 @@ function resolveMutationTimestamp<T extends BaseQueuedMutation>(
     }
     return explicitTimestamp;
   }
-  const now = Date.now();
-  if (preserveSuperseded) return now;
+  const currentNow = now();
+  if (preserveSuperseded) return currentNow;
   const floor = Math.max(lastTimestampRef.current, existingSameId?.timestamp ?? 0);
-  const next = now > floor ? now : floor + 1;
+  const next = currentNow > floor ? currentNow : floor + 1;
   lastTimestampRef.current = next;
   return next;
+}
+
+function buildEnqueuedMutation<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>,
+  preserveSuperseded: boolean
+): T {
+  const existingSameId = ctx.allQueueRef.current.find((x) => x.id === item.id);
+  const resolvedTimestamp = resolveMutationTimestamp(
+    item.timestamp,
+    existingSameId,
+    ctx.lastTimestampRef,
+    preserveSuperseded,
+    ctx.nowRef.current
+  );
+  const initialAttempts = item.attempts ?? item.retryCount ?? 0;
+  const resolvedScope = item.scope ?? ctx.scope;
+  const candidate = {
+    ...item,
+    timestamp: resolvedTimestamp,
+    retryCount: initialAttempts,
+    attempts: initialAttempts,
+    status: item.status ?? ("queued" as const),
+    ...(resolvedScope !== undefined ? { scope: resolvedScope } : {}),
+  } as T;
+  const resolvedDedupeKey = candidate.dedupeKey ?? ctx.dedupeKeyRef.current?.(candidate);
+  return resolvedDedupeKey !== undefined ? ({ ...candidate, dedupeKey: resolvedDedupeKey } as T) : candidate;
 }
 
 async function enqueueIntoStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>,
-  preserveSuperseded: boolean = false
+  preserveSuperseded: boolean = false,
+  isCancelled?: () => boolean
 ): Promise<void> {
+  if (isCancelled?.()) return;
   ctx.hasMutatedRef.current = true;
-  const existingSameId = ctx.queueRef.current.find((x) => x.id === item.id);
-  const resolvedTimestamp = resolveMutationTimestamp(
-    item.timestamp,
-    existingSameId,
-    ctx.lastTimestampRef,
-    preserveSuperseded
-  );
-  const candidate = {
-    ...item,
-    timestamp: resolvedTimestamp,
-    retryCount: item.retryCount || 0,
-  } as T;
-  const resolvedDedupeKey = candidate.dedupeKey ?? ctx.dedupeKeyRef.current?.(candidate);
-  const fullItem: T =
-    resolvedDedupeKey !== undefined
-      ? ({ ...candidate, dedupeKey: resolvedDedupeKey } as T)
-      : candidate;
+  if (!preserveSuperseded) ctx.mutationEpochRef.current += 1;
+  const fullItem = buildEnqueuedMutation(ctx, item, preserveSuperseded);
 
   try {
     const { items, evicted } = await enqueueItemInDB(
@@ -417,17 +563,16 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
       ctx.storeName,
       fullItem,
       ctx.safeMaxItems,
-      preserveSuperseded
+      preserveSuperseded,
+      isCancelled
     );
     for (const dropped of evicted) ctx.onItemDroppedRef.current?.(dropped, "max_items");
     ctx.storageFallbackActiveRef.current = false;
     if (ctx.mountedRef.current) ctx.setStorageError(null);
-    commitQueueItems(ctx, items);
+    if (!isCancelled?.()) commitQueueItems(ctx, items);
   } catch {
-    const existing = ctx.storageFallbackActiveRef.current
-      ? [...ctx.queueRef.current]
-      : getLocalFallback<T>(ctx.fallbackKey);
-    if (preserveSuperseded && hasSupersededEntry(existing, fullItem)) {
+    const existing = readFallbackExisting(ctx);
+    if (isCancelled?.() || (preserveSuperseded && hasSupersededEntry(existing, fullItem))) {
       commitQueueItems(ctx, existing);
       return;
     }
@@ -440,36 +585,101 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
 async function removeFromStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   id: string,
-  expectedEnqueuedAt?: number
+  expectedEnqueuedAt?: number,
+  recordTombstone: boolean = false,
+  scopeFilter?: string
 ): Promise<boolean> {
   ctx.hasMutatedRef.current = true;
+  if (recordTombstone) {
+    ctx.mutationEpochRef.current += 1;
+    recordBoundedEpoch(ctx.tombstonesRef.current, id, ctx.mutationEpochRef.current, ctx.maxTombstones);
+  }
   try {
-    const removed = await removeItemFromDB<T>(ctx.dbName, ctx.storeName, id, expectedEnqueuedAt);
+    const removed = await removeItemFromDB<T>(ctx.dbName, ctx.storeName, id, expectedEnqueuedAt, scopeFilter);
     ctx.storageFallbackActiveRef.current = false;
     if (ctx.mountedRef.current) ctx.setStorageError(null);
     await refreshQueueFromStorage(ctx);
     return removed;
   } catch {
-    const existing = ctx.storageFallbackActiveRef.current
-      ? [...ctx.queueRef.current]
-      : getLocalFallback<T>(ctx.fallbackKey);
+    const existing = readFallbackExisting(ctx);
     const next = existing.filter((x) => {
       if (x.id !== id) return true;
-      if (expectedEnqueuedAt === undefined) return false;
-      return (x.timestamp ?? 0) > expectedEnqueuedAt;
+      if (scopeFilter !== undefined && x.scope !== scopeFilter) return true;
+      return expectedEnqueuedAt !== undefined && (x.timestamp ?? 0) > expectedEnqueuedAt;
     });
-    const removed = next.length !== existing.length;
     await persistFallbackAndSync(ctx, next);
-    return removed;
+    return next.length !== existing.length;
   }
 }
 
-async function clearStore<T extends BaseQueuedMutation>(
+async function retryItemInStore<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  id: string
+): Promise<boolean> {
+  if (ctx.inFlightRef.current.has(id)) return false;
+  ctx.hasMutatedRef.current = true;
+  try {
+    const { updated, items } = await retryItemInDB<T>(ctx.dbName, ctx.storeName, id, ctx.scope);
+    if (updated) ctx.mutationEpochRef.current += 1;
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+    commitQueueItems(ctx, items);
+    return updated;
+  } catch {
+    const existing = readFallbackExisting(ctx);
+    let updated = false;
+    const next = existing.map((item) => {
+      if (item.id !== id || (ctx.scope !== undefined && item.scope !== ctx.scope)) return item;
+      updated = true;
+      return buildResetQueuedItem(item);
+    });
+    if (!updated) return false;
+    ctx.mutationEpochRef.current += 1;
+    await persistFallbackAndSync(ctx, next);
+    return true;
+  }
+}
+
+async function clearScopeInStore<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  targetScope: string
+): Promise<void> {
+  ctx.hasMutatedRef.current = true;
+  ctx.mutationEpochRef.current += 1;
+  const epoch = ctx.mutationEpochRef.current;
+  recordBoundedEpoch(ctx.scopeClearEpochsRef.current, targetScope, epoch, ctx.maxTombstones);
+  for (const item of ctx.allQueueRef.current) {
+    if (item.scope === targetScope) {
+      recordBoundedEpoch(ctx.tombstonesRef.current, item.id, epoch, ctx.maxTombstones);
+    }
+  }
+  try {
+    const remaining = await clearScopeInDB<T>(ctx.dbName, ctx.storeName, targetScope);
+    ctx.storageFallbackActiveRef.current = false;
+    if (ctx.mountedRef.current) ctx.setStorageError(null);
+    commitQueueItems(ctx, remaining);
+  } catch {
+    await persistFallbackAndSync(ctx, readFallbackExisting(ctx).filter((x) => x.scope !== targetScope));
+  }
+}
+
+async function clearAllStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>
 ): Promise<void> {
   ctx.hasMutatedRef.current = true;
+  ctx.mutationEpochRef.current += 1;
+  ctx.clearEpochRef.current += 1;
   try {
-    await runSimpleWriteInDB(ctx.dbName, ctx.storeName, (store) => store.clear());
+    await withStoreTx<void>(
+      ctx.dbName,
+      ctx.storeName,
+      "readwrite",
+      (store, _setResult, fail) => {
+        const req = store.clear();
+        req.onerror = () => fail(req.error || new Error("IndexedDB clear failed"));
+      },
+      undefined
+    );
     ctx.storageFallbackActiveRef.current = false;
     if (ctx.mountedRef.current) ctx.setStorageError(null);
     await refreshQueueFromStorage(ctx);
@@ -478,132 +688,193 @@ async function clearStore<T extends BaseQueuedMutation>(
   }
 }
 
+type SingleProcessOutcome = "ok" | "retried" | "dropped" | "failed" | "discarded";
+
+async function settleTerminalFailure<T extends BaseQueuedMutation>(
+  ctx: OfflineQueueStoreContext<T>,
+  item: T,
+  nextAttempts: number,
+  reason: OfflineQueueFailureReason,
+  detail: string | undefined,
+  expectedEnqueuedAt: number,
+  isCancelled: () => boolean
+): Promise<"dropped" | "failed" | "discarded"> {
+  if (isCancelled()) return "discarded";
+  if (ctx.retainFailed) {
+    const failedItem = buildSettledMutation(item, "failed", nextAttempts, detail, undefined);
+    await enqueueIntoStore(ctx, failedItem, true, isCancelled);
+    if (isCancelled()) return "discarded";
+    ctx.onItemFailedRef.current?.(failedItem, reason, detail);
+    return "failed";
+  }
+  const removed = await removeFromStore(ctx, item.id, expectedEnqueuedAt, false);
+  if (removed && !isCancelled()) {
+    const reported =
+      reason === "max_retries" ? buildSettledMutation(item, "queued", nextAttempts, detail, undefined) : item;
+    ctx.onItemDroppedRef.current?.(reported, reason, detail);
+  }
+  return "dropped";
+}
+
 async function processSingleItem<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   item: T,
   activeHandler: (queued: T) => Promise<SyncOutcome> | SyncOutcome
-): Promise<"ok" | "retried" | "dropped"> {
+): Promise<SingleProcessOutcome> {
+  const expectedEnqueuedAt = item.timestamp ?? 0;
+  const flightEpoch = ctx.mutationEpochRef.current;
+  const flightClearEpoch = ctx.clearEpochRef.current;
+  const isCancelled = () => isHookItemTombstoned(ctx, item, flightEpoch, flightClearEpoch);
+
+  ctx.inFlightRef.current.set(item.id, expectedEnqueuedAt);
+  commitQueueItems(ctx, ctx.allQueueRef.current);
+
   let outcome: { status: "ok" | "retry" | "drop"; detail?: string | undefined };
   try {
-    outcome = normalizeOfflineOutcome(await activeHandler(item));
+    outcome = normalizeOfflineOutcome(await activeHandler({ ...item, status: "sending" }));
   } catch (err) {
     outcome = classifyThrownOfflineError(err);
+  } finally {
+    ctx.inFlightRef.current.delete(item.id);
   }
 
-  const expectedEnqueuedAt = item.timestamp ?? 0;
-
+  if (isCancelled()) return "discarded";
   if (outcome.status === "ok") {
-    await removeFromStore(ctx, item.id, expectedEnqueuedAt);
+    await removeFromStore(ctx, item.id, expectedEnqueuedAt, false);
     return "ok";
   }
-  if (outcome.status === "drop") {
-    const removed = await removeFromStore(ctx, item.id, expectedEnqueuedAt);
-    if (removed) {
-      ctx.onItemDroppedRef.current?.(item, "non_retryable", outcome.detail);
-    }
-    return "dropped";
+
+  const prevAttempts = item.attempts ?? item.retryCount ?? 0;
+  const nextAttempts = prevAttempts + 1;
+  if (outcome.status === "drop" || nextAttempts >= ctx.safeMaxRetries) {
+    const reason: OfflineQueueFailureReason = outcome.status === "drop" ? "non_retryable" : "max_retries";
+    return settleTerminalFailure(ctx, item, nextAttempts, reason, outcome.detail, expectedEnqueuedAt, isCancelled);
   }
 
-  const nextRetryCount = (item.retryCount || 0) + 1;
-  const updatedItem: T = { ...item, retryCount: nextRetryCount };
+  const delayMs = computeOfflineBackoffMs(prevAttempts, ctx.baseBackoffMs, ctx.maxBackoffMs);
+  const nextRetryAt = delayMs > 0 ? ctx.nowRef.current() + delayMs : undefined;
+  const updated = buildSettledMutation(item, "queued", nextAttempts, outcome.detail, nextRetryAt);
   try {
-    if (nextRetryCount >= ctx.safeMaxRetries) {
-      const removed = await removeFromStore(ctx, item.id, expectedEnqueuedAt);
-      if (removed) {
-        ctx.onItemDroppedRef.current?.(updatedItem, "max_retries", outcome.detail);
-      }
-      return "dropped";
-    }
-    await enqueueIntoStore(ctx, updatedItem, true);
-    return "retried";
+    await enqueueIntoStore(ctx, updated, true, isCancelled);
+    return isCancelled() ? "discarded" : "retried";
   } catch {
     return "retried";
   }
+}
+
+function isHookItemEligible<T extends BaseQueuedMutation>(
+  item: T,
+  scope: string | undefined,
+  currentNow: number
+): boolean {
+  if (scope !== undefined && item.scope !== scope) return false;
+  if (item.status === "failed" || item.status === "sending") return false;
+  return item.nextRetryAt === undefined || item.nextRetryAt <= currentNow;
 }
 
 async function flushQueuedItems<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   activeHandler: (queued: T) => Promise<SyncOutcome> | SyncOutcome
 ): Promise<OfflineQueueFlushResult> {
+  const startClearEpoch = ctx.clearEpochRef.current;
+  const startMutationEpoch = ctx.mutationEpochRef.current;
   const currentItems = await refreshQueueFromStorage(ctx);
+
   let successCount = 0;
   let failedCount = 0;
   let retriedCount = 0;
   let droppedCount = 0;
+  let skippedCount = 0;
+  let retainedFailedCount = 0;
 
   for (const item of currentItems) {
+    if (ctx.clearEpochRef.current !== startClearEpoch) break;
+    if (
+      isHookItemTombstoned(ctx, item, startMutationEpoch, startClearEpoch) ||
+      !isHookItemEligible(item, ctx.scope, ctx.nowRef.current())
+    ) {
+      skippedCount += 1;
+      continue;
+    }
     const result = await processSingleItem(ctx, item, activeHandler);
-    if (result === "ok") {
-      successCount += 1;
-    } else if (result === "dropped") {
+    if (result === "ok") successCount += 1;
+    else if (result === "dropped") {
       droppedCount += 1;
       failedCount += 1;
-    } else {
+    } else if (result === "failed") {
+      retainedFailedCount += 1;
+      failedCount += 1;
+    } else if (result === "retried") {
       retriedCount += 1;
       failedCount += 1;
     }
   }
-  return { successCount, failedCount, retriedCount, droppedCount };
+  return { successCount, failedCount, retriedCount, droppedCount, skippedCount, retainedFailedCount };
 }
 
-function useInitialQueueHydration<T extends BaseQueuedMutation>(
-  dbName: string,
-  storeName: string,
-  fallbackKey: string,
-  getCtx: () => OfflineQueueStoreContext<T>,
-  hasMutatedRef: { readonly current: boolean }
-): void {
-  useEffect(() => {
-    let active = true;
-    const ctx = getCtx();
-    fetchItemsFromDB<T>(dbName, storeName)
-      .then((items) => {
-        if (active && !hasMutatedRef.current) commitQueueItems(ctx, items);
-      })
-      .catch(() => {
-        if (active && !hasMutatedRef.current) {
-          commitQueueItems(ctx, getLocalFallback<T>(fallbackKey));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [dbName, storeName, fallbackKey, getCtx, hasMutatedRef]);
+function normalizePositiveOption(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+}
+
+function normalizeNonNegativeOption(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : fallback;
 }
 
 function useOfflineQueueContext<T extends BaseQueuedMutation>(
   options: UseOfflineQueueOptions<T>,
-  setQueue: (next: T[]) => void,
+  setAllQueue: (next: T[]) => void,
   setStorageError: (err: Error | null) => void
 ) {
   const dbName = options.dbName ?? "react_libs_offline";
   const storeName = options.storeName ?? "mutation_queue";
   const fallbackKey = `${dbName}_${storeName}_fallback`;
-  const safeMaxRetries =
-    options.maxRetries !== undefined && Number.isFinite(options.maxRetries)
-      ? Math.max(1, Math.floor(options.maxRetries))
-      : 5;
+  const safeMaxRetries = normalizePositiveOption(options.maxRetries, 5);
   const safeMaxItems =
     options.maxItems !== undefined && Number.isFinite(options.maxItems) && options.maxItems > 0
       ? Math.floor(options.maxItems)
       : undefined;
+  const retainFailed = options.retainFailed ?? false;
+  const baseBackoffMs = normalizeNonNegativeOption(options.baseBackoffMs, 0);
+  const maxBackoffMs = normalizeNonNegativeOption(
+    options.maxBackoffMs,
+    Math.max(DEFAULT_MAX_BACKOFF_MS, baseBackoffMs)
+  );
+  const maxTombstones = normalizePositiveOption(options.maxTombstones, DEFAULT_MAX_TOMBSTONES);
+  const scope = options.scope;
 
   const mountedRef = useRef(true);
   const hasMutatedRef = useRef(false);
-  const queueRef = useRef<T[]>([]);
+  const allQueueRef = useRef<T[]>([]);
   const lastTimestampRef = useRef(0);
   const storageFallbackActiveRef = useRef(false);
+  const mutationEpochRef = useRef(0);
+  const clearEpochRef = useRef(0);
+  const inFlightRef = useRef<Map<string, number>>(new Map());
+  const tombstonesRef = useRef<Map<string, number>>(new Map());
+  const scopeClearEpochsRef = useRef<Map<string, number>>(new Map());
+
   const syncHandlerRef = useRef(options.syncHandler);
+  const nowRef = useRef(options.now ?? defaultNow);
   const dedupeKeyRef = useRef(options.dedupeKey);
   const onStorageErrorRef = useRef(options.onStorageError);
   const onItemDroppedRef = useRef(options.onItemDropped);
+  const onItemFailedRef = useRef(options.onItemFailed);
 
   useEffect(() => {
     syncHandlerRef.current = options.syncHandler;
+    nowRef.current = options.now ?? defaultNow;
     dedupeKeyRef.current = options.dedupeKey;
     onStorageErrorRef.current = options.onStorageError;
     onItemDroppedRef.current = options.onItemDropped;
-  }, [options.syncHandler, options.dedupeKey, options.onStorageError, options.onItemDropped]);
+    onItemFailedRef.current = options.onItemFailed;
+  }, [
+    options.syncHandler,
+    options.now,
+    options.dedupeKey,
+    options.onStorageError,
+    options.onItemDropped,
+    options.onItemFailed,
+  ]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -619,26 +890,67 @@ function useOfflineQueueContext<T extends BaseQueuedMutation>(
       fallbackKey,
       safeMaxItems,
       safeMaxRetries,
+      retainFailed,
+      baseBackoffMs,
+      maxBackoffMs,
+      scope,
+      maxTombstones,
       mountedRef,
       hasMutatedRef,
-      queueRef,
+      allQueueRef,
       lastTimestampRef,
       storageFallbackActiveRef,
+      mutationEpochRef,
+      clearEpochRef,
+      inFlightRef,
+      tombstonesRef,
+      scopeClearEpochsRef,
+      nowRef,
       dedupeKeyRef,
       onStorageErrorRef,
       onItemDroppedRef,
-      setQueue,
+      onItemFailedRef,
+      setAllQueue,
       setStorageError,
     }),
-    [dbName, storeName, fallbackKey, safeMaxItems, safeMaxRetries, setQueue, setStorageError]
+    [
+      dbName,
+      storeName,
+      fallbackKey,
+      safeMaxItems,
+      safeMaxRetries,
+      retainFailed,
+      baseBackoffMs,
+      maxBackoffMs,
+      scope,
+      maxTombstones,
+      setAllQueue,
+      setStorageError,
+    ]
   );
 
-  useInitialQueueHydration(dbName, storeName, fallbackKey, getCtx, hasMutatedRef);
+  useEffect(() => {
+    let active = true;
+    const ctx = getCtx();
+    fetchItemsFromDB<T>(dbName, storeName)
+      .then((items) => {
+        if (active && !hasMutatedRef.current) commitQueueItems(ctx, items);
+      })
+      .catch(() => {
+        if (active && !hasMutatedRef.current) commitQueueItems(ctx, getLocalFallback<T>(fallbackKey));
+      });
+    return () => {
+      active = false;
+    };
+  }, [dbName, storeName, fallbackKey, getCtx]);
 
-  return { getCtx, mountedRef, syncHandlerRef };
+  return { getCtx, mountedRef, syncHandlerRef, nowRef };
 }
 
-function useOnlineAutoSync(autoSyncOnOnline: boolean, flushQueue: () => Promise<OfflineQueueFlushResult>): boolean {
+function useOnlineAutoSync(
+  autoSyncOnOnline: boolean,
+  flushQueue: () => Promise<OfflineQueueFlushResult>
+): boolean {
   const [isOnline, setIsOnline] = useState<boolean>(true);
 
   useEffect(() => {
@@ -660,37 +972,76 @@ function useOnlineAutoSync(autoSyncOnOnline: boolean, flushQueue: () => Promise<
   return isOnline;
 }
 
+function findEarliestNextRetryAt<T extends BaseQueuedMutation>(items: T[]): number | null {
+  let earliest: number | null = null;
+  for (const item of items) {
+    if (item.status === "failed" || item.status === "sending") continue;
+    if (typeof item.nextRetryAt === "number" && Number.isFinite(item.nextRetryAt)) {
+      if (earliest === null || item.nextRetryAt < earliest) earliest = item.nextRetryAt;
+    }
+  }
+  return earliest;
+}
+
 export function useOfflineQueue<T extends BaseQueuedMutation>(
   options: UseOfflineQueueOptions<T> = {}
 ): OfflineQueueState<T> {
-  const [queue, setQueue] = useState<T[]>([]);
+  const [allQueue, setAllQueue] = useState<T[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [storageError, setStorageError] = useState<Error | null>(null);
   const isSyncingRef = useRef(false);
 
-  const { getCtx, mountedRef, syncHandlerRef } = useOfflineQueueContext(
+  const { getCtx, mountedRef, syncHandlerRef, nowRef } = useOfflineQueueContext(
     options,
-    setQueue,
+    setAllQueue,
     setStorageError
   );
+
+  const scope = options.scope;
+  const queue = useMemo(
+    () => (scope !== undefined ? allQueue.filter((item) => item.scope === scope) : allQueue),
+    [allQueue, scope]
+  );
+
+  const { pendingCount, failedCount } = useMemo(() => {
+    let failed = 0;
+    for (const item of queue) if (item.status === "failed") failed += 1;
+    return { pendingCount: queue.length - failed, failedCount: failed };
+  }, [queue]);
 
   const enqueue = useCallback(
     (item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>) =>
       enqueueIntoStore(getCtx(), item),
     [getCtx]
   );
-  const remove = useCallback(
+
+  const discardItem = useCallback(
     async (id: string) => {
-      await removeFromStore(getCtx(), id);
+      const ctx = getCtx();
+      await removeFromStore(ctx, id, undefined, true, ctx.scope);
     },
     [getCtx]
   );
-  const clear = useCallback(() => clearStore(getCtx()), [getCtx]);
+
+  const retryItem = useCallback((id: string) => retryItemInStore(getCtx(), id), [getCtx]);
+  const clearScope = useCallback((s: string) => clearScopeInStore(getCtx(), s), [getCtx]);
+  const clearAll = useCallback(() => clearAllStore(getCtx()), [getCtx]);
+  const clear = useCallback(() => {
+    const ctx = getCtx();
+    return ctx.scope !== undefined ? clearScopeInStore(ctx, ctx.scope) : clearAllStore(ctx);
+  }, [getCtx]);
 
   const flushQueue = useCallback(async (): Promise<OfflineQueueFlushResult> => {
     const activeHandler = syncHandlerRef.current;
     if (!activeHandler || isSyncingRef.current || isOffline()) {
-      return { successCount: 0, failedCount: 0, retriedCount: 0, droppedCount: 0 };
+      return {
+        successCount: 0,
+        failedCount: 0,
+        retriedCount: 0,
+        droppedCount: 0,
+        skippedCount: 0,
+        retainedFailedCount: 0,
+      };
     }
     const ctx = getCtx();
     isSyncingRef.current = true;
@@ -705,16 +1056,32 @@ export function useOfflineQueue<T extends BaseQueuedMutation>(
   }, [getCtx, mountedRef, syncHandlerRef]);
 
   const isOnline = useOnlineAutoSync(options.autoSyncOnOnline ?? true, flushQueue);
+  const earliestNextRetryAt = useMemo(() => findEarliestNextRetryAt(queue), [queue]);
+  const hasSyncHandler = options.syncHandler !== undefined;
+
+  useEffect(() => {
+    if (earliestNextRetryAt === null || !isOnline || isSyncing || !hasSyncHandler) return;
+    const delayMs = Math.min(Math.max(0, earliestNextRetryAt - nowRef.current()), MAX_TIMER_DELAY_MS);
+    const timerId = setTimeout(() => {
+      void flushQueue();
+    }, delayMs);
+    return () => clearTimeout(timerId);
+  }, [earliestNextRetryAt, isOnline, isSyncing, hasSyncHandler, flushQueue, nowRef]);
 
   return {
     isOnline,
-    pendingCount: queue.length,
+    pendingCount,
+    failedCount,
     isSyncing,
     queue,
     storageError,
     enqueue,
-    remove,
+    remove: discardItem,
+    retryItem,
+    discardItem,
     clear,
+    clearScope,
+    clearAll,
     flushQueue,
     syncQueue: flushQueue,
   };

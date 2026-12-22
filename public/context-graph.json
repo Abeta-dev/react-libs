@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1410,
-    "edges": 1958,
+    "nodes": 1424,
+    "edges": 1984,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 175
+      "symbolCount": 182
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -209,6 +209,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:Debouncer",
       "type": "Symbol",
       "name": "Debouncer",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "type": "Symbol",
+      "name": "EphemeralBlobEvictionReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "EphemeralBlobRegistry",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -335,6 +353,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
       "type": "Symbol",
       "name": "OfflineRetryQueue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
+      "type": "Symbol",
+      "name": "OfflineRetryStatus",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -683,6 +710,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "type": "Symbol",
+      "name": "computeOfflineBackoffMs",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "type": "Symbol",
       "name": "copyTextSafe",
@@ -713,6 +749,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:createDebouncer",
       "type": "Symbol",
       "name": "createDebouncer",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "createEphemeralBlobRegistry",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1375,7 +1420,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 177
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1386,7 +1431,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 46
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:BaseQueuedMutation",
@@ -1455,6 +1500,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
       "type": "Symbol",
       "name": "OfflineQueueDropReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueFailureReason",
+      "type": "Symbol",
+      "name": "OfflineQueueFailureReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueItemStatus",
+      "type": "Symbol",
+      "name": "OfflineQueueItemStatus",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
@@ -1691,7 +1754,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 695
+      "symbolCount": 704
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -2954,6 +3017,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "type": "Symbol",
+      "name": "EphemeralBlobEvictionReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "EphemeralBlobRegistry",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundary",
       "type": "Symbol",
       "name": "ErrorBoundary",
@@ -4007,6 +4088,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "type": "Symbol",
+      "name": "OfflineQueueFailureReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
+      "type": "Symbol",
+      "name": "OfflineQueueItemStatus",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueState",
       "type": "Symbol",
       "name": "OfflineQueueState",
@@ -4055,6 +4154,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
       "type": "Symbol",
       "name": "OfflineRetryQueue",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
+      "type": "Symbol",
+      "name": "OfflineRetryStatus",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -5816,6 +5924,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "type": "Symbol",
+      "name": "computeOfflineBackoffMs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "type": "Symbol",
       "name": "copyTextSafe",
@@ -5846,6 +5963,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:createDebouncer",
       "type": "Symbol",
       "name": "createDebouncer",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "createEphemeralBlobRegistry",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6751,7 +6877,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 177
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -7054,7 +7180,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 46
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks/use-toast",
@@ -13236,6 +13362,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -13302,6 +13438,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -13496,6 +13637,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -13512,6 +13658,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:createDebouncer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -13947,6 +14098,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -14008,6 +14169,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -14197,6 +14363,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -14213,6 +14384,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:createDebouncer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -14604,6 +14780,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueItemStatus",
       "relation": "exports_symbol"
     },
     {
@@ -15424,6 +15610,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundary",
       "relation": "exports_symbol"
     },
@@ -16009,6 +16205,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueState",
       "relation": "exports_symbol"
     },
@@ -16035,6 +16241,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -17014,6 +17225,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -17030,6 +17246,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createDebouncer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -17600,6 +17821,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -17661,6 +17892,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -17850,6 +18086,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -17866,6 +18107,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createDebouncer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -18564,6 +18810,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueDropReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
       "relation": "exports_symbol"
     },
     {
