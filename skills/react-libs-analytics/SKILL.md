@@ -14,7 +14,7 @@ npm install @abeta.dev/analytics
 ## Strict RSC vs Client Boundary
 
 - **Server / Node / RSC-Safe (`@abeta.dev/analytics`)**: zero `'use client'`, zero React runtime. Exports `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and types.
-- **Client Components (`@abeta.dev/analytics/react`)**: `'use client'`. Exports `AnalyticsProvider`, `useAnalytics`, `TrackArea`, and `PageViewTracker`.
+- **Client Components (`@abeta.dev/analytics/react`)**: `'use client'`. Exports `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`, and `useThrottledRoutePing`.
 
 ## Canonical Recipes
 

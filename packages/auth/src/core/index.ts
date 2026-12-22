@@ -52,3 +52,18 @@ export {
   generateCodeChallenge,
   isValidRedirectUrl,
 } from './pkce';
+export {
+  createOAuthStateStore,
+  type OAuthStateConsumeFailureReason,
+  type OAuthStateConsumeResult,
+  type OAuthStateStorage,
+  type OAuthStateStore,
+  type OAuthStateStoreOptions,
+} from './oauth-state-store';
+export {
+  createSessionHint,
+  type SessionHint,
+  type SessionHintListener,
+  type SessionHintOptions,
+  type SessionHintStorage,
+} from './session-hint';

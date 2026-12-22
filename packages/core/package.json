@@ -15,6 +15,9 @@
     "pwa",
     "csv",
     "xlsx",
+    "media",
+    "exif",
+    "thumbhash",
     "typescript",
     "abeta"
   ],
@@ -77,6 +80,16 @@
         "types": "./dist/hooks.d.cts",
         "default": "./dist/hooks.cjs"
       }
+    },
+    "./media": {
+      "import": {
+        "types": "./dist/media.d.ts",
+        "default": "./dist/media.js"
+      },
+      "require": {
+        "types": "./dist/media.d.cts",
+        "default": "./dist/media.cjs"
+      }
     }
   },
   "typesVersions": {
@@ -86,6 +99,9 @@
       ],
       "hooks": [
         "./dist/hooks.d.ts"
+      ],
+      "media": [
+        "./dist/media.d.ts"
       ]
     }
   },
