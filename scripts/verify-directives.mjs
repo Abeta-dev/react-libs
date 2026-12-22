@@ -186,6 +186,8 @@ const SCOPED_CHECKS = [
       'packages/ui/dist/responsive-dialog.cjs',
       'packages/ui/dist/accessible-tab-bar.js',
       'packages/ui/dist/accessible-tab-bar.cjs',
+      'packages/ui/dist/app-splash-screen.js',
+      'packages/ui/dist/app-splash-screen.cjs',
       'packages/ui/dist/error-boundary.js',
       'packages/ui/dist/error-boundary.cjs',
       'packages/ui/dist/empty-state.js',

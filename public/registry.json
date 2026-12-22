@@ -478,7 +478,7 @@
       "version": "0.34.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 49 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -718,7 +718,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 702,
+          "symbolCount": 707,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -956,6 +956,9 @@
             "InputProps",
             "InstallPwaBanner",
             "InstallPwaBannerProps",
+            "InstallPwaLabels",
+            "InstallPwaStorage",
+            "InstallPwaVariant",
             "InvalidDateValue",
             "Item",
             "ItemActions",
@@ -1036,10 +1039,12 @@
             "NavigationMenuList",
             "NavigationMenuTrigger",
             "NavigationMenuViewport",
+            "NetworkConnectionQuality",
             "NetworkRetryState",
             "NetworkRetryStateProps",
             "NetworkStatusBanner",
             "NetworkStatusBannerProps",
+            "NetworkStatusLabels",
             "NormalizeDecodedDatesOptions",
             "NormalizedDateOutput",
             "NumericValue",
@@ -1836,6 +1841,18 @@
           ]
         },
         {
+          "subpath": "./app-splash-screen",
+          "importPath": "@abeta.dev/ui/app-splash-screen",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "AppSplashScreen",
+            "AppSplashScreenProps"
+          ]
+        },
+        {
           "subpath": "./error-boundary",
           "importPath": "@abeta.dev/ui/error-boundary",
           "runtime": "client",
@@ -1938,10 +1955,13 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 2,
+          "symbolCount": 5,
           "symbols": [
             "InstallPwaBanner",
-            "InstallPwaBannerProps"
+            "InstallPwaBannerProps",
+            "InstallPwaLabels",
+            "InstallPwaStorage",
+            "InstallPwaVariant"
           ]
         },
         {
@@ -1950,12 +1970,14 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 4,
+          "symbolCount": 6,
           "symbols": [
+            "NetworkConnectionQuality",
             "NetworkRetryState",
             "NetworkRetryStateProps",
             "NetworkStatusBanner",
-            "NetworkStatusBannerProps"
+            "NetworkStatusBannerProps",
+            "NetworkStatusLabels"
           ]
         },
         {

@@ -7,7 +7,17 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Exported `@abeta.dev/ui/app-splash-screen` (`AppSplashScreen`, `AppSplashScreenProps`) as a standalone zero-Radix leaf subpath with `role="status"`, `aria-live="polite"`, `aria-busy="true"`, `motion-reduce:animate-none`, and standard HTML div attribute passthrough.
+- Enhanced `InstallPwaBanner` (`@abeta.dev/ui/install-pwa-banner`) with full optional i18n `labels`, SSR-safe persistent TTL snooze (`storage: "session" | "local"`, `snoozeTtlMs`), inline `variant="compact"` trigger + `useFocusTrap` focus-trapped `role="dialog"` sheet, and async install backpressure (`aria-busy`).
+- Enhanced `NetworkStatusBanner` (`@abeta.dev/ui/network-status-banner`) with `connectionQuality: "offline" | "slow" | "online"` alongside backward-compatible `isOnline`, state-aware `dismissible` + `onDismiss`, full optional i18n `labels`, and WCAG 2.2 AA semantic tokens across `NetworkStatusBanner` and `NetworkRetryState`.
+- Widened `EmptyState` `headingAs` (`@abeta.dev/ui/empty-state`) to `"h1" | "h2" | "h3" | "h4" | "h5"` (default `"h3"`), and exported `ErrorState` / `ErrorStateProps` on zero-Radix `@abeta.dev/ui/error-boundary`.
+
+### Changed
+- Decoupled `ErrorState`, `ErrorBoundary`, `EmptyState`, `InstallPwaBanner`, `NetworkStatusBanner`, and `NetworkRetryState` from `@radix-ui/react-slot` via shared `buttonVariants` (`packages/ui/src/forms/button-variants.ts`), bringing `@abeta.dev/ui` to 49 standalone UI micro-bundles and 26 zero-Radix leaf subpaths (`./chart` now requires only `recharts`).
+
 ### Fixed
+- Preserved `aria-disabled` styles in `buttonVariants` and default `role="alert"` on `ErrorState`, aligned `NetworkStatusBanner` dismissal key priority with active banner status transitions, clamped non-negative integer `pendingCount`, and raised dismiss button icon contrast to `>= 5.27:1` WCAG AA across light and dark themes.
 - Added `--color-abeta-accent-hover` and `--color-abeta-accent-hover-foreground` mappings to `theme.css` (matching `tokens-base.css`) and migrated hover, focus, active, and selected surface classes across `Calendar` (and `DatePickerWithRange`), `CommandItem` (and `AsyncSelect` / `Combobox`), `ContextMenu`, `Dialog`, `DropdownMenu`, `ExpiryAlertStrip`, `Item`, `Menubar`, `MultiSelect`, `NavigationMenu`, `Select`, and `Toggle` from `bg-accent` / `text-accent-foreground` to `bg-abeta-accent-hover` / `text-abeta-accent-hover-foreground` so host applications defining a saturated `--color-accent` never suffer WCAG AA contrast regressions.
 
 ## [0.34.0] - 2026-12-21

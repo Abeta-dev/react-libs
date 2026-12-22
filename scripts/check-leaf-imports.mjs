@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 21 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 26 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -56,16 +56,21 @@ const ZERO_RADIX_LEAVES = [
   'hooks',
   'hooks/use-toast',
   'accessible-tab-bar',
+  'app-splash-screen',
   'badge',
   'card',
   'chip',
   'countdown-undo-toast',
   'data-table',
+  'empty-state',
+  'error-boundary',
   'expiry-alert-strip',
   'info-tip',
   'input',
+  'install-pwa-banner',
   'mobile-bottom-nav',
   'native-select',
+  'network-status-banner',
   'pdf-canvas',
   'rag-badge',
   'range-inputs',
@@ -80,6 +85,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'dialog.js', allow: [] },
   { file: 'responsive-dialog.js', allow: [] },
   { file: 'accessible-tab-bar.js', allow: [] },
+  { file: 'app-splash-screen.js', allow: [] },
   { file: 'error-boundary.js', allow: [] },
   { file: 'empty-state.js', allow: [] },
   { file: 'rag-badge.js', allow: [] },
@@ -257,7 +263,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 21 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 26 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

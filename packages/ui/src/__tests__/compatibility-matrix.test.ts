@@ -174,7 +174,16 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     );
     const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
 
-    const zeroRadixLeaves = ["./mobile-bottom-nav", "./skeleton", "./textarea"] as const;
+    const zeroRadixLeaves = [
+      "./app-splash-screen",
+      "./empty-state",
+      "./error-boundary",
+      "./install-pwa-banner",
+      "./mobile-bottom-nav",
+      "./network-status-banner",
+      "./skeleton",
+      "./textarea",
+    ] as const;
     for (const sub of zeroRadixLeaves) {
       expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
