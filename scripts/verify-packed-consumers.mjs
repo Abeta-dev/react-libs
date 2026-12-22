@@ -342,6 +342,7 @@ const importTargets = [
   authPkgName,
   \`\${authPkgName}/core\`,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   analyticsPkgName,
   \`\${analyticsPkgName}/react\`,
@@ -413,6 +414,7 @@ const clientEntrypoints = [
   talentPkgName,
   authPkgName,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   \`\${analyticsPkgName}/react\`,
   \`\${pushPkgName}/react\`,
@@ -493,8 +495,9 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
-import { AuthClient, createAuthenticatedFetch, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClient, createAuthenticatedFetch, generateCodeChallenge, generateCodeVerifier, generateOAuthState, isValidRedirectUrl, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
 import { AuthClientProvider, ImpersonationBanner, useAuthClient } from '@abeta.dev/auth/react';
+import { ImpersonationBanner as LeafImpersonationBanner } from '@abeta.dev/auth/impersonation-banner';
 
 declare const authAdapter: AuthClientAdapter;
 declare const csrf: CsrfProvider;
@@ -504,6 +507,13 @@ const pushClient = new PushClient({
   transport: createBffPushTransport({ baseUrl: 'https://api.example.test' }),
 });
 const authClient = new AuthClient({ adapter: authAdapter, csrf });
+const oauthState: string = generateOAuthState();
+const pkceVerifier: string = generateCodeVerifier();
+const pkceChallenge: Promise<string> = generateCodeChallenge(pkceVerifier);
+const redirectSafe: boolean = isValidRedirectUrl('/dashboard');
+void oauthState;
+void pkceChallenge;
+void redirectSafe;
 
 function Inner() {
   const push = usePushClient();
@@ -514,6 +524,7 @@ function Inner() {
   return (
     <>
       <ImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} />
+      <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
     </>
   );

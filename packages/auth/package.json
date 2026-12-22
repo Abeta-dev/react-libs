@@ -80,6 +80,16 @@
         "default": "./dist/react.cjs"
       }
     },
+    "./impersonation-banner": {
+      "import": {
+        "types": "./dist/impersonation-banner.d.ts",
+        "default": "./dist/impersonation-banner.js"
+      },
+      "require": {
+        "types": "./dist/impersonation-banner.d.cts",
+        "default": "./dist/impersonation-banner.cjs"
+      }
+    },
     "./core/use-click-backpressure": {
       "import": {
         "types": "./dist/core/use-click-backpressure.d.ts",
@@ -98,6 +108,9 @@
       ],
       "react": [
         "./dist/react.d.ts"
+      ],
+      "impersonation-banner": [
+        "./dist/impersonation-banner.d.ts"
       ],
       "core/use-click-backpressure": [
         "./dist/core/use-click-backpressure.d.ts"

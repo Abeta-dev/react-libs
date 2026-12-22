@@ -6,8 +6,11 @@ import {
   getImpersonationRemainingMs,
   isImpersonationExpired,
   type ImpersonationClaim,
+  type ImpersonationMode,
 } from '../core/impersonation';
 import { SpinnerIcon } from '../icons/spinner-icon';
+
+export type { ImpersonationClaim, ImpersonationMode };
 
 export type ImpersonationBannerPlacement = 'top' | 'bottom' | 'inline';
 
@@ -42,6 +45,8 @@ export interface ImpersonationBannerProps
   subjectLabel?: string | undefined;
   /** Optional human-readable label for the acting operator (defaults to `claim.actorEmail ?? claim.actorId`). */
   actorLabel?: string | undefined;
+  /** Show the acting operator parenthetical after the impersonated subject (default: `true`). */
+  showActor?: boolean | undefined;
   /** Accessible landmark label for `role="region"` (overridden by `labels.ariaLabel`). */
   ariaLabel?: string | undefined;
   /** Label for the exit action button (overridden by `labels.exitLabel`). Default: `"End Session"`. */
@@ -204,15 +209,27 @@ interface ResolvedBannerCopy {
   formatRemaining: (remainingMs: number) => string;
 }
 
-function resolveBannerCopy(
-  claim: ImpersonationClaim,
-  isFullAccess: boolean,
-  subjectLabel: string | undefined,
-  actorLabel: string | undefined,
-  ariaLabel: string,
-  exitLabel: string,
-  labels: ImpersonationBannerLabels | undefined
-): ResolvedBannerCopy {
+interface ResolveBannerCopyInput {
+  claim: ImpersonationClaim;
+  isFullAccess: boolean;
+  subjectLabel: string | undefined;
+  actorLabel: string | undefined;
+  showActor: boolean;
+  ariaLabel: string;
+  exitLabel: string;
+  labels: ImpersonationBannerLabels | undefined;
+}
+
+function resolveBannerCopy({
+  claim,
+  isFullAccess,
+  subjectLabel,
+  actorLabel,
+  showActor,
+  ariaLabel,
+  exitLabel,
+  labels,
+}: ResolveBannerCopyInput): ResolvedBannerCopy {
   const displaySubject = subjectLabel?.trim() || claim.subjectId;
   const displayActor = actorLabel?.trim() || claim.actorEmail || claim.actorId;
   const formatActor = labels?.actorFormat ?? ((actor: string) => `(actor: ${actor})`);
@@ -228,10 +245,44 @@ function resolveBannerCopy(
     modeLabel,
     expiredLabel: labels?.expired ?? 'Expired',
     impersonatingPrefix: labels?.impersonatingPrefix ?? 'Impersonating',
-    actorText: formatActor(displayActor),
+    actorText: showActor ? formatActor(displayActor) : '',
     reasonPrefix: labels?.reasonPrefix ?? 'Reason:',
     formatRemaining: labels?.remainingTime ?? formatDefaultRemainingTime,
   };
+}
+
+interface ImpersonationExitButtonProps {
+  busy: boolean;
+  isFullAccess: boolean;
+  label: string;
+  onClick: () => void;
+}
+
+function ImpersonationExitButton({
+  busy,
+  isFullAccess,
+  label,
+  onClick,
+}: ImpersonationExitButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-busy={busy ? 'true' : undefined}
+      className={clsx(
+        'inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
+        isFullAccess
+          ? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
+          : 'border-border bg-card text-foreground hover:bg-muted'
+      )}
+    >
+      {busy ? (
+        <SpinnerIcon size={16} className="animate-spin motion-reduce:animate-none" />
+      ) : null}
+      <span>{label}</span>
+    </button>
+  );
 }
 
 /**
@@ -247,6 +298,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
       onExit,
       subjectLabel,
       actorLabel,
+      showActor = true,
       ariaLabel = 'Active impersonation session',
       exitLabel = 'End Session',
       labels,
@@ -266,15 +318,16 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
     const busy = isExiting || pendingExit;
     const { isExpired, remainingMs } = useImpersonationClock(claim, nowMs, onExpired);
     const isFullAccess = claim.mode === 'full';
-    const copy = resolveBannerCopy(
+    const copy = resolveBannerCopy({
       claim,
       isFullAccess,
       subjectLabel,
       actorLabel,
+      showActor,
       ariaLabel,
       exitLabel,
-      labels
-    );
+      labels,
+    });
 
     const handleExit = async () => {
       if (!onExit || busy || inFlightRef.current) {
@@ -353,10 +406,15 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
               {copy.impersonatingPrefix}{' '}
               <strong className="font-semibold" data-slot="impersonation-subject">
                 {copy.displaySubject}
-              </strong>{' '}
-              <span className="opacity-80" data-slot="impersonation-actor">
-                {copy.actorText}
-              </span>
+              </strong>
+              {showActor && copy.actorText.trim().length > 0 ? (
+                <>
+                  {' '}
+                  <span className="opacity-80" data-slot="impersonation-actor">
+                    {copy.actorText}
+                  </span>
+                </>
+              ) : null}
             </p>
 
             {claim.reason ? (
@@ -367,23 +425,12 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
           </div>
 
           {onExit ? (
-            <button
-              type="button"
+            <ImpersonationExitButton
+              busy={busy}
+              isFullAccess={isFullAccess}
+              label={copy.resolvedExitLabel}
               onClick={() => void handleExit()}
-              disabled={busy}
-              aria-busy={busy ? 'true' : undefined}
-              className={clsx(
-                'inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
-                isFullAccess
-                  ? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                  : 'border-border bg-card text-foreground hover:bg-muted'
-              )}
-            >
-              {busy ? (
-                <SpinnerIcon size={16} className="animate-spin motion-reduce:animate-none" />
-              ) : null}
-              <span>{copy.resolvedExitLabel}</span>
-            </button>
+            />
           ) : null}
         </div>
 

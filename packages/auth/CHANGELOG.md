@@ -5,6 +5,13 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Re-exported RFC 7636 PKCE and open-redirect helpers (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`) from `@abeta.dev/auth/core` (zero-React, SSR-safe).
+- Added dedicated zero-Radix `'use client'` leaf subpath `@abeta.dev/auth/impersonation-banner` exporting `ImpersonationBanner`, `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, and `ImpersonationMode`.
+- Added optional `showActor?: boolean` prop (default `true`) on `ImpersonationBanner` so consumers can hide the acting operator parenthetical cleanly without overriding `labels.actorFormat`.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

@@ -377,6 +377,27 @@ function checkCompiledLeafBundles() {
     }
   }
 
+  // Verify zero-Radix isolation on @abeta.dev/auth/impersonation-banner leaf (JS, CJS, DTS, DCTS)
+  for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
+    const relAuthLeaf = `packages/auth/dist/impersonation-banner${ext}`;
+    const fullAuthLeaf = join(ROOT, relAuthLeaf);
+    if (!existsSync(fullAuthLeaf)) {
+      fail(`Expected compiled @abeta.dev/auth/impersonation-banner leaf missing: ${relAuthLeaf}`);
+      continue;
+    }
+    const content = stripComments(readFileSync(fullAuthLeaf, 'utf8'));
+    const leaked = [...ZERO_RADIX_FORBIDDEN, '@abeta.dev/ui'].filter((dep) => {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
+      return re.test(content);
+    });
+    if (leaked.length > 0) {
+      fail(`${relAuthLeaf} leaks forbidden Radix/UI peer(s) into zero-Radix auth leaf: ${leaked.join(', ')}`);
+    }
+  }
+
   const esmReactRe = /from\s+['"]react(?:-dom)?['"/]/;
   const cjsReactRe = /require\(['"]react(?:-dom)?['"/]/;
   const esmUiRe = /from\s+['"]@abeta\.dev\/ui['"/]/;

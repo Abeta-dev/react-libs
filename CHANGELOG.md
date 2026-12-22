@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/auth/core` (Zero-React PKCE & OAuth URL Helpers):** Re-exported `generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, and `isValidRedirectUrl` directly from the pure, SSR-safe `@abeta.dev/auth/core` subpath so non-React and server/edge consumers can use RFC 7636 PKCE and open-redirect validation without pulling React or UI components.
+- **`@abeta.dev/auth/impersonation-banner` (Zero-Radix Leaf & `showActor` Prop):** Added the dedicated `'use client'` zero-Radix leaf subpath `@abeta.dev/auth/impersonation-banner` (`ImpersonationBanner`, `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, `ImpersonationMode`) verified by `scripts/verify-directives.mjs` (`packages/auth/dist/impersonation-banner.js` / `.cjs`) and `scripts/check-leaf-imports.mjs`, and added an optional `showActor?: boolean` prop (default `true`) on `ImpersonationBanner` to cleanly omit the acting operator label when not needed.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
