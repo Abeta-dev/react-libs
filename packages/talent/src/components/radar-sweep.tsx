@@ -49,7 +49,7 @@ export function RadarSweep({
       case "cyan":
         return "bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]";
       default:
-        return "bg-primary shadow-[0_0_8px_var(--primary)]";
+        return "bg-primary shadow-[0_0_8px_var(--color-primary)]";
     }
   };
 
@@ -80,13 +80,13 @@ export function RadarSweep({
             className="absolute inset-0 origin-center animate-[spin_4s_linear_infinite]"
             style={{
               background:
-                "conic-gradient(from 0deg at 50% 50%, transparent 0deg, color-mix(in srgb, var(--primary) 25%, transparent) 60deg, transparent 60.1deg)",
+                "conic-gradient(from 0deg at 50% 50%, transparent 0deg, color-mix(in srgb, var(--color-primary, var(--abeta-primary)) 25%, transparent) 60deg, transparent 60.1deg)",
             }}
           />
         )}
 
         {/* Center Target Dot */}
-        <div className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
+        <div className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_var(--color-primary)]" />
 
         {/* Blips / Radar Targets */}
         {blips.map((blip) => (

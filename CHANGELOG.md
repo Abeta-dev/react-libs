@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/ui` & `@abeta.dev/talent` (`tokens-base.css` semantic CSS token compatibility):** Replaced undefined bare CSS variables (`var(--border)`, `hsl(var(--primary)/0.15)`, `var(--primary)`, `var(--radius)`, `hsl(var(--sidebar-border))`, `hsl(var(--sidebar-accent))`, `var(--spacing-4)`, and unguarded `hsl(var(--primary))` / `hsl(var(--primary-foreground))`) in `SheetGrid`, `Slider`, `InputGroup`, `Sidebar`, `RadarSweep`, and `Calendar` stylesheets with semantic Tailwind v4 tokens (`--color-border`, `--color-primary`, `--color-primary-foreground`, `--radius-lg`, `--color-sidebar-border`, `--color-sidebar-accent`, `--spacing`) that resolve cleanly under both `@abeta.dev/ui/tokens-base.css` and `@abeta.dev/ui/theme.css`.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

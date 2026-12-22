@@ -172,7 +172,7 @@ function SheetHeaderRow<TData>({
               "relative select-none border-r border-border/60 last:border-r-0 font-semibold text-xs text-muted-foreground align-middle",
               cellPadClass,
               getColumnAlignClass(meta?.align),
-              pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]"
+              pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--color-border)]"
             )}
           >
             {headerContent}
@@ -235,7 +235,7 @@ function resolveBodyCellClass(options: {
     getColumnAlignClass(align),
     borderTone && TONE_BORDER_CLASS.get(borderTone),
     inRange ? "bg-primary/10" : cellTone && TONE_BG_CLASS.get(cellTone),
-    pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0_var(--border)]",
+    pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0_var(--color-border)]",
     pinnedLeft !== undefined && resolvePinnedBgClass(inRange, cellTone, isRowSelected),
     isActive && "ring-2 ring-inset ring-primary"
   );
@@ -366,7 +366,7 @@ function SheetTotalsFooter<TData>({
                 "border-r border-border/50 last:border-r-0 tabular-nums",
                 cellPadClass,
                 getColumnAlignClass(meta?.align),
-                pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]"
+                pinnedLeft !== undefined && "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--color-border)]"
               )}
             >
               {content}
