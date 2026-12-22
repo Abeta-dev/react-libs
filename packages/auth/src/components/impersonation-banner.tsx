@@ -115,15 +115,18 @@ function useImpersonationClock(
 
     let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
     let cancelled = false;
+    const timerClaim: ImpersonationClaim = {
+      actorId: '',
+      subjectId: '',
+      mode: 'read_only',
+      expiresAt,
+    };
 
     const tick = () => {
       if (cancelled) return;
       const now = Date.now();
       setClientNowMs(now);
-      const rem = getImpersonationRemainingMs(
-        { actorId: '', subjectId: '', mode: 'read_only', expiresAt },
-        now
-      );
+      const rem = getImpersonationRemainingMs(timerClaim, now);
       if (rem === undefined || rem <= 0) {
         return;
       }
@@ -231,7 +234,7 @@ function resolveBannerCopy({
   labels,
 }: ResolveBannerCopyInput): ResolvedBannerCopy {
   const displaySubject = subjectLabel?.trim() || claim.subjectId;
-  const displayActor = actorLabel?.trim() || claim.actorEmail || claim.actorId;
+  const displayActor = actorLabel?.trim() || claim.actorEmail?.trim() || claim.actorId.trim();
   const formatActor = labels?.actorFormat ?? ((actor: string) => `(actor: ${actor})`);
   const modeLabel = isFullAccess
     ? (labels?.fullAccess ?? 'Full access')
@@ -245,7 +248,7 @@ function resolveBannerCopy({
     modeLabel,
     expiredLabel: labels?.expired ?? 'Expired',
     impersonatingPrefix: labels?.impersonatingPrefix ?? 'Impersonating',
-    actorText: showActor ? formatActor(displayActor) : '',
+    actorText: showActor && displayActor.length > 0 ? formatActor(displayActor) : '',
     reasonPrefix: labels?.reasonPrefix ?? 'Reason:',
     formatRemaining: labels?.remainingTime ?? formatDefaultRemainingTime,
   };
@@ -315,6 +318,13 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
   ) {
     const [pendingExit, setPendingExit] = React.useState(false);
     const inFlightRef = React.useRef(false);
+    const isMountedRef = React.useRef(true);
+    React.useEffect(() => {
+      isMountedRef.current = true;
+      return () => {
+        isMountedRef.current = false;
+      };
+    }, []);
     const busy = isExiting || pendingExit;
     const { isExpired, remainingMs } = useImpersonationClock(claim, nowMs, onExpired);
     const isFullAccess = claim.mode === 'full';
@@ -329,7 +339,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
       labels,
     });
 
-    const handleExit = async () => {
+    const handleExit = React.useCallback(async () => {
       if (!onExit || busy || inFlightRef.current) {
         return;
       }
@@ -341,9 +351,15 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
         // Prevent unhandled click-handler rejections; callers manage error feedback.
       } finally {
         inFlightRef.current = false;
-        setPendingExit(false);
+        if (isMountedRef.current) {
+          setPendingExit(false);
+        }
       }
-    };
+    }, [busy, onExit]);
+
+    const handleExitClick = React.useCallback(() => {
+      void handleExit();
+    }, [handleExit]);
 
     const showRemaining = showCountdown && !isExpired && remainingMs !== undefined;
 
@@ -429,7 +445,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
               busy={busy}
               isFullAccess={isFullAccess}
               label={copy.resolvedExitLabel}
-              onClick={() => void handleExit()}
+              onClick={handleExitClick}
             />
           ) : null}
         </div>

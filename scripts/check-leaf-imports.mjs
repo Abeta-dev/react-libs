@@ -398,6 +398,27 @@ function checkCompiledLeafBundles() {
     }
   }
 
+  // Verify zero-React / zero-Radix type purity on @abeta.dev/auth/core DTS/DCTS outputs
+  for (const ext of ['.d.ts', '.d.cts']) {
+    const relAuthCoreDts = `packages/auth/dist/core${ext}`;
+    const fullAuthCoreDts = join(ROOT, relAuthCoreDts);
+    if (!existsSync(fullAuthCoreDts)) {
+      fail(`Expected compiled @abeta.dev/auth/core declaration missing: ${relAuthCoreDts}`);
+      continue;
+    }
+    const content = stripComments(readFileSync(fullAuthCoreDts, 'utf8'));
+    const leaked = ['react', 'react-dom', ...ZERO_RADIX_FORBIDDEN, '@abeta.dev/ui'].filter((dep) => {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
+      return re.test(content);
+    });
+    if (leaked.length > 0) {
+      fail(`${relAuthCoreDts} leaks forbidden React/Radix/UI type import(s) into pure core declaration: ${leaked.join(', ')}`);
+    }
+  }
+
   const esmReactRe = /from\s+['"]react(?:-dom)?['"/]/;
   const cjsReactRe = /require\(['"]react(?:-dom)?['"/]/;
   const esmUiRe = /from\s+['"]@abeta\.dev\/ui['"/]/;

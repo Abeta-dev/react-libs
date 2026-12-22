@@ -97,8 +97,8 @@ describe('@abeta.dev/auth/impersonation-banner leaf subpath', () => {
     expect(results.violations).toEqual([]);
   });
 
-  it('omits an empty actor span when labels.actorFormat returns an empty string', () => {
-    const { container } = render(
+  it('omits an empty actor span when labels.actorFormat returns an empty string or actor fields are blank', () => {
+    const { container, rerender } = render(
       <ImpersonationBanner
         claim={baseClaim}
         labels={{ actorFormat: () => '' }}
@@ -107,6 +107,41 @@ describe('@abeta.dev/auth/impersonation-banner leaf subpath', () => {
     );
 
     expect(container.querySelector('[data-slot="impersonation-actor"]')).toBeNull();
+
+    rerender(
+      <ImpersonationBanner
+        claim={{ actorId: '   ', subjectId: 'usr_target_100', mode: 'read_only' }}
+        nowMs={1_799_999_000_000}
+      />
+    );
+    expect(container.querySelector('[data-slot="impersonation-actor"]')).toBeNull();
+  });
+
+  it('guards against state updates when unmounted while async onExit is in flight', async () => {
+    let resolveExit: (() => void) | undefined;
+    const onExit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveExit = resolve;
+        })
+    );
+
+    const { unmount } = render(
+      <ImpersonationBanner
+        claim={baseClaim}
+        showActor={false}
+        onExit={onExit}
+        nowMs={1_799_999_000_000}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+    unmount();
+
+    await act(async () => {
+      resolveExit?.();
+    });
   });
 
   it('declares ./impersonation-banner in package.json exports and typesVersions', () => {
@@ -130,7 +165,11 @@ describe('@abeta.dev/auth/impersonation-banner leaf subpath', () => {
     ]);
   });
 
-  it('ships compiled dist/impersonation-banner.{js,cjs,d.ts,d.cts} with "use client" and zero @radix-ui/* imports', () => {
+  const hasCompiledBannerDist = existsSync(join(AUTH_DIST_DIR, 'impersonation-banner.js'));
+
+  it.skipIf(!hasCompiledBannerDist)(
+    'ships compiled dist/impersonation-banner.{js,cjs,d.ts,d.cts} with "use client" and zero @radix-ui/* imports',
+    () => {
     const esmPath = join(AUTH_DIST_DIR, 'impersonation-banner.js');
     const cjsPath = join(AUTH_DIST_DIR, 'impersonation-banner.cjs');
     const dtsPath = join(AUTH_DIST_DIR, 'impersonation-banner.d.ts');
@@ -155,5 +194,6 @@ describe('@abeta.dev/auth/impersonation-banner leaf subpath', () => {
       expect(stripped).not.toMatch(/(?:from\s+|import\s+|require\()['"]@radix-ui\//);
       expect(stripped).not.toMatch(/(?:from\s+|import\s+|require\()['"]@abeta\.dev\/ui['"/]/);
     }
-  });
+    }
+  );
 });

@@ -457,6 +457,23 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "ImpersonationBanner (showActor=false)",
+      element: (
+        <ImpersonationBanner
+          claim={{
+            actorId: "ops_1",
+            actorEmail: "ops@example.com",
+            subjectId: "usr_42",
+            mode: "read_only",
+            expiresAt: 1_800_000_000_000,
+          }}
+          subjectLabel="SSR Tenant"
+          showActor={false}
+          nowMs={1_799_000_000_000}
+        />
+      ),
+    },
+    {
       name: "RangeInputs",
       element: (
         <RangeInputs

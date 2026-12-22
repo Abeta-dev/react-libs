@@ -60,12 +60,24 @@ describe('@abeta.dev/auth/core PKCE & OAuth URL helpers (pure Node, zero React)'
     const dynamicVerifier = generateCodeVerifier(48);
     const dynamicChallenge = await generateCodeChallenge(dynamicVerifier);
     expect(dynamicChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    // RFC 7636 §4.1 verifier validation (43..128 unreserved ASCII characters)
+    await expect(generateCodeChallenge('')).rejects.toThrow(RangeError);
+    await expect(generateCodeChallenge('too-short')).rejects.toThrow(RangeError);
+    await expect(generateCodeChallenge('a'.repeat(42))).rejects.toThrow(RangeError);
+    await expect(generateCodeChallenge('a'.repeat(129))).rejects.toThrow(RangeError);
+    await expect(generateCodeChallenge(`${'a'.repeat(42)} `)).rejects.toThrow(RangeError);
+    await expect(generateCodeChallenge(`${'a'.repeat(42)}/`)).rejects.toThrow(RangeError);
   });
 
   it('validates redirect URLs safely in SSR and against open-redirect smuggling', () => {
     expect(isValidRedirectUrl('/dashboard')).toBe(true);
     expect(isValidRedirectUrl('/oauth/callback?code=abc#done')).toBe(true);
     expect(isValidRedirectUrl('https://app.example.com/callback', ['https://app.example.com'])).toBe(true);
+    // Normalizes valid origin casing and default ports while rejecting malformed allowlist entries
+    expect(isValidRedirectUrl('https://app.example.com/callback', ['HTTPS://APP.EXAMPLE.COM:443'])).toBe(true);
+    expect(isValidRedirectUrl('https://app.example.com/callback', ['https://app.example.com/path'])).toBe(false);
+    expect(isValidRedirectUrl('https://app.example.com/callback', ['https://user@app.example.com'])).toBe(false);
 
     // SSR without allowedOrigins fails closed for absolute URLs
     expect(isValidRedirectUrl('https://app.example.com/callback')).toBe(false);
@@ -73,18 +85,24 @@ describe('@abeta.dev/auth/core PKCE & OAuth URL helpers (pure Node, zero React)'
     expect(isValidRedirectUrl('https://app.example.com/callback', [])).toBe(false);
     expect(isValidRedirectUrl('https://evil.example/callback', ['https://app.example.com'])).toBe(false);
 
-    // Protocol smuggling, control characters, backslashes, userinfo, and path-normalized protocol-relative URLs
+    // Protocol smuggling, control characters, Unicode line separators, backslashes, userinfo, and path-normalized protocol-relative URLs
     expect(isValidRedirectUrl('//evil.example/cb')).toBe(false);
     expect(isValidRedirectUrl('/..//evil.example/cb')).toBe(false);
     expect(isValidRedirectUrl('/\\evil.example')).toBe(false);
     expect(isValidRedirectUrl('/\t/evil.example')).toBe(false);
+    expect(isValidRedirectUrl('/foo\u2028bar')).toBe(false);
+    expect(isValidRedirectUrl('/foo\u2029bar')).toBe(false);
     expect(isValidRedirectUrl('javascript:alert(1)')).toBe(false);
     expect(isValidRedirectUrl('data:text/html,hi')).toBe(false);
     expect(isValidRedirectUrl('https://evil.example@app.example.com/cb', ['https://app.example.com'])).toBe(false);
     expect(isValidRedirectUrl('')).toBe(false);
   });
 
-  it('ships compiled dist/core.{js,cjs} with PKCE helpers, zero React, zero Radix, and zero client directives', async () => {
+  const hasCompiledAuthCore = existsSync(join(AUTH_DIST_DIR, 'core.js'));
+
+  it.skipIf(!hasCompiledAuthCore)(
+    'ships compiled dist/core.{js,cjs} with PKCE helpers, zero React, zero Radix, and zero client directives',
+    async () => {
     const esmPath = join(AUTH_DIST_DIR, 'core.js');
     const cjsPath = join(AUTH_DIST_DIR, 'core.cjs');
 
@@ -110,5 +128,6 @@ describe('@abeta.dev/auth/core PKCE & OAuth URL helpers (pure Node, zero React)'
     expect(typeof compiledCjs.generateCodeVerifier).toBe('function');
     expect(typeof compiledCjs.generateCodeChallenge).toBe('function');
     expect(typeof compiledCjs.isValidRedirectUrl).toBe('function');
-  });
+    }
+  );
 });

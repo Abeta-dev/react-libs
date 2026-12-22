@@ -144,8 +144,18 @@ for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '
 // 2. Assert pure ESM import and runtime execution for @abeta.dev/core
 const core = await import(corePkgName);
 const coreUtils = await import(\`\${corePkgName}/utils\`);
-if (core.cn('px-2', 'px-4') !== 'px-4' || coreUtils.safeHttpUrl('javascript:alert(1)') !== null) {
-  throw new Error(\`\${corePkgName} failed pure utility verification.\`);
+if (
+  core.cn('px-2', 'px-4') !== 'px-4' ||
+  coreUtils.safeHttpUrl('javascript:alert(1)') !== null ||
+  !core.isValidEmail('ops@example.com') ||
+  !coreUtils.isValidPhone('9876543210', 'IN') ||
+  !coreUtils.validateRequired('ok', 'Field').isValid ||
+  !coreUtils.validatePositiveNumber(10, 'Qty').isValid ||
+  !coreUtils.validateDateRange('2026-04-01', '2026-04-02').isValid ||
+  !coreUtils.validateTimeRange('09:00', '10:00').isValid ||
+  !coreUtils.validatePassword('Pass1234!').isValid
+) {
+  throw new Error(\`\${corePkgName} failed pure utility & validator verification.\`);
 }
 
 // 3. Assert pure ESM import and runtime execution for @abeta.dev/india (Mod-36 checksum + FY 2026-27 paise tax)
@@ -358,7 +368,19 @@ const importTargets = [
 for (const specifier of importTargets) {
   await import(specifier);
 }
-console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths.\`);
+const authCoreMod = await import(\`\${authPkgName}/core\`);
+const packedVerifier = authCoreMod.generateCodeVerifier();
+const packedChallenge = await authCoreMod.generateCodeChallenge(packedVerifier);
+if (
+  typeof authCoreMod.generateOAuthState() !== 'string' ||
+  packedVerifier.length !== 43 ||
+  packedChallenge.length !== 43 ||
+  authCoreMod.isValidRedirectUrl('/dashboard') !== true ||
+  authCoreMod.isValidRedirectUrl('//evil.example') !== false
+) {
+  throw new Error(\`Packed \${authPkgName}/core PKCE runtime verification failed.\`);
+}
+console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths (incl. packed @abeta.dev/auth/core PKCE runtime check).\`);
 
 // 2. Verify @abeta.dev/ui CSS exports resolve and ship design tokens (incl. collision-free tokens-base.css)
 for (const cssSubpath of [\`\${uiPkgName}/style.css\`, \`\${uiPkgName}/theme.css\`]) {
@@ -479,7 +501,7 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
           exactOptionalPropertyTypes: true,
           verbatimModuleSyntax: true,
           erasableSyntaxOnly: true,
-          skipLibCheck: true,
+          skipLibCheck: false,
           noEmit: true,
         },
         include: ['verify-types.tsx'],
@@ -492,15 +514,27 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
   writeFileSync(
     join(fullFixture, 'verify-types.tsx'),
     `import * as pdfjsLib from 'pdfjs-dist';
+import { isValidEmail, validatePassword, type ValidationResult, type ValidationLanguage } from '@abeta.dev/core/utils';
+import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
+import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
-import { AuthClient, createAuthenticatedFetch, generateCodeChallenge, generateCodeVerifier, generateOAuthState, isValidRedirectUrl, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClient, AuthRefreshError, createAuthenticatedFetch, generateCodeChallenge, generateCodeVerifier, generateOAuthState, isValidRedirectUrl, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
 import { AuthClientProvider, ImpersonationBanner, useAuthClient } from '@abeta.dev/auth/react';
 import { ImpersonationBanner as LeafImpersonationBanner } from '@abeta.dev/auth/impersonation-banner';
 
 declare const authAdapter: AuthClientAdapter;
 declare const csrf: CsrfProvider;
+
+const lang: ValidationLanguage = 'en';
+const passCheck: ValidationResult = validatePassword('Pass1234', { language: lang });
+const emailOk: boolean = isValidEmail('user@example.com');
+const refreshErr = new AuthRefreshError('expired');
+const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
+void passCheck;
+void emailOk;
+void refreshErr;
 
 const pushClient = new PushClient({
   adapter: new MockPushAdapter(),
@@ -526,6 +560,8 @@ function Inner() {
       <ImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} />
       <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
+      <ErrorState {...errProps} />
+      <SkeletonList count={2} />
     </>
   );
 }
@@ -648,7 +684,7 @@ import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
-import { Skeleton } from '@abeta.dev/ui/skeleton';
+import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
 
 const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
@@ -692,6 +728,7 @@ export function TypecheckedZeroRadixApp() {
       <DataTable columns={[{ key: 'id', header: 'ID' }]} data={[{ id: '1' }]} />
       <PdfCanvasViewer file="/invoice.pdf" />
       <Skeleton className="h-4 w-24" />
+      <SkeletonList count={2} />
       <Textarea aria-label="Notes" defaultValue="" />
       <MobileBottomNav
         items={[{ id: 'home', label: 'Home', icon: DummyNavIcon }]}
@@ -743,7 +780,7 @@ import { NativeSelect } from '@abeta.dev/ui/native-select';
 import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
-import { Skeleton } from '@abeta.dev/ui/skeleton';
+import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
 
 const DummyNavIcon = ({ className }) => React.createElement('span', { className });

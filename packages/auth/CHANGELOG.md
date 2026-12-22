@@ -12,6 +12,10 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added dedicated zero-Radix `'use client'` leaf subpath `@abeta.dev/auth/impersonation-banner` exporting `ImpersonationBanner`, `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, and `ImpersonationMode`.
 - Added optional `showActor?: boolean` prop (default `true`) on `ImpersonationBanner` so consumers can hide the acting operator parenthetical cleanly without overriding `labels.actorFormat`.
 
+### Fixed
+- Enforced RFC 7636 §4.1 verifier validation (`43..128` unreserved ASCII characters) in `generateCodeChallenge`, blocked Unicode line/paragraph separators (`\u2028`/`\u2029`) and normalized pure `http:`/`https:` origin entries in `isValidRedirectUrl`.
+- Hardened `ImpersonationBanner` to omit empty actor spans when actor fields are blank, guard async `onExit` state updates against unmount, and avoid per-tick countdown timer allocations.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

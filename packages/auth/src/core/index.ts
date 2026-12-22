@@ -18,7 +18,7 @@ export type {
   PendingActivation,
   RefreshCoordinator,
 } from '../types/client';
-export { AuthClientError } from '../types/client';
+export { AuthClientError, AuthRefreshError } from '../types/client';
 export {
   decodeJwtPayload,
   getTokenSecondsRemaining,

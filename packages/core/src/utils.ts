@@ -33,3 +33,4 @@ export {
   printHtmlDocument,
   type PrintHtmlDocumentOptions,
 } from "./lib/print";
+export * from "./utils/validators";
