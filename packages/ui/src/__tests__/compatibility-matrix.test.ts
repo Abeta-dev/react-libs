@@ -217,7 +217,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     }
   });
 
-  it("exposes ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, and ./section-anchor-bar as zero-Radix leaves", () => {
+  it("exposes all 10 new data/input and content/layout zero-Radix leaves cleanly", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -226,7 +226,12 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     );
     const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
 
-    const contentLayoutLeaves = [
+    const newZeroRadixLeaves = [
+      "./country-picker",
+      "./percentage-split-editor",
+      "./async-combobox",
+      "./delta-pill",
+      "./sparkline",
       "./device-frame",
       "./markdown-inline",
       "./link-preview-card",
@@ -234,14 +239,16 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       "./section-anchor-bar",
     ] as const;
 
-    for (const sub of contentLayoutLeaves) {
+    for (const sub of newZeroRadixLeaves) {
       expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
     }
 
-    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/device-frame.js"));
+    const hasCompiledDist =
+      existsSync(join(UI_PKG_DIR, "dist/country-picker.js")) &&
+      existsSync(join(UI_PKG_DIR, "dist/device-frame.js"));
     if (hasCompiledDist) {
-      for (const sub of contentLayoutLeaves) {
+      for (const sub of newZeroRadixLeaves) {
         const target = UI_PKG.exports[sub];
         if (!target || typeof target === "string") continue;
         const actual = new Set([

@@ -40,6 +40,7 @@ const PACKAGE_DEFS = [
       { subpath: '.', file: 'packages/core/src/index.ts' },
       { subpath: './utils', file: 'packages/core/src/utils.ts' },
       { subpath: './hooks', file: 'packages/core/src/hooks/index.ts' },
+      { subpath: './media', file: 'packages/core/src/media/index.ts' },
     ],
   },
   {
@@ -48,7 +49,7 @@ const PACKAGE_DEFS = [
     manifest: 'packages/ui/package.json',
     readme: 'packages/ui/README.md',
     skill: 'skills/react-libs-ui/SKILL.md',
-    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 32 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./utils & ./hooks Facades over @abeta.dev/core, and 55 standalone UI micro-bundles.',
+    role: 'Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 37 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 60 standalone UI micro-bundles.',
     barrels: [
       { subpath: '.', file: 'packages/ui/src/index.ts' },
       { subpath: './utils', file: 'packages/ui/src/utils.ts' },
@@ -104,6 +105,11 @@ const PACKAGE_DEFS = [
       { subpath: './skeleton', file: 'packages/ui/src/feedback/skeleton.tsx' },
       { subpath: './label', file: 'packages/ui/src/forms/label.tsx' },
       { subpath: './textarea', file: 'packages/ui/src/forms/textarea.tsx' },
+      { subpath: './country-picker', file: 'packages/ui/src/forms/country-picker.tsx' },
+      { subpath: './percentage-split-editor', file: 'packages/ui/src/forms/percentage-split-editor.tsx' },
+      { subpath: './async-combobox', file: 'packages/ui/src/forms/async-combobox.tsx' },
+      { subpath: './delta-pill', file: 'packages/ui/src/data-display/delta-pill.tsx' },
+      { subpath: './sparkline', file: 'packages/ui/src/data-display/sparkline.tsx' },
       { subpath: './device-frame', file: 'packages/ui/src/layout/device-frame.tsx' },
       { subpath: './markdown-inline', file: 'packages/ui/src/data-display/markdown-inline.tsx' },
       { subpath: './link-preview-card', file: 'packages/ui/src/data-display/link-preview-card.tsx' },
@@ -214,7 +220,7 @@ function inferSubpathRuntime(pkgName, subpath) {
     subpath === './utils' ||
     subpath === './core' ||
     subpath === './analytics' ||
-    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils')) ||
+    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils' || subpath === './media')) ||
     (pkgName === '@abeta.dev/india' && subpath === '.') ||
     (pkgName === '@abeta.dev/analytics' && subpath === '.') ||
     (pkgName === '@abeta.dev/push' && (subpath === '.' || subpath === './fcm')) ||
@@ -268,6 +274,7 @@ function extractExportedSymbols(relFile, visited = new Set()) {
     '@abeta.dev/core': 'packages/core/src/index.ts',
     '@abeta.dev/core/utils': 'packages/core/src/utils.ts',
     '@abeta.dev/core/hooks': 'packages/core/src/hooks/index.ts',
+    '@abeta.dev/core/media': 'packages/core/src/media/index.ts',
   };
   const starRe = /export\s+\*\s+from\s+['"]([^'"]+)['"]/g;
   while ((m = starRe.exec(content)) !== null) {

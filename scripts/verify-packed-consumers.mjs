@@ -144,6 +144,10 @@ for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '
 // 2. Assert pure ESM import and runtime execution for @abeta.dev/core
 const core = await import(corePkgName);
 const coreUtils = await import(\`\${corePkgName}/utils\`);
+const coreMedia = await import(\`\${corePkgName}/media\`);
+const sampleHash = coreMedia.rgbaToThumbHash(8, 8, new Uint8Array(8 * 8 * 4).fill(255));
+const sampleB64 = coreMedia.encodeThumbHashBase64(sampleHash);
+const samplePngUrl = coreMedia.thumbHashToDataUrl(coreMedia.decodeThumbHashBase64(sampleB64));
 if (
   core.cn('px-2', 'px-4') !== 'px-4' ||
   coreUtils.safeHttpUrl('javascript:alert(1)') !== null ||
@@ -153,9 +157,11 @@ if (
   !coreUtils.validatePositiveNumber(10, 'Qty').isValid ||
   !coreUtils.validateDateRange('2026-04-01', '2026-04-02').isValid ||
   !coreUtils.validateTimeRange('09:00', '10:00').isValid ||
-  !coreUtils.validatePassword('Pass1234!').isValid
+  !coreUtils.validatePassword('Pass1234!').isValid ||
+  coreMedia.readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9])) !== 1 ||
+  !samplePngUrl.startsWith('data:image/png;base64,')
 ) {
-  throw new Error(\`\${corePkgName} failed pure utility & validator verification.\`);
+  throw new Error(\`\${corePkgName} failed pure utility, validator, or media verification.\`);
 }
 
 // 3. Assert pure ESM import and runtime execution for @abeta.dev/india (Mod-36 checksum + FY 2026-27 paise tax)
@@ -223,7 +229,7 @@ if (!rscCheck.found || !rscCheck.rscSafe) {
 }
 
 // 7. Assert dist/index.js (ESM) and dist/index.cjs (CJS) have NO 'use client' directive
-for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
+for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, \`\${corePkgName}/media\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
   const esmEntry = fileURLToPath(import.meta.resolve(pkgName));
   const cjsEntry = require.resolve(pkgName);
   for (const [format, entryPath] of [['ESM', esmEntry], ['CJS', cjsEntry]]) {
@@ -310,6 +316,7 @@ const importTargets = [
   corePkgName,
   \`\${corePkgName}/utils\`,
   \`\${corePkgName}/hooks\`,
+  \`\${corePkgName}/media\`,
   uiPkgName,
   \`\${uiPkgName}/utils\`,
   \`\${uiPkgName}/hooks\`,
@@ -345,6 +352,11 @@ const importTargets = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/country-picker\`,
+  \`\${uiPkgName}/percentage-split-editor\`,
+  \`\${uiPkgName}/async-combobox\`,
+  \`\${uiPkgName}/delta-pill\`,
+  \`\${uiPkgName}/sparkline\`,
   \`\${uiPkgName}/device-frame\`,
   \`\${uiPkgName}/markdown-inline\`,
   \`\${uiPkgName}/link-preview-card\`,
@@ -438,6 +450,11 @@ const clientEntrypoints = [
   \`\${uiPkgName}/skeleton\`,
   \`\${uiPkgName}/label\`,
   \`\${uiPkgName}/textarea\`,
+  \`\${uiPkgName}/country-picker\`,
+  \`\${uiPkgName}/percentage-split-editor\`,
+  \`\${uiPkgName}/async-combobox\`,
+  \`\${uiPkgName}/delta-pill\`,
+  \`\${uiPkgName}/sparkline\`,
   \`\${uiPkgName}/device-frame\`,
   \`\${uiPkgName}/markdown-inline\`,
   \`\${uiPkgName}/link-preview-card\`,
@@ -461,6 +478,7 @@ const clientEntrypoints = [
 const universalEntrypoints = [
   corePkgName,
   \`\${corePkgName}/utils\`,
+  \`\${corePkgName}/media\`,
   \`\${uiPkgName}/utils\`,
   indiaPkgName,
   \`\${authPkgName}/core\`,
@@ -529,6 +547,22 @@ console.log('✅ Fixture 2 directive boundaries passed across all 9 packages (ES
     join(fullFixture, 'verify-types.tsx'),
     `import * as pdfjsLib from 'pdfjs-dist';
 import { isValidEmail, validatePassword, type ValidationResult, type ValidationLanguage } from '@abeta.dev/core/utils';
+import {
+  compressImageBlob,
+  computeTargetDimensions,
+  createImageCompressWorkerHandler,
+  decodeThumbHashBase64,
+  encodeThumbHashBase64,
+  readJpegExifOrientation,
+  rgbaToThumbHash,
+  shouldFallbackWebpToPng,
+  thumbHashToApproximateAspectRatio,
+  thumbHashToAverageRgba,
+  thumbHashToDataUrl,
+  thumbHashToRgba,
+  type CompressImageOptions,
+  type CompressedImageResult,
+} from '@abeta.dev/core/media';
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
@@ -544,10 +578,30 @@ declare const csrf: CsrfProvider;
 const lang: ValidationLanguage = 'en';
 const passCheck: ValidationResult = validatePassword('Pass1234', { language: lang });
 const emailOk: boolean = isValidEmail('user@example.com');
+const mediaOpts: CompressImageOptions = { maxDimension: 1280, quality: 0.8 };
+const mediaOrient: number = readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+const mediaFallback: boolean = shouldFallbackWebpToPng('image/webp', 'Safari/605.1.15');
+const mediaDims = computeTargetDimensions(1600, 1200, 800);
+const thumbBytes = rgbaToThumbHash(4, 4, new Uint8Array(64));
+const thumbUrl = thumbHashToDataUrl(decodeThumbHashBase64(encodeThumbHashBase64(thumbBytes)));
+const thumbAvg = thumbHashToAverageRgba(thumbBytes);
+const thumbRatio = thumbHashToApproximateAspectRatio(thumbBytes);
+const thumbRgba = thumbHashToRgba(thumbBytes);
+const workerHandler = createImageCompressWorkerHandler({ defaultOptions: mediaOpts });
+const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<CompressedImageResult> = compressImageBlob;
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
 void passCheck;
 void emailOk;
+void mediaOrient;
+void mediaFallback;
+void mediaDims;
+void thumbUrl;
+void thumbAvg;
+void thumbRatio;
+void thumbRgba;
+void workerHandler;
+void compressRef;
 void refreshErr;
 
 const pushClient = new PushClient({
@@ -652,7 +706,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 27 zero-Radix subpaths incl. range-slider, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 37 zero-Radix subpaths incl. range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -706,6 +760,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { CountryPicker } from '@abeta.dev/ui/country-picker';
+import { PercentageSplitEditor } from '@abeta.dev/ui/percentage-split-editor';
+import { AsyncCombobox } from '@abeta.dev/ui/async-combobox';
+import { DeltaPill } from '@abeta.dev/ui/delta-pill';
+import { Sparkline } from '@abeta.dev/ui/sparkline';
 import { DeviceFrame } from '@abeta.dev/ui/device-frame';
 import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
 import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
@@ -756,6 +815,15 @@ export function TypecheckedZeroRadixApp() {
       <Skeleton className="h-4 w-24" />
       <SkeletonList count={2} />
       <Textarea aria-label="Notes" defaultValue="" />
+      <CountryPicker label="Country" defaultValue="IN" />
+      <PercentageSplitEditor
+        legend="Split"
+        options={[{ value: 'us', label: 'United States' }]}
+        defaultRows={[{ key: 'us', percentage: 100 }]}
+      />
+      <AsyncCombobox label="Search" onSearch={async () => []} />
+      <DeltaPill value={12.4} />
+      <Sparkline data={[4, 8, 6, 12]} showLastDot />
       <MobileBottomNav
         items={[{ id: 'home', label: 'Home', icon: DummyNavIcon }]}
         activeId="home"
@@ -784,7 +852,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 32 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas, feedback & content/layout leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 37 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -830,6 +898,11 @@ import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { MobileBottomNav } from '@abeta.dev/ui/mobile-bottom-nav';
 import { Skeleton, SkeletonList } from '@abeta.dev/ui/skeleton';
 import { Textarea } from '@abeta.dev/ui/textarea';
+import { CountryPicker } from '@abeta.dev/ui/country-picker';
+import { PercentageSplitEditor } from '@abeta.dev/ui/percentage-split-editor';
+import { AsyncCombobox } from '@abeta.dev/ui/async-combobox';
+import { DeltaPill } from '@abeta.dev/ui/delta-pill';
+import { Sparkline } from '@abeta.dev/ui/sparkline';
 import { DeviceFrame } from '@abeta.dev/ui/device-frame';
 import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
 import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
@@ -881,6 +954,15 @@ export function ZeroPeerApp() {
     React.createElement(PdfCanvasViewer, { file: '/invoice.pdf' }),
     React.createElement(Skeleton, { className: 'h-4 w-24' }),
     React.createElement(Textarea, { 'aria-label': 'Notes', defaultValue: '' }),
+    React.createElement(CountryPicker, { label: 'Country', defaultValue: 'IN' }),
+    React.createElement(PercentageSplitEditor, {
+      legend: 'Split',
+      options: [{ value: 'us', label: 'United States' }],
+      defaultRows: [{ key: 'us', percentage: 100 }],
+    }),
+    React.createElement(AsyncCombobox, { label: 'Async Search', onSearch: async () => [] }),
+    React.createElement(DeltaPill, { value: 12.4 }),
+    React.createElement(Sparkline, { data: [4, 8, 6, 12], showLastDot: true }),
     React.createElement(MobileBottomNav, {
       items: [{ id: 'home', label: 'Home', icon: DummyNavIcon }],
       activeId: 'home',

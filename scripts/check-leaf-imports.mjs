@@ -57,12 +57,15 @@ const ZERO_RADIX_LEAVES = [
   'hooks/use-toast',
   'accessible-tab-bar',
   'app-splash-screen',
+  'async-combobox',
   'badge',
   'card',
   'chip',
   'composer-command-menu',
   'countdown-undo-toast',
+  'country-picker',
   'data-table',
+  'delta-pill',
   'device-frame',
   'empty-state',
   'error-boundary',
@@ -76,12 +79,14 @@ const ZERO_RADIX_LEAVES = [
   'native-select',
   'network-status-banner',
   'pdf-canvas',
+  'percentage-split-editor',
   'rag-badge',
   'range-inputs',
   'range-slider',
   'responsive-dialog',
   'section-anchor-bar',
   'skeleton',
+  'sparkline',
   'table',
   'textarea',
 ];
@@ -126,6 +131,11 @@ const UI_LEAF_BUNDLES = [
   { file: 'skeleton.js', allow: [] },
   { file: 'label.js', allow: [] },
   { file: 'textarea.js', allow: [] },
+  { file: 'country-picker.js', allow: [] },
+  { file: 'percentage-split-editor.js', allow: [] },
+  { file: 'async-combobox.js', allow: [] },
+  { file: 'delta-pill.js', allow: [] },
+  { file: 'sparkline.js', allow: [] },
   { file: 'device-frame.js', allow: [] },
   { file: 'markdown-inline.js', allow: [] },
   { file: 'link-preview-card.js', allow: [] },
@@ -140,6 +150,8 @@ const SERVER_PURE_BUNDLES = [
   'packages/core/dist/index.cjs',
   'packages/core/dist/utils.js',
   'packages/core/dist/utils.cjs',
+  'packages/core/dist/media.js',
+  'packages/core/dist/media.cjs',
   'packages/ui/dist/utils.js',
   'packages/ui/dist/utils.cjs',
   'packages/india/dist/index.js',
@@ -275,7 +287,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 32 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 37 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

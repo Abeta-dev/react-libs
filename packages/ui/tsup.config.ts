@@ -88,6 +88,11 @@ const LEAF_BATCH_B: Record<string, string> = {
 };
 
 const LEAF_BATCH_C: Record<string, string> = {
+  "country-picker": "src/forms/country-picker.tsx",
+  "percentage-split-editor": "src/forms/percentage-split-editor.tsx",
+  "async-combobox": "src/forms/async-combobox.tsx",
+  "delta-pill": "src/data-display/delta-pill.tsx",
+  sparkline: "src/data-display/sparkline.tsx",
   "device-frame": "src/layout/device-frame.tsx",
   "markdown-inline": "src/data-display/markdown-inline.tsx",
   "link-preview-card": "src/data-display/link-preview-card.tsx",
@@ -103,7 +108,7 @@ export default defineConfig((options) => {
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
     // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
-    // 32 zero-Radix leaf subpaths require zero Radix peers)
+    // 37 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",
@@ -156,7 +161,7 @@ export default defineConfig((options) => {
         cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_B));
       },
     },
-    // 1d. Standalone Client Leaf Micro-Bundles (Batch C — Zero-Radix Content & Layout Leaves)
+    // 1d. Standalone Client Leaf Micro-Bundles (Batch C — Zero-Radix Data/Input & Content/Layout Leaves)
     {
       entry: LEAF_BATCH_C,
       format: ["esm", "cjs"],

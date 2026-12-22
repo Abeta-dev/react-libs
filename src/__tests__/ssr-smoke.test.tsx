@@ -111,6 +111,10 @@ import {
   useOfflineQueue as coreUseOfflineQueue,
   useConnectionQuality as coreUseConnectionQuality,
   useTableKeyboardNav as coreUseTableKeyboardNav,
+  useSignedUrlCache as coreUseSignedUrlCache,
+  useLinkPreviewExtractor as coreUseLinkPreviewExtractor,
+  useDwellReadObserver as coreUseDwellReadObserver,
+  useReverseScrollAnchor as coreUseReverseScrollAnchor,
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
@@ -120,6 +124,11 @@ import { InfoTip } from "../../packages/ui/src/overlays/info-tip";
 import { Chip, ChipGroup } from "../../packages/ui/src/forms/chip";
 import { NativeSelect } from "../../packages/ui/src/forms/native-select";
 import { CountdownUndoToast } from "../../packages/ui/src/feedback/countdown-undo-toast";
+import { CountryPicker } from "../../packages/ui/src/forms/country-picker";
+import { PercentageSplitEditor } from "../../packages/ui/src/forms/percentage-split-editor";
+import { AsyncCombobox } from "../../packages/ui/src/forms/async-combobox";
+import { DeltaPill } from "../../packages/ui/src/data-display/delta-pill";
+import { Sparkline } from "../../packages/ui/src/data-display/sparkline";
 import { DeviceFrame } from "../../packages/ui/src/layout/device-frame";
 import { MarkdownInline } from "../../packages/ui/src/data-display/markdown-inline";
 import { LinkPreviewCard } from "../../packages/ui/src/data-display/link-preview-card";
@@ -541,6 +550,24 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "CountryPicker",
+      element: <CountryPicker label="SSR Country" defaultValue="IN" />,
+    },
+    {
+      name: "PercentageSplitEditor",
+      element: (
+        <PercentageSplitEditor
+          legend="SSR Split"
+          options={[
+            { value: "us", label: "United States" },
+            { value: "in", label: "India" },
+          ]}
+          defaultRows={[{ key: "us", percentage: 60 }]}
+          showNormalize
+        />
+      ),
+    },
+    {
       name: "RangeSlider",
       element: (
         <RangeSlider
@@ -550,6 +577,23 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           onChange={() => {}}
         />
       ),
+    },
+    {
+      name: "AsyncCombobox",
+      element: (
+        <AsyncCombobox
+          label="SSR Async Search"
+          onSearch={async () => []}
+        />
+      ),
+    },
+    {
+      name: "DeltaPill",
+      element: <DeltaPill value={12.4} />,
+    },
+    {
+      name: "Sparkline",
+      element: <Sparkline data={[10, 15, 13, 22, 28]} showLastDot />,
     },
     {
       name: "AppSplashScreen",
@@ -785,9 +829,25 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     });
     const connection = coreUseConnectionQuality();
     const tableNav = coreUseTableKeyboardNav({ rowCount: 3 });
+    const signedUrls = coreUseSignedUrlCache({
+      resolveBatch: async () => ({}),
+      ids: [],
+      enabled: true,
+    });
+    const linkPreview = coreUseLinkPreviewExtractor({
+      text: "Docs at https://abeta.dev/docs",
+      fetchPreview: async () => null,
+      enabled: true,
+    });
+    const dwellRead = coreUseDwellReadObserver({
+      onRead: () => {},
+      enabled: true,
+    });
+    const scrollAnchor = coreUseReverseScrollAnchor<HTMLDivElement>();
 
     return (
       <div
+        ref={scrollAnchor.containerRef}
         data-testid="hydration-root"
         data-stored={stored}
         data-platform={platform.platformName}
@@ -797,8 +857,11 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         data-online={String(offline.isOnline)}
         data-conn-quality={connection.quality}
         data-nav-index={String(tableNav.activeIndex)}
+        data-signed-size={String(signedUrls.entries.size)}
+        data-preview-url={linkPreview.url ?? ""}
+        data-near-bottom={String(scrollAnchor.isNearBottom)}
       >
-        <span>{stored}</span>
+        <span ref={dwellRead.getRef("ssr-msg")}>{stored}</span>
         <span>{platform.platformName}</span>
         <span>{offline.isOnline ? "online" : "offline"}</span>
         <span>{connection.quality}</span>
