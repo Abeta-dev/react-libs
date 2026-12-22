@@ -64,17 +64,59 @@ const PINNED_TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
   ["info", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-info)_5%)]"],
 ]);
 
+const PINNED_SELECTED_TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
+  [
+    "success",
+    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-success)_5%),var(--color-primary)_5%)]",
+  ],
+  [
+    "warning",
+    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-warning)_10%),var(--color-primary)_5%)]",
+  ],
+  [
+    "danger",
+    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%),var(--color-primary)_5%)]",
+  ],
+  [
+    "info",
+    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-info)_5%),var(--color-primary)_5%)]",
+  ],
+]);
+
 function resolvePinnedBgClass(
   inRange: boolean,
-  cellTone: DataSheetRowTone | undefined,
+  rowTone: DataSheetRowTone | undefined,
   isRowSelected: boolean
 ): string {
   if (inRange) return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
-  if (cellTone) return PINNED_TONE_BG_CLASS.get(cellTone) ?? "sm:bg-background";
+  if (rowTone && isRowSelected) {
+    return PINNED_SELECTED_TONE_BG_CLASS.get(rowTone) ?? "sm:bg-background";
+  }
+  if (rowTone) return PINNED_TONE_BG_CLASS.get(rowTone) ?? "sm:bg-background";
   if (isRowSelected) {
     return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_5%)]";
   }
   return "sm:bg-background";
+}
+
+function resolveBodyRowClass(
+  activeTone: DataSheetRowTone | undefined,
+  isRowSelected: boolean
+): string {
+  return cn(
+    "border-b border-border/70 transition-colors hover:bg-muted/40",
+    activeTone ? TONE_BG_CLASS.get(activeTone) : isRowSelected && "bg-primary/5"
+  );
+}
+
+function resolveCellOverlayBg(
+  inRange: boolean,
+  rowTone: DataSheetRowTone | undefined,
+  isRowSelected: boolean
+): string | undefined {
+  if (inRange) return "bg-primary/10";
+  if (isRowSelected && rowTone) return "bg-primary/5";
+  return undefined;
 }
 
 function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string {
@@ -221,22 +263,22 @@ function resolveBodyCellClass(options: {
   cellPadClass: string;
   align: DataSheetColumnMeta["align"];
   borderTone: DataSheetRowTone | undefined;
-  cellTone: DataSheetRowTone | undefined;
+  rowTone: DataSheetRowTone | undefined;
   inRange: boolean;
   pinnedLeft: number | undefined;
   isRowSelected: boolean;
   isActive: boolean;
 }): string {
-  const { cellPadClass, align, borderTone, cellTone, inRange, pinnedLeft, isRowSelected, isActive } =
+  const { cellPadClass, align, borderTone, rowTone, inRange, pinnedLeft, isRowSelected, isActive } =
     options;
   return cn(
     "border-r border-border/40 last:border-r-0 align-middle text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     cellPadClass,
     getColumnAlignClass(align),
     borderTone && TONE_BORDER_CLASS.get(borderTone),
-    inRange ? "bg-primary/10" : cellTone && TONE_BG_CLASS.get(cellTone),
+    resolveCellOverlayBg(inRange, rowTone, isRowSelected),
     pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0_var(--border)]",
-    pinnedLeft !== undefined && resolvePinnedBgClass(inRange, cellTone, isRowSelected),
+    pinnedLeft !== undefined && resolvePinnedBgClass(inRange, rowTone, isRowSelected),
     isActive && "ring-2 ring-inset ring-primary"
   );
 }
@@ -267,10 +309,7 @@ function SheetBodyRowInner<TData>({
       aria-rowindex={ariaRowIndex}
       data-state={isRowSelected ? "selected" : undefined}
       data-tone={activeTone}
-      className={cn(
-        "border-b border-border/70 transition-colors hover:bg-muted/40",
-        isRowSelected && "bg-primary/5"
-      )}
+      className={resolveBodyRowClass(activeTone, isRowSelected)}
     >
       {cells.map((cell, colIndex) => {
         const coord: SheetCellCoord = { row: rowIndex, col: colIndex };
@@ -280,7 +319,6 @@ function SheetBodyRowInner<TData>({
         const isDefaultFocusable = isDefaultFocusableRow && colIndex === 0;
         const inRange = selectedMinCol !== -1 && colIndex >= selectedMinCol && colIndex <= selectedMaxCol;
         const borderTone = colIndex === 0 ? activeTone : undefined;
-        const cellTone = colIndex === 0 || colIndex === toneAnnounceCol ? activeTone : undefined;
         const showToneText = colIndex === toneAnnounceCol && Boolean(activeTone) && Boolean(toneLabel);
 
         return (
@@ -305,7 +343,7 @@ function SheetBodyRowInner<TData>({
               cellPadClass,
               align: meta?.align,
               borderTone,
-              cellTone,
+              rowTone: activeTone,
               inRange,
               pinnedLeft,
               isRowSelected,

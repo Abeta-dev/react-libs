@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/ui/data-sheet` (`getRowTone` full-row tinting):** Applied semantic row tone background classes across the full `<tr>` and all pinned/unpinned cells (preserving opaque desktop `color-mix` compositing on sticky pinned columns and clean row-selection highlight composition), while keeping the left accent border strictly on cell 0 and the `sr-only` tone announcement once per row on the first data cell.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
