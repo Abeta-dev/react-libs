@@ -108,7 +108,7 @@
 /* ───────── Today styling ───────── */
 
 .rdp-today .rdp-day_button {
-  border: 1px solid hsl(var(--primary));
+  border: 1px solid var(--color-primary, var(--abeta-primary, hsl(var(--primary))));
   background-color: transparent;
 }
 
@@ -121,15 +121,15 @@
   height: 4px;
   transform: translateX(-50%);
   border-radius: 9999px;
-  background-color: hsl(var(--primary));
+  background-color: var(--color-primary, var(--abeta-primary, hsl(var(--primary))));
 }
 
 .rdp-today.rdp-selected .rdp-day_button {
   border: none;
-  background-color: hsl(var(--primary)) !important;
-  color: hsl(var(--primary-foreground)) !important;
+  background-color: var(--color-primary, var(--abeta-primary, hsl(var(--primary)))) !important;
+  color: var(--color-primary-foreground, var(--abeta-primary-foreground, hsl(var(--primary-foreground)))) !important;
 }
 
 .rdp-today-dot.rdp-selected .rdp-day_button::after {
-  background-color: hsl(var(--primary-foreground));
+  background-color: var(--color-primary-foreground, var(--abeta-primary-foreground, hsl(var(--primary-foreground))));
 }

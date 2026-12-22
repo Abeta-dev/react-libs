@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1416,
-    "edges": 1970,
+    "nodes": 1425,
+    "edges": 1996,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 175
+      "symbolCount": 182
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -272,6 +272,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:InAppWebViewInfo",
       "type": "Symbol",
       "name": "InAppWebViewInfo",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
+      "type": "Symbol",
+      "name": "InvalidDateValue",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1187,6 +1196,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "type": "Symbol",
+      "name": "safeImageUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "type": "Symbol",
+      "name": "safeOAuthRedirectUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "type": "Symbol",
       "name": "sameTimezone",
@@ -1235,6 +1262,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:toMinor",
       "type": "Symbol",
       "name": "toMinor",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
+      "type": "Symbol",
+      "name": "toMinorStrict",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1375,7 +1411,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 177
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1691,7 +1727,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 700
+      "symbolCount": 707
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3416,6 +3452,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
       "type": "Symbol",
       "name": "InstallPwaVariant",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
+      "type": "Symbol",
+      "name": "InvalidDateValue",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6419,6 +6464,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "type": "Symbol",
+      "name": "safeImageUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "type": "Symbol",
+      "name": "safeOAuthRedirectUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "type": "Symbol",
       "name": "sameTimezone",
@@ -6467,6 +6530,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
       "type": "Symbol",
       "name": "toMinor",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
+      "type": "Symbol",
+      "name": "toMinorStrict",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6796,7 +6868,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 177
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -10724,7 +10796,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 41
+      "symbolCount": 45
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -10736,6 +10808,17 @@
       "rscSafe": false,
       "useClientRequired": true,
       "symbolCount": 24
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/auth",
+      "subpath": "./impersonation-banner",
+      "importPath": "@abeta.dev/auth/impersonation-banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/core/use-click-backpressure",
@@ -13327,6 +13410,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "relation": "exports_symbol"
     },
@@ -13832,6 +13920,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -13858,6 +13956,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -14029,6 +14132,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:InAppWebViewInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -14523,6 +14631,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -14549,6 +14667,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -15736,6 +15859,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -17405,6 +17533,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -17431,6 +17569,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -17707,6 +17850,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:InAppWebViewInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -18201,6 +18349,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -18227,6 +18385,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -21623,6 +21786,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateCodeChallenge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateCodeVerifier",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
@@ -21644,6 +21822,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:isTokenExpired",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:isValidRedirectUrl",
       "relation": "exports_symbol"
     },
     {
@@ -21760,6 +21943,37 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/react",
       "target": "urn:abeta:symbol:@abeta.dev/auth:useUser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/auth",
+      "target": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBannerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBannerPlacement",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationMode",
       "relation": "exports_symbol"
     },
     {

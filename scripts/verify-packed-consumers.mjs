@@ -353,6 +353,7 @@ const importTargets = [
   authPkgName,
   \`\${authPkgName}/core\`,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   analyticsPkgName,
   \`\${analyticsPkgName}/react\`,
@@ -368,7 +369,19 @@ const importTargets = [
 for (const specifier of importTargets) {
   await import(specifier);
 }
-console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths.\`);
+const authCoreMod = await import(\`\${authPkgName}/core\`);
+const packedVerifier = authCoreMod.generateCodeVerifier();
+const packedChallenge = await authCoreMod.generateCodeChallenge(packedVerifier);
+if (
+  typeof authCoreMod.generateOAuthState() !== 'string' ||
+  packedVerifier.length !== 43 ||
+  packedChallenge.length !== 43 ||
+  authCoreMod.isValidRedirectUrl('/dashboard') !== true ||
+  authCoreMod.isValidRedirectUrl('//evil.example') !== false
+) {
+  throw new Error(\`Packed \${authPkgName}/core PKCE runtime verification failed.\`);
+}
+console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths (incl. packed @abeta.dev/auth/core PKCE runtime check).\`);
 
 // 2. Verify @abeta.dev/ui CSS exports resolve and ship design tokens (incl. collision-free tokens-base.css)
 for (const cssSubpath of [\`\${uiPkgName}/style.css\`, \`\${uiPkgName}/theme.css\`]) {
@@ -425,6 +438,7 @@ const clientEntrypoints = [
   talentPkgName,
   authPkgName,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   \`\${analyticsPkgName}/react\`,
   \`\${pushPkgName}/react\`,
@@ -508,8 +522,9 @@ import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
-import { AuthClient, AuthRefreshError, createAuthenticatedFetch, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClient, AuthRefreshError, createAuthenticatedFetch, generateCodeChallenge, generateCodeVerifier, generateOAuthState, isValidRedirectUrl, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
 import { AuthClientProvider, ImpersonationBanner, useAuthClient } from '@abeta.dev/auth/react';
+import { ImpersonationBanner as LeafImpersonationBanner } from '@abeta.dev/auth/impersonation-banner';
 
 declare const authAdapter: AuthClientAdapter;
 declare const csrf: CsrfProvider;
@@ -528,6 +543,13 @@ const pushClient = new PushClient({
   transport: createBffPushTransport({ baseUrl: 'https://api.example.test' }),
 });
 const authClient = new AuthClient({ adapter: authAdapter, csrf });
+const oauthState: string = generateOAuthState();
+const pkceVerifier: string = generateCodeVerifier();
+const pkceChallenge: Promise<string> = generateCodeChallenge(pkceVerifier);
+const redirectSafe: boolean = isValidRedirectUrl('/dashboard');
+void oauthState;
+void pkceChallenge;
+void redirectSafe;
 
 function Inner() {
   const push = usePushClient();
@@ -538,6 +560,7 @@ function Inner() {
   return (
     <>
       <ImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} />
+      <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
       <ErrorState {...errProps} />
       <SkeletonList count={2} />

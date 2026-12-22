@@ -138,6 +138,7 @@ const PACKAGE_DEFS = [
       { subpath: '.', file: 'packages/auth/src/index.ts' },
       { subpath: './core', file: 'packages/auth/src/core/index.ts' },
       { subpath: './react', file: 'packages/auth/src/react.ts' },
+      { subpath: './impersonation-banner', file: 'packages/auth/src/components/impersonation-banner.tsx' },
       { subpath: './core/use-click-backpressure', file: 'packages/auth/src/core/use-click-backpressure.ts' },
     ],
   },

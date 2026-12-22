@@ -122,6 +122,18 @@ async function buildCss() {
     process.exit(1);
   }
 
+  if (existsSync(OUTPUT_THEME_CSS)) {
+    const themeOut = readFileSync(OUTPUT_THEME_CSS, 'utf8');
+    const missingThemeTokens = [
+      '--color-abeta-accent-hover',
+      '--color-abeta-accent-hover-foreground',
+    ].filter((tok) => !themeOut.includes(tok));
+    if (missingThemeTokens.length > 0) {
+      console.error(`❌ Verification failed: dist/theme.css missing tokens (${missingThemeTokens.join(', ')})`);
+      process.exit(1);
+    }
+  }
+
   if (stats.size < 10000) {
     console.error(`❌ Verification warning/error: file size is suspiciously small (${sizeKb} KB)`);
     process.exit(1);

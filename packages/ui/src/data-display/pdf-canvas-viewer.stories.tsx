@@ -10,7 +10,7 @@ const meta = {
       description: {
         component:
           'Zero-`react-pdf`, CSP-safe sandboxed PDF canvas viewer powered by an injected `pdfjs-dist` (v4/v5/v6) module or custom `rendererAdapter`. ' +
-          'Enforces hardened security defaults (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`) and consumer-owned local `workerSrc`.',
+          'Enforces hardened security defaults (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`, `disableStream: true`, `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`), sanitized resource URL options, and consumer-owned local `workerSrc`.',
       },
     },
   },

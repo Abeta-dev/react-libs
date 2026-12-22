@@ -47,10 +47,18 @@ export function generateCodeVerifier(byteLength = 32): string {
   return base64UrlEncode(bytes);
 }
 
+const PKCE_VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
+
 /**
  * Calculates the SHA-256 code challenge for a given code verifier (S256).
+ * Enforces RFC 7636 §4.1 verifier constraints (43–128 unreserved ASCII characters).
  */
 export async function generateCodeChallenge(codeVerifier: string): Promise<string> {
+  if (typeof codeVerifier !== 'string' || !PKCE_VERIFIER_RE.test(codeVerifier)) {
+    throw new RangeError(
+      'codeVerifier must be 43 to 128 unreserved ASCII characters ([A-Za-z0-9._~-]) per RFC 7636 §4.1'
+    );
+  }
   if (
     typeof globalThis.crypto !== 'undefined' &&
     globalThis.crypto.subtle &&
@@ -76,6 +84,8 @@ function hasUnsafeRedirectChars(value: string): boolean {
       code <= 0x1f ||
       (code >= 0x7f && code <= 0x9f) ||
       (code >= 0x200b && code <= 0x200f) ||
+      code === 0x2028 ||
+      code === 0x2029 ||
       (code >= 0x202a && code <= 0x202e) ||
       (code >= 0x2060 && code <= 0x206f) ||
       code === 0xfeff
@@ -84,6 +94,32 @@ function hasUnsafeRedirectChars(value: string): boolean {
     }
   }
   return false;
+}
+
+function normalizeAllowedOrigin(rawOrigin: string): string | null {
+  if (!rawOrigin || typeof rawOrigin !== 'string' || hasUnsafeRedirectChars(rawOrigin)) {
+    return null;
+  }
+  const trimmed = rawOrigin.trim();
+  if (!/^https?:\/\//i.test(trimmed) || trimmed.includes('\\')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== '/' ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -133,7 +169,7 @@ export function isValidRedirectUrl(urlStr: string, allowedOrigins?: string[]): b
 
     // If allowedOrigins is provided, fail closed (even for empty array [])
     if (allowedOrigins !== undefined) {
-      return allowedOrigins.includes(parsed.origin);
+      return allowedOrigins.some((entry) => normalizeAllowedOrigin(entry) === parsed.origin);
     }
 
     // Default: Must match current browser origin; fail closed in SSR or opaque 'null' origins

@@ -19,7 +19,7 @@ const ListItem = React.forwardRef<
     <NavigationMenuLink asChild>
       <a
         ref={ref}
-        className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+        className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground"
         {...props}
       >
         <div className="text-sm font-medium leading-none">{title}</div>

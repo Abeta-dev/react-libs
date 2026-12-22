@@ -307,7 +307,12 @@ async function buildCss() {
     process.exit(1);
   }
 
-  const themeChecks = ['--primary', '--background'];
+  const themeChecks = [
+    '--primary',
+    '--background',
+    '--color-abeta-accent-hover',
+    '--color-abeta-accent-hover-foreground',
+  ];
   const missingTheme = themeChecks.filter((token) => !themeContent.includes(token));
   if (missingTheme.length > 0) {
     console.error(`❌ Verification failed: dist/theme.css missing expected tokens (${missingTheme.join(', ')})`);
@@ -315,7 +320,15 @@ async function buildCss() {
   }
 
   const tokensBaseContent = readFileSync(OUTPUT_TOKENS_BASE_CSS, 'utf8');
-  const tokensBaseChecks = ['--abeta-surface', '--abeta-accent-hover', '--abeta-font-sans', '--abeta-chart-1'];
+  const tokensBaseChecks = [
+    '--abeta-surface',
+    '--abeta-accent-hover',
+    '--abeta-accent-hover-foreground',
+    '--color-abeta-accent-hover',
+    '--color-abeta-accent-hover-foreground',
+    '--abeta-font-sans',
+    '--abeta-chart-1',
+  ];
   const missingTokensBase = tokensBaseChecks.filter((token) => !tokensBaseContent.includes(token));
   if (missingTokensBase.length > 0) {
     console.error(`❌ Verification failed: dist/tokens-base.css missing expected adapter tokens (${missingTokensBase.join(', ')})`);

@@ -42,7 +42,9 @@ function UnsafePdfUrlGuard({
  * 2. Direct `pdfjs-dist` (v4/v5/v6) rendering via `pdfjsLib` (or custom `rendererAdapter`).
  * 3. Backward-compatible `react-pdf` rendering when `pdfjsLib` is omitted.
  * 4. Hardened `sandboxed = true` defaults (`enableScripting: false`, `isEvalSupported: false`,
- *    `disableAutoFetch: true`, `disableRange: true`) and strict `isSafePdfUrl` validation.
+ *    `disableAutoFetch: true`, `disableRange: true`, `disableStream: true`, `enableXfa: false`,
+ *    `useSystemFonts: false`, `withCredentials: false`), sanitized external resource URL options,
+ *    and strict `isSafePdfUrl` validation.
  */
 export function PdfViewer({
   workerSrc,

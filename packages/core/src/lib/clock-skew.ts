@@ -23,6 +23,12 @@ export interface ServerClockOffsetOptions {
    * tracked offset once initialized (protects against single stale cached responses).
    */
   maxStepDeltaMs?: number | undefined;
+  /**
+   * Optional jitter deadband in milliseconds (default: `0`).
+   * When positive, smoothed offsets with `Math.abs(offset) <= deadbandMs` are reported as `0`
+   * so routine network latency/jitter does not trigger spurious clock adjustments.
+   */
+  deadbandMs?: number | undefined;
   /** Injectable local clock in epoch milliseconds (default: `Date.now`). */
   now?: (() => number) | undefined;
 }
@@ -231,13 +237,17 @@ function computeSmoothedOffset(
   return Math.round(clamp(smoothed, -maxAbsOffsetMs, maxAbsOffsetMs));
 }
 
-/**
- * Creates a server-vs-client clock offset tracker fed by HTTP `Date` response headers
- * with strict RFC 9110 / ISO-8601 parsing, EMA smoothing, and outlier clamping.
- */
-export function createServerClockOffsetTracker(
-  options?: ServerClockOffsetOptions
-): ServerClockOffsetTracker {
+interface ResolvedClockTrackerConfig {
+  alpha: number;
+  maxAbsOffsetMs: number;
+  maxStepDeltaMs: number | null;
+  deadbandMs: number;
+  now: () => number;
+}
+
+function resolveClockTrackerConfig(
+  options: ServerClockOffsetOptions | undefined
+): ResolvedClockTrackerConfig {
   const rawAlpha = options?.smoothingFactor ?? 0.3;
   const alpha = Number.isFinite(rawAlpha) ? clamp(rawAlpha, 0.01, 1) : 0.3;
   const maxAbsOffsetMs = Math.max(
@@ -248,12 +258,39 @@ export function createServerClockOffsetTracker(
     typeof options?.maxStepDeltaMs === "number" && Number.isFinite(options.maxStepDeltaMs)
       ? Math.max(0, options.maxStepDeltaMs)
       : null;
-  const now = options?.now ?? Date.now;
+  const deadbandMs =
+    typeof options?.deadbandMs === "number" && Number.isFinite(options.deadbandMs)
+      ? Math.max(0, options.deadbandMs)
+      : 0;
+  return {
+    alpha,
+    maxAbsOffsetMs,
+    maxStepDeltaMs,
+    deadbandMs,
+    now: options?.now ?? Date.now,
+  };
+}
 
-  let offsetMs = 0;
+/**
+ * Creates a server-vs-client clock offset tracker fed by HTTP `Date` response headers
+ * with strict RFC 9110 / ISO-8601 parsing, EMA smoothing, and outlier clamping.
+ */
+export function createServerClockOffsetTracker(
+  options?: ServerClockOffsetOptions
+): ServerClockOffsetTracker {
+  const { alpha, maxAbsOffsetMs, maxStepDeltaMs, deadbandMs, now } =
+    resolveClockTrackerConfig(options);
+
+  let smoothedOffsetMs = 0;
   let sampleCount = 0;
   let lastUpdatedAtMs: number | null = null;
   let lastServerDateMs: number | null = null;
+
+  const getEffectiveOffsetMs = (): number => {
+    if (smoothedOffsetMs === 0) return 0;
+    if (deadbandMs > 0 && Math.abs(smoothedOffsetMs) <= deadbandMs) return 0;
+    return smoothedOffsetMs;
+  };
 
   const updateFromServerTimestamp = (serverMs: number, localNowMs?: number): number | null => {
     const localMs =
@@ -261,10 +298,14 @@ export function createServerClockOffsetTracker(
     if (!Number.isFinite(serverMs) || !Number.isFinite(localMs)) {
       return null;
     }
-    offsetMs = computeSmoothedOffset(
-      offsetMs,
+    const rawOffset = serverMs - localMs;
+    if (!Number.isFinite(rawOffset)) {
+      return null;
+    }
+    smoothedOffsetMs = computeSmoothedOffset(
+      smoothedOffsetMs,
       sampleCount,
-      serverMs - localMs,
+      rawOffset,
       alpha,
       maxAbsOffsetMs,
       maxStepDeltaMs
@@ -272,7 +313,7 @@ export function createServerClockOffsetTracker(
     sampleCount += 1;
     lastUpdatedAtMs = localMs;
     lastServerDateMs = serverMs;
-    return offsetMs;
+    return getEffectiveOffsetMs();
   };
 
   const updateFromHttpDate = (
@@ -288,12 +329,18 @@ export function createServerClockOffsetTracker(
   return {
     updateFromHttpDate,
     updateFromServerTimestamp,
-    getOffsetMs: () => offsetMs,
+    getOffsetMs: getEffectiveOffsetMs,
     serverNowMs: (localNowMs?: number) =>
-      (typeof localNowMs === "number" && Number.isFinite(localNowMs) ? localNowMs : now()) + offsetMs,
-    getSnapshot: () => ({ offsetMs, sampleCount, lastUpdatedAtMs, lastServerDateMs }),
+      (typeof localNowMs === "number" && Number.isFinite(localNowMs) ? localNowMs : now()) +
+      getEffectiveOffsetMs(),
+    getSnapshot: () => ({
+      offsetMs: getEffectiveOffsetMs(),
+      sampleCount,
+      lastUpdatedAtMs,
+      lastServerDateMs,
+    }),
     reset: () => {
-      offsetMs = 0;
+      smoothedOffsetMs = 0;
       sampleCount = 0;
       lastUpdatedAtMs = null;
       lastServerDateMs = null;
