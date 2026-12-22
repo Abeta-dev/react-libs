@@ -610,4 +610,164 @@ describe("createRuntimeErrorWatchdog", () => {
     expect(JSON.stringify(evt.metadata.deep)).not.toContain("too_deep_password");
     expect(evt.metadata.deep.l1.l2.l3).toBe("[Truncated]");
   });
+
+  it("evaluates dynamic async getHeaders per flush (merged over static headers), supports custom formatPayload envelopes, and re-queues on hook failure", async () => {
+    const beaconMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      writable: true,
+      value: beaconMock,
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    let tokenIndex = 0;
+    const getHeaders = vi.fn(async () => {
+      tokenIndex += 1;
+      return {
+        Authorization: `Bearer rotated-token-${tokenIndex}`,
+        "X-Override": `dynamic-${tokenIndex}`,
+      };
+    });
+
+    const watchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      headers: { "X-Service": "web", "X-Override": "static" },
+      getHeaders,
+      formatPayload: (events) => ({
+        schema: "v2",
+        total: events.length,
+        items: events.map((e) => ({ kind: e.kind, msg: e.message })),
+      }),
+      transport: "beacon",
+      flushIntervalMs: 0,
+      throttleWindowMs: 0,
+    });
+
+    watchdog.captureError(new Error("First rotated error"));
+    expect(await watchdog.flush({ useBeacon: true })).toBe(true);
+    // Must bypass sendBeacon when getHeaders is configured
+    expect(beaconMock).not.toHaveBeenCalled();
+    expect(getHeaders).toHaveBeenCalledTimes(1);
+
+    const [, firstInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(firstInit.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Service": "web",
+      "X-Override": "dynamic-1",
+      Authorization: "Bearer rotated-token-1",
+    });
+    expect(JSON.parse(firstInit.body as string)).toEqual({
+      schema: "v2",
+      total: 1,
+      items: [{ kind: "runtime", msg: "First rotated error" }],
+    });
+
+    // Second flush re-evaluates getHeaders to pick up rotated token
+    watchdog.captureError(new Error("Second rotated error"));
+    expect(await watchdog.flush()).toBe(true);
+    expect(getHeaders).toHaveBeenCalledTimes(2);
+    const [, secondInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect((secondInit.headers as Record<string, string>).Authorization).toBe("Bearer rotated-token-2");
+
+    // Failing getHeaders or formatPayload reports via onError and re-queues events
+    const onError = vi.fn();
+    let shouldFailHeaders = true;
+    const failingWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      getHeaders: async () => {
+        if (shouldFailHeaders) throw new Error("token refresh unavailable");
+        return { Authorization: "Bearer recovered" };
+      },
+      onError,
+      flushIntervalMs: 0,
+    });
+
+    failingWatchdog.captureError(new Error("Queued during header error"));
+    expect(await failingWatchdog.flush()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(failingWatchdog.getPendingCount()).toBe(1);
+
+    shouldFailHeaders = false;
+    vi.advanceTimersByTime(1_000);
+    expect(await failingWatchdog.flush()).toBe(true);
+    expect(failingWatchdog.getPendingCount()).toBe(0);
+
+    // formatPayload works with sendBeacon when no custom headers are set
+    const beaconOnlyWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      formatPayload: (events) => ({ envelope: "beacon", count: events.length }),
+      transport: "beacon",
+      flushIntervalMs: 0,
+    });
+    beaconOnlyWatchdog.captureError(new Error("Beacon envelope error"));
+    expect(await beaconOnlyWatchdog.flush({ useBeacon: true })).toBe(true);
+    expect(beaconMock).toHaveBeenCalledTimes(1);
+    const sentBlob = beaconMock.mock.calls[0]?.[1] as Blob;
+    expect(sentBlob).toBeInstanceOf(Blob);
+    expect(await sentBlob.text()).toBe('{"envelope":"beacon","count":1}');
+  });
+
+  it("defends against mutating/undefined formatPayload, array getHeaders, and duplicate case-insensitive Content-Type", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValueOnce({ ok: true, status: 200 });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    // 1. Mutating events inside formatPayload must not corrupt the re-queued batch on failure
+    const mutatingWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      formatPayload: (events) => {
+        const snapshot = events.map((e) => e.message);
+        events.splice(0, events.length);
+        return { items: snapshot };
+      },
+      flushIntervalMs: 0,
+    });
+    mutatingWatchdog.captureError(new Error("Preserve me on retry"));
+    expect(await mutatingWatchdog.flush()).toBe(false);
+    expect(mutatingWatchdog.getPendingCount()).toBe(1);
+    vi.advanceTimersByTime(1_000);
+    expect(await mutatingWatchdog.flush()).toBe(true);
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({
+      items: ["Preserve me on retry"],
+    });
+
+    // 2. formatPayload returning undefined fails cleanly via onError and re-queues
+    const onError = vi.fn();
+    const undefinedWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      formatPayload: () => undefined,
+      onError,
+      flushIntervalMs: 0,
+    });
+    undefinedWatchdog.captureError(new Error("Unserializable batch"));
+    expect(await undefinedWatchdog.flush()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(undefinedWatchdog.getPendingCount()).toBe(1);
+
+    // 3. Lowercase content-type deduplicates cleanly and array getHeaders is ignored
+    const headerFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    globalThis.fetch = headerFetch as unknown as typeof fetch;
+    const customCtWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      headers: { "Content-Type": "application/json" },
+      getHeaders: () => ({ "content-type": "application/ndjson", Authorization: "Bearer tok" }),
+      flushIntervalMs: 0,
+    });
+    customCtWatchdog.captureError(new Error("Header dedupe"));
+    expect(await customCtWatchdog.flush()).toBe(true);
+    const [, ctInit] = headerFetch.mock.calls[0] as [string, RequestInit];
+    const ctHeaders = ctInit.headers as Record<string, string>;
+    expect(Object.keys(ctHeaders).filter((k) => k.toLowerCase() === "content-type")).toHaveLength(1);
+    expect(ctHeaders["content-type"]).toBe("application/ndjson");
+
+    const arrayHeaderWatchdog = createRuntimeErrorWatchdog({
+      endpoint: "https://telemetry.example.test/errors",
+      getHeaders: () => ["bad-entry"] as unknown as Record<string, string>,
+      flushIntervalMs: 0,
+    });
+    arrayHeaderWatchdog.captureError(new Error("Array header guard"));
+    expect(await arrayHeaderWatchdog.flush()).toBe(true);
+    const [, arrInit] = headerFetch.mock.calls[1] as [string, RequestInit];
+    expect(arrInit.headers).toEqual({ "Content-Type": "application/json" });
+  });
 });
