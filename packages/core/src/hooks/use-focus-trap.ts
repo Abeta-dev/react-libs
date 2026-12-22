@@ -32,28 +32,54 @@ export interface UseFocusTrapOptions {
   stopEscapePropagation?: boolean | undefined;
 }
 
-const activeTrapStack: HTMLElement[] = [];
-let activeScrollLocks = 0;
-let savedBodyOverflow: string | null = null;
+const FOCUS_TRAP_STATE_KEY = Symbol.for("@abeta.dev/core/focus-trap-state");
+
+interface FocusTrapSharedState {
+  activeTrapStack: HTMLElement[];
+  activeScrollLocks: number;
+  savedBodyOverflow: string | null;
+}
+
+function getFocusTrapState(): FocusTrapSharedState {
+  const existing = Reflect.get(globalThis, FOCUS_TRAP_STATE_KEY) as
+    | FocusTrapSharedState
+    | undefined;
+  if (
+    existing &&
+    Array.isArray(existing.activeTrapStack) &&
+    typeof existing.activeScrollLocks === "number"
+  ) {
+    return existing;
+  }
+  const initial: FocusTrapSharedState = {
+    activeTrapStack: [],
+    activeScrollLocks: 0,
+    savedBodyOverflow: null,
+  };
+  Reflect.set(globalThis, FOCUS_TRAP_STATE_KEY, initial);
+  return initial;
+}
 
 function acquireBodyScrollLock(): () => void {
   if (typeof document === "undefined" || !document.body) {
     return () => {};
   }
-  if (activeScrollLocks === 0) {
-    savedBodyOverflow = document.body.style.overflow;
+  const state = getFocusTrapState();
+  if (state.activeScrollLocks === 0) {
+    state.savedBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
   }
-  activeScrollLocks += 1;
+  state.activeScrollLocks += 1;
 
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    activeScrollLocks = Math.max(0, activeScrollLocks - 1);
-    if (activeScrollLocks === 0 && typeof document !== "undefined" && document.body) {
-      document.body.style.overflow = savedBodyOverflow ?? "";
-      savedBodyOverflow = null;
+    const shared = getFocusTrapState();
+    shared.activeScrollLocks = Math.max(0, shared.activeScrollLocks - 1);
+    if (shared.activeScrollLocks === 0 && typeof document !== "undefined" && document.body) {
+      document.body.style.overflow = shared.savedBodyOverflow ?? "";
+      shared.savedBodyOverflow = null;
     }
   };
 }
@@ -176,7 +202,7 @@ function handleTrapCaptureKeyDown(
   stopEscapeRef: { readonly current: boolean }
 ): void {
   if (
-    activeTrapStack.at(-1) !== container ||
+    getFocusTrapState().activeTrapStack.at(-1) !== container ||
     event.key !== "Escape" ||
     !stopEscapeRef.current
   ) {
@@ -198,7 +224,7 @@ function handleTrapKeyDown(
   stopEscapeRef: { readonly current: boolean }
 ): void {
   // In nested/stacked overlays, only the topmost active trap handles keyboard events.
-  if (activeTrapStack.at(-1) !== container) {
+  if (getFocusTrapState().activeTrapStack.at(-1) !== container) {
     return;
   }
 
@@ -246,7 +272,7 @@ export function useFocusTrap(
     const container = containerRef.current;
     if (!container) return;
 
-    activeTrapStack.push(container);
+    getFocusTrapState().activeTrapStack.push(container);
     const releaseScrollLock = lockBodyScroll ? acquireBodyScrollLock() : null;
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -264,8 +290,9 @@ export function useFocusTrap(
       captureTarget.removeEventListener("keydown", onCaptureKeyDown, true);
       document.removeEventListener("keydown", onKeyDown);
       releaseScrollLock?.();
-      const stackIdx = activeTrapStack.lastIndexOf(container);
-      if (stackIdx !== -1) activeTrapStack.splice(stackIdx, 1);
+      const stack = getFocusTrapState().activeTrapStack;
+      const stackIdx = stack.lastIndexOf(container);
+      if (stackIdx !== -1) stack.splice(stackIdx, 1);
       if (addedTabIndex) container.removeAttribute("tabindex");
       const previous = previouslyFocusedRef.current;
       previouslyFocusedRef.current = null;

@@ -158,6 +158,103 @@ function resolveCopyButtonLabel(
   return labels.copyTsv;
 }
 
+function ToolbarLeadingSection({
+  toolbarLeft,
+  enableSearch,
+  globalFilter,
+  onGlobalFilterChange,
+  selectedCount,
+  bulkActionsNode,
+  labels,
+}: {
+  toolbarLeft?: React.ReactNode | undefined;
+  enableSearch: boolean;
+  globalFilter: string;
+  onGlobalFilterChange: (next: string) => void;
+  selectedCount: number;
+  bulkActionsNode: React.ReactNode;
+  labels: ResolvedDataSheetLabels;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+      {toolbarLeft}
+      {enableSearch ? (
+        <div className="relative w-full sm:w-64">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={globalFilter}
+            onChange={(e) => onGlobalFilterChange(e.target.value)}
+            placeholder={labels.searchPlaceholder}
+            aria-label={labels.searchAriaLabel}
+            className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
+      ) : null}
+
+      {selectedCount > 0 ? (
+        <div className="flex items-center gap-2">
+          <span
+            data-slot="sheet-selected-count"
+            className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums"
+          >
+            {labels.rowsSelected(selectedCount)}
+          </span>
+          {bulkActionsNode}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ToolbarExportActions({
+  exportScope,
+  copiedFeedback,
+  copyLabel,
+  exportLabel,
+  onCopyTsv,
+  onExportCsv,
+  btnClass,
+}: {
+  exportScope: "all" | "selected";
+  copiedFeedback: boolean;
+  copyLabel: string;
+  exportLabel: string;
+  onCopyTsv: () => void;
+  onExportCsv: () => void;
+  btnClass: string;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onCopyTsv}
+        data-export-scope={exportScope}
+        className={btnClass}
+      >
+        {copiedFeedback ? (
+          <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
+        ) : (
+          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+        )}
+        <span>{copyLabel}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onExportCsv}
+        data-export-scope={exportScope}
+        className={btnClass}
+      >
+        <Download aria-hidden="true" className="h-3.5 w-3.5" />
+        <span>{exportLabel}</span>
+      </button>
+    </>
+  );
+}
+
 /**
  * Responsive DataSheet toolbar featuring search filtering, bulk action slot,
  * density toggle, column visibility popover + layout reset, Copy TSV, and Export CSV.
@@ -194,39 +291,17 @@ export function SheetToolbar<TData>({
   return (
     <div
       data-slot="sheet-toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
     >
-      <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-        {toolbarLeft}
-        {enableSearch ? (
-          <div className="relative w-full sm:w-64">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              value={globalFilter}
-              onChange={(e) => onGlobalFilterChange(e.target.value)}
-              placeholder={labels.searchPlaceholder}
-              aria-label={labels.searchAriaLabel}
-              className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-        ) : null}
-
-        {selectedCount > 0 ? (
-          <div className="flex items-center gap-2">
-            <span
-              data-slot="sheet-selected-count"
-              className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums"
-            >
-              {labels.rowsSelected(selectedCount)}
-            </span>
-            {bulkActionsNode}
-          </div>
-        ) : null}
-      </div>
+      <ToolbarLeadingSection
+        toolbarLeft={toolbarLeft}
+        enableSearch={enableSearch}
+        globalFilter={globalFilter}
+        onGlobalFilterChange={onGlobalFilterChange}
+        selectedCount={selectedCount}
+        bulkActionsNode={bulkActionsNode}
+        labels={labels}
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <button
@@ -251,30 +326,15 @@ export function SheetToolbar<TData>({
         ) : null}
 
         {enableExport ? (
-          <>
-            <button
-              type="button"
-              onClick={onCopyTsv}
-              data-export-scope={exportScope}
-              className={btnClass}
-            >
-              {copiedFeedback ? (
-                <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
-              ) : (
-                <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
-              <span>{copyLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExportCsv}
-              data-export-scope={exportScope}
-              className={btnClass}
-            >
-              <Download aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>{exportLabel}</span>
-            </button>
-          </>
+          <ToolbarExportActions
+            exportScope={exportScope}
+            copiedFeedback={copiedFeedback}
+            copyLabel={copyLabel}
+            exportLabel={exportLabel}
+            onCopyTsv={onCopyTsv}
+            onExportCsv={onExportCsv}
+            btnClass={btnClass}
+          />
         ) : null}
 
         {toolbarEnd}

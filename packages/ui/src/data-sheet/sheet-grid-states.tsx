@@ -1,7 +1,7 @@
 "use client";
 
 import type * as React from "react";
-import type { Column } from "@tanstack/react-table";
+import type { Column, Row } from "@tanstack/react-table";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { cn } from "../lib/utils";
 import {
@@ -9,7 +9,54 @@ import {
   type DataSheetColumnMeta,
   type DataSheetError,
   type ResolvedDataSheetLabels,
+  type SheetCellCoord,
 } from "./types";
+
+export function isSheetErrorActive(error: DataSheetError | undefined): boolean {
+  if (error === undefined || error === null || error === false) return false;
+  if (typeof error === "string") return error.trim().length > 0;
+  return true;
+}
+
+export function resolveSheetGridMetrics<TData>(options: {
+  headerCount: number;
+  rows: ReadonlyArray<Row<TData>>;
+  visibleColumns: ReadonlyArray<Column<TData, unknown>>;
+  activeCell: SheetCellCoord | null;
+  loading: boolean;
+  skeletonRows: number;
+  error: DataSheetError | undefined;
+}) {
+  const { headerCount, rows, visibleColumns, activeCell, loading, skeletonRows, error } = options;
+  const hasError = !loading && isSheetErrorActive(error);
+  const skeletonCount = Number.isFinite(skeletonRows)
+    ? Math.max(1, Math.min(50, Math.floor(skeletonRows)))
+    : 5;
+  const showFooter =
+    !loading &&
+    !hasError &&
+    rows.length > 0 &&
+    visibleColumns.some(
+      (col) =>
+        (col.columnDef.meta as DataSheetColumnMeta<TData> | undefined)?.footerValue !== undefined
+    );
+  let totalAriaRows: number;
+  if (loading) {
+    totalAriaRows = headerCount + skeletonCount;
+  } else if (hasError || rows.length === 0) {
+    totalAriaRows = headerCount + 1;
+  } else {
+    totalAriaRows = headerCount + rows.length + (showFooter ? 1 : 0);
+  }
+  const hasActiveInGrid =
+    activeCell !== null &&
+    activeCell.row >= 0 &&
+    activeCell.row < rows.length &&
+    activeCell.col >= 0 &&
+    activeCell.col < visibleColumns.length;
+
+  return { hasError, skeletonCount, showFooter, totalAriaRows, hasActiveInGrid };
+}
 
 export function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string {
   if (align === "right") return "text-right";

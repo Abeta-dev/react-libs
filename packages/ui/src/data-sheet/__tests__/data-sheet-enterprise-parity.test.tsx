@@ -784,4 +784,168 @@ describe("Enhanced Editable*Cell primitives (saving, error, commitMode=explicit,
 
     expect((await axe.run(container)).violations).toEqual([]);
   });
+
+  it("handles async onCommit rejection with draft rollback/alert, readOnly while saving, and >=44px mobile explicit buttons", async () => {
+    let rejectSave!: (err: Error) => void;
+    const asyncCommit = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSave = reject;
+        })
+    );
+
+    render(
+      <EditableTextCell
+        value="Original Value"
+        commitMode="explicit"
+        onCommit={asyncCommit}
+        ariaLabel="Async text"
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Async text" }));
+    const input = screen.getByRole("textbox", { name: "Async text" }) as HTMLInputElement;
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    expect(saveBtn.className).toContain("min-h-11");
+    expect(cancelBtn.className).toContain("min-h-11");
+
+    fireEvent.change(input, { target: { value: "Updated Draft" } });
+    fireEvent.click(saveBtn);
+
+    // While async promise is pending, input stays open in readOnly + aria-busy state
+    expect(input).toHaveAttribute("aria-busy", "true");
+    expect(input.readOnly).toBe(true);
+
+    await act(async () => {
+      rejectSave(new Error("Version conflict on server"));
+      await Promise.resolve();
+    });
+
+    // Rejected promise preserves user draft in edit mode and renders role="alert"
+    expect(screen.getByRole("textbox", { name: "Async text" })).toHaveValue("Updated Draft");
+    expect(screen.getByRole("alert")).toHaveTextContent("Version conflict on server");
+  });
+
+  it("supports keyboard Shift+Space range selection, deleted anchor fallback, aria-selected on tr, sorted selected export, fillWidth maxSize width binding, NaN skeletonRows, and dynamic defaultVisible", async () => {
+    const onExportCsv = vi.fn();
+    let observerCallback: ResizeObserverCallback | null = null;
+    class StubRO {
+      constructor(cb: ResizeObserverCallback) {
+        observerCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", StubRO);
+
+    const cols = createSheetColumns<DealRow>([
+      defineSheetColumn<DealRow, "name">({
+        accessor: "name",
+        header: "Name",
+        width: 100,
+        maxWidth: 140,
+        pin: "left",
+        sortable: true,
+        footerExport: "\t=CMD|' /C calc'!A0",
+      }),
+      defineSheetColumn<DealRow, "code">({
+        accessor: "code",
+        header: "Code",
+        width: 100,
+        maxWidth: 140,
+        footerExport: "\r+1+1",
+      }),
+    ]);
+
+    const { container, rerender } = render(
+      <DataSheet
+        columns={cols}
+        data={DEAL_ROWS}
+        getRowId={(r) => r.id}
+        selection
+        isRowSelectable={(r) => !r.locked}
+        fillWidth
+        onExportCsv={onExportCsv}
+      />
+    );
+
+    // fillWidth with all columns capped at maxWidth=140 (+ 48px selection col = 328px) must bind explicit width (not w-full)
+    await act(async () => {
+      observerCallback?.(
+        [{ contentRect: { width: 1000 } } as ResizeObserverEntry],
+        {} as ResizeObserver
+      );
+    });
+    const table = container.querySelector("table") as HTMLElement;
+    expect(table.style.width).toBe("328px");
+    expect(table.className).not.toContain("w-full");
+
+    // Keyboard Space on row 0 cell -> Shift+Space on row 3 cell selects range [0..3] skipping locked row 2
+    const row0Cell = container.querySelector('td[data-row="0"][data-col="1"]') as HTMLElement;
+    const row3Cell = container.querySelector('td[data-row="3"][data-col="1"]') as HTMLElement;
+    fireEvent.keyDown(row0Cell, { key: " " });
+    fireEvent.keyDown(row3Cell, { key: " ", shiftKey: true });
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+    const tr0 = container.querySelectorAll("tbody tr")[0] as HTMLElement;
+    expect(tr0).toHaveAttribute("aria-selected", "true");
+
+    // Sort Name descending -> Export CSV exports selected rows in sorted display order and neutralizes \t / \r footer formulas
+    fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV (3)" }));
+    const csv = onExportCsv.mock.calls[0]?.[0] as string;
+    const idxSearch = csv.indexOf("Search Index");
+    const idxCore = csv.indexOf("Core Gateway");
+    const idxBilling = csv.indexOf("Billing Engine");
+    expect(idxSearch).toBeGreaterThan(-1);
+    expect(idxSearch).toBeLessThan(idxCore);
+    expect(idxCore).toBeLessThan(idxBilling);
+    expect(csv).toContain(`"'\t=CMD|' /C calc'!A0"`);
+    expect(csv).toContain(`"'\r+1+1"`);
+
+    // Delete anchor row (d4) and Shift+Click row d5 -> falls back safely without throwing
+    rerender(
+      <DataSheet
+        columns={[
+          ...cols,
+          ...createSheetColumns<DealRow>([
+            defineSheetColumn<DealRow, "notes">({
+              accessor: "notes",
+              header: "Hidden Later",
+              defaultVisible: false,
+            }),
+          ]),
+        ]}
+        data={DEAL_ROWS.filter((r) => r.id !== "d4")}
+        getRowId={(r) => r.id}
+        selection
+        isRowSelectable={(r) => !r.locked}
+        fillWidth
+        onExportCsv={onExportCsv}
+      />
+    );
+    // Dynamic column added after mount with defaultVisible=false stays hidden
+    expect(screen.queryByText("Hidden Later")).not.toBeInTheDocument();
+    const checkboxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')
+    );
+    const uncheckedBox = checkboxes.find((cb) => !cb.disabled && !cb.checked);
+    expect(uncheckedBox).toBeDefined();
+    fireEvent.click(uncheckedBox as HTMLInputElement, { shiftKey: true });
+    expect(uncheckedBox).toBeChecked();
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+
+    // NaN skeletonRows falls back cleanly to 5 skeleton rows
+    rerender(
+      <DataSheet
+        columns={cols}
+        data={[]}
+        loading
+        skeletonRows={Number.NaN}
+      />
+    );
+    expect(container.querySelectorAll('[data-slot="sheet-skeleton-row"]')).toHaveLength(5);
+  });
 });

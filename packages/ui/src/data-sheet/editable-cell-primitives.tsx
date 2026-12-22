@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useSheetCellTabIndex } from "./cell-active-context";
 
 /** Controls whether an editable cell commits on blur (`"blur"`) or via explicit Save/Cancel buttons (`"explicit"`). */
 export type EditableCommitMode = "blur" | "explicit";
@@ -26,6 +27,7 @@ export interface BaseEditableCellProps {
 
 export interface ImeEditorState {
   editing: boolean;
+  saving: boolean;
   draft: string;
   error: string | null;
   inputRef: React.RefObject<HTMLInputElement | null>;
@@ -35,6 +37,7 @@ export interface ImeEditorState {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   cancel: () => void;
   finish: (restoreFocus?: boolean) => void;
+  commitValue: (restoreFocus: boolean, action: () => void | Promise<unknown>) => void;
   isCancelled: () => boolean;
   isSettled: () => boolean;
   bindComposition: {
@@ -44,39 +47,37 @@ export interface ImeEditorState {
   isComposing: () => boolean;
 }
 
-export function useImeEditableCell(readOnly: boolean, saving: boolean): ImeEditorState {
-  const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
-  const composingRef = React.useRef(false);
-  const cancelledRef = React.useRef(false);
-  const settledRef = React.useRef(false);
-  const restoreFocusRef = React.useRef(false);
-  const inputRef = React.useRef<HTMLInputElement | null>(null);
-  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
-
-  const startEdit = React.useCallback(
-    (initialDraft: string) => {
-      if (readOnly || saving) return;
-      cancelledRef.current = false;
-      settledRef.current = false;
-      restoreFocusRef.current = false;
-      setDraft(initialDraft);
-      setError(null);
-      setEditing(true);
-    },
-    [readOnly, saving]
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
   );
+}
 
+function extractCommitErrorMessage(err: unknown): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message.trim();
+  }
+  if (typeof err === "string" && err.trim().length > 0) {
+    return err.trim();
+  }
+  return "Failed to save changes";
+}
+
+function useEditableCellFocusEffects(
+  editing: boolean,
+  readOnly: boolean,
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  triggerRef: React.RefObject<HTMLButtonElement | null>,
+  restoreFocusRef: React.MutableRefObject<boolean>,
+  onReadOnlyCancel: () => void
+): void {
   React.useEffect(() => {
     if (readOnly && editing) {
-      cancelledRef.current = true;
-      settledRef.current = true;
-      restoreFocusRef.current = false;
-      setEditing(false);
-      setError(null);
+      onReadOnlyCancel();
     }
-  }, [readOnly, editing]);
+  }, [readOnly, editing, onReadOnlyCancel]);
 
   React.useEffect(() => {
     if (editing && !readOnly && inputRef.current) {
@@ -88,15 +89,111 @@ export function useImeEditableCell(readOnly: boolean, saving: boolean): ImeEdito
       restoreFocusRef.current = false;
       triggerRef.current?.focus();
     }
-  }, [editing, readOnly]);
+  }, [editing, readOnly, inputRef, triggerRef, restoreFocusRef]);
+}
+
+function useAsyncCellCommit(
+  settledRef: React.MutableRefObject<boolean>,
+  mountedRef: React.RefObject<boolean>,
+  finish: (restoreFocus?: boolean) => void,
+  setInternalSaving: React.Dispatch<React.SetStateAction<boolean>>,
+  setError: React.Dispatch<React.SetStateAction<string | null>>
+) {
+  return React.useCallback(
+    (restoreFocus: boolean, action: () => void | Promise<unknown>) => {
+      settledRef.current = true;
+      let outcome: void | Promise<unknown>;
+      try {
+        outcome = action();
+      } catch (err) {
+        settledRef.current = false;
+        setError(extractCommitErrorMessage(err));
+        return;
+      }
+      if (!isPromiseLike(outcome)) {
+        finish(restoreFocus);
+        return;
+      }
+      setInternalSaving(true);
+      setError(null);
+      Promise.resolve(outcome).then(
+        () => {
+          if (!mountedRef.current) return;
+          setInternalSaving(false);
+          finish(restoreFocus);
+        },
+        (err: unknown) => {
+          if (!mountedRef.current) return;
+          settledRef.current = false;
+          setInternalSaving(false);
+          setError(extractCommitErrorMessage(err));
+        }
+      );
+    },
+    [finish, mountedRef, setError, setInternalSaving, settledRef]
+  );
+}
+
+export function useImeEditableCell(readOnly: boolean, externalSaving: boolean): ImeEditorState {
+  const [editing, setEditing] = React.useState(false);
+  const [internalSaving, setInternalSaving] = React.useState(false);
+  const [draft, setDraft] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const composingRef = React.useRef(false);
+  const cancelledRef = React.useRef(false);
+  const settledRef = React.useRef(false);
+  const restoreFocusRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const effectiveSaving = externalSaving || internalSaving;
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleReadOnlyCancel = React.useCallback(() => {
+    cancelledRef.current = true;
+    settledRef.current = true;
+    restoreFocusRef.current = false;
+    setEditing(false);
+    setInternalSaving(false);
+    setError(null);
+  }, []);
+
+  useEditableCellFocusEffects(
+    editing,
+    readOnly,
+    inputRef,
+    triggerRef,
+    restoreFocusRef,
+    handleReadOnlyCancel
+  );
+
+  const startEdit = React.useCallback(
+    (initialDraft: string) => {
+      if (readOnly || effectiveSaving) return;
+      cancelledRef.current = false;
+      settledRef.current = false;
+      restoreFocusRef.current = false;
+      setDraft(initialDraft);
+      setError(null);
+      setEditing(true);
+    },
+    [readOnly, effectiveSaving]
+  );
 
   const cancel = React.useCallback(() => {
+    if (effectiveSaving) return;
     cancelledRef.current = true;
     settledRef.current = true;
     restoreFocusRef.current = true;
     setEditing(false);
     setError(null);
-  }, []);
+  }, [effectiveSaving]);
 
   const finish = React.useCallback((restoreFocus = false) => {
     settledRef.current = true;
@@ -105,8 +202,17 @@ export function useImeEditableCell(readOnly: boolean, saving: boolean): ImeEdito
     setError(null);
   }, []);
 
+  const commitValue = useAsyncCellCommit(
+    settledRef,
+    mountedRef,
+    finish,
+    setInternalSaving,
+    setError
+  );
+
   return {
     editing: editing && !readOnly,
+    saving: effectiveSaving,
     draft,
     error,
     inputRef,
@@ -116,6 +222,7 @@ export function useImeEditableCell(readOnly: boolean, saving: boolean): ImeEdito
     setError,
     cancel,
     finish,
+    commitValue,
     isCancelled: () => cancelledRef.current,
     isSettled: () => settledRef.current,
     bindComposition: {
@@ -260,6 +367,7 @@ export function CellDisplayTrigger({
   className,
 }: CellDisplayTriggerProps) {
   const errorId = React.useId();
+  const cellTabIndex = useSheetCellTabIndex();
   const errorText = normalizeErrorText(externalError);
   const isMuted = isEmpty || isFallback;
 
@@ -284,6 +392,7 @@ export function CellDisplayTrigger({
       <button
         ref={editor.triggerRef}
         type="button"
+        tabIndex={cellTabIndex}
         data-sheet-edit-trigger="true"
         data-fallback={isFallback ? "true" : undefined}
         aria-label={ariaLabel}
@@ -324,6 +433,56 @@ export interface ValidatedCellInputProps {
   inputClassName?: string | undefined;
 }
 
+function ExplicitCommitButtons({
+  saving,
+  saveLabel,
+  cancelLabel,
+  onSave,
+  onCancel,
+}: {
+  saving: boolean;
+  saveLabel: string;
+  cancelLabel: string;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={saveLabel}
+        aria-busy={saving ? true : undefined}
+        aria-disabled={saving ? true : undefined}
+        onClick={() => {
+          if (!saving) onSave();
+        }}
+        className={cn(
+          "inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center rounded border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          saving && "cursor-wait opacity-70"
+        )}
+      >
+        {saving ? (
+          <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+        ) : (
+          <Check aria-hidden="true" className="h-3.5 w-3.5" />
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label={cancelLabel}
+        aria-disabled={saving ? true : undefined}
+        onClick={onCancel}
+        className={cn(
+          "inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center rounded border border-border bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          saving && "cursor-wait opacity-60"
+        )}
+      >
+        <X aria-hidden="true" className="h-3.5 w-3.5" />
+      </button>
+    </>
+  );
+}
+
 export function ValidatedCellInput({
   editor,
   type,
@@ -349,12 +508,14 @@ export function ValidatedCellInput({
           type={type}
           inputMode={inputMode}
           maxLength={maxLength}
+          readOnly={saving}
           value={editor.draft}
           aria-label={ariaLabel}
           aria-busy={saving ? true : undefined}
           aria-invalid={displayError ? true : undefined}
           aria-describedby={displayError ? errorId : undefined}
           onChange={(e) => {
+            if (saving) return;
             editor.setDraft(e.target.value);
             editor.setError(null);
           }}
@@ -364,39 +525,18 @@ export function ValidatedCellInput({
           className={cn(
             CELL_INPUT_CLASS,
             inputClassName,
+            saving && "cursor-wait opacity-75",
             displayError && "border-destructive focus-visible:ring-destructive"
           )}
         />
         {commitMode === "explicit" ? (
-          <>
-            <button
-              type="button"
-              aria-label={saveLabel}
-              aria-busy={saving ? true : undefined}
-              aria-disabled={saving ? true : undefined}
-              onClick={() => {
-                if (!saving) onCommit(true);
-              }}
-              className={cn(
-                "inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                saving && "cursor-wait opacity-70"
-              )}
-            >
-              {saving ? (
-                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <Check aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label={cancelLabel}
-              onClick={() => editor.cancel()}
-              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          </>
+          <ExplicitCommitButtons
+            saving={saving}
+            saveLabel={saveLabel}
+            cancelLabel={cancelLabel}
+            onSave={() => onCommit(true)}
+            onCancel={() => editor.cancel()}
+          />
         ) : null}
       </div>
       <CellErrorAlert id={errorId} message={displayError} />

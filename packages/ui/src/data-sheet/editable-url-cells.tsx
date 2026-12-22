@@ -4,6 +4,7 @@ import * as React from "react";
 import { safeAllowedHostUrl, safeHttpUrl } from "@abeta.dev/core/utils";
 import { ExternalLink, Image as ImageIcon, ImageOff } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useSheetCellTabIndex } from "./cell-active-context";
 import {
   CELL_BUTTON_CLASS,
   CellErrorAlert,
@@ -30,7 +31,7 @@ function useUrlCellController(options: {
   allowedHosts: ReadonlyArray<string> | undefined;
   allowSubdomains: boolean;
   invalidMessage: string;
-  onCommit: (nextUrl: string | null) => void;
+  onCommit: (nextUrl: string | null) => void | Promise<unknown>;
   readOnly: boolean;
   saving: boolean;
 }): { editor: ImeEditorState; safeHref: string | null; commit: (restoreFocus: boolean) => void } {
@@ -42,8 +43,11 @@ function useUrlCellController(options: {
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
     if (trimmed.length === 0) {
-      editor.finish(restoreFocus);
-      if (value) onCommit(null);
+      if (value) {
+        editor.commitValue(restoreFocus, () => onCommit(null));
+      } else {
+        editor.finish(restoreFocus);
+      }
       return;
     }
     const safe = validateCellUrl(trimmed, allowedHosts, allowSubdomains);
@@ -51,9 +55,10 @@ function useUrlCellController(options: {
       editor.setError(invalidMessage);
       return;
     }
-    editor.finish(restoreFocus);
     if (safe !== value) {
-      onCommit(safe);
+      editor.commitValue(restoreFocus, () => onCommit(safe));
+    } else {
+      editor.finish(restoreFocus);
     }
   };
 
@@ -65,11 +70,13 @@ function UrlReadOnlyContent({
   safeHref,
   linkLabel,
   displayText,
+  cellTabIndex,
 }: {
   value: string | null | undefined;
   safeHref: string | null;
   linkLabel?: string | undefined;
   displayText: string;
+  cellTabIndex: number | undefined;
 }) {
   if (safeHref && linkLabel) {
     return (
@@ -77,6 +84,7 @@ function UrlReadOnlyContent({
         href={safeHref}
         target="_blank"
         rel="noopener noreferrer"
+        tabIndex={cellTabIndex}
         onClick={(e) => e.stopPropagation()}
         className="inline-flex min-h-11 sm:min-h-7 min-w-0 flex-1 items-center gap-1 rounded px-1.5 py-0.5 text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -105,6 +113,7 @@ function UrlTriggerButton({
   saving,
   errorText,
   errorId,
+  cellTabIndex,
 }: {
   editor: ImeEditorState;
   value: string | null | undefined;
@@ -113,11 +122,13 @@ function UrlTriggerButton({
   saving: boolean;
   errorText: string | null;
   errorId: string;
+  cellTabIndex: number | undefined;
 }) {
   return (
     <button
       ref={editor.triggerRef}
       type="button"
+      tabIndex={cellTabIndex}
       data-sheet-edit-trigger="true"
       aria-label={ariaLabel}
       aria-busy={saving ? true : undefined}
@@ -138,12 +149,21 @@ function UrlTriggerButton({
   );
 }
 
-function UrlExternalIconLink({ href, ariaLabel }: { href: string; ariaLabel: string }) {
+function UrlExternalIconLink({
+  href,
+  ariaLabel,
+  cellTabIndex,
+}: {
+  href: string;
+  ariaLabel: string;
+  cellTabIndex: number | undefined;
+}) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      tabIndex={cellTabIndex}
       aria-label={ariaLabel}
       onClick={(e) => e.stopPropagation()}
       className="inline-flex min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -181,6 +201,7 @@ function UrlDisplayRow({
   className,
 }: UrlDisplayRowProps) {
   const errorId = React.useId();
+  const cellTabIndex = useSheetCellTabIndex();
   const errorText = normalizeErrorText(externalError);
   const displayText = value ? linkLabel || value : placeholder;
   const externalAriaLabel = linkLabel ?? (safeHref ? `Open ${safeHref}` : "");
@@ -199,6 +220,7 @@ function UrlDisplayRow({
             safeHref={safeHref}
             linkLabel={linkLabel}
             displayText={displayText}
+            cellTabIndex={cellTabIndex}
           />
         ) : (
           <UrlTriggerButton
@@ -209,11 +231,16 @@ function UrlDisplayRow({
             saving={saving}
             errorText={errorText}
             errorId={errorId}
+            cellTabIndex={cellTabIndex}
           />
         )}
         {readOnly && saving ? <CellSavingSpinner /> : null}
         {showTrailingLink && safeHref ? (
-          <UrlExternalIconLink href={safeHref} ariaLabel={externalAriaLabel} />
+          <UrlExternalIconLink
+            href={safeHref}
+            ariaLabel={externalAriaLabel}
+            cellTabIndex={cellTabIndex}
+          />
         ) : null}
       </div>
       <CellErrorAlert id={errorId} message={errorText} />
@@ -276,7 +303,7 @@ export interface EditableUrlCellProps extends BaseEditableCellProps {
   /** Allow subdomains of `allowedHosts` (default: `false`). */
   allowSubdomains?: boolean | undefined;
   invalidMessage?: string | undefined;
-  onCommit: (nextUrl: string | null) => void;
+  onCommit: (nextUrl: string | null) => void | Promise<unknown>;
 }
 
 export function EditableUrlCell({
@@ -314,7 +341,7 @@ export function EditableUrlCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -330,7 +357,7 @@ export function EditableUrlCell({
       safeHref={safeHref}
       linkLabel={linkLabel}
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       placeholder={placeholder}
@@ -355,7 +382,7 @@ export interface EditableMediaUrlCellProps extends BaseEditableCellProps {
   /** Allow subdomains of `allowedHosts` (default: `false`). */
   allowSubdomains?: boolean | undefined;
   invalidMessage?: string | undefined;
-  onCommit: (nextUrl: string | null) => void;
+  onCommit: (nextUrl: string | null) => void | Promise<unknown>;
 }
 
 export function EditableMediaUrlCell({
@@ -400,7 +427,7 @@ export function EditableMediaUrlCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -426,7 +453,7 @@ export function EditableMediaUrlCell({
         ) : null
       }
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       placeholder={placeholder}

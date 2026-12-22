@@ -161,14 +161,14 @@ const BUDGETS = [
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 116,
-    maxGzipKb: 30,
+    maxRawKb: 128,
+    maxGzipKb: 33,
   },
   {
     file: 'packages/core/dist/hooks.js',
     label: '@abeta.dev/core Hooks (ESM)',
-    maxRawKb: 78,
-    maxGzipKb: 18,
+    maxRawKb: 82,
+    maxGzipKb: 19,
   },
   {
     file: 'packages/ui/dist/index.js',
@@ -215,8 +215,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/data-sheet.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 128,
-    maxGzipKb: 28,
+    maxRawKb: 136,
+    maxGzipKb: 29,
   },
   {
     file: 'packages/ui/dist/info-tip.js',

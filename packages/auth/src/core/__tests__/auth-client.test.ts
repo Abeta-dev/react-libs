@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AuthClient } from '../auth-client';
 import { createAuthenticatedFetch } from '../authenticated-fetch';
-import type { AuthClientAdapter, AuthClientSession, CsrfProvider, RefreshCoordinator } from '../../types/client';
+import {
+  AuthClientError,
+  AuthRefreshError,
+  type AuthClientAdapter,
+  type AuthClientSession,
+  type CsrfProvider,
+  type RefreshCoordinator,
+} from '../../types/client';
 
 const session = (token = 'access'): AuthClientSession => ({
   user: { id: 'user-1', email: 'user@example.test' },
@@ -43,12 +50,59 @@ describe('AuthClient', () => {
     expect(client.getSnapshot()).toMatchObject({ status: 'unauthenticated', session: null });
   });
 
-  it('requires login after an ambiguous refresh failure rather than replaying rotation', async () => {
-    const refresh = vi.fn().mockRejectedValue(new TypeError('network lost'));
-    const client = new AuthClient({ adapter: adapter({ refresh }), csrf });
+  it('requires login after an auth refresh error (401/403 or AuthRefreshError) rather than replaying rotation', async () => {
+    const refresh401 = vi.fn().mockRejectedValue(new AuthClientError('Refresh rejected', 'UNAUTHORIZED', 401));
+    const client401 = new AuthClient({ adapter: adapter({ refresh: refresh401 }), csrf });
+    expect(await client401.refresh()).toBeNull();
+    expect(refresh401).toHaveBeenCalledTimes(1);
+    expect(client401.getSnapshot().status).toBe('reauth_required');
+
+    const refresh403 = vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }));
+    const client403 = new AuthClient({ adapter: adapter({ refresh: refresh403 }), csrf });
+    expect(await client403.refresh()).toBeNull();
+    expect(client403.getSnapshot().status).toBe('reauth_required');
+
+    const refreshErr = vi.fn().mockRejectedValue(new AuthRefreshError('Session revoked'));
+    const clientErr = new AuthClient({ adapter: adapter({ refresh: refreshErr }), csrf });
+    expect(await clientErr.refresh()).toBeNull();
+    expect(clientErr.getSnapshot().status).toBe('reauth_required');
+  });
+
+  it('does NOT invalidate session to reauth_required on transient offline TypeError network failures and recovers on retry', async () => {
+    const coordinator: RefreshCoordinator = {
+      supportsCookieRefresh: true,
+      run: async (work) => work(),
+      publish: vi.fn(),
+      subscribe: () => () => {},
+    };
+    const refresh = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+      .mockResolvedValueOnce(session('recovered-token'));
+
+    const client = new AuthClient({ adapter: adapter({ refresh }), csrf, refreshCoordinator: coordinator });
+    await client.login({ email: 'user@example.test', password: 'secret' });
+    const epochAfterLogin = client.getSnapshot().epoch;
+
+    // Transient TypeError offline failure must preserve authenticated status/session and avoid cross-tab invalidation
     expect(await client.refresh()).toBeNull();
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(client.getSnapshot().status).toBe('reauth_required');
+    expect(client.getSnapshot().status).toBe('authenticated');
+    expect(client.getSnapshot().session?.accessToken).toBe('access');
+    expect(client.getSnapshot().epoch).toBe(epochAfterLogin);
+    expect(coordinator.publish).not.toHaveBeenCalled();
+
+    // Transient 503 failure must also preserve session without forcing reauth_required
+    expect(await client.refresh()).toBeNull();
+    expect(client.getSnapshot().status).toBe('authenticated');
+    expect(coordinator.publish).not.toHaveBeenCalled();
+
+    // Once back online, subsequent refresh succeeds cleanly
+    expect(await client.refresh()).toBe('recovered-token');
+    expect(client.getSnapshot().status).toBe('authenticated');
+    expect(client.getSnapshot().session?.accessToken).toBe('recovered-token');
+    expect(client.getSnapshot().error).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(3);
   });
 
   it('invalidates on every cross-tab message despite incomparable epoch counters without rebroadcasting', async () => {
@@ -70,7 +124,7 @@ describe('AuthClient', () => {
   });
 
   it('makes reauthentication terminal for automatic access token retrieval', async () => {
-    const refresh = vi.fn().mockRejectedValue(new TypeError('lost refresh response'));
+    const refresh = vi.fn().mockRejectedValue(new AuthRefreshError('Refresh token expired'));
     const client = new AuthClient({ adapter: adapter({ refresh }), csrf });
     await client.refresh();
     expect(await client.getAccessToken()).toBeNull();
@@ -115,5 +169,19 @@ describe('AuthClient', () => {
     const response = await authFetch.fetch('/private', { replay: () => ({}), isAccessExpired: (item) => item.status === 401 });
     expect(response.status).toBe(200);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats cross-realm / dual-bundle AuthClientError with terminal code as reauth_required', async () => {
+    const crossRealmError = Object.assign(new Error('Session expired in remote bundle'), {
+      name: 'AuthClientError',
+      code: 'SESSION_EXPIRED',
+      status: 500,
+    });
+    const refresh = vi.fn().mockRejectedValue(crossRealmError);
+    const client = new AuthClient({ adapter: adapter({ refresh }), csrf });
+    expect(await client.refresh()).toBeNull();
+    expect(client.getSnapshot().status).toBe('reauth_required');
+    expect(await client.refresh()).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

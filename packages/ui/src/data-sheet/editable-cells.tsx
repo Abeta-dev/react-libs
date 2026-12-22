@@ -35,7 +35,7 @@ export {
 
 export interface EditableTextCellProps extends BaseEditableCellProps {
   value: string;
-  onCommit: (nextValue: string) => void;
+  onCommit: (nextValue: string) => void | Promise<unknown>;
   maxLength?: number | undefined;
 }
 
@@ -57,9 +57,10 @@ export function EditableTextCell({
 
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
-    editor.finish(restoreFocus);
     if (trimmed !== value) {
-      onCommit(trimmed);
+      editor.commitValue(restoreFocus, () => onCommit(trimmed));
+    } else {
+      editor.finish(restoreFocus);
     }
   };
 
@@ -72,7 +73,7 @@ export function EditableTextCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -85,7 +86,7 @@ export function EditableTextCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={value}
@@ -109,7 +110,7 @@ export interface EditableMoneyCellProps extends BaseEditableCellProps {
   formatDisplay?: ((minor: number | null | undefined, currency: string) => string) | undefined;
   /** Localized invalid-number alert message. */
   invalidMessage?: string | undefined;
-  onCommit: (nextMinor: number | null) => void;
+  onCommit: (nextMinor: number | null) => void | Promise<unknown>;
 }
 
 export function EditableMoneyCell({
@@ -135,8 +136,11 @@ export function EditableMoneyCell({
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
     if (trimmed.length === 0) {
-      editor.finish(restoreFocus);
-      if (valueMinor != null) onCommit(null);
+      if (valueMinor != null) {
+        editor.commitValue(restoreFocus, () => onCommit(null));
+      } else {
+        editor.finish(restoreFocus);
+      }
       return;
     }
     const parsed = parseNonNeg(trimmed, scale);
@@ -144,9 +148,10 @@ export function EditableMoneyCell({
       editor.setError(invalidMessage);
       return;
     }
-    editor.finish(restoreFocus);
     if (parsed !== valueMinor) {
-      onCommit(parsed);
+      editor.commitValue(restoreFocus, () => onCommit(parsed));
+    } else {
+      editor.finish(restoreFocus);
     }
   };
 
@@ -159,7 +164,7 @@ export function EditableMoneyCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -181,7 +186,7 @@ export function EditableMoneyCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={formatScaled(valueMinor, scale)}
@@ -209,7 +214,7 @@ export interface EditableDateCellProps extends BaseEditableCellProps {
   formatDisplay?: ((iso: string | null | undefined, timeZone: string) => string) | undefined;
   /** Localized invalid-date alert message. */
   invalidMessage?: string | undefined;
-  onCommit: (nextIso: string | null) => void;
+  onCommit: (nextIso: string | null) => void | Promise<unknown>;
 }
 
 export function EditableDateCell({
@@ -243,8 +248,11 @@ export function EditableDateCell({
       return;
     }
     if (trimmed.length === 0) {
-      editor.finish(restoreFocus);
-      if (valueIso) onCommit(null);
+      if (valueIso) {
+        editor.commitValue(restoreFocus, () => onCommit(null));
+      } else {
+        editor.finish(restoreFocus);
+      }
       return;
     }
     const nextIso = dateInputToEndOfDayISO(trimmed, timeZone);
@@ -252,9 +260,10 @@ export function EditableDateCell({
       editor.setError(invalidMessage);
       return;
     }
-    editor.finish(restoreFocus);
     if (nextIso !== valueIso) {
-      onCommit(nextIso);
+      editor.commitValue(restoreFocus, () => onCommit(nextIso));
+    } else {
+      editor.finish(restoreFocus);
     }
   };
 
@@ -266,7 +275,7 @@ export function EditableDateCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -297,7 +306,7 @@ export function EditableDateCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={dateInputVal}
@@ -328,7 +337,7 @@ export interface EditableCodeCellProps extends BaseEditableCellProps {
   pattern?: RegExp | undefined;
   maxLength?: number | undefined;
   invalidMessage?: string | undefined;
-  onCommit: (nextCode: string) => void;
+  onCommit: (nextCode: string) => void | Promise<unknown>;
 }
 
 export function EditableCodeCell({
@@ -368,9 +377,10 @@ export function EditableCodeCell({
         return;
       }
     }
-    editor.finish(restoreFocus);
     if (next !== safeValue) {
-      onCommit(next);
+      editor.commitValue(restoreFocus, () => onCommit(next));
+    } else {
+      editor.finish(restoreFocus);
     }
   };
 
@@ -383,7 +393,7 @@ export function EditableCodeCell({
         ariaLabel={ariaLabel}
         onCommit={commit}
         commitMode={commitMode}
-        saving={saving}
+        saving={editor.saving}
         externalError={error}
         saveLabel={saveLabel}
         cancelLabel={cancelLabel}
@@ -396,7 +406,7 @@ export function EditableCodeCell({
     <CellDisplayTrigger
       editor={editor}
       readOnly={readOnly}
-      saving={saving}
+      saving={editor.saving}
       externalError={error}
       ariaLabel={ariaLabel}
       initialDraft={safeValue}

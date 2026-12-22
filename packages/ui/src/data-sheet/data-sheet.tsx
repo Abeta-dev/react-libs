@@ -50,6 +50,9 @@ import { useSheetState } from "./use-sheet-state";
 
 export { resolveSelectionProps };
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 function findGridCell(
   tableEl: HTMLTableElement | null,
   coord: SheetCellCoord
@@ -143,6 +146,15 @@ function normalizeSortValueColumn<TData>(
 function toExportColumns<TData>(
   columns: ReadonlyArray<Column<TData, unknown>>
 ): SheetExportColumn<Row<TData>>[] {
+  const originalsCache = new WeakMap<readonly Row<TData>[], TData[]>();
+  const resolveOriginals = (exportRows: readonly Row<TData>[]): TData[] => {
+    const cached = originalsCache.get(exportRows);
+    if (cached) return cached;
+    const mapped = exportRows.map((r) => r.original);
+    originalsCache.set(exportRows, mapped);
+    return mapped;
+  };
+
   return columns
     .filter((col) => {
       if (col.id === SELECT_COLUMN_ID) return false;
@@ -158,7 +170,7 @@ function toExportColumns<TData>(
       let footerExport: SheetExportColumn<Row<TData>>["footerExport"];
       if (typeof rawFooterExport === "function") {
         footerExport = (exportRows: readonly Row<TData>[]) =>
-          rawFooterExport(exportRows.map((r) => r.original));
+          rawFooterExport(resolveOriginals(exportRows));
       } else if (rawFooterExport !== undefined) {
         footerExport = rawFooterExport;
       }
@@ -169,6 +181,20 @@ function toExportColumns<TData>(
         ...(footerExport !== undefined ? { footerExport } : {}),
       };
     });
+}
+
+function resolveOrderedSelectedRows<TData>(
+  displayRows: ReadonlyArray<Row<TData>>,
+  selectedCoreRows: ReadonlyArray<Row<TData>>
+): Row<TData>[] {
+  if (selectedCoreRows.length === 0) return [];
+  const visibleSelected = displayRows.filter((row) => row.getIsSelected());
+  if (visibleSelected.length === selectedCoreRows.length) {
+    return visibleSelected;
+  }
+  const seenIds = new Set(visibleSelected.map((row) => row.id));
+  const offFilterSelected = selectedCoreRows.filter((row) => !seenIds.has(row.id));
+  return [...visibleSelected, ...offFilterSelected];
 }
 
 function buildSelectedRangeTsv<TData>(
@@ -335,64 +361,18 @@ function useSheetTableInstance<TData>(options: {
   });
 }
 
-function useDataSheetController<TData>(props: DataSheetProps<TData>) {
-  const {
-    columns,
-    data,
-    getRowId,
-    readOnly = false,
-    storageKey,
-    storageAdapter,
-    defaultDensity = "comfortable",
-    defaultVisibility,
-    initialSorting = [],
-    exportFilename = "sheet-export.csv",
-    enableColumnResizing = true,
-    isRowSelectable,
-    labels: labelOverrides,
-    onCopyTsv,
-    onExportCsv,
-    loadMore,
-    hasMore,
-    isLoadingMore,
-    onLoadMoreError,
-  } = props;
-  const sel = resolveSelectionProps(props);
-
-  const labels = React.useMemo(() => resolveDataSheetLabels(labelOverrides), [labelOverrides]);
-  const mergedDefaultVisibility = React.useMemo(
-    () => resolveMergedDefaultVisibility(columns, defaultVisibility),
-    [columns, defaultVisibility]
-  );
-  const sheetState = useSheetState({
-    storageKey,
-    storageAdapter,
-    defaultDensity,
-    defaultVisibility: mergedDefaultVisibility,
-  });
-  const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
-  const [globalFilter, setGlobalFilter] = React.useState("");
-  const [selectionState, setSelection] = useControlledRowSelection(sel.value, sel.onChange);
-  const [copiedFeedback, flashCopied] = useTransientCopiedFlag();
-  const gridRef = React.useRef<HTMLTableElement | null>(null);
-  const tableRef = React.useRef<TanStackTable<TData> | null>(null);
-
-  const table = useSheetTableInstance({
-    data,
-    columns,
-    getRowId,
-    enableColumnResizing,
-    enableRowSelection: sel.enabled,
-    isRowSelectable,
-    sorting,
-    setSorting,
-    globalFilter,
-    setGlobalFilter,
-    sheetState,
-    selectionState,
-    setSelection,
-  });
-  tableRef.current = table;
+function useSheetSelectionBridge<TData>(
+  table: TanStackTable<TData>,
+  labels: ReturnType<typeof resolveDataSheetLabels>,
+  setSelection: (updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)) => void
+): {
+  onRowCheckboxChange: (rowId: string, canSelect: boolean, checked: boolean, shiftKey: boolean) => void;
+  selectionContextValue: SelectionContextValue;
+} {
+  const tableRef = React.useRef<TanStackTable<TData> | null>(table);
+  useIsomorphicLayoutEffect(() => {
+    tableRef.current = table;
+  }, [table]);
 
   const onRowCheckboxChange = useShiftRowCheckboxHandler(tableRef, setSelection);
   const selectionContextValue = React.useMemo<SelectionContextValue>(
@@ -404,49 +384,133 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
     [labels.selectAllRows, labels.selectRow, onRowCheckboxChange]
   );
 
+  return { onRowCheckboxChange, selectionContextValue };
+}
+
+function useSheetKeyboardBridge<TData>(options: {
+  rows: ReadonlyArray<Row<TData>>;
+  colCount: number;
+  selectionEnabled: boolean;
+  onRowCheckboxChange: (rowId: string, canSelect: boolean, checked: boolean, shiftKey: boolean) => void;
+  onStartEdit: (coord: SheetCellCoord) => void;
+  onCopyRange: (range: SheetSelectionRange) => void;
+  gridRef: React.RefObject<HTMLTableElement | null>;
+  canAutoLoadMore: boolean;
+  triggerLoadMore: () => void;
+}) {
+  const {
+    rows,
+    colCount,
+    selectionEnabled,
+    onRowCheckboxChange,
+    onStartEdit,
+    onCopyRange,
+    gridRef,
+    canAutoLoadMore,
+    triggerLoadMore,
+  } = options;
+  const handleFocusCell = React.useCallback(
+    (coord: SheetCellCoord) => {
+      findGridCell(gridRef.current, coord)?.focus();
+    },
+    [gridRef]
+  );
+
+  return useSheetKeyboard({
+    rowCount: rows.length,
+    colCount,
+    onStartEdit,
+    onToggleRowSelection: selectionEnabled
+      ? (rowIdx, shiftKey) => {
+          const target = rows.at(rowIdx);
+          if (!target) return;
+          onRowCheckboxChange(
+            target.id,
+            target.getCanSelect(),
+            !target.getIsSelected(),
+            Boolean(shiftKey)
+          );
+        }
+      : undefined,
+    onCopyRange,
+    onFocusCell: handleFocusCell,
+    onReachEnd: canAutoLoadMore ? triggerLoadMore : undefined,
+  });
+}
+
+function useDataSheetController<TData>(props: DataSheetProps<TData>) {
+  const sel = resolveSelectionProps(props);
+  const labels = React.useMemo(() => resolveDataSheetLabels(props.labels), [props.labels]);
+  const mergedDefaultVisibility = React.useMemo(
+    () => resolveMergedDefaultVisibility(props.columns, props.defaultVisibility),
+    [props.columns, props.defaultVisibility]
+  );
+  const sheetState = useSheetState({
+    storageKey: props.storageKey,
+    storageAdapter: props.storageAdapter,
+    defaultDensity: props.defaultDensity ?? "comfortable",
+    defaultVisibility: mergedDefaultVisibility,
+  });
+  const [sorting, setSorting] = React.useState<SortingState>(props.initialSorting ?? []);
+  const [globalFilter, setGlobalFilter] = React.useState("");
+  const [selectionState, setSelection] = useControlledRowSelection(sel.value, sel.onChange);
+  const [copiedFeedback, flashCopied] = useTransientCopiedFlag();
+  const gridRef = React.useRef<HTMLTableElement | null>(null);
+
+  const table = useSheetTableInstance({
+    data: props.data,
+    columns: props.columns,
+    getRowId: props.getRowId,
+    enableColumnResizing: props.enableColumnResizing ?? true,
+    enableRowSelection: sel.enabled,
+    isRowSelectable: props.isRowSelectable,
+    sorting,
+    setSorting,
+    globalFilter,
+    setGlobalFilter,
+    sheetState,
+    selectionState,
+    setSelection,
+  });
+  const { onRowCheckboxChange, selectionContextValue } = useSheetSelectionBridge(
+    table,
+    labels,
+    setSelection
+  );
   const rows = table.getRowModel().rows;
-  const selectedRowModels = table.getSelectedRowModel().rows;
+  const selectedRowModels = resolveOrderedSelectedRows(rows, table.getSelectedRowModel().rows);
   const exportRows = selectedRowModels.length > 0 ? selectedRowModels : rows;
   const visibleColumns = table.getVisibleLeafColumns();
   const io = useSheetIoHandlers({
     rows,
     exportRows,
     visibleColumns,
-    exportFilename,
-    readOnly,
+    exportFilename: props.exportFilename ?? "sheet-export.csv",
+    readOnly: props.readOnly ?? false,
     gridRef,
     flashCopied,
-    onCopyTsv,
-    onExportCsv,
+    onCopyTsv: props.onCopyTsv,
+    onExportCsv: props.onExportCsv,
   });
-
-  const handleFocusCell = React.useCallback((coord: SheetCellCoord) => {
-    findGridCell(gridRef.current, coord)?.focus();
-  }, []);
-
   const loadState = useSheetLoadMore({
-    loadMore,
-    hasMore,
-    isLoadingMore,
-    loadedCount: data.length,
+    loadMore: props.loadMore,
+    hasMore: props.hasMore,
+    isLoadingMore: props.isLoadingMore,
+    loadedCount: props.data.length,
     labels,
-    onLoadMoreError,
+    onLoadMoreError: props.onLoadMoreError,
   });
-
   const hasFilter = globalFilter.trim().length > 0;
-  const keyboard = useSheetKeyboard({
-    rowCount: rows.length,
+  const keyboard = useSheetKeyboardBridge({
+    rows,
     colCount: visibleColumns.length,
+    selectionEnabled: sel.enabled,
+    onRowCheckboxChange,
     onStartEdit: io.handleStartEdit,
-    onToggleRowSelection: sel.enabled
-      ? (rowIdx) => {
-          const target = rows.at(rowIdx);
-          if (target?.getCanSelect()) target.toggleSelected();
-        }
-      : undefined,
     onCopyRange: io.handleCopyRange,
-    onFocusCell: handleFocusCell,
-    onReachEnd: !hasFilter && loadState.canLoadMore ? loadState.trigger : undefined,
+    gridRef,
+    canAutoLoadMore: !hasFilter && loadState.canLoadMore,
+    triggerLoadMore: loadState.trigger,
   });
 
   return {
@@ -473,8 +537,8 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
  * resizing & visibility (`defaultVisibility` / `SheetColumn.defaultVisible`), optional
  * proportional `fillWidth` container scaling, density toggle (`compact` | `comfortable`),
  * sticky totals footer, keyboard grid navigation (`Arrow*`, `Home`/`End`, `F2`/`Enter`,
- * `Space`, `Ctrl/Cmd+C`), `Shift+Click` range & checkbox selection, async `loading` /
- * `error` / `empty` states, IME-safe inline cell editing, and CWE-1236-safe TSV/CSV export.
+ * `Space`/`Shift+Space`, `Ctrl/Cmd+C`), `Shift+Click` range & checkbox selection, async
+ * `loading` / `error` / `empty` states, IME-safe inline cell editing, and CWE-1236-safe TSV/CSV export.
  */
 export function DataSheet<TData>(props: DataSheetProps<TData>) {
   const {
@@ -517,7 +581,10 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
     <div
       data-slot="data-sheet"
       data-readonly={readOnly ? "true" : "false"}
-      className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}
+      className={cn(
+        "rounded-lg border border-border bg-card shadow-xs [&>[data-slot=sheet-grid-scroll]:last-child]:rounded-b-lg",
+        className
+      )}
     >
       <SheetToolbar
         globalFilter={ctrl.globalFilter}

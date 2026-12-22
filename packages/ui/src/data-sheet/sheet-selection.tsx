@@ -7,6 +7,7 @@ import type {
   RowSelectionState,
   Table as TanStackTable,
 } from "@tanstack/react-table";
+import { SHEET_FORBIDDEN_KEYS } from "./prefs-storage";
 import { SheetCheckbox } from "./sheet-checkbox";
 import {
   DEFAULT_DATA_SHEET_LABELS,
@@ -15,6 +16,9 @@ import {
   type DataSheetProps,
   type DataSheetSelection,
 } from "./types";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export interface SelectionContextValue {
   selectAllRows: string;
@@ -107,19 +111,54 @@ export function useControlledRowSelection(
 ] {
   const [internalSelection, setInternalSelection] = React.useState<RowSelectionState>({});
   const selectionState = controlledSelection ?? internalSelection;
+  const selectionRef = React.useRef<RowSelectionState>(selectionState);
+
+  useIsomorphicLayoutEffect(() => {
+    selectionRef.current = selectionState;
+  }, [selectionState]);
+
   const setSelection = React.useCallback(
     (updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)) => {
-      const next = typeof updater === "function" ? updater(selectionState) : updater;
-      if (controlledSelection === undefined) setInternalSelection(next);
+      const next = typeof updater === "function" ? updater(selectionRef.current) : updater;
+      selectionRef.current = next;
+      if (controlledSelection === undefined) {
+        setInternalSelection(next);
+      }
       onRowSelectionChange?.(next);
     },
-    [controlledSelection, onRowSelectionChange, selectionState]
+    [controlledSelection, onRowSelectionChange]
   );
+
   return [selectionState, setSelection];
 }
 
+function applySelectionRangeUpdate<TData>(
+  prev: RowSelectionState,
+  displayRows: ReadonlyArray<Row<TData>>,
+  start: number,
+  end: number,
+  checked: boolean
+): RowSelectionState {
+  const next = new Map<string, boolean>();
+  for (const [key, val] of Object.entries(prev)) {
+    if (!SHEET_FORBIDDEN_KEYS.has(key) && val) {
+      next.set(key, true);
+    }
+  }
+  for (let i = start; i <= end; i += 1) {
+    const candidate = displayRows.at(i);
+    if (!candidate || !candidate.getCanSelect() || SHEET_FORBIDDEN_KEYS.has(candidate.id)) continue;
+    if (checked) {
+      next.set(candidate.id, true);
+    } else {
+      next.delete(candidate.id);
+    }
+  }
+  return Object.fromEntries(next);
+}
+
 export function useShiftRowCheckboxHandler<TData>(
-  tableRef: React.MutableRefObject<TanStackTable<TData> | null>,
+  tableRef: React.RefObject<TanStackTable<TData> | null>,
   setSelection: (
     updater: RowSelectionState | ((prev: RowSelectionState) => RowSelectionState)
   ) => void
@@ -127,7 +166,7 @@ export function useShiftRowCheckboxHandler<TData>(
   const lastAnchorRowIdRef = React.useRef<string | null>(null);
   const setSelectionRef = React.useRef(setSelection);
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setSelectionRef.current = setSelection;
   }, [setSelection]);
 
@@ -147,19 +186,9 @@ export function useShiftRowCheckboxHandler<TData>(
       if (anchorPos !== -1) {
         const start = Math.min(anchorPos, currentPos);
         const end = Math.max(anchorPos, currentPos);
-        setSelectionRef.current((prev) => {
-          const next = new Map<string, boolean>(Object.entries(prev));
-          for (let i = start; i <= end; i += 1) {
-            const candidate = displayRows.at(i);
-            if (!candidate || !candidate.getCanSelect()) continue;
-            if (checked) {
-              next.set(candidate.id, true);
-            } else {
-              next.delete(candidate.id);
-            }
-          }
-          return Object.fromEntries(next);
-        });
+        setSelectionRef.current((prev) =>
+          applySelectionRangeUpdate(prev, displayRows, start, end, checked)
+        );
       } else {
         displayRows.at(currentPos)?.toggleSelected(checked);
       }

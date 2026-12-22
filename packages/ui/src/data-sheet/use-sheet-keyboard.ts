@@ -9,8 +9,8 @@ export interface UseSheetKeyboardOptions {
   colCount: number;
   /** Invoked when the user presses `F2` or `Enter` on an active cell. */
   onStartEdit?: ((coord: SheetCellCoord) => void) | undefined;
-  /** Invoked when the user presses `Space` on an active cell. */
-  onToggleRowSelection?: ((rowIndex: number) => void) | undefined;
+  /** Invoked when the user presses `Space` or `Shift+Space` on an active cell. */
+  onToggleRowSelection?: ((rowIndex: number, shiftKey?: boolean) => void) | undefined;
   /** Invoked when the user presses `Ctrl+C` or `Cmd+C` with an active cell or range. */
   onCopyRange?: ((range: SheetSelectionRange) => void) | undefined;
   /** Optional cell DOM focus callback invoked after keyboard navigation moves focus. */
@@ -169,7 +169,7 @@ function handleSpecialKeys(
   if (event.key === " ") {
     if (isInteractiveDescendant(event)) return false;
     event.preventDefault();
-    callbacks.onToggleRowSelection?.(coord.row);
+    callbacks.onToggleRowSelection?.(coord.row, event.shiftKey);
     return true;
   }
   return false;

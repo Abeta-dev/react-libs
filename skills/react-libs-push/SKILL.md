@@ -12,7 +12,7 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 | Import | Runtime | Directive | Zero-Leak Guarantee |
 | :--- | :--- | :--- | :--- |
 | `@abeta.dev/push` | Universal / RSC / Browser | None | Zero React, zero `firebase`, zero `@abeta.dev/ui` |
-| `@abeta.dev/push/fcm` | Browser (Optional) | None | Optional `firebase` peer injected via `messagingSdk` |
+| `@abeta.dev/push/fcm` | Browser (Optional) | None | Optional `firebase` peer injected via `messagingSdk`; restores existing FCM subscription across reloads when notification permission is granted |
 | `@abeta.dev/push/sw` | `ServiceWorkerGlobalScope` | None | Zero React, zero DOM |
 | `@abeta.dev/push/react` | React Client Components | `'use client'` | WCAG 2.2 AA semantic Tailwind CSS v4 tokens |
 
