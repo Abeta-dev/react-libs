@@ -117,7 +117,7 @@ export function SheetTotalsFooter<TData>({
                 cellPadClass,
                 getColumnAlignClass(meta?.align),
                 pinnedLeft !== undefined &&
-                  "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0_var(--border)]"
+                  "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border"
               )}
             >
               {content}
@@ -243,7 +243,7 @@ export function SheetSkeletonRows<TData>({
                   "border-r border-border/40 last:border-r-0 align-middle",
                   cellPadClass,
                   pinnedLeft !== undefined &&
-                    "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0_var(--border)]"
+                    "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0] sm:shadow-border"
                 )}
               >
                 <div

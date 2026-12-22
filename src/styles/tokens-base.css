@@ -104,11 +104,18 @@
 /* ─── Accessibility: Reduced Motion (WCAG 2.2) ─────────────────────────── */
 @layer base {
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    /* Exclude `.animate-spin` from the 0.01ms freeze so active loading indicators remain perceptible,
+       while slowing rotation cadence for vestibular comfort and preserving `motion-reduce:animate-none` opt-outs. */
+    *:not(.animate-spin),
+    *:not(.animate-spin)::before,
+    *:not(.animate-spin)::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-spin {
+      animation-duration: 2.5s !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }

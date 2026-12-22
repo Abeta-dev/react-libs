@@ -2,27 +2,27 @@
 
 import * as React from "react";
 import { FolderSearch } from "lucide-react";
-import { Button } from "../forms/button";
+import { buttonVariants } from "../forms/button-variants";
 import { cn } from "../lib/utils";
 
 export type EmptyStateAlign = "center" | "left";
-export type EmptyStateHeadingLevel = "h2" | "h3" | "h4";
+export type EmptyStateHeadingLevel = "h1" | "h2" | "h3" | "h4" | "h5";
 
 export interface EmptyStateProps {
-  icon?: React.ReactNode | React.ComponentType<{ className?: string }>;
+  icon?: React.ReactNode | React.ComponentType<{ className?: string }> | undefined;
   title: React.ReactNode;
-  description?: React.ReactNode;
+  description?: React.ReactNode | undefined;
   /** Custom action node slot (takes precedence over `actionLabel`/`onAction` when provided). */
   action?: React.ReactNode | undefined;
-  actionLabel?: React.ReactNode;
-  actionIcon?: React.ReactNode;
-  onAction?: () => void;
+  actionLabel?: React.ReactNode | undefined;
+  actionIcon?: React.ReactNode | undefined;
+  onAction?: (() => void) | undefined;
   /** Content alignment (default: `"center"`). */
   align?: EmptyStateAlign | undefined;
   /** Heading element level for the title (default: `"h3"`). */
   headingAs?: EmptyStateHeadingLevel | undefined;
-  bordered?: boolean;
-  className?: string;
+  bordered?: boolean | undefined;
+  className?: string | undefined;
 }
 
 export function EmptyState({
@@ -79,10 +79,14 @@ export function EmptyState({
 
       {action ?? (
         actionLabel && onAction ? (
-          <Button onClick={onAction} className="gap-2">
+          <button
+            type="button"
+            onClick={onAction}
+            className={cn(buttonVariants({ variant: "default", size: "default" }), "gap-2")}
+          >
             {actionIcon}
             {actionLabel}
-          </Button>
+          </button>
         ) : null
       )}
     </div>

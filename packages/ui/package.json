@@ -153,6 +153,16 @@
         "default": "./dist/accessible-tab-bar.cjs"
       }
     },
+    "./app-splash-screen": {
+      "import": {
+        "types": "./dist/app-splash-screen.d.ts",
+        "default": "./dist/app-splash-screen.js"
+      },
+      "require": {
+        "types": "./dist/app-splash-screen.d.cts",
+        "default": "./dist/app-splash-screen.cjs"
+      }
+    },
     "./error-boundary": {
       "import": {
         "types": "./dist/error-boundary.d.ts",
@@ -291,6 +301,16 @@
       "require": {
         "types": "./dist/range-inputs.d.cts",
         "default": "./dist/range-inputs.cjs"
+      }
+    },
+    "./range-slider": {
+      "import": {
+        "types": "./dist/range-slider.d.ts",
+        "default": "./dist/range-slider.js"
+      },
+      "require": {
+        "types": "./dist/range-slider.d.cts",
+        "default": "./dist/range-slider.cjs"
       }
     },
     "./data-sheet": {
@@ -609,6 +629,9 @@
       "accessible-tab-bar": [
         "./dist/accessible-tab-bar.d.ts"
       ],
+      "app-splash-screen": [
+        "./dist/app-splash-screen.d.ts"
+      ],
       "error-boundary": [
         "./dist/error-boundary.d.ts"
       ],
@@ -650,6 +673,9 @@
       ],
       "range-inputs": [
         "./dist/range-inputs.d.ts"
+      ],
+      "range-slider": [
+        "./dist/range-slider.d.ts"
       ],
       "data-sheet": [
         "./dist/data-sheet.d.ts"

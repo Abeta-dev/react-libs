@@ -21,7 +21,7 @@ import {
  * A horizontal application menu bar for top-level navigation.
  *
  * **Phase 5 fix:**
- * - Added `hover:bg-accent hover:text-accent-foreground` to `MenubarTrigger`
+ * - Added `hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground` to `MenubarTrigger`
  *   (previously only focus/open states were styled — no hover feedback)
  * - Chevron `ChevronRight` is already on `MenubarSubTrigger`
  */
@@ -33,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Application menu bar. `MenubarTrigger` now has explicit `hover:bg-accent` state. ' +
+          'Application menu bar. `MenubarTrigger` now has explicit `hover:bg-abeta-accent-hover` state. ' +
           'Keyboard: Tab to move between menus, ↑↓ to navigate items, → to open submenu.',
       },
     },

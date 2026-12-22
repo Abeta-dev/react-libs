@@ -17,6 +17,8 @@ export default defineConfig({
       { find: /^@abeta\.dev\/ui\/badge$/, replacement: path.resolve(rootDir, 'packages/ui/src/data-display/badge.tsx') },
       { find: /^@abeta\.dev\/ui\/button$/, replacement: path.resolve(rootDir, 'packages/ui/src/forms/button.tsx') },
       { find: /^@abeta\.dev\/ui\/dialog$/, replacement: path.resolve(rootDir, 'packages/ui/src/overlays/dialog.tsx') },
+      { find: /^@abeta\.dev\/auth\/core$/, replacement: path.resolve(rootDir, 'packages/auth/src/core/index.ts') },
+      { find: /^@abeta\.dev\/auth\/impersonation-banner$/, replacement: path.resolve(rootDir, 'packages/auth/src/components/impersonation-banner.tsx') },
     ],
   },
   test: {

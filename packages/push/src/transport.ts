@@ -9,6 +9,7 @@ import type {
   PushDeviceRegistration,
   PushPreferences,
   PushReceiptInput,
+  PushStreamInitOptions,
   UpdatePushPreferencesInput,
 } from './types';
 
@@ -22,7 +23,9 @@ export interface BffPushTransportOptions {
   /** Optional standalone user identifier forwarded via `X-User-ID` when not using JWT cookies/headers. */
   userId?: string;
   /** Optional static or dynamic extra headers (e.g. `Authorization: Bearer ...`). */
-  getHeaders?: () => Record<string, string> | Promise<Record<string, string>>;
+  getHeaders?: (
+    options?: PushStreamInitOptions,
+  ) => Record<string, string> | Promise<Record<string, string>>;
   /** Credentials mode for fetch requests (default: `'include'`). */
   credentials?: RequestCredentials;
 }
@@ -75,8 +78,9 @@ async function buildTransportHeaders(
   accept: string,
   options: BffPushTransportOptions,
   includeJsonContentType: boolean,
+  streamOptions?: PushStreamInitOptions,
 ): Promise<Record<string, string>> {
-  const extra = options.getHeaders ? await options.getHeaders() : {};
+  const extra = options.getHeaders ? await options.getHeaders(streamOptions) : {};
   return {
     Accept: accept,
     ...(includeJsonContentType ? { 'Content-Type': 'application/json' } : {}),
@@ -122,9 +126,9 @@ function buildOptionalStreamInit(
 ): Pick<PushBackendTransport, 'getStreamInit'> {
   if (!options.tenantId && !options.userId && !options.getHeaders && !options.fetchFn) return {};
   return {
-    getStreamInit: async () => ({
+    getStreamInit: async (streamOptions?: PushStreamInitOptions) => ({
       url: `${base}/api/v1/notifications/stream`,
-      headers: await buildTransportHeaders('text/event-stream', options, false),
+      headers: await buildTransportHeaders('text/event-stream', options, false, streamOptions),
       credentials,
       fetchFn: resolveFetchImpl(options),
     }),

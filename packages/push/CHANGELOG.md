@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Exported authenticated `fetch`-SSE streaming, bounded linear-time WHATWG §9.2.6 SSE parsing, silent-socket heartbeat watchdog, and cross-tab leader election (`startAuthenticatedSseStream`, `createSseParser`, `parseSseBlock`, `clampSseRetryMs`, `createTabLeaderElection`, `startLeaderElectedSseStream`, and associated TypeScript contracts) from both `@abeta.dev/push` and `@abeta.dev/push/react`, with single 401/403 forced token-refresh retry (`getInit({ forceRefresh: true })`), 32-bit timer overflow guards, storage split-brain step-down, and late-joiner `Last-Event-ID` carryover.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
