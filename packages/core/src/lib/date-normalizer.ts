@@ -302,6 +302,10 @@ function walkNormalize(
     return { value: formatDateMs(genuineDateMs, cfg.output, cfg.invalidDateValue), pure: true };
   }
 
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return { value, pure: true };
+  }
+
   if (state.ancestors.has(value)) {
     return { value: handleCycle(cfg.onCycle), pure: false };
   }
@@ -345,7 +349,8 @@ function resolveInvalidDateValue(options: NormalizeDecodedDatesOptions | undefin
 
 /**
  * Recursively and immutably normalizes `Date` instances, strict ISO-8601 date-time
- * strings, and optional epoch-ms timestamp keys across nested objects, arrays, and `Map` instances.
+ * strings, and optional epoch-ms timestamp keys across nested objects, arrays, and `Map` instances
+ * while preserving binary buffers (`ArrayBuffer` / typed arrays) untouched.
  *
  * Immune to prototype pollution, circular references, invalid `Date` values,
  * `Symbol.toStringTag` spoofing, calendar-date rollover, deep-nesting stack-overflow

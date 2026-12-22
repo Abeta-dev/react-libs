@@ -2,6 +2,15 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Added `parseCacheEpochHeader` (`g:<uint>:u:<uint>`) and `createLiveCacheInvalidator` (monotonic global/user cache-epoch tracking, `createVersionCacheEvictor` composition, and `AbortController`-backed deadband-throttled `visibilitychange` deploy polling with clean `stop()`/`dispose()`).
+- Added `createApiVersionStore` tracking `X-App-Version` / `X-API-Version` response headers with mismatch detection and cached frozen snapshots compatible with React `useSyncExternalStore`.
+- Added `createSignOutStateWiper` for deterministic allowlisted `localStorage`/`sessionStorage` cleanup (with `preserveKeys`), bounded-timeout IndexedDB deletion, Cache Storage prefix eviction, and `onClear` hooks returning structured `SignOutWipeReport`.
+- Added `createScopedHeaderStore` for validated active tenant/workspace/org HTTP request headers with optional storage persistence, cross-tab `storage` sync, and non-bypassable ASCII/CRLF header-injection protection.
+- Added zero-dependency universal `@abeta.dev/core/media` subpath exporting EXIF-stripping canvas image compression (`compressImageBlob`, `createImageCompressWorkerHandler`, `readJpegExifOrientation`, `shouldFallbackWebpToPng`, `computeTargetDimensions`, `getExifOrientationTransform`, `DEFAULT_MAX_INPUT_DIMENSION`, `DEFAULT_MAX_INPUT_PIXELS` with fail-closed SVG/XML/HTML rejection, pre-decode image-bomb dimension/pixel caps, and GPU canvas buffer release) and compact ThumbHash codecs (`rgbaToThumbHash`, `thumbHashToRgba`, `thumbHashToAverageRgba`, `thumbHashToApproximateAspectRatio`, `thumbHashToDataUrl`, `encodeThumbHashBase64`, `decodeThumbHashBase64`).
+
 ## [0.35.0] - 2026-12-22
 
 ### Added
