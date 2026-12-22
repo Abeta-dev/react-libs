@@ -63,6 +63,13 @@ describe("Zero-Radix Feedback Leaves — AppSplashScreen", () => {
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
   });
+
+  it("forwards HTML div attributes cleanly", () => {
+    render(<AppSplashScreen title="Boot" data-testid="custom-splash" id="splash-root" />);
+    const el = screen.getByTestId("custom-splash");
+    expect(el).toHaveAttribute("id", "splash-root");
+    expect(el).toHaveAttribute("role", "status");
+  });
 });
 
 describe("Zero-Radix Feedback Leaves — ErrorState & ErrorBoundary", () => {
@@ -88,6 +95,7 @@ describe("Zero-Radix Feedback Leaves — ErrorState & ErrorBoundary", () => {
     );
 
     expect(ReExportedErrorState).toBe(ErrorState);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(container.innerHTML).toContain("bg-destructive/10");
     expect(container.innerHTML).not.toContain("bg-rose-50");
     expect(container.innerHTML).not.toContain("text-slate-900");
@@ -311,24 +319,40 @@ describe("Zero-Radix Feedback Leaves — InstallPwaBanner", () => {
     });
 
     const trigger = screen.getByRole("button", { name: "Install Ops Console" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const closedAxe = await axe.run(container);
     expect(closedAxe.violations).toEqual([]);
 
+    trigger.focus();
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     const dialog = screen.getByRole("dialog", { name: "Install Ops Console" });
     expect(dialog).toBeInTheDocument();
+    // Focus trap moves initial focus inside the dialog
+    expect(dialog.contains(document.activeElement)).toBe(true);
 
     const openAxe = await axe.run(container);
     expect(openAxe.violations).toEqual([]);
+
+    // Tab wraps within the dialog focus trap
+    const installBtn = screen.getByRole("button", { name: "Install Now" });
+    installBtn.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
 
     // Escape closes dialog and restores focus to trigger
     const closeBtn = screen.getByRole("button", { name: "Close install dialog" });
     closeBtn.focus();
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+
+    // Clicking X close button also restores focus to trigger
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Close install dialog" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(trigger);
 
@@ -357,6 +381,42 @@ describe("Zero-Radix Feedback Leaves — InstallPwaBanner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Install Mobile Ops" })).not.toBeInTheDocument();
+  });
+
+  it("guards against duplicate concurrent install prompts and sets aria-busy while pending", async () => {
+    let resolvePrompt: (() => void) | undefined;
+    const promptMock = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrompt = resolve;
+        })
+    );
+    const event = new Event("beforeinstallprompt") as Event & {
+      prompt: () => Promise<void>;
+      userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+    };
+    event.prompt = promptMock;
+    event.userChoice = Promise.resolve({ outcome: "accepted", platform: "web" });
+
+    const onInstall = vi.fn();
+    render(<InstallPwaBanner appName="Busy App" onInstall={onInstall} />);
+
+    await act(async () => {
+      window.dispatchEvent(event);
+    });
+
+    const installBtn = screen.getByRole("button", { name: "Install Now" });
+    fireEvent.click(installBtn);
+    fireEvent.click(installBtn);
+
+    expect(promptMock).toHaveBeenCalledTimes(1);
+    expect(installBtn).toBeDisabled();
+    expect(installBtn).toHaveAttribute("aria-busy", "true");
+
+    await act(async () => {
+      resolvePrompt?.();
+    });
+    expect(onInstall).toHaveBeenCalledTimes(1);
   });
 
   it("renders SSR-safely with renderToString without throwing", () => {
@@ -427,12 +487,51 @@ describe("Zero-Radix Feedback Leaves — NetworkStatusBanner & NetworkRetryState
     const dismissBtn = screen.getByRole("button", { name: "Dismiss network status banner" });
     expect(dismissBtn.className).toContain("min-h-11");
     expect(dismissBtn.className).toContain("min-w-11");
+    expect(dismissBtn.className).toContain("text-current");
+    expect(dismissBtn.className).not.toContain("text-current/80");
     fireEvent.click(dismissBtn);
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-    // Transition from slow -> offline must re-surface the assertive alert!
+    // Transition from slow -> syncing while still slow must re-surface syncing status!
+    rerender(
+      <NetworkStatusBanner
+        connectionQuality="slow"
+        isSyncing
+        dismissible
+        onDismiss={onDismiss}
+        onRetry={onRetry}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/Syncing pending changes/i);
+
+    // Dismiss syncing, then transition slow -> online -> slow must re-surface slow!
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss network status banner" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    rerender(
+      <NetworkStatusBanner
+        connectionQuality="online"
+        dismissible
+        onDismiss={onDismiss}
+        onRetry={onRetry}
+      />
+    );
+    rerender(
+      <NetworkStatusBanner
+        connectionQuality="slow"
+        dismissible
+        onDismiss={onDismiss}
+        onRetry={onRetry}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveAttribute("data-quality", "slow");
+
+    // Dismiss slow again, then transition slow -> offline must re-surface the assertive alert!
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss network status banner" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
     rerender(
       <NetworkStatusBanner
         connectionQuality="offline"
@@ -442,6 +541,12 @@ describe("Zero-Radix Feedback Leaves — NetworkStatusBanner & NetworkRetryState
       />
     );
     expect(screen.getByRole("alert")).toHaveAttribute("data-quality", "offline");
+
+    // Negative / fractional pendingCount is sanitized
+    rerender(<NetworkStatusBanner connectionQuality="online" pendingCount={-2} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    rerender(<NetworkStatusBanner connectionQuality="online" pendingCount={3.7} />);
+    expect(screen.getByTestId("network-pending-count")).toHaveTextContent("3 pending");
   });
 
   it("supports full i18n labels while preserving legacy label props and NetworkRetryState semantic tokens", async () => {

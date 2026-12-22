@@ -9,6 +9,8 @@ const WATCHDOG_CIRCUIT_BREAKER_FAILURES = 5;
 export interface WatchdogTransportOptions {
   endpoint: string;
   headers?: Record<string, string> | undefined;
+  getHeaders?: (() => Record<string, string> | Promise<Record<string, string>>) | undefined;
+  formatPayload?: ((events: RuntimeErrorEvent[]) => unknown) | undefined;
   credentials?: RequestCredentials | undefined;
   transport: "auto" | "fetch" | "beacon";
   maxQueueSize: number;
@@ -29,6 +31,130 @@ function getUtf8ByteLength(value: string): number {
   return value.length * 2;
 }
 
+function serializeWatchdogBatch(
+  options: WatchdogTransportOptions,
+  events: RuntimeErrorEvent[]
+): string {
+  const body = options.formatPayload ? options.formatPayload([...events]) : { events };
+  const serialized: unknown = safeJsonStringify(body);
+  if (typeof serialized !== "string") {
+    throw new Error("Watchdog payload formatter did not produce a JSON-serializable value");
+  }
+  return serialized;
+}
+
+function trySendSerializedBeacon(
+  options: WatchdogTransportOptions,
+  payload: string,
+  payloadBytes: number,
+  hasCustomHeaders: boolean
+): boolean {
+  const canUseBeacon =
+    !hasCustomHeaders &&
+    options.credentials !== "omit" &&
+    payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.sendBeacon === "function";
+  if (!canUseBeacon) return false;
+  try {
+    const body =
+      typeof Blob !== "undefined" ? new Blob([payload], { type: "application/json" }) : payload;
+    return navigator.sendBeacon(options.endpoint, body);
+  } catch (err) {
+    options.reportInternalError(err);
+    return false;
+  }
+}
+
+function isPlainHeaderRecord(value: unknown): value is Record<string, string> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function buildFlushHeaders(
+  options: WatchdogTransportOptions,
+  dynamicHeaders?: Record<string, string>
+): Record<string, string> {
+  const entries: Array<[string, string]> = [["Content-Type", "application/json"]];
+  const applyRecord = (rec?: Record<string, string>) => {
+    if (!rec) return;
+    for (const [key, val] of Object.entries(rec)) {
+      const lower = key.toLowerCase();
+      const idx = entries.findIndex(([k]) => k.toLowerCase() === lower);
+      if (idx !== -1) {
+        entries.splice(idx, 1);
+      }
+      entries.push([key, val]);
+    }
+  };
+  applyRecord(options.headers);
+  applyRecord(dynamicHeaders);
+  return Object.fromEntries(entries);
+}
+
+function isThenable<T>(value: unknown): value is PromiseLike<T> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+function postWatchdogFetch(
+  options: WatchdogTransportOptions,
+  headers: Record<string, string>,
+  payload: string,
+  payloadBytes: number
+): Promise<boolean> {
+  const useKeepalive = payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES;
+  return fetch(options.endpoint, {
+    method: "POST",
+    headers,
+    body: payload,
+    ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
+    ...(useKeepalive ? { keepalive: true } : {}),
+  })
+    .then((response) => {
+      void response.body?.cancel?.().catch(() => undefined);
+      if (!response.ok) {
+        throw new Error(`Watchdog delivery failed: HTTP ${response.status}`);
+      }
+      return true;
+    })
+    .catch((err: unknown) => {
+      options.reportInternalError(err);
+      return false;
+    });
+}
+
+function resolveHeadersForFlush(
+  options: WatchdogTransportOptions
+): Record<string, string> | Promise<Record<string, string> | null> | null {
+  if (!options.getHeaders) return buildFlushHeaders(options);
+  try {
+    const maybeHeaders = options.getHeaders();
+    if (!isThenable<Record<string, string>>(maybeHeaders)) {
+      return buildFlushHeaders(
+        options,
+        isPlainHeaderRecord(maybeHeaders) ? maybeHeaders : undefined
+      );
+    }
+    return Promise.resolve(maybeHeaders).then(
+      (resolved) =>
+        buildFlushHeaders(
+          options,
+          isPlainHeaderRecord(resolved) ? resolved : undefined
+        ),
+      (err: unknown) => {
+        options.reportInternalError(err);
+        return null;
+      }
+    );
+  } catch (err) {
+    options.reportInternalError(err);
+    return null;
+  }
+}
+
 async function sendWatchdogPayload(
   options: WatchdogTransportOptions,
   hasCustomHeaders: boolean,
@@ -37,59 +163,29 @@ async function sendWatchdogPayload(
 ): Promise<boolean> {
   let payload: string;
   try {
-    payload = safeJsonStringify({ events });
+    payload = serializeWatchdogBatch(options, events);
   } catch (err) {
     options.reportInternalError(err);
     return false;
   }
 
   const payloadBytes = getUtf8ByteLength(payload);
-  const canUseBeacon =
-    !hasCustomHeaders &&
-    options.credentials !== "omit" &&
-    payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.sendBeacon === "function";
-
-  if (preferBeacon && canUseBeacon) {
-    try {
-      const body =
-        typeof Blob !== "undefined"
-          ? new Blob([payload], { type: "application/json" })
-          : payload;
-      if (navigator.sendBeacon(options.endpoint, body)) return true;
-    } catch (err) {
-      options.reportInternalError(err);
-    }
+  if (preferBeacon && trySendSerializedBeacon(options, payload, payloadBytes, hasCustomHeaders)) {
+    return true;
   }
-
   if (typeof fetch !== "function") {
     return false;
   }
 
-  try {
-    const useKeepalive = payloadBytes <= MAX_WATCHDOG_KEEPALIVE_BYTES;
-    const response = await fetch(options.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers ?? {}),
-      },
-      body: payload,
-      ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
-      ...(useKeepalive ? { keepalive: true } : {}),
-    });
-
-    if (!response.ok) {
-      void response.body?.cancel?.().catch(() => undefined);
-      throw new Error(`Watchdog delivery failed: HTTP ${response.status}`);
-    }
-    void response.body?.cancel?.().catch(() => undefined);
-    return true;
-  } catch (err) {
-    options.reportInternalError(err);
+  const headersOrPromise = resolveHeadersForFlush(options);
+  const headers = isThenable<Record<string, string> | null>(headersOrPromise)
+    ? await headersOrPromise
+    : headersOrPromise;
+  if (!headers) {
     return false;
   }
+
+  return postWatchdogFetch(options, headers, payload, payloadBytes);
 }
 
 function trySendBeaconBatch(
@@ -100,7 +196,7 @@ function trySendBeaconBatch(
   if (typeof navigator === "undefined" || typeof navigator.sendBeacon !== "function") return false;
   const batch = options.queue.splice(0, options.queue.length);
   try {
-    const payload = safeJsonStringify({ events: batch });
+    const payload = serializeWatchdogBatch(options, batch);
     if (getUtf8ByteLength(payload) > MAX_WATCHDOG_KEEPALIVE_BYTES) {
       options.queue.unshift(...batch);
       return false;
@@ -118,7 +214,9 @@ function trySendBeaconBatch(
 }
 
 export function createWatchdogFlusher(options: WatchdogTransportOptions): WatchdogFlusher {
-  const hasCustomHeaders = Boolean(options.headers && Object.keys(options.headers).length > 0);
+  const hasCustomHeaders = Boolean(
+    (options.headers && Object.keys(options.headers).length > 0) || options.getHeaders
+  );
   let inFlightFlush: Promise<boolean> | null = null;
   let consecutiveFailures = 0;
   let nextAllowedFlushAt = 0;

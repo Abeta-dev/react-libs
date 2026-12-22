@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Smartphone, Download, X, Share, PlusSquare, Sparkles } from "lucide-react";
+import { useFocusTrap } from "@abeta.dev/core/hooks";
 import { buttonVariants } from "../forms/button-variants";
 import { usePlatform } from "../hooks/use-platform";
 import { usePWAInstall } from "../hooks/use-pwa-install";
@@ -185,7 +186,9 @@ function useInstallPwaDismissal(
             storageKey,
             JSON.stringify({ dismissedAt: now, expiresAt: now + validTtlMs })
           );
-        } else if (!hasTtlOption) {
+        } else if (hasTtlOption) {
+          store.removeItem(storageKey);
+        } else {
           store.setItem(storageKey, "true");
         }
       } catch {
@@ -232,58 +235,199 @@ function IosInstallGuide({
   );
 }
 
-interface CompactInstallPwaProps {
+interface InstallPwaCardHeaderProps {
   appDescription: string;
   appIcon: React.ReactNode | undefined;
-  isIOS: boolean;
-  labels: InstallPwaLabels;
-  className: string | undefined;
-  onInstallClick: () => Promise<boolean>;
-  onDismiss: () => void;
+  badge: string;
+  title: string;
+  titleId?: string | undefined;
+  descId?: string | undefined;
+  closeLabel: string;
+  onClose: () => void;
+  compact?: boolean | undefined;
+  children?: React.ReactNode | undefined;
 }
 
-function useCompactSheetDismiss(
+function InstallPwaCardHeader({
+  appDescription,
+  appIcon,
+  badge,
+  title,
+  titleId,
+  descId,
+  closeLabel,
+  onClose,
+  compact = false,
+  children,
+}: InstallPwaCardHeaderProps) {
+  return (
+    <div className="flex items-start gap-3">
+      <div
+        aria-hidden="true"
+        className={cn(
+          "rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0",
+          compact ? "w-9 h-9" : "w-10 h-10"
+        )}
+      >
+        {appIcon || (
+          <Smartphone aria-hidden="true" className={compact ? "w-4 h-4" : "w-5 h-5"} />
+        )}
+      </div>
+
+      <div className={cn("flex-1 min-w-0", !compact && "pr-1")}>
+        <div className="flex items-center gap-1.5">
+          <p id={titleId} className="text-sm font-bold text-foreground leading-tight">
+            {title}
+          </p>
+          <span className="text-[10px] bg-primary/15 text-primary font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+            <Sparkles aria-hidden="true" className="w-2.5 h-2.5" /> {badge}
+          </span>
+        </div>
+        {appDescription ? (
+          <p id={descId} className="text-xs text-muted-foreground mt-1 leading-relaxed">
+            {appDescription}
+          </p>
+        ) : null}
+        {children}
+      </div>
+
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={closeLabel}
+        className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg transition-colors -mr-2 -mt-2 sm:-mr-1 sm:-mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function useOutsidePointerDismiss(
   isOpen: boolean,
   wrapperRef: React.RefObject<HTMLDivElement | null>,
-  triggerRef: React.RefObject<HTMLButtonElement | null>,
   onClose: () => void
 ) {
   React.useEffect(() => {
     if (!isOpen || typeof document === "undefined") {
       return;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
-        return;
-      }
-      event.preventDefault();
-      const hadFocusInside = Boolean(
-        document.activeElement && wrapperRef.current?.contains(document.activeElement)
-      );
-      onClose();
-      if (hadFocusInside) {
-        triggerRef.current?.focus();
-      }
-    };
     const onPointerDown = (event: PointerEvent | MouseEvent) => {
       const target = event.target as Node | null;
       if (wrapperRef.current && target && !wrapperRef.current.contains(target)) {
         onClose();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [isOpen, onClose, triggerRef, wrapperRef]);
+  }, [isOpen, onClose, wrapperRef]);
+}
+
+interface CompactInstallPwaDialogProps {
+  sheetId: string;
+  appDescription: string;
+  appIcon: React.ReactNode | undefined;
+  isIOS: boolean;
+  isInstalling: boolean;
+  labels: InstallPwaLabels;
+  onClose: () => void;
+  onInstallClick: () => void;
+  onDismiss: () => void;
+}
+
+function CompactInstallPwaDialog({
+  sheetId,
+  appDescription,
+  appIcon,
+  isIOS,
+  isInstalling,
+  labels,
+  onClose,
+  onInstallClick,
+  onDismiss,
+}: CompactInstallPwaDialogProps) {
+  const titleId = React.useId();
+  const descId = React.useId();
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+
+  useFocusTrap(dialogRef, true, onClose, { stopEscapePropagation: true });
+
+  return (
+    <div
+      ref={dialogRef}
+      id={sheetId}
+      role="dialog"
+      aria-labelledby={titleId}
+      aria-describedby={appDescription ? descId : undefined}
+      data-slot="install-pwa-compact-sheet"
+      className={cn(
+        "fixed inset-x-4 bottom-4 z-50 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80",
+        "bg-popover text-popover-foreground border border-border rounded-2xl shadow-xl p-4"
+      )}
+    >
+      <InstallPwaCardHeader
+        appDescription={appDescription}
+        appIcon={appIcon}
+        badge={labels.badge}
+        title={labels.title}
+        titleId={titleId}
+        descId={appDescription ? descId : undefined}
+        closeLabel={labels.closeSheetLabel}
+        onClose={onClose}
+        compact
+      />
+
+      {isIOS ? <IosInstallGuide labels={labels} /> : null}
+
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDismiss}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "text-xs text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {labels.notNow}
+        </button>
+        {!isIOS ? (
+          <button
+            type="button"
+            disabled={isInstalling}
+            aria-busy={isInstalling || undefined}
+            onClick={onInstallClick}
+            className={cn(
+              buttonVariants({ variant: "default", size: "sm" }),
+              "gap-1.5 text-xs font-semibold rounded-lg shadow-sm"
+            )}
+          >
+            <Download aria-hidden="true" className="w-3.5 h-3.5" />
+            {labels.installNow}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+interface CompactInstallPwaProps {
+  appDescription: string;
+  appIcon: React.ReactNode | undefined;
+  isIOS: boolean;
+  isInstalling: boolean;
+  labels: InstallPwaLabels;
+  className: string | undefined;
+  onInstallClick: () => Promise<boolean>;
+  onDismiss: () => void;
 }
 
 function CompactInstallPwa({
   appDescription,
   appIcon,
   isIOS,
+  isInstalling,
   labels,
   className,
   onInstallClick,
@@ -291,20 +435,23 @@ function CompactInstallPwa({
 }: CompactInstallPwaProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const sheetId = React.useId();
-  const titleId = React.useId();
-  const descId = React.useId();
   const wrapperRef = React.useRef<HTMLDivElement>(null);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const closeSheet = React.useCallback(() => setIsOpen(false), []);
-  useCompactSheetDismiss(isOpen, wrapperRef, triggerRef, closeSheet);
+  useOutsidePointerDismiss(isOpen, wrapperRef, closeSheet);
 
-  const handlePrimaryInstall = async () => {
-    const installed = await onInstallClick();
-    if (installed) {
-      setIsOpen(false);
-    }
-  };
+  const handlePrimaryInstall = React.useCallback(() => {
+    void onInstallClick().then((installed) => {
+      if (installed) {
+        setIsOpen(false);
+      }
+    });
+  }, [onInstallClick]);
+
+  const handleCompactDismiss = React.useCallback(() => {
+    setIsOpen(false);
+    onDismiss();
+  }, [onDismiss]);
 
   return (
     <div
@@ -313,8 +460,8 @@ function CompactInstallPwa({
       className={cn("relative inline-block", className)}
     >
       <button
-        ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? sheetId : undefined}
         data-slot="install-pwa-compact-trigger"
@@ -329,85 +476,112 @@ function CompactInstallPwa({
       </button>
 
       {isOpen ? (
-        <div
-          id={sheetId}
-          role="dialog"
-          aria-labelledby={titleId}
-          aria-describedby={appDescription ? descId : undefined}
-          data-slot="install-pwa-compact-sheet"
-          className={cn(
-            "fixed inset-x-4 bottom-4 z-50 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80",
-            "bg-popover text-popover-foreground border border-border rounded-2xl shadow-xl p-4"
-          )}
-        >
-          <div className="flex items-start gap-3">
-            <div
-              aria-hidden="true"
-              className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"
-            >
-              {appIcon || <Smartphone aria-hidden="true" className="w-4 h-4" />}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p id={titleId} className="text-sm font-bold text-foreground leading-tight">
-                  {labels.title}
-                </p>
-                <span className="text-[10px] bg-primary/15 text-primary font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                  <Sparkles aria-hidden="true" className="w-2.5 h-2.5" /> {labels.badge}
-                </span>
-              </div>
-              {appDescription ? (
-                <p id={descId} className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  {appDescription}
-                </p>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              onClick={closeSheet}
-              aria-label={labels.closeSheetLabel}
-              className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg transition-colors -mr-2 -mt-2 sm:-mr-1 sm:-mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          {isIOS ? <IosInstallGuide labels={labels} /> : null}
-
-          <div className="mt-3 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIsOpen(false);
-                onDismiss();
-              }}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "text-xs text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {labels.notNow}
-            </button>
-            {!isIOS ? (
-              <button
-                type="button"
-                onClick={() => {
-                  void handlePrimaryInstall();
-                }}
-                className={cn(
-                  buttonVariants({ variant: "default", size: "sm" }),
-                  "gap-1.5 text-xs font-semibold rounded-lg shadow-sm"
-                )}
-              >
-                <Download aria-hidden="true" className="w-3.5 h-3.5" />
-                {labels.installNow}
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <CompactInstallPwaDialog
+          sheetId={sheetId}
+          appDescription={appDescription}
+          appIcon={appIcon}
+          isIOS={isIOS}
+          isInstalling={isInstalling}
+          labels={labels}
+          onClose={closeSheet}
+          onInstallClick={handlePrimaryInstall}
+          onDismiss={handleCompactDismiss}
+        />
       ) : null}
+    </div>
+  );
+}
+
+function useInstallPromptAction(
+  canInstall: boolean,
+  isIOS: boolean,
+  promptInstall: () => Promise<{ outcome: "accepted" | "dismissed" | "unsupported" }>,
+  onInstall: (() => void) | undefined
+) {
+  const [isInstalling, setIsInstalling] = React.useState(false);
+  const inFlightRef = React.useRef(false);
+  const isMountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const runInstallPrompt = React.useCallback(async (): Promise<boolean> => {
+    if (inFlightRef.current || !canInstall || isIOS) {
+      return false;
+    }
+    inFlightRef.current = true;
+    setIsInstalling(true);
+    triggerHaptic("medium");
+    try {
+      const { outcome } = await promptInstall();
+      if (outcome === "accepted") {
+        onInstall?.();
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setIsInstalling(false);
+      }
+    }
+  }, [canInstall, isIOS, onInstall, promptInstall]);
+
+  return { isInstalling, runInstallPrompt };
+}
+
+interface InstallPwaBannerActionsProps {
+  isIOS: boolean;
+  isInstalling: boolean;
+  showIosGuide: boolean;
+  iosGuideId: string;
+  labels: InstallPwaLabels;
+  onInstall: () => void;
+  onDismiss: () => void;
+}
+
+function InstallPwaBannerActions({
+  isIOS,
+  isInstalling,
+  showIosGuide,
+  iosGuideId,
+  labels,
+  onInstall,
+  onDismiss,
+}: InstallPwaBannerActionsProps) {
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <button
+        type="button"
+        disabled={isInstalling}
+        aria-busy={isInstalling || undefined}
+        onClick={onInstall}
+        aria-expanded={isIOS ? showIosGuide : undefined}
+        aria-controls={isIOS && showIosGuide ? iosGuideId : undefined}
+        className={cn(
+          buttonVariants({ variant: "default", size: "sm" }),
+          "gap-1.5 text-xs font-semibold rounded-lg shadow-sm"
+        )}
+      >
+        <Download aria-hidden="true" className="w-3.5 h-3.5" />
+        {isIOS ? labels.howToInstall : labels.installNow}
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "sm" }),
+          "text-xs text-muted-foreground hover:text-foreground"
+        )}
+      >
+        {labels.notNow}
+      </button>
     </div>
   );
 }
@@ -440,27 +614,21 @@ export function InstallPwaBanner({
   const isIOS = platformIsIOS || pwaIsIOS;
   const alreadyInstalled = isStandalone || isInstalled;
   const resolvedLabels = resolveInstallPwaLabels(appName, closeLabel, labels);
+  const { isInstalling, runInstallPrompt } = useInstallPromptAction(
+    canInstall,
+    isIOS,
+    promptInstall,
+    onInstall
+  );
 
-  const runInstallPrompt = async (): Promise<boolean> => {
-    triggerHaptic("medium");
+  const handleBannerInstall = React.useCallback(() => {
     if (canInstall && !isIOS) {
-      const { outcome } = await promptInstall();
-      if (outcome === "accepted") {
-        onInstall?.();
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const handleBannerInstall = async () => {
-    if (canInstall && !isIOS) {
-      await runInstallPrompt();
+      void runInstallPrompt();
     } else if (isIOS) {
       triggerHaptic("medium");
       setShowIosGuide((prev) => !prev);
     }
-  };
+  }, [canInstall, isIOS, runInstallPrompt]);
 
   if (alreadyInstalled || isDismissed) return null;
   if (!canInstall && !isIOS) return null;
@@ -471,6 +639,7 @@ export function InstallPwaBanner({
         appDescription={appDescription}
         appIcon={appIcon}
         isIOS={isIOS}
+        isInstalling={isInstalling}
         labels={resolvedLabels}
         className={className}
         onInstallClick={runInstallPrompt}
@@ -490,66 +659,24 @@ export function InstallPwaBanner({
         className
       )}
     >
-      <div className="flex items-start gap-3">
-        <div
-          aria-hidden="true"
-          className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"
-        >
-          {appIcon || <Smartphone aria-hidden="true" className="w-5 h-5" />}
-        </div>
-
-        <div className="flex-1 min-w-0 pr-1">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm font-bold text-foreground leading-tight">
-              {resolvedLabels.title}
-            </p>
-            <span className="text-[10px] bg-primary/15 text-primary font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-              <Sparkles aria-hidden="true" className="w-2.5 h-2.5" /> {resolvedLabels.badge}
-            </span>
-          </div>
-
-          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-            {appDescription}
-          </p>
-
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void handleBannerInstall();
-              }}
-              aria-expanded={isIOS ? showIosGuide : undefined}
-              aria-controls={isIOS && showIosGuide ? iosGuideId : undefined}
-              className={cn(
-                buttonVariants({ variant: "default", size: "sm" }),
-                "gap-1.5 text-xs font-semibold rounded-lg shadow-sm"
-              )}
-            >
-              <Download aria-hidden="true" className="w-3.5 h-3.5" />
-              {isIOS ? resolvedLabels.howToInstall : resolvedLabels.installNow}
-            </button>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "text-xs text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {resolvedLabels.notNow}
-            </button>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label={resolvedLabels.closeLabel}
-          className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg transition-colors -mr-2 -mt-2 sm:-mr-1 sm:-mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
+      <InstallPwaCardHeader
+        appDescription={appDescription}
+        appIcon={appIcon}
+        badge={resolvedLabels.badge}
+        title={resolvedLabels.title}
+        closeLabel={resolvedLabels.closeLabel}
+        onClose={handleDismiss}
+      >
+        <InstallPwaBannerActions
+          isIOS={isIOS}
+          isInstalling={isInstalling}
+          showIosGuide={showIosGuide}
+          iosGuideId={iosGuideId}
+          labels={resolvedLabels}
+          onInstall={handleBannerInstall}
+          onDismiss={handleDismiss}
+        />
+      </InstallPwaCardHeader>
 
       {showIosGuide ? <IosInstallGuide id={iosGuideId} labels={resolvedLabels} /> : null}
     </aside>

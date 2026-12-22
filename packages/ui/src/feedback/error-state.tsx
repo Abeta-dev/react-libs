@@ -19,10 +19,12 @@ export function ErrorState({
   actionLabel,
   onAction,
   className,
+  role = "alert",
   ...props
 }: ErrorStateProps) {
   return (
     <Card
+      role={role}
       className={cn("px-6 py-10 text-center", className)}
       {...props}
     >

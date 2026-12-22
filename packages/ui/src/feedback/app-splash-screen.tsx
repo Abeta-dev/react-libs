@@ -4,7 +4,8 @@ import * as React from "react";
 import { Sparkles, Loader2 } from "lucide-react";
 import { cn } from "../lib/utils";
 
-export interface AppSplashScreenProps {
+export interface AppSplashScreenProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   title?: string | undefined;
   subtitle?: string | undefined;
   message?: string | undefined;
@@ -18,16 +19,21 @@ export function AppSplashScreen({
   message = "Initializing workspace...",
   icon,
   className,
+  role = "status",
+  "aria-live": ariaLive = "polite",
+  "aria-busy": ariaBusy = true,
+  ...props
 }: AppSplashScreenProps) {
   return (
     <div
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
+      role={role}
+      aria-live={ariaLive}
+      aria-busy={ariaBusy}
       className={cn(
         "fixed inset-0 z-50 flex flex-col items-center justify-center bg-background text-foreground select-none p-4",
         className
       )}
+      {...props}
     >
       <div className="relative flex flex-col items-center text-center max-w-sm w-full animate-in fade-in duration-300 motion-reduce:animate-none">
         <div

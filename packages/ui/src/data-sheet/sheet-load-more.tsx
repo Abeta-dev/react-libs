@@ -68,7 +68,7 @@ export function SheetLoadMoreFooter({
       {showBar ? (
         <div
           data-slot="sheet-load-more-bar"
-          className="flex flex-wrap items-center justify-center gap-3 border-t border-border bg-muted/30 px-3 py-2"
+          className="flex flex-wrap items-center justify-center gap-3 rounded-b-lg border-t border-border bg-muted/30 px-3 py-2"
         >
           {showError ? (
             <span data-slot="sheet-load-more-error" className="text-xs font-medium text-destructive">

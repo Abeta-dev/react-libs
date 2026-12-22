@@ -5,6 +5,20 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Exported `@abeta.dev/ui/app-splash-screen` (`AppSplashScreen`, `AppSplashScreenProps`) as a standalone zero-Radix leaf subpath with `role="status"`, `aria-live="polite"`, `aria-busy="true"`, `motion-reduce:animate-none`, and standard HTML div attribute passthrough.
+- Enhanced `InstallPwaBanner` (`@abeta.dev/ui/install-pwa-banner`) with full optional i18n `labels`, SSR-safe persistent TTL snooze (`storage: "session" | "local"`, `snoozeTtlMs`), inline `variant="compact"` trigger + `useFocusTrap` focus-trapped `role="dialog"` sheet, and async install backpressure (`aria-busy`).
+- Enhanced `NetworkStatusBanner` (`@abeta.dev/ui/network-status-banner`) with `connectionQuality: "offline" | "slow" | "online"` alongside backward-compatible `isOnline`, state-aware `dismissible` + `onDismiss`, full optional i18n `labels`, and WCAG 2.2 AA semantic tokens across `NetworkStatusBanner` and `NetworkRetryState`.
+- Widened `EmptyState` `headingAs` (`@abeta.dev/ui/empty-state`) to `"h1" | "h2" | "h3" | "h4" | "h5"` (default `"h3"`), and exported `ErrorState` / `ErrorStateProps` on zero-Radix `@abeta.dev/ui/error-boundary`.
+
+### Changed
+- Decoupled `ErrorState`, `ErrorBoundary`, `EmptyState`, `InstallPwaBanner`, `NetworkStatusBanner`, and `NetworkRetryState` from `@radix-ui/react-slot` via shared `buttonVariants` (`packages/ui/src/forms/button-variants.ts`), bringing `@abeta.dev/ui` to 49 standalone UI micro-bundles and 26 zero-Radix leaf subpaths (`./chart` now requires only `recharts`).
+
+### Fixed
+- Preserved `aria-disabled` styles in `buttonVariants` and default `role="alert"` on `ErrorState`, aligned `NetworkStatusBanner` dismissal key priority with active banner status transitions, clamped non-negative integer `pendingCount`, and raised dismiss button icon contrast to `>= 5.27:1` WCAG AA across light and dark themes.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added
