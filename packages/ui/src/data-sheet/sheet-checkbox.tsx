@@ -8,19 +8,33 @@ export interface SheetCheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "onChange"> {
   checked: boolean;
   indeterminate?: boolean | undefined;
-  onCheckedChange: (checked: boolean) => void;
+  onCheckedChange: (checked: boolean, shiftKey?: boolean) => void;
   ariaLabel: string;
 }
 
 /**
- * Accessible row-selection checkbox with indeterminate support and touch-friendly hit area.
+ * Accessible row-selection checkbox with indeterminate support, WAI-ARIA roving tabIndex,
+ * touch-friendly hit area, and Shift+Click / Shift+Space range propagation.
  */
 export const SheetCheckbox = React.forwardRef<HTMLInputElement, SheetCheckboxProps>(
   function SheetCheckbox(
-    { checked, indeterminate = false, onCheckedChange, ariaLabel, className, disabled, tabIndex, ...props },
+    {
+      checked,
+      indeterminate = false,
+      onCheckedChange,
+      ariaLabel,
+      className,
+      disabled,
+      tabIndex,
+      onClick,
+      onKeyDown,
+      onBlur,
+      ...props
+    },
     ref
   ) {
     const innerRef = React.useRef<HTMLInputElement | null>(null);
+    const shiftKeyRef = React.useRef(false);
     const resolvedTabIndex = useSheetCellTabIndex(tabIndex);
 
     React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
@@ -40,8 +54,26 @@ export const SheetCheckbox = React.forwardRef<HTMLInputElement, SheetCheckboxPro
           disabled={disabled}
           tabIndex={resolvedTabIndex}
           aria-label={ariaLabel}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            const shift = shiftKeyRef.current;
+            shiftKeyRef.current = false;
+            onCheckedChange(e.target.checked, shift);
+          }}
+          onClick={(e) => {
+            shiftKeyRef.current = e.shiftKey;
+            onClick?.(e);
+            e.stopPropagation();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === " ") {
+              shiftKeyRef.current = e.shiftKey;
+            }
+            onKeyDown?.(e);
+          }}
+          onBlur={(e) => {
+            shiftKeyRef.current = false;
+            onBlur?.(e);
+          }}
           className={cn(
             "h-4 w-4 cursor-pointer rounded border border-input bg-background accent-primary",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",

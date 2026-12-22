@@ -35,6 +35,7 @@ export {
 export {
   createSheetColumns,
   defineSheetColumn,
+  compareSortValues,
   type SheetColumn,
 } from "./columns-adapter";
 export {
@@ -57,22 +58,31 @@ export {
   type UseSheetLoadMoreOptions,
   type UseSheetLoadMoreResult,
 } from "./use-sheet-load-more";
+export {
+  computeFilledColumnWidths,
+  useSheetContainerWidth,
+  type FillWidthColumnInput,
+} from "./use-sheet-fill-width";
 export { resolveSelectionProps } from "./data-sheet";
 export {
   EditableTextCell,
   EditableMoneyCell,
   EditableDateCell,
   EditableUrlCell,
+  EditableMediaUrlCell,
   EditableCodeCell,
+  type EditableCommitMode,
   type EditableTextCellProps,
   type EditableMoneyCellProps,
   type EditableDateCellProps,
   type EditableUrlCellProps,
+  type EditableMediaUrlCellProps,
   type EditableCodeCellProps,
 } from "./editable-cells";
 export {
   DEFAULT_DATA_SHEET_LABELS,
   type DataSheetColumnMeta,
+  type DataSheetError,
   type DataSheetLabels,
   type DataSheetProps,
   type DataSheetRowTone,
@@ -82,5 +92,6 @@ export {
   type SheetDensity,
   type SheetPersistedState,
   type SheetSelectionRange,
+  type SheetSortValue,
   type SheetStorageAdapter,
 } from "./types";

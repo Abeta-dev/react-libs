@@ -57,12 +57,19 @@ function buildVisibilityOverrides(
   defaults: VisibilityState
 ): VisibilityState {
   const defaultMap = new Map<string, boolean>(Object.entries(defaults));
+  const currentMap = new Map<string, boolean>(Object.entries(current));
   const diff = new Map<string, boolean>();
-  for (const [k, v] of Object.entries(current)) {
+  for (const [k, v] of currentMap) {
     if (SHEET_FORBIDDEN_KEYS.has(k)) continue;
     const base = defaultMap.get(k) ?? true;
     if (v !== base) {
       diff.set(k, v);
+    }
+  }
+  for (const [k, defVal] of defaultMap) {
+    if (SHEET_FORBIDDEN_KEYS.has(k) || currentMap.has(k)) continue;
+    if (defVal !== true) {
+      diff.set(k, true);
     }
   }
   return Object.fromEntries(diff);
@@ -169,6 +176,7 @@ function useSheetStatePersistence({
     if (!storageKey) {
       hydratedKeyRef.current = undefined;
       hasUserMutatedRef.current = false;
+      setColumnVisibilityState(defaultVisibilityRef.current);
       return;
     }
     const stored = readStoredOverrides(resolveSheetStorage(storageAdapterRef.current), storageKey);
@@ -178,7 +186,14 @@ function useSheetStatePersistence({
     setColumnSizingState(next.sizing);
     setColumnVisibilityState(next.visibility);
     setDensityState(next.density);
-  }, [storageKey, hasUserMutatedRef, setColumnSizingState, setColumnVisibilityState, setDensityState]);
+  }, [
+    storageKey,
+    defaultVisibility,
+    hasUserMutatedRef,
+    setColumnSizingState,
+    setColumnVisibilityState,
+    setDensityState,
+  ]);
 
   React.useEffect(() => {
     if (!storageKey || hydratedKeyRef.current !== storageKey || !hasUserMutatedRef.current) {

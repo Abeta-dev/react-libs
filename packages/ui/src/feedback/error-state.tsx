@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { Card } from "../layout/card";
-import { Button } from "../forms/button";
+import { buttonVariants } from "../forms/button-variants";
 import { cn } from "../lib/utils";
 
 export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
@@ -40,9 +40,13 @@ export function ErrorState({
         </p>
       ) : null}
       {actionLabel && onAction ? (
-        <Button type="button" className="mt-4" onClick={onAction}>
+        <button
+          type="button"
+          onClick={onAction}
+          className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-4")}
+        >
           {actionLabel}
-        </Button>
+        </button>
       ) : null}
     </Card>
   );

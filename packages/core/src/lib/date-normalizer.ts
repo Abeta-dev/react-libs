@@ -8,11 +8,12 @@
 
 export type NormalizedDateOutput = "iso" | "date";
 export type CycleHandlingStrategy = "null" | "omit" | "throw";
+export type InvalidDateValue = null | "" | undefined;
 
 export interface NormalizeDecodedDatesOptions {
   /** Output format for normalized dates: `"iso"` (default, JSON/RSC-safe) or `"date"`. */
   output?: NormalizedDateOutput | undefined;
-  /** Maximum object/array nesting depth before recursion halts safely (default: `32`, clamped `1..128`). */
+  /** Maximum object/array/Map nesting depth before recursion halts safely (default: `32`, clamped `1..128`). */
   maxDepth?: number | undefined;
   /** Maximum total node visits across the entire traversal to prevent exponential DAG amplification (default: `50_000`, clamped `1..1_000_000`). */
   maxNodes?: number | undefined;
@@ -22,6 +23,11 @@ export interface NormalizeDecodedDatesOptions {
   timestampKeys?: ReadonlyArray<string> | undefined;
   /** Behavior when a circular reference is encountered (default: `"null"`). */
   onCycle?: CycleHandlingStrategy | undefined;
+  /**
+   * Value emitted when an invalid `Date` instance (e.g. `new Date("invalid")`) or
+   * out-of-range epoch timestamp is encountered. Defaults to `null` when omitted.
+   */
+  invalidDateValue?: InvalidDateValue;
 }
 
 const ISO_DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
@@ -39,6 +45,7 @@ interface ResolvedNormalizeConfig {
   parseIsoStrings: boolean;
   timestampKeySet: ReadonlySet<string>;
   onCycle: CycleHandlingStrategy;
+  invalidDateValue: InvalidDateValue;
 }
 
 interface WalkState {
@@ -129,9 +136,29 @@ function readGenuineDateMs(value: unknown): number | null {
   }
 }
 
-function formatDateMs(ms: number, output: NormalizedDateOutput): string | Date | null {
-  if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
+/**
+ * Unspoofable cross-realm `Map` detection using ECMAScript's `[[MapData]]`
+ * internal slot check (`Map.prototype.entries.call`). Returns `null` when
+ * `value` is NOT a genuine `Map`.
+ */
+function readGenuineMapEntries(value: object): IterableIterator<[unknown, unknown]> | null {
+  if (!(value instanceof Map) && Object.prototype.toString.call(value) !== "[object Map]") {
     return null;
+  }
+  try {
+    return Map.prototype.entries.call(value) as IterableIterator<[unknown, unknown]>;
+  } catch {
+    return null;
+  }
+}
+
+function formatDateMs(
+  ms: number,
+  output: NormalizedDateOutput,
+  invalidDateValue: InvalidDateValue
+): string | Date | null | undefined {
+  if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
+    return invalidDateValue;
   }
   const canonical = new Date(ms);
   return output === "date" ? canonical : canonical.toISOString();
@@ -142,25 +169,6 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-/**
- * Unspoofable cross-realm `Map` detection using ECMAScript's `[[MapData]]`
- * internal slot check (`Map.prototype.entries.call`).
- */
-function isGenuineMap(value: object): value is Map<unknown, unknown> {
-  if (value instanceof Map) {
-    return true;
-  }
-  if (Object.prototype.toString.call(value) !== "[object Map]") {
-    return false;
-  }
-  try {
-    Map.prototype.entries.call(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function normalizePrimitive(
   value: unknown,
   key: string | undefined,
@@ -169,7 +177,7 @@ function normalizePrimitive(
   if (typeof value === "string" && cfg.parseIsoStrings && isStrictIsoDateTime(value)) {
     const parsedMs = Date.parse(value);
     if (Number.isFinite(parsedMs)) {
-      return formatDateMs(parsedMs, cfg.output);
+      return formatDateMs(parsedMs, cfg.output, cfg.invalidDateValue);
     }
   }
   if (
@@ -178,7 +186,7 @@ function normalizePrimitive(
     cfg.timestampKeySet.has(key) &&
     Number.isFinite(value)
   ) {
-    return formatDateMs(value, cfg.output);
+    return formatDateMs(value, cfg.output, cfg.invalidDateValue);
   }
   return value;
 }
@@ -249,31 +257,32 @@ function normalizePlainObject(
 }
 
 function normalizeMap(
-  map: Map<unknown, unknown>,
+  mapObj: object,
+  entries: IterableIterator<[unknown, unknown]>,
   depth: number,
   state: WalkState,
   cfg: ResolvedNormalizeConfig
 ): WalkOutcome {
-  state.ancestors.add(map);
+  state.ancestors.add(mapObj);
   let pure = true;
   try {
     const nextMap = new Map<unknown, unknown>();
-    const iterator = Map.prototype.entries.call(map) as IterableIterator<[unknown, unknown]>;
-    for (const [entryKey, entryValue] of iterator) {
-      const keyHint = typeof entryKey === "string" ? entryKey : undefined;
+    for (const [entryKey, entryValue] of entries) {
       const normalizedKey = walkNormalize(entryKey, undefined, depth + 1, state, cfg);
-      const normalizedVal = walkNormalize(entryValue, keyHint, depth + 1, state, cfg);
-      if (!normalizedKey.pure || !normalizedVal.pure) pure = false;
+      if (!normalizedKey.pure) pure = false;
+      const keyName = typeof entryKey === "string" ? entryKey : undefined;
+      const normalizedVal = walkNormalize(entryValue, keyName, depth + 1, state, cfg);
+      if (!normalizedVal.pure) pure = false;
       if (normalizedKey.value !== OMIT_SENTINEL && normalizedVal.value !== OMIT_SENTINEL) {
         nextMap.set(normalizedKey.value, normalizedVal.value);
       }
     }
     if (pure) {
-      state.memo.set(map, nextMap);
+      state.memo.set(mapObj, nextMap);
     }
     return { value: nextMap, pure };
   } finally {
-    state.ancestors.delete(map);
+    state.ancestors.delete(mapObj);
   }
 }
 
@@ -290,7 +299,7 @@ function walkNormalize(
 
   const genuineDateMs = readGenuineDateMs(value);
   if (genuineDateMs !== null) {
-    return { value: formatDateMs(genuineDateMs, cfg.output), pure: true };
+    return { value: formatDateMs(genuineDateMs, cfg.output, cfg.invalidDateValue), pure: true };
   }
 
   if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
@@ -314,8 +323,9 @@ function walkNormalize(
   if (Array.isArray(value)) {
     return normalizeArray(value, depth, state, cfg);
   }
-  if (isGenuineMap(value)) {
-    return normalizeMap(value, depth, state, cfg);
+  const mapEntries = readGenuineMapEntries(value);
+  if (mapEntries !== null) {
+    return normalizeMap(value, mapEntries, depth, state, cfg);
   }
   return isPlainObject(value)
     ? normalizePlainObject(value, depth, state, cfg)
@@ -329,9 +339,18 @@ function resolveBoundedInt(raw: number | undefined, fallback: number, min: numbe
   return Math.min(max, Math.max(min, Math.floor(raw)));
 }
 
+function resolveInvalidDateValue(options: NormalizeDecodedDatesOptions | undefined): InvalidDateValue {
+  if (!options || !Object.prototype.hasOwnProperty.call(options, "invalidDateValue")) {
+    return null;
+  }
+  const raw = options.invalidDateValue;
+  return raw === null || raw === "" || raw === undefined ? raw : null;
+}
+
 /**
  * Recursively and immutably normalizes `Date` instances, strict ISO-8601 date-time
- * strings, and optional epoch-ms timestamp keys across nested objects and arrays.
+ * strings, and optional epoch-ms timestamp keys across nested objects, arrays, and `Map` instances
+ * while preserving binary buffers (`ArrayBuffer` / typed arrays) untouched.
  *
  * Immune to prototype pollution, circular references, invalid `Date` values,
  * `Symbol.toStringTag` spoofing, calendar-date rollover, deep-nesting stack-overflow
@@ -348,6 +367,7 @@ export function normalizeDecodedDates<T = unknown>(
     parseIsoStrings: options?.parseIsoStrings ?? true,
     timestampKeySet: new Set(options?.timestampKeys ?? []),
     onCycle: options?.onCycle ?? "null",
+    invalidDateValue: resolveInvalidDateValue(options),
   };
 
   const state: WalkState = {

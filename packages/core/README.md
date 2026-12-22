@@ -15,16 +15,38 @@ npm install @abeta.dev/core
 
 | Subpath | Runtime Tier | Directive | Contents |
 | :--- | :--- | :--- | :--- |
-| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`, `createDualTransportClient`, `DualTransportApiError`, `uploadBlobToSlot`, `UploadSlotError`) |
-| `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` |
-| `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` |
+| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `safeImageUrl`, `safeOAuthRedirectUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `toMinorStrict`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost` with opt-in `adaptivePrecision`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates` with Map traversal & `invalidDateValue`, `createServerClockOffsetTracker` with `deadbandMs`), `createDualTransportClient`, `DualTransportApiError`, `parseRetryAfterHeader`, `uploadBlobToSlot`, `UploadSlotError`, `parseS3XmlError` |
+| `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` (includes `createOfflineRetryQueue`, `computeOfflineBackoffMs`, and `createEphemeralBlobRegistry`) |
+| `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue` (opt-in `retainFailed` FSM, scheduled exponential backoff timer, in-flight discard tombstones, `retryItem`/`discardItem`, and `scope`/`clearScope`/`clearAll`), `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` (roving tabindex + optional global `listenOnWindow` shortcuts) |
 
 ## Usage
 
 ### Pure Server / RSC / Node Utilities
 
 ```ts
-import { cn, safeHttpUrl, buildCsv, buildXlsxBlob } from "@abeta.dev/core";
+import {
+  cn,
+  safeHttpUrl,
+  safeImageUrl,
+  safeOAuthRedirectUrl,
+  toMinorStrict,
+  formatUnitCost,
+  normalizeDecodedDates,
+  createServerClockOffsetTracker,
+  buildCsv,
+  buildXlsxBlob,
+  createOfflineRetryQueue,
+  createEphemeralBlobRegistry,
+} from "@abeta.dev/core";
+
+const blobs = createEphemeralBlobRegistry<File>({ maxEntries: 25, maxTotalBytes: 25 * 1024 * 1024 });
+const queue = createOfflineRetryQueue<{ filename: string }>({
+  storageKey: "app_uploads",
+  retainFailed: true,
+  baseBackoffMs: 1000,
+  maxBackoffMs: 30_000,
+  scope: "tenant-1",
+});
 ```
 
 ### SSR-Hydration-Safe Hooks (React 18/19 + Vite SSR / Next.js)
@@ -42,6 +64,10 @@ import {
 
 // Call once in your client entrypoint before hydrateRoot / createRoot:
 initPwaInstallCapture();
+
+// Inspectable offline queue with backoff, discard tombstones, and multi-tenant scoping:
+// const { queue, pendingCount, failedCount, retryItem, discardItem, clearScope, clearAll } =
+//   useOfflineQueue({ retainFailed: true, baseBackoffMs: 1000, maxBackoffMs: 30_000, scope: tenantId, syncHandler });
 ```
 
 ### SPA Chunk-Load Recovery & Resilient Lazy Routes
@@ -97,8 +123,9 @@ const slot = await api.post<{ method: "PUT"; url: string; headers?: Record<strin
 );
 
 await uploadBlobToSlot(slot, fileBlob, {
+  timeoutMs: 30_000,
   onProgress: (loaded, total) => {
-    // Report upload byte progress cleanly
+    // Report monotonic upload byte progress cleanly
   },
 });
 ```

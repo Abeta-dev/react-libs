@@ -414,17 +414,55 @@ describe("createDualTransportClient & DualTransportApiError", () => {
     await expect(offlineClient.get("javascript:alert(1)")).rejects.toMatchObject({ code: "invalid_url" });
     await expect(offlineClient.get("https://evil.example/steal")).rejects.toMatchObject({ code: "invalid_url" });
 
-    // Relative baseUrl + same-origin absolute URL allowed
+    // Relative baseUrl allows relative paths, preserves #fragment on query append, and REJECTS absolute URLs
+    const relFetch = vi.fn(async (input: RequestInfo | URL) =>
+      new Response(JSON.stringify({ url: String(input) }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
     const relClient = createDualTransportClient({
       baseUrl: "/api/",
-      fetchImpl: async (input) =>
-        new Response(JSON.stringify({ url: String(input) }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
+      getHeaders: () => ({ Authorization: "Bearer super-secret" }),
+      fetchImpl: relFetch,
     });
-    expect(await relClient.get<{ url: string }>("items?a=1", { query: { b: "2" } })).toEqual({
-      url: "/api/items?a=1&b=2",
+    expect(await relClient.get<{ url: string }>("items?a=1#top", { query: { b: "2" } })).toEqual({
+      url: "/api/items?a=1&b=2#top",
     });
+    await expect(relClient.get("https://evil.example/steal")).rejects.toMatchObject({ code: "invalid_url" });
+    await expect(relClient.get("\\/evil.example/steal")).rejects.toMatchObject({ code: "invalid_url" });
+    await expect(relClient.get("/items\r\nInjected: 1")).rejects.toMatchObject({ code: "invalid_url" });
+    expect(relFetch).toHaveBeenCalledTimes(1);
+
+    // Reject baseUrl with query/hash/control chars, invalid binaryCodec.mediaType, and CRLF headers
+    expect(() => createDualTransportClient({ baseUrl: "https://api.example.com/v1?x=1" })).toThrow(TypeError);
+    expect(() => createDualTransportClient({ baseUrl: "https://api.example.com/v1#frag" })).toThrow(TypeError);
+    expect(() =>
+      createDualTransportClient({ binaryCodec: createTestBinaryCodec({ mediaType: "application/msgpack\r\nX: 1" }) })
+    ).toThrow(TypeError);
+    await expect(
+      relClient.get("/items", { headers: { "X-Bad": "val\r\nInjected: 1" } })
+    ).rejects.toMatchObject({ code: "invalid_header" });
+
+    // Prevent Retry-After safe-integer overflow and redact URL secrets from errors
+    expect(parseRetryAfterHeader(String(Number.MAX_SAFE_INTEGER), 0)).toBeUndefined();
+    const secretErrClient = createDualTransportClient({
+      baseUrl: "https://api.example.com",
+      fetchImpl: async () => {
+        throw new TypeError(
+          "fetch failed for https://user:pw@s3.example.com/obj?X-Amz-Signature=topsecret&X-Amz-Security-Token=tok123&ok=1"
+        );
+      },
+    });
+    try {
+      await secretErrClient.get("/leak-test");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      const msg = (err as Error).message;
+      expect(msg).not.toContain("topsecret");
+      expect(msg).not.toContain("tok123");
+      expect(msg).not.toContain("user:pw");
+      expect(msg).toContain("ok=1");
+    }
   });
 });

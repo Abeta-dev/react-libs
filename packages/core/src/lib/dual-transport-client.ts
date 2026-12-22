@@ -4,17 +4,26 @@
  * Pure RSC/Node/Browser-safe transport supporting JSON and optional caller-injected
  * binary codecs (e.g. MessagePack, CBOR), structured `DualTransportApiError` parsing,
  * `Retry-After` handling, HTTP `Date` clock-skew observation, recursive `Date`/`Map`
- * normalization, and leak-free `AbortSignal` + timeout composition.
+ * normalization, fail-closed origin pinning, and leak-free `AbortSignal` + timeout composition.
  */
 
 import { parseStrictHttpDate, type ServerClockOffsetTracker } from "./clock-skew";
 import { normalizeDecodedDates, type NormalizeDecodedDatesOptions } from "./date-normalizer";
 import { buildQueryString, extractErrorMessage, type QueryParamValue } from "./http";
+import {
+  composeAbortSignal,
+  containsControlChar,
+  createAbortError,
+  FORBIDDEN_HEADER_KEYS,
+  hasHeaderControlChar,
+  isAbortLikeError,
+  redactUrlSecrets,
+  type ComposedAbort,
+} from "./transport-utils";
 import { safeHttpUrl } from "./url";
 
 const DUAL_TRANSPORT_API_ERROR_BRAND = Symbol.for("@abeta.dev/core/DualTransportApiError");
-const MAX_TIMEOUT_MS = 2_147_483_647;
-const FORBIDDEN_HEADER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_RETRY_AFTER_SECONDS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);
 
 const STATUS_ERROR_CODES = new Map<number, string>([
   [400, "bad_request"],
@@ -93,6 +102,8 @@ export interface DualTransportClientOptions {
   readonly timeoutMs?: number | undefined;
   /** Default `RequestCredentials` mode forwarded to `fetch`. */
   readonly credentials?: RequestCredentials | undefined;
+  /** Optional `RequestRedirect` mode forwarded to `fetch`. */
+  readonly redirect?: RequestRedirect | undefined;
   /** Optional envelope unwrapper invoked on successful decoded payloads. */
   readonly unwrapData?: ((payload: unknown, response: Response) => unknown) | undefined;
   /** Injectable local clock in epoch milliseconds for deterministic `Retry-After` HTTP-date parsing. */
@@ -108,6 +119,8 @@ export interface DualTransportRequestOptions {
   /** Per-request timeout override in ms (`0` disables a client-level default timeout). */
   readonly timeoutMs?: number | undefined;
   readonly credentials?: RequestCredentials | undefined;
+  /** Optional per-request `RequestRedirect` override. */
+  readonly redirect?: RequestRedirect | undefined;
   /** Override date normalization for this single request. */
   readonly normalizeDates?: boolean | undefined;
   /** Override request body encoding for this single request (`"json"` or `"binary"`). */
@@ -123,6 +136,12 @@ export interface DualTransportClient {
   put<T = unknown>(path: string, body?: unknown, options?: DualTransportVerbOptions): Promise<T>;
   patch<T = unknown>(path: string, body?: unknown, options?: DualTransportVerbOptions): Promise<T>;
   delete<T = unknown>(path: string, options?: Omit<DualTransportRequestOptions, "method">): Promise<T>;
+}
+
+interface ValidatedBaseUrl {
+  readonly normalized: string;
+  readonly origin: string | null;
+  readonly isRelative: boolean;
 }
 
 /** Cross-realm safe type guard for `DualTransportApiError` backed by `Symbol.for`. */
@@ -197,7 +216,7 @@ function defaultErrorCodeForStatus(status: number): string {
 
 /**
  * Parses an RFC 9110 `Retry-After` header (non-negative delay-seconds or HTTP-date)
- * into non-negative milliseconds, returning `undefined` when absent or malformed.
+ * into non-negative milliseconds, returning `undefined` when absent, malformed, or overflowing.
  */
 export function parseRetryAfterHeader(
   header: string | null | undefined,
@@ -209,7 +228,7 @@ export function parseRetryAfterHeader(
 
   if (/^\d+$/.test(trimmed)) {
     const seconds = Number(trimmed);
-    return Number.isSafeInteger(seconds) ? seconds * 1000 : undefined;
+    return Number.isSafeInteger(seconds) && seconds <= MAX_RETRY_AFTER_SECONDS ? seconds * 1000 : undefined;
   }
 
   const targetMs = parseStrictHttpDate(trimmed);
@@ -220,27 +239,64 @@ export function parseRetryAfterHeader(
 function appendQueryToUrl(url: string, query?: Record<string, QueryParamValue>): string {
   const qs = buildQueryString(query);
   if (!qs) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}${qs}`;
+  const hashIdx = url.indexOf("#");
+  const basePart = hashIdx === -1 ? url : url.slice(0, hashIdx);
+  const hashPart = hashIdx === -1 ? "" : url.slice(hashIdx);
+  return `${basePart}${basePart.includes("?") ? "&" : "?"}${qs}${hashPart}`;
 }
 
-function validateBaseUrl(baseUrl: string | undefined): { normalized: string; origin: string | null } {
-  const trimmed = baseUrl?.trim() ?? "";
-  if (!trimmed) return { normalized: "", origin: null };
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
-    return { normalized: stripTrailingSlashes(trimmed), origin: null };
+function validateBaseUrl(baseUrl: string | undefined): ValidatedBaseUrl {
+  if (baseUrl === undefined) return { normalized: "", origin: null, isRelative: false };
+  if (typeof baseUrl !== "string" || containsControlChar(baseUrl)) {
+    throw new TypeError("Invalid DualTransportClient baseUrl: control characters are not permitted.");
   }
+  const trimmed = baseUrl.trim();
+  if (!trimmed) return { normalized: "", origin: null, isRelative: false };
+
+  if (trimmed.startsWith("/")) {
+    if (
+      trimmed.startsWith("//") ||
+      trimmed.startsWith("/\\") ||
+      trimmed.includes("\\") ||
+      trimmed.includes("?") ||
+      trimmed.includes("#")
+    ) {
+      throw new TypeError("Invalid DualTransportClient relative baseUrl.");
+    }
+    return { normalized: stripTrailingSlashes(trimmed), origin: null, isRelative: true };
+  }
+
   const safe = safeHttpUrl(trimmed);
   if (!safe) {
-    throw new TypeError(`Invalid DualTransportClient baseUrl: "${baseUrl ?? ""}"`);
+    throw new TypeError(`Invalid DualTransportClient baseUrl: "${redactUrlSecrets(trimmed)}"`);
   }
-  return { normalized: stripTrailingSlashes(safe), origin: new URL(safe).origin };
+  const parsed = new URL(safe);
+  if (parsed.search || parsed.hash) {
+    throw new TypeError("Invalid DualTransportClient baseUrl: query strings and fragments are not permitted.");
+  }
+  return { normalized: stripTrailingSlashes(safe), origin: parsed.origin, isRelative: false };
+}
+
+function validateBinaryCodec(codec: BinaryCodec | undefined): void {
+  if (!codec) return;
+  const trimmed = typeof codec.mediaType === "string" ? codec.mediaType.trim() : "";
+  if (!trimmed || containsControlChar(trimmed)) {
+    throw new TypeError("Invalid DualTransportClient binaryCodec.mediaType.");
+  }
 }
 
 function resolveRequestUrl(
-  base: { normalized: string; origin: string | null },
+  base: ValidatedBaseUrl,
   path: string,
   query?: Record<string, QueryParamValue>
 ): string {
+  if (typeof path !== "string" || containsControlChar(path)) {
+    throw new DualTransportApiError({
+      status: 0,
+      code: "invalid_url",
+      message: "Request path must be a valid string without control characters.",
+    });
+  }
   const trimmed = path.trim();
   if (!trimmed) {
     if (!base.normalized) {
@@ -249,7 +305,12 @@ function resolveRequestUrl(
     return appendQueryToUrl(base.normalized, query);
   }
 
-  if (trimmed.startsWith("//") || trimmed.startsWith("\\\\") || trimmed.startsWith("/\\")) {
+  if (
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("\\\\") ||
+    trimmed.startsWith("/\\") ||
+    trimmed.startsWith("\\/")
+  ) {
     throw new DualTransportApiError({ status: 0, code: "invalid_url", message: "Protocol-relative URLs are rejected." });
   }
 
@@ -257,6 +318,13 @@ function resolveRequestUrl(
     const safe = safeHttpUrl(trimmed);
     if (!safe) {
       throw new DualTransportApiError({ status: 0, code: "invalid_url", message: "Only http(s) URLs are permitted." });
+    }
+    if (base.isRelative) {
+      throw new DualTransportApiError({
+        status: 0,
+        code: "invalid_url",
+        message: "Absolute URLs are rejected when client baseUrl is a relative path.",
+      });
     }
     if (base.origin !== null && new URL(safe).origin !== base.origin) {
       throw new DualTransportApiError({
@@ -277,9 +345,15 @@ function resolveRequestUrl(
 
 function setHeaderEntry(target: Map<string, [string, string]>, key: string, value: string): void {
   const lower = key.toLowerCase();
-  if (!FORBIDDEN_HEADER_KEYS.has(lower)) {
-    target.set(lower, [key, value]);
+  if (FORBIDDEN_HEADER_KEYS.has(lower)) return;
+  if (!key.trim() || hasHeaderControlChar(key) || hasHeaderControlChar(value)) {
+    throw new DualTransportApiError({
+      status: 0,
+      code: "invalid_header",
+      message: "Request headers must not contain empty names or CRLF/NUL characters.",
+    });
   }
+  target.set(lower, [key, value]);
 }
 
 function applyHeadersInput(target: Map<string, [string, string]>, input?: DualTransportHeadersInput): void {
@@ -437,63 +511,11 @@ function buildHttpApiError(response: Response, payload: unknown, nowMs: number):
   return new DualTransportApiError({
     status: response.status,
     code: extractErrorCode(payload, response.status),
-    message: extractErrorMessage(payload, fallbackMsg),
+    message: redactUrlSecrets(extractErrorMessage(payload, fallbackMsg)),
     details: extractErrorDetails(payload),
     retryAfterMs: parseRetryAfterHeader(response.headers.get("retry-after"), nowMs),
     requestId: readRequestId(response, payload),
   });
-}
-
-function isAbortLikeError(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { name?: unknown }).name === "AbortError";
-}
-
-function createAbortError(): Error {
-  const err = new Error("The operation was aborted.");
-  err.name = "AbortError";
-  return err;
-}
-
-interface ComposedAbort {
-  readonly signal: AbortSignal | undefined;
-  readonly didTimeout: () => boolean;
-  readonly cleanup: () => void;
-}
-
-function composeAbortSignal(external: AbortSignal | undefined, timeoutMs: number | undefined): ComposedAbort {
-  const validTimeout =
-    typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
-      ? Math.min(MAX_TIMEOUT_MS, Math.ceil(timeoutMs))
-      : 0;
-  if (validTimeout === 0) {
-    return { signal: external, didTimeout: () => false, cleanup: () => {} };
-  }
-
-  const controller = new AbortController();
-  let timedOut = false;
-  if (external?.aborted) {
-    controller.abort(external.reason ?? createAbortError());
-    return { signal: controller.signal, didTimeout: () => false, cleanup: () => {} };
-  }
-
-  const onExternalAbort = () => controller.abort(external?.reason ?? createAbortError());
-  external?.addEventListener("abort", onExternalAbort, { once: true });
-
-  const timer = setTimeout(() => {
-    timedOut = true;
-    const timeoutErr = new Error(`Request timed out after ${validTimeout}ms`);
-    timeoutErr.name = "TimeoutError";
-    controller.abort(timeoutErr);
-  }, validTimeout);
-
-  return {
-    signal: controller.signal,
-    didTimeout: () => timedOut,
-    cleanup: () => {
-      clearTimeout(timer);
-      external?.removeEventListener("abort", onExternalAbort);
-    },
-  };
 }
 
 function mapTransportFailure(
@@ -514,7 +536,7 @@ function mapTransportFailure(
   throw new DualTransportApiError({
     status: 0,
     code: "network",
-    message: extractErrorMessage(err, "Network request failed"),
+    message: redactUrlSecrets(extractErrorMessage(err, "Network request failed")),
     cause: err,
   });
 }
@@ -528,7 +550,7 @@ function resolveFetchImpl(fetchImpl?: typeof fetch): typeof fetch {
 }
 
 interface ResolvedClientContext {
-  readonly base: { normalized: string; origin: string | null };
+  readonly base: ValidatedBaseUrl;
   readonly options: DualTransportClientOptions;
   readonly now: () => number;
   readonly defaultNormalizeDates: boolean;
@@ -558,21 +580,20 @@ async function decodeOrThrowHttpError(
   method: string,
   ctx: ResolvedClientContext,
   req: DualTransportRequestOptions,
-  composed: ComposedAbort,
-  effectiveTimeout: number | undefined
+  composed: ComposedAbort
 ): Promise<unknown> {
   let payload: unknown;
   try {
     payload = await decodeResponsePayload(response, method, ctx.options.binaryCodec);
   } catch (err) {
     if (composed.didTimeout() || req.signal?.aborted || isAbortLikeError(err)) {
-      mapTransportFailure(err, req.signal, composed.didTimeout(), effectiveTimeout);
+      mapTransportFailure(err, req.signal, composed.didTimeout(), composed.timeoutMs);
     }
     if (!response.ok) throw buildHttpApiError(response, undefined, ctx.now());
     throw new DualTransportApiError({
       status: response.status,
       code: "decode_error",
-      message: extractErrorMessage(err, "Failed to decode response payload"),
+      message: redactUrlSecrets(extractErrorMessage(err, "Failed to decode response payload")),
       requestId: readRequestId(response, undefined),
       cause: err,
     });
@@ -589,12 +610,12 @@ async function executeRequest<T>(
   const method = (req.method ?? "GET").toUpperCase();
   const url = resolveRequestUrl(ctx.base, path, req.query);
   const effectiveTimeout = req.timeoutMs !== undefined ? req.timeoutMs : ctx.options.timeoutMs;
-  const composed = composeAbortSignal(req.signal, effectiveTimeout);
+  const composed = composeAbortSignal(req.signal, effectiveTimeout, "Request");
 
   try {
     if (req.signal?.aborted) throw req.signal.reason ?? createAbortError();
     const headersMap = await buildMergedHeaders(ctx, req, method, url);
-    if (composed.didTimeout()) mapTransportFailure(composed.signal?.reason, req.signal, true, effectiveTimeout);
+    if (composed.didTimeout()) mapTransportFailure(composed.signal?.reason, req.signal, true, composed.timeoutMs);
     if (req.signal?.aborted) throw req.signal.reason ?? createAbortError();
 
     const useBinaryBody =
@@ -606,18 +627,20 @@ async function executeRequest<T>(
     if (composed.signal !== undefined) fetchInit.signal = composed.signal;
     const credentials = req.credentials ?? ctx.options.credentials;
     if (credentials !== undefined) fetchInit.credentials = credentials;
+    const redirect = req.redirect ?? ctx.options.redirect;
+    if (redirect !== undefined) fetchInit.redirect = redirect;
 
     let response: Response;
     try {
       response = await resolveFetchImpl(ctx.options.fetchImpl)(url, fetchInit);
     } catch (err) {
-      mapTransportFailure(err, req.signal, composed.didTimeout(), effectiveTimeout);
+      mapTransportFailure(err, req.signal, composed.didTimeout(), composed.timeoutMs);
     }
 
     ctx.options.clockSkewTracker?.updateFromHttpDate(response.headers.get("date"), ctx.now());
     if (ctx.options.onResponse) await ctx.options.onResponse(response, { method, url });
 
-    const payload = await decodeOrThrowHttpError(response, method, ctx, req, composed, effectiveTimeout);
+    const payload = await decodeOrThrowHttpError(response, method, ctx, req, composed);
     const shouldNormalize = req.normalizeDates ?? ctx.defaultNormalizeDates;
     const normalized =
       shouldNormalize && payload !== undefined
@@ -634,9 +657,10 @@ async function executeRequest<T>(
  * Creates a zero-dependency dual-transport HTTP client supporting JSON and optional
  * caller-injected binary codecs (MessagePack, CBOR, etc.), structured `DualTransportApiError`,
  * `Retry-After` parsing, HTTP `Date` clock-skew observation, recursive `Date`/`Map` normalization,
- * and leak-free `AbortSignal` + timeout composition.
+ * fail-closed origin pinning, and leak-free `AbortSignal` + timeout composition.
  */
 export function createDualTransportClient(options: DualTransportClientOptions = {}): DualTransportClient {
+  validateBinaryCodec(options.binaryCodec);
   const ctx: ResolvedClientContext = {
     base: validateBaseUrl(options.baseUrl),
     options,

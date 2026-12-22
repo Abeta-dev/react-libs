@@ -31,6 +31,8 @@
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-abeta-accent-hover: var(--abeta-accent-hover, hsl(var(--accent)));
+  --color-abeta-accent-hover-foreground: var(--abeta-accent-hover-foreground, hsl(var(--accent-foreground)));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-success: hsl(var(--success));
@@ -68,11 +70,18 @@
 /* ─── Accessibility: Reduced Motion (WCAG 2.2 / Web Interface Guidelines) ─ */
 @layer base {
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    /* Exclude `.animate-spin` from the 0.01ms freeze so active loading indicators remain perceptible,
+       while slowing rotation cadence for vestibular comfort and preserving `motion-reduce:animate-none` opt-outs. */
+    *:not(.animate-spin),
+    *:not(.animate-spin)::before,
+    *:not(.animate-spin)::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-spin {
+      animation-duration: 2.5s !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }

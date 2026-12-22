@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1454,
-    "edges": 2046,
-    "ragChunks": 129,
+    "nodes": 1516,
+    "edges": 2165,
+    "ragChunks": 131,
     "deprecations": 7,
     "adrs": 7,
     "groundingDocs": 4
@@ -42,7 +42,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -57,7 +57,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/core",
       "type": "Package",
       "name": "@abeta.dev/core",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 204
+      "symbolCount": 218
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -269,6 +269,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "type": "Symbol",
+      "name": "EphemeralBlobEvictionReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "EphemeralBlobRegistry",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
       "type": "Symbol",
       "name": "EvaluatedExpiryItem",
@@ -332,6 +350,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
+      "type": "Symbol",
+      "name": "InvalidDateValue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "type": "Symbol",
       "name": "NormalizedDateOutput",
@@ -389,6 +416,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
       "type": "Symbol",
       "name": "OfflineRetryQueue",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
+      "type": "Symbol",
+      "name": "OfflineRetryStatus",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -827,6 +863,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "type": "Symbol",
+      "name": "computeOfflineBackoffMs",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "type": "Symbol",
       "name": "copyTextSafe",
@@ -866,6 +911,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:createDualTransportClient",
       "type": "Symbol",
       "name": "createDualTransportClient",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "createEphemeralBlobRegistry",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1376,6 +1430,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "type": "Symbol",
+      "name": "safeImageUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "type": "Symbol",
+      "name": "safeOAuthRedirectUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "type": "Symbol",
       "name": "sameTimezone",
@@ -1424,6 +1496,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:toMinor",
       "type": "Symbol",
       "name": "toMinor",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
+      "type": "Symbol",
+      "name": "toMinorStrict",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -1573,7 +1654,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 199
+      "symbolCount": 213
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1584,7 +1665,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 46
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:BaseQueuedMutation",
@@ -1653,6 +1734,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
       "type": "Symbol",
       "name": "OfflineQueueDropReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueFailureReason",
+      "type": "Symbol",
+      "name": "OfflineQueueFailureReason",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueItemStatus",
+      "type": "Symbol",
+      "name": "OfflineQueueItemStatus",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
@@ -1842,7 +1941,7 @@
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
-      "description": "Implementation guide for @abeta.dev/core (v0.34.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).",
+      "description": "Implementation guide for @abeta.dev/core (v0.35.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).",
       "path": "skills/react-libs-core/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
     },
@@ -1850,11 +1949,11 @@
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 27 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 50 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -1889,7 +1988,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 724
+      "symbolCount": 745
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3206,6 +3305,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "type": "Symbol",
+      "name": "EphemeralBlobEvictionReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "EphemeralBlobRegistry",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundary",
       "type": "Symbol",
       "name": "ErrorBoundary",
@@ -3641,6 +3758,42 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaBanner",
       "type": "Symbol",
       "name": "InstallPwaBanner",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "type": "Symbol",
+      "name": "InstallPwaLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "type": "Symbol",
+      "name": "InstallPwaStorage",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "type": "Symbol",
+      "name": "InstallPwaVariant",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
+      "type": "Symbol",
+      "name": "InvalidDateValue",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4214,6 +4367,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "type": "Symbol",
+      "name": "NetworkConnectionQuality",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
       "type": "Symbol",
       "name": "NetworkRetryState",
@@ -4226,6 +4388,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
       "type": "Symbol",
       "name": "NetworkStatusBanner",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
+      "type": "Symbol",
+      "name": "NetworkStatusLabels",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4253,6 +4424,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueDropReason",
       "type": "Symbol",
       "name": "OfflineQueueDropReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "type": "Symbol",
+      "name": "OfflineQueueFailureReason",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
+      "type": "Symbol",
+      "name": "OfflineQueueItemStatus",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4307,6 +4496,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
       "type": "Symbol",
       "name": "OfflineRetryQueue",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
+      "type": "Symbol",
+      "name": "OfflineRetryStatus",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6158,6 +6356,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "type": "Symbol",
+      "name": "computeOfflineBackoffMs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "type": "Symbol",
       "name": "copyTextSafe",
@@ -6197,6 +6404,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:createDualTransportClient",
       "type": "Symbol",
       "name": "createDualTransportClient",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
+      "type": "Symbol",
+      "name": "createEphemeralBlobRegistry",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6761,6 +6977,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "type": "Symbol",
+      "name": "safeImageUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "type": "Symbol",
+      "name": "safeOAuthRedirectUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "type": "Symbol",
       "name": "sameTimezone",
@@ -6809,6 +7043,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
       "type": "Symbol",
       "name": "toMinor",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
+      "type": "Symbol",
+      "name": "toMinorStrict",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -7147,7 +7390,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 199
+      "symbolCount": 213
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -7450,7 +7693,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 46
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks/use-toast",
@@ -7506,6 +7749,17 @@
       "rscSafe": false,
       "useClientRequired": true,
       "symbolCount": 8
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./app-splash-screen",
+      "importPath": "@abeta.dev/ui/app-splash-screen",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
@@ -7593,7 +7847,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 2
+      "symbolCount": 5
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
@@ -7604,7 +7858,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 4
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
@@ -7662,6 +7916,35 @@
       "symbolCount": 4
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./range-slider",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RangeSlider",
+      "type": "Symbol",
+      "name": "RangeSlider",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RangeSliderLabels",
+      "type": "Symbol",
+      "name": "RangeSliderLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/range-slider",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -7670,7 +7953,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 63
+      "symbolCount": 72
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_DATA_SHEET_LABELS",
@@ -7694,6 +7977,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DataSheetColumnMeta",
       "type": "Symbol",
       "name": "DataSheetColumnMeta",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DataSheetError",
+      "type": "Symbol",
+      "name": "DataSheetError",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7736,9 +8028,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EditableCommitMode",
+      "type": "Symbol",
+      "name": "EditableCommitMode",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:EditableDateCell",
       "type": "Symbol",
       "name": "EditableDateCell",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EditableMediaUrlCell",
+      "type": "Symbol",
+      "name": "EditableMediaUrlCell",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7766,6 +8076,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:EditableUrlCell",
       "type": "Symbol",
       "name": "EditableUrlCell",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FillWidthColumnInput",
+      "type": "Symbol",
+      "name": "FillWidthColumnInput",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7916,6 +8235,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SheetSortValue",
+      "type": "Symbol",
+      "name": "SheetSortValue",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SheetStorageAdapter",
       "type": "Symbol",
       "name": "SheetStorageAdapter",
@@ -7928,6 +8256,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:SheetToolbar",
       "type": "Symbol",
       "name": "SheetToolbar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:compareSortValues",
+      "type": "Symbol",
+      "name": "compareSortValues",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeFilledColumnWidths",
+      "type": "Symbol",
+      "name": "computeFilledColumnWidths",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -8045,6 +8391,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:serializeSheetPrefs",
       "type": "Symbol",
       "name": "serializeSheetPrefs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useSheetContainerWidth",
+      "type": "Symbol",
+      "name": "useSheetContainerWidth",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -9011,7 +9366,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 48 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.35.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 27 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 50 standalone UI micro-bundles (incl. ./app-splash-screen, ./empty-state, ./error-boundary, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -9019,7 +9374,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -9917,7 +10272,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.34.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.35.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -9925,7 +10280,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -10168,7 +10523,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.34.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.35.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -10176,7 +10531,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -11064,7 +11419,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 41
+      "symbolCount": 45
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -11076,6 +11431,17 @@
       "rscSafe": false,
       "useClientRequired": true,
       "symbolCount": 24
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/auth",
+      "subpath": "./impersonation-banner",
+      "importPath": "@abeta.dev/auth/impersonation-banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/core/use-click-backpressure",
@@ -11092,7 +11458,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.34.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.35.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -11100,7 +11466,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -11415,7 +11781,7 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.34.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.35.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
     },
@@ -11423,7 +11789,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/push",
       "type": "Package",
       "name": "@abeta.dev/push",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
@@ -11460,7 +11826,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 44
+      "symbolCount": 74
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSnapshot",
@@ -11475,6 +11841,69 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
       "type": "Symbol",
       "name": "AuthLogoutSubscribable",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "type": "Symbol",
+      "name": "BroadcastChannelCtor",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_SSE_RETRY_MS",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "type": "Symbol",
+      "name": "DEFAULT_MIN_SSE_RETRY_MS",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "type": "Symbol",
+      "name": "FetchSseHandlers",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "type": "Symbol",
+      "name": "LeaderElectedSseStreamHandle",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "type": "Symbol",
+      "name": "LeaderElectedSseStreamStopFn",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "type": "Symbol",
+      "name": "MAX_SSE_BUFFER_LENGTH",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11520,6 +11949,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
       "type": "Symbol",
       "name": "NotificationInboxList",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
+      "type": "Symbol",
+      "name": "ParsedSseBlock",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11688,6 +12126,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "type": "Symbol",
+      "name": "PushStreamInitProvider",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "type": "Symbol",
       "name": "PushSupportInfo",
@@ -11700,6 +12147,69 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
       "type": "Symbol",
       "name": "PushTransport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "type": "Symbol",
+      "name": "SseEvent",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "type": "Symbol",
+      "name": "SseInitContext",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "type": "Symbol",
+      "name": "SseParser",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "type": "Symbol",
+      "name": "SseStreamHandle",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "type": "Symbol",
+      "name": "SseStreamStopFn",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "type": "Symbol",
+      "name": "StorageLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
+      "type": "Symbol",
+      "name": "TabLeaderElectionHandle",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11751,6 +12261,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "type": "Symbol",
+      "name": "clampSseRetryMs",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "type": "Symbol",
       "name": "createBffPushTransport",
@@ -11760,9 +12279,36 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "type": "Symbol",
+      "name": "createSseParser",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "type": "Symbol",
+      "name": "createTabLeaderElection",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
       "type": "Symbol",
       "name": "getWebPushSupport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
+      "type": "Symbol",
+      "name": "parseSseBlock",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11790,6 +12336,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
       "type": "Symbol",
       "name": "sanitizePushUrl",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "type": "Symbol",
+      "name": "startAuthenticatedSseStream",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
+      "type": "Symbol",
+      "name": "startLeaderElectedSseStream",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11925,7 +12489,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 20
+      "symbolCount": 49
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
@@ -12039,7 +12603,7 @@
       "id": "urn:abeta:skill:react-libs-push",
       "type": "AgentSkill",
       "name": "react-libs-push",
-      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.34.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.35.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
       "path": "skills/react-libs-push/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
@@ -12047,7 +12611,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -12295,7 +12859,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.34.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.35.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -12303,7 +12867,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.34.0",
+      "version": "0.35.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, or @abeta.dev/mcp.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -13360,7 +13924,7 @@
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.34.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.35.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -13662,6 +14226,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -13697,6 +14271,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:NormalizedDateOutput",
       "relation": "exports_symbol"
     },
@@ -13728,6 +14307,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -13972,6 +14556,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -13993,6 +14582,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:createDualTransportClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -14277,6 +14871,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -14303,6 +14907,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -14483,6 +15092,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -14509,6 +15128,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:InAppWebViewInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -14544,6 +15168,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -14783,6 +15412,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -14804,6 +15438,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:createDualTransportClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -15078,6 +15717,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -15104,6 +15753,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -15220,6 +15874,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueDropReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:OfflineQueueItemStatus",
       "relation": "exports_symbol"
     },
     {
@@ -16070,6 +16734,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundary",
       "relation": "exports_symbol"
     },
@@ -16311,6 +16985,26 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -16630,12 +17324,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
       "relation": "exports_symbol"
     },
     {
@@ -16651,6 +17355,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueDropReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
       "relation": "exports_symbol"
     },
     {
@@ -16681,6 +17395,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -17710,6 +18429,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -17731,6 +18455,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createDualTransportClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -18045,6 +18774,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -18071,6 +18810,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -18356,6 +19100,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobEvictionReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EphemeralBlobRegistry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EvaluatedExpiryItem",
       "relation": "exports_symbol"
     },
@@ -18382,6 +19136,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:InAppWebViewInfo",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InvalidDateValue",
       "relation": "exports_symbol"
     },
     {
@@ -18417,6 +19176,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryQueue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineRetryStatus",
       "relation": "exports_symbol"
     },
     {
@@ -18656,6 +19420,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeOfflineBackoffMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:copyTextSafe",
       "relation": "exports_symbol"
     },
@@ -18677,6 +19446,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:createDualTransportClient",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:createEphemeralBlobRegistry",
       "relation": "exports_symbol"
     },
     {
@@ -18951,6 +19725,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeImageUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:safeOAuthRedirectUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:sameTimezone",
       "relation": "exports_symbol"
     },
@@ -18977,6 +19761,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:toMinor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:toMinorStrict",
       "relation": "exports_symbol"
     },
     {
@@ -19404,6 +20193,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueFailureReason",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueItemStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:OfflineQueueState",
       "relation": "exports_symbol"
     },
@@ -19654,6 +20453,17 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AppSplashScreen",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
       "relation": "exports_subpath",
       "runtime": "client"
@@ -19806,10 +20616,30 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
@@ -19819,6 +20649,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
       "relation": "exports_symbol"
     },
     {
@@ -20003,6 +20838,22 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RangeSlider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/range-slider",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RangeSliderLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "relation": "exports_subpath",
       "runtime": "client"
@@ -20020,6 +20871,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DataSheetColumnMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataSheetError",
       "relation": "exports_symbol"
     },
     {
@@ -20044,7 +20900,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EditableCommitMode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EditableDateCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EditableMediaUrlCell",
       "relation": "exports_symbol"
     },
     {
@@ -20060,6 +20926,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EditableUrlCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FillWidthColumnInput",
       "relation": "exports_symbol"
     },
     {
@@ -20144,12 +21015,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetSortValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SheetStorageAdapter",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SheetToolbar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:compareSortValues",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeFilledColumnWidths",
       "relation": "exports_symbol"
     },
     {
@@ -20215,6 +21101,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:serializeSheetPrefs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useSheetContainerWidth",
       "relation": "exports_symbol"
     },
     {
@@ -22342,6 +23233,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateCodeChallenge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateCodeVerifier",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:generateOAuthState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "relation": "exports_symbol"
     },
@@ -22363,6 +23269,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:isTokenExpired",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:isValidRedirectUrl",
       "relation": "exports_symbol"
     },
     {
@@ -22479,6 +23390,37 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/react",
       "target": "urn:abeta:symbol:@abeta.dev/auth:useUser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/auth",
+      "target": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBannerLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationBannerPlacement",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationClaim",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/impersonation-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ImpersonationMode",
       "relation": "exports_symbol"
     },
     {
@@ -22687,6 +23629,41 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:MarkNotificationsReadInput",
       "relation": "exports_symbol"
     },
@@ -22708,6 +23685,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
       "relation": "exports_symbol"
     },
     {
@@ -22802,12 +23784,52 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
       "relation": "exports_symbol"
     },
     {
@@ -22837,12 +23859,32 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
       "relation": "exports_symbol"
     },
     {
@@ -22858,6 +23900,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
       "relation": "exports_symbol"
     },
     {
@@ -22935,6 +23987,41 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
       "relation": "exports_symbol"
     },
@@ -22960,6 +24047,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushClientLike",
       "relation": "exports_symbol"
     },
@@ -22976,6 +24068,76 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
       "relation": "exports_symbol"
     },
     {
@@ -23711,7 +24873,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.34.0"
+      "range": "0.35.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",

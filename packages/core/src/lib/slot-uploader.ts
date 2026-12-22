@@ -2,21 +2,44 @@
  * @file slot-uploader.ts — Direct-to-storage presigned upload helper (R2 PUT & S3/MinIO POST).
  *
  * Pure RSC/Node/Browser-safe uploader that validates target URLs fail-closed,
- * preserves strict S3 POST multipart policy-fields-before-file ordering, parses
- * S3 XML error responses safely without `DOMParser`, and supports optional
- * upload progress reporting via injectable XHR or fetch fallback.
+ * prevents ambient cookie/Bearer/redirect credential leakage, preserves strict
+ * S3 POST multipart policy-fields-before-file ordering, parses S3 XML error
+ * responses safely without `DOMParser`, redacts presigned secrets from error
+ * messages, and supports monotonic upload progress reporting + 32-bit-clamped timeouts.
  */
 
 import { extractErrorMessage } from "./http";
+import {
+  composeAbortSignal,
+  FORBIDDEN_HEADER_KEYS,
+  hasHeaderControlChar,
+  isAbortLikeError,
+  redactUrlSecrets,
+  type ComposedAbort,
+} from "./transport-utils";
 import { safeAllowedHostUrl, safeHttpUrl } from "./url";
 
 const UPLOAD_SLOT_ERROR_BRAND = Symbol.for("@abeta.dev/core/UploadSlotError");
 const MAX_XML_ERROR_SCAN_CHARS = 16_384;
 
+const XML_ENTITIES = new Map<string, string>([
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&apos;", "'"],
+  ["&#39;", "'"],
+  ["&#x27;", "'"],
+  ["&#X27;", "'"],
+  ["&amp;", "&"],
+]);
+
+const FORBIDDEN_PRESIGNED_HEADERS = new Set(["cookie", "proxy-authorization"]);
+
 export type UploadSlotErrorCode =
   | "entity_too_large"
   | "network"
   | "aborted"
+  | "timeout"
   | "http_error"
   | "invalid_slot";
 
@@ -59,6 +82,7 @@ export interface UploadXhrLike {
   setRequestHeader(name: string, value: string): void;
   send(body?: Document | XMLHttpRequestBodyInit | null): void;
   abort(): void;
+  withCredentials?: boolean;
   readonly status: number;
   readonly statusText?: string | undefined;
   readonly responseText?: string | undefined;
@@ -77,11 +101,13 @@ export interface UploadSlotOptions {
   readonly filename?: string | undefined;
   /** Optional `AbortSignal` to cancel an in-flight upload. */
   readonly signal?: AbortSignal | undefined;
+  /** Optional upload timeout in milliseconds (32-bit clamped to `<= 2_147_483_647` ms; disabled when `<= 0`). */
+  readonly timeoutMs?: number | undefined;
   /** Optional custom `fetch` implementation (default: `globalThis.fetch`). */
   readonly fetchImpl?: typeof fetch | undefined;
   /** Optional XHR factory for streaming byte progress (defaults to `XMLHttpRequest` when `onProgress` is set and `fetchImpl` is omitted). */
   readonly createXhr?: (() => UploadXhrInstance) | undefined;
-  /** Optional upload progress callback invoked with `(loaded, total)` bytes. */
+  /** Optional upload progress callback invoked with monotonic `(loaded, total)` bytes. */
   readonly onProgress?: ((loaded: number, total: number) => void) | undefined;
   /** Optional hostname allowlist enforced via `safeAllowedHostUrl`. */
   readonly allowedHosts?: ReadonlyArray<string> | undefined;
@@ -141,32 +167,17 @@ export class UploadSlotError extends Error {
 }
 
 function decodeBasicXmlEntities(text: string): string {
-  return text
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&");
+  if (!text.includes("&")) return text;
+  return text.replace(/&(?:lt|gt|quot|apos|#39|#x27|#X27|amp);/g, (entity) => XML_ENTITIES.get(entity) ?? entity);
 }
 
-function extractXmlTagText(xml: string, tagName: string): string | undefined {
-  const openPrefix = `<${tagName}`;
-  const closeTag = `</${tagName}>`;
-  const openIdx = xml.indexOf(openPrefix);
-  if (openIdx === -1) return undefined;
+function isTagBoundaryChar(ch: string): boolean {
+  return ch === ">" || ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+}
 
-  const afterPrefix = openIdx + openPrefix.length;
-  const nextChar = xml.charAt(afterPrefix);
-  if (nextChar !== ">" && nextChar !== " " && nextChar !== "\t" && nextChar !== "\n" && nextChar !== "\r") {
-    return undefined;
-  }
-
-  const openEnd = xml.indexOf(">", afterPrefix);
-  if (openEnd === -1) return undefined;
+function decodeXmlTagBody(xml: string, openEnd: number, closeTag: string): string | undefined {
   const closeIdx = xml.indexOf(closeTag, openEnd + 1);
   if (closeIdx === -1) return undefined;
-
   let raw = xml.slice(openEnd + 1, closeIdx).trim();
   if (raw.startsWith("<![CDATA[") && raw.endsWith("]]>")) {
     raw = raw.slice(9, -3).trim();
@@ -174,6 +185,33 @@ function extractXmlTagText(xml: string, tagName: string): string | undefined {
     raw = decodeBasicXmlEntities(raw);
   }
   return raw.length > 0 ? raw : undefined;
+}
+
+function extractXmlTagText(xml: string, tagName: string): string | undefined {
+  const openPrefix = `<${tagName}`;
+  const closeTag = `</${tagName}>`;
+  let searchFrom = 0;
+
+  while (searchFrom < xml.length) {
+    const openIdx = xml.indexOf(openPrefix, searchFrom);
+    if (openIdx === -1) return undefined;
+
+    const afterPrefix = openIdx + openPrefix.length;
+    if (!isTagBoundaryChar(xml.charAt(afterPrefix))) {
+      searchFrom = afterPrefix;
+      continue;
+    }
+
+    const openEnd = xml.indexOf(">", afterPrefix);
+    if (openEnd === -1) return undefined;
+    if (xml.charCodeAt(openEnd - 1) === 47) {
+      searchFrom = openEnd + 1;
+      continue;
+    }
+
+    return decodeXmlTagBody(xml, openEnd, closeTag);
+  }
+  return undefined;
 }
 
 /**
@@ -203,12 +241,107 @@ function buildUploadHttpError(status: number, bodyText: string): UploadSlotError
   return new UploadSlotError({
     status,
     code,
-    message: parsed.message ?? fallback,
+    message: redactUrlSecrets(parsed.message ?? fallback),
     s3Code,
   });
 }
 
-function validateUploadSlot(slot: PresignedUploadSlot, options?: UploadSlotOptions): string {
+function resolveFileFieldName(raw?: string): string {
+  if (raw === undefined) return "file";
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || hasHeaderControlChar(trimmed)) {
+    throw new UploadSlotError({
+      status: 0,
+      code: "invalid_slot",
+      message: "POST upload slot fileFieldName must be a non-empty string without control characters.",
+    });
+  }
+  return trimmed;
+}
+
+function isAmbientAuthHeader(lowerName: string, value: string): boolean {
+  if (FORBIDDEN_PRESIGNED_HEADERS.has(lowerName)) return true;
+  if (lowerName === "authorization") {
+    const trimmed = value.trimStart().toLowerCase();
+    return trimmed.startsWith("bearer ") || trimmed.startsWith("basic ");
+  }
+  return false;
+}
+
+function sanitizePutHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+  if (headers === undefined) return undefined;
+  if (typeof headers !== "object" || headers === null || Array.isArray(headers)) {
+    throw new UploadSlotError({
+      status: 0,
+      code: "invalid_slot",
+      message: "PUT upload slot headers must be a plain record.",
+    });
+  }
+  const clean: Record<string, string> = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(headers)) {
+    const lower = key.toLowerCase();
+    if (FORBIDDEN_HEADER_KEYS.has(lower)) {
+      throw new UploadSlotError({
+        status: 0,
+        code: "invalid_slot",
+        message: "PUT upload slot contains a forbidden header key.",
+      });
+    }
+    if (typeof value !== "string" || !key.trim() || hasHeaderControlChar(key) || hasHeaderControlChar(value)) {
+      throw new UploadSlotError({
+        status: 0,
+        code: "invalid_slot",
+        message: "PUT upload slot headers must be string values without CRLF/NUL characters.",
+      });
+    }
+    if (isAmbientAuthHeader(lower, value)) {
+      throw new UploadSlotError({
+        status: 0,
+        code: "invalid_slot",
+        message: "Presigned upload slots must not include ambient Cookie or Bearer/Basic Authorization headers.",
+      });
+    }
+    Object.defineProperty(clean, key, { value, writable: true, enumerable: true, configurable: true });
+    count += 1;
+  }
+  return count > 0 ? clean : undefined;
+}
+
+function validatePostFields(slot: PresignedPostUploadSlot): void {
+  if (!slot.fields || typeof slot.fields !== "object" || Array.isArray(slot.fields)) {
+    throw new UploadSlotError({ status: 0, code: "invalid_slot", message: "POST upload slot requires a fields map." });
+  }
+  const fileFieldName = resolveFileFieldName(slot.fileFieldName);
+  if (Object.hasOwn(slot.fields, fileFieldName)) {
+    throw new UploadSlotError({
+      status: 0,
+      code: "invalid_slot",
+      message: `POST policy fields must not collide with file field "${fileFieldName}".`,
+    });
+  }
+  for (const [key, value] of Object.entries(slot.fields)) {
+    if (FORBIDDEN_HEADER_KEYS.has(key.toLowerCase()) || !key.trim() || hasHeaderControlChar(key)) {
+      throw new UploadSlotError({
+        status: 0,
+        code: "invalid_slot",
+        message: "POST upload slot contains an invalid policy field name.",
+      });
+    }
+    if (typeof value !== "string") {
+      throw new UploadSlotError({
+        status: 0,
+        code: "invalid_slot",
+        message: "POST upload slot policy field values must be strings.",
+      });
+    }
+  }
+}
+
+function validateUploadSlot(
+  slot: PresignedUploadSlot,
+  options?: UploadSlotOptions
+): { validatedUrl: string; sanitizedHeaders: Record<string, string> | undefined } {
   if (!slot || typeof slot !== "object") {
     throw new UploadSlotError({ status: 0, code: "invalid_slot", message: "Upload slot must be an object." });
   }
@@ -225,32 +358,10 @@ function validateUploadSlot(slot: PresignedUploadSlot, options?: UploadSlotOptio
   }
 
   if (slot.method === "POST") {
-    if (!slot.fields || typeof slot.fields !== "object" || Array.isArray(slot.fields)) {
-      throw new UploadSlotError({ status: 0, code: "invalid_slot", message: "POST upload slot requires a fields map." });
-    }
-    const fileFieldName = resolveFileFieldName(slot.fileFieldName);
-    if (Object.hasOwn(slot.fields, fileFieldName)) {
-      throw new UploadSlotError({
-        status: 0,
-        code: "invalid_slot",
-        message: `POST policy fields must not collide with file field "${fileFieldName}".`,
-      });
-    }
+    validatePostFields(slot);
+    return { validatedUrl, sanitizedHeaders: undefined };
   }
-  return validatedUrl;
-}
-
-function resolveFileFieldName(raw?: string): string {
-  if (raw === undefined) return "file";
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    throw new UploadSlotError({
-      status: 0,
-      code: "invalid_slot",
-      message: "POST upload slot fileFieldName must not be empty.",
-    });
-  }
-  return trimmed;
+  return { validatedUrl, sanitizedHeaders: sanitizePutHeaders(slot.headers) };
 }
 
 function buildPostFormData(slot: PresignedPostUploadSlot, blob: Blob, filename?: string): FormData {
@@ -294,39 +405,112 @@ function configureXhrRequest(
   xhr: UploadXhrInstance,
   slot: PresignedUploadSlot,
   validatedUrl: string,
+  sanitizedHeaders: Record<string, string> | undefined,
   blobSize: number,
+  isSettled: () => boolean,
   onProgress?: (loaded: number, total: number) => void
 ): void {
   xhr.open(slot.method, validatedUrl, true);
-  if (slot.method === "PUT" && slot.headers) {
-    for (const [key, value] of Object.entries(slot.headers)) {
+  if ("withCredentials" in xhr) {
+    try {
+      (xhr as { withCredentials?: boolean }).withCredentials = false;
+    } catch {
+      // Ignore read-only mock XHR implementations.
+    }
+  }
+  if (slot.method === "PUT" && sanitizedHeaders) {
+    for (const [key, value] of Object.entries(sanitizedHeaders)) {
       xhr.setRequestHeader(key, value);
     }
   }
   if (onProgress && xhr.upload) {
+    let maxLoaded = 0;
+    const safeBlobSize = Number.isFinite(blobSize) && blobSize >= 0 ? blobSize : 0;
     xhr.upload.onprogress = (event: UploadXhrProgressEventLike) => {
-      const total = event.lengthComputable && event.total > 0 ? event.total : blobSize;
-      onProgress(event.loaded, total);
+      if (isSettled()) return;
+      const rawLoaded = Number.isFinite(event.loaded) && event.loaded >= 0 ? event.loaded : maxLoaded;
+      const monotonicLoaded = Math.max(maxLoaded, rawLoaded);
+      const rawTotal =
+        event.lengthComputable && Number.isFinite(event.total) && event.total > 0 ? event.total : safeBlobSize;
+      const safeTotal = Math.max(rawTotal, monotonicLoaded);
+      maxLoaded = monotonicLoaded;
+      onProgress(monotonicLoaded, safeTotal);
     };
   }
+}
+
+function clearXhrHandlers(xhr: UploadXhrInstance): void {
+  xhr.onload = null;
+  xhr.onerror = null;
+  xhr.onabort = null;
+  xhr.ontimeout = null;
+  if (xhr.upload) {
+    xhr.upload.onprogress = null;
+  }
+}
+
+function mapUploadAbortOrTimeoutError(composed: ComposedAbort, cause: unknown): UploadSlotError {
+  if (composed.didTimeout()) {
+    return new UploadSlotError({
+      status: 408,
+      code: "timeout",
+      message: `Upload timed out after ${composed.timeoutMs}ms`,
+      cause,
+    });
+  }
+  return new UploadSlotError({
+    status: 0,
+    code: "aborted",
+    message: "Upload aborted",
+    cause,
+  });
+}
+
+function bindXhrSettlementHandlers(
+  xhr: UploadXhrInstance,
+  composed: ComposedAbort,
+  settle: (fn: () => void) => void,
+  resolve: (value: UploadSlotResult) => void,
+  reject: (reason?: unknown) => void
+): void {
+  const signal = composed.signal;
+  xhr.onload = () =>
+    settle(() => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const etag = xhr.getResponseHeader?.("etag") ?? xhr.getResponseHeader?.("ETag");
+        const location = xhr.getResponseHeader?.("location") ?? xhr.getResponseHeader?.("Location");
+        resolve(buildUploadResult(xhr.status, etag, location));
+        return;
+      }
+      reject(buildUploadHttpError(xhr.status, xhr.responseText ?? ""));
+    });
+  xhr.onerror = () =>
+    settle(() => reject(new UploadSlotError({ status: 0, code: "network", message: "Upload network error" })));
+  xhr.onabort = () =>
+    settle(() => reject(mapUploadAbortOrTimeoutError(composed, signal?.reason)));
+  xhr.ontimeout = () =>
+    settle(() => reject(new UploadSlotError({ status: 408, code: "timeout", message: "Upload timed out" })));
 }
 
 function uploadViaXhr(
   slot: PresignedUploadSlot,
   validatedUrl: string,
+  sanitizedHeaders: Record<string, string> | undefined,
   blob: Blob,
   createXhr: () => UploadXhrInstance,
+  composed: ComposedAbort,
   options?: UploadSlotOptions
 ): Promise<UploadSlotResult> {
   return new Promise<UploadSlotResult>((resolve, reject) => {
     const xhr = createXhr();
-    const signal = options?.signal;
+    const signal = composed.signal;
     let settled = false;
 
     const settle = (fn: () => void) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener("abort", onSignalAbort);
+      clearXhrHandlers(xhr);
       fn();
     };
 
@@ -336,34 +520,27 @@ function uploadViaXhr(
       } catch {
         // Ignore secondary errors when aborting an already-closed XHR.
       }
-      settle(() =>
-        reject(new UploadSlotError({ status: 0, code: "aborted", message: "Upload aborted", cause: signal?.reason }))
-      );
+      settle(() => reject(mapUploadAbortOrTimeoutError(composed, signal?.reason)));
     };
 
-    signal?.addEventListener("abort", onSignalAbort, { once: true });
-    configureXhrRequest(xhr, slot, validatedUrl, blob.size, options?.onProgress);
-
-    xhr.onload = () =>
-      settle(() => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          const etag = xhr.getResponseHeader?.("etag") ?? xhr.getResponseHeader?.("ETag");
-          const location = xhr.getResponseHeader?.("location") ?? xhr.getResponseHeader?.("Location");
-          resolve(buildUploadResult(xhr.status, etag, location));
-          return;
-        }
-        reject(buildUploadHttpError(xhr.status, xhr.responseText ?? ""));
-      });
-    xhr.onerror = () =>
-      settle(() => reject(new UploadSlotError({ status: 0, code: "network", message: "Upload network error" })));
-    xhr.onabort = () =>
-      settle(() =>
-        reject(new UploadSlotError({ status: 0, code: "aborted", message: "Upload aborted", cause: signal?.reason }))
-      );
-    xhr.ontimeout = () =>
-      settle(() => reject(new UploadSlotError({ status: 0, code: "network", message: "Upload timed out" })));
-
     try {
+      configureXhrRequest(
+        xhr,
+        slot,
+        validatedUrl,
+        sanitizedHeaders,
+        blob.size,
+        () => settled,
+        options?.onProgress
+      );
+      bindXhrSettlementHandlers(xhr, composed, settle, resolve, reject);
+
+      if (signal?.aborted) {
+        onSignalAbort();
+        return;
+      }
+      signal?.addEventListener("abort", onSignalAbort, { once: true });
+
       const payload: XMLHttpRequestBodyInit =
         slot.method === "PUT" ? blob : buildPostFormData(slot, blob, options?.filename);
       xhr.send(payload);
@@ -373,7 +550,7 @@ function uploadViaXhr(
           new UploadSlotError({
             status: 0,
             code: "network",
-            message: extractErrorMessage(err, "Upload network error"),
+            message: redactUrlSecrets(extractErrorMessage(err, "Upload network error")),
             cause: err,
           })
         )
@@ -385,7 +562,9 @@ function uploadViaXhr(
 async function uploadViaFetch(
   slot: PresignedUploadSlot,
   validatedUrl: string,
+  sanitizedHeaders: Record<string, string> | undefined,
   blob: Blob,
+  composed: ComposedAbort,
   options?: UploadSlotOptions
 ): Promise<UploadSlotResult> {
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
@@ -399,13 +578,18 @@ async function uploadViaFetch(
 
   const init: RequestInit =
     slot.method === "PUT"
-      ? { method: "PUT", body: blob }
-      : { method: "POST", body: buildPostFormData(slot, blob, options?.filename) };
-  if (slot.method === "PUT" && slot.headers) {
-    init.headers = slot.headers;
+      ? { method: "PUT", body: blob, credentials: "omit", redirect: "error" }
+      : {
+          method: "POST",
+          body: buildPostFormData(slot, blob, options?.filename),
+          credentials: "omit",
+          redirect: "error",
+        };
+  if (slot.method === "PUT" && sanitizedHeaders) {
+    init.headers = sanitizedHeaders;
   }
-  if (options?.signal !== undefined) {
-    init.signal = options.signal;
+  if (composed.signal !== undefined) {
+    init.signal = composed.signal;
   }
 
   if (options?.onProgress && blob.size > 0) {
@@ -416,13 +600,13 @@ async function uploadViaFetch(
   try {
     response = await fetchFn(validatedUrl, init);
   } catch (err) {
-    if (options?.signal?.aborted || (err as { name?: unknown } | null)?.name === "AbortError") {
-      throw new UploadSlotError({ status: 0, code: "aborted", message: "Upload aborted", cause: err });
+    if (composed.didTimeout() || options?.signal?.aborted || isAbortLikeError(err)) {
+      throw mapUploadAbortOrTimeoutError(composed, err);
     }
     throw new UploadSlotError({
       status: 0,
       code: "network",
-      message: extractErrorMessage(err, "Upload network error"),
+      message: redactUrlSecrets(extractErrorMessage(err, "Upload network error")),
       cause: err,
     });
   }
@@ -440,8 +624,8 @@ async function uploadViaFetch(
 
 /**
  * Uploads a `Blob` or `File` directly to a presigned object storage slot:
- * - `"PUT"` (Cloudflare R2 / S3 presigned PUT): raw `Blob` body + signed headers.
- * - `"POST"` (AWS S3 / MinIO presigned POST): `FormData` with all policy `fields` strictly before the file part.
+ * - `"PUT"` (Cloudflare R2 / S3 presigned PUT): raw `Blob` body + sanitized signed headers (`credentials: "omit"`, `redirect: "error"`).
+ * - `"POST"` (AWS S3 / MinIO presigned POST): `FormData` with all policy `fields` strictly before the file part (`credentials: "omit"`, `redirect: "error"`).
  */
 export async function uploadBlobToSlot(
   slot: PresignedUploadSlot,
@@ -451,19 +635,24 @@ export async function uploadBlobToSlot(
   if (!isBlobLike(blob)) {
     throw new UploadSlotError({ status: 0, code: "invalid_slot", message: "Upload payload must be a Blob or File." });
   }
-  const validatedUrl = validateUploadSlot(slot, options);
+  const { validatedUrl, sanitizedHeaders } = validateUploadSlot(slot, options);
   if (options?.signal?.aborted) {
     throw new UploadSlotError({ status: 0, code: "aborted", message: "Upload aborted", cause: options.signal.reason });
   }
 
-  const xhrFactory =
-    options?.createXhr ??
-    (options?.onProgress && !options.fetchImpl && typeof globalThis.XMLHttpRequest === "function"
-      ? () => new globalThis.XMLHttpRequest()
-      : undefined);
+  const composed = composeAbortSignal(options?.signal, options?.timeoutMs, "Upload");
+  try {
+    const xhrFactory =
+      options?.createXhr ??
+      (options?.onProgress && !options.fetchImpl && typeof globalThis.XMLHttpRequest === "function"
+        ? () => new globalThis.XMLHttpRequest()
+        : undefined);
 
-  if (xhrFactory) {
-    return uploadViaXhr(slot, validatedUrl, blob, xhrFactory, options);
+    if (xhrFactory) {
+      return await uploadViaXhr(slot, validatedUrl, sanitizedHeaders, blob, xhrFactory, composed, options);
+    }
+    return await uploadViaFetch(slot, validatedUrl, sanitizedHeaders, blob, composed, options);
+  } finally {
+    composed.cleanup();
   }
-  return uploadViaFetch(slot, validatedUrl, blob, options);
 }

@@ -368,4 +368,91 @@ describe("uploadBlobToSlot, UploadSlotError & parseS3XmlError", () => {
     expect(new UploadSlotError({ status: 400, code: "http_error", message: "x" }) instanceof CustomUploadSubError).toBe(false);
     expect(new CustomUploadSubError({ status: 400, code: "http_error", message: "x" }) instanceof CustomUploadSubError).toBe(true);
   });
+
+  it("enforces credentials omit, redirect error, ambient-auth header rejection, monotonic XHR progress, timeoutMs, XML tag scanning, and secret redaction", async () => {
+    const blob = new Blob(["0123456789"]);
+    let capturedInit: RequestInit | undefined;
+    await uploadBlobToSlot(
+      { method: "PUT", url: "https://r2.example.com/obj?X-Amz-Signature=secret" },
+      blob,
+      {
+        fetchImpl: async (_u, init) => {
+          capturedInit = init;
+          return new Response(null, { status: 200 });
+        },
+      }
+    );
+    expect(capturedInit?.credentials).toBe("omit");
+    expect(capturedInit?.redirect).toBe("error");
+
+    // Reject ambient app credentials & CRLF headers on presigned PUT slots
+    const forbiddenHeaders = [
+      { Authorization: "Bearer app-jwt-secret" },
+      { Authorization: "Basic dXNlcjpwYXNz" },
+      { Cookie: "session=secret" },
+      { "Proxy-Authorization": "Basic abc" },
+      { "X-Evil": "val\r\nInjected: 1" },
+    ];
+    for (const headers of forbiddenHeaders) {
+      await expect(
+        uploadBlobToSlot({ method: "PUT", url: "https://r2.example.com/obj", headers }, blob, {
+          fetchImpl: vi.fn(),
+        })
+      ).rejects.toMatchObject({ code: "invalid_slot", status: 0 });
+    }
+
+    // XHR enforces withCredentials = false, monotonic progress, and cleans up abort listener on sync throw
+    const events: Array<[number, number]> = [];
+    const monoXhr = new MockUploadXhr() as MockUploadXhr & { withCredentials?: boolean };
+    monoXhr.withCredentials = true;
+    monoXhr.onSend = (instance) => {
+      instance.upload.onprogress?.({ loaded: 6, total: 10, lengthComputable: true });
+      instance.upload.onprogress?.({ loaded: 3, total: 10, lengthComputable: true }); // regression clamped
+      instance.status = 200;
+      instance.onload?.();
+      instance.upload.onprogress?.({ loaded: 10, total: 10, lengthComputable: true }); // post-settle ignored
+    };
+    await uploadBlobToSlot({ method: "PUT", url: "https://r2.example.com/mono" }, blob, {
+      createXhr: () => monoXhr,
+      onProgress: (l, t) => events.push([l, t]),
+    });
+    expect(monoXhr.withCredentials).toBe(false);
+    expect(events).toEqual([
+      [6, 10],
+      [6, 10],
+    ]);
+
+    // Timeout aborts hanging fetch upload cleanly with code: "timeout", status: 408
+    await expect(
+      uploadBlobToSlot({ method: "PUT", url: "https://r2.example.com/slow" }, blob, {
+        timeoutMs: 20,
+        fetchImpl: (_u, init) =>
+          new Promise((_res, rej) => {
+            init?.signal?.addEventListener("abort", () => rej(init.signal?.reason));
+          }),
+      })
+    ).rejects.toMatchObject({ code: "timeout", status: 408 });
+
+    // XML parser skips prefix-matching tags and self-closing tags
+    expect(
+      parseS3XmlError(`<Error><CodeBar>ignore</CodeBar><Code /><Code>AccessDenied</Code><Message>No</Message></Error>`)
+    ).toEqual({ code: "AccessDenied", message: "No" });
+
+    // Network errors redact presigned query signatures
+    try {
+      await uploadBlobToSlot(
+        { method: "PUT", url: "https://r2.example.com/obj?X-Amz-Signature=supersecret&part=1" },
+        blob,
+        {
+          fetchImpl: async () => {
+            throw new TypeError("PUT https://r2.example.com/obj?X-Amz-Signature=supersecret&part=1 failed");
+          },
+        }
+      );
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect((err as Error).message).not.toContain("supersecret");
+      expect((err as Error).message).toContain("part=1");
+    }
+  });
 });
