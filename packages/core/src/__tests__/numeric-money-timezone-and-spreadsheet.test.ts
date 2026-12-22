@@ -16,11 +16,14 @@ import {
   parseNonNeg,
   resolveSiblingBound,
   safeAllowedHostUrl,
+  safeImageUrl,
+  safeOAuthRedirectUrl,
   sameTimezone,
   sanitizeTsvCell,
   syncRangeText,
   toISO,
   toMinor,
+  toMinorStrict,
   utcHourLocal,
 } from "../utils";
 
@@ -136,6 +139,127 @@ describe("Multi-currency minor-unit money utilities", () => {
     expect(formatUnitCost(50000, 0, "USD")).toBe("—");
     expect(formatUnitCost(1e15, 1e-308, "USD", { perUnits: 1e308 })).toBe("—");
   });
+
+  it("strictly parses minor units with toMinorStrict without silent rounding or NaN", () => {
+    // Valid string and number inputs across 0, 2, 3, and 6 decimal places
+    expect(toMinorStrict("10.99")).toBe(1099);
+    expect(toMinorStrict("10.99", 2)).toBe(1099);
+    expect(toMinorStrict("10.5", 2)).toBe(1050);
+    expect(toMinorStrict("10", 2)).toBe(1000);
+    expect(toMinorStrict(".25", 2)).toBe(25);
+    expect(toMinorStrict("+12.34", 2)).toBe(1234);
+    expect(toMinorStrict("1,234.56", 2)).toBe(123456);
+    expect(toMinorStrict("12,34,567.89", 2)).toBe(123456789);
+    expect(toMinorStrict(19.99, 2)).toBe(1999);
+    expect(toMinorStrict(0, 2)).toBe(0);
+    expect(Object.is(toMinorStrict(-0, 2), -0)).toBe(false);
+    expect(toMinorStrict("0.00", 2)).toBe(0);
+    expect(toMinorStrict("500", 0)).toBe(500);
+    expect(toMinorStrict(500, 0)).toBe(500);
+    expect(toMinorStrict("1.255", 3)).toBe(1255);
+    expect(toMinorStrict(1e-2, 2)).toBe(1);
+    expect(toMinorStrict(1e-6, 6)).toBe(1);
+
+    // Strictly rejects excess fractional digits (never silently rounds)
+    expect(toMinorStrict("10.999", 2)).toBeNull();
+    expect(toMinorStrict("10.500", 2)).toBeNull();
+    expect(toMinorStrict(10.999, 2)).toBeNull();
+    expect(toMinorStrict(1e-7, 2)).toBeNull();
+    expect(toMinorStrict(Number.MIN_VALUE, 2)).toBeNull();
+    expect(toMinorStrict("10.5", 0)).toBeNull();
+    expect(toMinorStrict("10.", 0)).toBeNull();
+    expect(toMinorStrict("10.", 2)).toBeNull();
+    expect(toMinorStrict("12.34abc", 2)).toBeNull();
+    expect(toMinorStrict("१२.३४", 2)).toBeNull();
+    expect(toMinorStrict("90071992547409.91", 2)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(toMinorStrict("90071992547409.92", 2)).toBeNull();
+    expect(toMinorStrict("1.2555", 3)).toBeNull();
+
+    // Negative values rejected by default, permitted only when allowNegative: true
+    expect(toMinorStrict("-10.50")).toBeNull();
+    expect(toMinorStrict("-10.50", 2)).toBeNull();
+    expect(toMinorStrict(-10.5, 2)).toBeNull();
+    expect(toMinorStrict("-0", 2)).toBeNull();
+    expect(toMinorStrict("-10.50", 2, { allowNegative: true })).toBe(-1050);
+    expect(toMinorStrict("-10.50", { allowNegative: true })).toBe(-1050);
+    expect(toMinorStrict("-1.255", { decimals: 3, allowNegative: true })).toBe(-1255);
+    expect(toMinorStrict(-10.5, { allowNegative: true })).toBe(-1050);
+    expect(toMinorStrict("-0.00", { allowNegative: true })).toBe(0);
+    expect(Object.is(toMinorStrict("-0.00", { allowNegative: true }), -0)).toBe(false);
+    expect(toMinorStrict("-10.999", { decimals: 2, allowNegative: true })).toBeNull();
+
+    // Rejects non-numeric, NaN, Infinity, malformed separators, scientific strings, overflow, bad decimals
+    expect(toMinorStrict("")).toBeNull();
+    expect(toMinorStrict("   ")).toBeNull();
+    expect(toMinorStrict(".")).toBeNull();
+    expect(toMinorStrict("-")).toBeNull();
+    expect(toMinorStrict("abc")).toBeNull();
+    expect(toMinorStrict("1e2")).toBeNull();
+    expect(toMinorStrict("12,50")).toBeNull();
+    expect(toMinorStrict("1..2")).toBeNull();
+    expect(toMinorStrict(Number.NaN)).toBeNull();
+    expect(toMinorStrict(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(toMinorStrict(Number.NEGATIVE_INFINITY)).toBeNull();
+    expect(toMinorStrict("9999999999999999.99", 2)).toBeNull();
+    expect(toMinorStrict(1e21, 2)).toBeNull();
+    expect(toMinorStrict("10.00", -1)).toBeNull();
+    expect(toMinorStrict("10.00", 1.5)).toBeNull();
+    expect(toMinorStrict("10.00", Number.NaN)).toBeNull();
+    expect(toMinorStrict("10.00", 13)).toBeNull();
+  });
+
+  it("supports opt-in adaptivePrecision and minSignificantDigits in formatUnitCost while preserving defaults", () => {
+    // 42 paise / 100 units = ₹0.0042 per unit
+    // Default behavior remains 100% backward compatible (2 fraction digits -> ₹0.00)
+    expect(formatUnitCost(42, 100, "INR", { locale: "en-IN" })).toBe("₹0.00");
+
+    // Opt-in adaptivePrecision preserves 2 significant digits up to 6 fraction digits
+    expect(
+      formatUnitCost(42, 100, "INR", { locale: "en-IN", adaptivePrecision: true })
+    ).toBe("₹0.0042");
+    expect(
+      formatUnitCost(42, 100, "INR", {
+        locale: "en-IN",
+        adaptivePrecision: true,
+        unitSuffix: "/ msg",
+      })
+    ).toBe("₹0.0042 / msg");
+
+    // Passing minSignificantDigits implicitly enables adaptive precision unless adaptivePrecision: false
+    expect(
+      formatUnitCost(42, 100, "INR", { locale: "en-IN", minSignificantDigits: 2 })
+    ).toBe("₹0.0042");
+    expect(
+      formatUnitCost(425, 1000, "INR", { locale: "en-IN", minSignificantDigits: 3 })
+    ).toBe("₹0.00425");
+    expect(
+      formatUnitCost(42, 100, "INR", {
+        locale: "en-IN",
+        adaptivePrecision: false,
+        minSignificantDigits: 2,
+      })
+    ).toBe("₹0.00");
+
+    // Caps at 6 fraction digits by default and respects custom maxFractionDigits
+    expect(
+      formatUnitCost(42, 100_000, "USD", { adaptivePrecision: true })
+    ).toBe("$0.000004");
+    expect(
+      formatUnitCost(42, 100_000, "USD", { adaptivePrecision: true, maxFractionDigits: 7 })
+    ).toBe("$0.0000042");
+
+    // Zero, standard-scale rates, exact decimal ratios, and invalid perUnits fail closed
+    expect(formatUnitCost(0, 100, "INR", { locale: "en-IN", adaptivePrecision: true })).toBe("₹0.00");
+    expect(formatUnitCost(50000, 100, "USD", { adaptivePrecision: true })).toBe("$5.00");
+    expect(formatUnitCost(-1, 100_000_000, "USD", { adaptivePrecision: true })).toBe("$0.00");
+    // 3 cents / 3000 units = exact $0.00001 (must not overshoot due to 0.03 / 3000 float drift)
+    expect(
+      formatUnitCost(3, 3000, "USD", { adaptivePrecision: true, minSignificantDigits: 1 })
+    ).toBe("$0.00001");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: 0 })).toBe("—");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: -10 })).toBe("—");
+    expect(formatUnitCost(100, 10, "USD", { perUnits: Number.NaN })).toBe("—");
+  });
 });
 
 describe("IANA timezone utilities", () => {
@@ -244,10 +368,176 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     ).toBe("https://media.example.com/img.webp");
     expect(safeAllowedHostUrl("http://cdn.example.com/a.png", ["cdn.example.com"])).toBeNull();
     expect(
+      safeAllowedHostUrl("https://evil.com/a.png", ["com"], { allowSubdomains: true })
+    ).toBeNull();
+    expect(
       safeAllowedHostUrl("http://cdn.example.com/a.png", ["cdn.example.com"], {
         httpsOnly: false,
       })
     ).toBe("http://cdn.example.com/a.png");
+  });
+
+  it("validates image URLs and optional hex expiry timestamps in safeImageUrl", () => {
+    expect(safeImageUrl("https://cdn.example.com/avatar.webp")).toBe(
+      "https://cdn.example.com/avatar.webp"
+    );
+    expect(safeImageUrl("http://cdn.example.com/photo.jpg")).toBe(
+      "http://cdn.example.com/photo.jpg"
+    );
+    expect(safeImageUrl("http://cdn.example.com/photo.jpg", { httpsOnly: true })).toBeNull();
+
+    // Rejects dangerous schemes, control chars, userinfo, and relative URLs
+    expect(safeImageUrl(null)).toBeNull();
+    expect(safeImageUrl(undefined)).toBeNull();
+    expect(safeImageUrl("")).toBeNull();
+    expect(safeImageUrl("javascript:alert(1)")).toBeNull();
+    expect(safeImageUrl("data:image/svg+xml,<svg/>")).toBeNull();
+    expect(safeImageUrl("https://user:pass@cdn.example.com/a.png")).toBeNull();
+    expect(safeImageUrl("https://cdn.example.com/a.png\r\nX-Inject: 1")).toBeNull();
+    expect(safeImageUrl("//cdn.example.com/a.png")).toBeNull();
+
+    // Hex Unix-seconds expiry checks (0x6775c480 === 1735771264)
+    const expSec = 0x6775c480;
+    const signedUrl = "https://scontent.example.net/v/img.jpg?oe=6775c480";
+    // Without checkHexExpiryParam, expiry param is not enforced
+    expect(safeImageUrl(signedUrl)).toBe(signedUrl);
+    // Unexpired (expSec > nowSec and expSec === nowSec)
+    expect(safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: expSec - 1 })).toBe(
+      signedUrl
+    );
+    expect(safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: expSec })).toBe(signedUrl);
+    // Expired (expSec < nowSec)
+    expect(
+      safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: expSec + 1 })
+    ).toBeNull();
+    // Unsigned URL without the expiry query param remains allowed
+    expect(
+      safeImageUrl("https://cdn.example.com/static.png", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec + 1000,
+      })
+    ).toBe("https://cdn.example.com/static.png");
+    // Parameter pollution (expired + future) and malformed hex values fail closed
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?oe=00000001&oe=ffffffff", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec,
+      })
+    ).toBeNull();
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?oe=not-hex", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec,
+      })
+    ).toBeNull();
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?oe=", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec,
+      })
+    ).toBeNull();
+    expect(
+      safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: Number.NaN })
+    ).toBeNull();
+    expect(
+      safeImageUrl(signedUrl, { checkHexExpiryParam: "oe", nowSec: -10 })
+    ).toBeNull();
+    // Case-insensitive expiry param matching & whitespace rejection
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?OE=00000001", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec,
+      })
+    ).toBeNull();
+    expect(
+      safeImageUrl("https://scontent.example.net/v/img.jpg?oe=%206775c480%20", {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec - 1,
+      })
+    ).toBeNull();
+    // Preserves signed HMAC query parameter encodings verbatim & rejects backslashes
+    const hmacSigned =
+      "https://cdn.example.net/img.webp?sig=abc%2Bdef%2F123%3D&oe=6775c480";
+    expect(
+      safeImageUrl(hmacSigned, {
+        checkHexExpiryParam: "oe",
+        nowSec: expSec - 1,
+        allowedHosts: ["example.net"],
+        allowSubdomains: true,
+      })
+    ).toBe(hmacSigned);
+    expect(safeImageUrl("https://cdn.example.net/img\\a.webp")).toBeNull();
+    expect(safeImageUrl(hmacSigned, { allowedHosts: [] })).toBeNull();
+    expect(safeImageUrl(hmacSigned, { allowedHosts: ["other.org"] })).toBeNull();
+    expect(
+      safeImageUrl("https://evil.com/img.png", { allowedHosts: ["com"], allowSubdomains: true })
+    ).toBeNull();
+  });
+
+  it("strictly validates OAuth redirect URLs with host allowlisting in safeOAuthRedirectUrl", () => {
+    const allowed = ["accounts.example.com", "auth.provider.org"];
+
+    // Exact host and dot-delimited subdomain matches over HTTPS
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com/oauth/authorize?client_id=1", allowed)
+    ).toBe("https://accounts.example.com/oauth/authorize?client_id=1");
+    expect(
+      safeOAuthRedirectUrl("https://eu.auth.provider.org/callback", allowed)
+    ).toBe("https://eu.auth.provider.org/callback");
+    expect(
+      safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM./login", allowed)
+    ).toBe("https://accounts.example.com./login");
+
+    // Rejects lookalike hosts, suffix spoofing, empty allowlist, non-HTTPS
+    expect(safeOAuthRedirectUrl("https://evil-accounts.example.com/auth", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com.evil.net/auth", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com/auth", [])).toBeNull();
+    expect(safeOAuthRedirectUrl("http://accounts.example.com/auth", allowed)).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("http://accounts.example.com/auth", allowed, {
+        allowLocalhostHttp: true,
+      })
+    ).toBeNull();
+
+    // Rejects userinfo, backslashes anywhere, control chars, and unsafe schemes
+    expect(safeOAuthRedirectUrl("https://user:pass@accounts.example.com/auth", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com@evil.com/auth", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com\\@evil.com/auth", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com/path\\inject", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com/auth\n", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("javascript:alert(1)", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("//accounts.example.com/auth", allowed)).toBeNull();
+
+    // Localhost HTTP allowed ONLY when explicitly enabled AND loopback host is allowlisted
+    expect(safeOAuthRedirectUrl("http://localhost:3000/callback", ["localhost"])).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("http://localhost:3000/callback", ["localhost"], {
+        allowLocalhostHttp: true,
+      })
+    ).toBe("http://localhost:3000/callback");
+    expect(
+      safeOAuthRedirectUrl("http://localhost:3000/callback", allowed, {
+        allowLocalhostHttp: true,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("http://127.0.0.1:8080/cb", ["127.0.0.1"], {
+        allowLocalhostHttp: true,
+      })
+    ).toBe("http://127.0.0.1:8080/cb");
+    expect(
+      safeOAuthRedirectUrl("http://evil.localhost:3000/cb", ["localhost"], {
+        allowLocalhostHttp: true,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://evil.localhost/cb", ["localhost"])
+    ).toBeNull();
+    // Wildcard, single-label TLD, and malformed entries in allowlist are rejected safely
+    expect(safeOAuthRedirectUrl("https://anything.com/cb", ["*"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://evil.com/cb", ["com"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://foo.bar/cb", ["foo..bar"])).toBeNull();
+    expect(safeOAuthRedirectUrl("https://example.com/cb", ["user@example.com"])).toBeNull();
   });
 
   it("runs downloadCsv with BOM and defers object URL revocation for Safari/Firefox", () => {

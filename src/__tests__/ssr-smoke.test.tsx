@@ -95,8 +95,10 @@ import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 
 // Scoped @abeta.dev/ui Primitives
 import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
+import { AppSplashScreen } from "../../packages/ui/src/feedback/app-splash-screen";
 import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
-import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { ErrorState, PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { NetworkRetryState, NetworkStatusBanner } from "../../packages/ui/src/feedback/network-status-banner";
 import { RagBadge } from "../../packages/ui/src/data-display/rag-badge";
 import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-strip";
 import { FeatureFlagProvider } from "../../packages/auth/src/context/feature-flag-context";
@@ -457,6 +459,23 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "ImpersonationBanner (showActor=false)",
+      element: (
+        <ImpersonationBanner
+          claim={{
+            actorId: "ops_1",
+            actorEmail: "ops@example.com",
+            subjectId: "usr_42",
+            mode: "read_only",
+            expiresAt: 1_800_000_000_000,
+          }}
+          subjectLabel="SSR Tenant"
+          showActor={false}
+          nowMs={1_799_000_000_000}
+        />
+      ),
+    },
+    {
       name: "RangeInputs",
       element: (
         <RangeInputs
@@ -514,6 +533,22 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           onUndo={() => {}}
         />
       ),
+    },
+    {
+      name: "AppSplashScreen",
+      element: <AppSplashScreen title="SSR Workspace" message="Loading..." />,
+    },
+    {
+      name: "ErrorState",
+      element: <ErrorState title="SSR Error" description="Try again later" actionLabel="Retry" onAction={() => {}} />,
+    },
+    {
+      name: "NetworkStatusBanner",
+      element: <NetworkStatusBanner connectionQuality="slow" dismissible />,
+    },
+    {
+      name: "NetworkRetryState",
+      element: <NetworkRetryState pendingCount={2} onRetry={() => {}} />,
     },
   ];
 
