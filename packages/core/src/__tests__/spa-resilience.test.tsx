@@ -50,6 +50,20 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       expect(
         isChunkLoadError(new Error("outer", { cause: new Error("Failed to fetch dynamically imported module") }))
       ).toBe(true);
+      // Stale-SPA HTML-fallback MIME mismatch patterns across Chromium, Safari, and Firefox
+      expect(
+        isChunkLoadError(
+          new TypeError(
+            'Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html".'
+          )
+        )
+      ).toBe(true);
+      expect(isChunkLoadError(new TypeError("'text/html' is not a valid JavaScript MIME type."))).toBe(true);
+      expect(
+        isChunkLoadError(
+          new Error('Loading module from "/assets/chunk.js" was blocked because of a disallowed MIME type ("text/html").')
+        )
+      ).toBe(true);
 
       expect(isChunkLoadError(new Error("Network timeout 504"))).toBe(false);
       expect(isChunkLoadError(null)).toBe(false);
@@ -669,6 +683,187 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       } finally {
         consoleErrorSpy.mockRestore();
       }
+    });
+
+    it("persists cross-reload throttle via window.name when sessionStorage throws on default reload, never clobbers host window.name, auto-recovers on online, and guards re-entrancy / throwing reload / fractional clocks", async () => {
+      const chunkErr = new Error("Failed to fetch dynamically imported module");
+      const origWindowName = window.name;
+      const origLocationDesc = Object.getOwnPropertyDescriptor(globalThis, "location");
+      const origStorageDesc = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+      try {
+        // 1. Simulated real-browser reload when sessionStorage throws SecurityError:
+        //    persists across reload in window.name so a freshly created handler throttles cleanly.
+        window.name = "";
+        const browserReload = vi.fn();
+        vi.stubGlobal("location", { reload: browserReload });
+        Object.defineProperty(globalThis, "sessionStorage", {
+          configurable: true,
+          get: () => {
+            throw new Error("SecurityError");
+          },
+        });
+
+        let nowMs = 800_000;
+        const firstPageHandler = createChunkRecoveryHandler({ now: () => nowMs, cooldownMs: 30_000 });
+        expect(firstPageHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+        expect(browserReload).toHaveBeenCalledTimes(1);
+        expect(window.name.startsWith("__abeta_chunk_recovery__:")).toBe(true);
+
+        // Fresh handler simulates post-reload page boot where JS heap is empty
+        nowMs += 5_000;
+        const reloadedPageHandler = createChunkRecoveryHandler({ now: () => nowMs, cooldownMs: 30_000 });
+        expect(reloadedPageHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+        expect(browserReload).toHaveBeenCalledTimes(1);
+
+        reloadedPageHandler.clearThrottle();
+        expect(window.name).toBe("");
+
+        // 2. Host-owned non-empty window.name MUST NOT be clobbered and fails closed on default reload
+        window.name = "checkout-popup";
+        const hostNameHandler = createChunkRecoveryHandler({ now: () => nowMs, cooldownMs: 30_000 });
+        expect(hostNameHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "unavailable" });
+        expect(window.name).toBe("checkout-popup");
+        expect(browserReload).toHaveBeenCalledTimes(1);
+        window.name = "";
+      } finally {
+        window.name = origWindowName;
+        if (origLocationDesc) {
+          Object.defineProperty(globalThis, "location", origLocationDesc);
+        }
+        if (origStorageDesc) {
+          Object.defineProperty(globalThis, "sessionStorage", origStorageDesc);
+        }
+      }
+
+      // 3. Offline deferral automatically recovers once browser "online" fires (and supports recoverOnOnline: false)
+      let online = false;
+      const onlineReload = vi.fn();
+      const onlineListeners = new Map<string, (e: unknown) => void>();
+      const onlineHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload: onlineReload,
+        isOnline: () => online,
+        now: () => 900_000,
+      });
+      const detachOnline = onlineHandler.attachWindowListeners({
+        addEventListener: (type, fn) => onlineListeners.set(type, fn),
+        removeEventListener: (type) => onlineListeners.delete(type),
+      });
+      expect(onlineHandler.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "offline" });
+      expect(onlineReload).not.toHaveBeenCalled();
+
+      online = true;
+      onlineListeners.get("online")?.(new Event("online"));
+      expect(onlineReload).toHaveBeenCalledTimes(1);
+      // Subsequent online event does not double-reload
+      onlineListeners.get("online")?.(new Event("online"));
+      expect(onlineReload).toHaveBeenCalledTimes(1);
+      detachOnline();
+      expect(onlineListeners.size).toBe(0);
+
+      // recoverOnOnline: false opts out of registering the "online" listener
+      const optOutOnlineListeners = new Map<string, (e: unknown) => void>();
+      const optOutOnlineHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload: vi.fn(),
+        recoverOnOnline: false,
+      });
+      const detachOptOut = optOutOnlineHandler.attachWindowListeners({
+        addEventListener: (type, fn) => optOutOnlineListeners.set(type, fn),
+        removeEventListener: (type) => optOutOnlineListeners.delete(type),
+      });
+      expect(optOutOnlineListeners.has("online")).toBe(false);
+      detachOptOut();
+
+      // 4. Re-entrancy guard prevents recursive reloads even with cooldownMs: 0
+      const reentrantReload = vi.fn();
+      let reentrantResult: ReturnType<ReturnType<typeof createChunkRecoveryHandler>["tryRecover"]> | undefined;
+      const reentrantHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        cooldownMs: 0,
+        reload: reentrantReload,
+        onRecover: () => {
+          reentrantResult = reentrantHandler.tryRecover(chunkErr);
+        },
+      });
+      expect(reentrantHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(reentrantResult).toEqual({ recovered: false, reason: "throttled" });
+      expect(reentrantReload).toHaveBeenCalledTimes(1);
+
+      // 5. Throwing reload() fails safely with reason: "unavailable", rolls back throttle, and lets importWithRetry reject with original error
+      const rollbackStorage = createMemoryStorage();
+      let shouldThrowReload = true;
+      const flakyReload = vi.fn(() => {
+        if (shouldThrowReload) {
+          throw new Error("reload blocked");
+        }
+      });
+      const flakyHandler = createChunkRecoveryHandler({
+        storage: rollbackStorage,
+        reload: flakyReload,
+        now: () => 950_000,
+      });
+      await expect(
+        importWithRetry(
+          async () => {
+            throw chunkErr;
+          },
+          { retries: 0, baseDelayMs: 0, recoveryHandler: flakyHandler }
+        )
+      ).rejects.toThrow("Failed to fetch dynamically imported module");
+      expect(rollbackStorage.map.size).toBe(0);
+      shouldThrowReload = false;
+      expect(flakyHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+
+      // 6. Fractional monotonic clock (e.g. performance.now()) + throwing clock + blank storageKey + custom isChunkLoadError
+      const fracStorage = createMemoryStorage();
+      let fracNow = 1234.567;
+      const fracReload = vi.fn();
+      const fracHandler = createChunkRecoveryHandler({
+        storageKey: "   ",
+        storage: fracStorage,
+        reload: fracReload,
+        now: () => fracNow,
+        cooldownMs: 30_000,
+      });
+      expect(fracHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+      expect(fracStorage.getItem("abeta:chunk-recovery-ts")).toBe("1234");
+      // Fresh handler reading persisted integer timestamp stays throttled
+      fracNow = 5000.9;
+      const fracHandler2 = createChunkRecoveryHandler({
+        storage: fracStorage,
+        reload: fracReload,
+        now: () => fracNow,
+        cooldownMs: 30_000,
+      });
+      expect(fracHandler2.tryRecover(chunkErr)).toEqual({ recovered: false, reason: "throttled" });
+
+      const throwingClockHandler = createChunkRecoveryHandler({
+        storage: createMemoryStorage(),
+        reload: vi.fn(),
+        now: () => {
+          throw new Error("broken clock");
+        },
+      });
+      expect(throwingClockHandler.tryRecover(chunkErr)).toEqual({ recovered: true, reason: "reloaded" });
+
+      // Custom recoveryHandler.isChunkLoadError is consulted by importWithRetry
+      const customTryRecover = vi.fn(() => ({ recovered: true, reason: "reloaded" as const }));
+      const customHandler = {
+        isChunkLoadError: (e: unknown) => e instanceof Error && e.message === "CUSTOM_STALE_ASSET",
+        tryRecover: customTryRecover,
+        clearThrottle: vi.fn(),
+        attachWindowListeners: () => () => {},
+      };
+      await expect(
+        importWithRetry(
+          async () => {
+            throw new Error("CUSTOM_STALE_ASSET");
+          },
+          { retries: 0, baseDelayMs: 0, recoveryHandler: customHandler, hangOnReload: false }
+        )
+      ).rejects.toThrow("CUSTOM_STALE_ASSET");
+      expect(customTryRecover).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1412,5 +1607,113 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(items[1]).toHaveAttribute("tabindex", "0");
     expect(focusHandlerSnapshots[0]![0]).toBe(focusHandlerSnapshots.at(-1)![0]);
     expect(keyDownSnapshots[0]).toBe(keyDownSnapshots.at(-1));
+  });
+
+  it("useTableKeyboardNav fires onActiveIndexChange ONCE (not twice) per keyboard move in uncontrolled and controlled modes", () => {
+    const uncontrolledChanges: number[] = [];
+    function UncontrolledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        onActiveIndexChange: (idx) => uncontrolledChanges.push(idx),
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    const { unmount } = render(<UncontrolledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    uncontrolledChanges.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1]);
+
+    fireEvent.keyDown(items[1]!, { key: "End" });
+    expect(items[2]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2]);
+
+    fireEvent.keyDown(items[2]!, { key: "ArrowUp" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2, 1]);
+    unmount();
+
+    const controlledChanges: number[] = [];
+    function ControlledList() {
+      const [activeIndex, setActiveIndex] = React.useState(0);
+      const rows = ["C0", "C1", "C2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex,
+        onActiveIndexChange: (idx) => {
+          controlledChanges.push(idx);
+          setActiveIndex(idx);
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<ControlledList />);
+    const cItems = screen.getAllByRole("listitem");
+    cItems[0]!.focus();
+    controlledChanges.length = 0;
+
+    fireEvent.keyDown(cItems[0]!, { key: "ArrowDown" });
+    expect(cItems[1]).toHaveFocus();
+    expect(controlledChanges).toEqual([1]);
+
+    fireEvent.keyDown(cItems[1]!, { key: "Home" });
+    expect(cItems[0]).toHaveFocus();
+    expect(controlledChanges).toEqual([1, 0]);
+  });
+
+  it("useTableKeyboardNav does not desync stateRef when a controlled parent rejects an active index update", () => {
+    const requestedIndices: number[] = [];
+    function RejectingControlledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex: 0,
+        onActiveIndexChange: (idx) => {
+          requestedIndices.push(idx);
+          // Deliberately reject the update (activeIndex remains 0)
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<RejectingControlledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    requestedIndices.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    // Because parent kept activeIndex at 0, BOTH ArrowDown presses must request index 1 (never phantom index 2)
+    expect(requestedIndices).toEqual([1, 1]);
   });
 });

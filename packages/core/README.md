@@ -54,7 +54,9 @@ import { lazyWithRetry } from "@abeta.dev/core/hooks";
 
 // Share one recovery handler across global listeners and lazy routes:
 // - Skips reload while `navigator.onLine === false` (`reason: "offline"`, opt out via `checkOnline: false`)
-// - Falls back to an in-memory timestamp map when `sessionStorage` throws or is unavailable (1-shot reload + cooldown)
+//   and auto-recovers once `"online"` fires (opt out via `recoverOnOnline: false`)
+// - Falls back to bounded cross-reload `window.name` persistence (non-clobbering, fail-closed if occupied
+//   on default `location.reload()`) and a bounded in-memory map when `sessionStorage` throws or is unavailable
 const recoveryHandler = createChunkRecoveryHandler({ cooldownMs: 30_000 });
 const detach = recoveryHandler.attachWindowListeners();
 

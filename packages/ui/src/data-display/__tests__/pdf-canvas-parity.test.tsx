@@ -18,6 +18,7 @@ import {
   PDF_CANVAS_MAX_PIXELS,
   PdfCanvasViewer,
   resolvePdfViewerLabels,
+  triggerPdfDownload,
   type PdfJsLike,
   type PdfViewerLabels,
 } from "../pdf-canvas-viewer";
@@ -347,14 +348,14 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     expect(destroyDoc).toHaveBeenCalled();
   });
 
-  it("omits canvasContext and skips upfront canvas.getContext('2d') for pdfjs-dist v5/v6 (version >= 5) and accepts real pdfjs-dist without casts", async () => {
+  it("omits canvasContext and skips upfront canvas.getContext('2d') for pdfjs-dist >= 5.4 (5.4.54, 5.4.296, 6.5.438) and accepts real pdfjs-dist without casts", async () => {
     // Compile-time structural compatibility check: real `typeof import("pdfjs-dist")`
     // must be directly assignable to `PdfJsLike` with zero type casts.
     const acceptPdfJsLike = (mod: PdfJsLike): PdfJsLike => mod;
     const typeCheck = (realMod: typeof PdfjsDist): PdfJsLike => acceptPdfJsLike(realMod);
     expect(typeof typeCheck).toBe("function");
 
-    for (const version of ["5.4.296", "6.5.438"]) {
+    for (const version of ["5.4.54", "5.4.296", "6.5.438"]) {
       const getContextSpy = vi
         .spyOn(HTMLCanvasElement.prototype, "getContext")
         .mockReturnValue({} as CanvasRenderingContext2D);
@@ -387,6 +388,89 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
 
       unmount();
       getContextSpy.mockRestore();
+    }
+  });
+
+  it("acquires 2D canvasContext for pdfjs-dist 5.0.x–5.3.x (5.0.375, 5.1.91, 5.2.133, 5.3.93) where canvas-only render did not exist yet", async () => {
+    const mockCtx = {} as CanvasRenderingContext2D;
+
+    for (const version of ["5.0.375", "5.1.91", "5.2.133", "5.3.93"]) {
+      const getContextSpy = vi
+        .spyOn(HTMLCanvasElement.prototype, "getContext")
+        .mockReturnValue(mockCtx);
+      const { pdfjsLib, renderMock } = createMockPdfjsLib(1, version);
+
+      const { unmount } = render(
+        <PdfCanvasViewer
+          file={`https://example.com/pdfjs-${version}.pdf`}
+          workerSrc="/assets/pdf.worker.min.mjs"
+          pdfjsLib={pdfjsLib}
+        />
+      );
+
+      await waitFor(() => {
+        expect(renderMock).toHaveBeenCalledTimes(1);
+      });
+
+      const canvasEl = screen.getByRole("img", { name: "PDF page 1" });
+      expect(getContextSpy).toHaveBeenCalledWith("2d", { alpha: false, willReadFrequently: true });
+      expect(renderMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          canvas: canvasEl,
+          canvasContext: mockCtx,
+          viewport: expect.objectContaining({
+            width: expect.any(Number),
+            height: expect.any(Number),
+          }),
+        })
+      );
+
+      unmount();
+      getContextSpy.mockRestore();
+    }
+  });
+
+  it("handles URL.createObjectURL failures in File print/download actions without unhandled rejections", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D
+    );
+    const { pdfjsLib } = createMockPdfjsLib(1, "5.4.54");
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    const pdfFile = new File([pdfBytes], "invoice.pdf", { type: "application/pdf" });
+    Object.defineProperty(pdfFile, "arrayBuffer", {
+      value: async () => pdfBytes.buffer,
+    });
+    const origCreateObjectUrl = URL.createObjectURL;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => {
+        throw new Error("createObjectURL unavailable");
+      }),
+    });
+
+    try {
+      render(
+        <PdfCanvasViewer
+          file={pdfFile}
+          workerSrc="/assets/pdf.worker.min.mjs"
+          pdfjsLib={pdfjsLib}
+          showPrint
+          showDownload
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+      });
+      expect(() => fireEvent.click(screen.getByRole("button", { name: /print/i }))).not.toThrow();
+      expect(() => fireEvent.click(screen.getByRole("button", { name: /download/i }))).not.toThrow();
+      await Promise.resolve();
+    } finally {
+      Object.defineProperty(URL, "createObjectURL", {
+        configurable: true,
+        writable: true,
+        value: origCreateObjectUrl,
+      });
     }
   });
 
@@ -473,5 +557,31 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
       expect(firstCanvas.height).toBe(0);
     });
     unmount();
+  });
+
+  it("defaults empty File.name to document.pdf in triggerPdfDownload and guards URL.revokeObjectURL", () => {
+    vi.useFakeTimers();
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:unnamed-pdf");
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {
+      throw new Error("stubbed revoke");
+    });
+    let capturedDownload: string | null = null;
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      capturedDownload = this.download;
+    });
+
+    try {
+      const unnamedFile = new File(["%PDF-1.7"], "", { type: "application/pdf" });
+      triggerPdfDownload(unnamedFile);
+      expect(capturedDownload).toBe("document.pdf");
+      // Advancing timers must not throw when URL.revokeObjectURL throws
+      expect(() => vi.advanceTimersByTime(10_500)).not.toThrow();
+      expect(revokeSpy).toHaveBeenCalledWith("blob:unnamed-pdf");
+    } finally {
+      clickSpy.mockRestore();
+      createSpy.mockRestore();
+      revokeSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

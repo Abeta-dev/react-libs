@@ -56,9 +56,12 @@ export function FeatureFlagProvider({
 
   const controllerRef = React.useRef<AbortController | null>(null);
   const requestIdRef = React.useRef<number>(0);
+  const fetcherRef = React.useRef(fetcher);
+  const hasFetcher = Boolean(fetcher);
 
   const executeFetch = React.useCallback(async () => {
-    if (!fetcher) {
+    const activeFetcher = fetcherRef.current;
+    if (!activeFetcher) {
       setLoading(false);
       setError(null);
       return;
@@ -73,7 +76,7 @@ export function FeatureFlagProvider({
     setError(null);
 
     try {
-      const result = await fetcher(controller.signal);
+      const result = await activeFetcher(controller.signal);
       if (controller.signal.aborted || requestId !== requestIdRef.current) {
         return;
       }
@@ -86,10 +89,14 @@ export function FeatureFlagProvider({
       setError(err instanceof Error ? err : new Error(String(err)));
       setLoading(false);
     }
+  }, []);
+
+  React.useEffect(() => {
+    fetcherRef.current = fetcher;
   }, [fetcher]);
 
   React.useEffect(() => {
-    if (!fetcher) {
+    if (!hasFetcher) {
       setFetchedFlags(null);
       setLoading(false);
       setError(null);
@@ -102,7 +109,7 @@ export function FeatureFlagProvider({
       controllerRef.current?.abort();
       controllerRef.current = null;
     };
-  }, [fetcher, executeFetch]);
+  }, [hasFetcher, executeFetch]);
 
   const mergedFlags = React.useMemo<Readonly<Record<string, boolean>>>(() => {
     if (!fetchedFlags) {
