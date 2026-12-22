@@ -1,14 +1,51 @@
 "use client";
 
 import * as React from "react";
-import { RefreshCw, Wifi, WifiOff } from "lucide-react";
-import { Button } from "../forms/button";
+import { AlertTriangle, RefreshCw, Wifi, WifiOff, X } from "lucide-react";
+import { buttonVariants } from "../forms/button-variants";
 import { Card } from "../layout/card";
 import { cn } from "../lib/utils";
 
+export type NetworkConnectionQuality = "offline" | "slow" | "online";
+
+export interface NetworkStatusLabels {
+  /** Message shown when offline (default: `"You are offline. Changes are saved locally and will sync automatically."`). */
+  offline: string;
+  /** Message shown when on a slow/constrained connection (default: `"Slow network connection detected. Some updates may take longer."`). */
+  slow: string;
+  /** Message shown while actively reconnecting (default: `"Reconnecting to network..."`). */
+  reconnecting: string;
+  /** Message shown while syncing queued mutations (default: `"Syncing pending changes..."`). */
+  syncing: string;
+  /** Message shown when online with queued mutations ready to sync (default: `"Pending local changes ready to sync."`). */
+  pending: string;
+  /** Message shown when online with zero pending changes (default: `"Back online"`). */
+  online: string;
+  /** Label for the manual retry button (default: `"Retry"`). */
+  retry: string;
+  /** Accessible label for the optional dismiss button (default: `"Dismiss network status banner"`). */
+  dismiss: string;
+  /** Formatter for the pending count pill (default: `(count) => \`\${count} pending\``). */
+  pendingCount: (count: number) => string;
+}
+
+const DEFAULT_NETWORK_STATUS_LABELS: NetworkStatusLabels = {
+  offline: "You are offline. Changes are saved locally and will sync automatically.",
+  slow: "Slow network connection detected. Some updates may take longer.",
+  reconnecting: "Reconnecting to network...",
+  syncing: "Syncing pending changes...",
+  pending: "Pending local changes ready to sync.",
+  online: "Back online",
+  retry: "Retry",
+  dismiss: "Dismiss network status banner",
+  pendingCount: (count: number) => `${count} pending`,
+};
+
 export interface NetworkStatusBannerProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Current connectivity state. Defaults to `true`. */
+  /** Current connectivity state. Defaults to `true` when `connectionQuality` is omitted. */
   isOnline?: boolean | undefined;
+  /** Coarse connectivity quality tier (`"offline" | "slow" | "online"`). Works alongside `isOnline` for backward compatibility. */
+  connectionQuality?: NetworkConnectionQuality | undefined;
   /** True while actively attempting to restore connectivity. */
   isReconnecting?: boolean | undefined;
   /** True while flushing queued mutations. */
@@ -17,6 +54,12 @@ export interface NetworkStatusBannerProps extends React.HTMLAttributes<HTMLDivEl
   pendingCount?: number | undefined;
   /** Callback triggered when the user taps the manual retry button. */
   onRetry?: (() => void) | undefined;
+  /** Renders a dismiss button allowing the user to hide the current status tier. */
+  dismissible?: boolean | undefined;
+  /** Callback fired when the user dismisses the banner. */
+  onDismiss?: (() => void) | undefined;
+  /** Optional i18n label overrides. All English defaults are preserved when omitted. */
+  labels?: Partial<NetworkStatusLabels> | undefined;
   /** Custom label shown when offline. */
   offlineLabel?: string | undefined;
   /** Custom label shown while reconnecting. */
@@ -29,70 +72,203 @@ export interface NetworkStatusBannerProps extends React.HTMLAttributes<HTMLDivEl
   showWhenOnline?: boolean | undefined;
 }
 
+function resolveEffectiveQuality(
+  isOnline: boolean | undefined,
+  connectionQuality: NetworkConnectionQuality | undefined
+): NetworkConnectionQuality {
+  if (isOnline === false) {
+    return "offline";
+  }
+  if (connectionQuality !== undefined) {
+    return connectionQuality;
+  }
+  return "online";
+}
+
+function resolveNetworkStatusLabels(
+  labels: Partial<NetworkStatusLabels> | undefined,
+  legacy: {
+    offlineLabel?: string | undefined;
+    reconnectingLabel?: string | undefined;
+    syncingLabel?: string | undefined;
+    retryLabel?: string | undefined;
+  }
+): NetworkStatusLabels {
+  return {
+    offline: labels?.offline ?? legacy.offlineLabel ?? DEFAULT_NETWORK_STATUS_LABELS.offline,
+    slow: labels?.slow ?? DEFAULT_NETWORK_STATUS_LABELS.slow,
+    reconnecting:
+      labels?.reconnecting ??
+      legacy.reconnectingLabel ??
+      DEFAULT_NETWORK_STATUS_LABELS.reconnecting,
+    syncing: labels?.syncing ?? legacy.syncingLabel ?? DEFAULT_NETWORK_STATUS_LABELS.syncing,
+    pending: labels?.pending ?? DEFAULT_NETWORK_STATUS_LABELS.pending,
+    online: labels?.online ?? DEFAULT_NETWORK_STATUS_LABELS.online,
+    retry: labels?.retry ?? legacy.retryLabel ?? DEFAULT_NETWORK_STATUS_LABELS.retry,
+    dismiss: labels?.dismiss ?? DEFAULT_NETWORK_STATUS_LABELS.dismiss,
+    pendingCount: labels?.pendingCount ?? DEFAULT_NETWORK_STATUS_LABELS.pendingCount,
+  };
+}
+
+function resolveBannerStatusText(params: {
+  isOffline: boolean;
+  isSlow: boolean;
+  isReconnecting: boolean;
+  isSyncing: boolean;
+  hasPending: boolean;
+  labels: NetworkStatusLabels;
+}): string {
+  const { isOffline, isSlow, isReconnecting, isSyncing, hasPending, labels } = params;
+  if (isOffline && !isReconnecting) {
+    return labels.offline;
+  }
+  if (isReconnecting) {
+    return labels.reconnecting;
+  }
+  if (isSyncing) {
+    return labels.syncing;
+  }
+  if (isSlow) {
+    return labels.slow;
+  }
+  if (hasPending) {
+    return labels.pending;
+  }
+  return labels.online;
+}
+
+function resolveBannerToneClass(params: {
+  isOffline: boolean;
+  isSlow: boolean;
+  isBusy: boolean;
+  hasPending: boolean;
+}): string {
+  const { isOffline, isSlow, isBusy, hasPending } = params;
+  if (isOffline) {
+    return "border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/15";
+  }
+  if (isSlow) {
+    return "border-warning/30 bg-warning/10 text-warning dark:bg-warning/15";
+  }
+  if (isBusy || hasPending) {
+    return "border-info/30 bg-info/10 text-info dark:bg-info/15";
+  }
+  return "border-success/30 bg-success/10 text-success dark:bg-success/15";
+}
+
+function renderBannerIcon(isBusy: boolean, isOffline: boolean, isSlow: boolean) {
+  if (isBusy) {
+    return (
+      <RefreshCw
+        className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+    );
+  }
+  if (isOffline) {
+    return <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />;
+  }
+  if (isSlow) {
+    return <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />;
+  }
+  return <Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />;
+}
+
+function resolveStatusKey(params: {
+  isOffline: boolean;
+  isSlow: boolean;
+  isReconnecting: boolean;
+  isSyncing: boolean;
+  hasPending: boolean;
+}): string {
+  if (params.isOffline) return "offline";
+  if (params.isSlow) return "slow";
+  if (params.isReconnecting) return "reconnecting";
+  if (params.isSyncing) return "syncing";
+  if (params.hasPending) return "pending";
+  return "online";
+}
+
 export function NetworkStatusBanner({
-  isOnline = true,
+  isOnline,
+  connectionQuality,
   isReconnecting = false,
   isSyncing = false,
   pendingCount = 0,
   onRetry,
-  offlineLabel = "You are offline. Changes are saved locally and will sync automatically.",
-  reconnectingLabel = "Reconnecting to network...",
-  syncingLabel = "Syncing pending changes...",
-  retryLabel = "Retry",
+  dismissible = false,
+  onDismiss,
+  labels,
+  offlineLabel,
+  reconnectingLabel,
+  syncingLabel,
+  retryLabel,
   showWhenOnline = false,
   className,
   ...props
 }: NetworkStatusBannerProps) {
+  const effectiveQuality = resolveEffectiveQuality(isOnline, connectionQuality);
+  const isOffline = effectiveQuality === "offline";
+  const isSlow = effectiveQuality === "slow";
   const hasPending = pendingCount > 0;
-  const shouldRender = !isOnline || isReconnecting || isSyncing || hasPending || showWhenOnline;
+  const shouldRender =
+    isOffline || isSlow || isReconnecting || isSyncing || hasPending || showWhenOnline;
 
-  if (!shouldRender) {
+  const currentStatusKey = resolveStatusKey({
+    isOffline,
+    isSlow,
+    isReconnecting,
+    isSyncing,
+    hasPending,
+  });
+
+  const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!shouldRender || (dismissedKey !== null && dismissedKey !== currentStatusKey)) {
+      setDismissedKey(null);
+    }
+  }, [currentStatusKey, dismissedKey, shouldRender]);
+
+  if (!shouldRender || (dismissible && dismissedKey === currentStatusKey)) {
     return null;
   }
 
   const isBusy = isReconnecting || isSyncing;
+  const resolvedLabels = resolveNetworkStatusLabels(labels, {
+    offlineLabel,
+    reconnectingLabel,
+    syncingLabel,
+    retryLabel,
+  });
 
-  let statusText = "Back online";
-  if (!isOnline && !isReconnecting) {
-    statusText = offlineLabel;
-  } else if (isReconnecting) {
-    statusText = reconnectingLabel;
-  } else if (isSyncing) {
-    statusText = syncingLabel;
-  } else if (hasPending) {
-    statusText = "Pending local changes ready to sync.";
-  }
+  const statusText = resolveBannerStatusText({
+    isOffline,
+    isSlow,
+    isReconnecting,
+    isSyncing,
+    hasPending,
+    labels: resolvedLabels,
+  });
 
-  const renderIcon = () => {
-    if (isBusy) {
-      return (
-        <RefreshCw
-          className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
-          aria-hidden="true"
-        />
-      );
-    }
-    if (!isOnline) {
-      return <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />;
-    }
-    return <Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />;
+  const toneClass = resolveBannerToneClass({
+    isOffline,
+    isSlow,
+    isBusy,
+    hasPending,
+  });
+
+  const handleDismiss = () => {
+    setDismissedKey(currentStatusKey);
+    onDismiss?.();
   };
-
-  let toneClass =
-    "border-emerald-200 bg-emerald-50/90 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100";
-  if (!isOnline) {
-    toneClass =
-      "border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100";
-  } else if (isBusy || hasPending) {
-    toneClass =
-      "border-blue-200 bg-blue-50/90 text-blue-950 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100";
-  }
 
   return (
     <div
-      role={!isOnline ? "alert" : "status"}
-      aria-live={!isOnline ? "assertive" : "polite"}
+      role={isOffline ? "alert" : "status"}
+      aria-live={isOffline ? "assertive" : "polite"}
       aria-atomic="true"
+      data-quality={effectiveQuality}
       className={cn(
         "flex w-full flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 text-sm transition-colors",
         toneClass,
@@ -101,43 +277,59 @@ export function NetworkStatusBanner({
       {...props}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        {renderIcon()}
+        {renderBannerIcon(isBusy, isOffline, isSlow)}
         <p className="text-xs font-medium sm:text-sm">{statusText}</p>
         {hasPending ? (
           <span
             data-testid="network-pending-count"
             className="inline-flex shrink-0 items-center rounded-full border border-current/20 bg-background/70 px-2 py-0.5 text-xs font-semibold tabular-nums"
           >
-            {pendingCount} pending
+            {resolvedLabels.pendingCount(pendingCount)}
           </span>
         ) : null}
       </div>
 
-      {onRetry ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={onRetry}
-          disabled={isBusy}
-          aria-busy={isBusy}
-          className="min-h-[44px] min-w-[44px] shrink-0 px-4 text-xs font-medium"
-        >
-          <RefreshCw
-            className={cn(
-              "mr-1.5 h-3.5 w-3.5",
-              isBusy && "animate-spin motion-reduce:animate-none"
-            )}
-            aria-hidden="true"
-          />
-          {retryLabel}
-        </Button>
+      {onRetry || dismissible ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={isBusy}
+              aria-busy={isBusy || undefined}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "min-h-[44px] min-w-[44px] shrink-0 bg-background/80 px-4 text-xs font-medium text-foreground hover:bg-background"
+              )}
+            >
+              <RefreshCw
+                className={cn(
+                  "mr-1.5 h-3.5 w-3.5",
+                  isBusy && "animate-spin motion-reduce:animate-none"
+                )}
+                aria-hidden="true"
+              />
+              {resolvedLabels.retry}
+            </button>
+          ) : null}
+          {dismissible ? (
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label={resolvedLabels.dismiss}
+              className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 shrink-0 items-center justify-center rounded-md text-current/80 transition-colors hover:bg-background/30 hover:text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
 }
 
-export interface NetworkRetryStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
+export interface NetworkRetryStateProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   /** Primary heading shown in the offline/retry card. */
   title?: React.ReactNode | undefined;
   /** Supporting message explaining connectivity status. */
@@ -169,7 +361,7 @@ export function NetworkRetryState({
       className={cn("px-6 py-10 text-center", className)}
       {...props}
     >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-warning/30 bg-warning/10 text-warning dark:bg-warning/15">
         <WifiOff className="h-6 w-6" aria-hidden="true" />
       </div>
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -182,13 +374,15 @@ export function NetworkRetryState({
         </p>
       ) : null}
       {onRetry ? (
-        <Button
+        <button
           type="button"
-          variant="outline"
           onClick={onRetry}
           disabled={isRetrying}
-          aria-busy={isRetrying}
-          className="mt-5 min-h-[44px] min-w-[44px] px-5"
+          aria-busy={isRetrying || undefined}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "default" }),
+            "mt-5 min-h-[44px] min-w-[44px] px-5"
+          )}
         >
           <RefreshCw
             className={cn(
@@ -198,7 +392,7 @@ export function NetworkRetryState({
             aria-hidden="true"
           />
           {retryLabel}
-        </Button>
+        </button>
       ) : null}
     </Card>
   );

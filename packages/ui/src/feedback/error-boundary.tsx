@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { Button } from "../forms/button";
+import { buttonVariants } from "../forms/button-variants";
 import { cn } from "../lib/utils";
-import { ErrorState } from "./error-state";
+import { ErrorState, type ErrorStateProps } from "./error-state";
+
+export { ErrorState, type ErrorStateProps };
 
 export interface FallbackProps {
   error: Error;
@@ -118,16 +120,17 @@ function BuiltInErrorFallback({
             ) : null}
           </div>
         </div>
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="outline"
           onClick={onRetry}
-          className="min-h-[44px] min-w-[44px] shrink-0 gap-1.5 px-3.5 text-xs"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "min-h-[44px] min-w-[44px] shrink-0 gap-1.5 px-3.5 text-xs"
+          )}
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           {retryLabel}
-        </Button>
+        </button>
       </div>
     );
   }
@@ -155,16 +158,17 @@ function BuiltInErrorFallback({
             ) : null}
           </div>
         </div>
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="outline"
           onClick={onRetry}
-          className="min-h-[44px] min-w-[44px] gap-2 px-4"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "min-h-[44px] min-w-[44px] gap-2 px-4"
+          )}
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           {retryLabel}
-        </Button>
+        </button>
       </div>
     );
   }

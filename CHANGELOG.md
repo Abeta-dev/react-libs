@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/ui/app-splash-screen` (`AppSplashScreen`, `AppSplashScreenProps`):** Exported `./app-splash-screen` as a standalone zero-Radix leaf subpath with `role="status"`, `aria-live="polite"`, `aria-busy="true"`, and `motion-reduce:animate-none` spinner accessibility.
+- **`@abeta.dev/ui/install-pwa-banner` (`InstallPwaBanner`, `InstallPwaLabels`, `InstallPwaStorage`, `InstallPwaVariant`):** Added full optional i18n `labels` customization (preserving English defaults), SSR-safe persistent TTL snooze (`snoozeTtlMs` + `storage: "session" | "local"`), and inline `"compact"` variant with accessible trigger and popover/sheet instructions.
+- **`@abeta.dev/ui/network-status-banner` (`NetworkStatusBanner`, `NetworkStatusLabels`, `NetworkConnectionQuality`, `NetworkRetryState`):** Added `connectionQuality` (`"offline" | "slow" | "online"`) alongside backward-compatible `isOnline`, optional `dismissible` + `onDismiss` state-aware dismissal, full optional i18n `labels`, and WCAG 2.2 AA semantic design tokens (`bg-destructive`, `bg-warning`, `bg-info`, `bg-success`) replacing hardcoded palette shades.
+- **`@abeta.dev/ui/empty-state` (`EmptyState`, `EmptyStateHeadingLevel`) & `@abeta.dev/ui/error-boundary` (`ErrorState`, `ErrorStateProps`):** Widened `EmptyState` `headingAs` to `"h1" | "h2" | "h3" | "h4" | "h5"` (default `"h3"`), re-exported `ErrorState` and `ErrorStateProps` from `./error-boundary`, and refactored `ErrorState` to dark-mode-safe semantic design tokens.
+
+### Changed
+- **Zero-Radix `@abeta.dev/ui` feedback leaves:** Decoupled `ErrorState`, `ErrorBoundary`, `EmptyState`, `InstallPwaBanner`, `NetworkStatusBanner`, and `NetworkRetryState` from `@radix-ui/react-slot` using native `<button type="button">` controls styled with shared `buttonVariants`, bringing `@abeta.dev/ui` to 49 standalone UI micro-bundles and 26 zero-Radix leaf subpaths (`./app-splash-screen`, `./empty-state`, `./error-boundary`, `./install-pwa-banner`, and `./network-status-banner` require zero `@radix-ui/*` peers, and `./chart` now requires only `recharts` with zero `@radix-ui/react-slot`).
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

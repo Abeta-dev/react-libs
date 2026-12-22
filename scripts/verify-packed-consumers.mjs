@@ -307,6 +307,7 @@ const importTargets = [
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/responsive-dialog\`,
   \`\${uiPkgName}/accessible-tab-bar\`,
+  \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
@@ -383,6 +384,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/responsive-dialog\`,
   \`\${uiPkgName}/accessible-tab-bar\`,
+  \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
@@ -628,6 +630,11 @@ import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
 import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
+import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
+import { EmptyState } from '@abeta.dev/ui/empty-state';
+import { ErrorBoundary, ErrorState, PanelErrorBoundary } from '@abeta.dev/ui/error-boundary';
+import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
+import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
@@ -687,6 +694,16 @@ export function TypecheckedZeroRadixApp() {
         activeId="home"
         onChange={() => {}}
       />
+      <AppSplashScreen title="Workspace" message="Loading..." />
+      <EmptyState title="Empty" headingAs="h1" actionLabel="Create" onAction={() => {}} />
+      <ErrorBoundary>
+        <PanelErrorBoundary panelName="Stats">
+          <ErrorState title="Failed" actionLabel="Retry" onAction={() => {}} />
+        </PanelErrorBoundary>
+      </ErrorBoundary>
+      <InstallPwaBanner appName="Portal" storage="local" snoozeTtlMs={259200000} variant="compact" />
+      <NetworkStatusBanner connectionQuality="slow" dismissible />
+      <NetworkRetryState onRetry={() => {}} />
     </main>
   );
 }
@@ -694,7 +711,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 21 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast & @abeta.dev/ui/pdf-canvas).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 26 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -723,6 +740,11 @@ import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
 import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
+import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
+import { EmptyState } from '@abeta.dev/ui/empty-state';
+import { ErrorBoundary, ErrorState } from '@abeta.dev/ui/error-boundary';
+import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
+import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
@@ -783,7 +805,13 @@ export function ZeroPeerApp() {
       items: [{ id: 'home', label: 'Home', icon: DummyNavIcon }],
       activeId: 'home',
       onChange: () => {},
-    })
+    }),
+    React.createElement(AppSplashScreen, { title: 'Workspace', message: 'Loading...' }),
+    React.createElement(EmptyState, { title: 'Empty', headingAs: 'h2', actionLabel: 'Add', onAction: () => {} }),
+    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} })),
+    React.createElement(InstallPwaBanner, { appName: 'Portal', storage: 'local', snoozeTtlMs: 259200000 }),
+    React.createElement(NetworkStatusBanner, { connectionQuality: 'slow', dismissible: true }),
+    React.createElement(NetworkRetryState, { onRetry: () => {} })
   );
 }
 `

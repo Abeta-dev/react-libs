@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1359,
-    "edges": 1854,
+    "nodes": 1365,
+    "edges": 1867,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -1431,7 +1431,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 48 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 49 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -1466,7 +1466,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 667
+      "symbolCount": 672
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3170,6 +3170,33 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "type": "Symbol",
+      "name": "InstallPwaLabels",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "type": "Symbol",
+      "name": "InstallPwaStorage",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "type": "Symbol",
+      "name": "InstallPwaVariant",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Item",
       "type": "Symbol",
       "name": "Item",
@@ -3737,6 +3764,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "type": "Symbol",
+      "name": "NetworkConnectionQuality",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
       "type": "Symbol",
       "name": "NetworkRetryState",
@@ -3749,6 +3785,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
       "type": "Symbol",
       "name": "NetworkStatusBanner",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
+      "type": "Symbol",
+      "name": "NetworkStatusLabels",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6662,6 +6707,17 @@
       "symbolCount": 8
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./app-splash-screen",
+      "importPath": "@abeta.dev/ui/app-splash-screen",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -6670,7 +6726,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 13
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/empty-state",
@@ -6747,7 +6803,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 2
+      "symbolCount": 5
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
@@ -6758,7 +6814,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 4
+      "symbolCount": 6
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/expiry-alert-strip",
@@ -8165,7 +8221,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 21 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 48 standalone UI micro-bundles (incl. ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.34.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 26 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 49 standalone UI micro-bundles (incl. ./app-splash-screen, ./empty-state, ./error-boundary, ./install-pwa-banner, ./network-status-banner, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -14960,6 +15016,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Item",
       "relation": "exports_symbol"
     },
@@ -15275,12 +15346,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkRetryState",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
       "relation": "exports_symbol"
     },
     {
@@ -17859,6 +17940,17 @@
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/app-splash-screen",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AppSplashScreen",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
       "relation": "exports_subpath",
       "runtime": "client"
@@ -17881,6 +17973,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorBoundaryVariant",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/error-boundary",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ErrorState",
       "relation": "exports_symbol"
     },
     {
@@ -18006,10 +18103,30 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaLabels",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaStorage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/install-pwa-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InstallPwaVariant",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
       "relation": "exports_subpath",
       "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkConnectionQuality",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
@@ -18019,6 +18136,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
       "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/network-status-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NetworkStatusLabels",
       "relation": "exports_symbol"
     },
     {
