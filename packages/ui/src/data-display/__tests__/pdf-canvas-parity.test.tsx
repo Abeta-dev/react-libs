@@ -20,6 +20,7 @@ import {
   PdfCanvasViewer,
   resolvePdfViewerLabels,
   SANDBOXED_PDF_DOCUMENT_OPTIONS,
+  triggerPdfDownload,
   type PdfJsDocumentInitParameters,
   type PdfJsLike,
   type PdfViewerLabels,
@@ -260,10 +261,14 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     expect(onLoadError).toHaveBeenCalled();
   });
 
-  it("renders localized labels.unsafeUrlMessage in PdfCanvasViewer and buildPdfJsSource for unsafe URLs without reloading valid PDFs on label changes", async () => {
+  it("renders localized labels.unsafeUrlMessage, live-updates locale on unsafe alerts, trims whitespace fallbacks, and transitions unsafe <-> safe cleanly without reloading valid PDFs", async () => {
     const localizedMessage = "URL de PDF no segura";
+    const frenchMessage = "URL PDF non securisee";
 
-    // Direct buildPdfJsSource checks (default, localized, empty-string fallback, valid URL)
+    // Direct buildPdfJsSource & resolvePdfViewerLabels checks (default, localized, empty/whitespace fallback, trimming, conflicting key stripping)
+    expect(resolvePdfViewerLabels({ unsafeUrlMessage: "   " }).unsafeUrlMessage).toBe(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
     await expect(buildPdfJsSource("javascript:alert(1)", {})).rejects.toThrow(
       DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
     );
@@ -273,91 +278,120 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     await expect(buildPdfJsSource("javascript:alert(1)", {}, "")).rejects.toThrow(
       DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
     );
+    await expect(buildPdfJsSource("javascript:alert(1)", {}, "   ")).rejects.toThrow(
+      DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
+    );
     await expect(
-      buildPdfJsSource("https://example.com/valid.pdf", SANDBOXED_PDF_DOCUMENT_OPTIONS, localizedMessage)
+      buildPdfJsSource(
+        "  https://example.com/valid.pdf  ",
+        { ...SANDBOXED_PDF_DOCUMENT_OPTIONS, data: "should-be-stripped" },
+        localizedMessage
+      )
     ).resolves.toEqual({
       ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
       url: "https://example.com/valid.pdf",
     });
 
-    // End-to-end PdfCanvasViewer check with javascript: URL
-    const { pdfjsLib: jsLib, getDocumentMock: jsGetDoc } = createMockPdfjsLib(2);
-    const onJsError = vi.fn();
-    const { unmount: unmountJs } = render(
-      <PdfCanvasViewer
-        file="javascript:alert(1)"
-        pdfjsLib={jsLib}
-        labels={{ unsafeUrlMessage: localizedMessage }}
-        onLoadError={onJsError}
-      />
-    );
+    // Hardened URL checks: vbscript:, mixed-case JAVASCRIPT:, scheme-without-// userinfo (http:@evil.com, https:evil.com)
+    expect(isSafePdfUrl("vbscript:msgbox(1)")).toBe(false);
+    expect(isSafePdfUrl("JaVaScRiPt:alert(1)")).toBe(false);
+    expect(isSafePdfUrl("http:@evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("https:@evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("https:evil.com/invoice.pdf")).toBe(false);
+    expect(isSafePdfUrl("blob:http:@evil.com/uuid")).toBe(false);
 
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeInTheDocument();
-      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
-    });
-    expect(jsGetDoc).not.toHaveBeenCalled();
-    expect(onJsError).toHaveBeenCalledWith(expect.objectContaining({ message: localizedMessage }));
-    unmountJs();
-
-    // End-to-end PdfCanvasViewer check with unsafe userinfo URL
-    const { pdfjsLib: userinfoLib, getDocumentMock: userinfoGetDoc } = createMockPdfjsLib(2);
-    const onUserinfoError = vi.fn();
-    const { unmount: unmountUserinfo } = render(
-      <PdfCanvasViewer
-        file="https://user:pass@evil.example/invoice.pdf"
-        pdfjsLib={userinfoLib}
-        labels={{ unsafeUrlMessage: localizedMessage }}
-        onLoadError={onUserinfoError}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeInTheDocument();
-      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
-    });
-    expect(userinfoGetDoc).not.toHaveBeenCalled();
-    expect(onUserinfoError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: localizedMessage })
-    );
-    unmountUserinfo();
-
-    // Updating labels.unsafeUrlMessage while a valid PDF is loaded must not trigger a reload
+    // End-to-end PdfCanvasViewer check: unsafe URL -> live locale update -> safe URL -> unsafe URL
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       {} as CanvasRenderingContext2D
     );
-    const { pdfjsLib: validLib, getDocumentMock: validGetDoc } = createMockPdfjsLib(2);
-    const { rerender, unmount: unmountValid } = render(
+    const { pdfjsLib: transLib, getDocumentMock: transGetDoc, destroyDoc: transDestroy } =
+      createMockPdfjsLib(2);
+    const onTransError = vi.fn();
+    const { rerender: rerenderTrans, unmount: unmountTrans } = render(
       <PdfCanvasViewer
-        file="https://example.com/valid.pdf"
-        pdfjsLib={validLib}
+        file="javascript:alert(1)"
+        pdfjsLib={transLib}
         labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
       />
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
     });
-    expect(validGetDoc).toHaveBeenCalledTimes(1);
+    expect(transGetDoc).not.toHaveBeenCalled();
+    expect(onTransError).toHaveBeenCalledWith(expect.objectContaining({ message: localizedMessage }));
 
-    rerender(
+    // Live locale change while already displaying unsafe URL alert MUST update alert text immediately
+    rerenderTrans(
       <PdfCanvasViewer
-        file="https://example.com/valid.pdf"
-        pdfjsLib={validLib}
-        labels={{ unsafeUrlMessage: "URL PDF non securisee" }}
+        file="javascript:alert(1)"
+        pdfjsLib={transLib}
+        labels={{ errorTitle: "Erreur PDF", unsafeUrlMessage: frenchMessage }}
+        onLoadError={onTransError}
       />
     );
-    expect(validGetDoc).toHaveBeenCalledTimes(1);
-    unmountValid();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Erreur PDF")).toBeInTheDocument();
+    expect(screen.getByText(frenchMessage)).toBeInTheDocument();
+    expect(transGetDoc).not.toHaveBeenCalled();
+
+    // Transition unsafe -> safe clears alert synchronously and loads the valid PDF cleanly
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: frenchMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+      expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    });
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+
+    // Updating labels.unsafeUrlMessage while a valid PDF is loaded must NOT trigger a reload
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://example.com/valid.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+
+    // Transition safe -> unsafe destroys previous document, clears pagination, and renders localized alert
+    rerenderTrans(
+      <PdfCanvasViewer
+        file="https://user:pass@evil.example/invoice.pdf"
+        pdfjsLib={transLib}
+        labels={{ unsafeUrlMessage: localizedMessage }}
+        onLoadError={onTransError}
+      />
+    );
+    expect(screen.queryByText("Page 1 of 2")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(localizedMessage)).toBeInTheDocument();
+    });
+    expect(transDestroy).toHaveBeenCalledTimes(1);
+    expect(transGetDoc).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    unmountTrans();
   });
 
-  it("enforces all 7 hardened flags in SANDBOXED_PDF_DOCUMENT_OPTIONS and getSandboxedPdfOptions with zero-cast PdfJsDocumentInitParameters compatibility", () => {
+  it("enforces all 8 hardened flags in SANDBOXED_PDF_DOCUMENT_OPTIONS and sanitizes external resource URL options in getSandboxedPdfOptions with zero-cast PdfJsDocumentInitParameters compatibility", () => {
     const typedParams: PdfJsDocumentInitParameters = SANDBOXED_PDF_DOCUMENT_OPTIONS;
     expect(typedParams).toEqual({
       enableScripting: false,
       isEvalSupported: false,
       disableAutoFetch: true,
       disableRange: true,
+      disableStream: true,
       enableXfa: false,
       useSystemFonts: false,
       withCredentials: false,
@@ -368,6 +402,7 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
       isEvalSupported: false,
       disableAutoFetch: true,
       disableRange: true,
+      disableStream: true,
       enableXfa: false,
       useSystemFonts: false,
       withCredentials: false,
@@ -379,17 +414,24 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
         isEvalSupported: true,
         disableAutoFetch: false,
         disableRange: false,
+        disableStream: false,
         enableXfa: true,
         useSystemFonts: true,
         withCredentials: true,
         docBaseUrl: "https://example.com/",
+        cMapUrl: "/assets/cmaps/",
+        standardFontDataUrl: "http://insecure.example/fonts/",
+        wasmUrl: "javascript:alert(1)",
+        iccUrl: "//evil.example/icc/",
       })
     ).toEqual({
       docBaseUrl: "https://example.com/",
+      cMapUrl: "/assets/cmaps/",
       enableScripting: false,
       isEvalSupported: false,
       disableAutoFetch: true,
       disableRange: true,
+      disableStream: true,
       enableXfa: false,
       useSystemFonts: false,
       withCredentials: false,
@@ -397,11 +439,13 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
 
     expect(
       getSandboxedPdfOptions(false, {
+        disableStream: false,
         enableXfa: true,
         useSystemFonts: true,
         withCredentials: true,
       })
     ).toEqual({
+      disableStream: false,
       enableXfa: true,
       useSystemFonts: true,
       withCredentials: true,
@@ -499,14 +543,14 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
     expect(destroyDoc).toHaveBeenCalled();
   });
 
-  it("omits canvasContext and skips upfront canvas.getContext('2d') for pdfjs-dist v5/v6 (version >= 5) and accepts real pdfjs-dist without casts", async () => {
+  it("omits canvasContext and skips upfront canvas.getContext('2d') for pdfjs-dist >= 5.4 (5.4.54, 5.4.296, 6.5.438) and accepts real pdfjs-dist without casts", async () => {
     // Compile-time structural compatibility check: real `typeof import("pdfjs-dist")`
     // must be directly assignable to `PdfJsLike` with zero type casts.
     const acceptPdfJsLike = (mod: PdfJsLike): PdfJsLike => mod;
     const typeCheck = (realMod: typeof PdfjsDist): PdfJsLike => acceptPdfJsLike(realMod);
     expect(typeof typeCheck).toBe("function");
 
-    for (const version of ["5.4.296", "6.5.438"]) {
+    for (const version of ["5.4.54", "5.4.296", "6.5.438"]) {
       const getContextSpy = vi
         .spyOn(HTMLCanvasElement.prototype, "getContext")
         .mockReturnValue({} as CanvasRenderingContext2D);
@@ -539,6 +583,89 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
 
       unmount();
       getContextSpy.mockRestore();
+    }
+  });
+
+  it("acquires 2D canvasContext for pdfjs-dist 5.0.x–5.3.x (5.0.375, 5.1.91, 5.2.133, 5.3.93) where canvas-only render did not exist yet", async () => {
+    const mockCtx = {} as CanvasRenderingContext2D;
+
+    for (const version of ["5.0.375", "5.1.91", "5.2.133", "5.3.93"]) {
+      const getContextSpy = vi
+        .spyOn(HTMLCanvasElement.prototype, "getContext")
+        .mockReturnValue(mockCtx);
+      const { pdfjsLib, renderMock } = createMockPdfjsLib(1, version);
+
+      const { unmount } = render(
+        <PdfCanvasViewer
+          file={`https://example.com/pdfjs-${version}.pdf`}
+          workerSrc="/assets/pdf.worker.min.mjs"
+          pdfjsLib={pdfjsLib}
+        />
+      );
+
+      await waitFor(() => {
+        expect(renderMock).toHaveBeenCalledTimes(1);
+      });
+
+      const canvasEl = screen.getByRole("img", { name: "PDF page 1" });
+      expect(getContextSpy).toHaveBeenCalledWith("2d", { alpha: false, willReadFrequently: true });
+      expect(renderMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          canvas: canvasEl,
+          canvasContext: mockCtx,
+          viewport: expect.objectContaining({
+            width: expect.any(Number),
+            height: expect.any(Number),
+          }),
+        })
+      );
+
+      unmount();
+      getContextSpy.mockRestore();
+    }
+  });
+
+  it("handles URL.createObjectURL failures in File print/download actions without unhandled rejections", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D
+    );
+    const { pdfjsLib } = createMockPdfjsLib(1, "5.4.54");
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    const pdfFile = new File([pdfBytes], "invoice.pdf", { type: "application/pdf" });
+    Object.defineProperty(pdfFile, "arrayBuffer", {
+      value: async () => pdfBytes.buffer,
+    });
+    const origCreateObjectUrl = URL.createObjectURL;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => {
+        throw new Error("createObjectURL unavailable");
+      }),
+    });
+
+    try {
+      render(
+        <PdfCanvasViewer
+          file={pdfFile}
+          workerSrc="/assets/pdf.worker.min.mjs"
+          pdfjsLib={pdfjsLib}
+          showPrint
+          showDownload
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("pdf-canvas-document")).toBeInTheDocument();
+      });
+      expect(() => fireEvent.click(screen.getByRole("button", { name: /print/i }))).not.toThrow();
+      expect(() => fireEvent.click(screen.getByRole("button", { name: /download/i }))).not.toThrow();
+      await Promise.resolve();
+    } finally {
+      Object.defineProperty(URL, "createObjectURL", {
+        configurable: true,
+        writable: true,
+        value: origCreateObjectUrl,
+      });
     }
   });
 
@@ -625,5 +752,31 @@ describe("PdfCanvasViewer parity: labels i18n, Dialog shell, concurrency, iOS me
       expect(firstCanvas.height).toBe(0);
     });
     unmount();
+  });
+
+  it("defaults empty File.name to document.pdf in triggerPdfDownload and guards URL.revokeObjectURL", () => {
+    vi.useFakeTimers();
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:unnamed-pdf");
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {
+      throw new Error("stubbed revoke");
+    });
+    let capturedDownload: string | null = null;
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      capturedDownload = this.download;
+    });
+
+    try {
+      const unnamedFile = new File(["%PDF-1.7"], "", { type: "application/pdf" });
+      triggerPdfDownload(unnamedFile);
+      expect(capturedDownload).toBe("document.pdf");
+      // Advancing timers must not throw when URL.revokeObjectURL throws
+      expect(() => vi.advanceTimersByTime(10_500)).not.toThrow();
+      expect(revokeSpy).toHaveBeenCalledWith("blob:unnamed-pdf");
+    } finally {
+      clickSpy.mockRestore();
+      createSpy.mockRestore();
+      revokeSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

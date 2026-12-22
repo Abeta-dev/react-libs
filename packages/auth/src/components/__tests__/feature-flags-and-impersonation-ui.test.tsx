@@ -93,6 +93,47 @@ describe('FeatureFlagProvider, hooks & FeatureDisabledGuard', () => {
     expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
   });
 
+  it('stores fetcher in a ref so inline fetcher callbacks never cause an infinite refetch loop on parent re-renders', async () => {
+    const fetchSpy = vi.fn(async (_signal: AbortSignal, version: number) => [
+      { key: 'inline_flag', enabled: version >= 2 },
+    ]);
+
+    function ParentWrapper() {
+      const [renderTick, setRenderTick] = React.useState(1);
+      return (
+        <div>
+          <button type="button" onClick={() => setRenderTick((t) => t + 1)}>
+            Rerender parent
+          </button>
+          <FeatureFlagProvider fetcher={(sig) => fetchSpy(sig, renderTick)}>
+            <FlagConsumer flagKey="inline_flag" />
+          </FeatureFlagProvider>
+        </div>
+      );
+    }
+
+    render(<ParentWrapper />);
+    await waitFor(() => {
+      expect(screen.getByTestId('flag-loading')).toHaveTextContent('ready');
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('flag-state')).toHaveTextContent('disabled');
+
+    // Trigger multiple parent re-renders that allocate new inline fetcher closures
+    fireEvent.click(screen.getByRole('button', { name: 'Rerender parent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rerender parent' }));
+    await Promise.resolve();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Explicit refresh() invokes the LATEST inline fetcher closure (renderTick = 3)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('flag-state')).toHaveTextContent('enabled');
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenLastCalledWith(expect.any(AbortSignal), 3);
+  });
+
   it('respects FeatureFlagProvider fallback when useFeatureFlag omits override and lets explicit override win', () => {
     render(
       <FeatureFlagProvider flags={{ explicit_off: false }} fallback={true}>

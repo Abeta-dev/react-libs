@@ -15,7 +15,7 @@ import {
   type PdfViewerLabels,
   type ResolvedPdfViewerLabels,
 } from "./pdf-labels";
-import type { PdfJsLike } from "./pdf-viewer-actions";
+import { isSafePdfUrl, type PdfJsLike } from "./pdf-viewer-actions";
 import {
   usePdfCanvasRender,
   usePdfJsDocument,
@@ -162,8 +162,15 @@ export interface PdfCanvasViewerProps {
   /**
    * Enforces hardened pdf.js document options (`enableScripting: false`,
    * `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`,
-   * `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`).
-   * Defaults to `true`.
+   * `disableStream: true`, `enableXfa: false`, `useSystemFonts: false`,
+   * `withCredentials: false`) and restricts external resource URL options
+   * (`cMapUrl`, `standardFontDataUrl`, `wasmUrl`, `iccUrl`, `docBaseUrl`) to safe
+   * relative paths or credential-free `https:` URLs.
+   *
+   * Note: disabling range/stream fetching trades incremental streaming on very large PDFs
+   * for single-request sandbox predictability, and `useSystemFonts: false` avoids OS font
+   * fingerprinting (supply a local `standardFontDataUrl` if non-embedded standard-14 fonts
+   * require exact glyph metrics). Defaults to `true`.
    */
   sandboxed?: boolean | undefined;
   /** Optional extra pdf.js document options merged with sandbox defaults */
@@ -233,13 +240,28 @@ function usePdfViewerKeyboardShortcuts(
   }, [regionRef, disabled, numPages, onPrevious, onNext, onZoomIn, onZoomOut, onResetZoom]);
 }
 
+interface PdfViewerErrorState {
+  file: string | File;
+  error: Error;
+  isUnsafeUrl: boolean;
+}
+
+interface PdfViewerLoadedState {
+  file: string | File;
+  numPages: number;
+}
+
 function usePdfViewerFrameState(file: string | File, scale: number) {
-  const [numPages, setNumPages] = React.useState<number | null>(null);
+  const [loadedState, setLoadedState] = React.useState<PdfViewerLoadedState | null>(null);
   const [pageNumber, setPageNumber] = React.useState<number>(1);
-  const [error, setError] = React.useState<Error | null>(null);
+  const [errorState, setErrorState] = React.useState<PdfViewerErrorState | null>(null);
   const [currentScale, setCurrentScale] = React.useState(() => roundZoomScale(scale));
   const [rotation, setRotation] = React.useState(0);
   const prevFileRef = React.useRef(file);
+
+  const numPages = loadedState?.file === file ? loadedState.numPages : null;
+  const error = errorState?.file === file ? errorState.error : null;
+  const isUnsafeUrlError = errorState?.file === file ? errorState.isUnsafeUrl : false;
 
   React.useEffect(() => {
     setCurrentScale(roundZoomScale(scale));
@@ -250,8 +272,8 @@ function usePdfViewerFrameState(file: string | File, scale: number) {
       prevFileRef.current = file;
       setPageNumber(1);
       setRotation(0);
-      setError(null);
-      setNumPages(null);
+      setErrorState(null);
+      setLoadedState(null);
     }
   }, [file]);
 
@@ -273,11 +295,12 @@ function usePdfViewerFrameState(file: string | File, scale: number) {
 
   return {
     numPages,
-    setNumPages,
+    setLoadedState,
     pageNumber,
     setPageNumber,
     error,
-    setError,
+    isUnsafeUrlError,
+    setErrorState,
     currentScale,
     rotation,
     handleZoomOut,
@@ -306,26 +329,27 @@ export function PdfViewerFrame({
 }: PdfCanvasViewerProps & { renderEngine: PdfRendererAdapter }) {
   const labels = React.useMemo(() => resolvePdfViewerLabels(labelOverrides), [labelOverrides]);
   const state = usePdfViewerFrameState(file, scale);
-  const { setNumPages, setPageNumber, setError } = state;
+  const { setLoadedState, setPageNumber, setErrorState } = state;
   const mergedOptions = useStablePdfOptions(sandboxed, documentOptions);
   const regionRef = React.useRef<HTMLDivElement | null>(null);
 
   const handleDocumentLoadSuccess = React.useCallback(
     ({ numPages: loadedPages }: { numPages: number }) => {
-      setNumPages(loadedPages);
+      setLoadedState({ file, numPages: loadedPages });
       setPageNumber(1);
-      setError(null);
+      setErrorState(null);
       onLoadSuccess?.(loadedPages);
     },
-    [setNumPages, setPageNumber, setError, onLoadSuccess]
+    [file, setLoadedState, setPageNumber, setErrorState, onLoadSuccess]
   );
 
   const handleDocumentLoadError = React.useCallback(
     (err: Error) => {
-      setError(err);
+      const isUnsafeUrl = typeof file === "string" && !isSafePdfUrl(file);
+      setErrorState({ file, error: err, isUnsafeUrl });
       onLoadError?.(err);
     },
-    [setError, onLoadError]
+    [file, setErrorState, onLoadError]
   );
 
   usePdfViewerKeyboardShortcuts(regionRef, {
@@ -337,6 +361,10 @@ export function PdfViewerFrame({
     onZoomOut: state.handleZoomOut,
     onResetZoom: state.handleResetZoom,
   });
+
+  const displayedErrorMessage = state.isUnsafeUrlError
+    ? labels.unsafeUrlMessage
+    : (state.error?.message ?? "");
 
   return (
     <div
@@ -362,7 +390,7 @@ export function PdfViewerFrame({
       )}
       <div className="w-full flex justify-center p-4 overflow-auto shrink-0 max-h-[70vh]">
         {state.error ? (
-          <PdfErrorState title={labels.errorTitle} message={state.error.message} />
+          <PdfErrorState title={labels.errorTitle} message={displayedErrorMessage} />
         ) : (
           <PdfRenderErrorBoundary errorTitle={labels.errorTitle} onError={handleDocumentLoadError}>
             {renderEngine({

@@ -431,6 +431,7 @@ describe('PdfViewer Component', () => {
           isEvalSupported: true,
           disableAutoFetch: false,
           disableRange: false,
+          disableStream: false,
           enableXfa: true,
           useSystemFonts: true,
           withCredentials: true,
@@ -448,6 +449,7 @@ describe('PdfViewer Component', () => {
     expect(passedOptions.isEvalSupported).toBe(false);
     expect(passedOptions.disableAutoFetch).toBe(true);
     expect(passedOptions.disableRange).toBe(true);
+    expect(passedOptions.disableStream).toBe(true);
     expect(passedOptions.enableXfa).toBe(false);
     expect(passedOptions.useSystemFonts).toBe(false);
     expect(passedOptions.withCredentials).toBe(false);
@@ -456,6 +458,7 @@ describe('PdfViewer Component', () => {
       isEvalSupported: false,
       disableAutoFetch: true,
       disableRange: true,
+      disableStream: true,
       enableXfa: false,
       useSystemFonts: false,
       withCredentials: false,
@@ -467,6 +470,7 @@ describe('PdfViewer Component', () => {
         isEvalSupported: true,
         disableAutoFetch: false,
         disableRange: false,
+        disableStream: false,
         enableXfa: true,
         useSystemFonts: true,
         withCredentials: true,
@@ -478,13 +482,14 @@ describe('PdfViewer Component', () => {
       isEvalSupported: false,
       disableAutoFetch: true,
       disableRange: true,
+      disableStream: true,
       enableXfa: false,
       useSystemFonts: false,
       withCredentials: false,
     });
     expect(
-      getSandboxedPdfOptions(false, { disableRange: false, withCredentials: true })
-    ).toEqual({ disableRange: false, withCredentials: true });
+      getSandboxedPdfOptions(false, { disableRange: false, disableStream: false, withCredentials: true })
+    ).toEqual({ disableRange: false, disableStream: false, withCredentials: true });
   });
 
   it('renders directly via injected pdfjsLib (pdfjs-dist v5/v6) with hardened options and cleanup', async () => {
@@ -531,6 +536,7 @@ describe('PdfViewer Component', () => {
         isEvalSupported: false,
         disableAutoFetch: true,
         disableRange: true,
+        disableStream: true,
         enableXfa: false,
         useSystemFonts: false,
         withCredentials: false,
