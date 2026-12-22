@@ -3026,7 +3026,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 41,
+          "symbolCount": 45,
           "symbols": [
             "AccessSessionPersistence",
             "ActivationInspection",
@@ -3062,11 +3062,15 @@
             "createAuthenticatedFetch",
             "createPermissionEvaluator",
             "decodeJwtPayload",
+            "generateCodeChallenge",
+            "generateCodeVerifier",
+            "generateOAuthState",
             "getImpersonationRemainingMs",
             "getTokenSecondsRemaining",
             "isFeatureEnabled",
             "isImpersonationExpired",
             "isTokenExpired",
+            "isValidRedirectUrl",
             "normalizeFeatureFlagMap",
             "parseImpersonationClaim"
           ]
@@ -3103,6 +3107,22 @@
             "useOAuth",
             "useToken",
             "useUser"
+          ]
+        },
+        {
+          "subpath": "./impersonation-banner",
+          "importPath": "@abeta.dev/auth/impersonation-banner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "ImpersonationBanner",
+            "ImpersonationBannerLabels",
+            "ImpersonationBannerPlacement",
+            "ImpersonationBannerProps",
+            "ImpersonationClaim",
+            "ImpersonationMode"
           ]
         },
         {

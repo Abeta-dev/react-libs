@@ -273,6 +273,8 @@ const SCOPED_CHECKS = [
       'packages/auth/dist/index.cjs',
       'packages/auth/dist/react.js',
       'packages/auth/dist/react.cjs',
+      'packages/auth/dist/impersonation-banner.js',
+      'packages/auth/dist/impersonation-banner.cjs',
     ],
     universalFiles: ['packages/auth/dist/core.js', 'packages/auth/dist/core.cjs'],
     cssFiles: [],
