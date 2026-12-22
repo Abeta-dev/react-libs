@@ -158,6 +158,7 @@ if (existsSync(PKG_UI_ENTRY)) {
     'forms/combobox': './combobox',
     'forms/form': './form',
     'forms/native-select': './native-select',
+    'forms/range-slider': './range-slider',
     'overlays/command': './command',
     'overlays/drawer': './drawer',
     'overlays/info-tip': './info-tip',

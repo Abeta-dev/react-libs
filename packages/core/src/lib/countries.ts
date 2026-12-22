@@ -40,10 +40,35 @@ const ISO_COUNTRY_CODE_SET: ReadonlySet<string> = new Set(ISO_COUNTRY_CODES);
 
 const MAX_FORMATTER_CACHE = 32;
 let cachedDisplayNamesCtor: unknown = null;
+let cachedCollatorCtor: unknown = null;
 const displayNamesCache = new Map<string, Intl.DisplayNames | null>();
+const collatorCache = new Map<string, Intl.Collator | null>();
 
 function normalizeCountryCode(code: string | null | undefined): string {
   return typeof code === "string" ? code.trim().toUpperCase() : "";
+}
+
+function normalizeLocale(locale: unknown): string {
+  if (typeof locale !== "string") return "en";
+  const trimmed = locale.trim();
+  return trimmed.length > 0 && trimmed.length <= 64 ? trimmed : "en";
+}
+
+function readLruCache<V>(cache: Map<string, V>, key: string): { hit: true; value: V } | { hit: false } {
+  if (!cache.has(key)) return { hit: false };
+  const value = cache.get(key) as V;
+  cache.delete(key);
+  cache.set(key, value);
+  return { hit: true, value };
+}
+
+function writeLruCache<V>(cache: Map<string, V>, key: string, value: V): void {
+  if (cache.has(key)) cache.delete(key);
+  if (cache.size >= MAX_FORMATTER_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
 }
 
 function getDisplayNames(locale: string): Intl.DisplayNames | null {
@@ -54,10 +79,9 @@ function getDisplayNames(locale: string): Intl.DisplayNames | null {
     displayNamesCache.clear();
     cachedDisplayNamesCtor = Intl.DisplayNames;
   }
-  const key = locale.trim() || "en";
-  if (displayNamesCache.has(key)) {
-    return displayNamesCache.get(key) ?? null;
-  }
+  const key = normalizeLocale(locale);
+  const cached = readLruCache(displayNamesCache, key);
+  if (cached.hit) return cached.value;
 
   let instance: Intl.DisplayNames | null = null;
   try {
@@ -72,11 +96,29 @@ function getDisplayNames(locale: string): Intl.DisplayNames | null {
     }
   }
 
-  if (displayNamesCache.size >= MAX_FORMATTER_CACHE) {
-    const oldest = displayNamesCache.keys().next().value;
-    if (oldest !== undefined) displayNamesCache.delete(oldest);
+  writeLruCache(displayNamesCache, key, instance);
+  return instance;
+}
+
+function getCollator(locale: string): Intl.Collator | null {
+  if (typeof Intl === "undefined" || typeof Intl.Collator !== "function") {
+    return null;
   }
-  displayNamesCache.set(key, instance);
+  if (cachedCollatorCtor !== Intl.Collator) {
+    collatorCache.clear();
+    cachedCollatorCtor = Intl.Collator;
+  }
+  const key = normalizeLocale(locale);
+  const cached = readLruCache(collatorCache, key);
+  if (cached.hit) return cached.value;
+
+  let instance: Intl.Collator | null = null;
+  try {
+    instance = new Intl.Collator(key, { sensitivity: "base" });
+  } catch {
+    instance = null;
+  }
+  writeLruCache(collatorCache, key, instance);
   return instance;
 }
 
@@ -87,13 +129,9 @@ function compareStringsAsc(a: string, b: string): number {
 }
 
 function createCountryComparator(locale: string): (a: IsoCountry, b: IsoCountry) => number {
-  if (typeof Intl !== "undefined" && typeof Intl.Collator === "function") {
-    try {
-      const collator = new Intl.Collator(locale.trim() || "en", { sensitivity: "base" });
-      return (a, b) => collator.compare(a.name, b.name) || compareStringsAsc(a.code, b.code);
-    } catch {
-      // Fall back to deterministic lexicographical comparison below
-    }
+  const collator = getCollator(locale);
+  if (collator) {
+    return (a, b) => collator.compare(a.name, b.name) || compareStringsAsc(a.code, b.code);
   }
   return (a, b) => compareStringsAsc(a.name, b.name) || compareStringsAsc(a.code, b.code);
 }

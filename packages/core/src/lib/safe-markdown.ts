@@ -3,9 +3,10 @@
  *
  * Pure RSC/Node-safe utility with zero external dependencies and zero backtracking regexes.
  * Supports plain text, `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, `[label](url)` links
- * validated strictly via `safeHttpUrl`, auto-linked `http(s)://` URLs, and line breaks.
- * Unsafe URL schemes (`javascript:`, `data:`, `vbscript:`, `file:`, userinfo URLs, etc.)
- * safely degrade to literal text tokens.
+ * validated strictly via `safeHttpUrl` (plus optional strict `allowMailto`), auto-linked
+ * `http(s)://` URLs, and line breaks. Raw HTML is never parsed as markup, and unsafe URL
+ * schemes (`javascript:`, `data:`, `vbscript:`, `file:`, HTML-entity/control-char obfuscations,
+ * userinfo URLs, etc.) safely degrade to literal text tokens.
  */
 
 import { safeHttpUrl } from "./url";
@@ -34,6 +35,12 @@ export interface ParseSafeMarkdownOptions {
    * Default: `true`.
    */
   autoLink?: boolean | undefined;
+  /**
+   * Opt-in strict `mailto:local@domain` allowance on explicit `[label](mailto:...)` links.
+   * Rejects query parameters, whitespace, control characters, and HTML entities.
+   * Default: `false` (strict `http:`/`https:` only).
+   */
+  allowMailto?: boolean | undefined;
 }
 
 interface ScanCache {
@@ -42,19 +49,99 @@ interface ScanCache {
   nextDoubleStar: number;
   nextStar: number;
   nextDoubleTilde: number;
-  nextLinkMid: number;
+  nextCloseBracket: number;
+  nextOpenBracket: number;
   noCloseParenLine: number;
 }
 
 const ESCAPABLE_CHARS = new Set(["\\", "_", "*", "~", "[", "]", "`"]);
 const TRAILING_URL_PUNCT = new Set([".", ",", "!", "?", ";", ":", "]", "}", ">", "'", '"']);
+const MAILTO_LOCAL_EXTRA = new Set([".", "_", "-", "+"]);
+
+function isAsciiAlphaNum(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isValidMailtoLocal(local: string): boolean {
+  if (local.length === 0 || local.length > 64) return false;
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  for (let i = 0; i < local.length; i += 1) {
+    if (!isAsciiAlphaNum(local.charCodeAt(i)) && !MAILTO_LOCAL_EXTRA.has(local.charAt(i))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isValidMailtoDomainLabel(label: string): boolean {
+  if (label.length === 0 || label.length > 63) return false;
+  if (!isAsciiAlphaNum(label.charCodeAt(0)) || !isAsciiAlphaNum(label.charCodeAt(label.length - 1))) {
+    return false;
+  }
+  for (let i = 1; i < label.length - 1; i += 1) {
+    const code = label.charCodeAt(i);
+    if (!isAsciiAlphaNum(code) && code !== 45) return false;
+  }
+  return true;
+}
+
+function isValidSafeMailto(rawHref: string): boolean {
+  if (rawHref.length < 10 || rawHref.length > 320) return false;
+  if (!rawHref.slice(0, 7).toLowerCase().startsWith("mailto:")) return false;
+  const addr = rawHref.slice(7);
+  const atIdx = addr.indexOf("@");
+  if (atIdx <= 0 || addr.indexOf("@", atIdx + 1) !== -1) return false;
+  const local = addr.slice(0, atIdx);
+  const domain = addr.slice(atIdx + 1);
+  if (!isValidMailtoLocal(local) || !domain.includes(".")) return false;
+  return domain.split(".").every(isValidMailtoDomainLabel);
+}
 
 function isWhitespaceCode(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 13 || code === 12 || code === 11;
 }
 
-function isBareUrlBoundary(code: number): boolean {
-  return isWhitespaceCode(code) || code === 40; // whitespace or '('
+function isBareUrlStopCode(code: number): boolean {
+  return (
+    isWhitespaceCode(code) ||
+    code === 60 || // <
+    code === 62 || // >
+    code === 34 || // "
+    code === 39 || // '
+    code === 96 // `
+  );
+}
+
+/**
+ * Only allows bare URLs at start-of-string, immediately after whitespace, or after
+ * leading `(` characters that themselves begin at start-of-string or after whitespace.
+ * Guarantees at most ONE bare-URL scan per whitespace-delimited word -> strict O(N).
+ */
+function isBareUrlBoundary(src: string, index: number): boolean {
+  if (index === 0) return true;
+  const prev = src.charCodeAt(index - 1);
+  if (isWhitespaceCode(prev)) return true;
+  if (prev !== 40) return false;
+  let pos = index - 1;
+  while (pos >= 0 && src.charCodeAt(pos) === 40) {
+    pos -= 1;
+  }
+  return pos < 0 || isWhitespaceCode(src.charCodeAt(pos));
+}
+
+function trimAsciiSpaces(raw: string): string {
+  let start = 0;
+  let end = raw.length;
+  while (start < end && raw.charCodeAt(start) === 32) start += 1;
+  while (end > start && raw.charCodeAt(end - 1) === 32) end -= 1;
+  return raw.slice(start, end);
+}
+
+function safeMarkdownHref(rawHref: string, allowMailto: boolean): string | null {
+  const httpSafe = safeHttpUrl(rawHref);
+  if (httpSafe !== null) return httpSafe;
+  if (!allowMailto) return null;
+  return isValidSafeMailto(rawHref) ? `mailto:${rawHref.slice(7)}` : null;
 }
 
 function pushText(out: MarkdownToken[], text: string): void {
@@ -98,8 +185,11 @@ function unescapeInline(text: string): string {
 
 function nextLineEnd(src: string, from: number): number {
   const nl = src.indexOf("\n", from);
-  if (nl === -1) return src.length;
-  return nl > from && src.charCodeAt(nl - 1) === 13 ? nl - 1 : nl;
+  const cr = src.indexOf("\r", from);
+  if (nl === -1 && cr === -1) return src.length;
+  if (nl === -1) return cr;
+  if (cr === -1) return nl;
+  return Math.min(nl, cr);
 }
 
 function findNextOnLine(
@@ -176,22 +266,28 @@ function findBalancedCloseParen(src: string, from: number, lineEnd: number): num
 function scanMarkdownLink(
   src: string,
   start: number,
-  cache: ScanCache
+  cache: ScanCache,
+  allowMailto: boolean
 ): { token: MarkdownToken; next: number } | null {
   if (cache.noCloseParenLine === cache.lineEnd) return null;
-  const mid = findNextOnLine(src, start + 1, "](", cache.lineEnd, cache.nextLinkMid, true);
-  cache.nextLinkMid = mid.cached;
-  if (mid.idx === -1 || mid.idx === start + 1) return null;
+  const closeBracket = findNextOnLine(src, start + 1, "]", cache.lineEnd, cache.nextCloseBracket, true);
+  cache.nextCloseBracket = closeBracket.cached;
+  if (closeBracket.idx === -1 || closeBracket.idx === start + 1) return null;
+  if (src.charCodeAt(closeBracket.idx + 1) !== 40) return null;
 
-  const closeParen = findBalancedCloseParen(src, mid.idx + 2, cache.lineEnd);
+  const nestedOpen = findNextOnLine(src, start + 1, "[", cache.lineEnd, cache.nextOpenBracket, true);
+  cache.nextOpenBracket = nestedOpen.cached;
+  if (nestedOpen.idx !== -1 && nestedOpen.idx < closeBracket.idx) return null;
+
+  const closeParen = findBalancedCloseParen(src, closeBracket.idx + 2, cache.lineEnd);
   if (closeParen === -1) {
     cache.noCloseParenLine = cache.lineEnd;
     return null;
   }
 
-  const label = unescapeInline(src.slice(start + 1, mid.idx));
-  const rawHref = src.slice(mid.idx + 2, closeParen).trim();
-  const safeHref = safeHttpUrl(rawHref);
+  const label = unescapeInline(src.slice(start + 1, closeBracket.idx));
+  const rawHref = trimAsciiSpaces(src.slice(closeBracket.idx + 2, closeParen));
+  const safeHref = safeMarkdownHref(rawHref, allowMailto);
   if (safeHref === null) {
     return {
       token: { type: "text", text: src.slice(start, closeParen + 1) },
@@ -231,14 +327,14 @@ function scanBareUrl(
   start: number,
   lineEnd: number
 ): { token: MarkdownToken; next: number } | null {
-  if (start > 0 && !isBareUrlBoundary(src.charCodeAt(start - 1))) return null;
   const prefix = src.slice(start, start + 8).toLowerCase();
   if (!prefix.startsWith("https://") && !prefix.startsWith("http://")) return null;
+  if (!isBareUrlBoundary(src, start)) return null;
 
   let end = start;
   let openParens = 0;
   let closeParens = 0;
-  while (end < lineEnd && !isWhitespaceCode(src.charCodeAt(end))) {
+  while (end < lineEnd && !isBareUrlStopCode(src.charCodeAt(end))) {
     const code = src.charCodeAt(end);
     if (code === 40) openParens += 1;
     else if (code === 41) closeParens += 1;
@@ -290,14 +386,15 @@ function tryMatchFormatted(
   i: number,
   ch: string,
   cache: ScanCache,
-  autoLink: boolean
+  autoLink: boolean,
+  allowMailto: boolean
 ): { token: MarkdownToken; next: number } | null {
   if (ch === "`") {
     const m = scanCodeSpan(src, i, cache);
     return m ? { token: { type: "code", text: m.text }, next: m.next } : null;
   }
   if (ch === "*" || ch === "~") return tryMatchEmphasis(src, i, ch, cache);
-  if (ch === "[") return scanMarkdownLink(src, i, cache);
+  if (ch === "[") return scanMarkdownLink(src, i, cache, allowMailto);
   if (autoLink && (ch === "h" || ch === "H")) return scanBareUrl(src, i, cache.lineEnd);
   return null;
 }
@@ -309,9 +406,9 @@ function tryConsumeBreakOrEscape(
   lineEnd: number,
   out: MarkdownToken[]
 ): number {
-  if (ch === "\r" && src.charCodeAt(i + 1) === 10) {
+  if (ch === "\r") {
     out.push({ type: "break" });
-    return i + 2;
+    return src.charCodeAt(i + 1) === 10 ? i + 2 : i + 1;
   }
   if (ch === "\n") {
     out.push({ type: "break" });
@@ -335,7 +432,8 @@ function normalizeMaxLength(maxLength: number | undefined): number {
  * Tokenizes inline Markdown into flat, safe tokens in strict linear O(N) time.
  *
  * Guarantees zero catastrophic backtracking (ReDoS-free) and validates every link
- * target through `safeHttpUrl`. Disallowed URL schemes degrade safely to literal text.
+ * target through `safeHttpUrl` (plus optional strict `allowMailto`). Raw HTML and
+ * disallowed URL schemes degrade safely to literal text.
  */
 export function parseSafeMarkdown(
   input: string,
@@ -347,6 +445,7 @@ export function parseSafeMarkdown(
 
   const src = input.length > cap ? input.slice(0, cap) : input;
   const autoLink = options?.autoLink !== false;
+  const allowMailto = options?.allowMailto === true;
   const out: MarkdownToken[] = [];
   const cache: ScanCache = {
     lineEnd: nextLineEnd(src, 0),
@@ -354,7 +453,8 @@ export function parseSafeMarkdown(
     nextDoubleStar: -1,
     nextStar: -1,
     nextDoubleTilde: -1,
-    nextLinkMid: -1,
+    nextCloseBracket: -1,
+    nextOpenBracket: -1,
     noCloseParenLine: -1,
   };
 
@@ -369,7 +469,7 @@ export function parseSafeMarkdown(
       continue;
     }
 
-    const matched = tryMatchFormatted(src, i, ch, cache, autoLink);
+    const matched = tryMatchFormatted(src, i, ch, cache, autoLink, allowMailto);
     if (matched) {
       if (matched.token.type === "text") pushText(out, matched.token.text);
       else out.push(matched.token);

@@ -158,7 +158,9 @@ function armTimer(state: DwellState, id: string): void {
   if (state.disposed || state.dwelledIds.has(id) || state.timers.has(id) || !canDwellNow(state)) {
     return;
   }
+  let fired = false;
   const handle = state.scheduler.setTimeout(() => {
+    fired = true;
     state.timers.delete(id);
     if (
       state.disposed ||
@@ -169,9 +171,12 @@ function armTimer(state: DwellState, id: string): void {
       return;
     }
     state.dwelledIds.add(id);
+    state.visibleIds.delete(id);
     state.onDwell?.(id);
   }, state.minDwellMs);
-  state.timers.set(id, handle);
+  if (!fired && !state.disposed && !state.dwelledIds.has(id)) {
+    state.timers.set(id, handle);
+  }
 }
 
 function reconcileDwellEnvironment(state: DwellState): void {
@@ -213,6 +218,8 @@ function attachEnvironmentListeners(
   doc?.addEventListener("visibilitychange", onVisibilityChange);
   win?.addEventListener("focus", onFocus);
   win?.addEventListener("blur", onBlur);
+  win?.addEventListener("pagehide", onBlur);
+  win?.addEventListener("pageshow", onVisibilityChange);
 
   let detached = false;
   const detach = () => {
@@ -221,6 +228,8 @@ function attachEnvironmentListeners(
     doc?.removeEventListener("visibilitychange", onVisibilityChange);
     win?.removeEventListener("focus", onFocus);
     win?.removeEventListener("blur", onBlur);
+    win?.removeEventListener("pagehide", onBlur);
+    win?.removeEventListener("pageshow", onVisibilityChange);
     state.detachFns.delete(detach);
   };
   state.detachFns.add(detach);

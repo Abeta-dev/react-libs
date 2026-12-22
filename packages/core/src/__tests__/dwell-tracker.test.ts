@@ -211,5 +211,24 @@ describe("createDwellTracker", () => {
     const firstCb = callbacks.values().next().value;
     firstCb?.();
     expect(onDwell).toHaveBeenCalledWith("ok");
+
+    // Synchronous scheduler must not leave isPending stuck true
+    const syncOnDwell = vi.fn();
+    const syncTracker = createDwellTracker({
+      onDwell: syncOnDwell,
+      isDocumentVisible: () => true,
+      isWindowFocused: () => true,
+      scheduler: {
+        setTimeout: (cb) => {
+          cb();
+          return 1;
+        },
+        clearTimeout: () => {},
+      },
+    });
+    syncTracker.observe("sync-item", 1);
+    expect(syncOnDwell).toHaveBeenCalledWith("sync-item");
+    expect(syncTracker.isPending("sync-item")).toBe(false);
+    expect(syncTracker.hasDwelled("sync-item")).toBe(true);
   });
 });

@@ -61,6 +61,13 @@ describe("parseSafeMarkdown", () => {
       "[a](//evil.example.com/phish)",
       "[a](https://user:pass@example.com/)",
       "[a](https://example.com/\tbad)",
+      "[a](\thttps://example.com)",
+      "[a](https://example.com\t)",
+      "[a](&#106;avascript:alert(1))",
+      "[a](java&#x09;script:alert(1))",
+      "[a](javascript&#58;alert(1))",
+      "[a](\u0000javascript:alert(1))",
+      "[a](mailto:ops@abeta.dev)",
       "[1](section-note)",
     ];
 
@@ -69,6 +76,34 @@ describe("parseSafeMarkdown", () => {
       expect(tokens.some((t) => t.type === "link")).toBe(false);
       expect(tokens).toEqual([{ type: "text", text: sample }]);
     }
+
+    // Opt-in strict mailto allows plain addresses and rejects query/entity injections
+    expect(parseSafeMarkdown("[Email](mailto:ops@abeta.dev)", { allowMailto: true })).toEqual([
+      { type: "link", label: "Email", href: "mailto:ops@abeta.dev" },
+    ]);
+    expect(parseSafeMarkdown("[Email](mailto:ops@abeta.dev?body=hi)", { allowMailto: true })).toEqual([
+      { type: "text", text: "[Email](mailto:ops@abeta.dev?body=hi)" },
+    ]);
+
+    // Raw HTML tags stay literal text tokens (zero HTML passthrough)
+    expect(parseSafeMarkdown("<script>alert(1)</script><img src=x onerror=alert(1)>")).toEqual([
+      { type: "text", text: "<script>alert(1)</script><img src=x onerror=alert(1)>" },
+    ]);
+
+    // Unclosed brackets before a real link must not corrupt the link label
+    expect(parseSafeMarkdown("[badge] click [here](https://example.com)")).toEqual([
+      { type: "text", text: "[badge] click " },
+      { type: "link", label: "here", href: "https://example.com/" },
+    ]);
+    expect(parseSafeMarkdown("[outer [inner](https://example.com)")).toEqual([
+      { type: "text", text: "[outer " },
+      { type: "link", label: "inner", href: "https://example.com/" },
+    ]);
+    expect(parseSafeMarkdown("a\rb")).toEqual([
+      { type: "text", text: "a" },
+      { type: "break" },
+      { type: "text", text: "b" },
+    ]);
   });
 
   it("supports balanced parentheses in Markdown link URLs and merges adjacent literal text", () => {
@@ -142,6 +177,8 @@ describe("parseSafeMarkdown", () => {
       "https://example.com/" + ")".repeat(10_000),
       "*unclosed ".repeat(3_000),
       "~~unclosed ".repeat(3_000),
+      "(http://".repeat(5_000),
+      "[a] ".repeat(3_000) + "[real](https://example.com)",
     ];
 
     const started = performance.now();

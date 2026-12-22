@@ -49,8 +49,8 @@ describe("template-variables — variable engine, pill nav, and trigger scanners
       expect(extractTemplateVariables("{{first}} {{second}}", { maxLength: 9 })).toHaveLength(1);
     });
 
-    it("stays linear-time on adversarial unmatched backtick runs", () => {
-      const payload = "`".repeat(10_000) + " {{after}} " + "`a``b".repeat(2_000);
+    it("stays linear-time on adversarial unmatched backtick and brace runs", () => {
+      const payload = "`".repeat(10_000) + " {{after}} " + "`a``b".repeat(2_000) + "{{".repeat(16_000);
       const started = performance.now();
       const vars = extractTemplateVariables(payload);
       expect(vars.map((v) => v.key)).toEqual(["after"]);
@@ -115,7 +115,7 @@ describe("template-variables — variable engine, pill nav, and trigger scanners
       }
     });
 
-    it("guards against prototype-chain lookups, whitespace-only values, and NaN", () => {
+    it("guards against prototype-chain lookups, own __proto__/constructor/prototype keys, expansion DoS, whitespace-only values, and NaN", () => {
       const tpl = "{{toString}} {{constructor}} {{blank | fb}} {{badNum}} {{dup}} {{dup}}";
       const res = interpolateTemplate(
         tpl,
@@ -125,6 +125,26 @@ describe("template-variables — variable engine, pill nav, and trigger scanners
       expect(res.missingKeys).toEqual(["toString", "constructor", "blank", "badNum", "dup"]);
       expect(res.missing).toHaveLength(6);
       expect(res.output).toBe(tpl);
+
+      // Own __proto__ / constructor / prototype properties from JSON.parse must never resolve or use fallbacks
+      const hostileValues = JSON.parse(
+        '{"__proto__":"pwned","constructor":"evil","prototype":"evil","user.__proto__":"bad"}'
+      ) as Record<string, string>;
+      const protoRes = interpolateTemplate(
+        "{{__proto__ | safe}} {{constructor | safe}} {{prototype | safe}} {{user.__proto__ | safe}}",
+        hostileValues
+      );
+      expect(protoRes.missingKeys).toEqual(["__proto__", "constructor", "prototype", "user.__proto__"]);
+      expect(protoRes.missing.every((m) => m.fallbackBlocked)).toBe(true);
+
+      // Nullish values at runtime must not throw
+      expect(interpolateTemplate("Hi {{name | guest}}", null as unknown as Record<string, string>).output).toBe(
+        "Hi guest"
+      );
+
+      // Billion-laughs output amplification is strictly bounded by maxOutputLength
+      const amp = interpolateTemplate("{{x}}".repeat(2_000), { x: "A".repeat(1_000) }, { maxOutputLength: 500 });
+      expect(amp.output.length).toBe(500);
     });
 
     it("handles empty templates and zero maxLength", () => {

@@ -104,5 +104,13 @@ describe("reconcileTimeline", () => {
 
     const result = reconcileTimeline(existing, incoming);
     expect(result.map((r) => r.id)).toEqual(["srv-1", "bad"]);
+
+    // Custom merge rewriting id / clientId leaves zero stale duplicates
+    const rewritten = reconcileTimeline(
+      [{ id: "old-id", seq: 1, clientId: "old-cid", body: "a" }],
+      [{ id: "old-id", seq: 1, body: "b" }],
+      { merge: (_prev, next) => ({ ...next, id: "new-id", clientId: "new-cid" }) }
+    );
+    expect(rewritten).toEqual([{ id: "new-id", seq: 1, clientId: "new-cid", body: "b" }]);
   });
 });

@@ -18,6 +18,7 @@ export * from "./lib/status-helpers";
 export * from "./lib/xlsx-writer";
 export * from "./lib/http";
 export * from "./lib/offline-retry-queue";
+export * from "./lib/ephemeral-blob-registry";
 export * from "./lib/debounce";
 export * from "./lib/numeric-input";
 export * from "./lib/money";

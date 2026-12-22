@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 21 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 26 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -56,19 +56,25 @@ const ZERO_RADIX_LEAVES = [
   'hooks',
   'hooks/use-toast',
   'accessible-tab-bar',
+  'app-splash-screen',
   'badge',
   'card',
   'chip',
   'countdown-undo-toast',
   'data-table',
+  'empty-state',
+  'error-boundary',
   'expiry-alert-strip',
   'info-tip',
   'input',
+  'install-pwa-banner',
   'mobile-bottom-nav',
   'native-select',
+  'network-status-banner',
   'pdf-canvas',
   'rag-badge',
   'range-inputs',
+  'range-slider',
   'responsive-dialog',
   'skeleton',
   'table',
@@ -80,6 +86,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'dialog.js', allow: [] },
   { file: 'responsive-dialog.js', allow: [] },
   { file: 'accessible-tab-bar.js', allow: [] },
+  { file: 'app-splash-screen.js', allow: [] },
   { file: 'error-boundary.js', allow: [] },
   { file: 'empty-state.js', allow: [] },
   { file: 'rag-badge.js', allow: [] },
@@ -94,6 +101,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'field.js', allow: [] },
   { file: 'input-group.js', allow: [] },
   { file: 'range-inputs.js', allow: [] },
+  { file: 'range-slider.js', allow: [] },
   { file: 'data-sheet.js', allow: ['@tanstack/react-table'] },
   { file: 'info-tip.js', allow: [] },
   { file: 'chip.js', allow: [] },
@@ -257,7 +265,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 21 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 27 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {
@@ -374,6 +382,48 @@ function checkCompiledLeafBundles() {
     const content = readFileSync(fullPush, 'utf8');
     if (/from\s+['"]firebase|require\(['"]firebase/.test(content)) {
       fail(`${relPush} unexpectedly imports optional 'firebase' dependency (keep FCM isolated to @abeta.dev/push/fcm)!`);
+    }
+  }
+
+  // Verify zero-Radix isolation on @abeta.dev/auth/impersonation-banner leaf (JS, CJS, DTS, DCTS)
+  for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
+    const relAuthLeaf = `packages/auth/dist/impersonation-banner${ext}`;
+    const fullAuthLeaf = join(ROOT, relAuthLeaf);
+    if (!existsSync(fullAuthLeaf)) {
+      fail(`Expected compiled @abeta.dev/auth/impersonation-banner leaf missing: ${relAuthLeaf}`);
+      continue;
+    }
+    const content = stripComments(readFileSync(fullAuthLeaf, 'utf8'));
+    const leaked = [...ZERO_RADIX_FORBIDDEN, '@abeta.dev/ui'].filter((dep) => {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
+      return re.test(content);
+    });
+    if (leaked.length > 0) {
+      fail(`${relAuthLeaf} leaks forbidden Radix/UI peer(s) into zero-Radix auth leaf: ${leaked.join(', ')}`);
+    }
+  }
+
+  // Verify zero-React / zero-Radix type purity on @abeta.dev/auth/core DTS/DCTS outputs
+  for (const ext of ['.d.ts', '.d.cts']) {
+    const relAuthCoreDts = `packages/auth/dist/core${ext}`;
+    const fullAuthCoreDts = join(ROOT, relAuthCoreDts);
+    if (!existsSync(fullAuthCoreDts)) {
+      fail(`Expected compiled @abeta.dev/auth/core declaration missing: ${relAuthCoreDts}`);
+      continue;
+    }
+    const content = stripComments(readFileSync(fullAuthCoreDts, 'utf8'));
+    const leaked = ['react', 'react-dom', ...ZERO_RADIX_FORBIDDEN, '@abeta.dev/ui'].filter((dep) => {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
+      return re.test(content);
+    });
+    if (leaked.length > 0) {
+      fail(`${relAuthCoreDts} leaks forbidden React/Radix/UI type import(s) into pure core declaration: ${leaked.join(', ')}`);
     }
   }
 

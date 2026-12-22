@@ -60,8 +60,10 @@ describe("countries — ISO-3166-1 alpha-2 & Intl.DisplayNames helper", () => {
     expect(getCountryName("ZZ", "en")).toBe("ZZ");
     expect(getCountryName("", "en")).toBe("");
     expect(getCountryName("   ")).toBe("");
-    // Invalid locale tag falls back safely without throwing
+    // Invalid or nullish locale tag falls back safely without throwing
     expect(getCountryName("IN", "invalid_locale_tag!!!")).toBe("India");
+    expect(getCountryName("IN", null as unknown as string)).toBe("India");
+    expect(listIsoCountries(undefined as unknown as string)).toHaveLength(249);
   });
 
   it("lists all 249 countries sorted by localized name with fresh array isolation", () => {

@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-22
+
+### Fixed
+- Deduplicated `RadarSweep` into a single-source re-export over `@abeta.dev/ui` with semantic `tokens-base.css` Tailwind v4 shadow/color token compatibility and lockstep `0.35.0` ecosystem alignment.
+
 ## [0.34.0] - 2026-12-21
 
 ### Changed

@@ -5,6 +5,12 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-22
+
+### Fixed
+- Enforced fail-closed `"ErrConflictingDeducteeKind"` errors on `StatutoryCalculationError` when pre-qualified TDS sections (`"194C_IND"`, `"194C(IND)"`, `"194C_OTH"`, `"194C(OTH)"`) are paired with a conflicting `deducteeKind`; normalized hyphens, underscores, and whitespace uniformly across TDS payment-code lookups (`"194A(BANK-SENIOR)"`, `"194A(BANK_SENIOR)"`, `"194A_BANK_SENIOR"` → `"393(1)-1020"`); added `"194R(KIND)"` / `"194R_KIND"` aliases resolving to `"393(1)-1034"`; and added native `bigint` support to `formatPaiseInr(paise: number | bigint, options?)` for exact Indian `3-2-2` INR formatting without precision loss beyond `Number.MAX_SAFE_INTEGER`.
+- Parsed naive ISO datetimes (`YYYY-MM-DDTHH:mm:ss` without offset) explicitly as IST (`+05:30`) in `formatISTDate` so non-IST hosts never drift by a day, and added safe-integer overflow validation in `roundDivBigInt`.
+
 ## [0.34.0] - 2026-12-21
 
 ### Security & Fixed

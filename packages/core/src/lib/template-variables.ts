@@ -2,16 +2,21 @@
  * @file template-variables.ts — Code-span-aware `{{var | fallback}}` template engine,
  * WCAG 2.1.2 Tab/Escape pill-navigation helpers, and `/slash` / `@mention` trigger scanners.
  *
- * Pure RSC/Node-safe utilities with zero external dependencies and strict linear O(N) scanning.
+ * Pure RSC/Node-safe utilities with zero external dependencies, prototype-pollution guards,
+ * bounded output expansion against billion-laughs DoS, and strict linear O(N) scanning.
  */
 
 /** Default maximum UTF-16 input length scanned by template helpers (64 KiB). */
 export const DEFAULT_TEMPLATE_MAX_LENGTH = 65_536;
 
+/** Default maximum UTF-16 output length emitted by `interpolateTemplate` (256 KiB). */
+export const DEFAULT_TEMPLATE_MAX_OUTPUT_LENGTH = 262_144;
+
 const MAX_VAR_TOKEN_SPAN = 256;
 const VAR_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/;
 const DEFAULT_TRIGGERS: readonly string[] = ["/", "@"];
 const DEFAULT_MAX_TRIGGER_QUERY = 32;
+const FORBIDDEN_TEMPLATE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /** Supported primitive value types accepted by `interpolateTemplate`. */
 export type TemplateVariableValue = string | number | boolean | null | undefined;
@@ -53,7 +58,7 @@ export interface MissingTemplateVariable {
   start: number;
   /** Exclusive UTF-16 end index of `placeholder` in `output`. */
   end: number;
-  /** True when the template provided a `| fallback` that was blocked by `protectedKeys`. */
+  /** True when the template provided a `| fallback` that was blocked by `protectedKeys` or forbidden keys. */
   fallbackBlocked: boolean;
 }
 
@@ -72,6 +77,8 @@ export interface InterpolateTemplateOptions {
   transformValue?: ((value: string, key: string) => string) | undefined;
   /** Maximum UTF-16 code units scanned (default: `65_536`). */
   maxLength?: number | undefined;
+  /** Maximum UTF-16 code units emitted in `output` to prevent expansion DoS (default: `max(262_144, maxLength * 4)`). */
+  maxOutputLength?: number | undefined;
 }
 
 export interface InterpolateTemplateResult {
@@ -113,6 +120,8 @@ export interface FindTriggerAtCaretOptions {
   requireLeadingBoundary?: boolean | undefined;
   /** Ignore triggers located inside inline backticks or fenced code blocks. Default: `true`. */
   ignoreCodeSpans?: boolean | undefined;
+  /** Maximum UTF-16 prefix length scanned for code-span awareness (default: `65_536`). */
+  maxLength?: number | undefined;
 }
 
 export interface TriggerMatch {
@@ -137,11 +146,17 @@ export function escapeTemplateMarkdownValue(value: string): string {
   return value.replace(/[\\_*~[\]`]/g, "\\$&");
 }
 
-function normalizeCap(maxLength: number | undefined): number {
+function normalizeCap(maxLength: number | undefined, fallback = DEFAULT_TEMPLATE_MAX_LENGTH): number {
   if (typeof maxLength === "number" && Number.isFinite(maxLength)) {
     return Math.max(0, Math.floor(maxLength));
   }
-  return DEFAULT_TEMPLATE_MAX_LENGTH;
+  return fallback;
+}
+
+function isForbiddenTemplateKey(key: string): boolean {
+  if (FORBIDDEN_TEMPLATE_KEYS.has(key)) return true;
+  if (!key.includes(".")) return false;
+  return key.split(".").some((segment) => FORBIDDEN_TEMPLATE_KEYS.has(segment));
 }
 
 function isWhitespaceCode(code: number): boolean {
@@ -260,14 +275,24 @@ function findInlineCodeEnd(
   return { end: -1, ticks };
 }
 
+function findBoundedCloseBraces(src: string, start: number): number {
+  const limit = Math.min(src.length - 1, start + MAX_VAR_TOKEN_SPAN);
+  for (let p = start + 2; p < limit; p += 1) {
+    const code = src.charCodeAt(p);
+    if (code === 10 || code === 13 || code === 123) return -1;
+    if (code === 125) {
+      return src.charCodeAt(p + 1) === 125 ? p : -1;
+    }
+  }
+  return -1;
+}
+
 function parseVariableToken(src: string, start: number): TemplateVariableToken | null {
   if (src.charCodeAt(start) !== 123 || src.charCodeAt(start + 1) !== 123) return null;
-  const close = src.indexOf("}}", start + 2);
-  if (close === -1 || close - start > MAX_VAR_TOKEN_SPAN) return null;
+  const close = findBoundedCloseBraces(src, start);
+  if (close === -1) return null;
 
   const inner = src.slice(start + 2, close);
-  if (inner.includes("\n") || inner.includes("{") || inner.includes("}")) return null;
-
   const pipeIdx = inner.indexOf("|");
   const rawName = (pipeIdx === -1 ? inner : inner.slice(0, pipeIdx)).trim();
   if (!VAR_NAME_RE.test(rawName)) return null;
@@ -317,7 +342,7 @@ function skipCodeIfPresent(
 
 /**
  * Extracts all `{{var}}` and `{{var | fallback}}` tokens outside fenced code blocks
- * and inline backtick code spans in linear O(N) time.
+ * and inline backtick code spans in strict linear O(N) time.
  */
 export function extractTemplateVariables(
   template: string,
@@ -351,9 +376,11 @@ export function extractTemplateVariables(
   return tokens;
 }
 
-function readOwnValue(values: TemplateVariableMap, key: string): string | null {
+function readOwnValue(values: TemplateVariableMap | null | undefined, key: string): string | null {
+  if (!values || typeof values !== "object" || isForbiddenTemplateKey(key)) return null;
+  if (!Object.hasOwn(values, key)) return null;
   const desc = Object.getOwnPropertyDescriptor(values, key);
-  if (!desc) return null;
+  if (!desc || desc.get !== undefined) return null;
   const val = desc.value;
   if (typeof val === "string") {
     const trimmed = val.trim();
@@ -387,10 +414,17 @@ function toProtectedSet(
 
 interface InterpolationAccumulator {
   output: string;
+  maxOutputLength: number;
   segments: TemplateSegment[];
   missing: MissingTemplateVariable[];
   missingKeySet: Set<string>;
   missingKeys: string[];
+}
+
+function clipToOutputBudget(acc: InterpolationAccumulator, chunk: string): string {
+  const remaining = acc.maxOutputLength - acc.output.length;
+  if (remaining <= 0) return "";
+  return chunk.length > remaining ? chunk.slice(0, remaining) : chunk;
 }
 
 function applyVariableToken(
@@ -401,24 +435,31 @@ function applyVariableToken(
   options?: InterpolateTemplateOptions
 ): void {
   const direct = readOwnValue(values, tok.key);
-  const isProtected = protectedSet?.has(tok.key) ?? false;
+  const isProtected = (protectedSet?.has(tok.key) ?? false) || isForbiddenTemplateKey(tok.key);
 
   if (direct !== null) {
-    const resolved = options?.transformValue ? options.transformValue(direct, tok.key) : direct;
+    const rawResolved = options?.transformValue ? options.transformValue(direct, tok.key) : direct;
+    const resolved = clipToOutputBudget(acc, rawResolved);
     acc.output += resolved;
-    acc.segments.push({ type: "resolved", key: tok.key, value: resolved, usedFallback: false });
+    if (resolved.length > 0) {
+      acc.segments.push({ type: "resolved", key: tok.key, value: resolved, usedFallback: false });
+    }
     return;
   }
   if (tok.fallback !== undefined && !isProtected) {
-    const resolved = options?.transformValue
+    const rawResolved = options?.transformValue
       ? options.transformValue(tok.fallback, tok.key)
       : tok.fallback;
+    const resolved = clipToOutputBudget(acc, rawResolved);
     acc.output += resolved;
-    acc.segments.push({ type: "resolved", key: tok.key, value: resolved, usedFallback: true });
+    if (resolved.length > 0) {
+      acc.segments.push({ type: "resolved", key: tok.key, value: resolved, usedFallback: true });
+    }
     return;
   }
 
-  const placeholder = options?.formatMissing ? options.formatMissing(tok.key, tok) : tok.raw;
+  const rawPlaceholder = options?.formatMissing ? options.formatMissing(tok.key, tok) : tok.raw;
+  const placeholder = clipToOutputBudget(acc, rawPlaceholder);
   const start = acc.output.length;
   acc.output += placeholder;
   const end = acc.output.length;
@@ -434,13 +475,16 @@ function applyVariableToken(
     acc.missingKeySet.add(tok.key);
     acc.missingKeys.push(tok.key);
   }
-  acc.segments.push({ type: "missing", key: tok.key, raw: tok.raw, placeholder });
+  if (placeholder.length > 0 || rawPlaceholder.length === 0) {
+    acc.segments.push({ type: "missing", key: tok.key, raw: tok.raw, placeholder });
+  }
 }
 
 /**
  * Interpolates `{{var}}` and `{{var | fallback}}` placeholders outside code spans/fences,
- * enforcing `protectedKeys` (disallowing fallback substitution) and reporting every
- * unresolved variable along with its exact output range.
+ * enforcing prototype-pollution blocks, `protectedKeys` (disallowing fallback substitution),
+ * bounded output expansion (`maxOutputLength`), and reporting every unresolved variable
+ * along with its exact output range.
  */
 export function interpolateTemplate(
   template: string,
@@ -455,11 +499,18 @@ export function interpolateTemplate(
     return { output: "", missing: [], missingKeys: [], segments: [] };
   }
 
+  const defaultOutCap = Math.max(DEFAULT_TEMPLATE_MAX_OUTPUT_LENGTH, cap * 4);
+  const maxOutputLength = normalizeCap(options?.maxOutputLength, defaultOutCap);
+  if (maxOutputLength === 0) {
+    return { output: "", missing: [], missingKeys: [], segments: [] };
+  }
+
   const src = template.length > cap ? template.slice(0, cap) : template;
   const tokens = extractTemplateVariables(src, { maxLength: cap });
   const protectedSet = toProtectedSet(options?.protectedKeys);
   const acc: InterpolationAccumulator = {
     output: "",
+    maxOutputLength,
     segments: [],
     missing: [],
     missingKeySet: new Set<string>(),
@@ -468,17 +519,19 @@ export function interpolateTemplate(
 
   let cursor = 0;
   for (const tok of tokens) {
+    if (acc.output.length >= acc.maxOutputLength) break;
     if (tok.start > cursor) {
-      const literal = src.slice(cursor, tok.start);
+      const literal = clipToOutputBudget(acc, src.slice(cursor, tok.start));
       acc.output += literal;
       pushSegmentText(acc.segments, literal);
     }
+    if (acc.output.length >= acc.maxOutputLength) break;
     applyVariableToken(acc, tok, values, protectedSet, options);
     cursor = tok.end;
   }
 
-  if (cursor < src.length) {
-    const tail = src.slice(cursor);
+  if (cursor < src.length && acc.output.length < acc.maxOutputLength) {
+    const tail = clipToOutputBudget(acc, src.slice(cursor));
     acc.output += tail;
     pushSegmentText(acc.segments, tail);
   }
@@ -566,16 +619,19 @@ export function resolvePillNavigationKey<T extends TextRange>(
   return target ? { action: "select", range: target } : { action: "pass" };
 }
 
-function isInsideCodeAtOffset(src: string, targetOffset: number): boolean {
+function isInsideCodeAtOffset(src: string, targetOffset: number, maxScanLength: number): boolean {
+  const windowStart = targetOffset > maxScanLength ? targetOffset - maxScanLength : 0;
+  const view = windowStart > 0 ? src.slice(windowStart, targetOffset + 1) : src;
+  const relTarget = targetOffset - windowStart;
   const tickIdx: { current: LineBacktickIndex | null } = { current: null };
   let i = 0;
-  while (i < src.length && i <= targetOffset) {
-    if (src.charCodeAt(i) !== 96) {
+  while (i < view.length && i <= relTarget) {
+    if (view.charCodeAt(i) !== 96) {
       i += 1;
       continue;
     }
-    const span = advanceCodeSpanAt(src, i, tickIdx);
-    if (span.isCode && targetOffset >= i && targetOffset < span.next) {
+    const span = advanceCodeSpanAt(view, i, tickIdx);
+    if (span.isCode && relTarget >= i && relTarget < span.next) {
       return true;
     }
     i = span.next;
@@ -608,7 +664,8 @@ function buildTriggerMatch(
   safeCaret: number,
   trigger: string,
   requireBoundary: boolean,
-  ignoreCodeSpans: boolean
+  ignoreCodeSpans: boolean,
+  maxScanLength: number
 ): TriggerMatch | null {
   if (requireBoundary && pos > 0 && !isWhitespaceCode(text.charCodeAt(pos - 1))) {
     return null;
@@ -616,7 +673,7 @@ function buildTriggerMatch(
   if (!hasValidTriggerQuery(text, trigger, pos + 1, safeCaret)) {
     return null;
   }
-  if (ignoreCodeSpans && isInsideCodeAtOffset(text, pos)) {
+  if (ignoreCodeSpans && isInsideCodeAtOffset(text, pos, maxScanLength)) {
     return null;
   }
   return {
@@ -649,13 +706,22 @@ export function findTriggerAtCaret(
       : DEFAULT_MAX_TRIGGER_QUERY;
   const requireBoundary = options?.requireLeadingBoundary !== false;
   const ignoreCodeSpans = options?.ignoreCodeSpans !== false;
+  const maxScanLength = normalizeCap(options?.maxLength);
 
   const lowerBound = Math.max(0, safeCaret - maxLen - 1);
   for (let pos = safeCaret - 1; pos >= lowerBound; pos -= 1) {
     if (isWhitespaceCode(text.charCodeAt(pos))) return null;
     const ch = text.charAt(pos);
     if (triggerSet.has(ch)) {
-      return buildTriggerMatch(text, pos, safeCaret, ch, requireBoundary, ignoreCodeSpans);
+      return buildTriggerMatch(
+        text,
+        pos,
+        safeCaret,
+        ch,
+        requireBoundary,
+        ignoreCodeSpans,
+        maxScanLength
+      );
     }
   }
   return null;

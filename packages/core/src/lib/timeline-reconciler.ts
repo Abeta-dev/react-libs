@@ -42,7 +42,7 @@ function shallowOwnEqual<T extends object>(a: T, b: T): boolean {
   if (keysA.length !== keysB.length) return false;
   for (const key of keysA) {
     const descB = Object.getOwnPropertyDescriptor(b, key);
-    if (!descB) return false;
+    if (!descB || !descB.enumerable) return false;
     const descA = Object.getOwnPropertyDescriptor(a, key);
     if (!Object.is(descA?.value, descB.value)) return false;
   }
@@ -76,6 +76,21 @@ function isSameReferenceSequence<T>(prev: readonly T[], next: readonly T[]): boo
   return true;
 }
 
+function pruneReplacedEntryKeys<T extends TimelineEntry>(
+  prev: T | undefined,
+  resolved: T,
+  byId: Map<string, T>,
+  byClientId: Map<string, string>
+): void {
+  if (prev === undefined) return;
+  if (prev.id !== resolved.id) {
+    byId.delete(prev.id);
+  }
+  if (prev.clientId && prev.clientId !== resolved.clientId && byClientId.get(prev.clientId) === prev.id) {
+    byClientId.delete(prev.clientId);
+  }
+}
+
 function upsertEntry<T extends TimelineEntry>(
   entry: T,
   byId: Map<string, T>,
@@ -89,10 +104,7 @@ function upsertEntry<T extends TimelineEntry>(
   if (clientKey) {
     const mappedId = byClientId.get(clientKey);
     if (mappedId !== undefined && mappedId !== entry.id) {
-      const optimisticPrev = byId.get(mappedId);
-      if (prev === undefined) {
-        prev = optimisticPrev;
-      }
+      prev ??= byId.get(mappedId);
       byId.delete(mappedId);
     }
   }
@@ -105,6 +117,7 @@ function upsertEntry<T extends TimelineEntry>(
     resolved = equalFn(prev, candidate) ? prev : candidate;
   }
 
+  pruneReplacedEntryKeys(prev, resolved, byId, byClientId);
   byId.set(resolved.id, resolved);
   if (resolved.clientId) {
     byClientId.set(resolved.clientId, resolved.id);
