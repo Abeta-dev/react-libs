@@ -63,13 +63,47 @@ export class FcmPushAdapter implements PushAdapter {
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
-    if (!this.cachedToken) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      this.cachedToken = null;
       return null;
     }
-    return {
-      transport: this.transport,
-      token: this.cachedToken,
-    };
+    if (this.cachedToken) {
+      return {
+        transport: this.transport,
+        token: this.cachedToken,
+      };
+    }
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return null;
+    }
+    try {
+      const existingRegistration = await navigator.serviceWorker.getRegistration(this.scope);
+      if (
+        !existingRegistration?.pushManager ||
+        typeof existingRegistration.pushManager.getSubscription !== 'function'
+      ) {
+        return null;
+      }
+      const existingPushSub = await existingRegistration.pushManager.getSubscription();
+      if (!existingPushSub) {
+        return null;
+      }
+      const vapidKey = (this.fallbackVapidKey ?? '').trim();
+      const token = await this.sdk.getToken(this.messaging, {
+        ...(vapidKey ? { vapidKey } : {}),
+        serviceWorkerRegistration: existingRegistration,
+      });
+      if (!token) {
+        return null;
+      }
+      this.cachedToken = token;
+      return {
+        transport: this.transport,
+        token,
+      };
+    } catch {
+      return null;
+    }
   }
 
   async subscribe(vapidPublicKey?: string): Promise<PushAdapterSubscription> {
@@ -107,10 +141,13 @@ export class FcmPushAdapter implements PushAdapter {
   }
 
   async unsubscribe(): Promise<void> {
-    if (this.sdk.deleteToken) {
-      await this.sdk.deleteToken(this.messaging);
+    try {
+      if (this.sdk.deleteToken) {
+        await this.sdk.deleteToken(this.messaging);
+      }
+    } finally {
+      this.cachedToken = null;
     }
-    this.cachedToken = null;
   }
 
   onForegroundMessage(listener: (payload: PushPayload) => void): () => void {

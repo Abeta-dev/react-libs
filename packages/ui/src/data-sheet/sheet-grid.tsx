@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
+import { SheetCellActiveContext } from "./cell-active-context";
 import { normalizeSelectionRange } from "./sheet-export";
 import {
   SELECT_COLUMN_ID,
@@ -37,7 +38,7 @@ export interface SheetGridProps<TData> {
   maxHeightClassName: string;
   hasFilter: boolean;
   labels: ResolvedDataSheetLabels;
-  /** Maps a row to a tone (border-style cue + screen-reader text; never color alone). */
+  /** Maps a row to a tone (full-row tint + opaque desktop pinned compositing + border-style cue + screen-reader text; never color alone). */
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Marks the grid `aria-busy` while rows are being appended. */
   busy?: boolean | undefined;
@@ -50,63 +51,61 @@ const TONE_BORDER_CLASS = new Map<DataSheetRowTone, string>([
   ["info", "border-s-4 border-s-info [border-inline-start-style:dotted]"],
 ]);
 
-const TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
-  ["success", "bg-success/5"],
-  ["warning", "bg-warning/10"],
-  ["danger", "bg-destructive/5"],
-  ["info", "bg-info/5"],
-]);
-
-const PINNED_TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
-  ["success", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-success)_5%)]"],
-  ["warning", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-warning)_10%)]"],
-  ["danger", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%)]"],
-  ["info", "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-info)_5%)]"],
-]);
-
-const PINNED_SELECTED_TONE_BG_CLASS = new Map<DataSheetRowTone, string>([
+const TONE_ROW_CLASS = new Map<DataSheetRowTone, string>([
   [
     "success",
-    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-success)_5%),var(--color-primary)_5%)]",
+    "bg-success/5 hover:bg-success/10 [--sheet-tone:var(--color-success)] [--sheet-tone-a:5%] [--sheet-tone-h:10%]",
   ],
   [
     "warning",
-    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-warning)_10%),var(--color-primary)_5%)]",
+    "bg-warning/10 hover:bg-warning/12 [--sheet-tone:var(--color-warning)] [--sheet-tone-a:10%] [--sheet-tone-h:12%]",
   ],
   [
     "danger",
-    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%),var(--color-primary)_5%)]",
+    "bg-destructive/5 hover:bg-destructive/10 [--sheet-tone:var(--color-destructive)] [--sheet-tone-a:5%] [--sheet-tone-h:10%]",
   ],
   [
     "info",
-    "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--color-info)_5%),var(--color-primary)_5%)]",
+    "bg-info/5 hover:bg-info/10 [--sheet-tone:var(--color-info)] [--sheet-tone-a:5%] [--sheet-tone-h:10%]",
   ],
 ]);
+
+const RANGE_BG_CLASS =
+  "bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
+const PINNED_RANGE_BG_CLASS =
+  "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
+const PINNED_TONE_BG_CLASS =
+  "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))] sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-h))]";
+const PINNED_SELECTED_TONE_BG_CLASS =
+  "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a)),var(--color-primary)_5%)] sm:group-hover:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-h)),var(--color-primary)_5%)]";
+const PINNED_SELECTED_BG_CLASS =
+  "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_5%)] sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
+const PINNED_DEFAULT_BG_CLASS =
+  "sm:bg-background sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--color-muted)_40%)]";
 
 function resolvePinnedBgClass(
   inRange: boolean,
   rowTone: DataSheetRowTone | undefined,
   isRowSelected: boolean
 ): string {
-  if (inRange) return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]";
-  if (rowTone && isRowSelected) {
-    return PINNED_SELECTED_TONE_BG_CLASS.get(rowTone) ?? "sm:bg-background";
-  }
-  if (rowTone) return PINNED_TONE_BG_CLASS.get(rowTone) ?? "sm:bg-background";
-  if (isRowSelected) {
-    return "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_5%)]";
-  }
-  return "sm:bg-background";
+  if (inRange) return PINNED_RANGE_BG_CLASS;
+  if (rowTone && isRowSelected) return PINNED_SELECTED_TONE_BG_CLASS;
+  if (rowTone) return PINNED_TONE_BG_CLASS;
+  if (isRowSelected) return PINNED_SELECTED_BG_CLASS;
+  return PINNED_DEFAULT_BG_CLASS;
 }
 
 function resolveBodyRowClass(
   activeTone: DataSheetRowTone | undefined,
   isRowSelected: boolean
 ): string {
-  return cn(
-    "border-b border-border/70 transition-colors hover:bg-muted/40",
-    activeTone ? TONE_BG_CLASS.get(activeTone) : isRowSelected && "bg-primary/5"
-  );
+  if (activeTone) {
+    return cn("group border-b border-border/70 transition-colors", TONE_ROW_CLASS.get(activeTone));
+  }
+  if (isRowSelected) {
+    return "group border-b border-border/70 transition-colors bg-primary/5 hover:bg-primary/10";
+  }
+  return "group border-b border-border/70 transition-colors hover:bg-muted/40";
 }
 
 function resolveCellOverlayBg(
@@ -114,7 +113,7 @@ function resolveCellOverlayBg(
   rowTone: DataSheetRowTone | undefined,
   isRowSelected: boolean
 ): string | undefined {
-  if (inRange) return "bg-primary/10";
+  if (inRange) return RANGE_BG_CLASS;
   if (isRowSelected && rowTone) return "bg-primary/5";
   return undefined;
 }
@@ -351,7 +350,9 @@ function SheetBodyRowInner<TData>({
             })}
           >
             {showToneText ? <span className="sr-only">{toneLabel}: </span> : null}
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            <SheetCellActiveContext.Provider value={isActive}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </SheetCellActiveContext.Provider>
           </td>
         );
       })}
@@ -516,12 +517,13 @@ function SheetBodySection<TData>({
             normalizedRange,
             isCellSelected
           );
-          const tone = getRowTone?.(row.original, rowIndex);
+          const rawTone = getRowTone?.(row.original, rowIndex);
+          const activeTone = rawTone && rawTone !== "neutral" ? rawTone : undefined;
           return (
             <SheetBodyRow
               key={row.id}
-              tone={tone}
-              toneLabel={tone ? labels.rowTone(tone) : undefined}
+              tone={activeTone}
+              toneLabel={activeTone ? labels.rowTone(activeTone) : undefined}
               row={row}
               rowIndex={rowIndex}
               ariaRowIndex={headerRowCount + rowIndex + 1}

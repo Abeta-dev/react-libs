@@ -7,6 +7,23 @@
 
 const IST_OFFSET_MS = 19_800_000; // UTC+05:30 (fixed; India observes no DST)
 const ITA_2025_EFFECTIVE_IST = "2026-04-01";
+const ISO_DATE_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ]|$)/;
+const TIME_HM_RE = /^\d{2}:\d{2}$/;
+const TIME_HMS_RE = /^\d{2}:\d{2}:\d{2}$/;
+const TIME_FRAC_RE = /^(\d{2}:\d{2}:\d{2})\.(\d{1,9})$/;
+
+function normalizeNaiveIstDateTime(s: string): string | null {
+  const p = ISO_DATE_PREFIX_RE.exec(s);
+  if (!p) return s;
+  const y = Number(p[1]), m = Number(p[2]) - 1, d = Number(p[3]);
+  const c = new Date(Date.UTC(y, m, d));
+  if (c.getUTCFullYear() !== y || c.getUTCMonth() !== m || c.getUTCDate() !== d) return null;
+  if (s.length <= 10) return s;
+  const ymd = s.slice(0, 10), tail = s.slice(11);
+  if (TIME_HM_RE.test(tail) || TIME_HMS_RE.test(tail)) return `${ymd}T${tail}+05:30`;
+  const f = TIME_FRAC_RE.exec(tail);
+  return f ? `${ymd}T${f[1]}.${f[2]!.slice(0, 3)}+05:30` : s;
+}
 
 const MONTHS_EN = [
   "Jan",
@@ -72,10 +89,9 @@ function parseDateInput(input?: IstDateInput): Date | null {
   }
   if (typeof input === "string") {
     const trimmed = input.trim();
-    if (trimmed.length === 0) {
-      return null;
-    }
-    const parsed = new Date(trimmed);
+    const normalized = trimmed ? normalizeNaiveIstDateTime(trimmed) : null;
+    if (!normalized) return null;
+    const parsed = new Date(normalized);
     return Number.isFinite(parsed.getTime()) ? parsed : null;
   }
   return null;
