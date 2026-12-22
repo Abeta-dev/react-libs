@@ -15,9 +15,9 @@ npm install @abeta.dev/core
 
 | Subpath | Runtime Tier | Directive | Contents |
 | :--- | :--- | :--- | :--- |
-| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`) |
+| `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `safeImageUrl`, `safeOAuthRedirectUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `toMinorStrict`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost` with opt-in `adaptivePrecision`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates` with Map traversal & `invalidDateValue`, `createServerClockOffsetTracker` with `deadbandMs`) |
 | `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` (includes `createOfflineRetryQueue`, `computeOfflineBackoffMs`, and `createEphemeralBlobRegistry`) |
-| `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue` (opt-in `retainFailed` FSM, scheduled exponential backoff timer, in-flight discard tombstones, `retryItem`/`discardItem`, and `scope`/`clearScope`/`clearAll`), `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` |
+| `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue` (opt-in `retainFailed` FSM, scheduled exponential backoff timer, in-flight discard tombstones, `retryItem`/`discardItem`, and `scope`/`clearScope`/`clearAll`), `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` (roving tabindex + optional global `listenOnWindow` shortcuts) |
 
 ## Usage
 
@@ -27,6 +27,12 @@ npm install @abeta.dev/core
 import {
   cn,
   safeHttpUrl,
+  safeImageUrl,
+  safeOAuthRedirectUrl,
+  toMinorStrict,
+  formatUnitCost,
+  normalizeDecodedDates,
+  createServerClockOffsetTracker,
   buildCsv,
   buildXlsxBlob,
   createOfflineRetryQueue,
@@ -62,4 +68,33 @@ initPwaInstallCapture();
 // Inspectable offline queue with backoff, discard tombstones, and multi-tenant scoping:
 // const { queue, pendingCount, failedCount, retryItem, discardItem, clearScope, clearAll } =
 //   useOfflineQueue({ retainFailed: true, baseBackoffMs: 1000, maxBackoffMs: 30_000, scope: tenantId, syncHandler });
+```
+
+### SPA Chunk-Load Recovery & Resilient Lazy Routes
+
+```tsx
+"use client";
+
+import { createChunkRecoveryHandler, importWithRetry } from "@abeta.dev/core/utils";
+import { lazyWithRetry } from "@abeta.dev/core/hooks";
+
+// Share one recovery handler across global listeners and lazy routes:
+// - Skips reload while `navigator.onLine === false` (`reason: "offline"`, opt out via `checkOnline: false`)
+//   and auto-recovers once `"online"` fires (opt out via `recoverOnOnline: false`)
+// - Falls back to bounded cross-reload `window.name` persistence (non-clobbering, fail-closed if occupied
+//   on default `location.reload()`) and a bounded in-memory map when `sessionStorage` throws or is unavailable
+const recoveryHandler = createChunkRecoveryHandler({ cooldownMs: 30_000 });
+const detach = recoveryHandler.attachWindowListeners();
+
+// Keeps React Suspense fallbacks mounted while browser navigation reloads (`hangOnReload: true` by default).
+// Set `hangOnReload: false` to rethrow immediately after triggering reload (e.g. in unit tests).
+const SettingsRoute = lazyWithRetry(() => import("./routes/settings"), {
+  retries: 2,
+  recoveryHandler,
+});
+
+// Or wrap arbitrary dynamic imports directly:
+const mod = await importWithRetry(() => import("./heavy-module"), {
+  recoveryHandler,
+});
 ```

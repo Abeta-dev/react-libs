@@ -76,7 +76,7 @@ Anchored to a **4px base grid** (`--radius: 0.5rem`, `--page-padding: 1.5rem`):
 
 ## Components
 
-Every interactive surface across `@abeta.dev/ui` (48 standalone leaf micro-bundles incl. 21 zero-Radix leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
+Every interactive surface across `@abeta.dev/ui` (50 standalone leaf micro-bundles incl. 27 zero-Radix leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
 
 | Component Family | Key Primitives | Surface & Accessibility Contract |
 | :--- | :--- | :--- |

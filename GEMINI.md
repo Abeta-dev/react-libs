@@ -46,10 +46,10 @@ The repository consists of 8 domain packages under `packages/*` and an omnibus r
 react-libs/
 ├── packages/
 │   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
-│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 21 zero-Radix leaves, 48 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 27 zero-Radix leaves, 50 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
-│   ├── auth/      # @abeta.dev/auth (Headless AuthClient, createAuthenticatedFetch, decodeJwtPayload/isTokenExpired, createPermissionEvaluator, CSRF, semantic-token AuthCard)
+│   ├── auth/      # @abeta.dev/auth (Headless AuthClient, ./core PKCE/JWT/RBAC/impersonation, ./react, zero-Radix ./impersonation-banner, CSRF, semantic-token AuthCard)
 │   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine, createRuntimeErrorWatchdog + 'use client' ./react hooks/trackers)
 │   ├── push/      # @abeta.dev/push (Zero-dep W3C Web Push VAPID + isolated ./fcm + ./sw + 'use client' ./react SSE Inbox UI)
 │   └── mcp/       # @abeta.dev/mcp (Zero-dependency offline-first stdio MCP server & SDK: abeta-mcp)

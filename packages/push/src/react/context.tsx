@@ -206,9 +206,10 @@ function useInboxStreamEffect(
         setIsStreamConnected,
       });
 
-    if (client.transport.getStreamInit) {
-      const getInit = client.transport.getStreamInit;
-      return startAuthenticatedSseStream(getInit, {
+    const transport = client.transport;
+    const getStreamInit = transport.getStreamInit;
+    if (getStreamInit) {
+      return startAuthenticatedSseStream((opts) => getStreamInit.call(transport, opts), {
         onOpen: () => setIsStreamConnected(true),
         onEvent: dispatch,
         onError: () => setIsStreamConnected(false),

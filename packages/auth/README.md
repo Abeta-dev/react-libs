@@ -18,7 +18,7 @@ Backend-agnostic authentication engine and React 19 UI primitives featuring an i
 npm install @abeta.dev/auth
 ```
 
-If you import from `@abeta.dev/auth` or `@abeta.dev/auth/react`, ensure compatible React peers are installed:
+If you import from `@abeta.dev/auth`, `@abeta.dev/auth/react`, or `@abeta.dev/auth/impersonation-banner`, ensure compatible React peers are installed:
 
 ```bash
 npm install react@^19.0.0 react-dom@^19.0.0
@@ -30,8 +30,9 @@ npm install react@^19.0.0 react-dom@^19.0.0
 
 | Entrypoint | Runtime | `'use client'` | Exports |
 | :--- | :--- | :---: | :--- |
-| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `AuthClientLike`, `createAuthenticatedFetch`, `AuthClientError`, `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`, `FeatureFlagDecision`, `FeatureFlagMap`, `ImpersonationClaim`, `ImpersonationMode`) |
+| `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `AuthClientLike`, `createAuthenticatedFetch`, `AuthClientError`, RFC 7636 PKCE & OAuth URL helpers (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`), `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`, `getImpersonationRemainingMs`, `IMPERSONATION_HEADERS`, `IMPERSONATION_ERROR_CODES`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`, `FeatureFlagDecision`, `FeatureFlagMap`, `ImpersonationClaim`, `ImpersonationMode`) |
 | `@abeta.dev/auth/react` | React 18 & 19 | Yes | `AuthClientProvider`, `AuthClientLike`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth`, `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`, `ImpersonationBanner` |
+| `@abeta.dev/auth/impersonation-banner` | React 18 & 19 (Zero-Radix leaf) | Yes | Standalone zero-Radix `ImpersonationBanner` (`showActor`, `labels`, countdown, `onExpired`, `blockedMessage`, `placement`) plus `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, `ImpersonationMode` |
 | `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT/permission/feature-flag/impersonation utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`) |
 | `@abeta.dev/auth/core/use-click-backpressure` | React 18 & 19 | Yes | Standalone `useClickBackpressure` hook preventing double-submits and rapid click bursts |
 
@@ -80,7 +81,7 @@ const response = await api.fetch("/v1/orders", {
 });
 ```
 
-### 2. Browser-Safe JWT & RBAC Policy Helpers (`@abeta.dev/auth/core`)
+### 2. Browser-Safe JWT, PKCE, OAuth URL & RBAC Policy Helpers (`@abeta.dev/auth/core`)
 
 ```ts
 import {
@@ -88,6 +89,10 @@ import {
   isTokenExpired,
   getTokenSecondsRemaining,
   createPermissionEvaluator,
+  generateOAuthState,
+  generateCodeVerifier,
+  generateCodeChallenge,
+  isValidRedirectUrl,
 } from "@abeta.dev/auth/core";
 
 const claims = decodeJwtPayload<{ role: string; exp: number }>(accessToken);
@@ -102,9 +107,39 @@ const policy = createPermissionEvaluator({
 
 policy.can("documents:write");
 policy.hasFeature("audit_logs");
+
+// RFC 7636 PKCE & open-redirect validation (zero React, SSR/Node-safe)
+const state = generateOAuthState();
+const codeVerifier = generateCodeVerifier();
+const codeChallenge = await generateCodeChallenge(codeVerifier);
+const safeTarget = isValidRedirectUrl(nextUrl, ["https://app.example.com"]) ? nextUrl : "/dashboard";
 ```
 
-### 3. React Subscription with `AuthClientProvider` (`@abeta.dev/auth/react`)
+### 3. Standalone Zero-Radix `ImpersonationBanner` Leaf (`@abeta.dev/auth/impersonation-banner`)
+
+```tsx
+"use client";
+
+import { ImpersonationBanner } from "@abeta.dev/auth/impersonation-banner";
+import { parseImpersonationClaim } from "@abeta.dev/auth/core";
+
+export function ImpersonationBar({ jwtPayload, onExit }: { jwtPayload: Record<string, unknown>; onExit: () => Promise<void> }) {
+  const claim = parseImpersonationClaim(jwtPayload);
+  if (!claim) return null;
+
+  return (
+    <ImpersonationBanner
+      claim={claim}
+      subjectLabel="Target Workspace"
+      showActor={false}
+      placement="top"
+      onExit={onExit}
+    />
+  );
+}
+```
+
+### 4. React Subscription with `AuthClientProvider` (`@abeta.dev/auth/react`)
 
 ```tsx
 "use client";
@@ -131,7 +166,7 @@ export function AppRoot({ children }: { children: React.ReactNode }) {
 }
 ```
 
-### 3. Drop-In Authentication UI Forms (`@abeta.dev/auth`)
+### 5. Drop-In Authentication UI Forms (`@abeta.dev/auth`)
 
 Use the pre-built accessible forms (`AuthCard`, `LoginForm`, `SignUpForm`, `OtpForm`, `OAuthButtonGroup`) inside `AuthProvider`:
 
@@ -192,7 +227,7 @@ The application adapter maps its backend's `{ data }` / `{ error }` envelope to 
 
 OAuth and OTP are capability descriptors only. Unsupported capabilities are absent or reported as `{ supported: false }`; the package supplies no success-returning provider or OTP stub.
 
-Use `@abeta.dev/auth/core` for non-React/browser-neutral applications. It has no React runtime dependency and its output deliberately has no `'use client'` directive. `@abeta.dev/auth` and `@abeta.dev/auth/react` are React entrypoints: install compatible `react` and `react-dom` before importing either. The React peer metadata is optional so a core-only consumer is not forced to install React, not because the React entrypoints may run without it.
+Use `@abeta.dev/auth/core` for non-React/browser-neutral applications. It has no React runtime dependency and its output deliberately has no `'use client'` directive. `@abeta.dev/auth`, `@abeta.dev/auth/react`, and `@abeta.dev/auth/impersonation-banner` are React entrypoints: install compatible `react` and `react-dom` before importing them. `@abeta.dev/auth/impersonation-banner` is a standalone zero-Radix leaf requiring no `@radix-ui/*` packages or `@abeta.dev/ui`. The React peer metadata is optional so a core-only consumer is not forced to install React, not because the React entrypoints may run without it.
 
 Use `@abeta.dev/auth/react` for `AuthClientProvider` and `useAuthClientSnapshot`. The provider subscribes to a caller-owned client and does not create or destroy it, which keeps React StrictMode remounts from duplicating lifecycle work.
 

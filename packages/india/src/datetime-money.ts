@@ -106,8 +106,7 @@ function toIstParts(date: Date): { year: number; month: number; day: number } {
   };
 }
 
-function groupIndianInteger(whole: number): string {
-  const digits = whole >= 1e21 ? BigInt(whole).toString() : String(whole);
+function groupIndianDigits(digits: string): string {
   if (digits.length <= 3) {
     return digits;
   }
@@ -197,21 +196,30 @@ export function paiseToRupees(paise: number): number {
 }
 
 /**
- * Formats integer paise into Indian `3-2-2` grouped INR strings (`₹12,34,567.89`,
- * `-₹500`, `₹23,999.50`) using pure integer arithmetic with zero floating-point drift.
+ * Formats integer paise (`number` or `bigint`) into Indian `3-2-2` grouped INR strings
+ * (`₹12,34,567.89`, `-₹500`, `₹23,999.50`) using pure integer arithmetic with zero
+ * floating-point drift (including exact `bigint` amounts beyond `Number.MAX_SAFE_INTEGER`).
  */
-export function formatPaiseInr(paise: number, options?: FormatPaiseInrOptions): string {
+export function formatPaiseInr(
+  paise: number | bigint,
+  options?: FormatPaiseInrOptions
+): string {
   const showZero = options?.showZeroDecimals === true;
-  if (typeof paise !== "number" || !Number.isFinite(paise)) {
+  let intPaise: bigint;
+  if (typeof paise === "bigint") {
+    intPaise = paise;
+  } else if (typeof paise === "number" && Number.isFinite(paise)) {
+    intPaise = BigInt(Math.trunc(paise));
+  } else {
     return showZero ? "₹0.00" : "₹0";
   }
-  const intPaise = Math.trunc(paise);
-  const sign = intPaise < 0 ? "-" : "";
-  const absPaise = Math.abs(intPaise);
-  const wholeRupees = Math.floor(absPaise / 100);
-  const remPaise = absPaise % 100;
-  const decimals = remPaise > 0 || showZero ? `.${String(remPaise).padStart(2, "0")}` : "";
-  return `${sign}₹${groupIndianInteger(wholeRupees)}${decimals}`;
+  const sign = intPaise < 0n ? "-" : "";
+  const absPaise = intPaise < 0n ? -intPaise : intPaise;
+  const wholeRupees = absPaise / 100n;
+  const remPaise = absPaise % 100n;
+  const decimals =
+    remPaise > 0n || showZero ? `.${remPaise.toString().padStart(2, "0")}` : "";
+  return `${sign}₹${groupIndianDigits(wholeRupees.toString())}${decimals}`;
 }
 
 /**

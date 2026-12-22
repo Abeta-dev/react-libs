@@ -1,7 +1,7 @@
 import type * as React from "react";
 import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { SHEET_FORBIDDEN_KEYS } from "./prefs-storage";
-import { SELECT_COLUMN_ID, type DataSheetColumnMeta } from "./types";
+import { SELECT_COLUMN_ID, type DataSheetColumnMeta, type SheetSortValue } from "./types";
 
 /**
  * Simple, TanStack-free column description. Convert with {@link createSheetColumns}
@@ -36,12 +36,26 @@ export interface SheetColumn<TData, TValue = unknown> {
   sortable?: boolean | undefined;
   /** Allow hiding via the column picker (default: `true`). */
   hideable?: boolean | undefined;
+  /** Initial visibility on first load when no persisted user override exists (default: `true`). */
+  defaultVisible?: boolean | undefined;
   /** Custom cell renderer (`sourceIndex` is the zero-based index in the source `data` array). */
   render?: ((value: TValue, row: TData, sourceIndex: number) => React.ReactNode) | undefined;
   /** Plain value used for export and range copy (defaults to the accessor value). */
   exportValue?: ((row: TData) => unknown) | undefined;
+  /** Exclude this column from CSV/TSV exports and range copies (default: `false`). */
+  excludeFromExport?: boolean | undefined;
   /** Footer content or computed footer. */
   footer?: React.ReactNode | ((rows: readonly TData[]) => React.ReactNode) | undefined;
+  /** Plain summary footer value emitted at the bottom of exported CSV/TSV when defined. */
+  footerExport?: string | ((rows: readonly TData[]) => string) | undefined;
+  /** Custom comparable value extractor used for sorting this column. */
+  sortValue?: ((row: TData) => SheetSortValue) | undefined;
+  /** Native tooltip (`title`) shown on the column header cell. */
+  headerTitle?: string | undefined;
+  /** Additional class names applied to body cells (`<td>`) in this column. */
+  className?: string | undefined;
+  /** Additional class names applied to the header cell (`<th>`) in this column. */
+  headerClassName?: string | undefined;
   /**
    * Metadata hint marking the column as editable (sets `data-editable="true"` on body cells;
    * pair with `Editable*Cell` in `render` to enable F2/Enter inline editing, or set `false` to block it).
@@ -115,6 +129,19 @@ function readOwnRowProperty<TData>(row: TData, key: string): unknown {
   return Object.getOwnPropertyDescriptor(row, key)?.value;
 }
 
+/** Deterministic comparator for `sortValue` extractors (null/undefined/NaN sort last in ascending order). */
+export function compareSortValues(a: SheetSortValue, b: SheetSortValue): number {
+  const aMissing = a == null || (typeof a === "number" && Number.isNaN(a));
+  const bMissing = b == null || (typeof b === "number" && Number.isNaN(b));
+  if (aMissing && bMissing) return 0;
+  if (aMissing) return 1;
+  if (bMissing) return -1;
+  if (typeof a === "number" && typeof b === "number") {
+    return a - b;
+  }
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+}
+
 function toMeta<TData, TValue>(column: SheetColumn<TData, TValue>): DataSheetColumnMeta<TData> {
   const meta: DataSheetColumnMeta<TData> = {};
   if (column.pin) meta.pinned = column.pin;
@@ -125,6 +152,13 @@ function toMeta<TData, TValue>(column: SheetColumn<TData, TValue>): DataSheetCol
     column.exportHeader ?? (typeof column.header === "string" ? column.header : undefined);
   if (exportHeader !== undefined) meta.exportHeader = exportHeader;
   if (column.footer !== undefined) meta.footerValue = column.footer;
+  if (column.defaultVisible !== undefined) meta.defaultVisible = column.defaultVisible;
+  if (column.excludeFromExport !== undefined) meta.excludeFromExport = column.excludeFromExport;
+  if (column.footerExport !== undefined) meta.footerExport = column.footerExport;
+  if (column.sortValue) meta.sortValue = column.sortValue;
+  if (column.headerTitle !== undefined) meta.headerTitle = column.headerTitle;
+  if (column.className !== undefined) meta.className = column.className;
+  if (column.headerClassName !== undefined) meta.headerClassName = column.headerClassName;
   return meta;
 }
 
@@ -133,19 +167,27 @@ function toColumnDef<TData>(
   index: number
 ): ColumnDef<TData, unknown> {
   const id = resolveColumnId(column, index);
-  const { accessor, render } = column;
+  const { accessor, render, sortValue } = column;
   const header: ColumnDef<TData, unknown>["header"] =
     typeof column.header === "string" ? column.header : () => column.header;
+  const enableSorting = column.sortable ?? Boolean(sortValue);
 
-  const base = {
+  const base: ColumnDef<TData, unknown> = {
     id,
     header,
-    enableSorting: column.sortable === true,
+    enableSorting,
     enableHiding: column.hideable !== false,
     meta: toMeta(column),
     ...(column.width !== undefined ? { size: column.width } : {}),
     ...(column.minWidth !== undefined ? { minSize: column.minWidth } : {}),
     ...(column.maxWidth !== undefined ? { maxSize: column.maxWidth } : {}),
+    ...(sortValue
+      ? {
+          sortDescFirst: false,
+          sortingFn: (rowA, rowB) =>
+            compareSortValues(sortValue(rowA.original), sortValue(rowB.original)),
+        }
+      : {}),
     ...(render
       ? {
           cell: ({ getValue, row }: CellContext<TData, unknown>) =>
@@ -166,7 +208,13 @@ function toColumnDef<TData>(
       accessorFn: (row: TData, sourceIndex: number) => accessor(row, sourceIndex),
     } satisfies ColumnDef<TData, unknown>;
   }
-  return base satisfies ColumnDef<TData, unknown>;
+  if (sortValue) {
+    return {
+      ...base,
+      accessorFn: () => undefined,
+    } satisfies ColumnDef<TData, unknown>;
+  }
+  return base;
 }
 
 /**

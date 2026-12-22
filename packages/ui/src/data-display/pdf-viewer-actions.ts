@@ -4,11 +4,17 @@
  * by PdfCanvasViewer & PdfViewer.
  */
 
+import { DEFAULT_PDF_VIEWER_LABELS } from "./pdf-labels";
+
 export interface PdfDocumentSecurityOptions {
   enableScripting: boolean;
   isEvalSupported: boolean;
   disableAutoFetch: boolean;
   disableRange: boolean;
+  disableStream: boolean;
+  enableXfa: boolean;
+  useSystemFonts: boolean;
+  withCredentials: boolean;
 }
 
 export const SANDBOXED_PDF_DOCUMENT_OPTIONS: Readonly<PdfDocumentSecurityOptions> = Object.freeze({
@@ -16,6 +22,10 @@ export const SANDBOXED_PDF_DOCUMENT_OPTIONS: Readonly<PdfDocumentSecurityOptions
   isEvalSupported: false,
   disableAutoFetch: true,
   disableRange: true,
+  disableStream: true,
+  enableXfa: false,
+  useSystemFonts: false,
+  withCredentials: false,
 });
 
 /** Maximum backing canvas edge length (px) to stay within iOS Safari / WebKit limits. */
@@ -119,12 +129,15 @@ export type PdfJsDocumentInitParameters = {
   withCredentials?: boolean | undefined;
   password?: string | undefined;
   enableScripting?: boolean | undefined;
+  enableXfa?: boolean | undefined;
   isEvalSupported?: boolean | undefined;
+  useSystemFonts?: boolean | undefined;
   disableAutoFetch?: boolean | undefined;
   disableRange?: boolean | undefined;
   disableStream?: boolean | undefined;
   cMapUrl?: string | undefined;
   cMapPacked?: boolean | undefined;
+  iccUrl?: string | undefined;
   standardFontDataUrl?: string | undefined;
   wasmUrl?: string | undefined;
   docBaseUrl?: string | undefined;
@@ -140,18 +153,48 @@ export interface PdfJsLike extends PdfJsWorkerHost {
   getDocument(source: PdfJsDocumentInitParameters): PdfJsLoadingTask;
 }
 
+const SANDBOXED_URL_OPTION_KEYS = new Set([
+  "cMapUrl",
+  "standardFontDataUrl",
+  "wasmUrl",
+  "iccUrl",
+  "docBaseUrl",
+]);
+
+function copySafeOptions(
+  source: Record<string, unknown>,
+  options: { sanitizeResourceUrls: boolean; omitSourceKeys?: boolean }
+): Record<string, unknown> {
+  const result = new Map<string, unknown>();
+  for (const key of Object.keys(source)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    if (options.omitSourceKeys && (key === "url" || key === "data")) continue;
+    const value = Object.getOwnPropertyDescriptor(source, key)?.value;
+    if (options.sanitizeResourceUrls && SANDBOXED_URL_OPTION_KEYS.has(key)) {
+      if (typeof value === "string" && isSafePdfWorkerSrc(value)) {
+        result.set(key, value.trim());
+      }
+      continue;
+    }
+    result.set(key, value);
+  }
+  return Object.fromEntries(result);
+}
+
 /**
  * Builds document options for `pdfjs-dist` / `react-pdf`.
- * When `sandboxed` is `true` (default), hardened security flags always take precedence.
+ * When `sandboxed` is `true` (default), hardened security flags always take precedence
+ * and external resource URL options (`cMapUrl`, `standardFontDataUrl`, `wasmUrl`, `iccUrl`,
+ * `docBaseUrl`) are restricted to safe relative paths or credential-free `https:` URLs.
  */
 export function getSandboxedPdfOptions(
   sandboxed: boolean = true,
   extraOptions?: Record<string, unknown>
 ): Record<string, unknown> {
-  const base = extraOptions ? { ...extraOptions } : {};
   if (!sandboxed) {
-    return base;
+    return extraOptions ? copySafeOptions(extraOptions, { sanitizeResourceUrls: false }) : {};
   }
+  const base = extraOptions ? copySafeOptions(extraOptions, { sanitizeResourceUrls: true }) : {};
   return {
     ...base,
     ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
@@ -236,6 +279,7 @@ function hasAuthorityUserinfo(url: string): boolean {
 
 function isSafeHttpParsed(parsed: URL, raw: string): boolean {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  if (!/^https?:\/\//i.test(raw)) return false;
   if (!parsed.hostname || parsed.username || parsed.password) return false;
   return !hasAuthorityUserinfo(raw);
 }
@@ -304,8 +348,9 @@ async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string 
     }
   }
   if (!isSafePdfUrl(file) || typeof fetch !== "function") return null;
+  const safeUrl = file.trim();
   try {
-    const res = await fetch(file, { method: "GET" });
+    const res = await fetch(safeUrl, { method: "GET" });
     if (!res.ok || !isPdfMime(res.headers?.get?.("content-type"))) return null;
     const bytes = new Uint8Array(await res.arrayBuffer());
     return hasPdfMagic(bytes)
@@ -336,8 +381,9 @@ export function triggerPdfDownload(file: string | File): void {
   let blobUrl: string | null = null;
   if (typeof file === "string") {
     if (!isSafePdfUrl(file)) return;
-    href = file;
-    const base = file.split(/[?#]/, 1)[0] ?? "";
+    const safeUrl = file.trim();
+    href = safeUrl;
+    const base = safeUrl.split(/[?#]/, 1)[0] ?? "";
     download = base.split("/").pop()?.trim() || "document.pdf";
   } else {
     if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
@@ -437,16 +483,25 @@ export async function triggerPdfPrint(file: string | File): Promise<void> {
 
 export async function buildPdfJsSource(
   file: string | File,
-  documentOptions: Record<string, unknown>
+  documentOptions: Record<string, unknown>,
+  unsafeUrlMessage: string = DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage
 ): Promise<PdfJsDocumentInitParameters> {
+  const cleanOptions = copySafeOptions(documentOptions, {
+    sanitizeResourceUrls: false,
+    omitSourceKeys: true,
+  });
   if (typeof file === "string") {
     if (!isSafePdfUrl(file)) {
-      throw new Error("Unsafe PDF URL");
+      const resolvedMessage =
+        typeof unsafeUrlMessage === "string" && unsafeUrlMessage.trim().length > 0
+          ? unsafeUrlMessage.trim()
+          : DEFAULT_PDF_VIEWER_LABELS.unsafeUrlMessage;
+      throw new Error(resolvedMessage);
     }
-    return { ...documentOptions, url: file };
+    return { ...cleanOptions, url: file.trim() };
   }
   const buffer = await file.arrayBuffer();
-  return { ...documentOptions, data: new Uint8Array(buffer) };
+  return { ...cleanOptions, data: new Uint8Array(buffer) };
 }
 
 function isPlainObject(value: object): value is Record<string, unknown> {

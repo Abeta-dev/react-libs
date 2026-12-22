@@ -39,7 +39,11 @@ export interface DataSheetLabels {
   densityComfortable?: string | undefined;
   densityToggleAriaLabel?: string | undefined;
   exportCsv?: string | undefined;
+  /** Label for the Export CSV button when rows are selected (default: `(n) => "Export CSV (n)"`). */
+  exportCsvSelected?: ((count: number) => string) | undefined;
   copyTsv?: string | undefined;
+  /** Label for the Copy TSV button when rows are selected (default: `(n) => "Copy TSV (n)"`). */
+  copyTsvSelected?: ((count: number) => string) | undefined;
   copiedTsv?: string | undefined;
   selectAllRows?: string | undefined;
   selectRow?: ((rowIndex: number) => string) | undefined;
@@ -62,7 +66,17 @@ export interface DataSheetLabels {
   loadMoreError?: string | undefined;
   /** Screen-reader text for a row tone (non-color cue). Return `""` for neutral. */
   rowTone?: ((tone: DataSheetRowTone) => string) | undefined;
+  /** Screen-reader status text announced while `loading` is `true` (default: `"Loading rows…"`). */
+  loading?: string | undefined;
+  /** Label for the retry action rendered when `error` and `onRetry` are provided (default: `"Retry"`). */
+  retry?: string | undefined;
 }
+
+/** Comparable primitive returned by column `sortValue` extractors. */
+export type SheetSortValue = string | number | null | undefined;
+
+/** Error value accepted by `DataSheetProps.error` and `SheetGridProps.error`. */
+export type DataSheetError = string | React.ReactNode;
 
 /** Semantic row tone. Always paired with a non-color cue (border style + screen-reader text). */
 export type DataSheetRowTone = "neutral" | "success" | "warning" | "danger" | "info";
@@ -90,7 +104,9 @@ export const DEFAULT_DATA_SHEET_LABELS: ResolvedDataSheetLabels = {
   densityComfortable: "Comfortable",
   densityToggleAriaLabel: "Toggle row density",
   exportCsv: "Export CSV",
+  exportCsvSelected: (count: number) => `Export CSV (${count})`,
   copyTsv: "Copy TSV",
+  copyTsvSelected: (count: number) => `Copy TSV (${count})`,
   copiedTsv: "Copied",
   selectAllRows: "Select all rows",
   selectRow: (rowIndex: number) => `Select row ${rowIndex + 1}`,
@@ -107,6 +123,8 @@ export const DEFAULT_DATA_SHEET_LABELS: ResolvedDataSheetLabels = {
   allRowsLoaded: "All rows loaded",
   loadMoreError: "Failed to load more rows. Try again.",
   rowTone: (tone: DataSheetRowTone) => DEFAULT_ROW_TONE_LABELS.get(tone) ?? "",
+  loading: "Loading rows\u2026",
+  retry: "Retry",
 };
 
 export function resolveDataSheetLabels(
@@ -139,6 +157,20 @@ export interface DataSheetColumnMeta<TData = unknown> {
   exportHeader?: string | undefined;
   /** Optional sticky totals footer cell renderer or static node. */
   footerValue?: React.ReactNode | ((rows: readonly TData[]) => React.ReactNode) | undefined;
+  /** Initial visibility on first load when no persisted user override exists (default: `true`). */
+  defaultVisible?: boolean | undefined;
+  /** Exclude this column from CSV/TSV exports and range copies (default: `false`). */
+  excludeFromExport?: boolean | undefined;
+  /** Plain summary footer value emitted at the bottom of exported CSV/TSV when defined. */
+  footerExport?: string | ((rows: readonly TData[]) => string) | undefined;
+  /** Custom comparable value extractor used for sorting this column. */
+  sortValue?: ((row: TData) => SheetSortValue) | undefined;
+  /** Native tooltip (`title`) shown on the column header cell. */
+  headerTitle?: string | undefined;
+  /** Additional class names applied to body cells (`<td>`) in this column. */
+  className?: string | undefined;
+  /** Additional class names applied to the header cell (`<th>`) in this column. */
+  headerClassName?: string | undefined;
 }
 
 export interface SheetPersistedState {
@@ -172,6 +204,10 @@ export interface DataSheetProps<TData> {
   storageAdapter?: SheetStorageAdapter | undefined;
   /** Initial row density when no persisted preference exists (default: `"comfortable"`). */
   defaultDensity?: SheetDensity | undefined;
+  /** Initial column visibility overrides when no persisted preference exists (merged over `SheetColumn.defaultVisible`). */
+  defaultVisibility?: VisibilityState | undefined;
+  /** Proportionally scales non-resized columns to fill wide container widths via SSR-safe `ResizeObserver` (default: `false`). */
+  fillWidth?: boolean | undefined;
   /** Initial sorting state. */
   initialSorting?: SortingState | undefined;
   /** Show search filter input in toolbar (default: `true`). */
@@ -192,6 +228,22 @@ export interface DataSheetProps<TData> {
    * Explicit legacy props win over the shorthand when both are provided.
    */
   selection?: DataSheetSelection | undefined;
+  /** Predicate controlling which rows can be selected (disables checkbox & excludes from Select-All and Shift+Click range selection). */
+  isRowSelectable?: ((row: TData) => boolean) | undefined;
+  /** Displays accessible skeleton rows inside the grid while initial data is loading (default: `false`). */
+  loading?: boolean | undefined;
+  /** Number of skeleton rows rendered while `loading` is `true` (default: `5`). */
+  skeletonRows?: number | undefined;
+  /** Error message or node displayed inside the grid (`role="alert"`) when loading fails. */
+  error?: DataSheetError | undefined;
+  /** Optional retry handler rendered as an accessible button alongside `error`. */
+  onRetry?: (() => void) | undefined;
+  /** Custom empty-state content rendered when `data` is empty (and no search filter is active). */
+  empty?: React.ReactNode | undefined;
+  /** Optional extra controls rendered on the left side of the toolbar. */
+  toolbarLeft?: React.ReactNode | undefined;
+  /** Additional class name (or per-row callback) applied to body `<tr>` rows. */
+  rowClassName?: string | ((row: TData, index: number) => string | undefined) | undefined;
   /** Append rows on demand. Invoked by the button, or by ArrowDown/PageDown/Ctrl+End on the last row (when unfiltered). */
   loadMore?: (() => void | Promise<unknown>) | undefined;
   /** Whether more rows can be loaded (default: `false`; the visual footer hides when idle with no more rows while keeping the live region mounted). */
@@ -202,7 +254,8 @@ export interface DataSheetProps<TData> {
   onLoadMoreError?: ((error: unknown) => void) | undefined;
   /**
    * Maps a row to a tone (`index` is the zero-based visible display row index in the sorted/filtered grid).
-   * Rendered with a border-style cue and screen-reader text on the first data cell, never color alone.
+   * Tints the full row (with opaque composited backgrounds on desktop pinned cells), pairs a
+   * left border-style cue on cell 0, and adds screen-reader text on the first data cell — never color alone.
    */
   getRowTone?: ((row: TData, index: number) => DataSheetRowTone | undefined) | undefined;
   /** Controlled row selection state. */
