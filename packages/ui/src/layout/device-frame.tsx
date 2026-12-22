@@ -108,23 +108,27 @@ export const DeviceFrame = React.forwardRef<HTMLElement, DeviceFrameProps>(
       scrollable = true,
       className,
       "aria-label": ariaLabelProp,
+      "aria-labelledby": ariaLabelledByProp,
       ...props
     },
     ref
   ) {
     const defaultLabel = variant === "tablet" ? "Tablet preview" : "Phone preview";
-    const resolvedLabel = ariaLabel ?? ariaLabelProp ?? title ?? defaultLabel;
+    const resolvedLabel = ariaLabelledByProp
+      ? undefined
+      : (ariaLabel ?? ariaLabelProp ?? title ?? defaultLabel);
     const dims = getFrameDimensionClasses(variant, orientation);
 
     return (
       <section
         ref={ref}
         aria-label={resolvedLabel}
+        aria-labelledby={ariaLabelledByProp}
         data-slot="device-frame"
         data-variant={variant}
         data-orientation={orientation}
         className={cn(
-          "relative mx-auto shrink-0 border-2 border-border bg-muted shadow-lg ring-1 ring-border/60",
+          "relative mx-auto min-w-0 shrink-0 border-2 border-border bg-muted shadow-lg ring-1 ring-border/60",
           dims.outer,
           className
         )}
@@ -133,7 +137,7 @@ export const DeviceFrame = React.forwardRef<HTMLElement, DeviceFrameProps>(
         <div
           data-slot="device-frame-screen"
           className={cn(
-            "flex w-full flex-col overflow-hidden border border-border bg-background text-foreground",
+            "flex min-w-0 w-full flex-col overflow-hidden border border-border bg-background text-foreground",
             dims.screen
           )}
         >
@@ -156,10 +160,14 @@ export const DeviceFrame = React.forwardRef<HTMLElement, DeviceFrameProps>(
 
           <div
             data-slot="device-frame-viewport"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Required for WCAG 2.1.1 scrollable region keyboard access
+            tabIndex={scrollable ? 0 : undefined}
             className={cn(
               "min-h-0 flex-1 bg-background text-foreground",
+              scrollable
+                ? "overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                : "overflow-hidden",
               dims.viewport,
-              scrollable ? "overflow-y-auto" : "overflow-hidden",
               viewportClassName
             )}
           >

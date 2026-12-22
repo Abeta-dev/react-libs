@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.35.0] - 2026-12-22
+
+### Changed
+- Lockstep `0.35.0` minor release alignment for `@abeta.dev/*` ecosystem (re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` covering 50 `@abeta.dev/ui` leaf micro-bundles / 27 zero-Radix leaves, `@abeta.dev/auth/impersonation-banner` + core PKCE, `@abeta.dev/push` authenticated SSE & leader election, `@abeta.dev/ui/data-sheet` enterprise parity props, and `@abeta.dev/core` offline-queue FSM, money/date/clock/url helpers & ephemeral blob registry).
+
 ## [0.34.0] - 2026-12-21
 
 ### Changed

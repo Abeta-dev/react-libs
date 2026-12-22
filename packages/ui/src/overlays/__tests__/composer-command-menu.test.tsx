@@ -137,4 +137,35 @@ describe("ComposerCommandMenu", () => {
     const axeRes = await axe.run(container);
     expect(axeRes.violations).toEqual([]);
   });
+
+  it("skips a leading disabled item for default active selection and clears selection when all items are disabled", () => {
+    const { rerender } = render(
+      <ComposerCommandMenu
+        id="lead-disabled"
+        items={[
+          { id: "d1", label: "Disabled First", disabled: true },
+          { id: "e1", label: "Enabled Second" },
+        ]}
+        onSelect={() => {}}
+      />
+    );
+
+    const options = screen.getAllByRole("option");
+    expect(options[0]).toHaveAttribute("aria-selected", "false");
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("listbox")).toHaveAttribute(
+      "aria-activedescendant",
+      getComposerCommandOptionId("lead-disabled", 1)
+    );
+
+    rerender(
+      <ComposerCommandMenu
+        id="all-disabled"
+        items={[{ id: "d1", label: "Only Disabled", disabled: true }]}
+        onSelect={() => {}}
+      />
+    );
+    expect(screen.getByRole("option")).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("listbox")).not.toHaveAttribute("aria-activedescendant");
+  });
 });

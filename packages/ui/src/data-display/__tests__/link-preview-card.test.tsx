@@ -111,4 +111,34 @@ describe("LinkPreviewCard", () => {
     const axeRes = await axe.run(container);
     expect(axeRes.violations).toEqual([]);
   });
+
+  it("enforces https-only image/favicon sanitization by default via safeImageUrl and preserves noopener noreferrer on _blank", () => {
+    const { container, rerender } = render(
+      <LinkPreviewCard
+        url="https://example.com/article"
+        title="Article"
+        imageUrl="http://cdn.example.com/insecure.png"
+        faviconUrl="https://cdn.example.com/\\bad.ico"
+        rel="external"
+      />
+    );
+
+    // Cleartext http:// image and backslash favicon blocked by default safeImageUrl({ httpsOnly: true })
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(screen.getByRole("link")).toHaveAttribute("rel", "external noopener noreferrer");
+
+    // Explicit opt-in allowHttpImages permits http:// image while still rejecting backslashes
+    rerender(
+      <LinkPreviewCard
+        url="https://example.com/article"
+        title="Article"
+        imageUrl="http://cdn.example.com/allowed.png"
+        faviconUrl="https://cdn.example.com/\\bad.ico"
+        allowHttpImages
+      />
+    );
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute("src", "http://cdn.example.com/allowed.png");
+  });
 });

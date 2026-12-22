@@ -150,6 +150,16 @@ function findNextEnabledIndex<TItem extends ComposerCommandItem>(
   return -1;
 }
 
+function resolveEnabledActiveIndex<TItem extends ComposerCommandItem>(
+  ordered: ReadonlyArray<IndexedItem<TItem>>,
+  rawIndex: number
+): number {
+  if (ordered.length === 0) return -1;
+  const clamped = Math.max(0, Math.min(rawIndex, ordered.length - 1));
+  if (!ordered.at(clamped)?.item.disabled) return clamped;
+  return findNextEnabledIndex(ordered, -1, "next");
+}
+
 function handleMenuKeyDown<TItem extends ComposerCommandItem>(
   event: React.KeyboardEvent<HTMLDivElement>,
   params: {
@@ -215,6 +225,10 @@ function CommandOptionRow<TItem extends ComposerCommandItem>({
   onSelect: () => void;
 }) {
   const { item, flatIndex } = entry;
+  const isActive = active && !item.disabled;
+  const secondaryTextClass = isActive
+    ? "text-abeta-accent-hover-foreground/80"
+    : "text-muted-foreground";
   return (
     <button
       ref={(el) => registerOption(flatIndex, el)}
@@ -223,10 +237,10 @@ function CommandOptionRow<TItem extends ComposerCommandItem>({
       role="option"
       tabIndex={-1}
       disabled={item.disabled}
-      aria-selected={active}
+      aria-selected={isActive}
       aria-disabled={item.disabled || undefined}
       data-slot="composer-command-option"
-      data-active={active ? "true" : "false"}
+      data-active={isActive ? "true" : "false"}
       onMouseDown={(event) => event.preventDefault()}
       onMouseEnter={() => {
         if (!item.disabled) onHover();
@@ -238,7 +252,7 @@ function CommandOptionRow<TItem extends ComposerCommandItem>({
         "flex min-h-11 w-full cursor-pointer items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors sm:min-h-9",
         "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active
+        isActive
           ? "bg-abeta-accent-hover text-abeta-accent-hover-foreground"
           : "text-popover-foreground hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground"
       )}
@@ -246,7 +260,7 @@ function CommandOptionRow<TItem extends ComposerCommandItem>({
       <span className="flex min-w-0 flex-1 items-start gap-2">
         {item.icon ? (
           <span
-            className="mt-0.5 inline-flex shrink-0 items-center text-muted-foreground"
+            className={cn("mt-0.5 inline-flex shrink-0 items-center", secondaryTextClass)}
             aria-hidden="true"
           >
             {item.icon}
@@ -256,20 +270,25 @@ function CommandOptionRow<TItem extends ComposerCommandItem>({
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm font-medium">{item.label}</span>
             {item.shortcut ? (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  "shrink-0 rounded px-1.5 py-0.5 font-mono text-xs",
+                  isActive ? "bg-current/10 text-current" : "bg-muted text-muted-foreground"
+                )}
+              >
                 {item.shortcut}
               </span>
             ) : null}
           </span>
           {item.description ? (
-            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            <span className={cn("mt-0.5 block truncate text-xs", secondaryTextClass)}>
               {item.description}
             </span>
           ) : null}
         </span>
       </span>
       {item.trailing ? (
-        <span className="shrink-0 text-xs text-muted-foreground">{item.trailing}</span>
+        <span className={cn("shrink-0 text-xs", secondaryTextClass)}>{item.trailing}</span>
       ) : null}
     </button>
   );
@@ -385,8 +404,7 @@ export function ComposerCommandMenu<TItem extends ComposerCommandItem = Composer
   const [uncontrolledIndex, setUncontrolledIndex] = React.useState<number>(defaultActiveIndex);
   const isControlled = controlledActiveIndex !== undefined;
   const rawActiveIndex = isControlled ? controlledActiveIndex : uncontrolledIndex;
-  const clampedActiveIndex =
-    ordered.length === 0 ? -1 : Math.max(0, Math.min(rawActiveIndex, ordered.length - 1));
+  const clampedActiveIndex = resolveEnabledActiveIndex(ordered, rawActiveIndex);
 
   const registerOption = useActiveOptionScroll(clampedActiveIndex);
   const setActive = React.useCallback(

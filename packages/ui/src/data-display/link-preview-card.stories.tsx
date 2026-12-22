@@ -11,32 +11,34 @@ const meta: Meta<typeof LinkPreviewCard> = {
 export default meta;
 type Story = StoryObj<typeof LinkPreviewCard>;
 
-export const RichPreview: Story = {
-  render: () => {
-    const [dismissed, setDismissed] = React.useState(false);
-    if (dismissed) {
-      return (
-        <button
-          type="button"
-          onClick={() => setDismissed(false)}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
-        >
-          Restore preview
-        </button>
-      );
-    }
+function RichPreviewStory() {
+  const [dismissed, setDismissed] = React.useState(false);
+  if (dismissed) {
     return (
-      <div className="max-w-sm">
-        <LinkPreviewCard
-          url="https://example.com/engineering/design-systems"
-          siteName="Example Engineering"
-          title="Building Zero-Dependency Accessible UI Primitives"
-          description="How semantic tokens, linear parsers, and keyboard navigation keep component libraries fast and WCAG 2.2 AA compliant."
-          onDismiss={() => setDismissed(true)}
-        />
-      </div>
+      <button
+        type="button"
+        onClick={() => setDismissed(false)}
+        className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+      >
+        Restore preview
+      </button>
     );
-  },
+  }
+  return (
+    <div className="max-w-sm">
+      <LinkPreviewCard
+        url="https://example.com/engineering/design-systems"
+        siteName="Example Engineering"
+        title="Building Zero-Dependency Accessible UI Primitives"
+        description="How semantic tokens, linear parsers, and keyboard navigation keep component libraries fast and WCAG 2.2 AA compliant."
+        onDismiss={() => setDismissed(true)}
+      />
+    </div>
+  );
+}
+
+export const RichPreview: Story = {
+  render: () => <RichPreviewStory />,
 };
 
 export const Compact: Story = {

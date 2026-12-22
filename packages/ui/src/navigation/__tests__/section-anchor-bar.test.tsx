@@ -143,7 +143,32 @@ describe("SectionAnchorBar", () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
-  it("degrades safely when IntersectionObserver is unavailable", () => {
+  it("degrades safely when IntersectionObserver is unavailable or rootMargin is invalid, skips disabled initial items, and does not yank scroll on mount", () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    vi.stubGlobal("IntersectionObserver", class ThrowingObserver {
+      constructor() {
+        throw new SyntaxError("Invalid rootMargin");
+      }
+    });
+
+    const leadingDisabled: SectionAnchorItem[] = [
+      { id: "disabled-first", label: "Locked", disabled: true },
+      { id: "enabled-second", label: "Active" },
+    ];
+
+    expect(() => {
+      render(<SectionAnchorBar items={leadingDisabled} scrollSpy scrollSpyRootMargin="bad-margin" />);
+    }).not.toThrow();
+
+    expect(screen.getByRole("button", { name: "Locked" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute("aria-current", "location");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
     vi.stubGlobal("IntersectionObserver", undefined);
     expect(() => {
       render(<SectionAnchorBar items={ITEMS} scrollSpy />);

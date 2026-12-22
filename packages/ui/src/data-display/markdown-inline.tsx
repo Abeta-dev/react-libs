@@ -39,6 +39,7 @@ export interface MarkdownInlineProps
 }
 
 const DEFAULT_MAX_INPUT_CHARS = 16_000;
+const MAX_URL_SCAN_CHARS = 2_048;
 const ESCAPABLE_CHARS = new Set(["\\", "*", "_", "~", "`", "[", "]"]);
 const TRAILING_URL_PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "]", "}", ">", "'", '"']);
 
@@ -46,6 +47,7 @@ interface ScanCache {
   lineEnd: number;
   positions: Map<string, number>;
   noCloseParenLine: number;
+  parenStepsRemaining: number;
 }
 
 function isWhitespaceChar(ch: string): boolean {
@@ -92,9 +94,11 @@ function findNextOnLine(
   src: string,
   from: number,
   delim: string,
-  cache: ScanCache
+  cache: ScanCache,
+  allowEscapes = true
 ): number {
-  const cached = cache.positions.get(delim) ?? -1;
+  const cacheKey = allowEscapes ? delim : `raw:${delim}`;
+  const cached = cache.positions.get(cacheKey) ?? -1;
   if (cached === Infinity) return -1;
   if (cached >= from) {
     return cached < cache.lineEnd ? cached : -1;
@@ -104,21 +108,21 @@ function findNextOnLine(
   while (searchFrom < cache.lineEnd) {
     const found = src.indexOf(delim, searchFrom);
     if (found === -1) {
-      cache.positions.set(delim, Infinity);
+      cache.positions.set(cacheKey, Infinity);
       return -1;
     }
     if (found >= cache.lineEnd) {
-      cache.positions.set(delim, found);
+      cache.positions.set(cacheKey, found);
       return -1;
     }
-    if (isEscapedAt(src, found)) {
+    if (allowEscapes && isEscapedAt(src, found)) {
       searchFrom = found + 1;
       continue;
     }
-    cache.positions.set(delim, found);
+    cache.positions.set(cacheKey, found);
     return found;
   }
-  cache.positions.set(delim, cache.lineEnd);
+  cache.positions.set(cacheKey, cache.lineEnd);
   return -1;
 }
 
@@ -127,13 +131,14 @@ function scanDelimited(
   start: number,
   delim: string,
   cache: ScanCache,
-  requireBoundary = false
+  requireBoundary = false,
+  allowEscapes = true
 ): { text: string; next: number } | null {
   if (requireBoundary && start > 0 && isWordChar(src.charAt(start - 1))) {
     return null;
   }
   const from = start + delim.length;
-  const idx = findNextOnLine(src, from, delim, cache);
+  const idx = findNextOnLine(src, from, delim, cache, allowEscapes);
   if (idx === -1 || idx === from) return null;
   const afterClose = idx + delim.length;
   if (requireBoundary && afterClose < cache.lineEnd && isWordChar(src.charAt(afterClose))) {
@@ -142,10 +147,14 @@ function scanDelimited(
   return { text: src.slice(from, idx), next: afterClose };
 }
 
-function findBalancedCloseParen(src: string, from: number, lineEnd: number): number {
+function findBalancedCloseParen(src: string, from: number, cache: ScanCache): number {
+  const limit = Math.min(cache.lineEnd, from + MAX_URL_SCAN_CHARS);
   let depth = 0;
-  for (let p = from; p < lineEnd; p += 1) {
+  for (let p = from; p < limit; p += 1) {
+    if (cache.parenStepsRemaining <= 0) return -1;
+    cache.parenStepsRemaining -= 1;
     const c = src.charAt(p);
+    if (isWhitespaceChar(c)) return -1;
     if (c === "(") {
       depth += 1;
     } else if (c === ")") {
@@ -162,23 +171,25 @@ function scanMarkdownLink(
   cache: ScanCache
 ): { token: MarkdownInlineToken; next: number } | null {
   if (cache.noCloseParenLine === cache.lineEnd) return null;
-  const mid = findNextOnLine(src, start + 1, "](", cache);
-  if (mid === -1 || mid === start + 1) return null;
+  const closeBracket = findNextOnLine(src, start + 1, "]", cache);
+  if (closeBracket === -1 || closeBracket === start + 1) return null;
+  if (src.charAt(closeBracket + 1) !== "(") return null;
 
-  const urlStart = mid + 2;
+  // Reject nested unescaped `[` inside the label so `[note] [docs](url)` never swallows prose
+  const nestedOpen = findNextOnLine(src, start + 1, "[", cache);
+  if (nestedOpen !== -1 && nestedOpen < closeBracket) return null;
+
+  const urlStart = closeBracket + 2;
   const nextClose = src.indexOf(")", urlStart);
   if (nextClose === -1 || nextClose >= cache.lineEnd) {
     cache.noCloseParenLine = cache.lineEnd;
     return null;
   }
 
-  const closeParen = findBalancedCloseParen(src, urlStart, cache.lineEnd);
-  if (closeParen === -1) {
-    cache.noCloseParenLine = cache.lineEnd;
-    return null;
-  }
+  const closeParen = findBalancedCloseParen(src, urlStart, cache);
+  if (closeParen === -1) return null;
 
-  const label = src.slice(start + 1, mid);
+  const label = src.slice(start + 1, closeBracket);
   const rawHref = src.slice(urlStart, closeParen).trim();
   const safeHref = safeHttpUrl(rawHref);
   const token: MarkdownInlineToken = safeHref
@@ -187,15 +198,27 @@ function scanMarkdownLink(
   return { token, next: closeParen + 1 };
 }
 
-function hasUnmatchedClosingParen(raw: string): boolean {
-  let open = 0;
-  let close = 0;
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw.charAt(i);
-    if (ch === "(") open += 1;
-    else if (ch === ")") close += 1;
+function trimBareUrlEnd(
+  src: string,
+  start: number,
+  initialEnd: number,
+  openParens: number,
+  initialCloseParens: number
+): number {
+  let end = initialEnd;
+  let closeParens = initialCloseParens;
+  while (end > start) {
+    const tail = src.charAt(end - 1);
+    if (TRAILING_URL_PUNCTUATION.has(tail)) {
+      end -= 1;
+    } else if (tail === ")" && closeParens > openParens) {
+      closeParens -= 1;
+      end -= 1;
+    } else {
+      break;
+    }
   }
-  return close > open;
+  return end;
 }
 
 function scanBareUrl(
@@ -203,45 +226,41 @@ function scanBareUrl(
   start: number,
   lineEnd: number
 ): { token: MarkdownInlineToken; next: number } | null {
-  if (start > 0 && !isWhitespaceChar(src.charAt(start - 1))) return null;
+  const prev = start > 0 ? src.charAt(start - 1) : "";
+  if (prev && !isWhitespaceChar(prev) && prev !== "(" && prev !== "[") return null;
   const head = src.slice(start, start + 8).toLowerCase();
   if (!head.startsWith("https://") && !head.startsWith("http://")) return null;
 
   let end = start;
+  let openParens = 0;
+  let closeParens = 0;
   while (end < lineEnd && !isWhitespaceChar(src.charAt(end))) {
+    const c = src.charAt(end);
+    if (c === "(") openParens += 1;
+    else if (c === ")") closeParens += 1;
     end += 1;
   }
-  while (end > start) {
-    const tail = src.charAt(end - 1);
-    if (TRAILING_URL_PUNCTUATION.has(tail)) {
-      end -= 1;
-      continue;
-    }
-    if (tail === ")" && hasUnmatchedClosingParen(src.slice(start, end))) {
-      end -= 1;
-      continue;
-    }
-    break;
-  }
-  const raw = src.slice(start, end);
+  const trimmedEnd = trimBareUrlEnd(src, start, end, openParens, closeParens);
+  const raw = src.slice(start, trimmedEnd);
   const safeHref = safeHttpUrl(raw);
   if (!safeHref) return null;
-  return { token: { type: "link", label: raw, href: safeHref }, next: end };
+  return { token: { type: "link", label: raw, href: safeHref }, next: trimmedEnd };
 }
 
 interface DelimiterSpec {
   delim: string;
   type: "code" | "bold" | "strike" | "italic";
   requireBoundary: boolean;
+  allowEscapes: boolean;
 }
 
 const DELIMITER_SPECS: ReadonlyArray<DelimiterSpec> = [
-  { delim: "`", type: "code", requireBoundary: false },
-  { delim: "**", type: "bold", requireBoundary: false },
-  { delim: "__", type: "bold", requireBoundary: true },
-  { delim: "~~", type: "strike", requireBoundary: false },
-  { delim: "*", type: "italic", requireBoundary: false },
-  { delim: "_", type: "italic", requireBoundary: true },
+  { delim: "`", type: "code", requireBoundary: false, allowEscapes: false },
+  { delim: "**", type: "bold", requireBoundary: false, allowEscapes: true },
+  { delim: "__", type: "bold", requireBoundary: true, allowEscapes: true },
+  { delim: "~~", type: "strike", requireBoundary: false, allowEscapes: true },
+  { delim: "*", type: "italic", requireBoundary: false, allowEscapes: true },
+  { delim: "_", type: "italic", requireBoundary: true, allowEscapes: true },
 ];
 
 function scanFormattedSpan(
@@ -251,7 +270,7 @@ function scanFormattedSpan(
 ): { token: MarkdownInlineToken; next: number } | null {
   for (const spec of DELIMITER_SPECS) {
     if (!src.startsWith(spec.delim, i)) continue;
-    const match = scanDelimited(src, i, spec.delim, cache, spec.requireBoundary);
+    const match = scanDelimited(src, i, spec.delim, cache, spec.requireBoundary, spec.allowEscapes);
     if (match) {
       return { token: { type: spec.type, text: match.text }, next: match.next };
     }
@@ -301,6 +320,7 @@ export function parseMarkdownInline(
     lineEnd: nextLineEnd(src, 0),
     positions: new Map<string, number>(),
     noCloseParenLine: -1,
+    parenStepsRemaining: Math.max(MAX_URL_SCAN_CHARS, src.length * 2),
   };
 
   let i = 0;
@@ -331,6 +351,18 @@ export function parseMarkdownInline(
     i += 1;
   }
   return out;
+}
+
+function resolveSafeLinkRel(
+  linkRel: string,
+  linkTarget: React.HTMLAttributeAnchorTarget
+): string {
+  const trimmed = linkRel.trim();
+  if (linkTarget !== "_blank") return trimmed;
+  const tokens = new Set(trimmed ? trimmed.split(/\s+/) : []);
+  tokens.add("noopener");
+  tokens.add("noreferrer");
+  return Array.from(tokens).join(" ");
 }
 
 function renderToken(
@@ -382,7 +414,7 @@ function renderToken(
           key={index}
           href={token.href}
           target={options.linkTarget}
-          rel={options.linkRel}
+          rel={resolveSafeLinkRel(options.linkRel, options.linkTarget)}
           className={cn(
             "rounded-sm font-medium text-primary underline underline-offset-2 transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
             options.linkClassName

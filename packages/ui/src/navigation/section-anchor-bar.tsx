@@ -88,7 +88,14 @@ function useSectionScrollSpy({
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  const itemIdsKey = React.useMemo(() => items.map((item) => item.id).join("\0"), [items]);
+  const itemIdsKey = React.useMemo(
+    () =>
+      items
+        .filter((item) => !item.disabled)
+        .map((item) => item.id)
+        .join("\0"),
+    [items]
+  );
 
   React.useEffect(() => {
     if (
@@ -107,19 +114,24 @@ function useSectionScrollSpy({
     if (elements.length === 0) return;
 
     const visibleIds = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const targetId = entry.target.id;
-          if (!targetId) continue;
-          if (entry.isIntersecting) visibleIds.add(targetId);
-          else visibleIds.delete(targetId);
-        }
-        const firstVisible = ids.find((id) => visibleIds.has(id));
-        if (firstVisible) onChangeRef.current(firstVisible);
-      },
-      { rootMargin }
-    );
+    let observer: IntersectionObserver;
+    try {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const targetId = entry.target.id;
+            if (!targetId) continue;
+            if (entry.isIntersecting) visibleIds.add(targetId);
+            else visibleIds.delete(targetId);
+          }
+          const firstVisible = ids.find((id) => visibleIds.has(id));
+          if (firstVisible) onChangeRef.current(firstVisible);
+        },
+        { rootMargin }
+      );
+    } catch {
+      return;
+    }
 
     for (const { el } of elements) observer.observe(el);
     return () => observer.disconnect();
@@ -200,10 +212,11 @@ export const SectionAnchorBar = React.forwardRef<HTMLElement, SectionAnchorBarPr
     ref
   ) {
     const [uncontrolledActiveId, setUncontrolledActiveId] = React.useState<string>(
-      defaultActiveId ?? items.at(0)?.id ?? ""
+      defaultActiveId ?? items.find((item) => !item.disabled)?.id ?? ""
     );
     const isControlled = controlledActiveId !== undefined;
     const resolvedActiveId = isControlled ? controlledActiveId : uncontrolledActiveId;
+    const prevActiveIdRef = React.useRef<string>(resolvedActiveId);
     const buttonRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
     const enabledItems = React.useMemo(() => items.filter((item) => !item.disabled), [items]);
 
@@ -223,6 +236,8 @@ export const SectionAnchorBar = React.forwardRef<HTMLElement, SectionAnchorBarPr
     useSectionScrollSpy({ enabled: scrollSpy, items, rootMargin: scrollSpyRootMargin, onChange: handleSpyChange });
 
     React.useEffect(() => {
+      if (prevActiveIdRef.current === resolvedActiveId) return;
+      prevActiveIdRef.current = resolvedActiveId;
       const activeEl = resolvedActiveId ? buttonRefs.current.get(resolvedActiveId) : undefined;
       if (activeEl && typeof activeEl.scrollIntoView === "function") {
         activeEl.scrollIntoView({ block: "nearest", inline: "nearest" });

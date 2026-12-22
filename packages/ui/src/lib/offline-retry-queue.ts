@@ -1,13 +1,16 @@
 export {
   classifyHttpRetryStatus,
+  computeOfflineBackoffMs,
   createOfflineRetryQueue,
   type OfflineRetryDecision,
   type OfflineRetryEnqueueMeta,
   type OfflineRetryEntry,
+  type OfflineRetryFlushOptions,
   type OfflineRetryFlushResult,
   type OfflineRetryOutcome,
   type OfflineRetryPersistResult,
   type OfflineRetryQueue,
   type OfflineRetryQueueOptions,
+  type OfflineRetryStatus,
   type StorageLike,
 } from "@abeta.dev/core/utils";

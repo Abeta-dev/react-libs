@@ -74,6 +74,8 @@ describe("MarkdownInline", () => {
   it("parses adversarial unclosed delimiter payloads in linear time without ReDoS stalls", () => {
     const payloads = [
       "[a](".repeat(3000),
+      "[a]((".repeat(3000) + ")",
+      "https://example.com/" + ")".repeat(4000),
       "*".repeat(12000),
       "~~".repeat(6000),
       "`".repeat(12000),
@@ -87,5 +89,29 @@ describe("MarkdownInline", () => {
     }
     const elapsedMs = performance.now() - start;
     expect(elapsedMs).toBeLessThan(250);
+  });
+
+  it("does not swallow prose across brackets, does not poison later valid links, handles backslashes in code spans, links parenthesized URLs, and enforces noopener noreferrer on _blank", () => {
+    const { container } = render(
+      <MarkdownInline
+        linkRel="nofollow"
+        linkTarget="_blank"
+        content={
+          "[note] see [docs](https://example.com/docs) and [broken]((oops and [valid](https://example.com/ok) " +
+          "plus (https://example.com/bare) and `C:\\`"
+        }
+      />
+    );
+
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(links[0]).toHaveTextContent("docs");
+    expect(links[0]).toHaveAttribute("href", "https://example.com/docs");
+    expect(links[0]).toHaveAttribute("rel", "nofollow noopener noreferrer");
+    expect(links[1]).toHaveTextContent("valid");
+    expect(links[1]).toHaveAttribute("href", "https://example.com/ok");
+    expect(links[2]).toHaveTextContent("https://example.com/bare");
+    expect(links[2]).toHaveAttribute("href", "https://example.com/bare");
+    expect(container.querySelector("code")).toHaveTextContent("C:\\");
   });
 });

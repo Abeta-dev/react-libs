@@ -78,4 +78,22 @@ describe("DeviceFrame", () => {
     );
     expect(screen.getByRole("region", { name: "Tablet preview" })).toBeInTheDocument();
   });
+
+  it("exposes keyboard-scrollable tabIndex on scrollable viewport, min-w-0 flex guard, and respects aria-labelledby", async () => {
+    const { container } = render(
+      <div>
+        <h2 id="preview-heading">Email campaign preview</h2>
+        <DeviceFrame aria-labelledby="preview-heading">
+          <p>Scrollable content</p>
+        </DeviceFrame>
+      </div>
+    );
+
+    const frame = screen.getByRole("region", { name: "Email campaign preview" });
+    expect(frame).not.toHaveAttribute("aria-label");
+    expect(frame.className).toContain("min-w-0");
+    const viewport = container.querySelector('[data-slot="device-frame-viewport"]') as HTMLElement;
+    expect(viewport).toHaveAttribute("tabindex", "0");
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
 });

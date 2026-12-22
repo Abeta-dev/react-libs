@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ExternalLink, Globe, X } from "lucide-react";
 import { cn } from "../lib/utils";
-import { safeHttpUrl } from "../lib/url";
+import { safeHttpUrl, safeImageUrl } from "../lib/url";
 
 export interface LinkPreviewCardProps
   extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
@@ -13,14 +13,16 @@ export interface LinkPreviewCardProps
   title?: string | undefined;
   /** Optional summary or OpenGraph description text. */
   description?: string | undefined;
-  /** Optional preview thumbnail URL. Validated via `safeHttpUrl`; falls back gracefully on load error. */
+  /** Optional preview thumbnail URL. Validated via `safeImageUrl` (`https:`-only by default); falls back gracefully on load error. */
   imageUrl?: string | undefined;
   /** Accessible alt text for the preview thumbnail (default: `""` decorative). */
   imageAlt?: string | undefined;
   /** Optional site or publisher name. Falls back to normalized hostname. */
   siteName?: string | undefined;
-  /** Optional site favicon URL. Validated via `safeHttpUrl`; falls back to a globe icon on error. */
+  /** Optional site favicon URL. Validated via `safeImageUrl` (`https:`-only by default); falls back to a globe icon on error. */
   faviconUrl?: string | undefined;
+  /** Permit cleartext `http:` media URLs for `imageUrl`/`faviconUrl` (default: `false`, strict `https:` only). */
+  allowHttpImages?: boolean | undefined;
   /** Render a compact horizontal card layout instead of a full banner layout. Default: `false`. */
   compact?: boolean | undefined;
   /** Optional dismiss handler. When provided, renders an accessible `>= 44px` dismiss button. */
@@ -42,11 +44,24 @@ function extractDisplayHostname(canonicalUrl: string): string {
   }
 }
 
+function ensureSafeExternalRel(
+  rel: string,
+  target: React.HTMLAttributeAnchorTarget
+): string {
+  const trimmed = rel.trim();
+  if (target !== "_blank") return trimmed;
+  const tokens = new Set(trimmed ? trimmed.split(/\s+/) : []);
+  tokens.add("noopener");
+  tokens.add("noreferrer");
+  return Array.from(tokens).join(" ");
+}
+
 function resolveActiveMediaUrl(
   rawUrl: string | undefined,
-  failedUrl: string | null
+  failedUrl: string | null,
+  httpsOnly: boolean
 ): string | null {
-  const valid = safeHttpUrl(rawUrl);
+  const valid = safeImageUrl(rawUrl, { httpsOnly });
   return valid && failedUrl !== valid ? valid : null;
 }
 
@@ -57,6 +72,7 @@ function resolvePreviewModel(props: {
   siteName?: string | undefined;
   imageUrl?: string | undefined;
   faviconUrl?: string | undefined;
+  httpsOnlyImages: boolean;
   failedImageUrl: string | null;
   failedFaviconUrl: string | null;
 }) {
@@ -69,8 +85,8 @@ function resolvePreviewModel(props: {
     siteLabel,
     title: props.title?.trim() || siteLabel || safeUrl,
     description: props.description?.trim() || "",
-    activeImageUrl: resolveActiveMediaUrl(props.imageUrl, props.failedImageUrl),
-    activeFaviconUrl: resolveActiveMediaUrl(props.faviconUrl, props.failedFaviconUrl),
+    activeImageUrl: resolveActiveMediaUrl(props.imageUrl, props.failedImageUrl, props.httpsOnlyImages),
+    activeFaviconUrl: resolveActiveMediaUrl(props.faviconUrl, props.failedFaviconUrl, props.httpsOnlyImages),
   };
 }
 
@@ -147,18 +163,18 @@ function PreviewMetadata({
 }) {
   return (
     <div className={cn("min-w-0 flex-1 space-y-1", !compact && "p-3")}>
-      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground group-hover:text-abeta-accent-hover-foreground/80">
         <SiteFavicon faviconUrl={faviconUrl} onError={onFaviconError} />
         <span className="truncate">{siteLabel}</span>
         <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
       </div>
-      <p className="line-clamp-2 break-words text-sm font-semibold text-foreground group-hover:underline">
+      <p className="line-clamp-2 break-words text-sm font-semibold text-foreground group-hover:text-abeta-accent-hover-foreground group-hover:underline">
         {title}
       </p>
       {description ? (
         <p
           className={cn(
-            "break-words text-xs text-muted-foreground",
+            "break-words text-xs text-muted-foreground group-hover:text-abeta-accent-hover-foreground/80",
             compact ? "truncate" : "line-clamp-2"
           )}
         >
@@ -199,8 +215,9 @@ function DismissControl({
 }
 
 /**
- * Accessible rich URL unfurl card validating `url`, `imageUrl`, and `faviconUrl` via
- * `safeHttpUrl`, falling back cleanly on image load errors, and using semantic design tokens.
+ * Accessible rich URL unfurl card validating `url` via `safeHttpUrl` and `imageUrl` / `faviconUrl`
+ * via `safeImageUrl` (`https:`-only by default), falling back cleanly on image load errors,
+ * and using semantic design tokens.
  */
 export const LinkPreviewCard = React.forwardRef<HTMLElement, LinkPreviewCardProps>(
   function LinkPreviewCard(
@@ -212,6 +229,7 @@ export const LinkPreviewCard = React.forwardRef<HTMLElement, LinkPreviewCardProp
       imageAlt = "",
       siteName,
       faviconUrl,
+      allowHttpImages = false,
       compact = false,
       onDismiss,
       dismissLabel = "Dismiss link preview",
@@ -232,11 +250,13 @@ export const LinkPreviewCard = React.forwardRef<HTMLElement, LinkPreviewCardProp
       siteName,
       imageUrl,
       faviconUrl,
+      httpsOnlyImages: !allowHttpImages,
       failedImageUrl,
       failedFaviconUrl,
     });
     if (!model) return null;
 
+    const safeRel = ensureSafeExternalRel(rel, target);
     const showBannerImage = !compact && model.activeImageUrl !== null;
 
     return (
@@ -260,11 +280,11 @@ export const LinkPreviewCard = React.forwardRef<HTMLElement, LinkPreviewCardProp
           <a
             href={model.safeUrl}
             target={target}
-            rel={rel}
+            rel={safeRel}
             data-slot="link-preview-anchor"
             className={cn(
               "group flex min-w-0 flex-1 rounded-xl transition-colors",
-              "hover:bg-abeta-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               compact ? "flex-row items-center gap-3 p-3" : "flex-col"
             )}
           >
