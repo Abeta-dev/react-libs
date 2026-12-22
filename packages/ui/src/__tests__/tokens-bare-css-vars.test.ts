@@ -143,11 +143,14 @@ describe("tokens-base.css compatibility — no undefined bare CSS variables in U
     }
   });
 
-  it("forbids undefined bare theme.css-only CSS variables and --spacing-4 across all UI & talent component source files", () => {
+  it("forbids undefined bare theme.css-only CSS variables and --spacing-4 across all UI & workspace component source files", () => {
     const scanRoots = [
       join(REPO_ROOT, "packages/ui/src"),
       join(REPO_ROOT, "src/components/ui"),
       join(REPO_ROOT, "packages/talent/src"),
+      join(REPO_ROOT, "packages/auth/src"),
+      join(REPO_ROOT, "packages/india/src"),
+      join(REPO_ROOT, "packages/push/src"),
     ];
     const violations: string[] = [];
 
@@ -205,30 +208,33 @@ describe("tokens-base.css compatibility — no undefined bare CSS variables in U
     expect(violations).toEqual([]);
   });
 
-  it("compiles fixed UI utility classes cleanly under tokens-base.css, theme.css, and host @theme overrides", () => {
+  it("compiles fixed UI utility classes cleanly under tokens-base.css, theme.css, and host @theme overrides (including scoped .dark shadow inlining)", () => {
     const markup = `
       <div class="
-        sm:shadow-[1px_0_0_0_var(--color-border)]
-        hover:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_15%,transparent)]
+        sm:shadow-[1px_0_0_0] sm:shadow-border
+        hover:shadow-[0_0_0_3px] hover:shadow-primary/15
         rounded-[calc(var(--radius-lg)-5px)]
-        shadow-[0_0_0_1px_var(--color-sidebar-border)]
-        hover:shadow-[0_0_0_1px_var(--color-sidebar-accent)]
-        shadow-[0_0_8px_var(--color-primary)]
+        shadow-[0_0_0_1px] shadow-sidebar-border
+        hover:shadow-sidebar-accent
+        shadow-[0_0_8px] shadow-primary
         group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+var(--spacing)*4)]
+        group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+var(--spacing)*4+2px)]
       "></div>
     `;
 
     const tokensCss = compileSampleWithStylesheet(TOKENS_BASE_CSS_PATH, markup);
-    expect(tokensCss).toContain("--color-border: var(--abeta-border);");
-    expect(tokensCss).toContain("--color-primary: var(--abeta-primary);");
     expect(tokensCss).toContain("--radius-lg: var(--abeta-radius);");
-    expect(tokensCss).toContain("--color-sidebar-border: var(--abeta-sidebar-border);");
-    expect(tokensCss).toContain("--color-sidebar-accent: var(--abeta-sidebar-accent);");
     expect(tokensCss).toContain("--spacing: 0.25rem;");
 
     const utilitiesIdx = tokensCss.indexOf("@layer utilities");
     expect(utilitiesIdx).toBeGreaterThan(0);
     const utilitiesSlice = tokensCss.slice(utilitiesIdx);
+    // Native Tailwind v4 shadow utilities inline --abeta-* directly per element (safe in scoped .dark containers)
+    expect(utilitiesSlice).toContain("--tw-shadow-color: var(--abeta-border);");
+    expect(utilitiesSlice).toContain("--tw-shadow-color: var(--abeta-primary);");
+    expect(utilitiesSlice).toContain("--tw-shadow-color: var(--abeta-sidebar-border);");
+    expect(utilitiesSlice).toContain("--tw-shadow-color: var(--abeta-sidebar-accent);");
+    expect(utilitiesSlice).toContain("calc(var(--sidebar-width-icon) + var(--spacing) * 4 + 2px)");
     for (const forbidden of [
       "var(--border)",
       "var(--primary)",
@@ -241,19 +247,20 @@ describe("tokens-base.css compatibility — no undefined bare CSS variables in U
     }
 
     const themeCompiled = compileSampleWithStylesheet(THEME_CSS_PATH, markup);
-    expect(themeCompiled).toContain("--color-border: hsl(var(--border));");
-    expect(themeCompiled).toContain("--color-primary: hsl(var(--primary));");
     expect(themeCompiled).toContain("--radius-lg: var(--radius);");
-    expect(themeCompiled).toContain("--color-sidebar-border: hsl(var(--sidebar-border));");
-    expect(themeCompiled).toContain("--color-sidebar-accent: hsl(var(--sidebar-accent));");
+    const themeUtilitiesSlice = themeCompiled.slice(themeCompiled.indexOf("@layer utilities"));
+    expect(themeUtilitiesSlice).toContain("--tw-shadow-color: hsl(var(--border));");
+    expect(themeUtilitiesSlice).toContain("--tw-shadow-color: hsl(var(--primary));");
+    expect(themeUtilitiesSlice).toContain("--tw-shadow-color: hsl(var(--sidebar-border));");
+    expect(themeUtilitiesSlice).toContain("--tw-shadow-color: hsl(var(--sidebar-accent));");
 
     const hostOverrideCompiled = compileSampleWithStylesheet(
       TOKENS_BASE_CSS_PATH,
       markup,
       "@theme { --color-border: #d1d5db; --color-primary: oklch(0.58 0.22 260); --radius-lg: 0.75rem; }"
     );
-    expect(hostOverrideCompiled).toContain("--color-border: #d1d5db;");
-    expect(hostOverrideCompiled).toContain("--color-primary: oklch(0.58 0.22 260);");
+    expect(hostOverrideCompiled).toContain("--tw-shadow-color: #d1d5db;");
+    expect(hostOverrideCompiled).toContain("--tw-shadow-color: oklch(0.58 0.22 260);");
     expect(hostOverrideCompiled).toContain("--radius-lg: 0.75rem;");
   });
 });

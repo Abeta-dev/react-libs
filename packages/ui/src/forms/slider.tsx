@@ -39,7 +39,7 @@ const Slider = React.forwardRef<
       "relative block h-4 w-4 rounded-full border border-primary/50 bg-background shadow",
       "before:absolute before:-inset-3 before:content-['']",
       "transition-all duration-150",
-      "hover:border-primary hover:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_15%,transparent)]",
+      "hover:border-primary hover:shadow-[0_0_0_3px] hover:shadow-primary/15",
       "active:scale-95",
       "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
       "disabled:pointer-events-none disabled:opacity-50",

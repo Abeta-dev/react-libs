@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "../lib/utils";
+import { useSheetCellTabIndex } from "./cell-active-context";
 
 export interface SheetCheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "onChange"> {
@@ -16,10 +17,11 @@ export interface SheetCheckboxProps
  */
 export const SheetCheckbox = React.forwardRef<HTMLInputElement, SheetCheckboxProps>(
   function SheetCheckbox(
-    { checked, indeterminate = false, onCheckedChange, ariaLabel, className, disabled, ...props },
+    { checked, indeterminate = false, onCheckedChange, ariaLabel, className, disabled, tabIndex, ...props },
     ref
   ) {
     const innerRef = React.useRef<HTMLInputElement | null>(null);
+    const resolvedTabIndex = useSheetCellTabIndex(tabIndex);
 
     React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
 
@@ -36,6 +38,7 @@ export const SheetCheckbox = React.forwardRef<HTMLInputElement, SheetCheckboxPro
           type="checkbox"
           checked={checked}
           disabled={disabled}
+          tabIndex={resolvedTabIndex}
           aria-label={ariaLabel}
           onChange={(e) => onCheckedChange(e.target.checked)}
           onClick={(e) => e.stopPropagation()}
