@@ -275,6 +275,7 @@ export function useTableKeyboardNav(
     (index: number) => {
       const clamped = clampRowIndex(index, safeRowCount);
       if (clamped < 0) return;
+      stateRef.current.activeIndex = clamped;
       setActiveIndex(clamped);
       rowNodeMapRef.current.get(clamped)?.focus?.();
     },

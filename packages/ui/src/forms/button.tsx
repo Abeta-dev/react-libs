@@ -9,7 +9,7 @@ import { cn } from "../lib/utils"
 import { useClickBackpressure } from "../hooks/use-click-backpressure"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
   " hover-elevate active-elevate-2",
   {
     variants: {
@@ -111,6 +111,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       debounceSec = false,
       onBlocked,
       onClick,
+      onKeyDown,
+      tabIndex,
       children,
       disabled,
       ...props
@@ -127,14 +129,32 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     })
 
     const isEffectiveLoading = isLoading || (!isDebounceDisabled && isPending)
+    const isEffectivelyDisabled = Boolean(disabled || isEffectiveLoading)
     const canRenderAsSlot = asChild && React.isValidElement<{ children?: React.ReactNode }>(children)
     const Comp = canRenderAsSlot ? Slot : "button"
 
     let handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined = undefined
-    if (onClick) {
+    if (isEffectivelyDisabled) {
+      handleClick = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    } else if (onClick) {
       handleClick = isDebounceDisabled
         ? onClick
         : (e) => { void debouncedOnClick(e) }
+    }
+
+    let handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> | undefined = onKeyDown
+    if (isEffectivelyDisabled) {
+      handleKeyDown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          e.stopPropagation()
+          return
+        }
+        onKeyDown?.(e)
+      }
     }
 
     const renderedContent = renderButtonContent(
@@ -148,10 +168,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={disabled || isEffectiveLoading}
+        disabled={isEffectivelyDisabled}
         aria-busy={isEffectiveLoading ? true : undefined}
-        aria-disabled={canRenderAsSlot ? disabled || isEffectiveLoading : undefined}
+        aria-disabled={canRenderAsSlot ? isEffectivelyDisabled : undefined}
+        tabIndex={canRenderAsSlot && isEffectivelyDisabled ? -1 : tabIndex}
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         {...props}
       >
         {renderedContent}

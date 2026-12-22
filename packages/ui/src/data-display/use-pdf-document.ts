@@ -149,12 +149,21 @@ interface UsePdfCanvasRenderParams {
   onLoadErrorRef: { readonly current: (error: Error) => void };
 }
 
+function supportsCanvasOnlyRender(pdfjsVersion?: string): boolean {
+  if (!pdfjsVersion) return false;
+  const match = /^v?(\d+)\.(\d+)/.exec(pdfjsVersion.trim());
+  if (!match) return false;
+  const major = Number.parseInt(match[1] ?? "", 10);
+  const minor = Number.parseInt(match[2] ?? "", 10);
+  return major > 5 || (major === 5 && minor >= 4);
+}
+
 function acquireRenderContext(
   canvas: HTMLCanvasElement,
   pdfjsVersion?: string
 ): { ok: true; context: CanvasRenderingContext2D | null } | { ok: false } {
   if (typeof canvas.getContext !== "function") return { ok: false };
-  if (Number.parseInt(pdfjsVersion ?? "", 10) >= 5) {
+  if (supportsCanvasOnlyRender(pdfjsVersion)) {
     return { ok: true, context: null };
   }
   const context =

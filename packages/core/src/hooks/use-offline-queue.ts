@@ -229,6 +229,48 @@ async function enqueueItemInDB<T extends BaseQueuedMutation>(
   }
 }
 
+async function removeItemFromDB<T extends BaseQueuedMutation>(
+  dbName: string,
+  storeName: string,
+  id: string,
+  expectedEnqueuedAt?: number
+): Promise<boolean> {
+  const db = await openDB(dbName, storeName);
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      let deleted = false;
+      if (expectedEnqueuedAt === undefined) {
+        const req = store.delete(id);
+        req.onsuccess = () => {
+          deleted = true;
+        };
+        req.onerror = () => reject(req.error || new Error("IndexedDB delete failed"));
+      } else {
+        const getReq = store.get(id);
+        getReq.onsuccess = () => {
+          const current = getReq.result as T | undefined;
+          if (!current) {
+            deleted = false;
+            return;
+          }
+          if ((current.timestamp ?? 0) <= expectedEnqueuedAt) {
+            store.delete(id);
+            deleted = true;
+          }
+        };
+        getReq.onerror = () => reject(getReq.error || new Error("IndexedDB read failed"));
+      }
+      tx.oncomplete = () => resolve(deleted);
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 async function runSimpleWriteInDB(
   dbName: string,
   storeName: string,
@@ -324,15 +366,34 @@ async function persistFallbackAndSync<T extends BaseQueuedMutation>(
   }
 }
 
+function resolveMutationTimestamp<T extends BaseQueuedMutation>(
+  explicitTimestamp: number | undefined,
+  existingSameId: T | undefined,
+  preserveSuperseded: boolean
+): number {
+  if (explicitTimestamp !== undefined) return explicitTimestamp;
+  const now = Date.now();
+  if (!preserveSuperseded && existingSameId && (existingSameId.timestamp ?? 0) >= now) {
+    return (existingSameId.timestamp ?? 0) + 1;
+  }
+  return now;
+}
+
 async function enqueueIntoStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
   item: Omit<T, "timestamp" | "retryCount"> & Partial<BaseQueuedMutation>,
   preserveSuperseded: boolean = false
 ): Promise<void> {
   ctx.hasMutatedRef.current = true;
+  const existingSameId = ctx.queueRef.current.find((x) => x.id === item.id);
+  const resolvedTimestamp = resolveMutationTimestamp(
+    item.timestamp,
+    existingSameId,
+    preserveSuperseded
+  );
   const candidate = {
     ...item,
-    timestamp: item.timestamp || Date.now(),
+    timestamp: resolvedTimestamp,
     retryCount: item.retryCount || 0,
   } as T;
   const resolvedDedupeKey = candidate.dedupeKey ?? ctx.dedupeKeyRef.current?.(candidate);
@@ -369,19 +430,28 @@ async function enqueueIntoStore<T extends BaseQueuedMutation>(
 
 async function removeFromStore<T extends BaseQueuedMutation>(
   ctx: OfflineQueueStoreContext<T>,
-  id: string
-): Promise<void> {
+  id: string,
+  expectedEnqueuedAt?: number
+): Promise<boolean> {
   ctx.hasMutatedRef.current = true;
   try {
-    await runSimpleWriteInDB(ctx.dbName, ctx.storeName, (store) => store.delete(id));
+    const removed = await removeItemFromDB<T>(ctx.dbName, ctx.storeName, id, expectedEnqueuedAt);
     ctx.storageFallbackActiveRef.current = false;
     if (ctx.mountedRef.current) ctx.setStorageError(null);
     await refreshQueueFromStorage(ctx);
+    return removed;
   } catch {
     const existing = ctx.storageFallbackActiveRef.current
       ? [...ctx.queueRef.current]
       : getLocalFallback<T>(ctx.fallbackKey);
-    await persistFallbackAndSync(ctx, existing.filter((x) => x.id !== id));
+    const next = existing.filter((x) => {
+      if (x.id !== id) return true;
+      if (expectedEnqueuedAt === undefined) return false;
+      return (x.timestamp ?? 0) > expectedEnqueuedAt;
+    });
+    const removed = next.length !== existing.length;
+    await persistFallbackAndSync(ctx, next);
+    return removed;
   }
 }
 
@@ -411,13 +481,17 @@ async function processSingleItem<T extends BaseQueuedMutation>(
     outcome = classifyThrownOfflineError(err);
   }
 
+  const expectedEnqueuedAt = item.timestamp ?? 0;
+
   if (outcome.status === "ok") {
-    await removeFromStore(ctx, item.id);
+    await removeFromStore(ctx, item.id, expectedEnqueuedAt);
     return "ok";
   }
   if (outcome.status === "drop") {
-    await removeFromStore(ctx, item.id);
-    ctx.onItemDroppedRef.current?.(item, "non_retryable", outcome.detail);
+    const removed = await removeFromStore(ctx, item.id, expectedEnqueuedAt);
+    if (removed) {
+      ctx.onItemDroppedRef.current?.(item, "non_retryable", outcome.detail);
+    }
     return "dropped";
   }
 
@@ -425,8 +499,10 @@ async function processSingleItem<T extends BaseQueuedMutation>(
   const updatedItem: T = { ...item, retryCount: nextRetryCount };
   try {
     if (nextRetryCount >= ctx.safeMaxRetries) {
-      await removeFromStore(ctx, item.id);
-      ctx.onItemDroppedRef.current?.(updatedItem, "max_retries", outcome.detail);
+      const removed = await removeFromStore(ctx, item.id, expectedEnqueuedAt);
+      if (removed) {
+        ctx.onItemDroppedRef.current?.(updatedItem, "max_retries", outcome.detail);
+      }
       return "dropped";
     }
     await enqueueIntoStore(ctx, updatedItem, true);
@@ -582,7 +658,12 @@ export function useOfflineQueue<T extends BaseQueuedMutation>(
       enqueueIntoStore(getCtx(), item),
     [getCtx]
   );
-  const remove = useCallback((id: string) => removeFromStore(getCtx(), id), [getCtx]);
+  const remove = useCallback(
+    async (id: string) => {
+      await removeFromStore(getCtx(), id);
+    },
+    [getCtx]
+  );
   const clear = useCallback(() => clearStore(getCtx()), [getCtx]);
 
   const flushQueue = useCallback(async (): Promise<OfflineQueueFlushResult> => {

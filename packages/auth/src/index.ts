@@ -44,7 +44,7 @@ export type {
   PendingActivation,
   RefreshCoordinator,
 } from './types/client';
-export { AuthClientError } from './types/client';
+export { AuthClientError, AuthRefreshError } from './types/client';
 
 // Core Engine & Adapters
 export { AuthClient } from './core/auth-client';

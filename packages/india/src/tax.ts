@@ -153,8 +153,22 @@ function percentToBps(percent: number | undefined): number {
   return Math.round(percent * 100);
 }
 
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
 function roundDivBigInt(numerator: bigint, denominator: bigint): number {
-  return Number(roundHalfUpDiv(numerator, denominator));
+  const rounded = roundHalfUpDiv(numerator, denominator);
+  const asNumber = Number(rounded);
+  if (
+    rounded > MAX_SAFE_BIGINT ||
+    rounded < MIN_SAFE_BIGINT ||
+    !Number.isSafeInteger(asNumber)
+  ) {
+    throw new RangeError(
+      `Calculated tax amount (${rounded.toString()} paise) exceeds Number.MAX_SAFE_INTEGER`
+    );
+  }
+  return asNumber;
 }
 
 function resolveChallanCode(

@@ -194,7 +194,52 @@ describe('Button Comprehensive Interaction Suite', () => {
         expect(link).toHaveAttribute('href', 'https://example.com/next');
         expect(link).toHaveAttribute('aria-busy', 'true');
         expect(link).toHaveAttribute('aria-disabled', 'true');
+        expect(link).toHaveAttribute('tabindex', '-1');
         expect(link).toHaveTextContent('Submitting...');
         expect(link.querySelector('.animate-spin')).toBeInTheDocument();
+        expect(link.className).toContain('aria-disabled:pointer-events-none');
+        expect(link.className).toContain('aria-disabled:opacity-50');
+    });
+
+    it('blocks click and Enter/Space activation and sets tabIndex=-1 on disabled asChild links even without an onClick prop', () => {
+        const ancestorClick = vi.fn();
+        const ancestorKeyDown = vi.fn();
+
+        render(
+            <Button asChild disabled>
+                <a href="https://example.com/blocked" data-testid="disabled-link">
+                    Blocked Link
+                </a>
+            </Button>
+        );
+
+        document.body.addEventListener('click', ancestorClick);
+        document.body.addEventListener('keydown', ancestorKeyDown);
+
+        try {
+            const link = screen.getByTestId('disabled-link');
+            expect(link).toHaveAttribute('aria-disabled', 'true');
+            expect(link).toHaveAttribute('tabindex', '-1');
+            expect(link.className).toContain('aria-disabled:pointer-events-none');
+            expect(link.className).toContain('aria-disabled:opacity-50');
+
+            const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+            link.dispatchEvent(clickEvent);
+            expect(clickEvent.defaultPrevented).toBe(true);
+            expect(ancestorClick).not.toHaveBeenCalled();
+
+            const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+            link.dispatchEvent(enterEvent);
+            expect(enterEvent.defaultPrevented).toBe(true);
+            expect(ancestorKeyDown).not.toHaveBeenCalled();
+
+            const spaceEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+            link.dispatchEvent(spaceEvent);
+            expect(spaceEvent.defaultPrevented).toBe(true);
+            expect(ancestorKeyDown).not.toHaveBeenCalled();
+        } finally {
+            document.body.removeEventListener('click', ancestorClick);
+            document.body.removeEventListener('keydown', ancestorKeyDown);
+        }
     });
 });

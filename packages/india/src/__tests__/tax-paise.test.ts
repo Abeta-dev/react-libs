@@ -345,4 +345,13 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
       })
     ).toThrow(RangeError);
   });
+
+  it("throws RangeError when calculated BigInt paise tax overflows Number.MAX_SAFE_INTEGER", () => {
+    expect(() =>
+      calculateGstTdsPaise({
+        amountPaise: Number.MAX_SAFE_INTEGER,
+        gstRatePercent: 200,
+      })
+    ).toThrow(RangeError);
+  });
 });

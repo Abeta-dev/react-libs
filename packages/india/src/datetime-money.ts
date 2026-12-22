@@ -7,6 +7,17 @@
 
 const IST_OFFSET_MS = 19_800_000; // UTC+05:30 (fixed; India observes no DST)
 const ITA_2025_EFFECTIVE_IST = "2026-04-01";
+const NAIVE_ISO_HM_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/;
+const NAIVE_ISO_HMS_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/;
+const NAIVE_ISO_HMS_FRAC_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}\.\d{1,9})$/;
+
+function normalizeNaiveIstDateTime(trimmed: string): string {
+  const match =
+    NAIVE_ISO_HM_RE.exec(trimmed) ??
+    NAIVE_ISO_HMS_RE.exec(trimmed) ??
+    NAIVE_ISO_HMS_FRAC_RE.exec(trimmed);
+  return match ? `${match[1]}T${match[2]}+05:30` : trimmed;
+}
 
 const MONTHS_EN = [
   "Jan",
@@ -75,7 +86,7 @@ function parseDateInput(input?: IstDateInput): Date | null {
     if (trimmed.length === 0) {
       return null;
     }
-    const parsed = new Date(trimmed);
+    const parsed = new Date(normalizeNaiveIstDateTime(trimmed));
     return Number.isFinite(parsed.getTime()) ? parsed : null;
   }
   return null;

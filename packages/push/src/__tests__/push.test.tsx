@@ -310,6 +310,70 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
     Object.defineProperty(globalThis, 'Notification', { configurable: true, value: originalNotification });
   });
 
+  it('restores existing FCM subscription after page reload when cachedToken is null and Notification.permission is granted', async () => {
+    const originalNotification = globalThis.Notification;
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const mockRegistration = { scope: '/' } as ServiceWorkerRegistration;
+    const getRegistration = vi.fn(async () => mockRegistration);
+    const register = vi.fn();
+    const getToken = vi.fn(async () => 'fcm-restored-token-42');
+
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: { permission: 'granted', requestPermission: vi.fn() },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration, register },
+    });
+
+    try {
+      const fcm = new FcmPushAdapter({
+        messaging: { app: 'mock' },
+        messagingSdk: { getToken },
+        vapidKey: 'vapid-reload-key',
+        scope: '/',
+      });
+
+      // Fresh instance (cachedToken === null): queries existing SW registration + sdk.getToken without registering
+      const existing = await fcm.getExistingSubscription();
+      expect(existing).toEqual({ transport: 'fcm_web', token: 'fcm-restored-token-42' });
+      expect(getRegistration).toHaveBeenCalledWith('/');
+      expect(register).not.toHaveBeenCalled();
+      expect(getToken).toHaveBeenCalledWith(
+        { app: 'mock' },
+        { vapidKey: 'vapid-reload-key', serviceWorkerRegistration: mockRegistration },
+      );
+
+      // Subsequent call returns cached token without re-querying SDK
+      const cached = await fcm.getExistingSubscription();
+      expect(cached).toEqual({ transport: 'fcm_web', token: 'fcm-restored-token-42' });
+      expect(getToken).toHaveBeenCalledTimes(1);
+
+      // Fresh instance when permission is 'default' must return null without querying SDK
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'default', requestPermission: vi.fn() },
+      });
+      const fcmDefault = new FcmPushAdapter({
+        messaging: {},
+        messagingSdk: { getToken },
+      });
+      expect(await fcmDefault.getExistingSubscription()).toBeNull();
+      expect(getToken).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
   it('attaches hardened Service Worker push & notificationclick handlers with open-redirect protection', async () => {
     const listeners = new Map<string, (e: unknown) => void>();
     const showNotification = vi.fn(async () => undefined);

@@ -1143,4 +1143,78 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(focusHandlerSnapshots[0]![0]).toBe(focusHandlerSnapshots.at(-1)![0]);
     expect(keyDownSnapshots[0]).toBe(keyDownSnapshots.at(-1));
   });
+
+  it("useTableKeyboardNav fires onActiveIndexChange ONCE (not twice) per keyboard move in uncontrolled and controlled modes", () => {
+    const uncontrolledChanges: number[] = [];
+    function UncontrolledList() {
+      const rows = ["R0", "R1", "R2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        onActiveIndexChange: (idx) => uncontrolledChanges.push(idx),
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    const { unmount } = render(<UncontrolledList />);
+    const items = screen.getAllByRole("listitem");
+    items[0]!.focus();
+    uncontrolledChanges.length = 0;
+
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1]);
+
+    fireEvent.keyDown(items[1]!, { key: "End" });
+    expect(items[2]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2]);
+
+    fireEvent.keyDown(items[2]!, { key: "ArrowUp" });
+    expect(items[1]).toHaveFocus();
+    expect(uncontrolledChanges).toEqual([1, 2, 1]);
+    unmount();
+
+    const controlledChanges: number[] = [];
+    function ControlledList() {
+      const [activeIndex, setActiveIndex] = React.useState(0);
+      const rows = ["C0", "C1", "C2"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        activeIndex,
+        onActiveIndexChange: (idx) => {
+          controlledChanges.push(idx);
+          setActiveIndex(idx);
+        },
+      });
+      return (
+        <div role="list">
+          {rows.map((label, idx) => (
+            <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+              {label}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    render(<ControlledList />);
+    const cItems = screen.getAllByRole("listitem");
+    cItems[0]!.focus();
+    controlledChanges.length = 0;
+
+    fireEvent.keyDown(cItems[0]!, { key: "ArrowDown" });
+    expect(cItems[1]).toHaveFocus();
+    expect(controlledChanges).toEqual([1]);
+
+    fireEvent.keyDown(cItems[1]!, { key: "Home" });
+    expect(cItems[0]).toHaveFocus();
+    expect(controlledChanges).toEqual([1, 0]);
+  });
 });

@@ -16,9 +16,18 @@ function createMockIndexedDB(
     });
     return getReq;
   };
+  const makeGet = (tx: Record<string, unknown>) => (id: string) => {
+    const getReq: Record<string, unknown> = {};
+    queueMicrotask(() => {
+      getReq.result = storedRecords.get(id);
+      (getReq.onsuccess as (() => void) | undefined)?.();
+      queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+    });
+    return getReq;
+  };
   const makeTransaction = () => {
     const tx: Record<string, unknown> = {};
-    tx.objectStore = () => ({ getAll: makeGetAll(tx), put: putSpy, delete: deleteSpy });
+    tx.objectStore = () => ({ get: makeGet(tx), getAll: makeGetAll(tx), put: putSpy, delete: deleteSpy });
     return tx;
   };
   return {
@@ -600,6 +609,120 @@ describe("useOfflineQueue Hook", () => {
       expect(result.current.queue).toHaveLength(1);
       expect(result.current.queue[0]?.id).toBe("order-v2");
       expect(result.current.queue[0]?.payload).toBe("new-v2");
+    });
+
+    it("never deletes a newer mutation with the same id when an older in-flight request settles (fallback & IndexedDB)", async () => {
+      Object.defineProperty(navigator, "onLine", {
+        get: () => true,
+        configurable: true,
+      });
+
+      // 1. LocalStorage fallback path: same id re-enqueued while v1 is in-flight
+      let resolveInFlight!: (val: "ok") => void;
+      const syncHandler = vi.fn().mockImplementation(
+        () =>
+          new Promise<"ok">((resolve) => {
+            resolveInFlight = resolve;
+          })
+      );
+
+      const { result } = renderHook(() =>
+        useOfflineQueue<{ id: string; payload: string }>({
+          dbName: "test_same_id_race_db",
+          storeName: "test_same_id_race_store",
+          syncHandler,
+        })
+      );
+
+      await act(async () => {
+        await result.current.enqueue({ id: "item-shared", payload: "v1" });
+      });
+
+      let flushPromise!: Promise<unknown>;
+      act(() => {
+        flushPromise = result.current.flushQueue();
+      });
+
+      await vi.waitFor(() => {
+        expect(syncHandler).toHaveBeenCalledTimes(1);
+      });
+
+      // Re-enqueue SAME id (even in the same millisecond) with newer payload
+      await act(async () => {
+        await result.current.enqueue({ id: "item-shared", payload: "v2" });
+      });
+
+      // Settling stale v1 as "ok" must NOT delete newer v2!
+      await act(async () => {
+        resolveInFlight("ok");
+        await flushPromise;
+      });
+
+      expect(result.current.queue).toHaveLength(1);
+      expect(result.current.queue[0]?.id).toBe("item-shared");
+      expect(result.current.queue[0]?.payload).toBe("v2");
+
+      // 2. IndexedDB atomic path: stale drop must NOT delete newer timestamp for same id
+      const storedRecords = new Map<string, { id: string; timestamp: number; action: string }>([
+        ["idb-item", { id: "idb-item", timestamp: 1000, action: "v1" }],
+      ]);
+      const putSpy = vi.fn((rec: { id: string; timestamp: number; action: string }) => {
+        storedRecords.set(rec.id, rec);
+      });
+      const deleteSpy = vi.fn((id: string) => {
+        storedRecords.delete(id);
+      });
+      const originalIDB = window.indexedDB;
+      Object.defineProperty(window, "indexedDB", {
+        configurable: true,
+        value: createMockIndexedDB(storedRecords, putSpy, deleteSpy),
+      });
+
+      try {
+        let resolveIdbDrop!: (val: "drop") => void;
+        const onItemDropped = vi.fn();
+        const idbSync = vi.fn().mockImplementation(
+          () =>
+            new Promise<"drop">((resolve) => {
+              resolveIdbDrop = resolve;
+            })
+        );
+        const { result: idbResult } = renderHook(() =>
+          useOfflineQueue<{ id: string; action: string }>({
+            dbName: "idb_same_id_race_db",
+            storeName: "idb_same_id_race_store",
+            syncHandler: idbSync,
+            onItemDropped,
+          })
+        );
+
+        let idbFlush!: Promise<unknown>;
+        act(() => {
+          idbFlush = idbResult.current.flushQueue();
+        });
+        await vi.waitFor(() => {
+          expect(idbSync).toHaveBeenCalledTimes(1);
+        });
+
+        // Supersede idb-item with newer timestamp while v1 is in flight
+        await act(async () => {
+          await idbResult.current.enqueue({ id: "idb-item", action: "v2", timestamp: 2000 });
+        });
+
+        await act(async () => {
+          resolveIdbDrop("drop");
+          await idbFlush;
+        });
+
+        expect(deleteSpy).not.toHaveBeenCalledWith("idb-item");
+        expect(storedRecords.get("idb-item")?.action).toBe("v2");
+        expect(onItemDropped).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(window, "indexedDB", {
+          configurable: true,
+          value: originalIDB,
+        });
+      }
     });
   });
 });

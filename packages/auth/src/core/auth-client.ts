@@ -1,6 +1,7 @@
 import type { AuthUser, PasswordCredentials, ResetPasswordParams, SignUpCredentials } from '../types/adapter';
 import {
   AuthClientError,
+  AuthRefreshError,
   type ActivationInspection,
   type AuthCapabilities,
   type AuthClientLike,
@@ -12,6 +13,40 @@ import {
   type InvitationInspection,
   type PendingActivation,
 } from '../types/client';
+
+const TERMINAL_REFRESH_ERROR_CODES = new Set([
+  'REAUTH_REQUIRED',
+  'INVALID_REFRESH',
+  'SESSION_EXPIRED',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'MALFORMED_SESSION',
+  'AUTH_REFRESH_FAILED',
+]);
+
+function readCandidateHttpStatus(candidate: { status?: unknown; statusCode?: unknown }): number {
+  if (typeof candidate.status === 'number') return candidate.status;
+  if (typeof candidate.statusCode === 'number') return candidate.statusCode;
+  return 0;
+}
+
+function isAuthRefreshFailure(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  if (error instanceof AuthRefreshError) return true;
+  const candidate = error as {
+    name?: unknown;
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+  };
+  if (candidate.name === 'AuthRefreshError') return true;
+  const status = readCandidateHttpStatus(candidate);
+  if (status === 401 || status === 403) return true;
+  if (error instanceof AuthClientError && TERMINAL_REFRESH_ERROR_CODES.has(error.code)) {
+    return true;
+  }
+  return false;
+}
 
 const initialSnapshot = <TUser>(): AuthClientSnapshot<TUser> => Object.freeze({
   status: 'restoring',
@@ -65,7 +100,7 @@ export class AuthClient<TUser = AuthUser> implements AuthClientLike<TUser> {
     const token = await this.refresh({ epoch });
     if (!this.isCurrent(epoch)) return this.snapshot;
     if (!token && this.snapshot.status === 'restoring') {
-      this.replace({ status: 'unauthenticated', session: null, epoch, error: null });
+      this.replace({ status: 'unauthenticated', session: null, epoch, error: this.snapshot.error });
     }
     return this.snapshot;
   }
@@ -161,10 +196,14 @@ export class AuthClient<TUser = AuthUser> implements AuthClientLike<TUser> {
         this.install(session, epoch);
         return this.isCurrent(epoch) && this.snapshot.session?.accessToken === session.accessToken ? session.accessToken : null;
       } catch (error) {
-        if (!this.destroyed) {
-          // A network loss after a rotation may have consumed a single-use generation.
-          // Never retry automatically: require an explicit login in every tab.
-          this.invalidate('reauth_required', epoch, error);
+        if (!this.destroyed && this.isCurrent(epoch)) {
+          if (isAuthRefreshFailure(error)) {
+            this.invalidate('reauth_required', epoch, error);
+          } else {
+            // Preserve the active session/epoch across transient offline/network/5xx errors
+            // so callers can recover once connectivity returns without forcing re-login.
+            this.replace({ ...this.snapshot, error: this.normalizeError(error) });
+          }
         }
         return null;
       }

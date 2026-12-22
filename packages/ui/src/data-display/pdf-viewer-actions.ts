@@ -296,7 +296,12 @@ async function resolveVerifiedPrintBlobUrl(file: string | File): Promise<string 
   if (typeof file !== "string") {
     if (!isPdfMime(file.type)) return null;
     const head = await readLeadingBytes(file);
-    return head && hasPdfMagic(head) ? URL.createObjectURL(file) : null;
+    if (!head || !hasPdfMagic(head)) return null;
+    try {
+      return URL.createObjectURL(file);
+    } catch {
+      return null;
+    }
   }
   if (!isSafePdfUrl(file) || typeof fetch !== "function") return null;
   try {
@@ -325,7 +330,12 @@ export function triggerPdfDownload(file: string | File): void {
     const base = file.split(/[?#]/, 1)[0] ?? "";
     download = base.split("/").pop()?.trim() || "document.pdf";
   } else {
-    blobUrl = URL.createObjectURL(file);
+    if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
+    try {
+      blobUrl = URL.createObjectURL(file);
+    } catch {
+      return;
+    }
     href = blobUrl;
     download = file.name;
   }

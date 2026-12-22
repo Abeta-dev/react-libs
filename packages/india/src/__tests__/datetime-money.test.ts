@@ -38,6 +38,20 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatISTDate("2026-03-31T18:30:00.000Z", "hi-IN")).toBe("01 अप्रैल 2026");
       expect(formatISTDate("2026-12-25T10:00:00.000Z", "hi-IN")).toBe("25 दिसंबर 2026");
     });
+
+    it("parses naive ISO datetimes explicitly as IST (+05:30) so non-IST hosts never drift by +-1 day", () => {
+      expect(todayIST("2026-04-01T00:05:00")).toBe("2026-04-01");
+      expect(todayIST("2026-04-01T23:55:00")).toBe("2026-04-01");
+      expect(todayIST("2026-03-31T23:59:59.999")).toBe("2026-03-31");
+      expect(todayIST("2026-04-01 00:30:00")).toBe("2026-04-01");
+      expect(formatISTDate("2026-04-01T00:15:00", "en-IN")).toBe("01 Apr 2026");
+      expect(resolveIncomeTaxActLabel("2026-03-31T23:59:00", "80G(5D)", "ITA 2025 s.133")).toBe(
+        "80G(5D)"
+      );
+      expect(resolveIncomeTaxActLabel("2026-04-01T00:00:00", "80G(5D)", "ITA 2025 s.133")).toBe(
+        "ITA 2025 s.133 (formerly 80G(5D))"
+      );
+    });
   });
 
   describe("rupeesToPaise & paiseToRupees", () => {

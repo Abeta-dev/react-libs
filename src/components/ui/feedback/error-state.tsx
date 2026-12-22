@@ -26,14 +26,14 @@ export function ErrorState({
       className={cn("px-6 py-10 text-center", className)}
       {...props}
     >
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-        <AlertTriangle className="h-6 w-6" />
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+        <AlertTriangle className="h-6 w-6" aria-hidden="true" />
       </div>
-      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <h3 className="text-base font-semibold text-foreground">
         {title}
       </h3>
       {description ? (
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
           {description}
         </p>
       ) : null}
