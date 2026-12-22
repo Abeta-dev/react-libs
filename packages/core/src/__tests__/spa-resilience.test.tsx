@@ -789,6 +789,84 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       const nanGuarded = normalizeDecodedDates(wrapped, { maxDepth: Number.NaN, maxNodes: Number.NaN });
       expect(() => JSON.stringify(nanGuarded)).not.toThrow();
     });
+
+    it("recursively normalizes Map instances (including nested & cross-realm Maps) and supports invalidDateValue", () => {
+      const innerMap = new Map<unknown, unknown>([
+        ["updatedAt", new Date("2026-07-10T08:30:00Z")],
+        ["expiresAt", 1700000000000],
+        ["badDate", new Date("invalid")],
+      ]);
+      const rootMap = new Map<unknown, unknown>([
+        ["createdAt", new Date("2026-07-01T00:00:00Z")],
+        ["nestedObj", { at: new Date("2026-07-02T12:00:00Z") }],
+        ["nestedMap", innerMap],
+        [new Date("2026-07-03T00:00:00Z"), "date-keyed-entry"],
+      ]);
+
+      const normalized = normalizeDecodedDates(rootMap, {
+        timestampKeys: ["expiresAt"],
+      }) as Map<unknown, unknown>;
+
+      expect(normalized).toBeInstanceOf(Map);
+      expect(normalized).not.toBe(rootMap);
+      expect(normalized.get("createdAt")).toBe("2026-07-01T00:00:00.000Z");
+      expect((normalized.get("nestedObj") as { at: string }).at).toBe("2026-07-02T12:00:00.000Z");
+      expect(normalized.get("2026-07-03T00:00:00.000Z")).toBe("date-keyed-entry");
+
+      const normInner = normalized.get("nestedMap") as Map<unknown, unknown>;
+      expect(normInner).toBeInstanceOf(Map);
+      expect(normInner).not.toBe(innerMap);
+      expect(normInner.get("updatedAt")).toBe("2026-07-10T08:30:00.000Z");
+      expect(normInner.get("expiresAt")).toBe("2023-11-14T22:13:20.000Z");
+      expect(normInner.get("badDate")).toBeNull();
+      // Original Map stays untouched
+      expect(rootMap.get("createdAt")).toBeInstanceOf(Date);
+
+      // Cross-realm Map (e.g. msgpackr across realms) and spoofed Symbol.toStringTag Map
+      const crossRealmMap = vm.runInNewContext(
+        `new Map([["at", new Date("2026-08-01T00:00:00Z")]])`
+      );
+      const normCross = normalizeDecodedDates(crossRealmMap) as Map<unknown, unknown>;
+      expect(normCross).toBeInstanceOf(Map);
+      expect(normCross.get("at")).toBe("2026-08-01T00:00:00.000Z");
+
+      const spoofedMap = {
+        [Symbol.toStringTag]: "Map",
+        entries: () => [["x", "spoofed"]],
+      };
+      const normSpoofed = normalizeDecodedDates(spoofedMap);
+      expect(normSpoofed).not.toBeInstanceOf(Map);
+
+      // Cyclic Map handling (null, omit, throw)
+      const cyclicMap = new Map<unknown, unknown>([["ok", new Date("2026-08-01T00:00:00Z")]]);
+      cyclicMap.set("self", cyclicMap);
+      const cyclicNull = normalizeDecodedDates(cyclicMap) as Map<unknown, unknown>;
+      expect(cyclicNull.get("ok")).toBe("2026-08-01T00:00:00.000Z");
+      expect(cyclicNull.get("self")).toBeNull();
+      const cyclicOmit = normalizeDecodedDates(cyclicMap, { onCycle: "omit" }) as Map<unknown, unknown>;
+      expect(cyclicOmit.has("self")).toBe(false);
+      expect(() => normalizeDecodedDates(cyclicMap, { onCycle: "throw" })).toThrow(TypeError);
+
+      // Configurable invalidDateValue: "" | undefined | null (default)
+      const withInvalid = {
+        bad: new Date("invalid"),
+        map: new Map([["badInMap", new Date("invalid")]]),
+        outOfRangeTs: 1e20,
+      };
+      const emptyFallback = normalizeDecodedDates(withInvalid, {
+        invalidDateValue: "",
+        timestampKeys: ["outOfRangeTs"],
+      }) as { bad: unknown; map: Map<string, unknown>; outOfRangeTs: unknown };
+      expect(emptyFallback.bad).toBe("");
+      expect(emptyFallback.map.get("badInMap")).toBe("");
+      expect(emptyFallback.outOfRangeTs).toBe("");
+
+      const undefFallback = normalizeDecodedDates(withInvalid, {
+        invalidDateValue: undefined,
+      }) as { bad: unknown; map: Map<string, unknown> };
+      expect(undefFallback.bad).toBeUndefined();
+      expect(undefFallback.map.get("badInMap")).toBeUndefined();
+    });
   });
 
   describe("createServerClockOffsetTracker", () => {
@@ -835,6 +913,42 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       tracker.reset();
       expect(tracker.getOffsetMs()).toBe(0);
       expect(tracker.getSnapshot().sampleCount).toBe(0);
+    });
+
+    it("clamps offsets within deadbandMs to 0 without starving convergence above the deadband", () => {
+      const localMs = Date.parse("2026-06-01T10:00:00.000Z");
+      const tracker = createServerClockOffsetTracker({
+        now: () => localMs,
+        smoothingFactor: 0.5,
+        deadbandMs: 5_000,
+      });
+
+      // Within deadband (+2000ms, -5000ms exact boundary) -> clamped to 0 (never -0)
+      expect(tracker.updateFromServerTimestamp(localMs + 2_000, localMs)).toBe(0);
+      expect(tracker.getOffsetMs()).toBe(0);
+      expect(tracker.serverNowMs(localMs)).toBe(localMs);
+      expect(tracker.getSnapshot().offsetMs).toBe(0);
+      expect(tracker.getSnapshot().sampleCount).toBe(1);
+
+      const boundaryTracker = createServerClockOffsetTracker({
+        now: () => localMs,
+        smoothingFactor: 1,
+        deadbandMs: 5_000,
+      });
+      expect(boundaryTracker.updateFromServerTimestamp(localMs - 5_000, localMs)).toBe(0);
+      expect(Object.is(boundaryTracker.getOffsetMs(), -0)).toBe(false);
+      // Outside deadband (+5001ms) -> reported faithfully
+      expect(boundaryTracker.updateFromServerTimestamp(localMs + 5_001, localMs)).toBe(5_001);
+      expect(boundaryTracker.serverNowMs(localMs)).toBe(localMs + 5_001);
+
+      // Sustained real skew (+10_000ms) after small initial jitter (+2_000ms) converges past deadband
+      // EMA: 2000 + 0.5*(10000 - 2000) = 6000 (> 5000 deadband)
+      expect(tracker.updateFromServerTimestamp(localMs + 10_000, localMs)).toBe(6_000);
+      expect(tracker.getOffsetMs()).toBe(6_000);
+
+      // Returning inside deadband clamps back to 0: 6000 + 0.5*(1000 - 6000) = 3500 <= 5000
+      expect(tracker.updateFromServerTimestamp(localMs + 1_000, localMs)).toBe(0);
+      expect(tracker.getOffsetMs()).toBe(0);
     });
   });
 });
@@ -1142,5 +1256,123 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(items[1]).toHaveAttribute("tabindex", "0");
     expect(focusHandlerSnapshots[0]![0]).toBe(focusHandlerSnapshots.at(-1)![0]);
     expect(keyDownSnapshots[0]).toBe(keyDownSnapshots.at(-1));
+  });
+
+  it("useTableKeyboardNav supports global window shortcut mode (j/k, / search focus, drawer ArrowLeft/ArrowRight) while ignoring editable inputs", () => {
+    const onActiveIndexChange = vi.fn();
+    const onDrawerPrev = vi.fn();
+    const onDrawerNext = vi.fn();
+
+    function WindowNavDemo({
+      drawerOpen = false,
+      disabled = false,
+    }: {
+      drawerOpen?: boolean;
+      disabled?: boolean;
+    }) {
+      const searchRef = React.useRef<HTMLInputElement | null>(null);
+      const rows = ["Row A", "Row B", "Row C"];
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        loop: true,
+        listenOnWindow: true,
+        searchInputRef: searchRef,
+        drawerOpen,
+        disabled,
+        onActiveIndexChange,
+        onDrawerPrev,
+        onDrawerNext,
+      });
+
+      return (
+        <div>
+          <input ref={searchRef} aria-label="Search table" />
+          <textarea aria-label="Notes" />
+          <select aria-label="Status">
+            <option value="open">Open</option>
+          </select>
+          <div contentEditable suppressContentEditableWarning data-testid="rich-editor">
+            <span>Editable child</span>
+          </div>
+          <div role="list">
+            {rows.map((label, idx) => (
+              <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const { rerender, unmount } = render(<WindowNavDemo drawerOpen={false} />);
+    const items = screen.getAllByRole("listitem");
+    const searchInput = screen.getByLabelText("Search table");
+    const textarea = screen.getByLabelText("Notes");
+    const select = screen.getByLabelText("Status");
+    const richEditorChild = screen.getByText("Editable child");
+
+    // Global j / k navigate rows even when focus is on document.body (single callback per move)
+    fireEvent.keyDown(window, { key: "j" });
+    expect(items[1]).toHaveFocus();
+    expect(items[1]).toHaveAttribute("tabindex", "0");
+    expect(onActiveIndexChange).toHaveBeenCalledTimes(1);
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(1);
+
+    // Pressing j while focused on a row must NOT double-step
+    fireEvent.keyDown(items[1]!, { key: "j" });
+    expect(items[2]).toHaveFocus();
+    expect(onActiveIndexChange).toHaveBeenCalledTimes(2);
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(2);
+
+    fireEvent.keyDown(window, { key: "k" });
+    expect(items[1]).toHaveFocus();
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(1);
+
+    // ArrowLeft / ArrowRight do NOT fire when drawerOpen === false
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onDrawerPrev).not.toHaveBeenCalled();
+    expect(onDrawerNext).not.toHaveBeenCalled();
+
+    // Pressing '/' focuses searchInputRef and prevents default
+    const slashEvt = new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(slashEvt);
+    });
+    expect(slashEvt.defaultPrevented).toBe(true);
+    expect(searchInput).toHaveFocus();
+
+    // Events inside input / textarea / select / contenteditable are completely ignored
+    const countBeforeInputs = onActiveIndexChange.mock.calls.length;
+    fireEvent.keyDown(searchInput, { key: "j" });
+    fireEvent.keyDown(window, { key: "j" }); // searchInput is still document.activeElement
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: "k" });
+    select.focus();
+    fireEvent.keyDown(select, { key: "j" });
+    fireEvent.keyDown(richEditorChild, { key: "j" });
+    expect(onActiveIndexChange).toHaveBeenCalledTimes(countBeforeInputs);
+
+    // Blur editable element and enable drawerOpen -> ArrowLeft / ArrowRight step drawer
+    (document.activeElement as HTMLElement | null)?.blur();
+    rerender(<WindowNavDemo drawerOpen />);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onDrawerPrev).toHaveBeenCalledTimes(1);
+    expect(onDrawerNext).toHaveBeenCalledTimes(1);
+
+    // Modifier keys & disabled mode are ignored
+    fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true });
+    expect(onDrawerNext).toHaveBeenCalledTimes(1);
+
+    rerender(<WindowNavDemo drawerOpen disabled />);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(onDrawerPrev).toHaveBeenCalledTimes(1);
+
+    // Unmount detaches window listener cleanly
+    unmount();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onDrawerNext).toHaveBeenCalledTimes(1);
   });
 });

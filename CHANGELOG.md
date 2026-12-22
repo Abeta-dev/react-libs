@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/core` (`money`):** Added `toMinorStrict` (`ToMinorStrictOptions`) for strict integer minor-unit parsing without silent rounding or `allowNegative` bypasses, and added opt-in `adaptivePrecision`, `minSignificantDigits`, and `maxFractionDigits` options to `formatUnitCost` (`FormatUnitCostOptions`) so sub-unit rates preserve significant digits instead of collapsing to zero.
+- **`@abeta.dev/core` (`date-normalizer`):** Added recursive genuine Map traversal (including cross-realm and cycle-safe Maps) and configurable `invalidDateValue` (`InvalidDateValue`: `null`, `""`, or `undefined`, defaulting to `null`) to `normalizeDecodedDates`.
+- **`@abeta.dev/core` (`clock-skew`):** Added `deadbandMs` jitter deadband option (default `0`) to `createServerClockOffsetTracker` so offsets within the deadband clamp to `0` without starving EMA convergence on real clock skew.
+- **`@abeta.dev/core` (`url`):** Added `safeImageUrl` (`SafeImageUrlOptions`, with optional Unix-seconds hexadecimal expiry parameter validation via `checkHexExpiryParam` / `nowSec`) and `safeOAuthRedirectUrl` (`SafeOAuthRedirectUrlOptions`, enforcing strict HTTPS or opt-in loopback HTTP with backslash/userinfo/control-character rejection and exact or dot-delimited subdomain allowlisting).
+- **`@abeta.dev/core/hooks` (`useTableKeyboardNav`):** Added opt-in global window shortcut mode (`listenOnWindow`, `searchInputRef`, `drawerOpen`, `onDrawerPrev`, `onDrawerNext`) supporting `j`/`k` row navigation (ignoring editable inputs and contenteditable targets), `/` search input focusing, and drawer left/right arrow stepping.
+
 ## [0.34.0] - 2026-12-21
 
 ### Added

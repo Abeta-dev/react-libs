@@ -1,7 +1,7 @@
 /**
  * Multi-currency integer minor-unit money utilities.
  *
- * Performs exact minor-unit conversions (`toMinor`, `fromMinor`, `minorFactor`)
+ * Performs exact minor-unit conversions (`toMinor`, `toMinorStrict`, `fromMinor`, `minorFactor`)
  * and locale-aware currency / unit-cost formatting (`formatMinorCurrency`, `formatUnitCost`)
  * with zero floating-point drift and zero DOM/React dependencies.
  */
@@ -122,14 +122,22 @@ function expandFiniteNumberString(value: number): string {
   return `${sign}${digits.slice(0, newPoint)}.${digits.slice(newPoint)}`;
 }
 
-function parseMajorStringToMinor(raw: string, decimals: number): number {
+interface ParsedDecimalTokens {
+  sign: bigint;
+  intDigits: string;
+  fracPart: string;
+  hasDot: boolean;
+}
+
+function parseDecimalTokens(raw: string, allowNegative: boolean): ParsedDecimalTokens | null {
   const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) return Number.NaN;
+  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) return null;
 
   let sign = 1n;
   let body = trimmed;
   const first = trimmed.charAt(0);
   if (first === "-") {
+    if (!allowNegative) return null;
     sign = -1n;
     body = trimmed.slice(1);
   } else if (first === "+") {
@@ -138,7 +146,7 @@ function parseMajorStringToMinor(raw: string, decimals: number): number {
 
   const dotIdx = body.indexOf(".");
   if (dotIdx !== -1 && body.indexOf(".", dotIdx + 1) !== -1) {
-    return Number.NaN;
+    return null;
   }
 
   const intRaw = dotIdx === -1 ? body : body.slice(0, dotIdx);
@@ -149,20 +157,28 @@ function parseMajorStringToMinor(raw: string, decimals: number): number {
     (intDigits.length === 0 && fracPart.length === 0) ||
     !isOnlyAsciiDigits(fracPart)
   ) {
-    return Number.NaN;
+    return null;
   }
 
+  return { sign, intDigits, fracPart, hasDot: dotIdx !== -1 };
+}
+
+function parseMajorStringToMinor(raw: string, decimals: number): number {
+  const tokens = parseDecimalTokens(raw, true);
+  if (!tokens) return Number.NaN;
+
   const scale = 10n ** BigInt(decimals);
-  const baseMinor = BigInt(intDigits || "0") * scale;
-  const keptFrac = fracPart.slice(0, decimals).padEnd(decimals, "0");
-  const nextDigit = fracPart.length > decimals ? fracPart.charCodeAt(decimals) - 48 : 0;
+  const baseMinor = BigInt(tokens.intDigits || "0") * scale;
+  const keptFrac = tokens.fracPart.slice(0, decimals).padEnd(decimals, "0");
+  const nextDigit =
+    tokens.fracPart.length > decimals ? tokens.fracPart.charCodeAt(decimals) - 48 : 0;
   const roundUp = nextDigit >= 5 ? 1n : 0n;
   const magnitude = baseMinor + (decimals > 0 ? BigInt(keptFrac) : 0n) + roundUp;
 
   if (magnitude > MAX_SAFE_BIGINT) {
     return Number.NaN;
   }
-  const signed = sign * magnitude;
+  const signed = tokens.sign * magnitude;
   return signed === 0n ? 0 : Number(signed);
 }
 
@@ -184,6 +200,89 @@ export function toMinor(major: number | string, currency = "USD"): number {
     return parseMajorStringToMinor(major, decimals);
   }
   return Number.NaN;
+}
+
+export interface ToMinorStrictOptions {
+  /** Number of fractional decimal places allowed (integer in `0..12`, default: `2`). */
+  decimals?: number | undefined;
+  /** Permit negative amounts (default: `false`). */
+  allowNegative?: boolean | undefined;
+}
+
+const MAX_STRICT_DECIMALS = 12;
+
+function resolveStrictConfig(
+  decimalsOrOptions: number | ToMinorStrictOptions | undefined,
+  options: Omit<ToMinorStrictOptions, "decimals"> | undefined
+): { decimals: number; allowNegative: boolean } | null {
+  let rawDecimals: number;
+  let allowNegative: boolean;
+  if (typeof decimalsOrOptions === "object" && decimalsOrOptions !== null) {
+    rawDecimals = decimalsOrOptions.decimals ?? 2;
+    allowNegative = Boolean(decimalsOrOptions.allowNegative);
+  } else {
+    rawDecimals = decimalsOrOptions ?? 2;
+    allowNegative = Boolean(options?.allowNegative);
+  }
+  if (!Number.isSafeInteger(rawDecimals) || rawDecimals < 0 || rawDecimals > MAX_STRICT_DECIMALS) {
+    return null;
+  }
+  return { decimals: rawDecimals, allowNegative };
+}
+
+function parseStrictMajorStringToMinor(
+  raw: string,
+  decimals: number,
+  allowNegative: boolean
+): number | null {
+  const tokens = parseDecimalTokens(raw, allowNegative);
+  if (!tokens) return null;
+  if ((decimals === 0 && tokens.hasDot) || tokens.fracPart.length > decimals) {
+    return null;
+  }
+
+  const scale = 10n ** BigInt(decimals);
+  const baseMinor = BigInt(tokens.intDigits || "0") * scale;
+  const fracMinor = decimals > 0 ? BigInt(tokens.fracPart.padEnd(decimals, "0")) : 0n;
+  const magnitude = baseMinor + fracMinor;
+  if (magnitude > MAX_SAFE_BIGINT) {
+    return null;
+  }
+  const signed = tokens.sign * magnitude;
+  return signed === 0n ? 0 : Number(signed);
+}
+
+/**
+ * Strictly converts a major-unit amount (`string` or finite `number`) to an exact integer
+ * minor-unit value without silent rounding.
+ *
+ * Returns `null` for excess fractional digits (e.g. `"10.999"` with `decimals = 2`),
+ * non-numeric input, `NaN`, `Infinity`, overflow past `Number.MAX_SAFE_INTEGER`, or
+ * negative values unless `allowNegative: true` is explicitly configured.
+ */
+export function toMinorStrict(
+  input: string | number,
+  decimalsOrOptions?: number | ToMinorStrictOptions,
+  options?: Omit<ToMinorStrictOptions, "decimals">
+): number | null {
+  const cfg = resolveStrictConfig(decimalsOrOptions, options);
+  if (!cfg) return null;
+
+  if (typeof input === "number") {
+    if (!Number.isFinite(input)) return null;
+    if (input === 0) return 0;
+    if (input < 0 && !cfg.allowNegative) return null;
+    if (Math.abs(input) < 0.5 * 10 ** -cfg.decimals) return null;
+    return parseStrictMajorStringToMinor(
+      expandFiniteNumberString(input),
+      cfg.decimals,
+      cfg.allowNegative
+    );
+  }
+  if (typeof input === "string") {
+    return parseStrictMajorStringToMinor(input, cfg.decimals, cfg.allowNegative);
+  }
+  return null;
 }
 
 /**
@@ -264,6 +363,51 @@ export interface FormatUnitCostOptions {
   perUnits?: number | undefined;
   /** Optional suffix appended to the formatted currency (e.g. `"/ 1K"` or `"/ unit"`). */
   unitSuffix?: string | undefined;
+  /**
+   * Expand fraction digits automatically for small non-zero unit costs (e.g. `0.0042` renders
+   * `"₹0.0042"` instead of collapsing to `"₹0.00"`). Default: `false` for backward compatibility.
+   */
+  adaptivePrecision?: boolean | undefined;
+  /**
+   * Minimum significant digits preserved for sub-unit rates when adaptive precision is active
+   * (passing this option implicitly enables adaptive precision unless `adaptivePrecision: false`).
+   * Clamped to `1..6`; default: `2`.
+   */
+  minSignificantDigits?: number | undefined;
+  /**
+   * Maximum fraction digits permitted when adaptive precision is active.
+   * Clamped to `Math.max(decimals, 2)..10`; default: `6`.
+   */
+  maxFractionDigits?: number | undefined;
+}
+
+function resolveUnitCostMaxFractionDigits(
+  rawMajorPerBatch: number,
+  decimals: number,
+  options: FormatUnitCostOptions | undefined
+): number {
+  const baseMaxFrac = Math.max(decimals, 2);
+  const useAdaptive =
+    options?.adaptivePrecision === true ||
+    (options?.adaptivePrecision !== false && options?.minSignificantDigits !== undefined);
+  if (!useAdaptive || rawMajorPerBatch === 0) {
+    return baseMaxFrac;
+  }
+
+  const rawSig = options?.minSignificantDigits;
+  const sigDigits =
+    typeof rawSig === "number" && Number.isFinite(rawSig)
+      ? Math.min(6, Math.max(1, Math.floor(rawSig)))
+      : 2;
+  const rawCap = options?.maxFractionDigits;
+  const maxCap =
+    typeof rawCap === "number" && Number.isFinite(rawCap)
+      ? Math.min(10, Math.max(baseMaxFrac, Math.floor(rawCap)))
+      : Math.max(baseMaxFrac, 6);
+
+  const magnitude = Math.floor(Math.log10(Math.abs(rawMajorPerBatch)));
+  const needed = -magnitude + (sigDigits - 1);
+  return Math.min(maxCap, Math.max(baseMaxFrac, needed));
 }
 
 /**
@@ -297,7 +441,7 @@ export function formatUnitCost(
   if (!Number.isFinite(rawMajorPerBatch)) {
     return "—";
   }
-  const maxFrac = Math.max(decimals, 2);
+  const maxFrac = resolveUnitCostMaxFractionDigits(rawMajorPerBatch, decimals, options);
   const majorPerBatch = normalizeDisplayZero(rawMajorPerBatch, maxFrac);
 
   let formatted: string;
