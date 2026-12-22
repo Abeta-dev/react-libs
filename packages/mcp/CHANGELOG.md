@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.36.0] - 2026-12-22
+
+### Changed
+- Lockstep `0.36.0` minor release alignment for `@abeta.dev/*` ecosystem (re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` covering 60 `@abeta.dev/ui` leaf micro-bundles / 37 zero-Radix leaves, `@abeta.dev/core/media` EXIF-stripping compressor & ThumbHash codec, `@abeta.dev/core` cache-epoch/session stores, dual-transport HTTP & slot uploader, safe inline Markdown / template engine / timeline reconciler / dwell tracker / ISO countries, 4 SSR-safe core hooks, `@abeta.dev/auth` `createOAuthStateStore` / `createSessionHint`, and `@abeta.dev/analytics/react` `useThrottledRoutePing`).
+
 ## [0.35.0] - 2026-12-22
 
 ### Changed

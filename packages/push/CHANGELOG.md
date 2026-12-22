@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.36.0] - 2026-12-22
+
+### Changed
+- Lockstep `0.36.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+
 ## [0.35.0] - 2026-12-22
 
 ### Added

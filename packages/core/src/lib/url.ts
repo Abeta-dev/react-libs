@@ -368,17 +368,21 @@ function isUrlBoundaryStart(src: string, index: number): boolean {
   return URL_BOUNDARY_PREFIX_CHARS.has(src.charAt(index - 1));
 }
 
-function trimCandidateUrlEnd(
-  src: string,
-  start: number,
-  rawEnd: number,
-  openParens: number,
-  initialCloseParens: number
-): number {
-  let end = rawEnd;
-  let closeParens = initialCloseParens;
-  while (end > start) {
-    const tail = src.charAt(end - 1);
+/**
+ * Strips trailing sentence punctuation and unmatched closing parentheses from a raw URL token
+ * in strict O(n) time while preserving balanced parentheses inside URLs (such as Wikipedia paths).
+ */
+export function trimTrailingUrlPunctuation(raw: string): string {
+  let openParens = 0;
+  let closeParens = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code === 40) openParens += 1;
+    else if (code === 41) closeParens += 1;
+  }
+  let end = raw.length;
+  while (end > 0) {
+    const tail = raw.charAt(end - 1);
     if (URL_TRAILING_PUNCTUATION.has(tail)) {
       end -= 1;
       continue;
@@ -390,7 +394,7 @@ function trimCandidateUrlEnd(
     }
     break;
   }
-  return end;
+  return end === raw.length ? raw : raw.slice(0, end);
 }
 
 function findNextHttpScheme(lower: string, from: number): number {
@@ -407,15 +411,10 @@ function isUrlStopCharCode(code: number): boolean {
 
 function scanCandidateUrlEnd(src: string, start: number): number {
   let end = start;
-  let openParens = 0;
-  let closeParens = 0;
   while (end < src.length && !isUrlStopCharCode(src.charCodeAt(end))) {
-    const code = src.charCodeAt(end);
-    if (code === 40) openParens += 1;
-    else if (code === 41) closeParens += 1;
     end += 1;
   }
-  return trimCandidateUrlEnd(src, start, end, openParens, closeParens);
+  return start + trimTrailingUrlPunctuation(src.slice(start, end)).length;
 }
 
 /**

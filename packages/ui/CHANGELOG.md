@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.36.0] - 2026-12-22
 
 ### Added
 - Added five zero-Radix, domain-agnostic WCAG 2.2 AA data & input leaf subpaths (exported from both their dedicated leaf subpaths and the `@abeta.dev/ui` root barrel):

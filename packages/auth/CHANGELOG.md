@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.36.0] - 2026-12-22
 
 ### Added
 - Added pure TypeScript, zero-React `createOAuthStateStore` (with CSPRNG `issue()` via `crypto.getRandomValues`, single-use `consume()`, TTL expiry, and fail-closed `sessionStorage` + bounded in-memory fallback) and `createSessionHint` (non-secret `"1"` UX session-presence flag with optional cross-tab `"storage"` sync) to `@abeta.dev/auth/core` and `@abeta.dev/auth`.

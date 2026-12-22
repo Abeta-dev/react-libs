@@ -2,7 +2,7 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
-## [Unreleased]
+## [0.36.0] - 2026-12-22
 
 ### Added
 - Added `parseCacheEpochHeader` (`g:<uint>:u:<uint>`) and `createLiveCacheInvalidator` (monotonic global/user cache-epoch tracking, `createVersionCacheEvictor` composition, and `AbortController`-backed deadband-throttled `visibilitychange` deploy polling with clean `stop()`/`dispose()`).
@@ -10,6 +10,9 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 - Added `createSignOutStateWiper` for deterministic allowlisted `localStorage`/`sessionStorage` cleanup (with `preserveKeys`), bounded-timeout IndexedDB deletion, Cache Storage prefix eviction, and `onClear` hooks returning structured `SignOutWipeReport`.
 - Added `createScopedHeaderStore` for validated active tenant/workspace/org HTTP request headers with optional storage persistence, cross-tab `storage` sync, and non-bypassable ASCII/CRLF header-injection protection.
 - Added zero-dependency universal `@abeta.dev/core/media` subpath exporting EXIF-stripping canvas image compression (`compressImageBlob`, `createImageCompressWorkerHandler`, `readJpegExifOrientation`, `shouldFallbackWebpToPng`, `computeTargetDimensions`, `getExifOrientationTransform`, `DEFAULT_MAX_INPUT_DIMENSION`, `DEFAULT_MAX_INPUT_PIXELS` with fail-closed SVG/XML/HTML rejection, pre-decode image-bomb dimension/pixel caps, and GPU canvas buffer release) and compact ThumbHash codecs (`rgbaToThumbHash`, `thumbHashToRgba`, `thumbHashToAverageRgba`, `thumbHashToApproximateAspectRatio`, `thumbHashToDataUrl`, `encodeThumbHashBase64`, `decodeThumbHashBase64`).
+- Added dual-transport HTTP client (`createDualTransportClient`, `DualTransportApiError`, `isDualTransportApiError`, `BinaryCodec`, `parseRetryAfterHeader`) and presigned direct-to-storage uploader (`uploadBlobToSlot`, `UploadSlotError`, `isUploadSlotError`, `PresignedUploadSlot`, `parseS3XmlError`).
+- Added linear-time ReDoS-free inline Markdown tokenizer (`parseSafeMarkdown`), code-span-aware template variable & composer trigger engine (`extractTemplateVariables`, `interpolateTemplate`, `escapeTemplateMarkdownValue`, `findNextPillRange`, `findPreviousPillRange`, `resolvePillNavigationKey`, `findTriggerAtCaret`), monotonic timeline reconciler (`reconcileTimeline`), visibility/focus-gated dwell tracker (`createDwellTracker`), and zero-bloat ISO-3166-1 alpha-2 country helpers (`ISO_COUNTRY_CODES`, `isValidIsoCountryCode`, `getCountryName`, `listIsoCountries`).
+- Added SSR-hydration-safe React 18/19 hooks `useSignedUrlCache`, `useLinkPreviewExtractor`, `useDwellReadObserver`, and `useReverseScrollAnchor` (`@abeta.dev/core/hooks`), plus linear-time `extractFirstSafeUrl` and shared `trimTrailingUrlPunctuation` URL helpers (`@abeta.dev/core`, `@abeta.dev/core/utils`).
 
 ## [0.35.0] - 2026-12-22
 
