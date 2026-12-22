@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1425,
-    "edges": 1996,
-    "ragChunks": 129,
+    "nodes": 1447,
+    "edges": 2040,
+    "ragChunks": 130,
     "deprecations": 7,
     "adrs": 7,
     "groundingDocs": 4
@@ -11203,7 +11203,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 44
+      "symbolCount": 74
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSnapshot",
@@ -11218,6 +11218,69 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSubscribable",
       "type": "Symbol",
       "name": "AuthLogoutSubscribable",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "type": "Symbol",
+      "name": "BroadcastChannelCtor",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "type": "Symbol",
+      "name": "DEFAULT_MAX_SSE_RETRY_MS",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "type": "Symbol",
+      "name": "DEFAULT_MIN_SSE_RETRY_MS",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "type": "Symbol",
+      "name": "FetchSseHandlers",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "type": "Symbol",
+      "name": "LeaderElectedSseStreamHandle",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "type": "Symbol",
+      "name": "LeaderElectedSseStreamStopFn",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "type": "Symbol",
+      "name": "MAX_SSE_BUFFER_LENGTH",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11263,6 +11326,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
       "type": "Symbol",
       "name": "NotificationInboxList",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
+      "type": "Symbol",
+      "name": "ParsedSseBlock",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11431,6 +11503,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "type": "Symbol",
+      "name": "PushStreamInitProvider",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "type": "Symbol",
       "name": "PushSupportInfo",
@@ -11443,6 +11524,69 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
       "type": "Symbol",
       "name": "PushTransport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "type": "Symbol",
+      "name": "SseEvent",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "type": "Symbol",
+      "name": "SseInitContext",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "type": "Symbol",
+      "name": "SseParser",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "type": "Symbol",
+      "name": "SseStreamHandle",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "type": "Symbol",
+      "name": "SseStreamStopFn",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "type": "Symbol",
+      "name": "StorageLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
+      "type": "Symbol",
+      "name": "TabLeaderElectionHandle",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11494,6 +11638,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "type": "Symbol",
+      "name": "clampSseRetryMs",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "type": "Symbol",
       "name": "createBffPushTransport",
@@ -11503,9 +11656,36 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "type": "Symbol",
+      "name": "createSseParser",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "type": "Symbol",
+      "name": "createTabLeaderElection",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
       "type": "Symbol",
       "name": "getWebPushSupport",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
+      "type": "Symbol",
+      "name": "parseSseBlock",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11533,6 +11713,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
       "type": "Symbol",
       "name": "sanitizePushUrl",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "type": "Symbol",
+      "name": "startAuthenticatedSseStream",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
+      "type": "Symbol",
+      "name": "startLeaderElectedSseStream",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push",
       "runtime": "rsc-universal",
@@ -11668,7 +11866,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 20
+      "symbolCount": 49
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
@@ -22182,6 +22380,41 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:MarkNotificationsReadInput",
       "relation": "exports_symbol"
     },
@@ -22203,6 +22436,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:NotificationInboxList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
       "relation": "exports_symbol"
     },
     {
@@ -22297,12 +22535,52 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushSupportInfo",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushTransport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
       "relation": "exports_symbol"
     },
     {
@@ -22332,12 +22610,32 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:getWebPushSupport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
       "relation": "exports_symbol"
     },
     {
@@ -22353,6 +22651,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:sanitizePushUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
       "relation": "exports_symbol"
     },
     {
@@ -22430,6 +22738,41 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:BroadcastChannelCtor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MAX_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_MIN_SSE_RETRY_MS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:FetchSseHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:LeaderElectedSseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:MAX_SSE_BUFFER_LENGTH",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
       "relation": "exports_symbol"
     },
@@ -22455,6 +22798,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:ParsedSseBlock",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushClientLike",
       "relation": "exports_symbol"
     },
@@ -22471,6 +22819,76 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/react",
       "target": "urn:abeta:symbol:@abeta.dev/push:PushProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:PushStreamInitProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseEvent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseInitContext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SseStreamStopFn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:StorageLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:TabLeaderElectionHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:clampSseRetryMs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createSseParser",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:createTabLeaderElection",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:parseSseBlock",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startAuthenticatedSseStream",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/react",
+      "target": "urn:abeta:symbol:@abeta.dev/push:startLeaderElectedSseStream",
       "relation": "exports_symbol"
     },
     {

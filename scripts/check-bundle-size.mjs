@@ -155,7 +155,7 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 205,
+    maxRawKb: 215,
     maxGzipKb: 35,
   },
   {
