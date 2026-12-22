@@ -1,13 +1,24 @@
+import {
+  DEFAULT_MAX_INPUT_DIMENSION,
+  DEFAULT_MAX_INPUT_PIXELS,
+  assertAllowedOutputMime,
+  assertImageDimensionsWithinLimits,
+  assertSafeRasterMime,
+  inspectImageBlobHeader,
+  readJpegExifOrientation,
+} from "./image-headers";
 import { encodeThumbHashBase64, rgbaToThumbHash } from "./thumbhash";
+
+export { DEFAULT_MAX_INPUT_DIMENSION, DEFAULT_MAX_INPUT_PIXELS, readJpegExifOrientation };
 
 export const DEFAULT_MAX_IMAGE_DIMENSION = 1920;
 export const DEFAULT_IMAGE_QUALITY = 0.82;
 export const DEFAULT_FALLBACK_JPEG_QUALITY = 0.84;
 export const DEFAULT_MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
-const EXIF_HEADER_SCAN_BYTES = 131_072;
-const MAX_JPEG_SEGMENTS = 512;
 const MAX_QUALITY_ATTEMPTS = 4;
+const MIN_RETRY_QUALITY = 0.1;
+const QUALITY_STEP = 0.14;
 const THUMBHASH_SAMPLE_MAX_DIM = 32;
 
 const SAFARI_UA_RE = /Safari/i;
@@ -65,6 +76,10 @@ export interface CompressImageOptions {
   readonly fallbackOutputType?: "image/jpeg" | "image/png" | undefined;
   /** Maximum allowed input blob size in bytes before rejection (default: `25 MiB`). */
   readonly maxInputBytes?: number | undefined;
+  /** Maximum allowed source width or height in pixels to prevent decompression bombs (default: `16_384`). */
+  readonly maxInputDimension?: number | undefined;
+  /** Maximum allowed source pixel area (`width * height`) to prevent decompression bombs (default: `64_000_000`). */
+  readonly maxInputPixels?: number | undefined;
   /** Optional ceiling on output blob size in bytes; retries with lower lossy quality. */
   readonly maxOutputBytes?: number | undefined;
   /** Optional User-Agent override for deterministic Safari WebP fallback checks. */
@@ -129,121 +144,22 @@ function makeAbortError(): Error {
   return err;
 }
 
-function isStandaloneJpegMarker(marker: number): boolean {
-  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
+function releaseCanvasSurface(canvas: CanvasSurfaceLike | null): void {
+  if (!canvas) return;
+  try {
+    canvas.width = 0;
+    canvas.height = 0;
+  } catch {
+    // Ignore read-only dimensions on custom mock canvas adapters.
+  }
 }
 
-function hasExifSignature(view: DataView, start: number, segmentEnd: number): boolean {
-  if (segmentEnd - start < 6) return false;
-  return (
-    view.getUint8(start) === 0x45 &&
-    view.getUint8(start + 1) === 0x78 &&
-    view.getUint8(start + 2) === 0x69 &&
-    view.getUint8(start + 3) === 0x66 &&
-    view.getUint8(start + 4) === 0x00 &&
-    view.getUint8(start + 5) === 0x00
-  );
-}
-
-function parseTiffExifOrientation(view: DataView, tiffStart: number, segmentEnd: number): number {
-  const tiffLen = segmentEnd - tiffStart;
-  if (tiffLen < 8) return 1;
-
-  const byteOrder = view.getUint16(tiffStart, false);
-  const littleEndian = byteOrder === 0x4949;
-  if (!littleEndian && byteOrder !== 0x4d4d) return 1;
-  if (view.getUint16(tiffStart + 2, littleEndian) !== 0x002a) return 1;
-
-  const ifdOffset = view.getUint32(tiffStart + 4, littleEndian);
-  if (ifdOffset < 8 || ifdOffset > tiffLen - 2) return 1;
-
-  const ifdPos = tiffStart + ifdOffset;
-  const declaredEntries = view.getUint16(ifdPos, littleEndian);
-  const entriesStart = ifdPos + 2;
-  const maxFitEntries = Math.floor((segmentEnd - entriesStart) / 12);
-  const entryCount = Math.min(declaredEntries, maxFitEntries);
-
-  for (let i = 0; i < entryCount; i += 1) {
-    const entryPos = entriesStart + i * 12;
-    const tag = view.getUint16(entryPos, littleEndian);
-    if (tag !== 0x0112) continue;
-
-    const fieldType = view.getUint16(entryPos + 2, littleEndian);
-    const count = view.getUint32(entryPos + 4, littleEndian);
-    if (fieldType !== 3 || count !== 1) return 1;
-
-    const orientation = view.getUint16(entryPos + 8, littleEndian);
-    return orientation >= 1 && orientation <= 8 ? orientation : 1;
+function safeCloseBitmap(bitmap: DecodedImageLike): void {
+  try {
+    bitmap.close?.();
+  } catch {
+    // Isolate close errors so compression result/failure is never masked.
   }
-
-  return 1;
-}
-
-function skipJpegFillBytes(view: DataView, start: number, len: number): number {
-  let offset = start;
-  while (offset < len && view.getUint8(offset) === 0xff) {
-    offset += 1;
-  }
-  return offset;
-}
-
-function readNextJpegSegment(
-  view: DataView,
-  offset: number,
-  len: number
-): { marker: number; segmentStart: number; segmentEnd: number; stop: boolean } {
-  if (view.getUint8(offset) !== 0xff) {
-    return { marker: 0, segmentStart: offset, segmentEnd: offset, stop: true };
-  }
-  const markerPos = skipJpegFillBytes(view, offset, len);
-  if (markerPos >= len) {
-    return { marker: 0, segmentStart: markerPos, segmentEnd: markerPos, stop: true };
-  }
-  const marker = view.getUint8(markerPos);
-  const afterMarker = markerPos + 1;
-  if (marker === 0xda || marker === 0xd9) {
-    return { marker, segmentStart: afterMarker, segmentEnd: afterMarker, stop: true };
-  }
-  if (isStandaloneJpegMarker(marker)) {
-    return { marker, segmentStart: afterMarker, segmentEnd: afterMarker, stop: false };
-  }
-  if (afterMarker + 2 > len) {
-    return { marker, segmentStart: afterMarker, segmentEnd: afterMarker, stop: true };
-  }
-  const segLen = view.getUint16(afterMarker, false);
-  if (segLen < 2 || segLen > len - afterMarker) {
-    return { marker, segmentStart: afterMarker, segmentEnd: afterMarker, stop: true };
-  }
-  return {
-    marker,
-    segmentStart: afterMarker + 2,
-    segmentEnd: afterMarker + segLen,
-    stop: false,
-  };
-}
-
-/**
- * Parses JPEG APP1 EXIF IFD0 tag `0x0112` (Orientation) from raw bytes.
- * Returns an integer in `1..8`, defaulting safely to `1` on non-JPEG, missing, or malformed input.
- */
-export function readJpegExifOrientation(bytes: Uint8Array): number {
-  const len = bytes.byteLength;
-  if (len < 4) return 1;
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, len);
-  if (view.getUint16(0, false) !== 0xffd8) return 1;
-
-  let offset = 2;
-  for (let segments = 0; offset + 1 < len && segments < MAX_JPEG_SEGMENTS; segments += 1) {
-    const seg = readNextJpegSegment(view, offset, len);
-    if (seg.stop) return 1;
-    if (seg.marker === 0xe1 && hasExifSignature(view, seg.segmentStart, seg.segmentEnd)) {
-      return parseTiffExifOrientation(view, seg.segmentStart + 6, seg.segmentEnd);
-    }
-    offset = seg.segmentEnd;
-  }
-
-  return 1;
 }
 
 function resolveUserAgent(userAgent: string | undefined): string {
@@ -328,20 +244,6 @@ export function getExifOrientationTransform(
   }
 }
 
-async function readExifOrientationFromBlob(file: Blob): Promise<number> {
-  if (file.size < 4 || typeof file.slice !== "function") {
-    return 1;
-  }
-  try {
-    const head = file.slice(0, Math.min(file.size, EXIF_HEADER_SCAN_BYTES));
-    if (typeof head.arrayBuffer !== "function") return 1;
-    const buffer = await head.arrayBuffer();
-    return readJpegExifOrientation(new Uint8Array(buffer));
-  } catch {
-    return 1;
-  }
-}
-
 function createDefaultCanvas(width: number, height: number): CanvasSurfaceLike | null {
   if (typeof OffscreenCanvas !== "undefined") {
     return new OffscreenCanvas(width, height) as unknown as CanvasSurfaceLike;
@@ -411,15 +313,34 @@ function validateCompressionOptions(
   outputType: ImageOutputMimeType;
   fallbackOutputType: "image/jpeg" | "image/png";
   maxInputBytes: number;
+  maxInputDimension: number;
+  maxInputPixels: number;
   maxOutputBytes: number | undefined;
   allowPassthrough: boolean;
 } {
+  assertSafeRasterMime(file.type);
+
+  const outputType = options?.outputType ?? "image/webp";
+  const fallbackOutputType = options?.fallbackOutputType ?? "image/jpeg";
+  assertAllowedOutputMime(outputType, false);
+  assertAllowedOutputMime(fallbackOutputType, true);
+
   const maxInputBytes = options?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
   if (!Number.isFinite(maxInputBytes) || maxInputBytes <= 0) {
     throw new RangeError("maxInputBytes must be a positive finite number");
   }
   if (file.size > maxInputBytes) {
     throw new RangeError(`Input image (${file.size} bytes) exceeds maxInputBytes (${maxInputBytes})`);
+  }
+
+  const maxInputDimension = options?.maxInputDimension ?? DEFAULT_MAX_INPUT_DIMENSION;
+  if (!Number.isFinite(maxInputDimension) || maxInputDimension <= 0) {
+    throw new RangeError("maxInputDimension must be a positive finite number");
+  }
+
+  const maxInputPixels = options?.maxInputPixels ?? DEFAULT_MAX_INPUT_PIXELS;
+  if (!Number.isFinite(maxInputPixels) || maxInputPixels <= 0) {
+    throw new RangeError("maxInputPixels must be a positive finite number");
   }
 
   const maxDimension = options?.maxDimension ?? DEFAULT_MAX_IMAGE_DIMENSION;
@@ -440,9 +361,11 @@ function validateCompressionOptions(
   return {
     maxDimension,
     quality,
-    outputType: options?.outputType ?? "image/webp",
-    fallbackOutputType: options?.fallbackOutputType ?? "image/jpeg",
+    outputType,
+    fallbackOutputType,
     maxInputBytes,
+    maxInputDimension,
+    maxInputPixels,
     maxOutputBytes,
     allowPassthrough: options?.allowPassthrough ?? true,
   };
@@ -469,13 +392,17 @@ function sampleThumbHashFromCanvas(
 ): string | undefined {
   const sampleDims = computeTargetDimensions(width, height, THUMBHASH_SAMPLE_MAX_DIM);
   const thumbCanvas = createCanvas(sampleDims.width, sampleDims.height);
-  const thumbCtx = thumbCanvas?.getContext("2d") ?? null;
-  if (!thumbCtx || typeof thumbCtx.getImageData !== "function") {
-    return undefined;
+  try {
+    const thumbCtx = thumbCanvas?.getContext("2d") ?? null;
+    if (!thumbCtx || typeof thumbCtx.getImageData !== "function") {
+      return undefined;
+    }
+    thumbCtx.drawImage(source, 0, 0, sampleDims.width, sampleDims.height);
+    const imageData = thumbCtx.getImageData(0, 0, sampleDims.width, sampleDims.height);
+    return encodeThumbHashBase64(rgbaToThumbHash(sampleDims.width, sampleDims.height, imageData.data));
+  } finally {
+    releaseCanvasSurface(thumbCanvas);
   }
-  thumbCtx.drawImage(source, 0, 0, sampleDims.width, sampleDims.height);
-  const imageData = thumbCtx.getImageData(0, 0, sampleDims.width, sampleDims.height);
-  return encodeThumbHashBase64(rgbaToThumbHash(sampleDims.width, sampleDims.height, imageData.data));
 }
 
 async function encodeWithFallbackAndCap(params: {
@@ -504,15 +431,36 @@ async function encodeWithFallbackAndCap(params: {
     if (params.maxOutputBytes === undefined || blob.size <= params.maxOutputBytes) {
       return { blob, mimeType: mime };
     }
-    if (mime === "image/png") {
+    if (mime === "image/png" || quality <= MIN_RETRY_QUALITY) {
       break;
     }
-    quality = Math.max(0.4, quality - 0.14);
+    quality = Math.max(MIN_RETRY_QUALITY, Number((quality - QUALITY_STEP).toFixed(4)));
   }
 
   throw new RangeError(
     `Compressed image (${lastBlob?.size ?? 0} bytes) exceeds maxOutputBytes (${params.maxOutputBytes})`
   );
+}
+
+function drawOrientedBitmapToCanvas(
+  ctx: Canvas2DContextLike,
+  bitmap: DecodedImageLike,
+  exifOrientation: number,
+  shouldApplyOrientation: boolean,
+  swapsAxes: boolean,
+  target: { width: number; height: number }
+): void {
+  if (shouldApplyOrientation && exifOrientation > 1) {
+    const [a, b, c, d, e, f] = getExifOrientationTransform(
+      exifOrientation,
+      target.width,
+      target.height
+    );
+    ctx.transform?.(a, b, c, d, e, f);
+  }
+  const drawWidth = swapsAxes ? target.height : target.width;
+  const drawHeight = swapsAxes ? target.width : target.height;
+  ctx.drawImage(bitmap.source ?? bitmap, 0, 0, drawWidth, drawHeight);
 }
 
 async function renderAndEncodeBitmap(params: {
@@ -528,6 +476,13 @@ async function renderAndEncodeBitmap(params: {
     throw makeAbortError();
   }
 
+  assertImageDimensionsWithinLimits(
+    bitmap.width,
+    bitmap.height,
+    cfg.maxInputDimension,
+    cfg.maxInputPixels
+  );
+
   const shouldApplyOrientation =
     options?.applyExifOrientation ?? bitmap.orientationApplied !== true;
   const swapsAxes = shouldApplyOrientation && exifOrientation >= 5 && exifOrientation <= 8;
@@ -536,64 +491,58 @@ async function renderAndEncodeBitmap(params: {
   const target = computeTargetDimensions(orientedWidth, orientedHeight, cfg.maxDimension);
 
   const canvas = createCanvas(target.width, target.height);
-  const ctx = canvas?.getContext("2d") ?? null;
-  if (!canvas || !ctx) {
-    if (!cfg.allowPassthrough) {
-      throw new Error("2D canvas context is unavailable");
+  try {
+    const ctx = canvas?.getContext("2d") ?? null;
+    if (!canvas || !ctx) {
+      if (!cfg.allowPassthrough) {
+        throw new Error("2D canvas context is unavailable");
+      }
+      return makePassthroughResult(file, exifOrientation);
     }
-    return makePassthroughResult(file, exifOrientation);
-  }
 
-  if (shouldApplyOrientation && exifOrientation > 1) {
-    const [a, b, c, d, e, f] = getExifOrientationTransform(
+    drawOrientedBitmapToCanvas(ctx, bitmap, exifOrientation, shouldApplyOrientation, swapsAxes, target);
+
+    const initialMime: ImageOutputMimeType = shouldFallbackWebpToPng(
+      cfg.outputType,
+      options?.userAgent
+    )
+      ? cfg.fallbackOutputType
+      : cfg.outputType;
+
+    const encoded = await encodeWithFallbackAndCap({
+      canvas,
+      initialMime,
+      fallbackMime: cfg.fallbackOutputType,
+      initialQuality: cfg.quality,
+      maxOutputBytes: cfg.maxOutputBytes,
+      signal: options?.signal,
+    });
+
+    const thumbHash = options?.generateThumbHash
+      ? sampleThumbHashFromCanvas(canvas, createCanvas, target.width, target.height)
+      : undefined;
+
+    return {
+      blob: encoded.blob,
+      mimeType: encoded.blob.type || encoded.mimeType,
+      width: target.width,
+      height: target.height,
+      originalBytes: file.size,
+      compressedBytes: encoded.blob.size,
       exifOrientation,
-      target.width,
-      target.height
-    );
-    ctx.transform?.(a, b, c, d, e, f);
+      reencoded: true,
+      ...(thumbHash !== undefined ? { thumbHash } : {}),
+    };
+  } finally {
+    releaseCanvasSurface(canvas);
   }
-
-  const drawWidth = swapsAxes ? target.height : target.width;
-  const drawHeight = swapsAxes ? target.width : target.height;
-  ctx.drawImage(bitmap.source ?? bitmap, 0, 0, drawWidth, drawHeight);
-
-  const initialMime: ImageOutputMimeType = shouldFallbackWebpToPng(
-    cfg.outputType,
-    options?.userAgent
-  )
-    ? cfg.fallbackOutputType
-    : cfg.outputType;
-
-  const encoded = await encodeWithFallbackAndCap({
-    canvas,
-    initialMime,
-    fallbackMime: cfg.fallbackOutputType,
-    initialQuality: cfg.quality,
-    maxOutputBytes: cfg.maxOutputBytes,
-    signal: options?.signal,
-  });
-
-  const thumbHash = options?.generateThumbHash
-    ? sampleThumbHashFromCanvas(canvas, createCanvas, target.width, target.height)
-    : undefined;
-
-  return {
-    blob: encoded.blob,
-    mimeType: encoded.blob.type || encoded.mimeType,
-    width: target.width,
-    height: target.height,
-    originalBytes: file.size,
-    compressedBytes: encoded.blob.size,
-    exifOrientation,
-    reencoded: true,
-    ...(thumbHash !== undefined ? { thumbHash } : {}),
-  };
 }
 
 /**
- * Compresses an image `Blob` on a fresh canvas / `OffscreenCanvas`, stripping all EXIF/GPS
- * metadata, baking EXIF orientation (`1..8`) when needed, guarding Safari WebP-to-PNG fallback,
- * enforcing `maxInputBytes`, and falling back gracefully to passthrough when canvas is unavailable.
+ * Compresses an image `Blob` on a fresh canvas / `OffscreenCanvas`, rejecting SVG/XML/HTML
+ * payloads and pre-decode decompression bombs, stripping all EXIF/GPS metadata, baking EXIF
+ * orientation (`1..8`) when needed, guarding Safari WebP-to-PNG fallback, releasing GPU
+ * canvas buffers, and falling back gracefully to passthrough when canvas is unavailable.
  */
 export async function compressImageBlob(
   file: Blob,
@@ -604,9 +553,17 @@ export async function compressImageBlob(
   }
 
   const cfg = validateCompressionOptions(file, options);
-  const exifOrientation = await readExifOrientationFromBlob(file);
+  const { exifOrientation, probedDimensions } = await inspectImageBlobHeader(file);
   if (options?.signal?.aborted) {
     throw makeAbortError();
+  }
+  if (probedDimensions !== null) {
+    assertImageDimensionsWithinLimits(
+      probedDimensions.width,
+      probedDimensions.height,
+      cfg.maxInputDimension,
+      cfg.maxInputPixels
+    );
   }
   if (file.size === 0) {
     return makePassthroughResult(file, exifOrientation);
@@ -639,7 +596,7 @@ export async function compressImageBlob(
       createCanvas,
     });
   } finally {
-    bitmap.close?.();
+    safeCloseBitmap(bitmap);
   }
 }
 

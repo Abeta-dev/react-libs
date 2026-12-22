@@ -14,10 +14,36 @@ npm install @abeta.dev/push
 
 | Import Path | Runtime | Purpose |
 | :--- | :--- | :--- |
-| `@abeta.dev/push` | Universal / RSC / Browser | `PushClient`, `PushClientLike`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, `sanitizePushUrl` |
+| `@abeta.dev/push` | Universal / RSC / Browser | `PushClient`, `PushClientLike`, `VapidPushAdapter`, `MockPushAdapter`, `createBffPushTransport`, `getWebPushSupport`, `urlBase64ToUint8Array`, `sanitizePushUrl`, `startAuthenticatedSseStream`, `createSseParser`, `parseSseBlock`, `clampSseRetryMs`, `createTabLeaderElection`, `startLeaderElectedSseStream` |
 | `@abeta.dev/push/fcm` | Browser (Optional `firebase` peer) | `FcmPushAdapter` (isolated FCM Web SDK bridge) |
 | `@abeta.dev/push/sw` | Service Worker (`ServiceWorkerGlobalScope`) | `attachWebPushHandlers` + copyable `templates/sw.js` and `templates/firebase-messaging-sw.js` |
-| `@abeta.dev/push/react` | React Client (`'use client'`) | `PushProvider`, `PushClientLike`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `PushPermissionBanner` (full `labels` i18n), `NotificationPreferencesCard` (full `labels` i18n), `NotificationBellInbox` (full `labels` i18n + keyboard focus trap & `Escape` restoration) |
+| `@abeta.dev/push/react` | React Client (`'use client'`) | `PushProvider`, `PushClientLike`, `usePushClient`, `useWebPush`, `useForegroundPush`, `useNotificationInbox`, `startAuthenticatedSseStream`, `createTabLeaderElection`, `startLeaderElectedSseStream`, `PushPermissionBanner` (full `labels` i18n), `NotificationPreferencesCard` (full `labels` i18n), `NotificationBellInbox` (full `labels` i18n + keyboard focus trap & `Escape` restoration) |
+
+## Authenticated SSE Streaming, Watchdog & Cross-Tab Leader Election
+
+Use `startAuthenticatedSseStream` or `startLeaderElectedSseStream` from `@abeta.dev/push` or `@abeta.dev/push/react` when you need custom auth/tenant headers, automatic single-shot 401/403 token refresh, server `retry:` directive clamping (`500ms..60000ms`), silent-socket heartbeat watchdog recovery, or single-socket cross-tab BroadcastChannel fan-out:
+
+```ts
+import { startLeaderElectedSseStream } from '@abeta.dev/push/react';
+
+const stream = startLeaderElectedSseStream({
+  url: '/api/v1/notifications/stream',
+  channelName: 'app-notifications-sse',
+  heartbeatTimeoutMs: 65_000,
+  getInit: async ({ forceRefresh } = {}) => ({
+    headers: { Authorization: `Bearer ${await authClient.getToken({ forceRefresh })}` },
+  }),
+  onEvent: (event) => {
+    console.log(event.event, event.id, event.data);
+  },
+  onAuthError: (status) => {
+    console.warn('SSE auth failed after refresh retry:', status);
+  },
+});
+
+// Clean up on unmount (callable or via .stop())
+stream.stop();
+```
 
 ## Quickstart (W3C VAPID + `sdui-bff` Inbox & SSE)
 

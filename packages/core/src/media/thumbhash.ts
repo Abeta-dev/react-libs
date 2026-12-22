@@ -383,7 +383,8 @@ function evaluateAcChannel(
   ac: readonly number[],
   nx: number,
   ny: number,
-  fx: DataView,
+  fxTable: DataView,
+  fxRowOffset: number,
   fy: DataView
 ): number {
   let sum = 0;
@@ -392,17 +393,23 @@ function evaluateAcChannel(
     const fy2 = fy.getFloat64(cy * 8, true) * 2;
     const startX = cy > 0 ? 0 : 1;
     for (let cx = startX; cx * ny < nx * (ny - cy); cx += 1) {
-      sum += (ac.at(j) ?? 0) * fx.getFloat64(cx * 8, true) * fy2;
+      sum += (ac.at(j) ?? 0) * fxTable.getFloat64((fxRowOffset + cx) * 8, true) * fy2;
       j += 1;
     }
   }
   return sum;
 }
 
-function fillCosineBasis(out: DataView, count: number, coord: number, size: number): void {
+function fillCosineBasis(
+  out: DataView,
+  baseIndex: number,
+  count: number,
+  coord: number,
+  size: number
+): void {
   const step = (Math.PI / size) * (coord + 0.5);
   for (let i = 0; i < count; i += 1) {
-    out.setFloat64(i * 8, Math.cos(step * i), true);
+    out.setFloat64((baseIndex + i) * 8, Math.cos(step * i), true);
   }
 }
 
@@ -426,17 +433,20 @@ export function thumbHashToRgba(hash: Uint8Array): ThumbHashRgbaImage {
 
   const fxLen = Math.max(hdr.lx, hdr.hasAlpha ? 5 : 3);
   const fyLen = Math.max(hdr.ly, hdr.hasAlpha ? 5 : 3);
-  const fx = new DataView(new Float64Array(fxLen).buffer);
+  const fxTable = new DataView(new Float64Array(w * fxLen).buffer);
   const fy = new DataView(new Float64Array(fyLen).buffer);
+  for (let x = 0; x < w; x += 1) {
+    fillCosineBasis(fxTable, x * fxLen, fxLen, x, w);
+  }
 
   for (let y = 0; y < h; y += 1) {
-    fillCosineBasis(fy, fyLen, y, h);
+    fillCosineBasis(fy, 0, fyLen, y, h);
     for (let x = 0; x < w; x += 1) {
-      fillCosineBasis(fx, fxLen, x, w);
-      const l = hdr.lDc + evaluateAcChannel(lAc, hdr.lx, hdr.ly, fx, fy);
-      const p = hdr.pDc + evaluateAcChannel(pAc, 3, 3, fx, fy);
-      const q = hdr.qDc + evaluateAcChannel(qAc, 3, 3, fx, fy);
-      const a = hdr.hasAlpha ? clamp01(hdr.aDc + evaluateAcChannel(aAc, 5, 5, fx, fy)) : 1;
+      const fxRowOffset = x * fxLen;
+      const l = hdr.lDc + evaluateAcChannel(lAc, hdr.lx, hdr.ly, fxTable, fxRowOffset, fy);
+      const p = hdr.pDc + evaluateAcChannel(pAc, 3, 3, fxTable, fxRowOffset, fy);
+      const q = hdr.qDc + evaluateAcChannel(qAc, 3, 3, fxTable, fxRowOffset, fy);
+      const a = hdr.hasAlpha ? clamp01(hdr.aDc + evaluateAcChannel(aAc, 5, 5, fxTable, fxRowOffset, fy)) : 1;
       const rgb = lpqaToRgb(l, p, q);
       const offset = (y * w + x) * 4;
       outView.setUint8(offset, clampInt(rgb.r * 255, 0, 255));
@@ -500,6 +510,9 @@ function encodeRgbaToPngBytes(w: number, h: number, rgba: Uint8Array): Uint8Arra
   }
 
   const rawLen = rawScanlines.byteLength;
+  if (rawLen > 0xffff) {
+    throw new RangeError(`PNG scanline buffer (${rawLen} bytes) exceeds uncompressed block limit`);
+  }
   const zlibData = new Uint8Array(2 + 5 + rawLen + 4);
   const zlibView = new DataView(zlibData.buffer);
   zlibView.setUint8(0, 0x78);

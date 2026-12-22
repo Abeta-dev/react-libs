@@ -324,6 +324,7 @@ const importTargets = [
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/responsive-dialog\`,
   \`\${uiPkgName}/accessible-tab-bar\`,
+  \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
@@ -338,6 +339,7 @@ const importTargets = [
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/range-slider\`,
   \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/info-tip\`,
   \`\${uiPkgName}/chip\`,
@@ -359,6 +361,7 @@ const importTargets = [
   authPkgName,
   \`\${authPkgName}/core\`,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   analyticsPkgName,
   \`\${analyticsPkgName}/react\`,
@@ -374,7 +377,19 @@ const importTargets = [
 for (const specifier of importTargets) {
   await import(specifier);
 }
-console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths.\`);
+const authCoreMod = await import(\`\${authPkgName}/core\`);
+const packedVerifier = authCoreMod.generateCodeVerifier();
+const packedChallenge = await authCoreMod.generateCodeChallenge(packedVerifier);
+if (
+  typeof authCoreMod.generateOAuthState() !== 'string' ||
+  packedVerifier.length !== 43 ||
+  packedChallenge.length !== 43 ||
+  authCoreMod.isValidRedirectUrl('/dashboard') !== true ||
+  authCoreMod.isValidRedirectUrl('//evil.example') !== false
+) {
+  throw new Error(\`Packed \${authPkgName}/core PKCE runtime verification failed.\`);
+}
+console.log(\`✅ Fixture 2 imports passed across all \${importTargets.length} subpaths (incl. packed @abeta.dev/auth/core PKCE runtime check).\`);
 
 // 2. Verify @abeta.dev/ui CSS exports resolve and ship design tokens (incl. collision-free tokens-base.css)
 for (const cssSubpath of [\`\${uiPkgName}/style.css\`, \`\${uiPkgName}/theme.css\`]) {
@@ -400,6 +415,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/dialog\`,
   \`\${uiPkgName}/responsive-dialog\`,
   \`\${uiPkgName}/accessible-tab-bar\`,
+  \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
@@ -414,6 +430,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/field\`,
   \`\${uiPkgName}/input-group\`,
   \`\${uiPkgName}/range-inputs\`,
+  \`\${uiPkgName}/range-slider\`,
   \`\${uiPkgName}/data-sheet\`,
   \`\${uiPkgName}/info-tip\`,
   \`\${uiPkgName}/chip\`,
@@ -430,6 +447,7 @@ const clientEntrypoints = [
   talentPkgName,
   authPkgName,
   \`\${authPkgName}/react\`,
+  \`\${authPkgName}/impersonation-banner\`,
   \`\${authPkgName}/core/use-click-backpressure\`,
   \`\${analyticsPkgName}/react\`,
   \`\${pushPkgName}/react\`,
@@ -530,8 +548,9 @@ import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
-import { AuthClient, AuthRefreshError, createAuthenticatedFetch, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClient, AuthRefreshError, createAuthenticatedFetch, generateCodeChallenge, generateCodeVerifier, generateOAuthState, isValidRedirectUrl, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
 import { AuthClientProvider, ImpersonationBanner, useAuthClient } from '@abeta.dev/auth/react';
+import { ImpersonationBanner as LeafImpersonationBanner } from '@abeta.dev/auth/impersonation-banner';
 
 declare const authAdapter: AuthClientAdapter;
 declare const csrf: CsrfProvider;
@@ -570,6 +589,13 @@ const pushClient = new PushClient({
   transport: createBffPushTransport({ baseUrl: 'https://api.example.test' }),
 });
 const authClient = new AuthClient({ adapter: authAdapter, csrf });
+const oauthState: string = generateOAuthState();
+const pkceVerifier: string = generateCodeVerifier();
+const pkceChallenge: Promise<string> = generateCodeChallenge(pkceVerifier);
+const redirectSafe: boolean = isValidRedirectUrl('/dashboard');
+void oauthState;
+void pkceChallenge;
+void redirectSafe;
 
 function Inner() {
   const push = usePushClient();
@@ -580,6 +606,7 @@ function Inner() {
   return (
     <>
       <ImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} />
+      <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
       <ErrorState {...errProps} />
       <SkeletonList count={2} />
@@ -659,7 +686,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 21 zero-Radix subpaths incl. hooks/use-toast & pdf-canvas
+  // Strict TypeScript check with --skipLibCheck false covering ALL 27 zero-Radix subpaths incl. range-slider, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -696,9 +723,15 @@ import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
 import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
+import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
+import { EmptyState } from '@abeta.dev/ui/empty-state';
+import { ErrorBoundary, ErrorState, PanelErrorBoundary } from '@abeta.dev/ui/error-boundary';
+import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
+import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { RangeSlider } from '@abeta.dev/ui/range-slider';
 import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
@@ -737,6 +770,7 @@ export function TypecheckedZeroRadixApp() {
         ariaLabel="Tabs"
       />
       <RangeInputs min={100} max={500} scale={100} onChange={() => {}} legend="Budget" />
+      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} onChange={() => {}} />
       <InfoTip content="Info" />
       <ChipGroup legend="Tags">
         <Chip selected onSelectedChange={() => {}}>Active</Chip>
@@ -756,6 +790,16 @@ export function TypecheckedZeroRadixApp() {
         activeId="home"
         onChange={() => {}}
       />
+      <AppSplashScreen title="Workspace" message="Loading..." />
+      <EmptyState title="Empty" headingAs="h1" actionLabel="Create" onAction={() => {}} />
+      <ErrorBoundary>
+        <PanelErrorBoundary panelName="Stats">
+          <ErrorState title="Failed" actionLabel="Retry" onAction={() => {}} />
+        </PanelErrorBoundary>
+      </ErrorBoundary>
+      <InstallPwaBanner appName="Portal" storage="local" snoozeTtlMs={259200000} variant="compact" />
+      <NetworkStatusBanner connectionQuality="slow" dismissible />
+      <NetworkRetryState onRetry={() => {}} />
     </main>
   );
 }
@@ -763,7 +807,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 21 zero-Radix leaves (incl. @abeta.dev/ui/hooks/use-toast & @abeta.dev/ui/pdf-canvas).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 27 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -792,9 +836,15 @@ import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
 import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
+import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
+import { EmptyState } from '@abeta.dev/ui/empty-state';
+import { ErrorBoundary, ErrorState } from '@abeta.dev/ui/error-boundary';
+import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
+import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
 import { ExpiryAlertStrip } from '@abeta.dev/ui/expiry-alert-strip';
 import { RangeInputs } from '@abeta.dev/ui/range-inputs';
+import { RangeSlider } from '@abeta.dev/ui/range-slider';
 import { InfoTip } from '@abeta.dev/ui/info-tip';
 import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
 import { NativeSelect } from '@abeta.dev/ui/native-select';
@@ -837,6 +887,7 @@ export function ZeroPeerApp() {
       ariaLabel: 'Zero peer tabs',
     }),
     React.createElement(RangeInputs, { min: 100, max: 500, scale: 100, onChange: () => {}, legend: 'Budget' }),
+    React.createElement(RangeSlider, { label: 'Budget tier', stops: [0, 1000, 5000, 10000], value: [1000, 5000], onChange: () => {} }),
     React.createElement(InfoTip, { content: 'Helpful info' }),
     React.createElement(ChipGroup, { legend: 'Tags' }, React.createElement(Chip, { selected: true, onSelectedChange: () => {} }, 'Active')),
     React.createElement(NativeSelect, { label: 'Region', options: [{ value: 'in', label: 'India' }] }),
@@ -852,7 +903,13 @@ export function ZeroPeerApp() {
       items: [{ id: 'home', label: 'Home', icon: DummyNavIcon }],
       activeId: 'home',
       onChange: () => {},
-    })
+    }),
+    React.createElement(AppSplashScreen, { title: 'Workspace', message: 'Loading...' }),
+    React.createElement(EmptyState, { title: 'Empty', headingAs: 'h2', actionLabel: 'Add', onAction: () => {} }),
+    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} })),
+    React.createElement(InstallPwaBanner, { appName: 'Portal', storage: 'local', snoozeTtlMs: 259200000 }),
+    React.createElement(NetworkStatusBanner, { connectionQuality: 'slow', dismissible: true }),
+    React.createElement(NetworkRetryState, { onRetry: () => {} })
   );
 }
 `

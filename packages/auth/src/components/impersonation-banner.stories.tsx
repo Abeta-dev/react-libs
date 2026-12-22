@@ -67,3 +67,20 @@ export const ExpiredSession: Story = {
     onExit: () => {},
   },
 };
+
+/** Compact banner hiding the acting operator parenthetical via `showActor={false}`. */
+export const WithoutActor: Story = {
+  args: {
+    claim: {
+      actorId: 'ops_admin_12',
+      actorEmail: 'support.ops@example.com',
+      subjectId: 'usr_workspace_842',
+      mode: 'read_only',
+      expiresAt: 1_800_000_000_000,
+    },
+    subjectLabel: 'Abeta Billing Account',
+    showActor: false,
+    nowMs: 1_799_990_000_000,
+    onExit: () => {},
+  },
+};

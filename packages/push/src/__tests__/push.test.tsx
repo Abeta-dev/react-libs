@@ -1424,26 +1424,43 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     vi.useFakeTimers();
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     try {
-      // 1. Stop retrying on HTTP 401 and 403 and notify caller
+      // 1. Stop retrying fail-closed on HTTP 401 and 403 after a single forced-refresh retry (and immediately when retryOnUnauthorized is false)
       for (const status of [401, 403] as const) {
         const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status }));
         const onAuthError = vi.fn();
         const onError = vi.fn();
-        const stop = startAuthenticatedSseStream(
+        const getInit = vi.fn(async () => ({
+          url: 'https://bff.example/stream',
+          headers: {},
+          credentials: 'include' as RequestCredentials,
+          fetchFn: fetchMock,
+        }));
+        const stop = startAuthenticatedSseStream(getInit, { onEvent: vi.fn(), onAuthError, onError });
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(getInit).toHaveBeenNthCalledWith(1, undefined);
+        expect(getInit).toHaveBeenNthCalledWith(2, { forceRefresh: true });
+        expect(onAuthError).toHaveBeenCalledTimes(1);
+        expect(onAuthError).toHaveBeenCalledWith(status);
+        expect(onError).toHaveBeenCalledWith(status);
+        stop();
+
+        const noRetryFetch = vi.fn<typeof fetch>(async () => new Response('', { status }));
+        const noRetryAuthErr = vi.fn();
+        const stopNoRetry = startAuthenticatedSseStream(
           async () => ({
             url: 'https://bff.example/stream',
             headers: {},
             credentials: 'include',
-            fetchFn: fetchMock,
+            fetchFn: noRetryFetch,
           }),
-          { onEvent: vi.fn(), onAuthError, onError },
+          { onEvent: vi.fn(), onAuthError: noRetryAuthErr, retryOnUnauthorized: false },
         );
-
         await vi.advanceTimersByTimeAsync(60_000);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(onAuthError).toHaveBeenCalledWith(status);
-        expect(onError).toHaveBeenCalledWith(status);
-        stop();
+        expect(noRetryFetch).toHaveBeenCalledTimes(1);
+        expect(noRetryAuthErr).toHaveBeenCalledWith(status);
+        stopNoRetry();
       }
 
       // 2. Immediate server-close without receiving any event does NOT reset backoff to 0, and applies randomized jitter (0.5 * cap)

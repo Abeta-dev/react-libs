@@ -2,6 +2,8 @@ import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_MAX_IMAGE_DIMENSION,
+  DEFAULT_MAX_INPUT_DIMENSION,
+  DEFAULT_MAX_INPUT_PIXELS,
   MAX_THUMBHASH_BYTES,
   MIN_THUMBHASH_BYTES,
   compressImageBlob,
@@ -636,6 +638,188 @@ describe("compressImageBlob & createImageCompressWorkerHandler", () => {
       expect(closeSpy).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects SVG/XML/HTML XSS payloads (MIME & magic bytes), invalid outputType, and pre-decode/post-decode image bombs", async () => {
+    const decodeSpy = vi.fn(async () => ({ width: 100, height: 100 }));
+    const harness = createMockCanvasHarness({ mode: "offscreen" });
+
+    // Explicit SVG & non-image MIME types fail closed even with allowPassthrough: true
+    await expect(
+      compressImageBlob(new Blob(["<svg></svg>"], { type: "image/svg+xml" }), {
+        allowPassthrough: true,
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(TypeError);
+    await expect(
+      compressImageBlob(new Blob([], { type: "image/svg+xml;charset=utf-8" }), {
+        allowPassthrough: true,
+      })
+    ).rejects.toThrow(TypeError);
+    await expect(
+      compressImageBlob(new Blob(["<html></html>"], { type: "text/html" }), {
+        allowPassthrough: true,
+      })
+    ).rejects.toThrow(TypeError);
+
+    // Disguised SVG/XML/HTML payloads under image/jpeg or empty MIME fail closed via byte sniffing
+    const disguisedPayloads = [
+      new Blob(["  \n<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"], {
+        type: "image/jpeg",
+      }),
+      new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), "<?xml version='1.0'?><svg/>"], { type: "" }),
+      new Blob(["<!-- innocent --><svg onload=alert(1)/>"], { type: "image/png" }),
+      new Blob(["<!DOCTYPE html><script>alert(1)</script>"], { type: "application/octet-stream" }),
+    ];
+    for (const bad of disguisedPayloads) {
+      await expect(
+        compressImageBlob(bad, {
+          allowPassthrough: true,
+          decodeBitmap: decodeSpy,
+          createCanvas: harness.createCanvas,
+        })
+      ).rejects.toThrow(TypeError);
+    }
+    expect(decodeSpy).not.toHaveBeenCalled();
+
+    // Runtime outputType / fallbackOutputType allowlist check
+    const validSmall = new Blob([new Uint8Array(16)], { type: "image/jpeg" });
+    await expect(
+      compressImageBlob(validSmall, { outputType: "image/svg+xml" as unknown as "image/webp" })
+    ).rejects.toThrow(RangeError);
+    await expect(
+      compressImageBlob(validSmall, { fallbackOutputType: "image/svg+xml" as unknown as "image/jpeg" })
+    ).rejects.toThrow(RangeError);
+
+    // Pre-decode PNG IHDR bomb (20000x20000 in 24 bytes) -> rejected BEFORE decodeBitmap is ever invoked!
+    const pngBomb = new Uint8Array(24);
+    const pngView = new DataView(pngBomb.buffer);
+    pngBomb.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    pngView.setUint32(8, 13, false);
+    pngView.setUint32(12, 0x49484452, false);
+    pngView.setUint32(16, DEFAULT_MAX_INPUT_DIMENSION + 1, false);
+    pngView.setUint32(20, 100, false);
+    await expect(
+      compressImageBlob(new Blob([pngBomb], { type: "image/png" }), {
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(/maxInputDimension/);
+
+    // Pre-decode JPEG SOF0 pixel-area bomb (9000x9000 = 81 MP > 64 MP) -> rejected BEFORE decode
+    const jpegBomb = new Uint8Array([
+      0xff, 0xd8,
+      0xff, 0xc0, 0x00, 0x0b, 0x08,
+      0x23, 0x28, // height = 9000
+      0x23, 0x28, // width = 9000
+      0x03, 0x01, 0x11, 0x00,
+      0xff, 0xd9,
+    ]);
+    await expect(
+      compressImageBlob(new Blob([jpegBomb], { type: "image/jpeg" }), {
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(/maxInputPixels/);
+
+    // Pre-decode GIF bomb (12000x10000 = 120 MP > 64 MP)
+    const gifBomb = new Uint8Array(10);
+    gifBomb.set([0x47, 0x49, 0x46, 0x38, 0x39, 0x61], 0);
+    new DataView(gifBomb.buffer).setUint16(6, 12000, true);
+    new DataView(gifBomb.buffer).setUint16(8, 10000, true);
+    await expect(
+      compressImageBlob(new Blob([gifBomb], { type: "image/gif" }), {
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(/maxInputPixels/);
+
+    // Pre-decode WebP VP8X bomb (20000x1000)
+    const webpBomb = new Uint8Array(30);
+    const webpView = new DataView(webpBomb.buffer);
+    webpView.setUint32(0, 0x52494646, false);
+    webpView.setUint32(8, 0x57454250, false);
+    webpView.setUint32(12, 0x56503858, false);
+    const wMinus1 = 19999;
+    webpBomb[24] = wMinus1 & 0xff;
+    webpBomb[25] = (wMinus1 >> 8) & 0xff;
+    webpBomb[26] = (wMinus1 >> 16) & 0xff;
+    webpBomb[27] = 99;
+    await expect(
+      compressImageBlob(new Blob([webpBomb], { type: "image/webp" }), {
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(/maxInputDimension/);
+    expect(decodeSpy).not.toHaveBeenCalled();
+
+    // Post-decode dimension bomb (unknown header format) STILL closes bitmap in finally
+    const bombClose = vi.fn();
+    await expect(
+      compressImageBlob(validSmall, {
+        maxInputPixels: 1_000_000,
+        decodeBitmap: async () => ({ width: 2000, height: 1000, close: bombClose }),
+        createCanvas: harness.createCanvas,
+      })
+    ).rejects.toThrow(/maxInputPixels/);
+    expect(bombClose).toHaveBeenCalledTimes(1);
+    expect(DEFAULT_MAX_INPUT_PIXELS).toBe(64_000_000);
+  });
+
+  it("releases canvas GPU backing buffers in finally and monotonically steps down low caller quality without raising it", async () => {
+    const createdCanvases: CanvasSurfaceLike[] = [];
+    const seenQualities: number[] = [];
+    const pixels = makeSolidRgba(32, 32, 10, 120, 220, 255);
+
+    const createTrackedCanvas = (width: number, height: number): CanvasSurfaceLike => {
+      const surface: CanvasSurfaceLike = {
+        width,
+        height,
+        getContext: () => ({
+          drawImage: vi.fn(),
+          getImageData: () => ({ data: pixels }),
+        }),
+        convertToBlob: async (opts) => {
+          seenQualities.push(opts?.quality ?? -1);
+          return new Blob([new Uint8Array(5000)], { type: opts?.type ?? "image/webp" });
+        },
+      };
+      createdCanvases.push(surface);
+      return surface;
+    };
+
+    const file = new Blob([new Uint8Array(64)], { type: "image/jpeg" });
+    await expect(
+      compressImageBlob(file, {
+        quality: 0.25,
+        maxOutputBytes: 100,
+        userAgent: "Chrome/126.0.0.0",
+        decodeBitmap: async () => ({ width: 320, height: 240 }),
+        createCanvas: createTrackedCanvas,
+      })
+    ).rejects.toThrow(RangeError);
+
+    // Quality stepped monotonically downward (0.25 -> 0.11 -> 0.1) and stopped at floor without raising to 0.4
+    expect(seenQualities).toEqual([0.25, 0.11, 0.1]);
+    // Main canvas backing buffer was released (width=0, height=0) even on error
+    expect(createdCanvases[0]?.width).toBe(0);
+    expect(createdCanvases[0]?.height).toBe(0);
+
+    // Success path with ThumbHash also releases BOTH main canvas and thumb sampling canvas
+    createdCanvases.length = 0;
+    const okRes = await compressImageBlob(file, {
+      generateThumbHash: true,
+      userAgent: "Chrome/126.0.0.0",
+      decodeBitmap: async () => ({ width: 320, height: 240 }),
+      createCanvas: createTrackedCanvas,
+    });
+    expect(okRes.thumbHash).toBeDefined();
+    expect(createdCanvases).toHaveLength(2);
+    for (const c of createdCanvases) {
+      expect(c.width).toBe(0);
+      expect(c.height).toBe(0);
     }
   });
 });

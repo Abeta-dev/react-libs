@@ -13,6 +13,8 @@ export {
   DEFAULT_IMAGE_QUALITY,
   DEFAULT_MAX_IMAGE_DIMENSION,
   DEFAULT_MAX_INPUT_BYTES,
+  DEFAULT_MAX_INPUT_DIMENSION,
+  DEFAULT_MAX_INPUT_PIXELS,
   compressImageBlob,
   computeTargetDimensions,
   createImageCompressWorkerHandler,
