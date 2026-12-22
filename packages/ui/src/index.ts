@@ -28,6 +28,7 @@
 
 // ─── Utilities & Lib Helpers (Facade over @abeta.dev/core) ───────────────────
 export * from "@abeta.dev/core";
+export { extractFirstSafeUrl } from "@abeta.dev/core";
 
 // ─── Hooks (Facade over @abeta.dev/core/hooks + local toast hook) ────────────
 export * from "@abeta.dev/core/hooks";
