@@ -54,3 +54,32 @@ import {
 // Call once in your client entrypoint before hydrateRoot / createRoot:
 initPwaInstallCapture();
 ```
+
+### SPA Chunk-Load Recovery & Resilient Lazy Routes
+
+```tsx
+"use client";
+
+import { createChunkRecoveryHandler, importWithRetry } from "@abeta.dev/core/utils";
+import { lazyWithRetry } from "@abeta.dev/core/hooks";
+
+// Share one recovery handler across global listeners and lazy routes:
+// - Skips reload while `navigator.onLine === false` (`reason: "offline"`, opt out via `checkOnline: false`)
+//   and auto-recovers once `"online"` fires (opt out via `recoverOnOnline: false`)
+// - Falls back to bounded cross-reload `window.name` persistence (non-clobbering, fail-closed if occupied
+//   on default `location.reload()`) and a bounded in-memory map when `sessionStorage` throws or is unavailable
+const recoveryHandler = createChunkRecoveryHandler({ cooldownMs: 30_000 });
+const detach = recoveryHandler.attachWindowListeners();
+
+// Keeps React Suspense fallbacks mounted while browser navigation reloads (`hangOnReload: true` by default).
+// Set `hangOnReload: false` to rethrow immediately after triggering reload (e.g. in unit tests).
+const SettingsRoute = lazyWithRetry(() => import("./routes/settings"), {
+  retries: 2,
+  recoveryHandler,
+});
+
+// Or wrap arbitrary dynamic imports directly:
+const mod = await importWithRetry(() => import("./heavy-module"), {
+  recoveryHandler,
+});
+```

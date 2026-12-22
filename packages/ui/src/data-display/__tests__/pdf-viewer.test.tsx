@@ -426,7 +426,16 @@ describe('PdfViewer Component', () => {
       <PdfViewer
         file="test.pdf"
         workerSrc="/assets/pdf.worker.min.mjs"
-        documentOptions={{ enableScripting: true, isEvalSupported: true }}
+        documentOptions={{
+          enableScripting: true,
+          isEvalSupported: true,
+          disableAutoFetch: false,
+          disableRange: false,
+          disableStream: false,
+          enableXfa: true,
+          useSystemFonts: true,
+          withCredentials: true,
+        }}
       />
     );
 
@@ -440,7 +449,47 @@ describe('PdfViewer Component', () => {
     expect(passedOptions.isEvalSupported).toBe(false);
     expect(passedOptions.disableAutoFetch).toBe(true);
     expect(passedOptions.disableRange).toBe(true);
-    expect(getSandboxedPdfOptions(false, { disableRange: false })).toEqual({ disableRange: false });
+    expect(passedOptions.disableStream).toBe(true);
+    expect(passedOptions.enableXfa).toBe(false);
+    expect(passedOptions.useSystemFonts).toBe(false);
+    expect(passedOptions.withCredentials).toBe(false);
+    expect(SANDBOXED_PDF_DOCUMENT_OPTIONS).toEqual({
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      disableStream: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+    expect(Object.isFrozen(SANDBOXED_PDF_DOCUMENT_OPTIONS)).toBe(true);
+    expect(
+      getSandboxedPdfOptions(true, {
+        enableScripting: true,
+        isEvalSupported: true,
+        disableAutoFetch: false,
+        disableRange: false,
+        disableStream: false,
+        enableXfa: true,
+        useSystemFonts: true,
+        withCredentials: true,
+        cMapPacked: true,
+      })
+    ).toEqual({
+      cMapPacked: true,
+      enableScripting: false,
+      isEvalSupported: false,
+      disableAutoFetch: true,
+      disableRange: true,
+      disableStream: true,
+      enableXfa: false,
+      useSystemFonts: false,
+      withCredentials: false,
+    });
+    expect(
+      getSandboxedPdfOptions(false, { disableRange: false, disableStream: false, withCredentials: true })
+    ).toEqual({ disableRange: false, disableStream: false, withCredentials: true });
   });
 
   it('renders directly via injected pdfjsLib (pdfjs-dist v5/v6) with hardened options and cleanup', async () => {
@@ -487,6 +536,10 @@ describe('PdfViewer Component', () => {
         isEvalSupported: false,
         disableAutoFetch: true,
         disableRange: true,
+        disableStream: true,
+        enableXfa: false,
+        useSystemFonts: false,
+        withCredentials: false,
       })
     );
     expect(renderMock).toHaveBeenCalled();
