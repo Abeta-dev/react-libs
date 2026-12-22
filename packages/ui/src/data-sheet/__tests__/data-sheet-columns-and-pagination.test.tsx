@@ -449,7 +449,169 @@ describe("loadMore / hasMore", () => {
 });
 
 describe("getRowTone & desktop pinned compositing", () => {
-  it("adds data-tone, opaque desktop pinned color-mix classes, distinct border style and sr-only text", () => {
+  const FOUR_COLUMNS: SheetColumn<Row>[] = [
+    ...COLUMNS,
+    { accessor: "status", header: "Status", width: 100 },
+  ];
+
+  it("tints the full <tr> and all pinned/unpinned cells (0..3) while keeping border on cell 0 and sr-only once per row", () => {
+    const tones: Record<Row["status"], DataSheetRowTone | undefined> = {
+      ok: "success",
+      late: "warning",
+      bad: "danger",
+      new: "info",
+      plain: "neutral",
+    };
+    const { container } = render(
+      <DataSheet
+        columns={createSheetColumns(FOUR_COLUMNS)}
+        data={ROWS}
+        getRowId={(r) => r.id}
+        getRowTone={(r) => tones[r.status]}
+      />
+    );
+    const rows = container.querySelectorAll("tbody tr");
+    expect(rows[0]).toHaveAttribute("data-tone", "success");
+    expect(rows[0]?.className).toContain("bg-success/5");
+    expect(rows[0]?.className).toContain("[--sheet-tone:var(--color-success)]");
+    expect(rows[1]).toHaveAttribute("data-tone", "warning");
+    expect(rows[1]?.className).toContain("bg-warning/10");
+    expect(rows[1]?.className).toContain("[--sheet-tone:var(--color-warning)]");
+    expect(rows[1]?.className).toContain("[--sheet-tone-a:10%]");
+    expect(rows[1]?.className).toContain("[--sheet-tone-h:12%]");
+    expect(rows[2]).toHaveAttribute("data-tone", "danger");
+    expect(rows[2]?.className).toContain("bg-destructive/5");
+    expect(rows[2]?.className).toContain("[--sheet-tone:var(--color-destructive)]");
+    expect(rows[3]).toHaveAttribute("data-tone", "info");
+    expect(rows[3]?.className).toContain("bg-info/5");
+    expect(rows[3]?.className).toContain("[--sheet-tone:var(--color-info)]");
+    expect(rows[4]).not.toHaveAttribute("data-tone");
+    expect(rows[4]?.className).not.toMatch(/\bbg-(?:success|warning|destructive|info)\//);
+
+    // Warning row: cols 0 & 1 are pinned; cols 2 & 3 are unpinned
+    const warnCells = Array.from(rows[1]?.querySelectorAll("td") ?? []);
+    expect(warnCells).toHaveLength(4);
+    const [warnCol0, warnCol1, warnCol2, warnCol3] = warnCells as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+
+    // Cell 0 (pinned): left border + sr-only + opaque desktop pinned composite (no double translucent bg)
+    expect(warnCol0.className).toContain("border-s-4");
+    expect(warnCol0.className).toContain("dashed");
+    expect(warnCol0.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))]"
+    );
+    expect(warnCol0.className).not.toMatch(/\bsm:bg-background\b/);
+    expect(warnCol0.className).not.toContain("bg-warning/10");
+
+    // Cell 1 (pinned): opaque desktop pinned composite, NO left border, NO duplicate sr-only
+    expect(warnCol1.className).not.toContain("border-s-4");
+    expect(warnCol1.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))]"
+    );
+    expect(warnCol1.className).not.toMatch(/\bsm:bg-background\b/);
+    expect(warnCol1.className).not.toContain("bg-warning/10");
+
+    // Cells 2 & 3 (unpinned): transparently inherit full-row <tr> tint without opaque or duplicate bg
+    for (const unpinnedCell of [warnCol2, warnCol3]) {
+      expect(unpinnedCell.className).not.toContain("border-s-4");
+      expect(unpinnedCell.className).not.toMatch(/\b(?:sm:)?bg-background\b/);
+      expect(unpinnedCell.className).not.toContain("bg-warning/10");
+      expect(unpinnedCell.querySelector(".sr-only")).toBeNull();
+    }
+
+    // Exactly one sr-only tone label per toned row
+    expect(rows[1]?.querySelectorAll(".sr-only")).toHaveLength(1);
+    expect(warnCol0.querySelector(".sr-only")?.textContent).toBe("Warning: ");
+
+    // Selecting pinned col 0 switches opaque pinned bg to primary selection mix (without hover washout)
+    fireEvent.click(warnCol0);
+    expect(warnCol0.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]"
+    );
+    expect(warnCol0.className).not.toContain("sm:group-hover:");
+
+    // Selecting unpinned col 2 applies opaque primary range highlight matching pinned range cells while preserving <tr> tone
+    fireEvent.click(warnCol2);
+    expect(warnCol2.className).toContain(
+      "bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]"
+    );
+    expect(rows[1]?.className).toContain("bg-warning/10");
+    expect(rows[1]?.className).toContain("group");
+    expect(rows[1]?.className).toContain("hover:bg-warning/12");
+    expect(rows[1]?.className).not.toContain("hover:bg-muted/40");
+    // Pinned cell 0 (now outside range after clicking col 2) restores pinned tone hover parity
+    expect(warnCol0.className).toContain(
+      "sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-h))]"
+    );
+    // Neutral plain row preserves hover parity across <tr> and desktop pinned cells
+    expect(rows[4]?.className).toContain("group");
+    expect(rows[4]?.className).toContain("hover:bg-muted/40");
+    expect(rows[4]?.querySelector('td[data-col="0"]')?.className).toContain(
+      "sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--color-muted)_40%)]"
+    );
+
+    expect(rows[2]?.querySelector("td")?.className).toContain("double");
+    expect(rows[3]?.querySelector("td")?.className).toContain("dotted");
+    expect(rows[2]?.querySelectorAll(".sr-only")).toHaveLength(1);
+    expect(rows[2]?.querySelector("td .sr-only")?.textContent).toBe("Error: ");
+    expect(rows[4]?.querySelectorAll(".sr-only")).toHaveLength(0);
+    expect(rows[4]?.querySelector('td[data-col="0"]')?.className).toContain("sm:bg-background");
+  });
+
+  it("applies full-row tone across pinned checkbox/data cells (0..2) and unpinned cell (3) with sr-only once on first data cell", () => {
+    const { container } = render(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS.slice(0, 1)}
+        getRowId={(r) => r.id}
+        selection
+        getRowTone={() => "danger"}
+      />
+    );
+    const tr = container.querySelector("tbody tr") as HTMLElement;
+    expect(tr).toHaveAttribute("data-tone", "danger");
+    expect(tr.className).toContain("bg-destructive/5");
+
+    const checkboxCell = container.querySelector('tbody td[data-col="0"]') as HTMLElement;
+    const firstDataCell = container.querySelector('tbody td[data-col="1"]') as HTMLElement;
+    const secondPinnedCell = container.querySelector('tbody td[data-col="2"]') as HTMLElement;
+    const unpinnedCell = container.querySelector('tbody td[data-col="3"]') as HTMLElement;
+
+    expect(checkboxCell.className).toContain("border-s-4");
+    expect(checkboxCell.className).toContain("double");
+    expect(checkboxCell.querySelector(".sr-only")).toBeNull();
+    expect(checkboxCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))]"
+    );
+
+    expect(firstDataCell.className).not.toContain("border-s-4");
+    expect(firstDataCell.querySelector(".sr-only")?.textContent).toBe("Error: ");
+    expect(firstDataCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))]"
+    );
+
+    // Third cell (pinned SKU) also receives opaque tone compositing instead of sm:bg-background
+    expect(secondPinnedCell.className).not.toContain("border-s-4");
+    expect(secondPinnedCell.querySelector(".sr-only")).toBeNull();
+    expect(secondPinnedCell.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a))]"
+    );
+    expect(secondPinnedCell.className).not.toMatch(/\bsm:bg-background\b/);
+
+    // Fourth cell (unpinned Amount) inherits <tr> bg-destructive/5 cleanly
+    expect(unpinnedCell.className).not.toContain("border-s-4");
+    expect(unpinnedCell.querySelector(".sr-only")).toBeNull();
+    expect(unpinnedCell.className).not.toMatch(/\b(?:sm:)?bg-background\b/);
+    expect(unpinnedCell.className).not.toContain("bg-destructive/5");
+
+    expect(tr.querySelectorAll(".sr-only")).toHaveLength(1);
+  });
+
+  it("composes selected row highlight cleanly with getRowTone across pinned and unpinned cells and passes axe", async () => {
     const tones: Record<Row["status"], DataSheetRowTone | undefined> = {
       ok: "success",
       late: "warning",
@@ -462,49 +624,143 @@ describe("getRowTone & desktop pinned compositing", () => {
         columns={createSheetColumns(COLUMNS)}
         data={ROWS}
         getRowId={(r) => r.id}
+        selection={{ value: { r2: true, r5: true } }}
         getRowTone={(r) => tones[r.status]}
+        caption="Invoices with tones and row selection"
       />
     );
+
     const rows = container.querySelectorAll("tbody tr");
-    expect(rows[0]).toHaveAttribute("data-tone", "success");
-    const warnCell = rows[1]?.querySelector("td") as HTMLElement;
-    expect(warnCell.className).toContain("dashed");
-    expect(warnCell.className).toContain(
-      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-warning)_10%)]"
-    );
-    expect(warnCell.className).not.toMatch(/\bsm:bg-background\b/);
 
-    // Selecting pinned col 0 switches opaque pinned bg to primary selection mix
-    fireEvent.click(warnCell);
-    expect(warnCell.className).toContain(
-      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]"
-    );
+    // Selected toned row (r2: warning): keeps <tr> tone + tone hover, overlays primary/5 on cells, opaque nested mix + hover on pinned cells
+    const selectedWarnRow = rows[1] as HTMLElement;
+    expect(selectedWarnRow).toHaveAttribute("data-state", "selected");
+    expect(selectedWarnRow).toHaveAttribute("data-tone", "warning");
+    expect(selectedWarnRow.className).toContain("group");
+    expect(selectedWarnRow.className).toContain("bg-warning/10");
+    expect(selectedWarnRow.className).toContain("hover:bg-warning/12");
+    expect(selectedWarnRow.className).not.toContain("hover:bg-muted/40");
+    expect(selectedWarnRow.querySelectorAll(".sr-only")).toHaveLength(1);
 
-    expect(rows[2]?.querySelector("td")?.className).toContain("double");
-    expect(rows[3]?.querySelector("td")?.className).toContain("dotted");
-    expect(rows[4]).not.toHaveAttribute("data-tone");
-    expect(rows[2]?.querySelector("td .sr-only")?.textContent).toBe("Error: ");
-    expect(rows[4]?.querySelector("td .sr-only")).toBeNull();
+    const warnCells = Array.from(selectedWarnRow.querySelectorAll("td"));
+    expect(warnCells).toHaveLength(4);
+    for (let col = 0; col <= 2; col += 1) {
+      const pinnedCell = warnCells[col] as HTMLElement;
+      expect(pinnedCell.className).toContain("bg-primary/5");
+      expect(pinnedCell.className).toContain(
+        "sm:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-a)),var(--color-primary)_5%)]"
+      );
+      expect(pinnedCell.className).toContain(
+        "sm:group-hover:bg-[color-mix(in_oklab,color-mix(in_oklab,var(--color-background),var(--sheet-tone)_var(--sheet-tone-h)),var(--color-primary)_5%)]"
+      );
+      expect(pinnedCell.className).not.toMatch(/\bsm:bg-background\b/);
+    }
+    expect(warnCells[0]?.className).toContain("border-s-4");
+    expect(warnCells[1]?.className).not.toContain("border-s-4");
+    expect(warnCells[2]?.className).not.toContain("border-s-4");
+    expect(warnCells[3]?.className).not.toContain("border-s-4");
+    expect(warnCells[3]?.className).toContain("bg-primary/5");
+    expect(warnCells[3]?.className).not.toMatch(/\b(?:sm:)?bg-background\b/);
+
+    // Selected neutral row (r5): <tr> gets bg-primary/5 + hover:bg-primary/10, cells do not double-tint bg-primary/5, pinned cells use opaque primary/5 + hover primary/10
+    const selectedNeutralRow = rows[4] as HTMLElement;
+    expect(selectedNeutralRow).toHaveAttribute("data-state", "selected");
+    expect(selectedNeutralRow).not.toHaveAttribute("data-tone");
+    expect(selectedNeutralRow.className).toContain("group");
+    expect(selectedNeutralRow.className).toContain("bg-primary/5");
+    expect(selectedNeutralRow.className).toContain("hover:bg-primary/10");
+    expect(selectedNeutralRow.querySelector('td[data-col="0"]')?.className).toContain(
+      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_5%)]"
+    );
+    expect(selectedNeutralRow.querySelector('td[data-col="0"]')?.className).toContain(
+      "sm:group-hover:bg-[color-mix(in_oklab,var(--color-background),var(--color-primary)_10%)]"
+    );
+    expect(selectedNeutralRow.querySelector('td[data-col="0"]')?.className).not.toMatch(/\bbg-primary\/5\b/);
+    expect(selectedNeutralRow.querySelector('td[data-col="3"]')?.className).not.toMatch(/\bbg-primary\/5\b/);
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
   });
 
-  it("places sr-only tone announcement on the first non-selection data cell when selection is enabled", () => {
-    const { container } = render(
+  it("handles dynamic tone transitions cleanly and invokes getRowTone once per row without calling labels.rowTone for neutral rows", () => {
+    const getRowToneSpy = vi.fn<
+      (row: Row, index: number) => DataSheetRowTone | undefined
+    >(() => undefined);
+    const rowToneLabelSpy = vi.fn((tone: DataSheetRowTone) => `Tone(${tone})`);
+    const cols = createSheetColumns(FOUR_COLUMNS);
+
+    const { container, rerender } = render(
       <DataSheet
-        columns={createSheetColumns(COLUMNS)}
-        data={ROWS.slice(0, 1)}
+        columns={cols}
+        data={ROWS.slice(0, 2)}
         getRowId={(r) => r.id}
-        selection
-        getRowTone={() => "danger"}
+        getRowTone={getRowToneSpy}
+        labels={{ rowTone: rowToneLabelSpy }}
       />
     );
-    const checkboxCell = container.querySelector('tbody td[data-col="0"]') as HTMLElement;
-    const firstDataCell = container.querySelector('tbody td[data-col="1"]') as HTMLElement;
-    expect(checkboxCell.className).toContain("double");
-    expect(checkboxCell.querySelector(".sr-only")).toBeNull();
-    expect(firstDataCell.querySelector(".sr-only")?.textContent).toBe("Error: ");
-    expect(firstDataCell.className).toContain(
-      "sm:bg-[color-mix(in_oklab,var(--color-background),var(--color-destructive)_5%)]"
+
+    // Invoked strictly once per row (2 rows across 4 columns, NOT 8 cell calls)
+    expect(getRowToneSpy).toHaveBeenCalledTimes(2);
+    expect(rowToneLabelSpy).not.toHaveBeenCalled();
+
+    // Transition undefined -> warning
+    getRowToneSpy.mockClear();
+    getRowToneSpy.mockImplementation((r) => (r.id === "r1" ? "warning" : "neutral"));
+    rerender(
+      <DataSheet
+        columns={cols}
+        data={ROWS.slice(0, 2)}
+        getRowId={(r) => r.id}
+        getRowTone={getRowToneSpy}
+        labels={{ rowTone: rowToneLabelSpy }}
+      />
     );
+    expect(getRowToneSpy).toHaveBeenCalledTimes(2);
+    // labels.rowTone called only for active non-neutral tone ("warning"), NOT for "neutral"
+    expect(rowToneLabelSpy).toHaveBeenCalledTimes(1);
+    expect(rowToneLabelSpy).toHaveBeenCalledWith("warning");
+
+    const row0Warn = container.querySelectorAll("tbody tr")[0] as HTMLElement;
+    expect(row0Warn).toHaveAttribute("data-tone", "warning");
+    expect(row0Warn.className).toContain("bg-warning/10");
+    expect(row0Warn.className).toContain("hover:bg-warning/12");
+    expect(row0Warn.querySelector('td[data-col="0"]')?.className).toContain("dashed");
+    expect(row0Warn.querySelector(".sr-only")?.textContent).toBe("Tone(warning): ");
+
+    // Transition warning -> danger -> neutral
+    getRowToneSpy.mockImplementation((r) => (r.id === "r1" ? "danger" : undefined));
+    rerender(
+      <DataSheet
+        columns={cols}
+        data={ROWS.slice(0, 2)}
+        getRowId={(r) => r.id}
+        getRowTone={getRowToneSpy}
+        labels={{ rowTone: rowToneLabelSpy }}
+      />
+    );
+    const row0Danger = container.querySelectorAll("tbody tr")[0] as HTMLElement;
+    expect(row0Danger).toHaveAttribute("data-tone", "danger");
+    expect(row0Danger.className).toContain("bg-destructive/5");
+    expect(row0Danger.className).toContain("hover:bg-destructive/10");
+    expect(row0Danger.className).not.toContain("bg-warning/10");
+    expect(row0Danger.querySelector('td[data-col="0"]')?.className).toContain("double");
+
+    getRowToneSpy.mockImplementation(() => "neutral");
+    rerender(
+      <DataSheet
+        columns={cols}
+        data={ROWS.slice(0, 2)}
+        getRowId={(r) => r.id}
+        getRowTone={getRowToneSpy}
+        labels={{ rowTone: rowToneLabelSpy }}
+      />
+    );
+    const row0Neutral = container.querySelectorAll("tbody tr")[0] as HTMLElement;
+    expect(row0Neutral).not.toHaveAttribute("data-tone");
+    expect(row0Neutral.className).toContain("hover:bg-muted/40");
+    expect(row0Neutral.className).not.toMatch(/\bbg-(?:success|warning|destructive|info)\//);
+    expect(row0Neutral.querySelector('td[data-col="0"]')?.className).toContain("sm:bg-background");
+    expect(row0Neutral.querySelectorAll(".sr-only")).toHaveLength(0);
   });
 
   it("localises tone text via labels.rowTone", () => {

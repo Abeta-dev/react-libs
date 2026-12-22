@@ -17,6 +17,12 @@
 @source "../../packages/ui/src/feedback/skeleton.tsx";
 @source "../../packages/ui/src/feedback/impersonation-banner.tsx";
 @source "../../packages/ui/src/navigation/mobile-bottom-nav.tsx";
+@source "../../packages/ui/src/navigation/sidebar.tsx";
+@source "../../packages/ui/src/navigation/sidebar-context.tsx";
+@source "../../packages/ui/src/navigation/sidebar-menu.tsx";
+@source "../../packages/ui/src/forms/input-group.tsx";
+@source "../../packages/ui/src/forms/slider.tsx";
+@source "../../packages/ui/src/data-display/radar-sweep.tsx";
 @source "../../packages/ui/src/core/calendar.tsx";
 @source "../../packages/ui/src/core/item.tsx";
 @source "../../packages/ui/src/forms/multi-select.tsx";

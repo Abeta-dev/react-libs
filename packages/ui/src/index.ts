@@ -116,7 +116,37 @@ export {
   type StandalonePaginationProps,
 } from "./navigation/pagination";
 export * from "./navigation/persona-dropdown";
-export * from "./navigation/sidebar";
+export {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInput,
+  SidebarInset,
+  SidebarRail,
+  SidebarSeparator,
+  SidebarTrigger,
+} from "./navigation/sidebar";
+export {
+  SidebarProvider,
+  useSidebar,
+  type SidebarProviderProps,
+} from "./navigation/sidebar-context";
+export {
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from "./navigation/sidebar-menu";
 export * from "./navigation/stepper";
 export * from "./navigation/tabs";
 
