@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1450,
-    "edges": 2043,
+    "nodes": 1458,
+    "edges": 2051,
     "ragChunks": 130,
     "deprecations": 7,
     "adrs": 7,
@@ -7431,7 +7431,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 63
+      "symbolCount": 72
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_DATA_SHEET_LABELS",
@@ -7455,6 +7455,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DataSheetColumnMeta",
       "type": "Symbol",
       "name": "DataSheetColumnMeta",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:DataSheetError",
+      "type": "Symbol",
+      "name": "DataSheetError",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7497,9 +7506,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EditableCommitMode",
+      "type": "Symbol",
+      "name": "EditableCommitMode",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:EditableDateCell",
       "type": "Symbol",
       "name": "EditableDateCell",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EditableMediaUrlCell",
+      "type": "Symbol",
+      "name": "EditableMediaUrlCell",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7527,6 +7554,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:EditableUrlCell",
       "type": "Symbol",
       "name": "EditableUrlCell",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:FillWidthColumnInput",
+      "type": "Symbol",
+      "name": "FillWidthColumnInput",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7677,6 +7713,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SheetSortValue",
+      "type": "Symbol",
+      "name": "SheetSortValue",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SheetStorageAdapter",
       "type": "Symbol",
       "name": "SheetStorageAdapter",
@@ -7689,6 +7734,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:SheetToolbar",
       "type": "Symbol",
       "name": "SheetToolbar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:compareSortValues",
+      "type": "Symbol",
+      "name": "compareSortValues",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:computeFilledColumnWidths",
+      "type": "Symbol",
+      "name": "computeFilledColumnWidths",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -7806,6 +7869,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:serializeSheetPrefs",
       "type": "Symbol",
       "name": "serializeSheetPrefs",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui/data-sheet",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useSheetContainerWidth",
+      "type": "Symbol",
+      "name": "useSheetContainerWidth",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui/data-sheet",
       "runtime": "client",
@@ -19711,6 +19783,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataSheetError",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DataSheetLabels",
       "relation": "exports_symbol"
     },
@@ -19731,7 +19808,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EditableCommitMode",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EditableDateCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EditableMediaUrlCell",
       "relation": "exports_symbol"
     },
     {
@@ -19747,6 +19834,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:EditableUrlCell",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FillWidthColumnInput",
       "relation": "exports_symbol"
     },
     {
@@ -19831,12 +19923,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SheetSortValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SheetStorageAdapter",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SheetToolbar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:compareSortValues",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:computeFilledColumnWidths",
       "relation": "exports_symbol"
     },
     {
@@ -19902,6 +20009,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
       "target": "urn:abeta:symbol:@abeta.dev/ui:serializeSheetPrefs",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/data-sheet",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useSheetContainerWidth",
       "relation": "exports_symbol"
     },
     {
