@@ -202,6 +202,11 @@ export interface PushAdapter {
   onForegroundMessage?(listener: (payload: PushPayload) => void): () => void;
 }
 
+export interface PushStreamInitOptions {
+  /** Set to `true` when retrying immediately after a 401/403 response so auth providers can force-refresh tokens. */
+  forceRefresh?: boolean;
+}
+
 export interface PushStreamInit {
   url: string;
   headers: Record<string, string>;
@@ -226,7 +231,7 @@ export interface PushBackendTransport {
     click_path?: string;
   }): Promise<{ inbox_item: NotificationInboxItem; unread_count: number }>;
   getStreamUrl?(): string;
-  getStreamInit?(): Promise<PushStreamInit>;
+  getStreamInit?(options?: PushStreamInitOptions): Promise<PushStreamInit>;
 }
 
 export interface PushSnapshot {

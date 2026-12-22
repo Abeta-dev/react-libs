@@ -153,6 +153,16 @@
         "default": "./dist/accessible-tab-bar.cjs"
       }
     },
+    "./app-splash-screen": {
+      "import": {
+        "types": "./dist/app-splash-screen.d.ts",
+        "default": "./dist/app-splash-screen.js"
+      },
+      "require": {
+        "types": "./dist/app-splash-screen.d.cts",
+        "default": "./dist/app-splash-screen.cjs"
+      }
+    },
     "./error-boundary": {
       "import": {
         "types": "./dist/error-boundary.d.ts",
@@ -618,6 +628,9 @@
       ],
       "accessible-tab-bar": [
         "./dist/accessible-tab-bar.d.ts"
+      ],
+      "app-splash-screen": [
+        "./dist/app-splash-screen.d.ts"
       ],
       "error-boundary": [
         "./dist/error-boundary.d.ts"

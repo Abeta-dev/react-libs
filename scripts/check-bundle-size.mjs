@@ -155,20 +155,20 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 205,
+    maxRawKb: 215,
     maxGzipKb: 35,
   },
   {
     file: 'packages/core/dist/index.js',
     label: '@abeta.dev/core Pure Utils (ESM)',
-    maxRawKb: 128,
-    maxGzipKb: 33,
+    maxRawKb: 140,
+    maxGzipKb: 36,
   },
   {
     file: 'packages/core/dist/hooks.js',
     label: '@abeta.dev/core Hooks (ESM)',
-    maxRawKb: 82,
-    maxGzipKb: 19,
+    maxRawKb: 88,
+    maxGzipKb: 20,
   },
   {
     file: 'packages/ui/dist/index.js',

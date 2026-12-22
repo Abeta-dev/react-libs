@@ -276,7 +276,7 @@ function ExpiryAlertRow({
           type="button"
           onClick={() => onItemClick(evaluated)}
           className={cn(
-            "flex min-h-[44px] w-full min-w-0 flex-1 cursor-pointer items-center rounded-lg text-left transition-colors hover:bg-accent/50",
+            "flex min-h-[44px] w-full min-w-0 flex-1 cursor-pointer items-center rounded-lg text-left transition-colors hover:bg-abeta-accent-hover/50",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             compact ? "px-3 py-2" : "px-3.5 py-2.5"
           )}

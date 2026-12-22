@@ -229,11 +229,11 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   UI
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (49 Leaf Subpaths)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (50 Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 22 zero-Radix leaves) plus standalone leaves:
-                <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>, <code>RangeSlider</code>,
+                Optional-Radix-peer Tailwind v4 + Radix UI system (zero heavy optional peers in root; 27 zero-Radix leaves) plus standalone leaves:
+                <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>RangeInputs</code>, <code>RangeSlider</code>, <code>AppSplashScreen</code>,
                 <code>ResponsiveDialog</code>, <code>AccessibleTabBar</code>, <code>InfoTip</code>,
                 <code>Chip</code>, <code>NativeSelect</code>, and <code>CountdownUndoToast</code>.
               </p>
