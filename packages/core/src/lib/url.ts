@@ -128,3 +128,91 @@ export function safeAllowedHostUrl(
     return null;
   }
 }
+
+const MAX_URL_EXTRACT_CHARS = 32_768;
+const URL_BOUNDARY_PREFIX_CHARS = new Set(["(", "[", "<", '"', "'"]);
+const URL_TRAILING_PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "]", "}", ">", "'", '"']);
+
+function isWhitespaceCode(code: number): boolean {
+  return code === 32 || (code >= 9 && code <= 13) || code === 0xa0;
+}
+
+function isUrlBoundaryStart(src: string, index: number): boolean {
+  if (index === 0) return true;
+  const prevCode = src.charCodeAt(index - 1);
+  if (isWhitespaceCode(prevCode)) return true;
+  return URL_BOUNDARY_PREFIX_CHARS.has(src.charAt(index - 1));
+}
+
+function hasUnmatchedClosingParen(candidate: string): boolean {
+  let open = 0;
+  let close = 0;
+  for (let i = 0; i < candidate.length; i += 1) {
+    const ch = candidate.charCodeAt(i);
+    if (ch === 40) open += 1;
+    else if (ch === 41) close += 1;
+  }
+  return close > open;
+}
+
+function trimCandidateUrlEnd(src: string, start: number, rawEnd: number): number {
+  let end = rawEnd;
+  while (end > start) {
+    const tail = src.charAt(end - 1);
+    if (URL_TRAILING_PUNCTUATION.has(tail)) {
+      end -= 1;
+      continue;
+    }
+    if (tail === ")" && hasUnmatchedClosingParen(src.slice(start, end))) {
+      end -= 1;
+      continue;
+    }
+    break;
+  }
+  return end;
+}
+
+function findNextHttpScheme(lower: string, from: number): number {
+  const httpsIdx = lower.indexOf("https://", from);
+  const httpIdx = lower.indexOf("http://", from);
+  if (httpsIdx === -1) return httpIdx;
+  if (httpIdx === -1) return httpsIdx;
+  return Math.min(httpsIdx, httpIdx);
+}
+
+/**
+ * Extracts and canonicalizes the first safe `http:` or `https:` URL from arbitrary text
+ * in O(n) linear time without backtracking regular expressions.
+ *
+ * Strips trailing sentence punctuation and unmatched closing parentheses while preserving
+ * balanced parentheses inside URLs (such as Wikipedia paths), and validates every candidate
+ * through `safeHttpUrl`.
+ */
+export function extractFirstSafeUrl(text: string | null | undefined): string | null {
+  if (typeof text !== "string" || text.length === 0) {
+    return null;
+  }
+  const src = text.length > MAX_URL_EXTRACT_CHARS ? text.slice(0, MAX_URL_EXTRACT_CHARS) : text;
+  const lower = src.toLowerCase();
+  let cursor = 0;
+
+  while (cursor < src.length) {
+    const start = findNextHttpScheme(lower, cursor);
+    if (start === -1) return null;
+    if (!isUrlBoundaryStart(src, start)) {
+      cursor = start + 4;
+      continue;
+    }
+    let end = start;
+    while (end < src.length && !isWhitespaceCode(src.charCodeAt(end))) {
+      const ch = src.charAt(end);
+      if (ch === "<" || ch === ">" || ch === '"' || ch === "'") break;
+      end += 1;
+    }
+    const trimmedEnd = trimCandidateUrlEnd(src, start, end);
+    const canonical = safeHttpUrl(src.slice(start, trimmedEnd));
+    if (canonical) return canonical;
+    cursor = Math.max(start + 7, end);
+  }
+  return null;
+}

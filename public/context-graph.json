@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1410,
-    "edges": 1958,
+    "nodes": 1428,
+    "edges": 1988,
     "ragChunks": 129,
     "deprecations": 7,
     "adrs": 7,
@@ -95,7 +95,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 175
+      "symbolCount": 176
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AppLocale",
@@ -809,6 +809,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:extractFirstSafeUrl",
+      "type": "Symbol",
+      "name": "extractFirstSafeUrl",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
       "type": "Symbol",
       "name": "formatBytes",
@@ -1375,7 +1384,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 171
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -1386,7 +1395,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 62
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:BaseQueuedMutation",
@@ -1470,6 +1479,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ReverseScrollPrependKey",
+      "type": "Symbol",
+      "name": "ReverseScrollPrependKey",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:SSR_DEFAULT_CONNECTION_QUALITY",
       "type": "Symbol",
       "name": "SSR_DEFAULT_CONNECTION_QUALITY",
@@ -1482,6 +1500,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:SSR_DEFAULT_PLATFORM_INFO",
       "type": "Symbol",
       "name": "SSR_DEFAULT_PLATFORM_INFO",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ScrollPrependSnapshot",
+      "type": "Symbol",
+      "name": "ScrollPrependSnapshot",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignedUrlBatchResolver",
+      "type": "Symbol",
+      "name": "SignedUrlBatchResolver",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignedUrlEntry",
+      "type": "Symbol",
+      "name": "SignedUrlEntry",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
@@ -1551,6 +1596,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useDwellReadObserver",
+      "type": "Symbol",
+      "name": "useDwellReadObserver",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:useFocusTrap",
       "type": "Symbol",
       "name": "useFocusTrap",
@@ -1572,6 +1626,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:useKeyedAsyncResource",
       "type": "Symbol",
       "name": "useKeyedAsyncResource",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useLinkPreviewExtractor",
+      "type": "Symbol",
+      "name": "useLinkPreviewExtractor",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
@@ -1626,6 +1689,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:usePlatform",
       "type": "Symbol",
       "name": "usePlatform",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useReverseScrollAnchor",
+      "type": "Symbol",
+      "name": "useReverseScrollAnchor",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/hooks",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:useSignedUrlCache",
+      "type": "Symbol",
+      "name": "useSignedUrlCache",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/hooks",
       "runtime": "client",
@@ -1691,7 +1772,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 695
+      "symbolCount": 713
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -4601,6 +4682,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ReverseScrollPrependKey",
+      "type": "Symbol",
+      "name": "ReverseScrollPrependKey",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:RoleEmptyState",
       "type": "Symbol",
       "name": "RoleEmptyState",
@@ -4658,6 +4748,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:ScrollBar",
       "type": "Symbol",
       "name": "ScrollBar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ScrollPrependSnapshot",
+      "type": "Symbol",
+      "name": "ScrollPrependSnapshot",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -5108,6 +5207,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:SidebarTrigger",
       "type": "Symbol",
       "name": "SidebarTrigger",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlBatchResolver",
+      "type": "Symbol",
+      "name": "SignedUrlBatchResolver",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlEntry",
+      "type": "Symbol",
+      "name": "SignedUrlEntry",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -5942,6 +6059,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:extractFirstSafeUrl",
+      "type": "Symbol",
+      "name": "extractFirstSafeUrl",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:formatBytes",
       "type": "Symbol",
       "name": "formatBytes",
@@ -6500,6 +6626,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useDwellReadObserver",
+      "type": "Symbol",
+      "name": "useDwellReadObserver",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:useErrorBoundary",
       "type": "Symbol",
       "name": "useErrorBoundary",
@@ -6530,6 +6665,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:useKeyedAsyncResource",
       "type": "Symbol",
       "name": "useKeyedAsyncResource",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useLinkPreviewExtractor",
+      "type": "Symbol",
+      "name": "useLinkPreviewExtractor",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6590,9 +6734,27 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useReverseScrollAnchor",
+      "type": "Symbol",
+      "name": "useReverseScrollAnchor",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:useSidebar",
       "type": "Symbol",
       "name": "useSidebar",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:useSignedUrlCache",
+      "type": "Symbol",
+      "name": "useSignedUrlCache",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6751,7 +6913,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 170
+      "symbolCount": 171
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -7054,7 +7216,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 44
+      "symbolCount": 62
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/hooks/use-toast",
@@ -13566,6 +13728,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:extractFirstSafeUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
       "relation": "exports_symbol"
     },
@@ -14267,6 +14434,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:extractFirstSafeUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:formatBytes",
       "relation": "exports_symbol"
     },
@@ -14613,6 +14785,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ReverseScrollPrependKey",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:SSR_DEFAULT_CONNECTION_QUALITY",
       "relation": "exports_symbol"
     },
@@ -14623,7 +14800,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ScrollPrependSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignedUrlBatchResolver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignedUrlEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:SyncOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:extractFirstSafeUrl",
       "relation": "exports_symbol"
     },
     {
@@ -14658,6 +14855,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useDwellReadObserver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:useFocusTrap",
       "relation": "exports_symbol"
     },
@@ -14669,6 +14871,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:useKeyedAsyncResource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useLinkPreviewExtractor",
       "relation": "exports_symbol"
     },
     {
@@ -14699,6 +14906,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/core:usePlatform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useReverseScrollAnchor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/core:useSignedUrlCache",
       "relation": "exports_symbol"
     },
     {
@@ -16339,6 +16556,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ReverseScrollPrependKey",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:RoleEmptyState",
       "relation": "exports_symbol"
     },
@@ -16370,6 +16592,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollPrependSnapshot",
       "relation": "exports_symbol"
     },
     {
@@ -16620,6 +16847,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlBatchResolver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlEntry",
       "relation": "exports_symbol"
     },
     {
@@ -17084,6 +17321,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:extractFirstSafeUrl",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:formatBytes",
       "relation": "exports_symbol"
     },
@@ -17394,6 +17636,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useDwellReadObserver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useErrorBoundary",
       "relation": "exports_symbol"
     },
@@ -17410,6 +17657,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useKeyedAsyncResource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useLinkPreviewExtractor",
       "relation": "exports_symbol"
     },
     {
@@ -17444,7 +17696,17 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useReverseScrollAnchor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useSidebar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useSignedUrlCache",
       "relation": "exports_symbol"
     },
     {
@@ -17916,6 +18178,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:extractErrorMessage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:extractFirstSafeUrl",
       "relation": "exports_symbol"
     },
     {
@@ -18573,6 +18840,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ReverseScrollPrependKey",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SSR_DEFAULT_CONNECTION_QUALITY",
       "relation": "exports_symbol"
     },
@@ -18583,7 +18855,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollPrependSnapshot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlBatchResolver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignedUrlEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SyncOutcome",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:extractFirstSafeUrl",
       "relation": "exports_symbol"
     },
     {
@@ -18618,6 +18910,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useDwellReadObserver",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useFocusTrap",
       "relation": "exports_symbol"
     },
@@ -18629,6 +18926,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:useKeyedAsyncResource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useLinkPreviewExtractor",
       "relation": "exports_symbol"
     },
     {
@@ -18659,6 +18961,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
       "target": "urn:abeta:symbol:@abeta.dev/ui:usePlatform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useReverseScrollAnchor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hooks",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useSignedUrlCache",
       "relation": "exports_symbol"
     },
     {

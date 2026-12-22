@@ -109,6 +109,10 @@ import {
   useOfflineQueue as coreUseOfflineQueue,
   useConnectionQuality as coreUseConnectionQuality,
   useTableKeyboardNav as coreUseTableKeyboardNav,
+  useSignedUrlCache as coreUseSignedUrlCache,
+  useLinkPreviewExtractor as coreUseLinkPreviewExtractor,
+  useDwellReadObserver as coreUseDwellReadObserver,
+  useReverseScrollAnchor as coreUseReverseScrollAnchor,
 } from "../../packages/core/src/hooks/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
@@ -686,9 +690,24 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     });
     const connection = coreUseConnectionQuality();
     const tableNav = coreUseTableKeyboardNav({ rowCount: 3 });
+    const signedUrls = coreUseSignedUrlCache({
+      resolveBatch: async () => ({}),
+      enabled: false,
+    });
+    const linkPreview = coreUseLinkPreviewExtractor({
+      text: "Docs at https://abeta.dev/docs",
+      fetchPreview: async () => null,
+      enabled: false,
+    });
+    const dwellRead = coreUseDwellReadObserver({
+      onRead: () => {},
+      enabled: false,
+    });
+    const scrollAnchor = coreUseReverseScrollAnchor<HTMLDivElement>();
 
     return (
       <div
+        ref={scrollAnchor.containerRef}
         data-testid="hydration-root"
         data-stored={stored}
         data-platform={platform.platformName}
@@ -698,8 +717,11 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         data-online={String(offline.isOnline)}
         data-conn-quality={connection.quality}
         data-nav-index={String(tableNav.activeIndex)}
+        data-signed-size={String(signedUrls.entries.size)}
+        data-preview-url={linkPreview.url ?? ""}
+        data-near-bottom={String(scrollAnchor.isNearBottom)}
       >
-        <span>{stored}</span>
+        <span ref={dwellRead.getRef("ssr-msg")}>{stored}</span>
         <span>{platform.platformName}</span>
         <span>{offline.isOnline ? "online" : "offline"}</span>
         <span>{connection.quality}</span>
