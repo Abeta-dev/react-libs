@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 32 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 38 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -329,6 +329,35 @@ function checkCompiledLeafBundles() {
   }
   if (!hasError) {
     pass(`Verified ${zeroRadixChecked} zero-Radix leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/widget peer leaks.`);
+  }
+
+  // Verify ALL isolated @abeta.dev/ui per-leaf JS & CJS bundles under packages/ui/dist/leaves/<leaf>/
+  // contain ZERO relative sibling imports (guarantees Tailwind v4 per-leaf @source isolation & self-containment).
+  const uiPkgForLeaves = JSON.parse(readFileSync(join(ROOT, 'packages/ui/package.json'), 'utf8'));
+  const relEsmRe = /(?:from\s+|import\s+)['"](\.[^'"]+)['"]/g;
+  const relCjsRe = /require\(\s*['"](\.[^'"]+)['"]\s*\)/g;
+  let isolatedLeavesChecked = 0;
+  for (const [subpath, target] of Object.entries(uiPkgForLeaves.exports ?? {})) {
+    if (typeof target === 'string' || subpath === '.' || UI_TOP_LEVEL_SUBPATHS.has(subpath.slice(2))) continue;
+    const leaf = subpath.slice(2);
+    const jsPath = join(ROOT, `packages/ui/dist/leaves/${leaf}/index.js`);
+    const cjsPath = join(ROOT, `packages/ui/dist/leaves/${leaf}/index.cjs`);
+    if (!existsSync(jsPath) || !existsSync(cjsPath)) {
+      fail(`Missing isolated leaf JS/CJS output for @abeta.dev/ui/${leaf} under packages/ui/dist/leaves/${leaf}/`);
+      continue;
+    }
+    isolatedLeavesChecked++;
+    const jsRel = [...stripComments(readFileSync(jsPath, 'utf8')).matchAll(relEsmRe)].map((m) => m[1]);
+    if (jsRel.length > 0) {
+      fail(`packages/ui/dist/leaves/${leaf}/index.js imports relative sibling chunk(s): ${jsRel.join(', ')}`);
+    }
+    const cjsRel = [...stripComments(readFileSync(cjsPath, 'utf8')).matchAll(relCjsRe)].map((m) => m[1]);
+    if (cjsRel.length > 0) {
+      fail(`packages/ui/dist/leaves/${leaf}/index.cjs requires relative sibling chunk(s): ${cjsRel.join(', ')}`);
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${isolatedLeavesChecked} isolated per-leaf JS & CJS bundles under packages/ui/dist/leaves/: 0 relative sibling imports.`);
   }
 
   // Verify @abeta.dev/ui root barrel imports ZERO heavy optional peers (heavy widgets stay on dedicated leaf subpaths;

@@ -13,8 +13,8 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 18 zero-Radix component leaf subpaths (incl. `@abeta.dev/ui/pdf-canvas`) plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
- *     `@abeta.dev/ui/hooks/use-toast`, and `@abeta.dev/ui/tokens-base.css` build and typecheck
+ *     — proving all 38 zero-Radix subpaths (35 UI component leaves incl. `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`, and per-leaf Tailwind v4 `@source` scanning build and typecheck
  *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
  *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
@@ -43,6 +43,7 @@ const talentStandaloneFixture = join(scratch, 'fixture-talent-standalone');
 const viteBin = join(root, 'node_modules', '.bin', 'vite');
 const tscBin = join(root, 'node_modules', '.bin', 'tsc');
 const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
+const tailwindBin = join(root, 'node_modules', '.bin', 'tailwindcss');
 
 function run(command, args, cwd = root, options = {}) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe', ...options });
@@ -1035,6 +1036,55 @@ console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers tsc (--skipL
 `
   );
   run('node', ['verify-ssr.mjs'], zeroPeerViteFixture);
+
+  // Verify real Tailwind CSS v4 per-leaf @source isolation against the installed packed @abeta.dev/ui tarball
+  const twEntryCss = join(root, 'node_modules', 'tailwindcss', 'index.css').replace(/\\/g, '/');
+  const packedTokensCss = join(zeroPeerViteFixture, 'node_modules', '@abeta.dev', 'ui', 'dist', 'tokens-base.css').replace(/\\/g, '/');
+  const packedUiDistDir = join(zeroPeerViteFixture, 'node_modules', '@abeta.dev', 'ui', 'dist').replace(/\\/g, '/');
+  const compilePackedTw = (label, sourceDirs) => {
+    const inCss = join(zeroPeerViteFixture, `tw-${label}.in.css`);
+    const outCss = join(zeroPeerViteFixture, `tw-${label}.out.css`);
+    const lines = [
+      `@import "${twEntryCss}" source(none);`,
+      `@import "${packedTokensCss}";`,
+      ...sourceDirs.map((dir) => `@source "${dir}";`),
+    ];
+    writeFileSync(inCss, `${lines.join('\n')}\n`, 'utf8');
+    run(tailwindBin, ['-i', inCss, '-o', outCss, '--minify'], zeroPeerViteFixture);
+    return readFileSync(outCss, 'utf8');
+  };
+  const twBaseline = compilePackedTw('baseline', []);
+  const twPdfLeaf = compilePackedTw('pdf-canvas', [`${packedUiDistDir}/leaves/pdf-canvas`]);
+  const twErrorLeaf = compilePackedTw('error-state', [`${packedUiDistDir}/leaves/error-state`]);
+  const twWholeDist = compilePackedTw('whole', [packedUiDistDir]);
+  if (
+    !twPdfLeaf.includes('max-h-\\[70vh\\]') ||
+    !twPdfLeaf.includes('animate-spin') ||
+    !twPdfLeaf.includes('bg-muted\\/20') ||
+    twPdfLeaf.includes('sidebar-width')
+  ) {
+    throw new Error('Fixture 3 packed Tailwind v4 @source for dist/leaves/pdf-canvas failed utility emission or leaked sidebar-width.');
+  }
+  if (
+    !twErrorLeaf.includes('rounded-2xl') ||
+    !twErrorLeaf.includes('max-w-md') ||
+    twErrorLeaf.includes('sidebar-width')
+  ) {
+    throw new Error('Fixture 3 packed Tailwind v4 @source for dist/leaves/error-state failed utility emission or leaked sidebar-width.');
+  }
+  if (!twWholeDist.includes('sidebar-width')) {
+    throw new Error('Fixture 3 packed Tailwind v4 whole-dist baseline did not contain sidebar-width.');
+  }
+  const packedPdfDelta = twPdfLeaf.length - twBaseline.length;
+  const packedWholeDelta = twWholeDist.length - twBaseline.length;
+  if (packedPdfDelta <= 1024 || packedPdfDelta >= 20 * 1024 || packedWholeDelta <= packedPdfDelta * 5) {
+    throw new Error(
+      `Fixture 3 packed Tailwind v4 @source delta out of bounds: pdfDelta=${packedPdfDelta}B, wholeDelta=${packedWholeDelta}B`
+    );
+  }
+  console.log(
+    `✅ Fixture 3 Tailwind v4 packed tarball @source verified: pdf-canvas delta=+${(packedPdfDelta / 1024).toFixed(2)} KB vs whole-dist=+${(packedWholeDelta / 1024).toFixed(2)} KB (0 sidebar-width leaks).`
+  );
 
   // ── Fixture 4: @abeta.dev/india/react WITHOUT qrcode installed (Node ESM + Vite SSR + esbuild) ──
   mkdirSync(join(indiaNoQrFixture, 'src'), { recursive: true });

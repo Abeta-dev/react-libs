@@ -91,7 +91,8 @@ function normalizeMinGap(raw: number | undefined): number {
 
 function meetsMinGap(low: number, high: number, gap: number): boolean {
   if (gap <= 0) return high >= low;
-  const eps = Number.EPSILON * 16 * Math.max(Math.abs(high), Math.abs(low), Math.abs(gap));
+  if (high <= low) return false;
+  const eps = Math.min(gap * 1e-9, Number.EPSILON * 16 * Math.max(Math.abs(high), Math.abs(low), gap));
   return high - low + eps >= gap;
 }
 
@@ -397,7 +398,7 @@ function useRangeSliderState(opts: SliderStateOptions) {
   };
 
   const drag = useRangePointerDrag({
-    disabled, readOnly, maxStopIndex, minIdx, maxIdx, trackRef, minRef, maxRef, setActiveThumb, apply, commitLatest,
+    disabled, readOnly, maxStopIndex, minIdx, maxIdx, trackRef, minRef, maxRef, setActiveThumb, apply, commitLatest: onInputCommit,
   });
 
   return {
@@ -422,22 +423,24 @@ function useRangeSliderState(opts: SliderStateOptions) {
   };
 }
 
-function RangeSummary({
-  summary,
-  low,
-  high,
-}: {
-  summary: RangeSliderProps["summary"];
-  low: number;
-  high: number;
-}) {
-  const resolved = typeof summary === "function" ? summary(low, high) : summary;
-  if (resolved === undefined || resolved === null || typeof resolved === "boolean" || resolved === "") {
-    return null;
-  }
-  return (
-    <div data-slot="range-slider-summary" className="text-xs text-muted-foreground">
-      {resolved}
+function resolveSummaryMeta(
+  summary: RangeSliderProps["summary"],
+  low: number,
+  high: number,
+  ariaDescribedBy: string | undefined,
+  summaryId: string
+): { node: React.ReactNode | null; describedBy: string | undefined } {
+  const res = typeof summary === "function" ? summary(low, high) : summary;
+  const node =
+    res === undefined || res === null || typeof res === "boolean" || res === "" ? null : res;
+  if (node === null) return { node: null, describedBy: ariaDescribedBy };
+  return { node, describedBy: ariaDescribedBy ? `${ariaDescribedBy} ${summaryId}` : summaryId };
+}
+
+function RangeSummary({ id, node }: { id: string; node: React.ReactNode | null }) {
+  return node === null ? null : (
+    <div id={id} data-slot="range-slider-summary" className="text-xs text-muted-foreground">
+      {node}
     </div>
   );
 }
@@ -474,6 +477,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
   ref
 ) {
   const labelId = React.useId();
+  const summaryId = React.useId();
   const trackRef = React.useRef<HTMLDivElement | null>(null);
   const minRef = React.useRef<HTMLInputElement | null>(null);
   const maxRef = React.useRef<HTMLInputElement | null>(null);
@@ -500,6 +504,13 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
   const minFrac = s.maxStopIndex > 0 ? s.minIdx / s.maxStopIndex : 0.5;
   const maxFrac = s.maxStopIndex > 0 ? s.maxIdx / s.maxStopIndex : 0.5;
   const minOnTop = isMinOnTop(s.minIdx, s.maxIdx, s.maxStopIndex, s.activeThumb);
+  const { node: summaryNode, describedBy } = resolveSummaryMeta(
+    summary,
+    s.minVal,
+    s.maxVal,
+    ariaDescribedBy,
+    summaryId
+  );
   const thumbs = [
     {
       which: "min" as const,
@@ -538,7 +549,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
       role="group"
       aria-labelledby={label ? labelId : undefined}
       aria-label={label ? undefined : (ariaLabel ?? labels?.groupLabel ?? "Range")}
-      aria-describedby={ariaDescribedBy}
+      aria-describedby={describedBy}
       data-slot="range-slider"
       data-disabled={disabled ? "true" : undefined}
       data-readonly={readOnly ? "true" : undefined}
@@ -585,7 +596,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
             aria-valuemax={m.ariaMax}
             aria-valuenow={m.val}
             aria-valuetext={m.text}
-            aria-describedby={ariaDescribedBy}
+            aria-describedby={describedBy}
             aria-readonly={readOnly || undefined}
             data-slot={`range-slider-input-${m.which}`}
             data-stop-value={String(m.val)}
@@ -593,6 +604,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
             onChange={(e) => s.onThumbChange(m.which, Number(e.target.value))}
             onKeyDown={(e) => s.onKeyDown(m.which, e)}
             onPointerUp={s.onInputCommit}
+            onPointerCancel={s.onInputCommit}
             onBlur={s.onInputCommit}
             className={cn(m.peer, INPUT_CLASS, m.onTop ? "z-30" : "z-20")}
           />
@@ -618,7 +630,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
           />
         ))}
       </div>
-      <RangeSummary summary={summary} low={s.minVal} high={s.maxVal} />
+      <RangeSummary id={summaryId} node={summaryNode} />
     </div>
   );
 });

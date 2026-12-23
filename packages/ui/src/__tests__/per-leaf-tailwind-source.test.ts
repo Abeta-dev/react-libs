@@ -49,12 +49,18 @@ describe("@abeta.dev/ui per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolati
       expect(leafDirs).toContain("range-slider");
 
       const relativeImportRe = /(?:from\s+|import\s+)['"](\.[^'"]+)['"]/g;
+      const relativeRequireRe = /require\(\s*['"](\.[^'"]+)['"]\s*\)/g;
       for (const leaf of leafDirs) {
         const jsPath = join(LEAVES_DIR, leaf, "index.js");
+        const cjsPath = join(LEAVES_DIR, leaf, "index.cjs");
         expect(existsSync(jsPath), `Missing ${leaf}/index.js`).toBe(true);
-        const content = readFileSync(jsPath, "utf8");
-        const relMatches = [...content.matchAll(relativeImportRe)].map((m) => m[1]);
+        expect(existsSync(cjsPath), `Missing ${leaf}/index.cjs`).toBe(true);
+        const jsContent = readFileSync(jsPath, "utf8");
+        const cjsContent = readFileSync(cjsPath, "utf8");
+        const relMatches = [...jsContent.matchAll(relativeImportRe)].map((m) => m[1]);
+        const relCjsMatches = [...cjsContent.matchAll(relativeRequireRe)].map((m) => m[1]);
         expect(relMatches, `${leaf}/index.js should not import relative sibling chunks`).toEqual([]);
+        expect(relCjsMatches, `${leaf}/index.cjs should not require relative sibling chunks`).toEqual([]);
       }
     }
   );

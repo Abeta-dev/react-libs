@@ -5,7 +5,11 @@ import { describe, expect, it } from "vitest";
 const REPO_ROOT = resolve(process.cwd());
 const UI_PKG_DIR = join(REPO_ROOT, "packages/ui");
 const UI_PKG = JSON.parse(readFileSync(join(UI_PKG_DIR, "package.json"), "utf8")) as {
-  exports: Record<string, string | { import: { default: string; types: string } }>;
+  exports: Record<
+    string,
+    string | { import: { default: string; types: string }; require: { default: string; types: string } }
+  >;
+  typesVersions?: Record<string, Record<string, string[]>>;
   peerDependencies: Record<string, string>;
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
@@ -263,11 +267,15 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
 
   it("isolates every UI component leaf into its own dist/leaves/<leaf>/ directory for per-leaf Tailwind v4 @source scanning", () => {
     const nonLeafSubpaths = new Set([".", "./utils", "./hooks", "./hooks/use-toast"]);
+    const typesVersionsMap = UI_PKG.typesVersions?.["*"] ?? {};
     for (const [subpath, target] of Object.entries(UI_PKG.exports)) {
       if (typeof target === "string" || nonLeafSubpaths.has(subpath)) continue;
       const leaf = subpath.slice(2);
       expect(target.import.default).toBe(`./dist/leaves/${leaf}/index.js`);
       expect(target.import.types).toBe(`./dist/leaves/${leaf}/index.d.ts`);
+      expect(target.require.default).toBe(`./dist/leaves/${leaf}/index.cjs`);
+      expect(target.require.types).toBe(`./dist/leaves/${leaf}/index.d.cts`);
+      expect(typesVersionsMap[leaf]).toEqual([`./dist/leaves/${leaf}/index.d.ts`]);
     }
   });
 });

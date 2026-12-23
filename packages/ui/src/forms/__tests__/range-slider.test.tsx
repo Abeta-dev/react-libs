@@ -542,6 +542,80 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
       expect(sliders[0]).toHaveAttribute("data-stop-value", "10");
       expect(sliders[1]).toHaveAttribute("data-stop-value", "10");
     }
+
+    // Large-coordinate stops (e.g., 1e15) with small minGap MUST NOT let eps bypass minGap when high === low
+    const onLargeChange = vi.fn();
+    const LARGE_BASE = 1e15;
+    rerender(
+      <RangeSlider
+        stops={[LARGE_BASE, LARGE_BASE + 1, LARGE_BASE + 2]}
+        value={[LARGE_BASE, LARGE_BASE]}
+        minGap={1}
+        onChange={onLargeChange}
+      />
+    );
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("data-stop-value", String(LARGE_BASE));
+    expect(sliders[1]).toHaveAttribute("data-stop-value", String(LARGE_BASE + 1));
+
+    // Non-multiple minGap (step=10, minGap=15) requires at least 20 between stops
+    const onNonMultipleChange = vi.fn();
+    rerender(
+      <RangeSlider
+        stops={[0, 10, 20, 30, 40, 50]}
+        value={[10, 40]}
+        minGap={15}
+        onChange={onNonMultipleChange}
+      />
+    );
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("aria-valuemax", "20");
+    expect(sliders[1]).toHaveAttribute("aria-valuemin", "30");
+    fireEvent.change(sliders[0], { target: { value: "3" } }); // 30 -> gap 10 < 15 -> clamps at 20
+    expect(onNonMultipleChange).toHaveBeenLastCalledWith([20, 40]);
+  });
+
+  it("suppresses spurious onValueCommit on clamped track pointer clicks and commits on native input pointerCancel", () => {
+    const onChange = vi.fn();
+    const onValueCommit = vi.fn();
+    render(
+      <RangeSlider
+        label="Locked track click"
+        stops={[0, 10, 20, 30, 40, 50]}
+        defaultValue={[20, 40]}
+        minGap={20}
+        onChange={onChange}
+        onValueCommit={onValueCommit}
+      />
+    );
+    const control = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
+    const track = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 6,
+      width: 500,
+      height: 6,
+      toJSON: () => ({}),
+    });
+
+    // Clicking inside the minGap-locked zone (idx 3 = 30) produces zero change and MUST NOT fire onValueCommit
+    fireEvent.pointerDown(control, { clientX: 300, pointerId: 21 });
+    fireEvent.pointerUp(control, { clientX: 300, pointerId: 21 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onValueCommit).not.toHaveBeenCalled();
+
+    // Native input change followed by pointerCancel commits the pending change
+    const minSlider = screen.getByRole("slider", { name: "Minimum value" });
+    fireEvent.change(minSlider, { target: { value: "1" } }); // 10
+    expect(onChange).toHaveBeenLastCalledWith([10, 40]);
+    expect(onValueCommit).not.toHaveBeenCalled();
+    fireEvent.pointerCancel(minSlider);
+    expect(onValueCommit).toHaveBeenCalledTimes(1);
+    expect(onValueCommit).toHaveBeenLastCalledWith([10, 40]);
   });
 
   it("enforces minGap under RTL keyboard/pointer directions and readOnly/disabled states", async () => {
@@ -581,6 +655,28 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(onValueCommit).not.toHaveBeenCalled();
 
+    // In RTL, dragging min thumb leftward (toward x=0 / high end) still clamps at max - minGap (20)
+    const rtlControl = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
+    const rtlTrack = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
+    vi.spyOn(rtlTrack, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 6,
+      width: 500,
+      height: 6,
+      toJSON: () => ({}),
+    });
+    // In RTL, x=500 -> idx 0 (moves min to 0), dragging left to x=0 (idx 5) clamps min at idx 2 (20)
+    fireEvent.pointerDown(rtlControl, { clientX: 500, pointerId: 31 });
+    expect(onChange).toHaveBeenLastCalledWith([0, 40]);
+    fireEvent.pointerMove(rtlControl, { clientX: 0, pointerId: 31 });
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    fireEvent.pointerUp(rtlControl, { clientX: 0, pointerId: 31 });
+    expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
+
     // readOnly & disabled block all changes with minGap active
     for (const flags of [{ readOnly: true, disabled: false }, { readOnly: false, disabled: true }]) {
       onChange.mockClear();
@@ -613,10 +709,11 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     // Omitted summary -> zero summary wrapper in DOM
     expect(document.querySelector('[data-slot="range-slider-summary"]')).toBeNull();
 
-    // Static ReactNode summary
+    // Static ReactNode summary links via aria-describedby (merged with caller aria-describedby)
     rerender(
       <RangeSlider
         label="Budget"
+        aria-describedby="budget-help"
         stops={PRICE_STOPS}
         defaultValue={[1000, 50000]}
         summary={<span data-testid="static-summary">Excludes GST</span>}
@@ -624,7 +721,13 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     );
     const staticEl = document.querySelector('[data-slot="range-slider-summary"]');
     expect(staticEl).not.toBeNull();
+    expect(staticEl?.id).toBeTruthy();
     expect(screen.getByTestId("static-summary")).toHaveTextContent("Excludes GST");
+    const groupEl = screen.getByRole("group", { name: "Budget" });
+    expect(groupEl).toHaveAttribute("aria-describedby", `budget-help ${staticEl?.id}`);
+    for (const sliderEl of screen.getAllByRole("slider")) {
+      expect(sliderEl).toHaveAttribute("aria-describedby", `budget-help ${staticEl?.id}`);
+    }
 
     // Live render-function summary updates when thumbs move
     rerender(

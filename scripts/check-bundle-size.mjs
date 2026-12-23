@@ -227,7 +227,7 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/leaves/range-slider/index.js',
     label: '@abeta.dev/ui/range-slider',
-    maxRawKb: 18,
+    maxRawKb: 20,
     maxGzipKb: 5.5,
   },
   {

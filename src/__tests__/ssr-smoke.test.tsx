@@ -97,7 +97,8 @@ import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
 import { AppSplashScreen } from "../../packages/ui/src/feedback/app-splash-screen";
 import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
-import { ErrorState, PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { PanelErrorBoundary } from "../../packages/ui/src/feedback/error-boundary";
+import { ErrorState } from "../../packages/ui/src/feedback/error-state";
 import { NetworkRetryState, NetworkStatusBanner } from "../../packages/ui/src/feedback/network-status-banner";
 import { RagBadge } from "../../packages/ui/src/data-display/rag-badge";
 import { ExpiryAlertStrip } from "../../packages/ui/src/feedback/expiry-alert-strip";
@@ -574,6 +575,8 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           label="SSR Price Range"
           stops={[0, 1000, 5000, 10000, 50000, 100000]}
           value={[1000, 50000]}
+          minGap={4000}
+          summary={(low, high) => `Range: ${low}..${high}`}
           onChange={() => {}}
         />
       ),
