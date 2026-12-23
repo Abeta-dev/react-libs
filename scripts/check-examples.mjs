@@ -12,14 +12,35 @@
  *    artifacts of each used `@abeta.dev/*` subpath (transitively across workspace packages) is
  *    explicitly declared in the example's `package.json` `dependencies`.
  * 4. Zero imports from deprecated `@abeta.dev/react-libs`.
+ * 5. Optional `--verify-build`: packs local workspace `@abeta.dev/*` tarballs into an isolated
+ *    temp copy of `examples/vite-react-19`, runs `tsc --noEmit` and `vite build`, and asserts
+ *    zero `MODULE_LEVEL_DIRECTIVE` warnings and zero `rollupOptions`/`rolldownOptions` conflicts.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(process.cwd());
 const EXAMPLES_DIR = join(ROOT, 'examples');
 const PACKAGES_DIR = join(ROOT, 'packages');
+const NPM_BIN = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+const DIRECTIVE_WARNING_RE =
+  /MODULE_LEVEL_DIRECTIVE|Module level directives cause errors when bundled/i;
+const ROLLDOWN_CONFLICT_RE = /\brollupOptions\b|\brolldownOptions\b/i;
 
 let hasError = false;
 
@@ -125,7 +146,277 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
+function validateDeclaredWorkspaceDeps(exName, declaredDeps, workspaceMap) {
+  for (const dep of declaredDeps) {
+    if (!dep.startsWith('@abeta.dev/')) continue;
+    if (dep === '@abeta.dev/react-libs') {
+      fail(`examples/${exName}/package.json depends on deprecated omnibus @abeta.dev/react-libs.`);
+    } else if (!workspaceMap.has(dep)) {
+      fail(`examples/${exName}/package.json references unknown workspace package "${dep}".`);
+    }
+  }
+}
+
+function scanExampleImports(exName, exDir, declaredDeps, workspaceMap) {
+  const files = walkFiles(exDir);
+  const importRe = /(?:from|@import|import)\s+['"](@abeta\.dev\/[^'"]+)['"]/g;
+  const usedSpecs = new Set();
+  let importsVerified = 0;
+
+  for (const file of files) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    const content = readFileSync(file, 'utf8');
+    let m;
+    while ((m = importRe.exec(content)) !== null) {
+      const spec = m[1];
+      const pkgName = toPackageName(spec);
+      if (pkgName === '@abeta.dev/react-libs') {
+        fail(`${rel} imports deprecated omnibus "${spec}".`);
+        continue;
+      }
+      const ws = workspaceMap.get(pkgName);
+      if (!ws) {
+        fail(`${rel} imports unknown package "${pkgName}" (specifier "${spec}").`);
+        continue;
+      }
+      if (!declaredDeps.has(pkgName)) {
+        fail(`${rel} imports "${spec}" but "${pkgName}" is not listed in examples/${exName}/package.json.`);
+        continue;
+      }
+      if (!ws.exportKeys.has(spec)) {
+        fail(
+          `${rel} imports undeclared subpath "${spec}". Valid exports for ${pkgName}: ${[...ws.exportKeys].join(', ')}`
+        );
+        continue;
+      }
+      usedSpecs.add(spec);
+      importsVerified++;
+    }
+  }
+
+  return { usedSpecs, importsVerified };
+}
+
+function verifyCompiledPeerCoverage(exName, usedSpecs, runtimeDeps, workspaceMap) {
+  const missingPeers = new Set();
+  for (const spec of usedSpecs) {
+    const neededPeers = collectRequiredPeersForSpecifier(spec, workspaceMap);
+    for (const peer of neededPeers) {
+      if (!runtimeDeps.has(peer)) {
+        missingPeers.add(`${peer} (required by ${spec})`);
+      }
+    }
+  }
+  if (missingPeers.size > 0) {
+    fail(
+      `examples/${exName}/package.json is missing required runtime peer dependencies: ${[...missingPeers].sort().join(', ')}`
+    );
+    return;
+  }
+  pass(
+    `examples/${exName}: package.json deps, @abeta.dev/* specifiers, and compiled peer coverage verified.`
+  );
+}
+
+function verifyExampleStatic(exName, workspaceMap) {
+  const exDir = join(EXAMPLES_DIR, exName);
+  const exPkg = JSON.parse(readFileSync(join(exDir, 'package.json'), 'utf8'));
+  const runtimeDeps = new Set(Object.keys(exPkg.dependencies || {}));
+  const declaredDeps = new Set([
+    ...runtimeDeps,
+    ...Object.keys(exPkg.devDependencies || {}),
+  ]);
+
+  validateDeclaredWorkspaceDeps(exName, declaredDeps, workspaceMap);
+  const { usedSpecs, importsVerified } = scanExampleImports(
+    exName,
+    exDir,
+    declaredDeps,
+    workspaceMap
+  );
+  verifyCompiledPeerCoverage(exName, usedSpecs, runtimeDeps, workspaceMap);
+  return importsVerified;
+}
+
+function runCommandSync(command, args, cwd) {
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: { ...process.env, CI: 'true' },
+  });
+  const stdout = result.stdout ?? '';
+  const stderr = result.stderr ?? '';
+  return {
+    status: result.status,
+    error: result.error,
+    stdout,
+    stderr,
+    combined: `${stdout}\n${stderr}`.trim(),
+  };
+}
+
+function collectWorkspacePackagesForExample(exPkg, workspaceMap) {
+  const queue = [
+    ...Object.keys(exPkg.dependencies || {}),
+    ...Object.keys(exPkg.devDependencies || {}),
+  ].filter((name) => workspaceMap.has(name));
+  const resolved = new Set();
+
+  while (queue.length > 0) {
+    const pkgName = queue.shift();
+    if (!pkgName || resolved.has(pkgName)) continue;
+    resolved.add(pkgName);
+    const ws = workspaceMap.get(pkgName);
+    if (!ws) continue;
+    for (const dep of [
+      ...Object.keys(ws.pkg.dependencies || {}),
+      ...Object.keys(ws.pkg.peerDependencies || {}),
+    ]) {
+      if (workspaceMap.has(dep) && !resolved.has(dep)) {
+        queue.push(dep);
+      }
+    }
+  }
+
+  return [...resolved].sort();
+}
+
+function packWorkspaceTarballs(pkgNames, workspaceMap, tarballsDir) {
+  const tarballMap = {};
+  for (const pkgName of pkgNames) {
+    const ws = workspaceMap.get(pkgName);
+    const pkgDir = join(PACKAGES_DIR, ws.dir);
+    if (!existsSync(join(pkgDir, 'dist'))) {
+      throw new Error(
+        `Missing compiled dist/ for ${pkgName} (packages/${ws.dir}/dist). Run "npm run build:packages" first.`
+      );
+    }
+    const res = runCommandSync(
+      NPM_BIN,
+      ['pack', '--ignore-scripts', '--json', '--pack-destination', tarballsDir],
+      pkgDir
+    );
+    if (res.error || res.status !== 0) {
+      throw new Error(`npm pack failed for ${pkgName}: ${res.error?.message || res.combined}`);
+    }
+    const parsed = JSON.parse(res.stdout);
+    const filename = Array.isArray(parsed) ? parsed[0]?.filename : undefined;
+    if (!filename) {
+      throw new Error(`npm pack returned no tarball filename for ${pkgName}`);
+    }
+    tarballMap[pkgName] = `file:${join(tarballsDir, filename)}`;
+  }
+  return tarballMap;
+}
+
+function prepareTempExample(exDir, tempExampleDir, tarballMap) {
+  cpSync(exDir, tempExampleDir, {
+    recursive: true,
+    filter: (src) => {
+      const normalized = src.split(sep);
+      return !normalized.includes('node_modules') && !normalized.includes('dist');
+    },
+  });
+
+  const pkgJsonPath = join(tempExampleDir, 'package.json');
+  const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  for (const field of ['dependencies', 'devDependencies']) {
+    if (!pkg[field]) continue;
+    for (const [dep] of Object.entries(pkg[field])) {
+      if (tarballMap[dep]) {
+        pkg[field][dep] = tarballMap[dep];
+      }
+    }
+  }
+  pkg.overrides = { ...(pkg.overrides || {}), ...tarballMap };
+  writeFileSync(pkgJsonPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+}
+
+function verifyBuildDiagnostics(viteResult, tempExampleDir) {
+  if (viteResult.error || viteResult.status !== 0) {
+    fail(`examples/vite-react-19 vite build failed:\n${viteResult.error?.message || viteResult.combined}`);
+    return;
+  }
+
+  const lines = viteResult.combined.split(/\r?\n/).filter(Boolean);
+  const directiveWarnings = lines.filter((line) => DIRECTIVE_WARNING_RE.test(line));
+  const conflictWarnings = lines.filter((line) => ROLLDOWN_CONFLICT_RE.test(line));
+
+  if (directiveWarnings.length > 0) {
+    fail(
+      `examples/vite-react-19 vite build emitted MODULE_LEVEL_DIRECTIVE warnings:\n${directiveWarnings.join('\n')}`
+    );
+  }
+  if (conflictWarnings.length > 0) {
+    fail(
+      `examples/vite-react-19 vite build emitted rollupOptions/rolldownOptions conflict warnings:\n${conflictWarnings.join('\n')}`
+    );
+  }
+
+  const distDir = join(tempExampleDir, 'dist');
+  const assetsDir = join(distDir, 'assets');
+  const assets = existsSync(assetsDir) ? readdirSync(assetsDir) : [];
+  const jsAssets = assets.filter((f) => f.endsWith('.js'));
+  const cssAssets = assets.filter((f) => f.endsWith('.css'));
+
+  if (!existsSync(join(distDir, 'index.html')) || jsAssets.length < 2 || cssAssets.length < 1) {
+    fail(
+      `examples/vite-react-19 dist/ output incomplete (js chunks=${jsAssets.length}, css assets=${cssAssets.length}).`
+    );
+    return;
+  }
+
+  if (directiveWarnings.length === 0 && conflictWarnings.length === 0) {
+    pass(
+      `examples/vite-react-19: packed-tarball tsc --noEmit + vite build succeeded (0 directive warnings, 0 rolldown/rollup conflicts, ${jsAssets.length} JS chunks, ${cssAssets.length} CSS asset).`
+    );
+  }
+}
+
+function verifyViteExampleBuild(workspaceMap) {
+  const exDir = join(EXAMPLES_DIR, 'vite-react-19');
+  const exPkg = JSON.parse(readFileSync(join(exDir, 'package.json'), 'utf8'));
+  const requiredWorkspacePkgs = collectWorkspacePackagesForExample(exPkg, workspaceMap);
+  const tempRoot = realpathSync(mkdtempSync(join(tmpdir(), 'abeta-check-examples-')));
+
+  try {
+    const tarballsDir = join(tempRoot, 'tarballs');
+    const tempExampleDir = join(tempRoot, 'vite-react-19');
+    mkdirSync(tarballsDir);
+
+    const tarballMap = packWorkspaceTarballs(requiredWorkspacePkgs, workspaceMap, tarballsDir);
+    prepareTempExample(exDir, tempExampleDir, tarballMap);
+
+    const installRes = runCommandSync(
+      NPM_BIN,
+      ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'],
+      tempExampleDir
+    );
+    if (installRes.error || installRes.status !== 0) {
+      fail(`examples/vite-react-19 npm install failed:\n${installRes.error?.message || installRes.combined}`);
+      return;
+    }
+
+    const tscEntry = join(tempExampleDir, 'node_modules', 'typescript', 'bin', 'tsc');
+    const tscRes = runCommandSync(process.execPath, [tscEntry, '--noEmit'], tempExampleDir);
+    if (tscRes.error || tscRes.status !== 0) {
+      fail(`examples/vite-react-19 tsc --noEmit failed:\n${tscRes.error?.message || tscRes.combined}`);
+      return;
+    }
+
+    const viteEntry = join(tempExampleDir, 'node_modules', 'vite', 'bin', 'vite.js');
+    const viteRes = runCommandSync(process.execPath, [viteEntry, 'build'], tempExampleDir);
+    verifyBuildDiagnostics(viteRes, tempExampleDir);
+  } catch (err) {
+    fail(`examples/vite-react-19 build verification error: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
 function run() {
+  const verifyBuild = process.argv.includes('--verify-build');
   console.log('🧪 Verifying Runnable Starter Templates (examples/*)...\n');
 
   if (!existsSync(EXAMPLES_DIR)) {
@@ -144,84 +435,22 @@ function run() {
   }
 
   let totalImportsVerified = 0;
-
   for (const exName of exampleDirs) {
-    const exDir = join(EXAMPLES_DIR, exName);
-    const exPkg = JSON.parse(readFileSync(join(exDir, 'package.json'), 'utf8'));
-    const runtimeDeps = new Set(Object.keys(exPkg.dependencies || {}));
-    const declaredDeps = new Set([
-      ...runtimeDeps,
-      ...Object.keys(exPkg.devDependencies || {}),
-    ]);
+    totalImportsVerified += verifyExampleStatic(exName, workspaceMap);
+  }
 
-    for (const dep of declaredDeps) {
-      if (!dep.startsWith('@abeta.dev/')) continue;
-      if (dep === '@abeta.dev/react-libs') {
-        fail(`examples/${exName}/package.json depends on deprecated omnibus @abeta.dev/react-libs.`);
-      } else if (!workspaceMap.has(dep)) {
-        fail(`examples/${exName}/package.json references unknown workspace package "${dep}".`);
-      }
-    }
-
-    const files = walkFiles(exDir);
-    const importRe = /(?:from|@import|import)\s+['"](@abeta\.dev\/[^'"]+)['"]/g;
-    const usedSpecs = new Set();
-
-    for (const file of files) {
-      const rel = relative(ROOT, file).replace(/\\/g, '/');
-      const content = readFileSync(file, 'utf8');
-      let m;
-      while ((m = importRe.exec(content)) !== null) {
-        const spec = m[1];
-        const pkgName = toPackageName(spec);
-        if (pkgName === '@abeta.dev/react-libs') {
-          fail(`${rel} imports deprecated omnibus "${spec}".`);
-          continue;
-        }
-        const ws = workspaceMap.get(pkgName);
-        if (!ws) {
-          fail(`${rel} imports unknown package "${pkgName}" (specifier "${spec}").`);
-          continue;
-        }
-        if (!declaredDeps.has(pkgName)) {
-          fail(`${rel} imports "${spec}" but "${pkgName}" is not listed in examples/${exName}/package.json.`);
-          continue;
-        }
-        if (!ws.exportKeys.has(spec)) {
-          fail(`${rel} imports undeclared subpath "${spec}". Valid exports for ${pkgName}: ${[...ws.exportKeys].join(', ')}`);
-          continue;
-        }
-        usedSpecs.add(spec);
-        totalImportsVerified++;
-      }
-    }
-
-    // Verify every peer dependency required by the compiled dist/* outputs of used subpaths
-    const missingPeers = new Set();
-    for (const spec of usedSpecs) {
-      const neededPeers = collectRequiredPeersForSpecifier(spec, workspaceMap);
-      for (const peer of neededPeers) {
-        if (!runtimeDeps.has(peer)) {
-          missingPeers.add(`${peer} (required by ${spec})`);
-        }
-      }
-    }
-    if (missingPeers.size > 0) {
-      fail(
-        `examples/${exName}/package.json is missing required runtime peer dependencies: ${[...missingPeers].sort().join(', ')}`
-      );
-    } else {
-      pass(
-        `examples/${exName}: package.json deps, @abeta.dev/* specifiers, and compiled peer coverage verified.`
-      );
-    }
+  if (verifyBuild && !hasError) {
+    console.log('\n🔨 Running --verify-build (packed-tarball tsc + vite build on examples/vite-react-19)...');
+    verifyViteExampleBuild(workspaceMap);
   }
 
   if (hasError) {
     console.error('\n❌ Starter Template Verification Gate failed!');
     process.exit(1);
   }
-  console.log(`\n✨ Verified ${exampleDirs.length} starter templates (${totalImportsVerified} @abeta.dev/* import specifiers).`);
+  console.log(
+    `\n✨ Verified ${exampleDirs.length} starter templates (${totalImportsVerified} @abeta.dev/* import specifiers).`
+  );
 }
 
 run();

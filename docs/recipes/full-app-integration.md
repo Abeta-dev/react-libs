@@ -4,7 +4,7 @@
 This production recipe demonstrates how to integrate the Abeta React ecosystem into an enterprise-grade web application (such as Next.js App Router or React 19 Single Page Applications). It covers global CSS layer configuration, behavioral analytics, multi-brand theming, and an end-to-end composite feature page.
 
 > [!TIP]
-> **Greenfield v0.38.0 Applications**: Prefer the modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui` with `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css`, or `@abeta.dev/ui/style.css`, `@abeta.dev/india` / `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics` / `@abeta.dev/analytics/react`, `@abeta.dev/push`, and `@abeta.dev/mcp` for AI agents). See runnable templates in [`examples/nextjs-app-router`](../../examples/nextjs-app-router/README.md) and [`examples/vite-react-19`](../../examples/vite-react-19/README.md). The omnibus `@abeta.dev/react-libs` imports shown below remain 100% backward-compatible for existing apps.
+> **Greenfield v0.38.0 Applications**: Prefer the modular scoped packages (`@abeta.dev/core` + `@abeta.dev/core/vite`, `@abeta.dev/ui` with `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css`, or `@abeta.dev/ui/style.css`, `@abeta.dev/india` / `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics` / `@abeta.dev/analytics/react`, `@abeta.dev/push`, and `@abeta.dev/mcp` for AI agents). For **Vite 5/6/7/8**, `@tailwindcss/vite`, subpath `/admin/` SPA deployments, and **dual-app (Next.js public + Vite internal) topologies**, see the dedicated [Vite & Dual-App Architecture Recipe](./vite-and-dual-app-architecture.md). Runnable templates live in [`examples/nextjs-app-router`](../../examples/nextjs-app-router/README.md) and [`examples/vite-react-19`](../../examples/vite-react-19/README.md). The omnibus `@abeta.dev/react-libs` imports shown below remain 100% backward-compatible for existing apps.
 
 ---
 
@@ -124,9 +124,15 @@ interface AppProvidersProps {
 }
 
 export function AppProviders({ children, authToken }: AppProvidersProps) {
-  // Memoize analytics configuration
+  // Memoize analytics configuration (note: greenfield apps should import from
+  // `@abeta.dev/analytics`, `@abeta.dev/analytics/react`, `@abeta.dev/ui/toaster`,
+  // and `@abeta.dev/ui/sonner`).
   const analyticsConfig = React.useMemo<AnalyticsConfig>(() => {
-    const isDev = process.env.NODE_ENV === "development";
+    // Framework-safe dev check: works in Vite (`import.meta.env.DEV`) and Next.js
+    // without triggering `ReferenceError: process is not defined` in native ESM browsers.
+    const isDev =
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+      (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
     return {
       appId: "enterprise-portal-v2",
@@ -151,7 +157,7 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
         ...(isDev ? [new ConsoleAdapter()] : []),
       ],
       globalMetadata: {
-        environment: process.env.NODE_ENV,
+        environment: isDev ? "development" : "production",
         release: "2026.09.1",
         locale: "en-IN",
       },
@@ -832,3 +838,6 @@ Before shipping your application integration to production, verify the following
 - [ ] Keyboard navigation: Verify that `DataTable` headers can be sorted via `Enter` or `Space` keys.
 - [ ] Modals: Verify that `<Dialog>` traps focus properly and dismisses via `Esc` key.
 - [ ] High contrast: Test both light and dark mode (`.dark` class on `html`) to verify text legibility and contrast ratios.
+
+### 5. Vite 5/6/7/8 & Dual-App Topologies
+- [ ] For Vite (`abetaVitePlugin()` from `@abeta.dev/core/vite`, `@tailwindcss/vite`, subpath `/admin/sw.js` push workers, dev PDF workers) or dual-app Next.js + Vite monorepo setups, follow the [Vite & Dual-App Architecture Recipe](./vite-and-dual-app-architecture.md).
