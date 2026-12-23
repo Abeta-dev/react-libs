@@ -148,7 +148,7 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
           headers: {
             "X-Client-Platform": "web-dashboard",
           },
-          getHeaders: async () => {
+          getHeaders: async (): Promise<Record<string, string>> => {
             return authToken ? { Authorization: `Bearer ${authToken}` } : {};
           },
         }),

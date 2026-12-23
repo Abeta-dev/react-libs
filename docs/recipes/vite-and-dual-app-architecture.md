@@ -108,7 +108,7 @@ export function InternalShell({
         adapter: new VapidPushAdapter({ serviceWorkerUrl: "/app/sw.js" }),
         transport: createBffPushTransport({
           baseUrl: process.env.NEXT_PUBLIC_BFF_URL ?? "/api",
-          getHeaders: async (opts) => {
+          getHeaders: async (opts): Promise<Record<string, string>> => {
             const token = opts?.forceRefresh
               ? await authClient.refresh()
               : await authClient.getAccessToken();
@@ -183,7 +183,7 @@ When two apps share the same origin (`https://app.example.com`), browser cookies
      adapter: new VapidPushAdapter({ serviceWorkerUrl: `${import.meta.env.BASE_URL}sw.js` }),
      transport: createBffPushTransport({
        baseUrl: import.meta.env.VITE_BFF_URL ?? "/api/admin",
-       getHeaders: async (opts) => {
+       getHeaders: async (opts): Promise<Record<string, string>> => {
          const token = opts?.forceRefresh
            ? await authClient.refresh()
            : await authClient.getAccessToken();
