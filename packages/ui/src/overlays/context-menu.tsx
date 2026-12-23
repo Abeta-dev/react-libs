@@ -5,16 +5,9 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import {
-  type AsChildRenderProps,
-  checkedDataState,
-  createStateRender,
-  openDataState,
-  preventBaseUiIfDefaultPrevented,
-  resolveBaseUiRender,
-  wrapBoolChange,
-  wrapValueChange,
-} from "../internal/base-ui-compat";
+import { type AsChildRenderProps, resolveOpenDivRender, wrapBoolChange, wrapValueChange } from "../internal/base-ui-compat";
+import { wrapDirection } from "../internal/base-ui-direction";
+import { resolveMenuItemBinding, resolveRadioMenuItemBinding, useCheckboxMenuItemBinding } from "./menu-helpers";
 import {
   MENU_CHOICE_ITEM_CLASS,
   MENU_INDICATOR_SLOT_CLASS,
@@ -37,9 +30,10 @@ export interface ContextMenuProps {
   children?: React.ReactNode;
 }
 
-const ContextMenu = ({ onOpenChange, dir: _dir, modal: _modal, ...props }: ContextMenuProps) => {
+const ContextMenu = ({ onOpenChange, dir, modal: _modal, ...props }: ContextMenuProps) => {
   const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
-  return (
+  return wrapDirection(
+    dir,
     <ContextMenuPrimitive.Root
       {...props}
       {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
@@ -54,21 +48,11 @@ export interface ContextMenuTriggerProps
 
 const ContextMenuTrigger = React.forwardRef<HTMLDivElement, ContextMenuTriggerProps>(
   ({ asChild, render, children, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenDivRender({ asChild, render, children });
     return (
       <ContextMenuPrimitive.Trigger
         ref={ref}
-        render={stateRender as ContextMenuPrimitive.Trigger.Props["render"]}
+        render={resolved.render as ContextMenuPrimitive.Trigger.Props["render"]}
         {...props}
       >
         {resolved.children}
@@ -158,28 +142,17 @@ export interface ContextMenuSubTriggerProps
 
 const ContextMenuSubTrigger = React.forwardRef<HTMLDivElement, ContextMenuSubTriggerProps>(
   ({ className, inset, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenDivRender({ asChild, render, children, nativeButton });
     return (
       <ContextMenuPrimitive.SubmenuTrigger
         ref={ref}
-        render={stateRender as ContextMenuPrimitive.SubmenuTrigger.Props["render"]}
+        render={resolved.render as ContextMenuPrimitive.SubmenuTrigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(MENU_SUB_TRIGGER_CLASS, inset && "pl-8", className)}
         {...props}
       >
         {resolved.children}
-        {!asChild && <ChevronRight className="ml-auto h-4 w-4" />}
+        {!asChild && <ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />}
       </ContextMenuPrimitive.SubmenuTrigger>
     );
   }
@@ -196,23 +169,13 @@ export interface ContextMenuSubContentProps
 
 const ContextMenuSubContent = React.forwardRef<HTMLDivElement, ContextMenuSubContentProps>(
   ({ className, side = "right", align = "start", sideOffset = 4, asChild, render, children, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenDivRender({ asChild, render, children });
     return (
       <ContextMenuPrimitive.Portal>
         <ContextMenuPrimitive.Positioner side={side} align={align} sideOffset={sideOffset} className="z-50">
           <ContextMenuPrimitive.Popup
             ref={ref}
-            render={stateRender as ContextMenuPrimitive.Popup.Props["render"]}
+            render={resolved.render as ContextMenuPrimitive.Popup.Props["render"]}
             className={cn(MENU_SUB_CONTENT_CLASS, "origin-[var(--transform-origin)]", className)}
             {...props}
           >
@@ -237,16 +200,10 @@ export interface ContextMenuContentProps
 const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuContentProps>(
   ({ className, style, sideOffset, alignOffset, keepMounted, forceMount, asChild, render, children, ...props }, ref) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveOpenDivRender({
       asChild,
       render,
       children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
       defaultProps: { "data-slot": "context-menu-content" },
     });
     const mergedStyle: React.CSSProperties | ((state: ContextMenuPrimitive.Popup.State) => React.CSSProperties | undefined) =
@@ -271,7 +228,7 @@ const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuContentPr
         >
           <ContextMenuPrimitive.Popup
             ref={ref}
-            render={stateRender as ContextMenuPrimitive.Popup.Props["render"]}
+            render={resolved.render as ContextMenuPrimitive.Popup.Props["render"]}
             style={mergedStyle}
             className={cn(
               "z-50 max-h-[var(--available-height,80vh)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[var(--transform-origin)]",
@@ -297,39 +254,10 @@ export interface ContextMenuItemProps
 
 const ContextMenuItem = React.forwardRef<HTMLDivElement, ContextMenuItemProps>(
   ({ className, inset, asChild, render, children, nativeButton, onClick, onSelect, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const handleClick: ContextMenuPrimitive.Item.Props["onClick"] = (event) => {
-      onClick?.(event);
-      if (onSelect) {
-        onSelect(event.nativeEvent);
-      }
-      if (event.defaultPrevented || event.nativeEvent.defaultPrevented) {
-        if (
-          "preventBaseUIHandler" in event &&
-          typeof (event as { preventBaseUIHandler?: unknown }).preventBaseUIHandler === "function"
-        ) {
-          (event as { preventBaseUIHandler: () => void }).preventBaseUIHandler();
-        }
-      }
-    };
+    const { bindingProps, children: content } = resolveMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <ContextMenuPrimitive.Item
-        ref={ref}
-        onClick={handleClick}
-        {...(resolved.render !== undefined
-          ? { render: resolved.render as ContextMenuPrimitive.Item.Props["render"] }
-          : {})}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(MENU_ITEM_CLASS, inset && "pl-8", className)}
-        {...props}
-      >
-        {resolved.children}
+      <ContextMenuPrimitive.Item ref={ref} {...(bindingProps as Partial<ContextMenuPrimitive.Item.Props>)} className={cn(MENU_ITEM_CLASS, inset && "pl-8", className)} {...props}>
+        {content}
       </ContextMenuPrimitive.Item>
     );
   }
@@ -349,51 +277,17 @@ export interface ContextMenuCheckboxItemProps
 
 const ContextMenuCheckboxItem = React.forwardRef<HTMLDivElement, ContextMenuCheckboxItemProps>(
   ({ className, children, checked, onCheckedChange, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const handleCheckedChange = React.useMemo(
-      () => wrapBoolChange(onCheckedChange),
-      [onCheckedChange]
-    );
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: (state: ContextMenuPrimitive.CheckboxItem.State) =>
-        checked === "indeterminate" ? "indeterminate" : checkedDataState(state),
-    });
-    const handleClick: ContextMenuPrimitive.CheckboxItem.Props["onClick"] =
-      onClick || onSelect
-        ? (event) => {
-            onClick?.(event);
-            onSelect?.(event.nativeEvent);
-            preventBaseUiIfDefaultPrevented(event);
-          }
-        : undefined;
-    const normalizedChecked = checked === "indeterminate" ? false : checked;
+    const { itemProps, children: content } = useCheckboxMenuItemBinding({ checked, onCheckedChange, onClick, onSelect, asChild, render, children, nativeButton });
     return (
-      <ContextMenuPrimitive.CheckboxItem
-        ref={ref}
-        render={stateRender as ContextMenuPrimitive.CheckboxItem.Props["render"]}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(MENU_CHOICE_ITEM_CLASS, className)}
-        {...(normalizedChecked !== undefined ? { checked: normalizedChecked } : {})}
-        {...(handleCheckedChange !== undefined ? { onCheckedChange: handleCheckedChange } : {})}
-        {...(handleClick !== undefined ? { onClick: handleClick } : {})}
-        {...props}
-      >
+      <ContextMenuPrimitive.CheckboxItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, className)} {...(itemProps as Partial<ContextMenuPrimitive.CheckboxItem.Props>)} {...props}>
         {!asChild && (
           <span className={MENU_INDICATOR_SLOT_CLASS}>
             <ContextMenuPrimitive.CheckboxItemIndicator>
-              <Check className="h-4 w-4" />
+              <Check className="h-4 w-4" aria-hidden="true" />
             </ContextMenuPrimitive.CheckboxItemIndicator>
           </span>
         )}
-        {resolved.children}
+        {content}
       </ContextMenuPrimitive.CheckboxItem>
     );
   }
@@ -408,43 +302,17 @@ export interface ContextMenuRadioItemProps
 
 const ContextMenuRadioItem = React.forwardRef<HTMLDivElement, ContextMenuRadioItemProps>(
   ({ className, children, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: checkedDataState,
-    });
-    const handleClick: ContextMenuPrimitive.RadioItem.Props["onClick"] =
-      onClick || onSelect
-        ? (event) => {
-            onClick?.(event);
-            onSelect?.(event.nativeEvent);
-            preventBaseUiIfDefaultPrevented(event);
-          }
-        : undefined;
+    const { itemProps, children: content } = resolveRadioMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <ContextMenuPrimitive.RadioItem
-        ref={ref}
-        render={stateRender as ContextMenuPrimitive.RadioItem.Props["render"]}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(MENU_CHOICE_ITEM_CLASS, className)}
-        {...(handleClick !== undefined ? { onClick: handleClick } : {})}
-        {...props}
-      >
+      <ContextMenuPrimitive.RadioItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, className)} {...(itemProps as Partial<ContextMenuPrimitive.RadioItem.Props>)} {...props}>
         {!asChild && (
           <span className={MENU_INDICATOR_SLOT_CLASS}>
             <ContextMenuPrimitive.RadioItemIndicator>
-              <Circle className="h-4 w-4 fill-current" />
+              <Circle className="h-4 w-4 fill-current" aria-hidden="true" />
             </ContextMenuPrimitive.RadioItemIndicator>
           </span>
         )}
-        {resolved.children}
+        {content}
       </ContextMenuPrimitive.RadioItem>
     );
   }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { composeRefs, getElementRef, mergeProps } from "./slot";
+import { composeRefs, getElementRef, mergeProps } from "./slot-utils";
 
 export type BaseUiRenderFn<Props = Record<string, unknown>, State = Record<string, unknown>> = (
   props: Props,
@@ -28,13 +28,54 @@ export interface AsChildRenderProps<
   render?: BaseUiRenderProp<Props, State> | undefined;
 }
 
+const NON_BUTTON_NAME_RE =
+  /(?:Badge|Card|Avatar|Chip|Input|Textarea|Label|Separator|Skeleton|Pill|Sparkline|Link|SubButton|SubTrigger|ContextMenuTrigger)$/;
+const NATIVE_BUTTON_NAME_RE = /(?:Button|Trigger|Close|Action|Cancel)$|^Toggle$/;
+
+function getComponentDisplayName(type: unknown): string | undefined {
+  if (typeof type === "function") {
+    const fn = type as { displayName?: string; name?: string };
+    return fn.displayName || fn.name || undefined;
+  }
+  if (typeof type === "object" && type !== null) {
+    const exotic = type as {
+      displayName?: string;
+      render?: { displayName?: string; name?: string };
+      type?: unknown;
+    };
+    if (exotic.displayName) return exotic.displayName;
+    if (exotic.render) {
+      return exotic.render.displayName || exotic.render.name || undefined;
+    }
+    if (exotic.type) {
+      return getComponentDisplayName(exotic.type);
+    }
+  }
+  return undefined;
+}
+
 function inferNativeButton(element: React.ReactElement, fallback: boolean): boolean {
   if (typeof element.type === "string") {
     return element.type === "button";
   }
-  const props = element.props as { asChild?: boolean; children?: React.ReactNode } | null | undefined;
-  if (props?.asChild && React.isValidElement(props.children) && props.children.type !== React.Fragment) {
+  const props = element.props as
+    | { asChild?: boolean; children?: React.ReactNode; href?: unknown; to?: unknown }
+    | null
+    | undefined;
+  if (
+    props?.asChild &&
+    React.isValidElement(props.children) &&
+    props.children.type !== React.Fragment
+  ) {
     return inferNativeButton(props.children, fallback);
+  }
+  if (props && (props.href !== undefined || props.to !== undefined)) {
+    return false;
+  }
+  const displayName = getComponentDisplayName(element.type);
+  if (displayName) {
+    if (NON_BUTTON_NAME_RE.test(displayName)) return false;
+    if (NATIVE_BUTTON_NAME_RE.test(displayName)) return true;
   }
   return fallback;
 }
@@ -95,11 +136,9 @@ export function resolveBaseUiRender<
 }
 
 /**
- * Wraps a Base UI `render` target so `data-state` (e.g. `"open" | "closed"` or
- * `"checked" | "unchecked"`) is emitted alongside Base UI's native `data-open`,
- * `data-closed`, `data-checked`, `data-side`, and `data-align` attributes.
- * Preserves ref composition, className merging, style merging, and event chaining
- * for both `asChild` ReactElements and Base UI `render` functions.
+ * Wraps a Base UI `render` target so `data-state` is emitted alongside Base UI's
+ * native state attributes while preserving ref composition, className/style merging,
+ * and event chaining.
  */
 export function createStateRender<
   Props extends Record<string, unknown>,
@@ -149,11 +188,51 @@ export function createStateRender<
   };
 }
 
-/**
- * Adapts Base UI `(value: boolean, eventDetails) => void` callbacks to
- * Radix-compatible `(value: boolean) => void` callbacks while still forwarding
- * `eventDetails` when the consumer declares a 2-argument handler.
- */
+export function resolveBaseUiStateRender<
+  Props extends Record<string, unknown> = Record<string, unknown>,
+  State = Record<string, unknown>,
+>({
+  asChild,
+  render,
+  children,
+  nativeButton,
+  defaultNativeButton = true,
+  defaultTag,
+  getDataState,
+  defaultProps,
+}: {
+  asChild?: boolean | undefined;
+  render?: BaseUiRenderProp<Props, State> | undefined;
+  children?: React.ReactNode;
+  nativeButton?: boolean | undefined;
+  defaultNativeButton?: boolean | undefined;
+  defaultTag: keyof React.JSX.IntrinsicElements;
+  getDataState: (state: State) => string | undefined;
+  defaultProps?: Record<string, unknown> | undefined;
+}): {
+  render: BaseUiRenderFn<Props, State>;
+  children: React.ReactNode;
+  nativeButton?: boolean | undefined;
+} {
+  const resolved = resolveBaseUiRender<Props, State>({
+    asChild,
+    render,
+    children,
+    nativeButton,
+    defaultNativeButton,
+  });
+  return {
+    render: createStateRender<Props, State>({
+      defaultTag,
+      render: resolved.render,
+      getDataState,
+      defaultProps,
+    }),
+    children: resolved.children,
+    ...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {}),
+  };
+}
+
 export function wrapBoolChange<Details = unknown>(
   handler?: ((value: boolean, eventDetails?: Details) => void) | undefined
 ): ((value: boolean, eventDetails: Details) => void) | undefined {
@@ -167,11 +246,6 @@ export function wrapBoolChange<Details = unknown>(
   };
 }
 
-/**
- * Adapts Base UI `(value: T, eventDetails) => void` callbacks to
- * Radix-compatible `(value: T) => void` callbacks while still forwarding
- * `eventDetails` when the consumer declares a 2-argument handler.
- */
 export function wrapValueChange<T, Details = unknown>(
   handler?: ((value: T, eventDetails?: Details) => void) | undefined
 ): ((value: T, eventDetails: Details) => void) | undefined {
@@ -185,19 +259,114 @@ export function wrapValueChange<T, Details = unknown>(
   };
 }
 
-/**
- * Bridges Radix `event.preventDefault()` semantics onto Base UI handlers
- * (such as `Dialog.Close` / `AlertDialog.Close` / `Menu.Item`) that check
- * `event.preventBaseUIHandler()` to cancel default close behavior.
- */
 export function preventBaseUiIfDefaultPrevented(event: React.SyntheticEvent): void {
+  const isPrevented =
+    event.defaultPrevented || Boolean(event.nativeEvent?.defaultPrevented);
   if (
-    event.defaultPrevented &&
+    isPrevented &&
     "preventBaseUIHandler" in event &&
     typeof (event as { preventBaseUIHandler?: unknown }).preventBaseUIHandler === "function"
   ) {
     (event as { preventBaseUIHandler: () => void }).preventBaseUIHandler();
   }
+}
+
+export function createPreventableClickHandler<E extends React.SyntheticEvent>(
+  onClick?: ((event: E) => void) | undefined,
+  onSelect?: ((event: Event) => void) | undefined
+): (event: E) => void {
+  return (event: E) => {
+    onClick?.(event);
+    onSelect?.(event.nativeEvent);
+    preventBaseUiIfDefaultPrevented(event);
+  };
+}
+
+export function resolveOpenTriggerRender<
+  Props extends Record<string, unknown> = Record<string, unknown>,
+  State extends { open: boolean } = { open: boolean },
+>(opts: {
+  asChild?: boolean | undefined;
+  render?: BaseUiRenderProp<Props, State> | undefined;
+  children?: React.ReactNode;
+  nativeButton?: boolean | undefined;
+}) {
+  return resolveBaseUiStateRender<Props, State>({
+    ...opts,
+    defaultNativeButton: true,
+    defaultTag: "button",
+    getDataState: openDataState,
+  });
+}
+
+export function resolveOpenDivRender<
+  Props extends Record<string, unknown> = Record<string, unknown>,
+  State extends { open: boolean } = { open: boolean },
+>(opts: {
+  asChild?: boolean | undefined;
+  render?: BaseUiRenderProp<Props, State> | undefined;
+  children?: React.ReactNode;
+  nativeButton?: boolean | undefined;
+  defaultProps?: Record<string, unknown> | undefined;
+}) {
+  return resolveBaseUiStateRender<Props, State>({
+    ...opts,
+    defaultNativeButton: false,
+    defaultTag: "div",
+    getDataState: openDataState,
+  });
+}
+
+export function resolveActionBinding<
+  Props extends Record<string, unknown> = Record<string, unknown>,
+  State = Record<string, unknown>,
+  E extends React.SyntheticEvent = React.MouseEvent<HTMLElement>,
+>({
+  asChild,
+  render,
+  children,
+  nativeButton,
+  defaultNativeButton = true,
+  onClick,
+  onSelect,
+}: {
+  asChild?: boolean | undefined;
+  render?: BaseUiRenderProp<Props, State> | undefined;
+  children?: React.ReactNode;
+  nativeButton?: boolean | undefined;
+  defaultNativeButton?: boolean | undefined;
+  onClick?: ((event: E) => void) | undefined;
+  onSelect?: ((event: Event) => void) | undefined;
+}) {
+  const resolved = resolveBaseUiRender<Props, State>({
+    asChild,
+    render,
+    children,
+    nativeButton,
+    defaultNativeButton,
+  });
+  return {
+    bindingProps: {
+      onClick: createPreventableClickHandler(onClick, onSelect),
+      ...(resolved.render !== undefined ? { render: resolved.render } : {}),
+      ...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {}),
+    },
+    children: resolved.children,
+  };
+}
+
+export function resolveCloseButtonBinding<
+  Props extends Record<string, unknown> = Record<string, unknown>,
+  State = Record<string, unknown>,
+  E extends React.SyntheticEvent = React.MouseEvent<HTMLButtonElement>,
+>(opts: {
+  asChild?: boolean | undefined;
+  render?: BaseUiRenderProp<Props, State> | undefined;
+  children?: React.ReactNode;
+  nativeButton?: boolean | undefined;
+  onClick?: ((event: E) => void) | undefined;
+}) {
+  return resolveActionBinding<Props, State, E>({ ...opts, defaultNativeButton: true });
 }
 
 export function openDataState(state: { open: boolean }): "open" | "closed" {

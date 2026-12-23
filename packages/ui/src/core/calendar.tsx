@@ -6,7 +6,7 @@ import { DayPicker, useDayPicker } from "react-day-picker";
 
 import { cn } from "../lib/utils";
 
-import { buttonVariants } from "../forms/button";
+import { buttonVariants } from "../forms/button-variants";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 import "./calendar.css";

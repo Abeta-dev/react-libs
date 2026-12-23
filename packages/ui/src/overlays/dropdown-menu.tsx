@@ -5,20 +5,14 @@ import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import {
-  type AsChildRenderProps,
-  checkedDataState,
-  createStateRender,
-  openDataState,
-  preventBaseUiIfDefaultPrevented,
-  resolveBaseUiRender,
-  wrapBoolChange,
-  wrapValueChange,
-} from "../internal/base-ui-compat";
+import { type AsChildRenderProps, resolveOpenDivRender, resolveOpenTriggerRender, wrapBoolChange, wrapValueChange } from "../internal/base-ui-compat";
+import { wrapDirection } from "../internal/base-ui-direction";
+import { resolveMenuItemBinding, resolveRadioMenuItemBinding, useCheckboxMenuItemBinding } from "./menu-helpers";
 import {
   MENU_CHOICE_ITEM_CLASS,
   MENU_INDICATOR_SLOT_CLASS,
   MENU_ITEM_CLASS,
+  MENU_SUB_CONTENT_CLASS,
   MENU_SUB_TRIGGER_CLASS,
 } from "./menu-styles";
 
@@ -36,9 +30,10 @@ export interface DropdownMenuProps {
   children?: React.ReactNode;
 }
 
-const DropdownMenu = ({ onOpenChange, dir: _dir, ...props }: DropdownMenuProps) => {
+const DropdownMenu = ({ onOpenChange, dir, ...props }: DropdownMenuProps) => {
   const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
-  return (
+  return wrapDirection(
+    dir,
     <DropdownMenuPrimitive.Root
       {...props}
       {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
@@ -53,22 +48,11 @@ export interface DropdownMenuTriggerProps
 
 const DropdownMenuTrigger = React.forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(
   ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: true,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "button",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
     return (
       <DropdownMenuPrimitive.Trigger
         ref={ref}
-        render={stateRender as DropdownMenuPrimitive.Trigger.Props["render"]}
+        render={resolved.render as DropdownMenuPrimitive.Trigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >
@@ -159,22 +143,11 @@ export interface DropdownMenuSubTriggerProps
 
 const DropdownMenuSubTrigger = React.forwardRef<HTMLDivElement, DropdownMenuSubTriggerProps>(
   ({ className, inset, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenDivRender({ asChild, render, children, nativeButton });
     return (
       <DropdownMenuPrimitive.SubmenuTrigger
         ref={ref}
-        render={stateRender as DropdownMenuPrimitive.SubmenuTrigger.Props["render"]}
+        render={resolved.render as DropdownMenuPrimitive.SubmenuTrigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(
           MENU_SUB_TRIGGER_CLASS,
@@ -185,7 +158,7 @@ const DropdownMenuSubTrigger = React.forwardRef<HTMLDivElement, DropdownMenuSubT
         {...props}
       >
         {resolved.children}
-        {!asChild && <ChevronRight className="ml-auto" />}
+        {!asChild && <ChevronRight className="ml-auto" aria-hidden="true" />}
       </DropdownMenuPrimitive.SubmenuTrigger>
     );
   }
@@ -203,17 +176,7 @@ export interface DropdownMenuSubContentProps
 
 const DropdownMenuSubContent = React.forwardRef<HTMLDivElement, DropdownMenuSubContentProps>(
   ({ className, sideOffset = 4, alignOffset, side = "right", align = "start", asChild, render, children, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenDivRender({ asChild, render, children });
     return (
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Positioner
@@ -225,11 +188,8 @@ const DropdownMenuSubContent = React.forwardRef<HTMLDivElement, DropdownMenuSubC
         >
           <DropdownMenuPrimitive.Popup
             ref={ref}
-            render={stateRender as DropdownMenuPrimitive.Popup.Props["render"]}
-            className={cn(
-              "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg",
-              className
-            )}
+            render={resolved.render as DropdownMenuPrimitive.Popup.Props["render"]}
+            className={cn(MENU_SUB_CONTENT_CLASS, className)}
             {...props}
           >
             {resolved.children}
@@ -273,16 +233,10 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveOpenDivRender({
       asChild,
       render,
       children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
       defaultProps: { "data-slot": "dropdown-menu-content" },
     });
     const mergedStyle: React.CSSProperties | ((state: DropdownMenuPrimitive.Popup.State) => React.CSSProperties | undefined) =
@@ -310,7 +264,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
         >
           <DropdownMenuPrimitive.Popup
             ref={ref}
-            render={stateRender as DropdownMenuPrimitive.Popup.Props["render"]}
+            render={resolved.render as DropdownMenuPrimitive.Popup.Props["render"]}
             style={mergedStyle}
             className={cn(
               "z-50 max-h-[var(--available-height,80vh)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
@@ -337,44 +291,10 @@ export interface DropdownMenuItemProps
 
 const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>(
   ({ className, inset, asChild, render, children, nativeButton, onClick, onSelect, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const handleClick: DropdownMenuPrimitive.Item.Props["onClick"] = (event) => {
-      onClick?.(event);
-      if (onSelect) {
-        onSelect(event.nativeEvent);
-      }
-      if (event.defaultPrevented || event.nativeEvent.defaultPrevented) {
-        if (
-          "preventBaseUIHandler" in event &&
-          typeof (event as { preventBaseUIHandler?: unknown }).preventBaseUIHandler === "function"
-        ) {
-          (event as { preventBaseUIHandler: () => void }).preventBaseUIHandler();
-        }
-      }
-    };
+    const { bindingProps, children: content } = resolveMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <DropdownMenuPrimitive.Item
-        ref={ref}
-        onClick={handleClick}
-        {...(resolved.render !== undefined
-          ? { render: resolved.render as DropdownMenuPrimitive.Item.Props["render"] }
-          : {})}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(
-          MENU_ITEM_CLASS,
-          "gap-2 transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
-          inset && "pl-8",
-          className
-        )}
-        {...props}
-      >
-        {resolved.children}
+      <DropdownMenuPrimitive.Item ref={ref} {...(bindingProps as Partial<DropdownMenuPrimitive.Item.Props>)} className={cn(MENU_ITEM_CLASS, "gap-2 transition-colors [&>svg]:size-4 [&>svg]:shrink-0", inset && "pl-8", className)} {...props}>
+        {content}
       </DropdownMenuPrimitive.Item>
     );
   }
@@ -394,51 +314,17 @@ export interface DropdownMenuCheckboxItemProps
 
 const DropdownMenuCheckboxItem = React.forwardRef<HTMLDivElement, DropdownMenuCheckboxItemProps>(
   ({ className, children, checked, onCheckedChange, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const handleCheckedChange = React.useMemo(
-      () => wrapBoolChange(onCheckedChange),
-      [onCheckedChange]
-    );
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: (state: DropdownMenuPrimitive.CheckboxItem.State) =>
-        checked === "indeterminate" ? "indeterminate" : checkedDataState(state),
-    });
-    const handleClick: DropdownMenuPrimitive.CheckboxItem.Props["onClick"] =
-      onClick || onSelect
-        ? (event) => {
-            onClick?.(event);
-            onSelect?.(event.nativeEvent);
-            preventBaseUiIfDefaultPrevented(event);
-          }
-        : undefined;
-    const normalizedChecked = checked === "indeterminate" ? false : checked;
+    const { itemProps, children: content } = useCheckboxMenuItemBinding({ checked, onCheckedChange, onClick, onSelect, asChild, render, children, nativeButton });
     return (
-      <DropdownMenuPrimitive.CheckboxItem
-        ref={ref}
-        render={stateRender as DropdownMenuPrimitive.CheckboxItem.Props["render"]}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)}
-        {...(normalizedChecked !== undefined ? { checked: normalizedChecked } : {})}
-        {...(handleCheckedChange !== undefined ? { onCheckedChange: handleCheckedChange } : {})}
-        {...(handleClick !== undefined ? { onClick: handleClick } : {})}
-        {...props}
-      >
+      <DropdownMenuPrimitive.CheckboxItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.CheckboxItem.Props>)} {...props}>
         {!asChild && (
           <span className={MENU_INDICATOR_SLOT_CLASS}>
             <DropdownMenuPrimitive.CheckboxItemIndicator>
-              <Check className="h-4 w-4" />
+              <Check className="h-4 w-4" aria-hidden="true" />
             </DropdownMenuPrimitive.CheckboxItemIndicator>
           </span>
         )}
-        {resolved.children}
+        {content}
       </DropdownMenuPrimitive.CheckboxItem>
     );
   }
@@ -453,43 +339,17 @@ export interface DropdownMenuRadioItemProps
 
 const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadioItemProps>(
   ({ className, children, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: checkedDataState,
-    });
-    const handleClick: DropdownMenuPrimitive.RadioItem.Props["onClick"] =
-      onClick || onSelect
-        ? (event) => {
-            onClick?.(event);
-            onSelect?.(event.nativeEvent);
-            preventBaseUiIfDefaultPrevented(event);
-          }
-        : undefined;
+    const { itemProps, children: content } = resolveRadioMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <DropdownMenuPrimitive.RadioItem
-        ref={ref}
-        render={stateRender as DropdownMenuPrimitive.RadioItem.Props["render"]}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)}
-        {...(handleClick !== undefined ? { onClick: handleClick } : {})}
-        {...props}
-      >
+      <DropdownMenuPrimitive.RadioItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.RadioItem.Props>)} {...props}>
         {!asChild && (
           <span className={MENU_INDICATOR_SLOT_CLASS}>
             <DropdownMenuPrimitive.RadioItemIndicator>
-              <Circle className="h-2.5 w-2.5 fill-current" />
+              <Circle className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
             </DropdownMenuPrimitive.RadioItemIndicator>
           </span>
         )}
-        {resolved.children}
+        {content}
       </DropdownMenuPrimitive.RadioItem>
     );
   }

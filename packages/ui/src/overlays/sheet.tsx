@@ -6,14 +6,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import {
-  type AsChildRenderProps,
-  createStateRender,
-  openDataState,
-  preventBaseUiIfDefaultPrevented,
-  resolveBaseUiRender,
-  wrapBoolChange,
-} from "../internal/base-ui-compat";
+import { type AsChildRenderProps, resolveCloseButtonBinding, resolveOpenDivRender, resolveOpenTriggerRender } from "../internal/base-ui-compat";
+import { type OverlayDismissCompatProps, OverlayDismissGuardsContext, useOverlayDismissRoot, useOverlayPopupCompat } from "../internal/base-ui-dismiss";
 
 export interface SheetProps {
   open?: boolean | undefined;
@@ -25,13 +19,14 @@ export interface SheetProps {
   children?: React.ReactNode;
 }
 
-const Sheet = ({ onOpenChange, ...props }: SheetProps) => {
-  const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
+const Sheet = ({ onOpenChange, children, ...props }: SheetProps) => {
+  const { guardsRef, handleOpenChange } = useOverlayDismissRoot(onOpenChange);
   return (
-    <SheetPrimitive.Root
-      {...props}
-      {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
-    />
+    <OverlayDismissGuardsContext.Provider value={guardsRef}>
+      <SheetPrimitive.Root {...props} onOpenChange={handleOpenChange}>
+        {children}
+      </SheetPrimitive.Root>
+    </OverlayDismissGuardsContext.Provider>
   );
 };
 Sheet.displayName = "Sheet";
@@ -42,22 +37,11 @@ export interface SheetTriggerProps
 
 const SheetTrigger = React.forwardRef<HTMLButtonElement, SheetTriggerProps>(
   ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: true,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "button",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
     return (
       <SheetPrimitive.Trigger
         ref={ref}
-        render={stateRender as SheetPrimitive.Trigger.Props["render"]}
+        render={resolved.render as SheetPrimitive.Trigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >
@@ -74,30 +58,20 @@ export interface SheetCloseProps
 
 const SheetClose = React.forwardRef<HTMLButtonElement, SheetCloseProps>(
   ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
+    const { bindingProps, children: content } = resolveCloseButtonBinding({
       asChild,
       render,
       children,
       nativeButton,
-      defaultNativeButton: true,
+      onClick,
     });
-    const handleClick: SheetPrimitive.Close.Props["onClick"] = onClick
-      ? (event) => {
-          onClick(event);
-          preventBaseUiIfDefaultPrevented(event);
-        }
-      : undefined;
     return (
       <SheetPrimitive.Close
         ref={ref}
-        {...(resolved.render !== undefined
-          ? { render: resolved.render as SheetPrimitive.Close.Props["render"] }
-          : {})}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
-        {...(handleClick !== undefined ? { onClick: handleClick } : {})}
+        {...(bindingProps as Partial<SheetPrimitive.Close.Props>)}
         {...props}
       >
-        {resolved.children}
+        {content}
       </SheetPrimitive.Close>
     );
   }
@@ -122,22 +96,16 @@ const SheetOverlay = React.forwardRef<
   Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Backdrop>, "render"> &
     AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Backdrop.State>
 >(({ className, asChild, render, children, ...props }, ref) => {
-  const resolved = resolveBaseUiRender({
+  const resolved = resolveOpenDivRender({
     asChild,
     render,
     children,
-    defaultNativeButton: false,
-  });
-  const stateRender = createStateRender({
-    defaultTag: "div",
-    render: resolved.render,
-    getDataState: openDataState,
     defaultProps: { "data-slot": "dialog-overlay" },
   });
   return (
     <SheetPrimitive.Backdrop
       ref={ref}
-      render={stateRender as SheetPrimitive.Backdrop.Props["render"]}
+      render={resolved.render as SheetPrimitive.Backdrop.Props["render"]}
       className={cn("fixed inset-0 z-50 bg-black/80", className)}
       {...props}
     >
@@ -167,37 +135,31 @@ const sheetVariants = cva(
 export interface SheetContentProps
   extends Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Popup>, "render">,
     VariantProps<typeof sheetVariants>,
-    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Popup.State> {
+    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Popup.State>,
+    OverlayDismissCompatProps {
   /** Localized accessible label for the built-in close button (default: `"Close"`). */
   closeLabel?: string | undefined;
   forceMount?: boolean | undefined;
 }
 
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
-  ({ side = "right", className, children, closeLabel = "Close", forceMount, asChild, render, ...props }, ref) => {
+  ({ side = "right", className, closeLabel = "Close", forceMount, ...allProps }, ref) => {
     const resolvedSide = side ?? "right";
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "div",
-      render: resolved.render,
-      getDataState: openDataState,
-      defaultProps: { "data-slot": "dialog-content", "data-side": resolvedSide },
+    const { focusBridge, resolved, popupProps } = useOverlayPopupCompat(allProps, {
+      "data-slot": "dialog-content",
+      "data-side": resolvedSide,
     });
     return (
       <SheetPortal {...(forceMount !== undefined ? { forceMount } : {})}>
         <SheetOverlay />
         <SheetPrimitive.Popup
           ref={ref}
-          render={stateRender as SheetPrimitive.Popup.Props["render"]}
+          render={resolved.render as SheetPrimitive.Popup.Props["render"]}
           className={cn(sheetVariants({ side: resolvedSide }), className)}
-          {...props}
+          {...focusBridge}
+          {...popupProps}
         >
-          {!asChild && (
+          {!allProps.asChild && (
             <SheetPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
               <X className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only">{closeLabel}</span>

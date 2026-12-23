@@ -10,6 +10,8 @@ import { Slot, useComposedRef } from "../internal/slot";
 
 type SwipeDirection = "right" | "left" | "up" | "down";
 
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 interface ToastProviderContextValue {
   duration: number;
   label: string;
@@ -86,18 +88,18 @@ export interface ToastViewportProps extends React.OlHTMLAttributes<HTMLOListElem
 
 const ToastViewport = React.forwardRef<HTMLOListElement, ToastViewportProps>(
   ({ className, label, hotkey: _hotkey, asChild = false, ...props }, forwardedRef) => {
-    const ctx = React.useContext(ToastProviderContext);
+    const { setViewport, label: providerLabel } = React.useContext(ToastProviderContext);
     const registerViewport = React.useCallback(
       (node: HTMLOListElement | null) => {
-        ctx.setViewport(node);
+        setViewport(node);
       },
-      [ctx]
+      [setViewport]
     );
     const composedRef = useComposedRef(forwardedRef, registerViewport);
     const Comp = asChild ? Slot : "ol";
 
     return (
-      <div role="region" aria-label={label ?? ctx.label} tabIndex={-1}>
+      <div role="region" aria-label={label ?? providerLabel} tabIndex={-1}>
         <Comp
           ref={composedRef as React.Ref<HTMLOListElement>}
           tabIndex={-1}
@@ -145,6 +147,43 @@ export interface ToastProps
   asChild?: boolean | undefined;
 }
 
+function computeSwipeDelta(direction: SwipeDirection, dx: number, dy: number): number {
+  switch (direction) {
+    case "right":
+      return Math.max(0, dx);
+    case "left":
+      return Math.min(0, dx);
+    case "down":
+      return Math.max(0, dy);
+    case "up":
+      return Math.min(0, dy);
+  }
+}
+
+function isVerticalSwipe(direction: SwipeDirection): boolean {
+  return direction === "up" || direction === "down";
+}
+
+function safeCapturePointer(el: Element, pointerId: number): void {
+  try {
+    if (typeof el.setPointerCapture === "function") {
+      el.setPointerCapture(pointerId);
+    }
+  } catch {
+    // Synthetic or jsdom pointer events may lack an active pointerId
+  }
+}
+
+function safeReleasePointer(el: Element, pointerId: number): void {
+  try {
+    if (typeof el.hasPointerCapture === "function" && el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture?.(pointerId);
+    }
+  } catch {
+    // Ignore when pointer capture is not held
+  }
+}
+
 const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
   (
     {
@@ -167,6 +206,7 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
       onPointerDown,
       onPointerMove,
       onPointerUp,
+      onPointerCancel,
       onFocus,
       onBlur,
       children,
@@ -180,26 +220,35 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
     const isOpen = isControlled ? openProp : uncontrolledOpen;
 
     const effectiveDuration = durationProp ?? providerCtx.duration;
+    const isControlledRef = React.useRef(isControlled);
+    isControlledRef.current = isControlled;
+    const onOpenChangeRef = React.useRef(onOpenChange);
+    onOpenChangeRef.current = onOpenChange;
+    const onPauseRef = React.useRef(onPause);
+    onPauseRef.current = onPause;
+    const onResumeRef = React.useRef(onResume);
+    onResumeRef.current = onResume;
+    const isOpenRef = React.useRef(isOpen);
+    isOpenRef.current = isOpen;
+
     const remainingRef = React.useRef<number>(effectiveDuration);
     const timerStartRef = React.useRef<number>(0);
     const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const pausedRef = React.useRef(false);
+    const hoveredRef = React.useRef(false);
+    const focusedRef = React.useRef(false);
 
     const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
+    const swipeOffsetRef = React.useRef<number>(0);
     const [swipeState, setSwipeState] = React.useState<"start" | "move" | "cancel" | "end" | undefined>(undefined);
     const [swipeOffset, setSwipeOffset] = React.useState<number>(0);
 
-    const setOpen = React.useCallback(
-      (nextOpen: boolean) => {
-        if (!isControlled) {
-          setUncontrolledOpen(nextOpen);
-        }
-        onOpenChange?.(nextOpen);
-      },
-      [isControlled, onOpenChange]
-    );
-
-    const close = React.useCallback(() => setOpen(false), [setOpen]);
+    const close = React.useCallback(() => {
+      if (!isControlledRef.current) {
+        setUncontrolledOpen(false);
+      }
+      onOpenChangeRef.current?.(false);
+    }, []);
 
     const clearTimer = React.useCallback(() => {
       if (timerRef.current !== null) {
@@ -208,45 +257,63 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
       }
     }, []);
 
-    const startTimer = React.useCallback(
+    const scheduleTimer = React.useCallback(
       (ms: number) => {
         clearTimer();
         if (!Number.isFinite(ms) || ms <= 0) return;
+        const stepMs = Math.min(ms, MAX_TIMEOUT_MS);
         timerStartRef.current = Date.now();
         timerRef.current = setTimeout(() => {
-          close();
-        }, ms);
+          timerRef.current = null;
+          const nextRemaining = remainingRef.current - stepMs;
+          remainingRef.current = Math.max(0, nextRemaining);
+          if (remainingRef.current > 0 && isOpenRef.current && !pausedRef.current) {
+            scheduleTimer(remainingRef.current);
+          } else if (isOpenRef.current && !pausedRef.current) {
+            close();
+          }
+        }, stepMs);
       },
       [clearTimer, close]
     );
 
     React.useEffect(() => {
+      if (!isOpen) {
+        clearTimer();
+        pausedRef.current = false;
+        hoveredRef.current = false;
+        focusedRef.current = false;
+        swipeStartRef.current = null;
+        swipeOffsetRef.current = 0;
+        setSwipeState(undefined);
+        setSwipeOffset(0);
+        return clearTimer;
+      }
       remainingRef.current = effectiveDuration;
-      if (isOpen && !pausedRef.current) {
-        startTimer(effectiveDuration);
+      if (!pausedRef.current) {
+        scheduleTimer(effectiveDuration);
       }
       return clearTimer;
-    }, [isOpen, effectiveDuration, startTimer, clearTimer]);
+    }, [isOpen, effectiveDuration, scheduleTimer, clearTimer]);
 
-    const pauseTimer = React.useCallback(() => {
-      if (pausedRef.current) return;
-      pausedRef.current = true;
-      if (timerRef.current !== null) {
-        const elapsed = Date.now() - timerStartRef.current;
-        remainingRef.current = Math.max(0, remainingRef.current - elapsed);
-        clearTimer();
+    const syncPauseState = React.useCallback(() => {
+      const shouldPause = hoveredRef.current || focusedRef.current;
+      if (shouldPause && !pausedRef.current) {
+        pausedRef.current = true;
+        if (timerRef.current !== null) {
+          const elapsed = Date.now() - timerStartRef.current;
+          remainingRef.current = Math.max(0, remainingRef.current - elapsed);
+          clearTimer();
+        }
+        onPauseRef.current?.();
+      } else if (!shouldPause && pausedRef.current) {
+        pausedRef.current = false;
+        if (isOpenRef.current && remainingRef.current > 0 && Number.isFinite(remainingRef.current)) {
+          scheduleTimer(remainingRef.current);
+        }
+        onResumeRef.current?.();
       }
-      onPause?.();
-    }, [clearTimer, onPause]);
-
-    const resumeTimer = React.useCallback(() => {
-      if (!pausedRef.current) return;
-      pausedRef.current = false;
-      if (isOpen && remainingRef.current > 0 && Number.isFinite(remainingRef.current)) {
-        startTimer(remainingRef.current);
-      }
-      onResume?.();
-    }, [isOpen, onResume, startTimer]);
+    }, [clearTimer, scheduleTimer]);
 
     const itemCtx = React.useMemo<ToastItemContextValue>(() => ({ close }), [close]);
 
@@ -268,6 +335,8 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
       onPointerDown?.(event);
       if (event.button !== 0) return;
       swipeStartRef.current = { x: event.clientX, y: event.clientY };
+      swipeOffsetRef.current = 0;
+      safeCapturePointer(event.currentTarget, event.pointerId);
       setSwipeState("start");
     };
 
@@ -278,16 +347,19 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
       const dy = event.clientY - swipeStartRef.current.y;
       const delta = computeSwipeDelta(providerCtx.swipeDirection, dx, dy);
       if (Math.abs(delta) > 0) {
+        swipeOffsetRef.current = delta;
         setSwipeState("move");
         setSwipeOffset(delta);
       }
     };
 
-    const handlePointerUp: React.PointerEventHandler<HTMLLIElement> = (event) => {
-      onPointerUp?.(event);
+    const finishSwipe = (el: Element, pointerId: number, canceled: boolean) => {
       if (!swipeStartRef.current) return;
       swipeStartRef.current = null;
-      if (Math.abs(swipeOffset) >= providerCtx.swipeThreshold) {
+      safeReleasePointer(el, pointerId);
+      const finalOffset = swipeOffsetRef.current;
+      swipeOffsetRef.current = 0;
+      if (!canceled && Math.abs(finalOffset) >= providerCtx.swipeThreshold) {
         setSwipeState("end");
         close();
       } else {
@@ -296,60 +368,96 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
       }
     };
 
-    const Comp = asChild ? Slot : "li";
-    const mergedStyle: React.CSSProperties = {
-      ...style,
-      ...(swipeState === "move"
-        ? ({ "--abeta-toast-swipe-move-x": `${swipeOffset}px` } as React.CSSProperties)
-        : {}),
+    const handlePointerUp: React.PointerEventHandler<HTMLLIElement> = (event) => {
+      onPointerUp?.(event);
+      finishSwipe(event.currentTarget, event.pointerId, false);
     };
 
+    const handlePointerCancel: React.PointerEventHandler<HTMLLIElement> = (event) => {
+      onPointerCancel?.(event);
+      finishSwipe(event.currentTarget, event.pointerId, true);
+    };
+
+    const verticalSwipe = isVerticalSwipe(providerCtx.swipeDirection);
+    let swipeStyle: Record<string, string> = {};
+    if (swipeState === "move") {
+      swipeStyle = verticalSwipe
+        ? {
+            "--abeta-toast-swipe-move-y": `${swipeOffset}px`,
+            transform: `translateY(${swipeOffset}px)`,
+          }
+        : { "--abeta-toast-swipe-move-x": `${swipeOffset}px` };
+    }
+    const mergedStyle: React.CSSProperties = {
+      ...style,
+      ...(swipeStyle as React.CSSProperties),
+    };
+
+    const liveRole = variant === "destructive" ? "alert" : "status";
     const ariaLive =
       type === "background" || variant !== "destructive" ? "polite" : "assertive";
 
+    const sharedRootProps = {
+      ref: forwardedRef,
+      tabIndex: 0,
+      "data-state": isOpen ? "open" : "closed",
+      ...(swipeState !== undefined ? { "data-swipe": swipeState } : {}),
+      "data-swipe-direction": providerCtx.swipeDirection,
+      className: cn(toastVariants({ variant }), className),
+      style: mergedStyle,
+      onKeyDown: handleKeyDown,
+      onPointerEnter: (event: React.PointerEvent<HTMLLIElement>) => {
+        onPointerEnter?.(event);
+        hoveredRef.current = true;
+        syncPauseState();
+      },
+      onPointerLeave: (event: React.PointerEvent<HTMLLIElement>) => {
+        onPointerLeave?.(event);
+        hoveredRef.current = false;
+        syncPauseState();
+      },
+      onFocus: (event: React.FocusEvent<HTMLLIElement>) => {
+        onFocus?.(event);
+        focusedRef.current = true;
+        syncPauseState();
+      },
+      onBlur: (event: React.FocusEvent<HTMLLIElement>) => {
+        onBlur?.(event);
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focusedRef.current = false;
+          syncPauseState();
+        }
+      },
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: handlePointerUp,
+      onPointerCancel: handlePointerCancel,
+      ...props,
+    };
+
     const toastNode = (
       <ToastItemContext.Provider value={itemCtx}>
-        <Comp
-          ref={forwardedRef}
-          tabIndex={0}
-          data-state={isOpen ? "open" : "closed"}
-          {...(swipeState !== undefined ? { "data-swipe": swipeState } : {})}
-          data-swipe-direction={providerCtx.swipeDirection}
-          className={cn(toastVariants({ variant }), className)}
-          style={mergedStyle}
-          onKeyDown={handleKeyDown}
-          onPointerEnter={(event) => {
-            onPointerEnter?.(event);
-            pauseTimer();
-          }}
-          onPointerLeave={(event) => {
-            onPointerLeave?.(event);
-            resumeTimer();
-          }}
-          onFocus={(event) => {
-            onFocus?.(event);
-            pauseTimer();
-          }}
-          onBlur={(event) => {
-            onBlur?.(event);
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-              resumeTimer();
-            }
-          }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          {...props}
-        >
-          <div
-            role={variant === "destructive" ? "alert" : "status"}
+        {asChild ? (
+          <Slot
+            {...(sharedRootProps as React.HTMLAttributes<HTMLElement>)}
+            role={liveRole}
             aria-live={ariaLive}
             aria-atomic="true"
-            className="flex w-full items-center justify-between gap-2"
           >
             {children}
-          </div>
-        </Comp>
+          </Slot>
+        ) : (
+          <li {...sharedRootProps}>
+            <div
+              role={liveRole}
+              aria-live={ariaLive}
+              aria-atomic="true"
+              className="flex w-full items-center justify-between gap-2"
+            >
+              {children}
+            </div>
+          </li>
+        )}
       </ToastItemContext.Provider>
     );
 
@@ -368,26 +476,13 @@ export interface ToastActionProps extends React.ButtonHTMLAttributes<HTMLButtonE
   asChild?: boolean | undefined;
 }
 
-function computeSwipeDelta(direction: SwipeDirection, dx: number, dy: number): number {
-  switch (direction) {
-    case "right":
-      return Math.max(0, dx);
-    case "left":
-      return Math.min(0, dx);
-    case "down":
-      return Math.max(0, dy);
-    case "up":
-      return Math.min(0, dy);
-  }
-}
-
 function createToastDismissClickHandler(
   onClick: React.MouseEventHandler<HTMLButtonElement> | undefined,
   itemCtx: ToastItemContextValue | null
 ): React.MouseEventHandler<HTMLButtonElement> {
   return (event) => {
     onClick?.(event);
-    if (!event.defaultPrevented) {
+    if (!event.defaultPrevented && !event.nativeEvent.defaultPrevented) {
       itemCtx?.close();
     }
   };

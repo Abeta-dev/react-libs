@@ -5,6 +5,7 @@ import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { cn } from "../lib/utils";
 import { wrapValueChange } from "../internal/base-ui-compat";
+import { type BaseUiDirection, wrapDirection } from "../internal/base-ui-direction";
 
 export interface SliderProps
   extends Omit<
@@ -23,7 +24,7 @@ export interface SliderProps
   getThumbAriaLabel?: ((index: number) => string) | undefined;
   readOnly?: boolean | undefined;
   inverted?: boolean | undefined;
-  dir?: "ltr" | "rtl" | undefined;
+  dir?: BaseUiDirection | undefined;
 }
 
 const BLOCKED_READONLY_KEYS = new Set([
@@ -88,6 +89,17 @@ function SliderThumbWithInputSync({
   );
 }
 
+function resolveEffectiveSliderDir(
+  dir: BaseUiDirection | undefined,
+  inverted: boolean,
+  orientation: "horizontal" | "vertical" | undefined
+): BaseUiDirection | undefined {
+  if (!inverted || orientation === "vertical") {
+    return dir;
+  }
+  return dir === "rtl" ? "ltr" : "rtl";
+}
+
 const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
   (
     {
@@ -103,20 +115,15 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
       onValueCommitted,
       minStepsBetweenThumbs,
       minStepsBetweenValues,
-      inverted: _inverted,
+      inverted = false,
       dir,
+      orientation,
       ...props
     },
     ref
   ) => {
-    const [readOnlySnapshot] = React.useState<number[]>(() => value ?? defaultValue ?? [0]);
-    let effectiveValue: number[] | undefined = value;
-    if (effectiveValue === undefined && readOnly) {
-      effectiveValue = readOnlySnapshot;
-    }
-    const effectiveDefaultValue =
-      effectiveValue === undefined ? (defaultValue ?? [0]) : undefined;
-    const thumbCount = Math.max(1, (effectiveValue ?? effectiveDefaultValue ?? [0]).length);
+    const effectiveDefaultValue = value === undefined ? (defaultValue ?? [0]) : undefined;
+    const thumbCount = Math.max(1, (value ?? effectiveDefaultValue ?? [0]).length);
 
     const wrappedChange = React.useMemo(() => wrapValueChange(onValueChange), [onValueChange]);
     const commitHandler = onValueCommitted ?? onValueCommit;
@@ -124,7 +131,11 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
 
     const handleValueChange = React.useCallback(
       (next: number | readonly number[], details: SliderPrimitive.Root.ChangeEventDetails) => {
-        if (readOnly || !wrappedChange) return;
+        if (readOnly) {
+          details.cancel();
+          return;
+        }
+        if (!wrappedChange) return;
         const arr = Array.isArray(next) ? [...next] : [next];
         wrappedChange(arr, details);
       },
@@ -141,6 +152,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
     );
 
     const resolvedMinSteps = minStepsBetweenValues ?? minStepsBetweenThumbs;
+    const effectiveDir = resolveEffectiveSliderDir(dir, inverted, orientation);
 
     const thumbClass = cn(
       "relative block h-4 w-4 rounded-full border border-primary/50 bg-background shadow",
@@ -154,17 +166,19 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
       "cursor-grab active:cursor-grabbing"
     );
 
-    return (
+    const sliderNode = (
       <SliderPrimitive.Root<readonly number[]>
         ref={ref}
         disabled={disabled}
-        {...(dir !== undefined ? { dir } : {})}
+        {...(orientation !== undefined ? { orientation } : {})}
+        {...(effectiveDir !== undefined ? { dir: effectiveDir } : {})}
+        {...(inverted ? { "data-inverted": "" } : {})}
         {...(readOnly ? { "aria-readonly": true } : {})}
         {...(resolvedMinSteps !== undefined ? { minStepsBetweenValues: resolvedMinSteps } : {})}
-        {...(effectiveValue !== undefined ? { value: effectiveValue } : {})}
+        {...(value !== undefined ? { value } : {})}
         {...(effectiveDefaultValue !== undefined ? { defaultValue: effectiveDefaultValue } : {})}
-        {...(!readOnly && onValueChange !== undefined ? { onValueChange: handleValueChange } : {})}
-        {...(!readOnly && commitHandler !== undefined ? { onValueCommitted: handleValueCommitted } : {})}
+        onValueChange={handleValueChange}
+        {...(commitHandler !== undefined ? { onValueCommitted: handleValueCommitted } : {})}
         className={cn(
           "relative flex w-full touch-none select-none items-center",
           "data-[orientation=vertical]:h-full data-[orientation=vertical]:w-5 data-[orientation=vertical]:flex-col",
@@ -212,6 +226,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>
     );
+
+    return wrapDirection(effectiveDir, sliderNode);
   }
 );
 Slider.displayName = "Slider";

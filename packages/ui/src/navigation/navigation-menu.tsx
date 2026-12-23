@@ -8,9 +8,10 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
-  createStateRender,
   openDataState,
   resolveBaseUiRender,
+  resolveBaseUiStateRender,
+  resolveOpenTriggerRender,
   wrapValueChange,
 } from "../internal/base-ui-compat";
 
@@ -95,22 +96,11 @@ export interface NavigationMenuTriggerProps
 
 const NavigationMenuTrigger = React.forwardRef<HTMLButtonElement, NavigationMenuTriggerProps>(
   ({ className, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: true,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "button",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
     return (
       <NavigationMenuPrimitive.Trigger
         ref={ref}
-        render={stateRender as NavigationMenuPrimitive.Trigger.Props["render"]}
+        render={resolved.render as NavigationMenuPrimitive.Trigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(navigationMenuTriggerStyle(), "group", className)}
         {...props}
@@ -140,21 +130,18 @@ export interface NavigationMenuContentProps
 const NavigationMenuContent = React.forwardRef<HTMLDivElement, NavigationMenuContentProps>(
   ({ className, forceMount, keepMounted, asChild, render, children, ...props }, ref) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
       defaultTag: "div",
-      render: resolved.render,
       getDataState: openDataState,
     });
     return (
       <NavigationMenuPrimitive.Content
         ref={ref}
-        render={stateRender as NavigationMenuPrimitive.Content.Props["render"]}
+        render={resolved.render as NavigationMenuPrimitive.Content.Props["render"]}
         {...(resolvedKeepMounted !== undefined ? { keepMounted: resolvedKeepMounted } : {})}
         className={cn(
           "left-0 top-0 w-full data-[motion^=from-]:animate-in data-[motion^=to-]:animate-out data-[motion^=from-]:fade-in data-[motion^=to-]:fade-out data-[motion=from-end]:slide-in-from-right-52 data-[motion=from-start]:slide-in-from-left-52 data-[motion=to-end]:slide-out-to-right-52 data-[motion=to-start]:slide-out-to-left-52 md:w-auto",

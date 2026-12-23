@@ -7,12 +7,13 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
-  createStateRender,
   openDataState,
-  resolveBaseUiRender,
+  resolveBaseUiStateRender,
+  resolveOpenTriggerRender,
   wrapBoolChange,
   wrapValueChange,
 } from "../internal/base-ui-compat";
+import { wrapDirection } from "../internal/base-ui-direction";
 
 const SelectGroupContext = React.createContext(false);
 
@@ -77,7 +78,7 @@ const Select = ({
   onValueChange,
   onOpenChange,
   items,
-  dir: _dir,
+  dir,
   children,
   ...props
 }: SelectProps) => {
@@ -86,7 +87,10 @@ const Select = ({
     const labelMap = new Map<string, React.ReactNode>();
     collectSelectItemLabels(children, labelMap);
     if (labelMap.size === 0) return undefined;
-    return Object.fromEntries(labelMap);
+    return Array.from(labelMap, ([itemValue, label]) => ({
+      value: itemValue,
+      label,
+    }));
   }, [children, items]);
 
   const wrappedOnValueChange = React.useMemo(() => wrapValueChange(onValueChange), [onValueChange]);
@@ -100,7 +104,7 @@ const Select = ({
   );
   const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
 
-  return (
+  const rootNode = (
     <SelectPrimitive.Root<string>
       {...props}
       {...(value !== undefined ? { value } : {})}
@@ -112,6 +116,8 @@ const Select = ({
       {children}
     </SelectPrimitive.Root>
   );
+
+  return wrapDirection(dir, rootNode);
 };
 Select.displayName = "Select";
 
@@ -139,22 +145,11 @@ export interface SelectTriggerProps
 
 const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
   ({ className, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveBaseUiRender({
-      asChild,
-      render,
-      children,
-      nativeButton,
-      defaultNativeButton: true,
-    });
-    const stateRender = createStateRender({
-      defaultTag: "button",
-      render: resolved.render,
-      getDataState: openDataState,
-    });
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
     return (
       <SelectPrimitive.Trigger
         ref={ref}
-        render={stateRender as SelectPrimitive.Trigger.Props["render"]}
+        render={resolved.render as SelectPrimitive.Trigger.Props["render"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(
           "group flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background",
@@ -170,7 +165,10 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
         {resolved.children}
         {!asChild && (
           <SelectPrimitive.Icon className="shrink-0">
-            <ChevronDown className="h-4 w-4 shrink-0 opacity-50 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+            <ChevronDown
+              className="h-4 w-4 shrink-0 opacity-50 transition-transform duration-200 group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
           </SelectPrimitive.Icon>
         )}
       </SelectPrimitive.Trigger>
@@ -188,7 +186,7 @@ const SelectScrollUpButton = React.forwardRef<
     className={cn("flex cursor-default items-center justify-center py-1", className)}
     {...props}
   >
-    <ChevronUp className="h-4 w-4" />
+    <ChevronUp className="h-4 w-4" aria-hidden="true" />
   </SelectPrimitive.ScrollUpArrow>
 ));
 SelectScrollUpButton.displayName = "SelectScrollUpButton";
@@ -202,7 +200,7 @@ const SelectScrollDownButton = React.forwardRef<
     className={cn("flex cursor-default items-center justify-center py-1", className)}
     {...props}
   >
-    <ChevronDown className="h-4 w-4" />
+    <ChevronDown className="h-4 w-4" aria-hidden="true" />
   </SelectPrimitive.ScrollDownArrow>
 ));
 SelectScrollDownButton.displayName = "SelectScrollDownButton";
@@ -241,15 +239,12 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
       defaultTag: "div",
-      render: resolved.render,
       getDataState: openDataState,
       defaultProps: { "data-slot": "select-content" },
     });
@@ -285,7 +280,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
         >
           <SelectPrimitive.Popup
             ref={ref}
-            render={stateRender as SelectPrimitive.Popup.Props["render"]}
+            render={resolved.render as SelectPrimitive.Popup.Props["render"]}
             className={cn(
               "relative z-[100] max-h-60 min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border",
               "bg-popover text-popover-foreground shadow-md",
@@ -350,11 +345,11 @@ const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
     >
       <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="h-4 w-4" />
+          <Check className="h-4 w-4" aria-hidden="true" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>
-        <div className="truncate w-full pr-1">{children}</div>
+        <span className="block truncate w-full pr-1">{children}</span>
       </SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   )

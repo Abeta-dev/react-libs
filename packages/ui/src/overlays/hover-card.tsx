@@ -6,9 +6,8 @@ import { PreviewCard as HoverCardPrimitive } from "@base-ui/react/preview-card";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
-  createStateRender,
   openDataState,
-  resolveBaseUiRender,
+  resolveBaseUiStateRender,
   wrapBoolChange,
 } from "../internal/base-ui-compat";
 
@@ -59,21 +58,18 @@ const HoverCardTrigger = React.forwardRef<HTMLAnchorElement, HoverCardTriggerPro
     const ctx = React.useContext(HoverCardDelayContext);
     const resolvedDelay = delay ?? ctx.delay;
     const resolvedCloseDelay = closeDelay ?? ctx.closeDelay;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
       defaultTag: "a",
-      render: resolved.render,
       getDataState: openDataState,
     });
     return (
       <HoverCardPrimitive.Trigger
         ref={ref}
-        render={stateRender as HoverCardPrimitive.Trigger.Props["render"]}
+        render={resolved.render as HoverCardPrimitive.Trigger.Props["render"]}
         {...(resolvedDelay !== undefined ? { delay: resolvedDelay } : {})}
         {...(resolvedCloseDelay !== undefined ? { closeDelay: resolvedCloseDelay } : {})}
         {...props}
@@ -118,15 +114,12 @@ const HoverCardContent = React.forwardRef<HTMLDivElement, HoverCardContentProps>
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
       defaultTag: "div",
-      render: resolved.render,
       getDataState: openDataState,
       defaultProps: { "data-slot": "hover-card-content" },
     });
@@ -145,7 +138,7 @@ const HoverCardContent = React.forwardRef<HTMLDivElement, HoverCardContentProps>
         >
           <HoverCardPrimitive.Popup
             ref={ref}
-            render={stateRender as HoverCardPrimitive.Popup.Props["render"]}
+            render={resolved.render as HoverCardPrimitive.Popup.Props["render"]}
             className={cn(
               "z-50 w-64 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none",
               className

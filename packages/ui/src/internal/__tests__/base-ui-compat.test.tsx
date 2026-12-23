@@ -4,10 +4,12 @@ import { render, fireEvent } from "@testing-library/react";
 
 import {
   checkedDataState,
+  createPreventableClickHandler,
   createStateRender,
   openDataState,
   preventBaseUiIfDefaultPrevented,
   resolveBaseUiRender,
+  resolveBaseUiStateRender,
   wrapBoolChange,
   wrapValueChange,
 } from "../base-ui-compat";
@@ -175,18 +177,79 @@ describe("base-ui-compat adapter utilities", () => {
     expect(receivedTwoVal).toEqual([["orange", { reason: "keyboard" }]]);
   });
 
-  it("bridges event.defaultPrevented to preventBaseUIHandler", () => {
+  it("bridges event.defaultPrevented and nativeEvent.defaultPrevented to preventBaseUIHandler", () => {
     const preventBaseUIHandler = vi.fn();
     preventBaseUiIfDefaultPrevented({
       defaultPrevented: false,
+      nativeEvent: { defaultPrevented: false },
       preventBaseUIHandler,
     } as unknown as React.SyntheticEvent);
     expect(preventBaseUIHandler).not.toHaveBeenCalled();
 
     preventBaseUiIfDefaultPrevented({
       defaultPrevented: true,
+      nativeEvent: { defaultPrevented: false },
       preventBaseUIHandler,
     } as unknown as React.SyntheticEvent);
     expect(preventBaseUIHandler).toHaveBeenCalledTimes(1);
+
+    preventBaseUiIfDefaultPrevented({
+      defaultPrevented: false,
+      nativeEvent: { defaultPrevented: true },
+      preventBaseUIHandler,
+    } as unknown as React.SyntheticEvent);
+    expect(preventBaseUIHandler).toHaveBeenCalledTimes(2);
+
+    const preventOnSelect = vi.fn();
+    const clickHandler = createPreventableClickHandler(undefined, (nativeEvt) => {
+      nativeEvt.preventDefault();
+    });
+    const nativeEvt = new Event("click", { cancelable: true });
+    clickHandler({
+      defaultPrevented: false,
+      nativeEvent: nativeEvt,
+      preventBaseUIHandler: preventOnSelect,
+    } as unknown as React.SyntheticEvent);
+    expect(preventOnSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("infers nativeButton accurately for Link, Badge, Button, and nested asChild components", () => {
+    function CustomLink({ href, children }: { href: string; children: React.ReactNode }) {
+      return <a href={href}>{children}</a>;
+    }
+    const Badge = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
+    Badge.displayName = "Badge";
+    const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
+      (props, ref) => <button ref={ref} type="button" {...props} />
+    );
+    Button.displayName = "Button";
+
+    expect(
+      resolveBaseUiRender({ asChild: true, children: <CustomLink href="/docs">Docs</CustomLink> })
+        .nativeButton
+    ).toBe(false);
+    expect(
+      resolveBaseUiRender({ asChild: true, children: <Badge>Tag</Badge> }).nativeButton
+    ).toBe(false);
+    expect(
+      resolveBaseUiRender({
+        asChild: true,
+        defaultNativeButton: false,
+        children: <Button>Save</Button>,
+      }).nativeButton
+    ).toBe(true);
+
+    const stateResolved = resolveBaseUiStateRender({
+      asChild: true,
+      children: <a href="/settings">Settings</a>,
+      defaultTag: "button",
+      getDataState: openDataState,
+      defaultProps: { "data-slot": "link-trigger" },
+    });
+    expect(stateResolved.nativeButton).toBe(false);
+    expect(stateResolved.children).toBeUndefined();
+    const { container } = render(stateResolved.render({}, { open: true }));
+    expect(container.querySelector("a")).toHaveAttribute("data-state", "open");
+    expect(container.querySelector("a")).toHaveAttribute("data-slot", "link-trigger");
   });
 });

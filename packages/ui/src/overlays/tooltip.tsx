@@ -6,9 +6,8 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
-  createStateRender,
   openDataState,
-  resolveBaseUiRender,
+  resolveBaseUiStateRender,
   wrapBoolChange,
 } from "../internal/base-ui-compat";
 
@@ -114,21 +113,18 @@ const TooltipTrigger = React.forwardRef<HTMLButtonElement, TooltipTriggerProps>(
   ({ asChild, render, children, delay, ...props }, ref) => {
     const contextDelay = React.useContext(TooltipDelayContext);
     const resolvedDelay = delay ?? contextDelay;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: true,
-    });
-    const stateRender = createStateRender({
       defaultTag: "button",
-      render: resolved.render,
       getDataState: openDataState,
     });
     return (
       <TooltipPrimitive.Trigger
         ref={ref}
-        render={stateRender as TooltipPrimitive.Trigger.Props["render"]}
+        render={resolved.render as TooltipPrimitive.Trigger.Props["render"]}
         {...(resolvedDelay !== undefined ? { delay: resolvedDelay } : {})}
         {...props}
       >
@@ -189,15 +185,12 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiRender({
+    const resolved = resolveBaseUiStateRender({
       asChild,
       render,
       children,
       defaultNativeButton: false,
-    });
-    const stateRender = createStateRender({
       defaultTag: "div",
-      render: resolved.render,
       getDataState: openDataState,
       defaultProps: { "data-slot": "tooltip-content" },
     });
@@ -222,7 +215,7 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
           <TooltipPrimitive.Popup
             ref={ref}
             role={role}
-            render={stateRender as TooltipPrimitive.Popup.Props["render"]}
+            render={resolved.render as TooltipPrimitive.Popup.Props["render"]}
             className={cn(
               "z-50 overflow-hidden rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-sm",
               "animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",

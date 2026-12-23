@@ -13,8 +13,8 @@ const meta = {
       description: {
         component:
           '**@abeta.dev React Ecosystem (`v0.37.0`)** — 8 modular scoped packages ' +
-          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 61 UI micro-bundles · ' +
-          'WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 74 UI micro-bundles · ' +
+          '59 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
   },
@@ -176,7 +176,8 @@ export const ComponentDirectory: Story = {
             {[
               { label: 'v0.37.0', accent: true },
               { label: '8 Scoped Packages' },
-              { label: '61 UI Micro-Bundles' },
+              { label: '74 UI Micro-Bundles' },
+              { label: '59 Zero-Dep Leaves' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -194,7 +195,7 @@ export const ComponentDirectory: Story = {
         {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
           <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
-          <StatCard value="61" label="UI Micro-Bundles" sub="Zero-peer leaf isolation" />
+          <StatCard value="74" label="UI Micro-Bundles" sub="59 zero-dep leaves" />
           <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
           <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
           <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
@@ -214,13 +215,15 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   Core
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.28–v0.30)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.37.0)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Zero-Radix RSC utilities (BigInt numeric/money, IANA timezone, CSV/TSV/XLSX, chunk recovery,
-                version cache eviction, in-app WebView breakout, date normalizer, HTTP clock skew) and
-                SSR-hydration-safe React hooks (<code>lazyWithRetry</code>, <code>useConnectionQuality</code>,
-                <code>useTableKeyboardNav</code>, <code>useFocusTrap</code>, <code>useOfflineQueue</code>).
+                version cache eviction, sign-out state wiper with open-store fallback, dual-transport HTTP &amp; slot upload,
+                safe Markdown/templates, in-app WebView breakout, date normalizer, HTTP clock skew), zero-dep <code>./media</code>{' '}
+                (EXIF compressor + ThumbHash), and SSR-hydration-safe React hooks (<code>lazyWithRetry</code>,{' '}
+                <code>useConnectionQuality</code>, <code>useTableKeyboardNav</code>, <code>useFocusTrap</code>,{' '}
+                <code>useOfflineQueue</code>, <code>useSignedUrlCache</code>).
               </p>
             </div>
 
@@ -337,7 +340,7 @@ export const ComponentDirectory: Story = {
 
         {/* ── Component Domains ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.24–v0.30 Complete)</SectionTitle>
+          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.37.0 Complete)</SectionTitle>
 
           <Section
             emoji="⚙️"
@@ -354,10 +357,10 @@ export const ComponentDirectory: Story = {
             title="Forms & Input Controls"
             tierBadge="@abeta.dev/ui"
             items={[
-              'AsyncSelect', 'Button', 'ButtonGroup', 'Checkbox', 'Chip', 'ChipGroup', 'Combobox',
-              'Field', 'FileUpload', 'FilterSelect', 'Form', 'Input', 'InputGroup', 'InputOtp', 'Label',
-              'MultiSelect', 'NativeSelect', 'RadioGroup', 'RangeInputs', 'RangeSlider', 'SearchField', 'Select',
-              'SkillTagCloud', 'Slider', 'Switch', 'Textarea', 'Toggle', 'ToggleGroup',
+              'AsyncCombobox', 'AsyncSelect', 'Button', 'ButtonGroup', 'Checkbox', 'Chip', 'ChipGroup', 'Combobox',
+              'CountryPicker', 'Field', 'FileUpload', 'FilterSelect', 'Form', 'Input', 'InputGroup', 'InputOtp', 'Label',
+              'MultiSelect', 'NativeSelect', 'PercentageSplitEditor', 'RadioGroup', 'RangeInputs', 'RangeSlider',
+              'SearchField', 'Select', 'SkillTagCloud', 'Slider', 'Switch', 'Textarea', 'Toggle', 'ToggleGroup',
             ]}
           />
 
@@ -367,9 +370,9 @@ export const ComponentDirectory: Story = {
             tierBadge="@abeta.dev/ui"
             items={[
               'Accordion', 'ActiveFilterBadge', 'AmountSummaryCard', 'Avatar', 'Badge', 'Carousel',
-              'Chart', 'Collapsible', 'DataSheet', 'DataTable', 'ImageViewer', 'InfoList', 'KPICard',
+              'Chart', 'Collapsible', 'DataSheet', 'DataTable', 'DeltaPill', 'ImageViewer', 'InfoList', 'KPICard',
               'LineItemsCard', 'LinkPreviewCard', 'MarkdownInline', 'MetricTicker', 'PaymentLedger', 'PdfCanvasViewer', 'PdfViewer',
-              'QuotaCard', 'RagBadge', 'StatusBadge', 'Table', 'Timeline',
+              'QuotaCard', 'RagBadge', 'Sparkline', 'StatusBadge', 'Table', 'Timeline',
             ]}
           />
 
@@ -443,6 +446,10 @@ npm install @abeta.dev/india @abeta.dev/auth @abeta.dev/push @abeta.dev/analytic
             <CodeBlock>{`/* Option A: Tailwind CSS v4 */
 @import "tailwindcss";
 @import "@abeta.dev/ui/theme.css"; /* or @abeta.dev/ui/tokens-base.css */
+/* Per-leaf @source (recommended for minimal CSS): */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/button";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
+/* Or full-barrel @source: */
 @source "../node_modules/@abeta.dev/ui";
 
 /* Option B: Zero-Tailwind apps (in src/main.tsx) */

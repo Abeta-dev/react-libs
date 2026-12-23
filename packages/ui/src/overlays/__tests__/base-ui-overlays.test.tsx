@@ -296,6 +296,215 @@ describe("Base UI Overlays & Native Toast — Composition, Keyboard, SSR & WCAG 
       await user.keyboard("{Escape}");
     });
 
+    it("preserves Radix dismissal guards, asChild DialogClose preventDefault, AlertDialog backdrop lock, and menu onSelect preventDefault", async () => {
+      const user = userEvent.setup();
+      const onEscapeBlocked = vi.fn((event: KeyboardEvent) => {
+        event.preventDefault();
+      });
+      const onOutsideBlocked = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+      const onMenuItemSelect = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+      const onMenubarSelect = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+
+      render(
+        <div>
+          <button type="button" data-testid="outside-el">
+            Outside
+          </button>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <button type="button">Guarded Dialog</button>
+            </DialogTrigger>
+            <DialogContent
+              onEscapeKeyDown={onEscapeBlocked}
+              onPointerDownOutside={onOutsideBlocked}
+            >
+              <DialogHeader>
+                <DialogTitle>Guarded Modal</DialogTitle>
+                <DialogDescription>Protected dismissal modal</DialogDescription>
+              </DialogHeader>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.preventDefault();
+                  }}
+                >
+                  Stay Open
+                </button>
+              </DialogClose>
+            </DialogContent>
+          </Dialog>
+
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button type="button">Open Locked Alert</button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Irreversible Action</AlertDialogTitle>
+                <AlertDialogDescription>Backdrop click must not dismiss.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Abort</AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button">Guarded Menu</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onSelect={onMenuItemSelect}>Keep Menu Open</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Menubar>
+            <MenubarMenu>
+              <MenubarTrigger>Tools</MenubarTrigger>
+              <MenubarContent>
+                <MenubarItem onSelect={onMenubarSelect}>Stay Open Tool</MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>
+        </div>
+      );
+
+      // Guarded Dialog: Escape, outside pointerdown, and asChild DialogClose preventDefault all keep it open
+      await user.click(screen.getByRole("button", { name: "Guarded Dialog" }));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+      await user.keyboard("{Escape}");
+      expect(onEscapeBlocked).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Stay Open" }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      fireEvent.pointerDown(screen.getByTestId("outside-el"));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      // AlertDialog stays open on outside pointer press
+      await user.click(screen.getByRole("button", { name: "Open Locked Alert" }));
+      expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+      fireEvent.pointerDown(screen.getByTestId("outside-el"));
+      fireEvent.click(screen.getByTestId("outside-el"));
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Abort" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+
+      // DropdownMenuItem onSelect preventDefault keeps menu open
+      await user.click(screen.getByRole("button", { name: "Guarded Menu" }));
+      const keepItem = await screen.findByRole("menuitem", { name: "Keep Menu Open" });
+      await user.click(keepItem);
+      expect(onMenuItemSelect).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("menuitem", { name: "Keep Menu Open" })).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      // MenubarItem onSelect preventDefault (nativeEvent) keeps menu open
+      await user.click(screen.getByRole("menuitem", { name: "Tools" }));
+      const toolItem = await screen.findByRole("menuitem", { name: "Stay Open Tool" });
+      await user.click(toolItem);
+      expect(onMenubarSelect).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("menuitem", { name: "Stay Open Tool" })).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+    });
+
+    it("handles Select empty value placeholder & prototype keys, Slider uncontrolled readOnly toggle, and ScrollArea viewportRef & hoisted ScrollBar", async () => {
+      const user = userEvent.setup();
+      const viewportRef = React.createRef<HTMLDivElement>();
+      const onCommit = vi.fn();
+
+      function Harness() {
+        const [readOnly, setReadOnly] = React.useState(false);
+        return (
+          <div>
+            <Select value="">
+              <SelectTrigger aria-label="Empty Select">
+                <SelectValue placeholder="Pick something" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="constructor">Constructor Option</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select defaultValue="constructor">
+              <SelectTrigger aria-label="Prototype Key Select">
+                <SelectValue placeholder="Fallback" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="constructor">Constructor Option</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <button type="button" onClick={() => setReadOnly((r) => !r)}>
+              Toggle ReadOnly
+            </button>
+            <Slider
+              defaultValue={[20]}
+              min={0}
+              max={100}
+              step={10}
+              readOnly={readOnly}
+              inverted
+              thumbLabels={["Locked Slider"]}
+              onValueCommit={onCommit}
+            />
+
+            <ScrollArea viewportRef={viewportRef} type="always" orientation="vertical">
+              <div>Viewport body</div>
+              <ScrollBar orientation="vertical" data-testid="custom-vbar" />
+            </ScrollArea>
+          </div>
+        );
+      }
+
+      const { container } = render(<Harness />);
+
+      expect(screen.getByRole("combobox", { name: "Empty Select" })).toHaveTextContent(
+        "Pick something"
+      );
+      expect(screen.getByRole("combobox", { name: "Prototype Key Select" })).toHaveTextContent(
+        "Constructor Option"
+      );
+
+      // ScrollArea forwards viewportRef and hoists explicit ScrollBar without duplicating vertical bars
+      expect(viewportRef.current).toBeInstanceOf(HTMLDivElement);
+      expect(
+        container.querySelectorAll('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]')
+      ).toHaveLength(1);
+      expect(screen.getByTestId("custom-vbar")).toBeInTheDocument();
+      expect(viewportRef.current?.contains(screen.getByTestId("custom-vbar"))).toBe(false);
+
+      // Slider preserves uncontrolled value across readOnly toggle and fires onValueCommit
+      const slider = screen.getByRole("slider", { name: "Locked Slider" });
+      expect(slider.closest("[data-inverted]")).not.toBeNull();
+      slider.focus();
+      await user.keyboard("{ArrowUp}");
+      expect(slider).toHaveAttribute("aria-valuenow", "30");
+      expect(onCommit).toHaveBeenCalledWith([30]);
+
+      await user.click(screen.getByRole("button", { name: "Toggle ReadOnly" }));
+      expect(slider).toHaveAttribute("aria-valuenow", "30");
+      slider.focus();
+      await user.keyboard("{ArrowUp}");
+      expect(slider).toHaveAttribute("aria-valuenow", "30");
+    });
+
     it("supports multi-thumb Slider keyboard steps and ContextMenu / HoverCard / Tooltip triggers", async () => {
       const user = userEvent.setup();
       const onSliderChange = vi.fn();
@@ -436,6 +645,93 @@ describe("Base UI Overlays & Native Toast — Composition, Keyboard, SSR & WCAG 
       fireEvent.pointerMove(alertToast, { clientX: 60, clientY: 0 });
       fireEvent.pointerUp(alertToast, { clientX: 60, clientY: 0 });
       expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it("preserves Toast remaining duration across inline onOpenChange re-renders, hover+focus overlap, pointerCancel, reopen, 32-bit durations, and asChild", () => {
+      vi.useFakeTimers();
+      const closedCalls: boolean[] = [];
+
+      function RerenderableToast({ tick, open, duration }: { tick: number; open: boolean; duration: number }) {
+        return (
+          <ToastProvider duration={duration} swipeDirection="right" swipeThreshold={40}>
+            <Toast
+              open={open}
+              onOpenChange={(next) => {
+                closedCalls.push(next);
+              }}
+              data-tick={tick}
+            >
+              <ToastTitle>Tick {tick}</ToastTitle>
+            </Toast>
+            <ToastViewport />
+          </ToastProvider>
+        );
+      }
+
+      const { rerender } = render(<RerenderableToast tick={1} open duration={2000} />);
+      expect(screen.getByRole("status").closest("li")).toHaveAttribute("data-state", "open");
+
+      // Advance 1200ms then re-render with fresh inline onOpenChange: timer must NOT reset to 2000ms
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+      rerender(<RerenderableToast tick={2} open duration={2000} />);
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(closedCalls).toEqual([false]);
+
+      // Hover + focus overlap: leaving pointer while still focused keeps toast paused
+      closedCalls.length = 0;
+      rerender(<RerenderableToast tick={3} open={false} duration={1500} />);
+      rerender(<RerenderableToast tick={4} open duration={1500} />);
+      const reopenedToast = screen.getByRole("status").closest("li")!;
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      fireEvent.pointerEnter(reopenedToast);
+      fireEvent.focus(reopenedToast);
+      fireEvent.pointerLeave(reopenedToast);
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(closedCalls).toEqual([]);
+
+      fireEvent.blur(reopenedToast, { relatedTarget: null });
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      expect(closedCalls).toEqual([false]);
+
+      // Pointer cancel resets swipe cleanly without closing
+      closedCalls.length = 0;
+      rerender(<RerenderableToast tick={5} open duration={3_000_000_000} />);
+      const longToast = screen.getByRole("status").closest("li")!;
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(closedCalls).toEqual([]);
+      fireEvent.pointerDown(longToast, { button: 0, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(longToast, { clientX: 70, clientY: 0 });
+      fireEvent.pointerCancel(longToast, { clientX: 70, clientY: 0 });
+      expect(longToast).toHaveAttribute("data-swipe", "cancel");
+      expect(closedCalls).toEqual([]);
+
+      // Toast asChild slots directly onto custom element
+      const { container } = render(
+        <ToastProvider duration={0}>
+          <Toast open asChild>
+            <article data-testid="slotted-toast">
+              <ToastTitle>Slotted</ToastTitle>
+            </article>
+          </Toast>
+          <ToastViewport />
+        </ToastProvider>
+      );
+      const slotted = screen.getByTestId("slotted-toast");
+      expect(slotted.tagName).toBe("ARTICLE");
+      expect(slotted).toHaveAttribute("role", "status");
+      expect(container.querySelector("article[data-state='open']")).toBe(slotted);
     });
   });
 
