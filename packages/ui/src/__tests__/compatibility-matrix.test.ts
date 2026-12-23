@@ -141,7 +141,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
   });
 
   it("ignores JSDoc and line-comment import examples without mangling URL strings", () => {
-    const peers = new Set(["pdfjs-dist", "@radix-ui/react-slot", "react-pdf"]);
+    const peers = new Set(["pdfjs-dist", "@radix-ui/react-dialog", "react-pdf"]);
     const sample = [
       "/**",
       ' * Example: `import * as pdfjsLib from "pdfjs-dist"`',
@@ -152,8 +152,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     ].join("\n");
     expect([...extractOptionalPeersFromSource(sample, peers)]).toEqual([]);
 
-    const withRealImport = `${sample}\nimport { Slot } from "@radix-ui/react-slot";\n`;
-    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-slot"]);
+    const withRealImport = `${sample}\nimport * as DialogPrimitive from "@radix-ui/react-dialog";\n`;
+    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-dialog"]);
   });
 
   it("verifies compiled ./pdf-canvas JS and .d.ts have zero static optional peer or Radix imports", () => {
@@ -169,7 +169,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     expect([...extractOptionalPeersFromFile(dtsPath, optionalPeers)]).toEqual([]);
   });
 
-  it("exposes ./error-state, ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {
+  it("exposes ./error-state, ./mobile-bottom-nav, ./skeleton, ./textarea, and ./label as zero-Radix leaves", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -184,6 +184,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       "./error-boundary",
       "./error-state",
       "./install-pwa-banner",
+      "./label",
       "./mobile-bottom-nav",
       "./network-status-banner",
       "./skeleton",
@@ -193,9 +194,6 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
     }
-
-    expect(UI_PKG.exports["./label"], "Missing export ./label in packages/ui/package.json").toBeDefined();
-    expect([...(tableMap.get("./label") ?? [])]).toEqual(["@radix-ui/react-label"]);
 
     const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/mobile-bottom-nav/index.js"));
     if (hasCompiledDist) {
@@ -208,16 +206,68 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
         ]);
         expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
       }
+    }
+  });
 
-      const labelTarget = UI_PKG.exports["./label"];
-      if (labelTarget && typeof labelTarget !== "string") {
-        const labelActual = new Set([
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.default), optionalPeers),
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.types), optionalPeers),
-        ]);
-        expect([...labelActual], "./label must only import @radix-ui/react-label").toEqual([
-          "@radix-ui/react-label",
-        ]);
+  it("exposes all 20 Phase 1 native zero-Radix primitive leaves cleanly and retains strictly 13 Radix optional peers", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const remainingRadixPeers = Object.keys(UI_PKG.peerDependencies).filter((dep) =>
+      dep.startsWith("@radix-ui/")
+    );
+    expect(remainingRadixPeers).toHaveLength(13);
+
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+    const nativeZeroRadixLeaves = [
+      "./accordion",
+      "./aspect-ratio",
+      "./avatar",
+      "./breadcrumb",
+      "./button",
+      "./button-group",
+      "./checkbox",
+      "./collapsible",
+      "./copy-button",
+      "./field",
+      "./input-group",
+      "./item",
+      "./label",
+      "./progress",
+      "./radio-group",
+      "./separator",
+      "./switch",
+      "./tabs",
+      "./toggle",
+      "./toggle-group",
+    ] as const;
+
+    for (const sub of nativeZeroRadixLeaves) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
+    }
+
+    const hasCompiledDist =
+      existsSync(join(UI_PKG_DIR, "dist/leaves/button/index.js")) &&
+      existsSync(join(UI_PKG_DIR, "dist/leaves/accordion/index.js"));
+    if (hasCompiledDist) {
+      for (const sub of nativeZeroRadixLeaves) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        for (const rel of [
+          target.import.default,
+          target.import.types,
+          target.require.default,
+          target.require.types,
+        ]) {
+          const content = stripJsComments(readFileSync(join(UI_PKG_DIR, rel), "utf8"));
+          expect(content, `${rel} must contain ZERO @radix-ui/* imports`).not.toMatch(
+            /(?:from\s+|import\s+|require\()['"]@radix-ui\//
+          );
+        }
       }
     }
   });

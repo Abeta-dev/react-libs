@@ -780,7 +780,7 @@
       "version": "0.36.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 38 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 61 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with native zero-Radix core primitives and optional Radix overlay/widget peers (zero heavy optional peers in root barrel, 58 zero-Radix leaf subpaths, 13 remaining optional Radix peers), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -793,33 +793,8 @@
           "optional": false
         },
         {
-          "name": "@radix-ui/react-accordion",
-          "range": "^1.2.12",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-alert-dialog",
           "range": "^1.1.15",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-aspect-ratio",
-          "range": "^1.1.8",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-avatar",
-          "range": "^1.1.11",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-checkbox",
-          "range": "^1.3.3",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-collapsible",
-          "range": "^1.1.12",
           "optional": true
         },
         {
@@ -843,11 +818,6 @@
           "optional": true
         },
         {
-          "name": "@radix-ui/react-label",
-          "range": "^2.1.8",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-menubar",
           "range": "^1.1.16",
           "optional": true
@@ -863,16 +833,6 @@
           "optional": true
         },
         {
-          "name": "@radix-ui/react-progress",
-          "range": "^1.1.8",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-radio-group",
-          "range": "^1.3.8",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-scroll-area",
           "range": "^1.2.10",
           "optional": true
@@ -883,43 +843,13 @@
           "optional": true
         },
         {
-          "name": "@radix-ui/react-separator",
-          "range": "^1.1.8",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-slider",
           "range": "^1.3.6",
           "optional": true
         },
         {
-          "name": "@radix-ui/react-slot",
-          "range": "^1.2.4",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-switch",
-          "range": "^1.2.6",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-tabs",
-          "range": "^1.1.13",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-toast",
           "range": "^1.2.7",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-toggle",
-          "range": "^1.1.10",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-toggle-group",
-          "range": "^1.1.11",
           "optional": true
         },
         {
@@ -1020,7 +950,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 892,
+          "symbolCount": 930,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1028,8 +958,16 @@
             "AccessibleTabItem",
             "Accordion",
             "AccordionContent",
+            "AccordionContentProps",
+            "AccordionHeader",
+            "AccordionHeaderProps",
             "AccordionItem",
+            "AccordionItemProps",
+            "AccordionMultipleProps",
+            "AccordionProps",
+            "AccordionSingleProps",
             "AccordionTrigger",
+            "AccordionTriggerProps",
             "ActiveFilterBadge",
             "ActiveFilterBadgeProps",
             "Alert",
@@ -1062,14 +1000,18 @@
             "AppSplashScreen",
             "AppSplashScreenProps",
             "AspectRatio",
+            "AspectRatioProps",
             "AsyncCombobox",
             "AsyncComboboxLabels",
             "AsyncComboboxOption",
             "AsyncComboboxProps",
             "Avatar",
             "AvatarFallback",
+            "AvatarFallbackProps",
             "AvatarGroup",
             "AvatarImage",
+            "AvatarImageProps",
+            "AvatarProps",
             "Badge",
             "BadgeProps",
             "Banner",
@@ -1102,6 +1044,10 @@
             "CardSeparator",
             "CardTitle",
             "Checkbox",
+            "CheckboxIndicator",
+            "CheckboxIndicatorProps",
+            "CheckboxProps",
+            "CheckedState",
             "CheckpointItem",
             "CheckpointRunner",
             "CheckpointRunnerProps",
@@ -1117,7 +1063,10 @@
             "CollapsibleCardContent",
             "CollapsibleCardTrigger",
             "CollapsibleContent",
+            "CollapsibleContentProps",
+            "CollapsibleProps",
             "CollapsibleTrigger",
+            "CollapsibleTriggerProps",
             "CompensationRangeDisplay",
             "CompensationRangeDisplayProps",
             "ComposerCommandItem",
@@ -1287,6 +1236,7 @@
             "HoverCardContent",
             "HoverCardTrigger",
             "ISO_COUNTRY_CODES",
+            "ImageLoadingStatus",
             "ImageViewer",
             "ImageViewerProps",
             "ImpersonationBanner",
@@ -1338,6 +1288,7 @@
             "KbdShortcut",
             "KeyedAsyncResourceState",
             "Label",
+            "LabelProps",
             "LanguageOption",
             "LanguageToggle",
             "LanguageToggleProps",
@@ -1519,7 +1470,11 @@
             "RadarSweep",
             "RadarSweepProps",
             "RadioGroup",
+            "RadioGroupIndicator",
+            "RadioGroupIndicatorProps",
             "RadioGroupItem",
+            "RadioGroupItemProps",
+            "RadioGroupProps",
             "RagBadge",
             "RagBadgeProps",
             "RagTone",
@@ -1578,6 +1533,7 @@
             "SelectValue",
             "SensitiveDataType",
             "Separator",
+            "SeparatorProps",
             "ServerClockOffsetOptions",
             "ServerClockOffsetSnapshot",
             "ServerClockOffsetTracker",
@@ -1663,6 +1619,9 @@
             "StorageLike",
             "SupportedLanguage",
             "Switch",
+            "SwitchProps",
+            "SwitchThumb",
+            "SwitchThumbProps",
             "SyncOutcome",
             "TabPanelAriaProps",
             "Table",
@@ -1676,8 +1635,12 @@
             "TableRow",
             "Tabs",
             "TabsContent",
+            "TabsContentProps",
             "TabsList",
+            "TabsListProps",
+            "TabsProps",
             "TabsTrigger",
+            "TabsTriggerProps",
             "TemplateSegment",
             "TemplateVariableMap",
             "TemplateVariableToken",
@@ -1704,6 +1667,11 @@
             "Toggle",
             "ToggleGroup",
             "ToggleGroupItem",
+            "ToggleGroupItemProps",
+            "ToggleGroupMultipleProps",
+            "ToggleGroupProps",
+            "ToggleGroupSingleProps",
+            "ToggleProps",
             "Tooltip",
             "TooltipArrow",
             "TooltipContent",
@@ -2545,9 +2513,12 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1,
+          "symbolCount": 4,
           "symbols": [
-            "Switch"
+            "Switch",
+            "SwitchProps",
+            "SwitchThumb",
+            "SwitchThumbProps"
           ]
         },
         {
@@ -2556,12 +2527,16 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 4,
+          "symbolCount": 8,
           "symbols": [
             "Tabs",
             "TabsContent",
+            "TabsContentProps",
             "TabsList",
-            "TabsTrigger"
+            "TabsListProps",
+            "TabsProps",
+            "TabsTrigger",
+            "TabsTriggerProps"
           ]
         },
         {
@@ -3195,9 +3170,10 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1,
+          "symbolCount": 2,
           "symbols": [
-            "Label"
+            "Label",
+            "LabelProps"
           ]
         },
         {
@@ -3356,6 +3332,213 @@
             "SectionAnchorBar",
             "SectionAnchorBarProps",
             "SectionAnchorItem"
+          ]
+        },
+        {
+          "subpath": "./accordion",
+          "importPath": "@abeta.dev/ui/accordion",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 12,
+          "symbols": [
+            "Accordion",
+            "AccordionContent",
+            "AccordionContentProps",
+            "AccordionHeader",
+            "AccordionHeaderProps",
+            "AccordionItem",
+            "AccordionItemProps",
+            "AccordionMultipleProps",
+            "AccordionProps",
+            "AccordionSingleProps",
+            "AccordionTrigger",
+            "AccordionTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./aspect-ratio",
+          "importPath": "@abeta.dev/ui/aspect-ratio",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "AspectRatio",
+            "AspectRatioProps"
+          ]
+        },
+        {
+          "subpath": "./avatar",
+          "importPath": "@abeta.dev/ui/avatar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 9,
+          "symbols": [
+            "Avatar",
+            "AvatarFallback",
+            "AvatarFallbackProps",
+            "AvatarGroup",
+            "AvatarImage",
+            "AvatarImageProps",
+            "AvatarProps",
+            "ImageLoadingStatus",
+            "avatarVariants"
+          ]
+        },
+        {
+          "subpath": "./breadcrumb",
+          "importPath": "@abeta.dev/ui/breadcrumb",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 7,
+          "symbols": [
+            "Breadcrumb",
+            "BreadcrumbEllipsis",
+            "BreadcrumbItem",
+            "BreadcrumbLink",
+            "BreadcrumbList",
+            "BreadcrumbPage",
+            "BreadcrumbSeparator"
+          ]
+        },
+        {
+          "subpath": "./button-group",
+          "importPath": "@abeta.dev/ui/button-group",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "ButtonGroup",
+            "ButtonGroupSeparator",
+            "ButtonGroupText",
+            "buttonGroupVariants"
+          ]
+        },
+        {
+          "subpath": "./checkbox",
+          "importPath": "@abeta.dev/ui/checkbox",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "Checkbox",
+            "CheckboxIndicator",
+            "CheckboxIndicatorProps",
+            "CheckboxProps",
+            "CheckedState"
+          ]
+        },
+        {
+          "subpath": "./collapsible",
+          "importPath": "@abeta.dev/ui/collapsible",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 9,
+          "symbols": [
+            "Collapsible",
+            "CollapsibleCard",
+            "CollapsibleCardContent",
+            "CollapsibleCardTrigger",
+            "CollapsibleContent",
+            "CollapsibleContentProps",
+            "CollapsibleProps",
+            "CollapsibleTrigger",
+            "CollapsibleTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./item",
+          "importPath": "@abeta.dev/ui/item",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 10,
+          "symbols": [
+            "Item",
+            "ItemActions",
+            "ItemContent",
+            "ItemDescription",
+            "ItemFooter",
+            "ItemGroup",
+            "ItemHeader",
+            "ItemMedia",
+            "ItemSeparator",
+            "ItemTitle"
+          ]
+        },
+        {
+          "subpath": "./progress",
+          "importPath": "@abeta.dev/ui/progress",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "Progress",
+            "ProgressProps"
+          ]
+        },
+        {
+          "subpath": "./radio-group",
+          "importPath": "@abeta.dev/ui/radio-group",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "RadioGroup",
+            "RadioGroupIndicator",
+            "RadioGroupIndicatorProps",
+            "RadioGroupItem",
+            "RadioGroupItemProps",
+            "RadioGroupProps"
+          ]
+        },
+        {
+          "subpath": "./separator",
+          "importPath": "@abeta.dev/ui/separator",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "Separator",
+            "SeparatorProps"
+          ]
+        },
+        {
+          "subpath": "./toggle",
+          "importPath": "@abeta.dev/ui/toggle",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "Toggle",
+            "ToggleProps",
+            "toggleVariants"
+          ]
+        },
+        {
+          "subpath": "./toggle-group",
+          "importPath": "@abeta.dev/ui/toggle-group",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "ToggleGroup",
+            "ToggleGroupItem",
+            "ToggleGroupItemProps",
+            "ToggleGroupMultipleProps",
+            "ToggleGroupProps",
+            "ToggleGroupSingleProps"
           ]
         },
         {
@@ -3627,11 +3810,6 @@
         {
           "name": "@radix-ui/react-dialog",
           "range": "^1.1.15",
-          "optional": false
-        },
-        {
-          "name": "@radix-ui/react-slot",
-          "range": "^1.2.4",
           "optional": false
         },
         {

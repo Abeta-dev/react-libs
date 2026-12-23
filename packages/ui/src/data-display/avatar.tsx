@@ -1,10 +1,19 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import * as AvatarPrimitive from "@radix-ui/react-avatar"
-import { cva, type VariantProps } from "class-variance-authority"
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "../lib/utils"
+import { useIsoLayoutEffect } from "../lib/primitive-utils";
+import { cn } from "../lib/utils";
+
+export type ImageLoadingStatus = "idle" | "loading" | "loaded" | "error";
+
+interface AvatarContextValue {
+  imageLoadingStatus: ImageLoadingStatus;
+  onImageLoadingStatusChange: (status: ImageLoadingStatus) => void;
+}
+
+const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
 // ── Size CVA ──────────────────────────────────────────────────────────────────
 const avatarVariants = cva(
@@ -21,54 +30,183 @@ const avatarVariants = cva(
     },
     defaultVariants: { size: "default" },
   }
-)
+);
+
+export interface AvatarProps
+  extends React.HTMLAttributes<HTMLSpanElement>,
+    VariantProps<typeof avatarVariants> {}
 
 // ── Avatar root ────────────────────────────────────────────────────────────────
-const Avatar = React.forwardRef<
-  React.ComponentRef<typeof AvatarPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root> &
-    VariantProps<typeof avatarVariants>
->(({ className, size, ...props }, ref) => (
-  <AvatarPrimitive.Root
-    ref={ref}
-    className={cn(avatarVariants({ size }), className)}
-    {...props}
-  />
-))
-Avatar.displayName = AvatarPrimitive.Root.displayName
+const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
+  ({ className, size, ...props }, ref) => {
+    const [imageLoadingStatus, setImageLoadingStatus] =
+      React.useState<ImageLoadingStatus>("idle");
+
+    const contextValue = React.useMemo<AvatarContextValue>(
+      () => ({
+        imageLoadingStatus,
+        onImageLoadingStatusChange: setImageLoadingStatus,
+      }),
+      [imageLoadingStatus]
+    );
+
+    return (
+      <AvatarContext.Provider value={contextValue}>
+        <span
+          ref={ref}
+          className={cn(avatarVariants({ size }), className)}
+          {...props}
+        />
+      </AvatarContext.Provider>
+    );
+  }
+);
+Avatar.displayName = "Avatar";
+
+function useImageLoadingStatus(
+  src: string | Blob | undefined,
+  referrerPolicy?: React.HTMLAttributeReferrerPolicy | undefined,
+  crossOrigin?: React.ImgHTMLAttributes<HTMLImageElement>["crossOrigin"]
+): ImageLoadingStatus {
+  const [loadingStatus, setLoadingStatus] =
+    React.useState<ImageLoadingStatus>("idle");
+
+  useIsoLayoutEffect(() => {
+    if (!src || typeof src !== "string") {
+      setLoadingStatus("error");
+      return undefined;
+    }
+
+    let isMounted = true;
+    const image = new window.Image();
+
+    const updateStatus = (status: ImageLoadingStatus) => () => {
+      if (!isMounted) return;
+      setLoadingStatus(status);
+    };
+
+    setLoadingStatus("loading");
+    image.onload = updateStatus("loaded");
+    image.onerror = updateStatus("error");
+    if (referrerPolicy) {
+      image.referrerPolicy = referrerPolicy;
+    }
+    if (crossOrigin !== undefined) {
+      image.crossOrigin = crossOrigin;
+    }
+    image.src = src;
+
+    if (image.complete && image.naturalWidth > 0) {
+      setLoadingStatus("loaded");
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [src, referrerPolicy, crossOrigin]);
+
+  return loadingStatus;
+}
+
+export interface AvatarImageProps
+  extends React.ImgHTMLAttributes<HTMLImageElement> {
+  /** Callback invoked when the image loading state transitions. */
+  onLoadingStatusChange?: ((status: ImageLoadingStatus) => void) | undefined;
+}
 
 // ── AvatarImage ───────────────────────────────────────────────────────────────
-const AvatarImage = React.forwardRef<
-  React.ComponentRef<typeof AvatarPrimitive.Image>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Image
-    ref={ref}
-    className={cn("aspect-square h-full w-full object-cover", className)}
-    {...props}
-  />
-))
-AvatarImage.displayName = AvatarPrimitive.Image.displayName
+const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
+  (
+    {
+      className,
+      src,
+      referrerPolicy,
+      crossOrigin,
+      onLoadingStatusChange,
+      alt = "",
+      ...props
+    },
+    ref
+  ) => {
+    const context = React.useContext(AvatarContext);
+    const loadingStatus = useImageLoadingStatus(src, referrerPolicy, crossOrigin);
+    const handleStatusChangeRef = React.useRef(onLoadingStatusChange);
+
+    useIsoLayoutEffect(() => {
+      handleStatusChangeRef.current = onLoadingStatusChange;
+    }, [onLoadingStatusChange]);
+
+    useIsoLayoutEffect(() => {
+      if (loadingStatus !== "idle") {
+        handleStatusChangeRef.current?.(loadingStatus);
+        context?.onImageLoadingStatusChange(loadingStatus);
+      }
+    }, [loadingStatus, context]);
+
+    if (loadingStatus !== "loaded") {
+      return null;
+    }
+
+    return (
+      <img
+        ref={ref}
+        src={src}
+        alt={alt}
+        referrerPolicy={referrerPolicy}
+        crossOrigin={crossOrigin}
+        className={cn("aspect-square h-full w-full object-cover", className)}
+        {...props}
+      />
+    );
+  }
+);
+AvatarImage.displayName = "AvatarImage";
+
+export interface AvatarFallbackProps
+  extends React.HTMLAttributes<HTMLSpanElement> {
+  /** Optional delay in milliseconds before rendering the fallback to avoid flash. */
+  delayMs?: number | undefined;
+}
 
 // ── AvatarFallback ────────────────────────────────────────────────────────────
 // Font-size inherits from the Avatar root's size token (text-xs → text-lg)
-const AvatarFallback = React.forwardRef<
-  React.ComponentRef<typeof AvatarPrimitive.Fallback>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Fallback
-    ref={ref}
-    className={cn(
-      "flex h-full w-full items-center justify-center rounded-full",
-      "bg-muted font-medium text-muted-foreground select-none",
-      // Inherit font-size from parent Avatar size token
-      "text-[1em]",
-      className
-    )}
-    {...props}
-  />
-))
-AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName
+const AvatarFallback = React.forwardRef<HTMLSpanElement, AvatarFallbackProps>(
+  ({ className, delayMs, ...props }, ref) => {
+    const context = React.useContext(AvatarContext);
+    const [canRender, setCanRender] = React.useState(
+      delayMs === undefined || delayMs <= 0
+    );
+
+    React.useEffect(() => {
+      if (delayMs === undefined || delayMs <= 0) {
+        setCanRender(true);
+        return undefined;
+      }
+      setCanRender(false);
+      const timerId = window.setTimeout(() => setCanRender(true), delayMs);
+      return () => window.clearTimeout(timerId);
+    }, [delayMs]);
+
+    if (!canRender || context?.imageLoadingStatus === "loaded") {
+      return null;
+    }
+
+    return (
+      <span
+        ref={ref}
+        className={cn(
+          "flex h-full w-full items-center justify-center rounded-full",
+          "bg-muted font-medium text-muted-foreground select-none",
+          // Inherit font-size from parent Avatar size token
+          "text-[1em]",
+          className
+        )}
+        {...props}
+      />
+    );
+  }
+);
+AvatarFallback.displayName = "AvatarFallback";
 
 // ── AvatarGroup ───────────────────────────────────────────────────────────────
 /**
@@ -87,25 +225,32 @@ function AvatarGroup({
   children,
   ...props
 }: React.ComponentProps<"div"> & { max?: number }) {
-  const childArray = React.Children.toArray(children)
-  const visible = max ? childArray.slice(0, max) : childArray
-  const overflow = max ? childArray.length - max : 0
+  const childArray = React.Children.toArray(children);
+  const visible = max ? childArray.slice(0, max) : childArray;
+  const overflow = max ? childArray.length - max : 0;
 
   return (
     <div
-      className={cn("flex items-center -space-x-2.5 rtl:space-x-reverse", className)}
+      className={cn(
+        "flex items-center -space-x-2.5 rtl:space-x-reverse",
+        className
+      )}
       {...props}
     >
       {visible.map((child, i) =>
         React.isValidElement(child)
-          ? React.cloneElement(child as React.ReactElement<Record<string, unknown>>, {
-              key: i,
-              className: cn(
-                (child as React.ReactElement<{ className?: string }>).props.className,
-                // Ring creates a gap between overlapping avatars
-                "ring-2 ring-background"
-              ),
-            })
+          ? React.cloneElement(
+              child as React.ReactElement<Record<string, unknown>>,
+              {
+                key: i,
+                className: cn(
+                  (child as React.ReactElement<{ className?: string }>).props
+                    .className,
+                  // Ring creates a gap between overlapping avatars
+                  "ring-2 ring-background"
+                ),
+              }
+            )
           : child
       )}
       {overflow > 0 && (
@@ -120,7 +265,7 @@ function AvatarGroup({
         </div>
       )}
     </div>
-  )
+  );
 }
 
-export { Avatar, AvatarImage, AvatarFallback, AvatarGroup, avatarVariants }
+export { Avatar, AvatarImage, AvatarFallback, AvatarGroup, avatarVariants };

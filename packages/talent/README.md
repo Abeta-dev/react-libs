@@ -13,7 +13,7 @@ Interactive assessment, candidate evaluation, verifiable proof-of-work certifica
 ## Installation
 
 ```bash
-npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @radix-ui/react-slot @radix-ui/react-dialog lucide-react
+npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @radix-ui/react-dialog lucide-react
 ```
 
 Ensure compatible React peers are installed (npm 7+ and pnpm auto-install non-optional peer dependencies; list them explicitly under `--legacy-peer-deps` or Yarn PnP):

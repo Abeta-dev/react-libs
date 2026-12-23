@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1760,
-    "edges": 2601,
-    "ragChunks": 132,
+    "nodes": 1779,
+    "edges": 2672,
+    "ragChunks": 133,
     "deprecations": 7,
     "adrs": 7,
     "groundingDocs": 4
@@ -2939,7 +2939,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 38 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 61 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with native zero-Radix core primitives and optional Radix overlay/widget peers (zero heavy optional peers in root barrel, 58 zero-Radix leaf subpaths, 13 remaining optional Radix peers), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -2974,7 +2974,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 892
+      "symbolCount": 930
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3016,6 +3016,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccordionContent",
       "type": "Symbol",
       "name": "AccordionContent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:AccordionHeader",
+      "type": "Symbol",
+      "name": "AccordionHeader",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -3583,6 +3592,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:Checkbox",
       "type": "Symbol",
       "name": "Checkbox",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CheckboxIndicator",
+      "type": "Symbol",
+      "name": "CheckboxIndicator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CheckedState",
+      "type": "Symbol",
+      "name": "CheckedState",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -4861,6 +4888,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:ISO_COUNTRY_CODES",
       "type": "Symbol",
       "name": "ISO_COUNTRY_CODES",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:ImageLoadingStatus",
+      "type": "Symbol",
+      "name": "ImageLoadingStatus",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -6406,6 +6442,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupIndicator",
+      "type": "Symbol",
+      "name": "RadioGroupIndicator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupItem",
       "type": "Symbol",
       "name": "RadioGroupItem",
@@ -7435,6 +7480,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:Switch",
       "type": "Symbol",
       "name": "Switch",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SwitchThumb",
+      "type": "Symbol",
+      "name": "SwitchThumb",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -9808,7 +9862,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1
+      "symbolCount": 4
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/tabs",
@@ -9819,7 +9873,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 4
+      "symbolCount": 8
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/slider",
@@ -11288,7 +11342,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1
+      "symbolCount": 2
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/textarea",
@@ -11412,6 +11466,149 @@
       "symbolCount": 3
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./accordion",
+      "importPath": "@abeta.dev/ui/accordion",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 12
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/aspect-ratio",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./aspect-ratio",
+      "importPath": "@abeta.dev/ui/aspect-ratio",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./avatar",
+      "importPath": "@abeta.dev/ui/avatar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 9
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./breadcrumb",
+      "importPath": "@abeta.dev/ui/breadcrumb",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 7
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./button-group",
+      "importPath": "@abeta.dev/ui/button-group",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/checkbox",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./checkbox",
+      "importPath": "@abeta.dev/ui/checkbox",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./collapsible",
+      "importPath": "@abeta.dev/ui/collapsible",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 9
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./item",
+      "importPath": "@abeta.dev/ui/item",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 10
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/progress",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./progress",
+      "importPath": "@abeta.dev/ui/progress",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/radio-group",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./radio-group",
+      "importPath": "@abeta.dev/ui/radio-group",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/separator",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./separator",
+      "importPath": "@abeta.dev/ui/separator",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/toggle",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./toggle",
+      "importPath": "@abeta.dev/ui/toggle",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/toggle-group",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./toggle-group",
+      "importPath": "@abeta.dev/ui/toggle-group",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -11481,7 +11678,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.36.0) — optional-Radix-peer Tailwind CSS v4 + Radix UI design system (zero heavy optional peers in root barrel, 38 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 61 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.36.0) — optional-Radix-peer Tailwind CSS v4 + native/Radix UI design system (zero heavy optional peers in root barrel, 13 remaining Radix overlay/slider/scroll peers, 58 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -19148,6 +19345,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionItem",
       "relation": "exports_symbol"
     },
@@ -19459,6 +19661,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Checkbox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckboxIndicator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckedState",
       "relation": "exports_symbol"
     },
     {
@@ -20169,6 +20381,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ISO_COUNTRY_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ImageLoadingStatus",
       "relation": "exports_symbol"
     },
     {
@@ -21028,6 +21245,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupIndicator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupItem",
       "relation": "exports_symbol"
     },
@@ -21599,6 +21821,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Switch",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SwitchThumb",
       "relation": "exports_symbol"
     },
     {
@@ -24637,6 +24864,11 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/switch",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SwitchThumb",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:subpath:@abeta.dev/ui/tabs",
       "relation": "exports_subpath",
@@ -26208,6 +26440,339 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/section-anchor-bar",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SectionAnchorItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Accordion",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/accordion",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AccordionTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/aspect-ratio",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/aspect-ratio",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AspectRatio",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Avatar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AvatarFallback",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AvatarGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AvatarImage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ImageLoadingStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/avatar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:avatarVariants",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Breadcrumb",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbEllipsis",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbLink",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbPage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/breadcrumb",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BreadcrumbSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ButtonGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ButtonGroupSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ButtonGroupText",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/button-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:buttonGroupVariants",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/checkbox",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/checkbox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Checkbox",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/checkbox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckboxIndicator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/checkbox",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckedState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Collapsible",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleCardContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleCardTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/collapsible",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CollapsibleTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Item",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemActions",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemMedia",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/item",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ItemTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/progress",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/progress",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Progress",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/radio-group",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/radio-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadioGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/radio-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupIndicator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/radio-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadioGroupItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/separator",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/separator",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Separator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/toggle",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Toggle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:toggleVariants",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/toggle-group",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toggle-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToggleGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toggle-group",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ToggleGroupItem",
       "relation": "exports_symbol"
     },
     {

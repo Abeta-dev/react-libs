@@ -12,7 +12,6 @@
     "@abeta.dev/core": "^0.36.0",
     "@abeta.dev/india": "^0.36.0",
     "@abeta.dev/ui": "^0.36.0",
-    "@radix-ui/react-slot": "^1.2.4",
     "lucide-react": "^0.577.0",
     "next": "^15.3.0",
     "qrcode": "^1.5.4",

@@ -13,15 +13,18 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 38 zero-Radix subpaths (35 UI component leaves incl. `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
- *     `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`, and per-leaf Tailwind v4 `@source` scanning build and typecheck
- *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
- *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
+ *     — proving all 58 zero-Radix subpaths (55 UI component leaves incl. native Button, Switch,
+ *     Checkbox, Tabs, Accordion, Label, Avatar, Progress, Separator, RadioGroup, Toggle, ToggleGroup,
+ *     Collapsible, AspectRatio, Breadcrumb, ButtonGroup, Item, Field, InputGroup, CopyButton,
+ *     `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`,
+ *     `@abeta.dev/ui/hooks`, `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`,
+ *     and per-leaf Tailwind v4 `@source` scanning build and typecheck cleanly with zero `@radix-ui/*`,
+ *     `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
  *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
  *     (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) succeed cleanly in
  *     Node ESM, Vite SSR (`vite build --ssr`), AND esbuild (`esbuild --bundle`).
  *   - Fixture 5: Standalone `@abeta.dev/talent` consumer installing ONLY its minimal peers
- *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`,
+ *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-dialog`,
  *     `lucide-react`, `react`, `react-dom`) — proving `vite build`, `vite build --ssr`, and
  *     SSR `renderToString` succeed without installing the rest of `@abeta.dev/ui`'s optional peers.
  */
@@ -364,6 +367,19 @@ const importTargets = [
   \`\${uiPkgName}/link-preview-card\`,
   \`\${uiPkgName}/composer-command-menu\`,
   \`\${uiPkgName}/section-anchor-bar\`,
+  \`\${uiPkgName}/accordion\`,
+  \`\${uiPkgName}/aspect-ratio\`,
+  \`\${uiPkgName}/avatar\`,
+  \`\${uiPkgName}/breadcrumb\`,
+  \`\${uiPkgName}/button-group\`,
+  \`\${uiPkgName}/checkbox\`,
+  \`\${uiPkgName}/collapsible\`,
+  \`\${uiPkgName}/item\`,
+  \`\${uiPkgName}/progress\`,
+  \`\${uiPkgName}/radio-group\`,
+  \`\${uiPkgName}/separator\`,
+  \`\${uiPkgName}/toggle\`,
+  \`\${uiPkgName}/toggle-group\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   indiaPkgName,
@@ -463,6 +479,19 @@ const clientEntrypoints = [
   \`\${uiPkgName}/link-preview-card\`,
   \`\${uiPkgName}/composer-command-menu\`,
   \`\${uiPkgName}/section-anchor-bar\`,
+  \`\${uiPkgName}/accordion\`,
+  \`\${uiPkgName}/aspect-ratio\`,
+  \`\${uiPkgName}/avatar\`,
+  \`\${uiPkgName}/breadcrumb\`,
+  \`\${uiPkgName}/button-group\`,
+  \`\${uiPkgName}/checkbox\`,
+  \`\${uiPkgName}/collapsible\`,
+  \`\${uiPkgName}/item\`,
+  \`\${uiPkgName}/progress\`,
+  \`\${uiPkgName}/radio-group\`,
+  \`\${uiPkgName}/separator\`,
+  \`\${uiPkgName}/toggle\`,
+  \`\${uiPkgName}/toggle-group\`,
   \`\${uiPkgName}/pdf-canvas\`,
   \`\${uiPkgName}/hooks/use-toast\`,
   \`\${indiaPkgName}/react\`,
@@ -712,7 +741,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 38 zero-Radix subpaths incl. error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 58 zero-Radix subpaths incl. native primitives, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -777,6 +806,26 @@ import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
 import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
 import { ComposerCommandMenu } from '@abeta.dev/ui/composer-command-menu';
 import { SectionAnchorBar } from '@abeta.dev/ui/section-anchor-bar';
+import { Button } from '@abeta.dev/ui/button';
+import { CopyButton } from '@abeta.dev/ui/copy-button';
+import { Field, FieldLabel } from '@abeta.dev/ui/field';
+import { InputGroup, InputGroupInput } from '@abeta.dev/ui/input-group';
+import { Label } from '@abeta.dev/ui/label';
+import { Switch } from '@abeta.dev/ui/switch';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@abeta.dev/ui/tabs';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@abeta.dev/ui/accordion';
+import { AspectRatio } from '@abeta.dev/ui/aspect-ratio';
+import { Avatar, AvatarFallback } from '@abeta.dev/ui/avatar';
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from '@abeta.dev/ui/breadcrumb';
+import { ButtonGroup } from '@abeta.dev/ui/button-group';
+import { Checkbox } from '@abeta.dev/ui/checkbox';
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@abeta.dev/ui/collapsible';
+import { Item, ItemTitle } from '@abeta.dev/ui/item';
+import { Progress } from '@abeta.dev/ui/progress';
+import { RadioGroup, RadioGroupItem } from '@abeta.dev/ui/radio-group';
+import { Separator } from '@abeta.dev/ui/separator';
+import { Toggle } from '@abeta.dev/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
 
 const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
 
@@ -853,6 +902,26 @@ export function TypecheckedZeroRadixApp() {
       <LinkPreviewCard url="https://example.com" title="Example" />
       <ComposerCommandMenu items={[{ id: 'a', label: 'Action' }]} onSelect={() => {}} />
       <SectionAnchorBar items={[{ id: 'intro', label: 'Intro' }]} activeId="intro" onSelect={() => {}} />
+      <Button asChild><a href="#ok">Native Slot Link</a></Button>
+      <CopyButton value="copy-me" />
+      <Field><FieldLabel htmlFor="f">Label</FieldLabel></Field>
+      <InputGroup><InputGroupInput aria-label="Grouped" /></InputGroup>
+      <Label htmlFor="sw">Toggle</Label>
+      <Switch id="sw" defaultChecked />
+      <Checkbox aria-label="Accept" defaultChecked="indeterminate" />
+      <RadioGroup defaultValue="a" aria-label="Choice"><RadioGroupItem value="a" aria-label="A" /></RadioGroup>
+      <Toggle aria-label="Bold" defaultPressed>B</Toggle>
+      <ToggleGroup type="single" defaultValue="l"><ToggleGroupItem value="l">L</ToggleGroupItem></ToggleGroup>
+      <Tabs defaultValue="t1"><TabsList><TabsTrigger value="t1">T1</TabsTrigger></TabsList><TabsContent value="t1">P1</TabsContent></Tabs>
+      <Accordion type="single" collapsible><AccordionItem value="i1"><AccordionTrigger>Q1</AccordionTrigger><AccordionContent>A1</AccordionContent></AccordionItem></Accordion>
+      <Collapsible><CollapsibleTrigger>More</CollapsibleTrigger><CollapsibleContent>Body</CollapsibleContent></Collapsible>
+      <AspectRatio ratio={16 / 9}><div>16:9</div></AspectRatio>
+      <Avatar><AvatarFallback>AB</AvatarFallback></Avatar>
+      <Progress value={50} aria-label="Loading" />
+      <Separator />
+      <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/">Home</BreadcrumbLink></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+      <ButtonGroup><Button>One</Button></ButtonGroup>
+      <Item><ItemTitle>Row</ItemTitle></Item>
     </main>
   );
 }
@@ -860,7 +929,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 38 zero-Radix leaves (incl. @abeta.dev/ui/error-state, @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 58 zero-Radix leaves (incl. native Button/Switch/Checkbox/Tabs/Accordion/Label/Avatar/Progress/Separator/RadioGroup/Toggle/ToggleGroup/Collapsible/AspectRatio/Breadcrumb/ButtonGroup/Item/Field/InputGroup/CopyButton, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -917,6 +986,26 @@ import { MarkdownInline } from '@abeta.dev/ui/markdown-inline';
 import { LinkPreviewCard } from '@abeta.dev/ui/link-preview-card';
 import { ComposerCommandMenu } from '@abeta.dev/ui/composer-command-menu';
 import { SectionAnchorBar } from '@abeta.dev/ui/section-anchor-bar';
+import { Button } from '@abeta.dev/ui/button';
+import { CopyButton } from '@abeta.dev/ui/copy-button';
+import { Field, FieldLabel } from '@abeta.dev/ui/field';
+import { InputGroup, InputGroupInput } from '@abeta.dev/ui/input-group';
+import { Label } from '@abeta.dev/ui/label';
+import { Switch } from '@abeta.dev/ui/switch';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@abeta.dev/ui/tabs';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@abeta.dev/ui/accordion';
+import { AspectRatio } from '@abeta.dev/ui/aspect-ratio';
+import { Avatar, AvatarFallback } from '@abeta.dev/ui/avatar';
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from '@abeta.dev/ui/breadcrumb';
+import { ButtonGroup } from '@abeta.dev/ui/button-group';
+import { Checkbox } from '@abeta.dev/ui/checkbox';
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@abeta.dev/ui/collapsible';
+import { Item, ItemTitle } from '@abeta.dev/ui/item';
+import { Progress } from '@abeta.dev/ui/progress';
+import { RadioGroup, RadioGroupItem } from '@abeta.dev/ui/radio-group';
+import { Separator } from '@abeta.dev/ui/separator';
+import { Toggle } from '@abeta.dev/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
 
 const DummyNavIcon = ({ className }) => React.createElement('span', { className });
 
@@ -986,7 +1075,27 @@ export function ZeroPeerApp() {
     React.createElement(DeviceFrame, { title: 'Preview' }, React.createElement(MarkdownInline, { content: '**Hello**' })),
     React.createElement(LinkPreviewCard, { url: 'https://example.com', title: 'Example' }),
     React.createElement(ComposerCommandMenu, { items: [{ id: 'a', label: 'Action' }], onSelect: () => {} }),
-    React.createElement(SectionAnchorBar, { items: [{ id: 'intro', label: 'Intro' }], activeId: 'intro', onSelect: () => {} })
+    React.createElement(SectionAnchorBar, { items: [{ id: 'intro', label: 'Intro' }], activeId: 'intro', onSelect: () => {} }),
+    React.createElement(Button, null, 'Native Button'),
+    React.createElement(CopyButton, { value: 'hello' }),
+    React.createElement(Field, null, React.createElement(FieldLabel, { htmlFor: 'zr-in' }, 'Field')),
+    React.createElement(InputGroup, null, React.createElement(InputGroupInput, { id: 'zr-in', 'aria-label': 'Input' })),
+    React.createElement(Label, { htmlFor: 'zr-sw' }, 'Switch'),
+    React.createElement(Switch, { id: 'zr-sw', defaultChecked: true }),
+    React.createElement(Checkbox, { 'aria-label': 'Check', defaultChecked: true }),
+    React.createElement(RadioGroup, { defaultValue: 'a', 'aria-label': 'Radio' }, React.createElement(RadioGroupItem, { value: 'a', 'aria-label': 'A' })),
+    React.createElement(Toggle, { 'aria-label': 'Toggle', defaultPressed: true }, 'T'),
+    React.createElement(ToggleGroup, { type: 'single', defaultValue: 'a' }, React.createElement(ToggleGroupItem, { value: 'a' }, 'A')),
+    React.createElement(Tabs, { defaultValue: 't1' }, React.createElement(TabsList, null, React.createElement(TabsTrigger, { value: 't1' }, 'Tab 1')), React.createElement(TabsContent, { value: 't1' }, 'Panel 1')),
+    React.createElement(Accordion, { type: 'single', collapsible: true }, React.createElement(AccordionItem, { value: 'a1' }, React.createElement(AccordionTrigger, null, 'Q1'), React.createElement(AccordionContent, null, 'A1'))),
+    React.createElement(Collapsible, null, React.createElement(CollapsibleTrigger, null, 'Expand'), React.createElement(CollapsibleContent, null, 'Inner')),
+    React.createElement(AspectRatio, { ratio: 16 / 9 }, React.createElement('div', null, 'Ratio')),
+    React.createElement(Avatar, null, React.createElement(AvatarFallback, null, 'AB')),
+    React.createElement(Progress, { value: 60, 'aria-label': 'Progress' }),
+    React.createElement(Separator, null),
+    React.createElement(Breadcrumb, null, React.createElement(BreadcrumbList, null, React.createElement(BreadcrumbItem, null, React.createElement(BreadcrumbLink, { href: '/' }, 'Home')))),
+    React.createElement(ButtonGroup, null, React.createElement(Button, null, 'Group')),
+    React.createElement(Item, null, React.createElement(ItemTitle, null, 'Row'))
   );
 }
 `
@@ -1194,7 +1303,7 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
   );
   console.log('✅ Fixture 4c (esbuild) passed: @abeta.dev/india/react bundles cleanly with zero qrcode installed.');
 
-  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: slot + dialog) ──
+  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: dialog) ──
   mkdirSync(join(talentStandaloneFixture, 'src'), { recursive: true });
   writeFileSync(
     join(talentStandaloneFixture, 'package.json'),
@@ -1207,7 +1316,6 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
           react: '^19.0.0',
           'react-dom': '^19.0.0',
           'lucide-react': '^0.577.0',
-          '@radix-ui/react-slot': talentPackage.peerDependencies['@radix-ui/react-slot'],
           '@radix-ui/react-dialog': talentPackage.peerDependencies['@radix-ui/react-dialog'],
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
@@ -1228,10 +1336,10 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
 
   // Assert the remaining optional @abeta.dev/ui peers were NOT installed
   for (const forbidden of [
-    '@radix-ui/react-accordion',
-    '@radix-ui/react-tabs',
     '@radix-ui/react-toast',
     '@radix-ui/react-select',
+    '@radix-ui/react-popover',
+    '@radix-ui/react-tooltip',
     'sonner',
     'input-otp',
     'react-resizable-panels',

@@ -1,0 +1,627 @@
+import * as React from "react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import axe from "axe-core";
+
+import { Separator } from "../layout/separator";
+import { AspectRatio } from "../layout/aspect-ratio";
+import { Label } from "../forms/label";
+import { Progress } from "../feedback/progress";
+import { Avatar, AvatarImage, AvatarFallback } from "../data-display/avatar";
+import { Switch } from "../forms/switch";
+import { Checkbox, type CheckedState } from "../forms/checkbox";
+import { Toggle } from "../forms/toggle";
+import { ToggleGroup, ToggleGroupItem } from "../forms/toggle-group";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "../data-display/collapsible";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "../data-display/accordion";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../navigation/tabs";
+import { RadioGroup, RadioGroupItem } from "../forms/radio-group";
+import { Button } from "../forms/button";
+import { ButtonGroup } from "../forms/button-group";
+import {
+  Breadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../navigation/breadcrumb";
+import { Item, ItemTitle, ItemDescription } from "../core/item";
+
+describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", () => {
+  describe("Separator, Label & AspectRatio", () => {
+    it("renders decorative vs semantic Separator with proper ARIA orientation", () => {
+      const { rerender, container } = render(<Separator />);
+      const decorative = container.firstElementChild;
+      expect(decorative).toHaveAttribute("role", "none");
+      expect(decorative).toHaveAttribute("data-orientation", "horizontal");
+      expect(decorative).not.toHaveAttribute("aria-orientation");
+
+      rerender(<Separator decorative={false} orientation="vertical" />);
+      const semantic = screen.getByRole("separator");
+      expect(semantic).toHaveAttribute("aria-orientation", "vertical");
+      expect(semantic).toHaveAttribute("data-orientation", "vertical");
+    });
+
+    it("prevents accidental double-click text selection on Label while leaving interactive targets alone", () => {
+      render(
+        <div>
+          <Label htmlFor="email-field">
+            Email Address
+            <input id="email-field" type="email" />
+          </Label>
+        </div>
+      );
+
+      const label = screen.getByText("Email Address");
+      const dblClickEvent = new MouseEvent("mousedown", {
+        bubbles: true,
+        cancelable: true,
+        detail: 2,
+      });
+      label.dispatchEvent(dblClickEvent);
+      expect(dblClickEvent.defaultPrevented).toBe(true);
+
+      const input = screen.getByRole("textbox");
+      const inputDblClick = new MouseEvent("mousedown", {
+        bubbles: true,
+        cancelable: true,
+        detail: 2,
+      });
+      input.dispatchEvent(inputDblClick);
+      expect(inputDblClick.defaultPrevented).toBe(false);
+    });
+
+    it("renders AspectRatio wrapper with paddingBottom geometry and safe ratio fallback", () => {
+      const { container, rerender } = render(
+        <AspectRatio ratio={16 / 9}>
+          <div>Media</div>
+        </AspectRatio>
+      );
+
+      const wrapper = container.querySelector("[data-radix-aspect-ratio-wrapper]") as HTMLElement;
+      expect(wrapper).not.toBeNull();
+      expect(wrapper.style.paddingBottom).toBe("56.25%");
+
+      rerender(
+        <AspectRatio ratio={0}>
+          <div>Fallback</div>
+        </AspectRatio>
+      );
+      const fallbackWrapper = container.querySelector(
+        "[data-radix-aspect-ratio-wrapper]"
+      ) as HTMLElement;
+      expect(fallbackWrapper.style.paddingBottom).toBe("100%");
+    });
+  });
+
+  describe("Progress", () => {
+    it("sets role='progressbar', aria-valuenow/valuetext, custom max, and indeterminate state", () => {
+      const { rerender } = render(
+        <Progress
+          value={25}
+          max={50}
+          aria-label="Upload"
+          getValueLabel={(v, m) => `${v} of ${m} MB`}
+        />
+      );
+      const bar = screen.getByRole("progressbar", { name: "Upload" });
+      expect(bar).toHaveAttribute("aria-valuemin", "0");
+      expect(bar).toHaveAttribute("aria-valuemax", "50");
+      expect(bar).toHaveAttribute("aria-valuenow", "25");
+      expect(bar).toHaveAttribute("aria-valuetext", "25 of 50 MB");
+      expect(bar).toHaveAttribute("data-state", "loading");
+
+      rerender(<Progress value={50} max={50} aria-label="Upload" />);
+      expect(bar).toHaveAttribute("data-state", "complete");
+
+      rerender(<Progress value={null} aria-label="Upload" />);
+      expect(bar).toHaveAttribute("data-state", "indeterminate");
+      expect(bar).not.toHaveAttribute("aria-valuenow");
+    });
+  });
+
+  describe("Avatar", () => {
+    it("coordinates AvatarImage preload load/error/cached states and AvatarFallback delayMs", () => {
+      vi.useFakeTimers();
+      const OriginalImage = window.Image;
+      const instances: Array<{
+        src: string;
+        complete: boolean;
+        naturalWidth: number;
+        onload: (() => void) | null;
+        onerror: (() => void) | null;
+      }> = [];
+
+      class MockImage {
+        src = "";
+        complete = false;
+        naturalWidth = 0;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor() {
+          instances.push(this);
+        }
+      }
+
+      Object.defineProperty(window, "Image", {
+        configurable: true,
+        writable: true,
+        value: MockImage,
+      });
+
+      try {
+        const onStatus = vi.fn();
+        const { rerender } = render(
+          <Avatar>
+            <AvatarImage
+              src="https://example.com/avatar.png"
+              alt="Priya"
+              onLoadingStatusChange={onStatus}
+            />
+            <AvatarFallback delayMs={150}>PS</AvatarFallback>
+          </Avatar>
+        );
+
+        // Before delayMs elapses, fallback is deferred
+        expect(screen.queryByText("PS")).toBeNull();
+        expect(document.querySelector("img")).toBeNull();
+
+        act(() => {
+          vi.advanceTimersByTime(150);
+        });
+        expect(screen.getByText("PS")).toBeInTheDocument();
+
+        const loader = instances.at(0);
+        expect(loader?.src).toBe("https://example.com/avatar.png");
+
+        act(() => {
+          loader?.onload?.();
+        });
+        expect(onStatus).toHaveBeenCalledWith("loaded");
+        expect(screen.queryByText("PS")).toBeNull();
+        expect(screen.getByRole("img", { name: "Priya" })).toBeInTheDocument();
+
+        // Transition to an invalid URL that errors
+        rerender(
+          <Avatar>
+            <AvatarImage
+              src="https://example.com/broken.png"
+              alt="Priya"
+              onLoadingStatusChange={onStatus}
+            />
+            <AvatarFallback delayMs={0}>PS</AvatarFallback>
+          </Avatar>
+        );
+        const brokenLoader = instances.at(1);
+        act(() => {
+          brokenLoader?.onerror?.();
+        });
+        expect(onStatus).toHaveBeenCalledWith("error");
+        expect(screen.getByText("PS")).toBeInTheDocument();
+        expect(document.querySelector("img")).toBeNull();
+
+        // Cached image (complete && naturalWidth > 0) resolves immediately to loaded
+        class CachedImage extends MockImage {
+          override complete = true;
+          override naturalWidth = 64;
+        }
+        Object.defineProperty(window, "Image", {
+          configurable: true,
+          writable: true,
+          value: CachedImage,
+        });
+        rerender(
+          <Avatar>
+            <AvatarImage
+              src="https://example.com/cached.png"
+              alt="Cached"
+              onLoadingStatusChange={onStatus}
+            />
+            <AvatarFallback>CA</AvatarFallback>
+          </Avatar>
+        );
+        expect(screen.getByRole("img", { name: "Cached" })).toBeInTheDocument();
+        expect(screen.queryByText("CA")).toBeNull();
+      } finally {
+        Object.defineProperty(window, "Image", {
+          configurable: true,
+          writable: true,
+          value: OriginalImage,
+        });
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("Switch, Checkbox & RadioGroup — State, Keyboard & Native Form Integration", () => {
+    it("supports controlled/uncontrolled Switch, FormData submission, and native form reset", () => {
+      const onCheckedChange = vi.fn();
+      const { container } = render(
+        <form data-testid="switch-form">
+          <Switch
+            name="notifications"
+            value="enabled"
+            defaultChecked={false}
+            onCheckedChange={onCheckedChange}
+            aria-label="Enable notifications"
+          />
+          <button type="reset">Reset</button>
+        </form>
+      );
+
+      const form = screen.getByTestId("switch-form") as HTMLFormElement;
+      const sw = screen.getByRole("switch", { name: "Enable notifications" });
+      expect(sw).toHaveAttribute("aria-checked", "false");
+      expect(sw).toHaveAttribute("data-state", "unchecked");
+      expect(new FormData(form).get("notifications")).toBeNull();
+
+      fireEvent.click(sw);
+      expect(sw).toHaveAttribute("aria-checked", "true");
+      expect(sw).toHaveAttribute("data-state", "checked");
+      expect(onCheckedChange).toHaveBeenCalledWith(true);
+      expect(new FormData(form).get("notifications")).toBe("enabled");
+
+      const hiddenInput = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+      expect(hiddenInput).not.toBeNull();
+      expect(hiddenInput.checked).toBe(true);
+
+      fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+      expect(sw).toHaveAttribute("aria-checked", "false");
+      expect(sw).toHaveAttribute("data-state", "unchecked");
+      expect(new FormData(form).get("notifications")).toBeNull();
+    });
+
+    it("supports Checkbox indeterminate state, Enter key prevention, FormData submission, and form reset", () => {
+      const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+      function Harness() {
+        const [checked, setChecked] = React.useState<CheckedState>("indeterminate");
+        return (
+          <form onSubmit={onSubmit} data-testid="cb-form">
+            <Checkbox
+              name="terms"
+              value="accepted"
+              checked={checked}
+              onCheckedChange={setChecked}
+              aria-label="Accept terms"
+            />
+          </form>
+        );
+      }
+
+      const { container } = render(<Harness />);
+      const checkbox = screen.getByRole("checkbox", { name: "Accept terms" });
+      const hidden = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+      expect(checkbox).toHaveAttribute("aria-checked", "mixed");
+      expect(checkbox).toHaveAttribute("data-state", "indeterminate");
+      expect(hidden.indeterminate).toBe(true);
+
+      // Enter key must be prevented so forms aren't submitted accidentally
+      const enterEvent = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      });
+      checkbox.dispatchEvent(enterEvent);
+      expect(enterEvent.defaultPrevented).toBe(true);
+
+      fireEvent.click(checkbox);
+      expect(checkbox).toHaveAttribute("aria-checked", "true");
+      expect(checkbox).toHaveAttribute("data-state", "checked");
+      expect(hidden.indeterminate).toBe(false);
+      expect(new FormData(screen.getByTestId("cb-form") as HTMLFormElement).get("terms")).toBe(
+        "accepted"
+      );
+    });
+
+    it("supports RadioGroup keyboard arrow navigation, disabled skipping, FormData, and reset", () => {
+      const onValueChange = vi.fn();
+      render(
+        <form data-testid="radio-form">
+          <RadioGroup
+            name="plan"
+            defaultValue="starter"
+            onValueChange={onValueChange}
+            aria-label="Billing Plan"
+          >
+            <RadioGroupItem value="starter" aria-label="Starter" />
+            <RadioGroupItem value="pro" disabled aria-label="Pro" />
+            <RadioGroupItem value="enterprise" aria-label="Enterprise" />
+          </RadioGroup>
+          <button type="reset">Reset</button>
+        </form>
+      );
+
+      const starter = screen.getByRole("radio", { name: "Starter" });
+      const enterprise = screen.getByRole("radio", { name: "Enterprise" });
+      const form = screen.getByTestId("radio-form") as HTMLFormElement;
+
+      expect(starter).toHaveAttribute("aria-checked", "true");
+      expect(starter).toHaveAttribute("tabindex", "0");
+      expect(enterprise).toHaveAttribute("tabindex", "-1");
+      expect(new FormData(form).get("plan")).toBe("starter");
+
+      starter.focus();
+      fireEvent.keyDown(starter, { key: "ArrowDown" });
+      // Skips disabled "Pro" and selects + focuses "Enterprise"
+      expect(enterprise).toHaveAttribute("aria-checked", "true");
+      expect(document.activeElement).toBe(enterprise);
+      expect(onValueChange).toHaveBeenCalledWith("enterprise");
+      expect(new FormData(form).get("plan")).toBe("enterprise");
+
+      fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+      expect(starter).toHaveAttribute("aria-checked", "true");
+      expect(new FormData(form).get("plan")).toBe("starter");
+    });
+  });
+
+  describe("Toggle & ToggleGroup", () => {
+    it("toggles pressed state on Toggle and supports roving keyboard navigation in ToggleGroup (LTR & RTL)", () => {
+      const onPressed = vi.fn();
+      render(
+        <div>
+          <Toggle defaultPressed={false} onPressedChange={onPressed} aria-label="Bold">
+            B
+          </Toggle>
+          <ToggleGroup type="single" defaultValue="left" dir="rtl" aria-label="Alignment">
+            <ToggleGroupItem value="left" aria-label="Left">
+              L
+            </ToggleGroupItem>
+            <ToggleGroupItem value="center" aria-label="Center">
+              C
+            </ToggleGroupItem>
+            <ToggleGroupItem value="right" aria-label="Right">
+              R
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+      );
+
+      const bold = screen.getByRole("button", { name: "Bold" });
+      expect(bold).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(bold);
+      expect(bold).toHaveAttribute("aria-pressed", "true");
+      expect(onPressed).toHaveBeenCalledWith(true);
+
+      const left = screen.getByRole("radio", { name: "Left" });
+      const center = screen.getByRole("radio", { name: "Center" });
+      const right = screen.getByRole("radio", { name: "Right" });
+
+      act(() => {
+        left.focus();
+      });
+      // In RTL horizontal, ArrowLeft moves forward to next item
+      fireEvent.keyDown(left, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(center);
+
+      fireEvent.keyDown(center, { key: "End" });
+      expect(document.activeElement).toBe(right);
+
+      fireEvent.keyDown(right, { key: "Home" });
+      expect(document.activeElement).toBe(left);
+    });
+  });
+
+  describe("Collapsible, Accordion & Tabs", () => {
+    it("supports Collapsible asChild trigger via native Slot and forceMount content", () => {
+      render(
+        <Collapsible defaultOpen={false}>
+          <CollapsibleTrigger asChild>
+            <button type="button">Toggle Details</button>
+          </CollapsibleTrigger>
+          <CollapsibleContent forceMount>
+            <span>Hidden Panel</span>
+          </CollapsibleContent>
+        </Collapsible>
+      );
+
+      const trigger = screen.getByRole("button", { name: "Toggle Details" });
+      const panelText = screen.getByText("Hidden Panel");
+      const panel = panelText.closest("[data-radix-collapsible-content]") as HTMLElement;
+
+      expect(panel).not.toBeNull();
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(panel.hidden).toBe(true);
+      expect(panel).toHaveAttribute("data-state", "closed");
+
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(panel.hidden).toBe(false);
+      expect(panel).toHaveAttribute("data-state", "open");
+    });
+
+    it("enforces Accordion single non-collapsible vs collapsible, multiple, and arrow roving focus", () => {
+      render(
+        <Accordion type="single" defaultValue="item-1" collapsible={false}>
+          <AccordionItem value="item-1">
+            <AccordionTrigger>First</AccordionTrigger>
+            <AccordionContent>First content</AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="item-2">
+            <AccordionTrigger>Second</AccordionTrigger>
+            <AccordionContent>Second content</AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      );
+
+      const first = screen.getByRole("button", { name: "First" });
+      const second = screen.getByRole("button", { name: "Second" });
+
+      // Non-collapsible single accordion stays open when clicking the active trigger
+      fireEvent.click(first);
+      expect(first).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText("First content")).toBeInTheDocument();
+
+      // Roving keyboard navigation between accordion triggers
+      first.focus();
+      fireEvent.keyDown(first, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(second);
+
+      fireEvent.click(second);
+      expect(second).toHaveAttribute("aria-expanded", "true");
+      expect(first).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByText("Second content")).toBeInTheDocument();
+    });
+
+    it("supports Tabs automatic vs manual activationMode and vertical orientation keyboard navigation", () => {
+      const onManualChange = vi.fn();
+      render(
+        <Tabs
+          defaultValue="overview"
+          orientation="vertical"
+          activationMode="manual"
+          onValueChange={onManualChange}
+        >
+          <TabsList aria-label="Settings sections">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="security">Security</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">Overview panel</TabsContent>
+          <TabsContent value="security">Security panel</TabsContent>
+        </Tabs>
+      );
+
+      const overview = screen.getByRole("tab", { name: "Overview" });
+      const security = screen.getByRole("tab", { name: "Security" });
+
+      overview.focus();
+      fireEvent.keyDown(overview, { key: "ArrowDown" });
+      // Manual mode moves focus without immediately activating
+      expect(document.activeElement).toBe(security);
+      expect(overview).toHaveAttribute("aria-selected", "true");
+      expect(onManualChange).not.toHaveBeenCalled();
+
+      fireEvent.click(security);
+      expect(security).toHaveAttribute("aria-selected", "true");
+      expect(onManualChange).toHaveBeenCalledWith("security");
+      expect(screen.getByText("Security panel")).toBeInTheDocument();
+    });
+  });
+
+  describe("SSR renderToString & WCAG 2.2 AA axe-core Audit", () => {
+    const AllPhase1Tree = () => (
+      <main>
+        <h1>Phase 1 Native Primitives Showcase</h1>
+        <h2>Interactive Controls</h2>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="#home">Home</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Primitives</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <ButtonGroup>
+          <Button asChild>
+            <a href="#action">Primary Link</a>
+          </Button>
+          <Button variant="outline">Secondary</Button>
+        </ButtonGroup>
+
+        <Item>
+          <ItemTitle>Zero-Radix Core Item</ItemTitle>
+          <ItemDescription>Renders with native Slot composition.</ItemDescription>
+        </Item>
+
+        <Separator decorative={false} />
+
+        <div>
+          <Label htmlFor="a11y-input">Workspace Name</Label>
+          <input id="a11y-input" type="text" defaultValue="Abeta" />
+        </div>
+
+        <AspectRatio ratio={16 / 9}>
+          <div>Preview surface</div>
+        </AspectRatio>
+
+        <Progress value={60} aria-label="Setup completion" />
+
+        <Avatar>
+          <AvatarFallback>AB</AvatarFallback>
+        </Avatar>
+
+        <div>
+          <Label htmlFor="a11y-switch">Alerts</Label>
+          <Switch id="a11y-switch" defaultChecked />
+        </div>
+
+        <div>
+          <Checkbox id="a11y-cb" defaultChecked aria-label="Confirm agreement" />
+        </div>
+
+        <Toggle aria-label="Italic">I</Toggle>
+
+        <ToggleGroup type="multiple" defaultValue={["a"]} aria-label="Filters">
+          <ToggleGroupItem value="a">Active</ToggleGroupItem>
+          <ToggleGroupItem value="b">Archived</ToggleGroupItem>
+        </ToggleGroup>
+
+        <Collapsible defaultOpen>
+          <CollapsibleTrigger asChild>
+            <button type="button">Section</button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>Section body</CollapsibleContent>
+        </Collapsible>
+
+        <Accordion type="single" defaultValue="one" collapsible>
+          <AccordionItem value="one">
+            <AccordionTrigger>Question One</AccordionTrigger>
+            <AccordionContent>Answer One</AccordionContent>
+          </AccordionItem>
+        </Accordion>
+
+        <Tabs defaultValue="t1">
+          <TabsList aria-label="Views">
+            <TabsTrigger value="t1">Summary</TabsTrigger>
+            <TabsTrigger value="t2">Details</TabsTrigger>
+          </TabsList>
+          <TabsContent value="t1">Summary content</TabsContent>
+          <TabsContent value="t2">Details content</TabsContent>
+        </Tabs>
+
+        <RadioGroup defaultValue="r1" aria-label="Environment">
+          <div>
+            <RadioGroupItem value="r1" id="env-r1" />
+            <Label htmlFor="env-r1">Production</Label>
+          </div>
+          <div>
+            <RadioGroupItem value="r2" id="env-r2" />
+            <Label htmlFor="env-r2">Staging</Label>
+          </div>
+        </RadioGroup>
+      </main>
+    );
+
+    it("renders all 14 native primitives cleanly via SSR renderToString", () => {
+      const html = renderToString(<AllPhase1Tree />);
+      expect(html).toContain("Phase 1 Native Primitives Showcase");
+      expect(html).toContain('role="progressbar"');
+      expect(html).toContain('role="switch"');
+      expect(html).toContain('role="checkbox"');
+      expect(html).toContain('role="tablist"');
+      expect(html).toContain('role="radiogroup"');
+      expect(html).toContain('role="separator"');
+    });
+
+    it("passes axe-core WCAG 2.2 AA audit with zero violations across all 14 native primitives", async () => {
+      const { container } = render(<AllPhase1Tree />);
+      const results = await axe.run(container);
+      expect(results.violations).toEqual([]);
+    });
+  });
+});

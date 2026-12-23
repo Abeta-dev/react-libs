@@ -29,7 +29,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Radix Collapsible with smooth height animation. ' +
+          'Native Collapsible with smooth height animation. ' +
           'Use `CollapsibleCard` + `CollapsibleCardTrigger` + `CollapsibleCardContent` ' +
           'for a pre-styled bordered card experience.',
       },
@@ -124,11 +124,11 @@ export const CustomLayout: Story = {
             </CollapsibleTrigger>
           </div>
           <div className="rounded-md border px-4 py-2 mt-2 text-sm font-mono">
-            @radix-ui/primitives
+            @abeta.dev/core
           </div>
           <CollapsibleContent className="space-y-2 mt-2">
-            <div className="rounded-md border px-4 py-2 text-sm font-mono">@radix-ui/colors</div>
-            <div className="rounded-md border px-4 py-2 text-sm font-mono">radix-ui/react-icons</div>
+            <div className="rounded-md border px-4 py-2 text-sm font-mono">@abeta.dev/ui</div>
+            <div className="rounded-md border px-4 py-2 text-sm font-mono">@abeta.dev/india</div>
           </CollapsibleContent>
         </Collapsible>
       </div>
@@ -136,9 +136,9 @@ export const CustomLayout: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.queryByText('@radix-ui/colors')).not.toBeInTheDocument();
+    expect(canvas.queryByText('@abeta.dev/ui')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button'));
-    await waitFor(() => expect(canvas.getByText('@radix-ui/colors')).toBeVisible());
+    await waitFor(() => expect(canvas.getByText('@abeta.dev/ui')).toBeVisible());
     await userEvent.click(canvas.getByRole('button'));
   },
 };
