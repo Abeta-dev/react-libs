@@ -107,6 +107,22 @@ const LEAF_BATCH_C: Record<string, string> = {
   "section-anchor-bar": "src/navigation/section-anchor-bar.tsx",
 };
 
+const LEAF_BATCH_D: Record<string, string> = {
+  accordion: "src/data-display/accordion.tsx",
+  "aspect-ratio": "src/layout/aspect-ratio.tsx",
+  avatar: "src/data-display/avatar.tsx",
+  breadcrumb: "src/navigation/breadcrumb.tsx",
+  "button-group": "src/forms/button-group.tsx",
+  checkbox: "src/forms/checkbox.tsx",
+  collapsible: "src/data-display/collapsible.tsx",
+  item: "src/core/item.tsx",
+  progress: "src/feedback/progress.tsx",
+  "radio-group": "src/forms/radio-group.tsx",
+  separator: "src/layout/separator.tsx",
+  toggle: "src/forms/toggle.tsx",
+  "toggle-group": "src/forms/toggle-group.tsx",
+};
+
 export default defineConfig((options) => {
   if (!options.watch) {
     rmSync("dist", { recursive: true, force: true });
@@ -114,8 +130,8 @@ export default defineConfig((options) => {
 
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
-    // Radix primitives + sonner/input-otp/react-resizable-panels are optional peers, while
-    // 43 zero-Radix leaf subpaths require zero Radix peers)
+    // Remaining 13 Radix overlay/scroll/slider primitives + sonner/input-otp/react-resizable-panels
+    // are optional peers, while 58 zero-Radix leaf subpaths require zero Radix peers)
     {
       entry: {
         index: "src/index.ts",
@@ -183,6 +199,23 @@ export default defineConfig((options) => {
       external: EXTERNAL,
       async onSuccess() {
         cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_C)));
+      },
+    },
+    // 1e. Standalone Client Leaf Micro-Bundles (Batch D — Native Zero-Radix Core Primitives)
+    {
+      entry: leafEntries(LEAF_BATCH_D),
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_D)));
       },
     },
     // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)

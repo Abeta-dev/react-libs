@@ -28,7 +28,7 @@ globs: ["packages/ui/**/*", "src/components/**/*", "src/styles/**/*"]
 ## 2. Radix UI & Component Composition
 
 - **Polymorphism with `Slot` (`asChild`)**:
-  Interactive primitives (Button, Link, Card triggers) must support the `asChild` prop via the internal zero-dependency slot helper (`packages/ui/src/internal/slot.tsx`):
+  Interactive primitives (Button, Link, Card triggers) must support the `asChild` prop via our zero-dependency native `Slot` (`packages/ui/src/internal/slot.tsx`):
   ```tsx
   import { Slot } from "../internal/slot";
   

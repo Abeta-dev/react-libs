@@ -70,7 +70,7 @@ function applyRefs<T>(
  * ref cleanup return functions) into a single callback ref.
  */
 function composeRefs<T>(...refs: Array<PossibleRef<T>>): React.RefCallback<T> {
-  return (node: T) => applyRefs(refs, node);
+  return (node: T | null) => applyRefs(refs, node as T);
 }
 
 function useComposedRef<T>(
@@ -78,7 +78,7 @@ function useComposedRef<T>(
   refB: PossibleRef<T>
 ): PossibleRef<T> {
   const composed = React.useCallback(
-    (node: T) => applyRefs([refA, refB], node),
+    (node: T | null) => applyRefs([refA, refB], node as T),
     [refA, refB]
   );
 
@@ -304,4 +304,12 @@ const Slot = React.forwardRef<HTMLElement, SlotProps>(
 );
 Slot.displayName = "Slot";
 
-export { Slot, Slottable, composeRefs, mergeProps };
+export {
+  Slot,
+  Slot as Root,
+  Slottable,
+  composeRefs,
+  useComposedRef,
+  useComposedRef as useComposedRefs,
+  mergeProps,
+};

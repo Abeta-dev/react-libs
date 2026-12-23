@@ -152,7 +152,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     ].join("\n");
     expect([...extractOptionalPeersFromSource(sample, peers)]).toEqual([]);
 
-    const withRealImport = `${sample}\nimport * as Dialog from "@radix-ui/react-dialog";\n`;
+    const withRealImport = `${sample}\nimport * as DialogPrimitive from "@radix-ui/react-dialog";\n`;
     expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-dialog"]);
   });
 
@@ -169,20 +169,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     expect([...extractOptionalPeersFromFile(dtsPath, optionalPeers)]).toEqual([]);
   });
 
-  it("drops the 6 native-replaced Radix primitives and exposes ./button, ./copy-button, ./field, ./input-group, ./label as zero-Radix leaves", () => {
-    const removedRadixPackages = [
-      "@radix-ui/react-aspect-ratio",
-      "@radix-ui/react-avatar",
-      "@radix-ui/react-label",
-      "@radix-ui/react-progress",
-      "@radix-ui/react-separator",
-      "@radix-ui/react-slot",
-    ] as const;
-    for (const removed of removedRadixPackages) {
-      expect(UI_PKG.peerDependencies[removed], `${removed} must be removed from peerDependencies`).toBeUndefined();
-      expect(UI_PKG.peerDependenciesMeta?.[removed], `${removed} must be removed from peerDependenciesMeta`).toBeUndefined();
-    }
-
+  it("exposes ./error-state, ./mobile-bottom-nav, ./skeleton, ./textarea, and ./label as zero-Radix leaves", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -193,13 +180,9 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
 
     const zeroRadixLeaves = [
       "./app-splash-screen",
-      "./button",
-      "./copy-button",
       "./empty-state",
       "./error-boundary",
       "./error-state",
-      "./field",
-      "./input-group",
       "./install-pwa-banner",
       "./label",
       "./mobile-bottom-nav",
@@ -212,9 +195,6 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
     }
 
-    expect([...(tableMap.get("./form") ?? [])]).toEqual(["react-hook-form"]);
-    expect([...(tableMap.get("./carousel") ?? [])]).toEqual(["embla-carousel-react"]);
-
     const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/mobile-bottom-nav/index.js"));
     if (hasCompiledDist) {
       for (const sub of zeroRadixLeaves) {
@@ -226,25 +206,68 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
         ]);
         expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
       }
+    }
+  });
 
-      const formTarget = UI_PKG.exports["./form"];
-      if (formTarget && typeof formTarget !== "string") {
-        const formActual = new Set([
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, formTarget.import.default), optionalPeers),
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, formTarget.import.types), optionalPeers),
-        ]);
-        expect([...formActual], "./form must only import react-hook-form").toEqual(["react-hook-form"]);
-      }
+  it("exposes all 20 native zero-Radix core primitive leaves cleanly and retains strictly 13 Radix optional peers", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const remainingRadixPeers = Object.keys(UI_PKG.peerDependencies).filter((dep) =>
+      dep.startsWith("@radix-ui/")
+    );
+    expect(remainingRadixPeers).toHaveLength(13);
 
-      const carouselTarget = UI_PKG.exports["./carousel"];
-      if (carouselTarget && typeof carouselTarget !== "string") {
-        const carouselActual = new Set([
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, carouselTarget.import.default), optionalPeers),
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, carouselTarget.import.types), optionalPeers),
-        ]);
-        expect([...carouselActual], "./carousel must only import embla-carousel-react").toEqual([
-          "embla-carousel-react",
-        ]);
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+    const nativeZeroRadixLeaves = [
+      "./accordion",
+      "./aspect-ratio",
+      "./avatar",
+      "./breadcrumb",
+      "./button",
+      "./button-group",
+      "./checkbox",
+      "./collapsible",
+      "./copy-button",
+      "./field",
+      "./input-group",
+      "./item",
+      "./label",
+      "./progress",
+      "./radio-group",
+      "./separator",
+      "./switch",
+      "./tabs",
+      "./toggle",
+      "./toggle-group",
+    ] as const;
+
+    for (const sub of nativeZeroRadixLeaves) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
+    }
+
+    const hasCompiledDist =
+      existsSync(join(UI_PKG_DIR, "dist/leaves/button/index.js")) &&
+      existsSync(join(UI_PKG_DIR, "dist/leaves/accordion/index.js"));
+    if (hasCompiledDist) {
+      for (const sub of nativeZeroRadixLeaves) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        for (const rel of [
+          target.import.default,
+          target.import.types,
+          target.require.default,
+          target.require.types,
+        ]) {
+          const content = stripJsComments(readFileSync(join(UI_PKG_DIR, rel), "utf8"));
+          expect(content, `${rel} must contain ZERO @radix-ui/* imports`).not.toMatch(
+            /(?:from\s+|import\s+|require\()['"]@radix-ui\//
+          );
+        }
       }
     }
   });

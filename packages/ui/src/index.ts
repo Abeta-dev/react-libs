@@ -3,19 +3,23 @@
  * Accessible, high-performance React 19 UI component primitives built with
  * Tailwind CSS v4 and Radix UI.
  *
- * Zero-Heavy-Optional-Peer Root & Tiered Hybrid Zero-Radix Leaf Isolation:
- * The 6 trivial primitives (`Slot`, `AspectRatio`, `Separator`, `Label`, `Progress`,
- * `Avatar`) ship as zero-dependency native implementations, while the 21 interactive
- * `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
- * `react-resizable-panels` are optional peers; consumers importing any of the
- * 43 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
- * `./app-splash-screen`, `./button`, `./card`, `./badge`, `./copy-button`, `./field`,
- * `./input`, `./input-group`, `./label`, `./table`, `./data-table`,
- * `./empty-state`, `./error-boundary`, `./error-state`, `./install-pwa-banner`, `./network-status-banner`,
- * `./chip`, `./info-tip`, `./native-select`, `./pdf-canvas`, `./range-inputs`, `./range-slider`,
- * `./countdown-undo-toast`, `./rag-badge`, `./expiry-alert-strip`,
- * `./accessible-tab-bar`, `./responsive-dialog`,
- * `./mobile-bottom-nav`, `./skeleton`, `./textarea`, `./country-picker`,
+ * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation:
+ * The remaining 13 `@radix-ui/react-*` overlay/scroll/slider packages, `sonner`,
+ * `date-fns`, `input-otp`, and `react-resizable-panels` are optional peers;
+ * 14 core HTML/state primitives (`Slot`, `Separator`, `Label`, `AspectRatio`,
+ * `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`, `ToggleGroup`,
+ * `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`) are native zero-Radix
+ * implementations, so consumers importing any of the 58 zero-Radix leaf subpaths
+ * (`./utils`, `./hooks`, `./hooks/use-toast`, `./accordion`, `./app-splash-screen`,
+ * `./aspect-ratio`, `./avatar`, `./badge`, `./breadcrumb`, `./button`, `./button-group`,
+ * `./card`, `./checkbox`, `./chip`, `./collapsible`, `./copy-button`, `./data-table`,
+ * `./empty-state`, `./error-boundary`, `./error-state`, `./field`, `./info-tip`,
+ * `./input`, `./input-group`, `./install-pwa-banner`, `./item`, `./label`,
+ * `./native-select`, `./network-status-banner`, `./pdf-canvas`, `./progress`,
+ * `./radio-group`, `./range-inputs`, `./range-slider`, `./countdown-undo-toast`,
+ * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`,
+ * `./separator`, `./mobile-bottom-nav`, `./skeleton`, `./switch`, `./table`, `./tabs`,
+ * `./textarea`, `./toggle`, `./toggle-group`, `./country-picker`,
  * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`,
  * `./device-frame`, `./markdown-inline`, `./link-preview-card`,
  * `./composer-command-menu`, `./section-anchor-bar`)

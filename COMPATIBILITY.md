@@ -33,7 +33,7 @@
 
 > **Breaking / behavioral notes (`v0.32.0`):**
 > - `@abeta.dev/core` moved from `@abeta.dev/ui` `dependencies` to required `peerDependencies` (`>=0.31.0 <1.0.0`) so host apps keep a **single shared instance** (critical for `useFocusTrap` ref-counted scroll locks and `usePWAInstall` capture state). npm 7+ and pnpm auto-install non-optional peers; `--legacy-peer-deps`, npm 6, and strict Yarn PnP consumers must list `@abeta.dev/core` explicitly.
-> - **Tiered Hybrid Radix Architecture (`v0.37.0`):** Replaced the 6 trivial Radix primitives (`@radix-ui/react-slot`, `@radix-ui/react-aspect-ratio`, `@radix-ui/react-separator`, `@radix-ui/react-label`, `@radix-ui/react-progress`, `@radix-ui/react-avatar`) with zero-dependency, 100% API-compatible native implementations while retaining the remaining 21 interactive/overlay/ARIA `@radix-ui/react-*` optional peers (`sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` remain optional peers too). Consumers importing the `@abeta.dev/ui` **root barrel** (`.`) must install the 21 remaining Radix/widget peers referenced by the barrel (while heavy peers such as `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, and `@tanstack/react-table` remain strictly off the root barrel). Leaf-subpath consumers install only the peers listed for the subpaths they actually import.
+> - **Tiered Hybrid Radix Architecture (`v0.37.0`):** Replaced 14 core HTML/state `@radix-ui/react-*` packages (`slot`, `separator`, `label`, `aspect-ratio`, `progress`, `avatar`, `switch`, `checkbox`, `toggle`, `toggle-group`, `collapsible`, `accordion`, `tabs`, `radio-group`) with zero-dependency, 100% API-compatible native implementations while retaining the remaining 13 overlay/scroll/slider `@radix-ui/react-*` optional peers (`alert-dialog`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `menubar`, `navigation-menu`, `popover`, `scroll-area`, `select`, `slider`, `toast`, `tooltip`), plus `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels`. Consumers importing the `@abeta.dev/ui` **root barrel** (`.`) must install the 13 remaining Radix/widget peers referenced by the barrel (while heavy peers such as `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, and `@tanstack/react-table` remain strictly off the root barrel). Leaf-subpath consumers install only the peers listed for the subpaths they actually import.
 > - `@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`) and declares its exact minimal peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-dialog`, `lucide-react`, `react`, `react-dom` — zero `@radix-ui/react-slot` required) — never requiring the remaining optional `@abeta.dev/ui` peers.
 > - `qrcode` moved from `@abeta.dev/india` `dependencies` to optional `peerDependencies`, and its static import is isolated exclusively to the dedicated `@abeta.dev/india/upi-qr` leaf subpath. Importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` without `qrcode` installed works cleanly in Node ESM, Vite SSR, and esbuild.
 
@@ -49,10 +49,8 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
 | `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./button`, `./card`, `./chip`, `./composer-command-menu`, `./copy-button`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./error-state`, `./expiry-alert-strip`, `./field`, `./info-tip`, `./input`, `./input-group`, `./install-pwa-banner`, `./label`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
+| `./accessible-tab-bar`, `./accordion`, `./app-splash-screen`, `./aspect-ratio`, `./async-combobox`, `./avatar`, `./badge`, `./breadcrumb`, `./button`, `./button-group`, `./card`, `./checkbox`, `./chip`, `./collapsible`, `./composer-command-menu`, `./copy-button`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./error-state`, `./expiry-alert-strip`, `./field`, `./info-tip`, `./input`, `./input-group`, `./install-pwa-banner`, `./item`, `./label`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./progress`, `./radio-group`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./separator`, `./skeleton`, `./sparkline`, `./switch`, `./table`, `./tabs`, `./textarea`, `./toggle`, `./toggle-group` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
-| `./form` | `react-hook-form` (`^7.72.0`) |
-| `./carousel` | `embla-carousel-react` (`^8.6.0`) |
 | `./pdf-canvas` | None (zero `.d.ts` or static runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 
 ### B. Radix / Widget-Backed Leaf Subpaths
@@ -62,8 +60,6 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./pdf` | `react-pdf` (`^10.0.0`), `pdfjs-dist` (`>=4.0.0`, peer of `react-pdf`) |
 | `./dialog`, `./sheet` | `@radix-ui/react-dialog` |
 | `./select` | `@radix-ui/react-select` |
-| `./switch` | `@radix-ui/react-switch` |
-| `./tabs` | `@radix-ui/react-tabs` |
 | `./slider` | `@radix-ui/react-slider` |
 | `./toast` | `@radix-ui/react-toast` |
 | `./popover` | `@radix-ui/react-popover` |
@@ -74,9 +70,11 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./async-select` | `cmdk` (`^1.1.1`) |
 | `./calendar` | `@radix-ui/react-popover`, `react-day-picker` (`^9.14.0`) |
 | `./date-range-picker` | `@radix-ui/react-popover`, `date-fns` (`^4.1.0`), `react-day-picker` (`^9.14.0`) |
+| `./form` | `react-hook-form` (`^7.72.0`) |
 | `./chart` | `recharts` (`>=3.0.0 <4.0.0`) |
+| `./carousel` | `embla-carousel-react` (`^8.6.0`) |
 | `./confetti` | `canvas-confetti` (`^1.9.4`) |
-| `.` (root barrel) | All 21 interactive/overlay/ARIA `@radix-ui/react-*` primitives listed in `packages/ui/package.json`, plus `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers: `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `date-fns`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`) |
+| `.` (root barrel) | Remaining 13 `@radix-ui/react-*` overlay/scroll/slider primitives listed in `packages/ui/package.json`, plus `sonner`, `input-otp`, `react-resizable-panels` (zero heavy optional peers: `recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `react-pdf`, `react-day-picker`, `date-fns`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`) |
 
 ### C. Why Optional Peers Instead of a New `ui-primitives` Package in `0.x`?
 

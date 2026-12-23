@@ -12,16 +12,17 @@ A major criticism of enterprise component libraries is "dependency bloat" — fo
 ## Decision
 We establish a 3-tier dependency architecture:
 1. **Core Direct Dependencies**:
-   - Only lightweight, universally required primitives belong in `dependencies`:
+   - Only lightweight, universally required styling utilities belong in `@abeta.dev/ui` `dependencies`:
      - `clsx`, `tailwind-merge` (class utility)
      - `class-variance-authority` (component variants)
-     - `@radix-ui/*` headless primitives
-     - `lucide-react` (icon set)
 2. **Standard Peer Dependencies**:
-   - `react` (`>=18.0.0 || >=19.0.0`)
-   - `react-dom` (`>=18.0.0 || >=19.0.0`)
-3. **Optional Peer Dependencies**:
-   - Heavy, specialized feature libraries are declared as optional peers under `peerDependencies` and marked in `peerDependenciesMeta`:
+   - `@abeta.dev/core` (`>=0.31.0 <1.0.0`, shared singleton for hooks/focus-trap)
+   - `react` (`^18.2.0 || ^19.0.0`)
+   - `react-dom` (`^18.2.0 || ^19.0.0`)
+   - `lucide-react` (`>=0.450.0`)
+3. **Optional Peer Dependencies & Native Zero-Radix Primitives**:
+   - Core HTML/state primitives (`Slot`, `Separator`, `Label`, `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`, `ToggleGroup`, `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`) are implemented natively with zero external `@radix-ui/*` runtime dependencies, enabling 58 zero-Radix leaf subpaths on `@abeta.dev/ui`.
+   - The remaining 13 overlay/floating/scroll/slider `@radix-ui/react-*` packages (`alert-dialog`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `menubar`, `navigation-menu`, `popover`, `scroll-area`, `select`, `slider`, `toast`, `tooltip`) and specialized feature libraries are declared as optional peers under `peerDependencies` and marked in `peerDependenciesMeta`:
      - `recharts` (for `ChartContainer`, `ChartTooltip`, `ChartLegend`)
      - `canvas-confetti` (for confetti micro-interactions)
      - `embla-carousel-react` (for `Carousel`)

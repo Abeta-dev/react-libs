@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 43 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 58 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -56,12 +56,19 @@ const ZERO_RADIX_LEAVES = [
   'hooks',
   'hooks/use-toast',
   'accessible-tab-bar',
+  'accordion',
   'app-splash-screen',
+  'aspect-ratio',
   'async-combobox',
+  'avatar',
   'badge',
+  'breadcrumb',
   'button',
+  'button-group',
   'card',
+  'checkbox',
   'chip',
+  'collapsible',
   'composer-command-menu',
   'copy-button',
   'countdown-undo-toast',
@@ -78,6 +85,7 @@ const ZERO_RADIX_LEAVES = [
   'input',
   'input-group',
   'install-pwa-banner',
+  'item',
   'label',
   'link-preview-card',
   'markdown-inline',
@@ -86,15 +94,22 @@ const ZERO_RADIX_LEAVES = [
   'network-status-banner',
   'pdf-canvas',
   'percentage-split-editor',
+  'progress',
+  'radio-group',
   'rag-badge',
   'range-inputs',
   'range-slider',
   'responsive-dialog',
   'section-anchor-bar',
+  'separator',
   'skeleton',
   'sparkline',
+  'switch',
   'table',
+  'tabs',
   'textarea',
+  'toggle',
+  'toggle-group',
 ];
 
 const UI_LEAF_BUNDLES = [
@@ -148,6 +163,19 @@ const UI_LEAF_BUNDLES = [
   { file: 'link-preview-card.js', allow: [] },
   { file: 'composer-command-menu.js', allow: [] },
   { file: 'section-anchor-bar.js', allow: [] },
+  { file: 'accordion.js', allow: [] },
+  { file: 'aspect-ratio.js', allow: [] },
+  { file: 'avatar.js', allow: [] },
+  { file: 'breadcrumb.js', allow: [] },
+  { file: 'button-group.js', allow: [] },
+  { file: 'checkbox.js', allow: [] },
+  { file: 'collapsible.js', allow: [] },
+  { file: 'item.js', allow: [] },
+  { file: 'progress.js', allow: [] },
+  { file: 'radio-group.js', allow: [] },
+  { file: 'separator.js', allow: [] },
+  { file: 'toggle.js', allow: [] },
+  { file: 'toggle-group.js', allow: [] },
   { file: 'hooks.js', allow: [] },
   { file: 'utils.js', allow: [] },
 ];
@@ -307,7 +335,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 43 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 58 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {
