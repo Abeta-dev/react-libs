@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1799,
-    "edges": 2705,
-    "ragChunks": 134,
+    "nodes": 1857,
+    "edges": 2972,
+    "ragChunks": 135,
     "deprecations": 7,
     "adrs": 7,
     "groundingDocs": 4
@@ -2993,7 +2993,7 @@
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4, native zero-dep core primitives, and Base UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with zero @radix-ui/* dependencies: native zero-dependency core primitives (incl. ./toast) and a single optional @base-ui/react peer for floating overlays, menus, select, scroll-area, and slider (zero heavy optional peers in root barrel, 59 zero-dependency leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-dependency discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./toast, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with zero @radix-ui/* dependencies and 100% leaf export parity: native zero-dependency core primitives (incl. ./toast) and a single optional @base-ui/react peer for floating overlays, menus, select, scroll-area, sidebar, and slider (zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths, isolated ./input-otp, ./resizable, ./sonner leaves so no consumer ever needs the root barrel), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./utils & ./hooks Facades over @abeta.dev/core, and 132 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -3028,7 +3028,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1014
+      "symbolCount": 1017
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -11717,6 +11717,644 @@
       "symbolCount": 6
     },
     {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./alert-dialog",
+      "importPath": "@abeta.dev/ui/alert-dialog",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 17
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./context-menu",
+      "importPath": "@abeta.dev/ui/context-menu",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 28
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./dropdown-menu",
+      "importPath": "@abeta.dev/ui/dropdown-menu",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 28
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/hover-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./hover-card",
+      "importPath": "@abeta.dev/ui/hover-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./menubar",
+      "importPath": "@abeta.dev/ui/menubar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 30
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./navigation-menu",
+      "importPath": "@abeta.dev/ui/navigation-menu",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 13
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/scroll-area",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./scroll-area",
+      "importPath": "@abeta.dev/ui/scroll-area",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./sidebar",
+      "importPath": "@abeta.dev/ui/sidebar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 25
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./input-otp",
+      "importPath": "@abeta.dev/ui/input-otp",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/resizable",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./resizable",
+      "importPath": "@abeta.dev/ui/resizable",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./sonner",
+      "importPath": "@abeta.dev/ui/sonner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/confirm-dialog",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./confirm-dialog",
+      "importPath": "@abeta.dev/ui/confirm-dialog",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/create-entity-panel",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./create-entity-panel",
+      "importPath": "@abeta.dev/ui/create-entity-panel",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/diagnostic-quiz",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./diagnostic-quiz",
+      "importPath": "@abeta.dev/ui/diagnostic-quiz",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/filter-select",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./filter-select",
+      "importPath": "@abeta.dev/ui/filter-select",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./language-toggle",
+      "importPath": "@abeta.dev/ui/language-toggle",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/persona-dropdown",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./persona-dropdown",
+      "importPath": "@abeta.dev/ui/persona-dropdown",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/role-empty-state",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./role-empty-state",
+      "importPath": "@abeta.dev/ui/role-empty-state",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/active-filter-badge",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./active-filter-badge",
+      "importPath": "@abeta.dev/ui/active-filter-badge",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/alert",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./alert",
+      "importPath": "@abeta.dev/ui/alert",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./amount-summary-card",
+      "importPath": "@abeta.dev/ui/amount-summary-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./banner",
+      "importPath": "@abeta.dev/ui/banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/bilingual-tooltip",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./bilingual-tooltip",
+      "importPath": "@abeta.dev/ui/bilingual-tooltip",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/detail-grid",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./detail-grid",
+      "importPath": "@abeta.dev/ui/detail-grid",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./empty",
+      "importPath": "@abeta.dev/ui/empty",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/file-upload",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./file-upload",
+      "importPath": "@abeta.dev/ui/file-upload",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/image-viewer",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./image-viewer",
+      "importPath": "@abeta.dev/ui/image-viewer",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/info-list",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./info-list",
+      "importPath": "@abeta.dev/ui/info-list",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/kbd",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./kbd",
+      "importPath": "@abeta.dev/ui/kbd",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/kpi-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./kpi-card",
+      "importPath": "@abeta.dev/ui/kpi-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 5
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/line-items-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./line-items-card",
+      "importPath": "@abeta.dev/ui/line-items-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/loading-state",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./loading-state",
+      "importPath": "@abeta.dev/ui/loading-state",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/metric-ticker",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./metric-ticker",
+      "importPath": "@abeta.dev/ui/metric-ticker",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/multi-select",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./multi-select",
+      "importPath": "@abeta.dev/ui/multi-select",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/onboarding-notice",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./onboarding-notice",
+      "importPath": "@abeta.dev/ui/onboarding-notice",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/onboarding-panel",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./onboarding-panel",
+      "importPath": "@abeta.dev/ui/onboarding-panel",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/page-header",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./page-header",
+      "importPath": "@abeta.dev/ui/page-header",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./pagination",
+      "importPath": "@abeta.dev/ui/pagination",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 13
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/payment-ledger",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./payment-ledger",
+      "importPath": "@abeta.dev/ui/payment-ledger",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/progress-ring",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./progress-ring",
+      "importPath": "@abeta.dev/ui/progress-ring",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/quota-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./quota-card",
+      "importPath": "@abeta.dev/ui/quota-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/reaction-bar",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./reaction-bar",
+      "importPath": "@abeta.dev/ui/reaction-bar",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/search-field",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./search-field",
+      "importPath": "@abeta.dev/ui/search-field",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/skill-tag-cloud",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./skill-tag-cloud",
+      "importPath": "@abeta.dev/ui/skill-tag-cloud",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/spinner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./spinner",
+      "importPath": "@abeta.dev/ui/spinner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/status-badge",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./status-badge",
+      "importPath": "@abeta.dev/ui/status-badge",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/stepper",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./stepper",
+      "importPath": "@abeta.dev/ui/stepper",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/timeline",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./timeline",
+      "importPath": "@abeta.dev/ui/timeline",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/toaster",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./toaster",
+      "importPath": "@abeta.dev/ui/toaster",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 1
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/typography",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./typography",
+      "importPath": "@abeta.dev/ui/typography",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/workspace-banner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./workspace-banner",
+      "importPath": "@abeta.dev/ui/workspace-banner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/checkpoint-runner",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./checkpoint-runner",
+      "importPath": "@abeta.dev/ui/checkpoint-runner",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/match-score-gauge",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./match-score-gauge",
+      "importPath": "@abeta.dev/ui/match-score-gauge",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/pipeline-kanban",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./pipeline-kanban",
+      "importPath": "@abeta.dev/ui/pipeline-kanban",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 4
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./proof-of-work-card",
+      "importPath": "@abeta.dev/ui/proof-of-work-card",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 6
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-certificate",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./proof-of-work-certificate",
+      "importPath": "@abeta.dev/ui/proof-of-work-certificate",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 2
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/radar-sweep",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./radar-sweep",
+      "importPath": "@abeta.dev/ui/radar-sweep",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 3
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "type": "Subpath",
+      "package": "@abeta.dev/ui",
+      "subpath": "./salary-range-display",
+      "importPath": "@abeta.dev/ui/salary-range-display",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 8
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/ui/style.css",
       "type": "Subpath",
       "package": "@abeta.dev/ui",
@@ -11786,7 +12424,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.38.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system (zero @radix-ui/* packages, single optional @base-ui/react peer for floating overlays/menus/select/scroll-area/slider, zero heavy optional peers in root barrel, 59 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./copy-button, ./field, ./input-group, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toast, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.38.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system with 100% leaf export parity (zero @radix-ui/* packages, single optional @base-ui/react peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. ./alert-dialog, ./context-menu, ./dropdown-menu, ./hover-card, ./menubar, ./navigation-menu, ./scroll-area, ./sidebar, isolated ./input-otp, ./resizable, ./sonner, zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 132 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -27068,6 +27706,1399 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/toggle-group",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ToggleGroupItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogCancel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogOverlay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDialogTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuCheckboxItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuRadioGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuRadioItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuShortcut",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuSub",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuSubContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuSubTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/context-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ContextMenuTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuCheckboxItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuRadioGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuRadioItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuShortcut",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuSub",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuSubContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuSubTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/dropdown-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DropdownMenuTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/hover-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hover-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:HoverCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hover-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:HoverCardContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/hover-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:HoverCardTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Menubar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarCheckboxItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarPortal",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarRadioGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarRadioItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarShortcut",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarSub",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarSubContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarSubTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/menubar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MenubarTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuIndicator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuLink",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:NavigationMenuViewport",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/navigation-menu",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:navigationMenuTriggerStyle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/scroll-area",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/scroll-area",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollArea",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/scroll-area",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ScrollBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Sidebar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarFooter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarGroupAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarGroupContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarGroupLabel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarInset",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenu",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuAction",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuBadge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuSkeleton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuSub",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuSubButton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarMenuSubItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarProvider",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarRail",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SidebarTrigger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sidebar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:useSidebar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputOTP",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputOTPGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputOTPSeparator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/input-otp",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InputOTPSlot",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/resizable",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/resizable",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResizableHandle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/resizable",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResizablePanel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/resizable",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ResizablePanelGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Sonner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SonnerTheme",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SonnerToaster",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/sonner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Toaster",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/confirm-dialog",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/confirm-dialog",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ConfirmDialog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/create-entity-panel",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/create-entity-panel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CreateEntityPanel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/diagnostic-quiz",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/diagnostic-quiz",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DiagnosticQuiz",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/diagnostic-quiz",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:QuizOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/diagnostic-quiz",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:QuizQuestion",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/filter-select",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/filter-select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FilterOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/filter-select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FilterSelect",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DEFAULT_LANGUAGES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LanguageOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LanguageToggle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/language-toggle",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SupportedLanguage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/persona-dropdown",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/persona-dropdown",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PersonaDropdown",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/persona-dropdown",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PersonaOption",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/role-empty-state",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/role-empty-state",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RoleEmptyState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/active-filter-badge",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/active-filter-badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ActiveFilterBadge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/alert",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Alert",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/alert",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AlertTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AmountSummaryCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AmountSummaryDeductionItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AmountSummaryItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/amount-summary-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:AmountSummaryTaxItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Banner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/bilingual-tooltip",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/bilingual-tooltip",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:BilingualTooltip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/detail-grid",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/detail-grid",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DetailGrid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/detail-grid",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricGrid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/detail-grid",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StatGrid",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Empty",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyMedia",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/empty",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EmptyTitle",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/file-upload",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/file-upload",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FileItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/file-upload",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:FileUpload",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/image-viewer",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/image-viewer",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ImageViewer",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/info-list",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/info-list",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InfoItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/info-list",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:InfoList",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/kbd",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kbd",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Kbd",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kbd",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KbdGroup",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kbd",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KbdShortcut",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/kpi-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kpi-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KPICard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kpi-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KPICardTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/kpi-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/line-items-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/line-items-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LineItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/line-items-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LineItemsCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/loading-state",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/loading-state",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LoadingState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/metric-ticker",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/metric-ticker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricTicker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/metric-ticker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricTickerItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/metric-ticker",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TickerItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/multi-select",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/multi-select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MultiSelect",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/multi-select",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Option",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/onboarding-notice",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/onboarding-notice",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OnboardingNotice",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/onboarding-notice",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OnboardingNoticeTone",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/onboarding-panel",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/onboarding-panel",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:OnboardingPanel",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/page-header",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/page-header",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PageHeader",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/page-header",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PageHeaderSkeleton",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:DataTablePagination",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Pagination",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationContent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationEllipsis",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationLink",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationNext",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pagination",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaginationPrevious",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/payment-ledger",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/payment-ledger",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:LedgerEntry",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/payment-ledger",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PaymentLedger",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/progress-ring",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/progress-ring",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ProgressRing",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/quota-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/quota-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:QuotaCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/reaction-bar",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/reaction-bar",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ReactionBar",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/search-field",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/search-field",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SearchField",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/skill-tag-cloud",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/skill-tag-cloud",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SkillTag",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/skill-tag-cloud",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SkillTagCloud",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/spinner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/spinner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Spinner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/status-badge",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/status-badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StatusBadge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/status-badge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StatusValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/stepper",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/stepper",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StepItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/stepper",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Stepper",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/timeline",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/timeline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Timeline",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/timeline",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:TimelineItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/toaster",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/toaster",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Toaster",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/typography",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/typography",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:Typography",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/typography",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:typographyVariants",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/workspace-banner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/workspace-banner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:WorkspaceBanner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/checkpoint-runner",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/checkpoint-runner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckpointItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/checkpoint-runner",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CheckpointRunner",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/match-score-gauge",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/match-score-gauge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MatchScoreGauge",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/match-score-gauge",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MatchScoreThresholds",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/pipeline-kanban",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pipeline-kanban",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KanbanCardItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pipeline-kanban",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:KanbanColumn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/pipeline-kanban",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:PipelineKanban",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricVerificationCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricVerificationItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ProofOfWorkCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ProofOfWorkItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-certificate",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/proof-of-work-certificate",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:ProofOfWorkCertificate",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/radar-sweep",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/radar-sweep",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadarBlip",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/radar-sweep",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:RadarSweep",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/ui",
+      "target": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "relation": "exports_subpath",
+      "runtime": "client"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CompensationRangeDisplay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricRangeBreakdownItem",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:MetricRangeDisplay",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SalaryRangeBreakdown",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/salary-range-display",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SalaryRangeDisplay",
       "relation": "exports_symbol"
     },
     {

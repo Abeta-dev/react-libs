@@ -43,10 +43,23 @@ describe("@abeta.dev/ui per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolati
         .filter((d) => d.isDirectory())
         .map((d) => d.name);
 
-      expect(leafDirs.length).toBeGreaterThanOrEqual(61);
+      expect(leafDirs.length).toBeGreaterThanOrEqual(132);
       expect(leafDirs).toContain("pdf-canvas");
       expect(leafDirs).toContain("error-state");
       expect(leafDirs).toContain("range-slider");
+      expect(leafDirs).toContain("dropdown-menu");
+      expect(leafDirs).toContain("alert-dialog");
+      expect(leafDirs).toContain("context-menu");
+      expect(leafDirs).toContain("menubar");
+      expect(leafDirs).toContain("navigation-menu");
+      expect(leafDirs).toContain("hover-card");
+      expect(leafDirs).toContain("scroll-area");
+      expect(leafDirs).toContain("sidebar");
+      expect(leafDirs).toContain("input-otp");
+      expect(leafDirs).toContain("resizable");
+      expect(leafDirs).toContain("sonner");
+      expect(leafDirs).toContain("alert");
+      expect(leafDirs).toContain("pagination");
 
       const relativeImportRe = /(?:from\s+|import\s+)['"](\.[^'"]+)['"]/g;
       const relativeRequireRe = /require\(\s*['"](\.[^'"]+)['"]\s*\)/g;
@@ -71,6 +84,7 @@ describe("@abeta.dev/ui per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolati
       const baselineCss = compileWithSources([]);
       const pdfCanvasCss = compileWithSources([join(LEAVES_DIR, "pdf-canvas")]);
       const errorStateCss = compileWithSources([join(LEAVES_DIR, "error-state")]);
+      const dropdownMenuCss = compileWithSources([join(LEAVES_DIR, "dropdown-menu")]);
       const wholeDistCss = compileWithSources([UI_DIST_DIR]);
 
       // Leaf CSS must include the leaf's real utility classes
@@ -79,10 +93,12 @@ describe("@abeta.dev/ui per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolati
       expect(pdfCanvasCss).toContain("bg-muted\\/20");
       expect(errorStateCss).toContain("rounded-2xl");
       expect(errorStateCss).toContain("max-w-md");
+      expect(dropdownMenuCss).toContain("min-w-\\[8rem\\]");
 
       // Leaf CSS must NOT pull unrelated barrel/sidebar utilities from sibling bundles
       expect(pdfCanvasCss).not.toContain("sidebar-width");
       expect(errorStateCss).not.toContain("sidebar-width");
+      expect(dropdownMenuCss).not.toContain("sidebar-width");
       expect(wholeDistCss).toContain("sidebar-width");
 
       // Per-leaf delta must stay tiny relative to full-dist scan

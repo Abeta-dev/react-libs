@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(process.cwd());
@@ -42,9 +42,55 @@ function extractOptionalPeersFromSource(source: string, optionalPeerSet: Set<str
   return found;
 }
 
-function extractOptionalPeersFromFile(filePath: string, optionalPeerSet: Set<string>): Set<string> {
-  if (!existsSync(filePath)) return new Set<string>();
-  return extractOptionalPeersFromSource(readFileSync(filePath, "utf8"), optionalPeerSet);
+function resolveRelativeDeclarationFile(fromFile: string, spec: string): string | null {
+  const baseDir = dirname(fromFile);
+  const candidates: string[] = [];
+  if (spec.endsWith(".js")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -3)}.d.ts`));
+  } else if (spec.endsWith(".cjs")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.cts`));
+  } else if (spec.endsWith(".mjs")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.mts`));
+  } else if (spec.endsWith(".d.ts") || spec.endsWith(".d.cts") || spec.endsWith(".d.mts")) {
+    candidates.push(join(baseDir, spec));
+  } else {
+    candidates.push(
+      join(baseDir, `${spec}.d.ts`),
+      join(baseDir, `${spec}.d.cts`),
+      join(baseDir, spec, "index.d.ts"),
+      join(baseDir, spec, "index.d.cts")
+    );
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function extractOptionalPeersFromFile(
+  filePath: string,
+  optionalPeerSet: Set<string>,
+  visited: Set<string> = new Set()
+): Set<string> {
+  const abs = resolve(filePath);
+  if (visited.has(abs) || !existsSync(abs)) return new Set<string>();
+  visited.add(abs);
+  const raw = readFileSync(abs, "utf8");
+  const found = extractOptionalPeersFromSource(raw, optionalPeerSet);
+  if (abs.endsWith(".d.ts") || abs.endsWith(".d.cts") || abs.endsWith(".d.mts")) {
+    const stripped = stripJsComments(raw);
+    const relRe = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
+    let m: RegExpExecArray | null;
+    while ((m = relRe.exec(stripped)) !== null) {
+      const target = resolveRelativeDeclarationFile(abs, m[1] ?? "");
+      if (target) {
+        for (const peer of extractOptionalPeersFromFile(target, optionalPeerSet, visited)) {
+          found.add(peer);
+        }
+      }
+    }
+  }
+  return found;
 }
 
 function extractBacktickTokens(cell: string): string[] {
@@ -113,12 +159,18 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
 
       const jsPath = join(UI_PKG_DIR, target.import.default);
       const dtsPath = join(UI_PKG_DIR, target.import.types);
+      const cjsPath = join(UI_PKG_DIR, target.require.default);
+      const dctsPath = join(UI_PKG_DIR, target.require.types);
       expect(existsSync(jsPath), `Missing compiled JS for ${subpath}: ${jsPath}`).toBe(true);
       expect(existsSync(dtsPath), `Missing compiled DTS for ${subpath}: ${dtsPath}`).toBe(true);
+      expect(existsSync(cjsPath), `Missing compiled CJS for ${subpath}: ${cjsPath}`).toBe(true);
+      expect(existsSync(dctsPath), `Missing compiled DCTS for ${subpath}: ${dctsPath}`).toBe(true);
 
       const actualPeers = new Set([
         ...extractOptionalPeersFromFile(jsPath, optionalPeers),
         ...extractOptionalPeersFromFile(dtsPath, optionalPeers),
+        ...extractOptionalPeersFromFile(cjsPath, optionalPeers),
+        ...extractOptionalPeersFromFile(dctsPath, optionalPeers),
       ]);
       const documentedPeers = tableMap.get(subpath) ?? new Set<string>();
       const transitiveAllowed = allowedTransitiveDocs.get(subpath) ?? new Set<string>();
@@ -355,5 +407,112 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       expect(target.require.types).toBe(`./dist/leaves/${leaf}/index.d.cts`);
       expect(typesVersionsMap[leaf]).toEqual([`./dist/leaves/${leaf}/index.d.ts`]);
     }
+  });
+
+  it("exposes all 8 remaining Base UI overlay leaves with ONLY @base-ui/react optional peer (zero sonner/input-otp/resizable bleed)", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const remainingBaseUiOverlays = [
+      "./alert-dialog",
+      "./context-menu",
+      "./dropdown-menu",
+      "./hover-card",
+      "./menubar",
+      "./navigation-menu",
+      "./scroll-area",
+      "./sidebar",
+    ] as const;
+
+    for (const sub of remainingBaseUiOverlays) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual(["@base-ui/react"]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/dropdown-menu/index.js"));
+    if (hasCompiledDist) {
+      for (const sub of remainingBaseUiOverlays) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.types), optionalPeers),
+        ]);
+        expect([...actual], `${sub} must depend ONLY on @base-ui/react`).toEqual(["@base-ui/react"]);
+      }
+    }
+  });
+
+  it("isolates ./input-otp, ./resizable, and ./sonner strictly to their single respective optional peer", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const isolatedWidgets = [
+      { subpath: "./input-otp", expectedPeer: "input-otp" },
+      { subpath: "./resizable", expectedPeer: "react-resizable-panels" },
+      { subpath: "./sonner", expectedPeer: "sonner" },
+    ] as const;
+
+    for (const { subpath, expectedPeer } of isolatedWidgets) {
+      expect(UI_PKG.exports[subpath], `Missing export ${subpath}`).toBeDefined();
+      expect([...(tableMap.get(subpath) ?? [])]).toEqual([expectedPeer]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/sonner/index.js"));
+    if (hasCompiledDist) {
+      for (const { subpath, expectedPeer } of isolatedWidgets) {
+        const target = UI_PKG.exports[subpath];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.types), optionalPeers),
+        ]);
+        expect([...actual], `${subpath} must isolate ONLY "${expectedPeer}"`).toEqual([expectedPeer]);
+      }
+    }
+  });
+
+  it("achieves 100% root-to-leaf export parity so no non-deprecated @abeta.dev/ui component requires importing the root barrel", () => {
+    const uiIndex = stripJsComments(readFileSync(join(UI_PKG_DIR, "src/index.ts"), "utf8")).replace(/\s+/g, " ");
+    const foldedOrDeprecated = new Set([
+      "./navigation/sidebar-context", // re-exported by ./sidebar
+      "./navigation/sidebar-menu", // re-exported by ./sidebar
+      "./feedback/skeleton-list", // re-exported by ./skeleton
+      "./feedback/impersonation-banner", // @deprecated -> @abeta.dev/auth/impersonation-banner
+    ]);
+
+    const missingSubpaths: string[] = [];
+    const rootExportRe = /\bexport (?:type )?(?:\*|\{[^}]+\}) from ['"](\.[^'"]+)['"]/g;
+    let match: RegExpExecArray | null;
+    while ((match = rootExportRe.exec(uiIndex)) !== null) {
+      const relMod = match[1] ?? "";
+      if (foldedOrDeprecated.has(relMod)) continue;
+      if (relMod === "./hooks/use-toast") {
+        if (!UI_PKG.exports["./hooks/use-toast"]) missingSubpaths.push("./hooks/use-toast");
+        continue;
+      }
+      const base = relMod.split("/").pop() ?? "";
+      const kebab = base.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+      const expectedSubpath = `./${kebab}`;
+      if (!UI_PKG.exports[expectedSubpath]) {
+        missingSubpaths.push(`${relMod} -> ${expectedSubpath}`);
+      }
+    }
+
+    expect(missingSubpaths, "All non-deprecated root exports must have standalone leaf subpaths").toEqual([]);
   });
 });

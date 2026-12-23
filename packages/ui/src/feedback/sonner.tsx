@@ -117,4 +117,9 @@ const Toaster = ({ theme, themeAdapter, className, toastOptions, ...props }: Toa
   );
 };
 
-export { Toaster };
+export {
+  Toaster,
+  Toaster as SonnerToaster,
+  Toaster as Sonner,
+  type ToasterProps as SonnerToasterProps,
+};

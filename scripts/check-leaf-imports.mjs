@@ -16,8 +16,13 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 59 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 99 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `@base-ui/*`, `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
+ *    - 100% root-to-leaf parity: every non-deprecated component module exported by `packages/ui/src/index.ts`
+ *      has a standalone leaf export in `packages/ui/package.json` (zero root-barrel trap).
+ *    - All 8 Base UI overlay leaves + 7 Base UI composites import ONLY `@base-ui/react` (zero `sonner`,
+ *      `input-otp`, `react-resizable-panels`), while `./input-otp`, `./resizable`, and `./sonner` each
+ *      isolate strictly their single respective optional peer.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
  *    - `@abeta.dev/talent` never imports the `@abeta.dev/ui` root barrel (leaf subpaths only).
@@ -25,7 +30,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(process.cwd());
 
@@ -60,16 +65,22 @@ const ZERO_RADIX_LEAVES = [
   'hooks/use-toast',
   'accessible-tab-bar',
   'accordion',
+  'active-filter-badge',
+  'alert',
+  'amount-summary-card',
   'app-splash-screen',
   'aspect-ratio',
   'async-combobox',
   'avatar',
   'badge',
+  'banner',
+  'bilingual-tooltip',
   'breadcrumb',
   'button',
   'button-group',
   'card',
   'checkbox',
+  'checkpoint-runner',
   'chip',
   'collapsible',
   'composer-command-menu',
@@ -78,42 +89,106 @@ const ZERO_RADIX_LEAVES = [
   'country-picker',
   'data-table',
   'delta-pill',
+  'detail-grid',
   'device-frame',
+  'empty',
   'empty-state',
   'error-boundary',
   'error-state',
   'expiry-alert-strip',
   'field',
+  'file-upload',
+  'image-viewer',
+  'info-list',
   'info-tip',
   'input',
   'input-group',
   'install-pwa-banner',
   'item',
+  'kbd',
+  'kpi-card',
   'label',
+  'line-items-card',
   'link-preview-card',
+  'loading-state',
   'markdown-inline',
+  'match-score-gauge',
+  'metric-ticker',
   'mobile-bottom-nav',
+  'multi-select',
   'native-select',
   'network-status-banner',
+  'onboarding-notice',
+  'onboarding-panel',
+  'page-header',
+  'pagination',
+  'payment-ledger',
   'pdf-canvas',
   'percentage-split-editor',
+  'pipeline-kanban',
   'progress',
+  'progress-ring',
+  'proof-of-work-card',
+  'proof-of-work-certificate',
+  'quota-card',
+  'radar-sweep',
   'radio-group',
   'rag-badge',
   'range-inputs',
   'range-slider',
+  'reaction-bar',
   'responsive-dialog',
+  'salary-range-display',
+  'search-field',
   'section-anchor-bar',
   'separator',
   'skeleton',
+  'skill-tag-cloud',
   'sparkline',
+  'spinner',
+  'status-badge',
+  'stepper',
   'switch',
   'table',
   'tabs',
   'textarea',
+  'timeline',
   'toast',
+  'toaster',
   'toggle',
   'toggle-group',
+  'typography',
+  'workspace-banner',
+];
+
+const BASE_UI_ONLY_LEAVES = [
+  'alert-dialog',
+  'confirm-dialog',
+  'context-menu',
+  'create-entity-panel',
+  'diagnostic-quiz',
+  'dialog',
+  'dropdown-menu',
+  'filter-select',
+  'hover-card',
+  'language-toggle',
+  'menubar',
+  'navigation-menu',
+  'persona-dropdown',
+  'popover',
+  'role-empty-state',
+  'scroll-area',
+  'select',
+  'sheet',
+  'sidebar',
+  'slider',
+  'tooltip',
+];
+
+const SINGLE_WIDGET_PEER_LEAVES = [
+  { leaf: 'input-otp', peer: 'input-otp' },
+  { leaf: 'resizable', peer: 'react-resizable-panels' },
+  { leaf: 'sonner', peer: 'sonner' },
 ];
 
 const UI_LEAF_BUNDLES = [
@@ -180,6 +255,64 @@ const UI_LEAF_BUNDLES = [
   { file: 'separator.js', allow: [] },
   { file: 'toggle.js', allow: [] },
   { file: 'toggle-group.js', allow: [] },
+  { file: 'alert-dialog.js', allow: [] },
+  { file: 'context-menu.js', allow: [] },
+  { file: 'dropdown-menu.js', allow: [] },
+  { file: 'hover-card.js', allow: [] },
+  { file: 'menubar.js', allow: [] },
+  { file: 'navigation-menu.js', allow: [] },
+  { file: 'scroll-area.js', allow: [] },
+  { file: 'sidebar.js', allow: [] },
+  { file: 'input-otp.js', allow: [] },
+  { file: 'resizable.js', allow: [] },
+  { file: 'sonner.js', allow: [] },
+  { file: 'confirm-dialog.js', allow: [] },
+  { file: 'create-entity-panel.js', allow: [] },
+  { file: 'diagnostic-quiz.js', allow: [] },
+  { file: 'filter-select.js', allow: [] },
+  { file: 'language-toggle.js', allow: [] },
+  { file: 'persona-dropdown.js', allow: [] },
+  { file: 'role-empty-state.js', allow: [] },
+  { file: 'active-filter-badge.js', allow: [] },
+  { file: 'alert.js', allow: [] },
+  { file: 'amount-summary-card.js', allow: [] },
+  { file: 'banner.js', allow: [] },
+  { file: 'bilingual-tooltip.js', allow: [] },
+  { file: 'detail-grid.js', allow: [] },
+  { file: 'empty.js', allow: [] },
+  { file: 'file-upload.js', allow: [] },
+  { file: 'image-viewer.js', allow: [] },
+  { file: 'info-list.js', allow: [] },
+  { file: 'kbd.js', allow: [] },
+  { file: 'kpi-card.js', allow: [] },
+  { file: 'line-items-card.js', allow: [] },
+  { file: 'loading-state.js', allow: [] },
+  { file: 'metric-ticker.js', allow: [] },
+  { file: 'multi-select.js', allow: [] },
+  { file: 'onboarding-notice.js', allow: [] },
+  { file: 'onboarding-panel.js', allow: [] },
+  { file: 'page-header.js', allow: [] },
+  { file: 'pagination.js', allow: [] },
+  { file: 'payment-ledger.js', allow: [] },
+  { file: 'progress-ring.js', allow: [] },
+  { file: 'quota-card.js', allow: [] },
+  { file: 'reaction-bar.js', allow: [] },
+  { file: 'search-field.js', allow: [] },
+  { file: 'skill-tag-cloud.js', allow: [] },
+  { file: 'spinner.js', allow: [] },
+  { file: 'status-badge.js', allow: [] },
+  { file: 'stepper.js', allow: [] },
+  { file: 'timeline.js', allow: [] },
+  { file: 'toaster.js', allow: [] },
+  { file: 'typography.js', allow: [] },
+  { file: 'workspace-banner.js', allow: [] },
+  { file: 'checkpoint-runner.js', allow: [] },
+  { file: 'match-score-gauge.js', allow: [] },
+  { file: 'pipeline-kanban.js', allow: [] },
+  { file: 'proof-of-work-card.js', allow: [] },
+  { file: 'proof-of-work-certificate.js', allow: [] },
+  { file: 'radar-sweep.js', allow: [] },
+  { file: 'salary-range-display.js', allow: [] },
   { file: 'hooks.js', allow: [] },
   { file: 'utils.js', allow: [] },
 ];
@@ -339,6 +472,89 @@ function resolveUiDistRelPath(leaf, ext) {
     : `packages/ui/dist/leaves/${leaf}/index${ext}`;
 }
 
+function resolveRelativeDeclarationFile(fromFile, spec) {
+  const baseDir = dirname(fromFile);
+  const candidates = [];
+  if (spec.endsWith('.js')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -3)}.d.ts`));
+  } else if (spec.endsWith('.cjs')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.cts`));
+  } else if (spec.endsWith('.mjs')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.mts`));
+  } else if (spec.endsWith('.d.ts') || spec.endsWith('.d.cts') || spec.endsWith('.d.mts')) {
+    candidates.push(join(baseDir, spec));
+  } else {
+    candidates.push(
+      join(baseDir, `${spec}.d.ts`),
+      join(baseDir, `${spec}.d.cts`),
+      join(baseDir, spec, 'index.d.ts'),
+      join(baseDir, spec, 'index.d.cts')
+    );
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function collectTransitiveArtifactFiles(entryPath, visited = new Set()) {
+  const abs = resolve(entryPath);
+  if (visited.has(abs) || !existsSync(abs)) return [];
+  visited.add(abs);
+  const files = [abs];
+  if (abs.endsWith('.d.ts') || abs.endsWith('.d.cts') || abs.endsWith('.d.mts')) {
+    const stripped = stripComments(readFileSync(abs, 'utf8'));
+    const relRe = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
+    let m;
+    while ((m = relRe.exec(stripped)) !== null) {
+      const target = resolveRelativeDeclarationFile(abs, m[1]);
+      if (target) {
+        files.push(...collectTransitiveArtifactFiles(target, visited));
+      }
+    }
+  }
+  return files;
+}
+
+function findForbiddenDepsInArtifact(fullPath, forbiddenDeps) {
+  const leaked = new Set();
+  for (const filePath of collectTransitiveArtifactFiles(fullPath)) {
+    const content = stripComments(readFileSync(filePath, 'utf8'));
+    for (const dep of forbiddenDeps) {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|import\\(\\s*|require\\(\\s*)['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|import\\(\\s*|require\\(\\s*)['"]${escaped}(?:[/'"])`);
+      if (re.test(content)) {
+        leaked.add(dep);
+      }
+    }
+  }
+  return [...leaked];
+}
+
+function verifyLeafPeerGroup(entries, groupSummary) {
+  let checked = 0;
+  for (const { leaf, forbidden, errorContext } of entries) {
+    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
+      const relPath = resolveUiDistRelPath(leaf, ext);
+      const fullPath = join(ROOT, relPath);
+      if (!existsSync(fullPath)) {
+        fail(`Expected ${errorContext} artifact missing: ${relPath}`);
+        continue;
+      }
+      checked++;
+      const leaked = findForbiddenDepsInArtifact(fullPath, forbidden);
+      if (leaked.length > 0) {
+        fail(`${relPath} leaks forbidden peer(s) into ${errorContext}: ${leaked.join(', ')}`);
+      }
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${checked} ${groupSummary}.`);
+  }
+}
+
 function checkCompiledLeafBundles() {
   console.log('\n🔍 [2/2] Checking Compiled Leaf-Bundle Isolation & Server Purity...');
 
@@ -392,33 +608,68 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${totalDistScanned} compiled dist artifacts (JS/CJS/DTS/DCTS) across all packages: 0 @radix-ui/* imports.`);
   }
 
-  // Verify ALL 59 zero-dependency @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
-  // of @radix-ui/*, @base-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
-  let zeroRadixChecked = 0;
-  for (const leaf of ZERO_RADIX_LEAVES) {
-    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
-      const relPath = resolveUiDistRelPath(leaf, ext);
-      const fullPath = join(ROOT, relPath);
-      if (!existsSync(fullPath)) {
-        fail(`Expected zero-dependency compiled artifact missing: ${relPath}`);
-        continue;
+  // Verify ALL 99 zero-dependency, 21 Base-UI-only, and 3 isolated single-widget-peer leaf subpaths
+  // (JS, CJS, DTS, DCTS + transitive relative .d.ts/.d.cts chunks) via shared peer-group helper.
+  verifyLeafPeerGroup(
+    ZERO_RADIX_LEAVES.map((leaf) => ({
+      leaf,
+      forbidden: ZERO_RADIX_FORBIDDEN,
+      errorContext: 'zero-dependency leaf',
+    })),
+    `zero-dependency leaf artifacts (JS/CJS/DTS/DCTS + transitive DTS chunks across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/Base UI/widget peer leaks`
+  );
+
+  const baseUiForbidden = ZERO_RADIX_FORBIDDEN.filter((dep) => dep !== '@base-ui/');
+  verifyLeafPeerGroup(
+    BASE_UI_ONLY_LEAVES.map((leaf) => ({
+      leaf,
+      forbidden: baseUiForbidden,
+      errorContext: 'Base-UI-only leaf',
+    })),
+    `Base-UI-only leaf artifacts (+ transitive DTS chunks across ${BASE_UI_ONLY_LEAVES.length} subpaths): 0 sonner/input-otp/react-resizable-panels/heavy-peer leaks`
+  );
+
+  verifyLeafPeerGroup(
+    SINGLE_WIDGET_PEER_LEAVES.map(({ leaf, peer }) => ({
+      leaf,
+      forbidden: ZERO_RADIX_FORBIDDEN.filter((dep) => dep !== peer),
+      errorContext: `isolated "${peer}" leaf`,
+    })),
+    'isolated widget leaf artifacts (+ transitive DTS chunks for input-otp, resizable, sonner): strictly single-peer isolation'
+  );
+
+  // Verify 100% root-to-leaf coverage parity: every non-deprecated local module re-exported by
+  // packages/ui/src/index.ts must map to an explicit standalone subpath in packages/ui/package.json.
+  const uiIndexSource = stripComments(readFileSync(join(ROOT, 'packages/ui/src/index.ts'), 'utf8')).replace(/\s+/g, ' ');
+  const uiPkgExportsMap = JSON.parse(readFileSync(join(ROOT, 'packages/ui/package.json'), 'utf8')).exports ?? {};
+  const foldedOrDeprecatedRootModules = new Set([
+    './navigation/sidebar-context', // re-exported by ./sidebar
+    './navigation/sidebar-menu', // re-exported by ./sidebar
+    './feedback/skeleton-list', // re-exported by ./skeleton
+    './feedback/impersonation-banner', // @deprecated -> @abeta.dev/auth/impersonation-banner
+  ]);
+  const rootExportRe = /\bexport (?:type )?(?:\*|\{[^}]+\}) from ['"](\.[^'"]+)['"]/g;
+  let rootModulesVerified = 0;
+  let rm;
+  while ((rm = rootExportRe.exec(uiIndexSource)) !== null) {
+    const relMod = rm[1];
+    if (foldedOrDeprecatedRootModules.has(relMod)) continue;
+    rootModulesVerified++;
+    if (relMod === './hooks/use-toast') {
+      if (!uiPkgExportsMap['./hooks/use-toast']) {
+        fail(`packages/ui/src/index.ts exports "${relMod}" without matching "./hooks/use-toast" leaf export!`);
       }
-      zeroRadixChecked++;
-      const content = stripComments(readFileSync(fullPath, 'utf8'));
-      const leaked = ZERO_RADIX_FORBIDDEN.filter((dep) => {
-        const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = dep.endsWith('/')
-          ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
-          : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
-        return re.test(content);
-      });
-      if (leaked.length > 0) {
-        fail(`${relPath} leaks forbidden headless/optional peer(s) into a zero-dependency leaf: ${leaked.join(', ')}`);
-      }
+      continue;
+    }
+    const base = relMod.split('/').pop() ?? '';
+    const kebab = base.replace(/(?<!^)([A-Z])/g, '-$1').toLowerCase();
+    const expectedSubpath = `./${kebab}`;
+    if (!uiPkgExportsMap[expectedSubpath]) {
+      fail(`packages/ui/src/index.ts exports "${relMod}" without standalone leaf subpath "${expectedSubpath}" in packages/ui/package.json (root-barrel trap)!`);
     }
   }
   if (!hasError) {
-    pass(`Verified ${zeroRadixChecked} zero-dependency leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/Base UI/widget peer leaks.`);
+    pass(`Verified 100% root-to-leaf export parity across all ${rootModulesVerified} non-deprecated @abeta.dev/ui root modules (0 root-barrel traps).`);
   }
 
   // Verify ALL isolated @abeta.dev/ui per-leaf JS & CJS bundles under packages/ui/dist/leaves/<leaf>/
@@ -638,14 +889,17 @@ function parseCompatTableSubpaths(markdown, optionalPeers) {
 
 function collectOptionalPeerImports(filePaths, optionalPeers) {
   const actual = new Set();
+  const visited = new Set();
   for (const fp of filePaths) {
-    const content = stripComments(readFileSync(fp, 'utf8'));
-    const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
-    let m;
-    while ((m = re.exec(content)) !== null) {
-      const spec = m[1];
-      const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec);
-      if (optionalPeers.has(pkg)) actual.add(pkg);
+    for (const targetPath of collectTransitiveArtifactFiles(fp, visited)) {
+      const content = stripComments(readFileSync(targetPath, 'utf8'));
+      const re = /(?:from\s+|import\s+|import\(\s*|require\(\s*)['"]([^'"./][^'"]*)['"]/g;
+      let m;
+      while ((m = re.exec(content)) !== null) {
+        const spec = m[1];
+        const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec);
+        if (optionalPeers.has(pkg)) actual.add(pkg);
+      }
     }
   }
   return actual;
@@ -670,14 +924,18 @@ function checkCompatibilityMatrixCompiledDist() {
       continue;
     }
     if (subpath === '.') continue;
-    const jsPath = join(uiPkgDir, target.import.default);
-    const dtsPath = join(uiPkgDir, target.import.types);
-    if (!existsSync(jsPath) || !existsSync(dtsPath)) {
-      fail(`Missing compiled JS/DTS for ${subpath} while verifying COMPATIBILITY.md parity`);
+    const artifactPaths = [
+      join(uiPkgDir, target.import.default),
+      join(uiPkgDir, target.import.types),
+      join(uiPkgDir, target.require.default),
+      join(uiPkgDir, target.require.types),
+    ];
+    if (artifactPaths.some((fp) => !existsSync(fp))) {
+      fail(`Missing compiled JS/CJS/DTS/DCTS for ${subpath} while verifying COMPATIBILITY.md parity`);
       continue;
     }
     checked++;
-    const actual = collectOptionalPeerImports([jsPath, dtsPath], optionalPeers);
+    const actual = collectOptionalPeerImports(artifactPaths, optionalPeers);
     const docPeers = tableMap.get(subpath) ?? new Set();
     const trans = allowedTransitive.get(subpath) ?? new Set();
     for (const p of actual) {

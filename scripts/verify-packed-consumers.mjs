@@ -13,9 +13,10 @@
  *   - Fixture 3: Zero-headless / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 59 zero-dependency subpaths (56 UI component leaves incl. native Button, Switch,
+ *     — proving all 99 zero-dependency subpaths (96 UI component leaves incl. native Button, Switch,
  *     Checkbox, Tabs, Accordion, Label, Avatar, Progress, Separator, RadioGroup, Toggle, ToggleGroup,
  *     Collapsible, AspectRatio, Breadcrumb, ButtonGroup, Item, Field, InputGroup, CopyButton, Toast,
+ *     Alert, Banner, Empty, Kbd, Pagination, Spinner, Stepper, Timeline, Toaster, Typography,
  *     `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`,
  *     `@abeta.dev/ui/hooks`, `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`,
  *     and per-leaf Tailwind v4 `@source` scanning build and typecheck cleanly with zero `@radix-ui/*`,
@@ -23,10 +24,12 @@
  *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
  *     (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) succeed cleanly in
  *     Node ESM, Vite SSR (`vite build --ssr`), AND esbuild (`esbuild --bundle`).
- *   - Fixture 5: Standalone `@abeta.dev/talent` consumer installing ONLY its minimal peers
- *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@base-ui/react`,
- *     `lucide-react`, `react`, `react-dom`) — proving `vite build`, `vite build --ssr`, and
- *     SSR `renderToString` succeed without installing `@radix-ui/*` or the rest of `@abeta.dev/ui`'s optional peers.
+ *   - Fixture 5: Standalone `@abeta.dev/talent` + Base-UI-only overlay leaf consumer installing ONLY
+ *     minimal peers (`@abeta.dev/core`, `@abeta.dev/ui`, `@base-ui/react`, `lucide-react`, `react`, `react-dom`)
+ *     — proving `vite build`, `vite build --ssr`, and SSR `renderToString` succeed for `@abeta.dev/talent` AND
+ *     all 8 Base UI overlay leaves (`dropdown-menu`, `alert-dialog`, `context-menu`, `menubar`, `navigation-menu`,
+ *     `hover-card`, `scroll-area`, `sidebar`) without installing `@radix-ui/*`, `sonner`, `input-otp`,
+ *     `react-resizable-panels`, or any other optional `@abeta.dev/ui` peers.
  */
 
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -294,6 +297,10 @@ console.log('✅ Fixture 1 passed: pure backend @abeta.dev/{core,india,analytics
 
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], fullFixture);
 
+  const uiClientLeafSubpaths = Object.entries(uiPackage.exports)
+    .filter(([sub, target]) => typeof target !== 'string' && sub !== '.' && sub !== './utils' && sub !== './pdf')
+    .map(([sub]) => `${uiPackage.name}/${sub.slice(2)}`);
+
   writeFileSync(
     join(fullFixture, 'verify.mjs'),
     `import { readFileSync } from 'node:fs';
@@ -310,12 +317,13 @@ const analyticsPkgName = ${JSON.stringify(analyticsPackage.name)};
 const pushPkgName = ${JSON.stringify(pushPackage.name)};
 const mcpPkgName = ${JSON.stringify(mcpPackage.name)};
 const rootPkgName = ${JSON.stringify(rootPackage.name)};
+const uiClientLeafSubpaths = ${JSON.stringify(uiClientLeafSubpaths)};
 
 const startsWithClientDirective = (source) =>
   ["'", '"'].some((quote) => source.trimStart().startsWith(\`\${quote}use client\${quote}\`));
 const containsClientDirective = (source) => /['"]use client['"]/.test(source);
 
-// 1. Verify runtime ESM imports across all 9 packages + leaf subpaths
+// 1. Verify runtime ESM imports across all 9 packages + ALL @abeta.dev/ui leaf subpaths
 const importTargets = [
   corePkgName,
   \`\${corePkgName}/utils\`,
@@ -323,65 +331,7 @@ const importTargets = [
   \`\${corePkgName}/media\`,
   uiPkgName,
   \`\${uiPkgName}/utils\`,
-  \`\${uiPkgName}/hooks\`,
-  \`\${uiPkgName}/button\`,
-  \`\${uiPkgName}/dialog\`,
-  \`\${uiPkgName}/responsive-dialog\`,
-  \`\${uiPkgName}/accessible-tab-bar\`,
-  \`\${uiPkgName}/app-splash-screen\`,
-  \`\${uiPkgName}/error-boundary\`,
-  \`\${uiPkgName}/error-state\`,
-  \`\${uiPkgName}/empty-state\`,
-  \`\${uiPkgName}/rag-badge\`,
-  \`\${uiPkgName}/switch\`,
-  \`\${uiPkgName}/tabs\`,
-  \`\${uiPkgName}/slider\`,
-  \`\${uiPkgName}/copy-button\`,
-  \`\${uiPkgName}/install-pwa-banner\`,
-  \`\${uiPkgName}/network-status-banner\`,
-  \`\${uiPkgName}/expiry-alert-strip\`,
-  \`\${uiPkgName}/toast\`,
-  \`\${uiPkgName}/field\`,
-  \`\${uiPkgName}/input-group\`,
-  \`\${uiPkgName}/range-inputs\`,
-  \`\${uiPkgName}/range-slider\`,
-  \`\${uiPkgName}/data-sheet\`,
-  \`\${uiPkgName}/info-tip\`,
-  \`\${uiPkgName}/chip\`,
-  \`\${uiPkgName}/native-select\`,
-  \`\${uiPkgName}/countdown-undo-toast\`,
-  \`\${uiPkgName}/combobox\`,
-  \`\${uiPkgName}/async-select\`,
-  \`\${uiPkgName}/confetti\`,
-  \`\${uiPkgName}/mobile-bottom-nav\`,
-  \`\${uiPkgName}/skeleton\`,
-  \`\${uiPkgName}/label\`,
-  \`\${uiPkgName}/textarea\`,
-  \`\${uiPkgName}/country-picker\`,
-  \`\${uiPkgName}/percentage-split-editor\`,
-  \`\${uiPkgName}/async-combobox\`,
-  \`\${uiPkgName}/delta-pill\`,
-  \`\${uiPkgName}/sparkline\`,
-  \`\${uiPkgName}/device-frame\`,
-  \`\${uiPkgName}/markdown-inline\`,
-  \`\${uiPkgName}/link-preview-card\`,
-  \`\${uiPkgName}/composer-command-menu\`,
-  \`\${uiPkgName}/section-anchor-bar\`,
-  \`\${uiPkgName}/accordion\`,
-  \`\${uiPkgName}/aspect-ratio\`,
-  \`\${uiPkgName}/avatar\`,
-  \`\${uiPkgName}/breadcrumb\`,
-  \`\${uiPkgName}/button-group\`,
-  \`\${uiPkgName}/checkbox\`,
-  \`\${uiPkgName}/collapsible\`,
-  \`\${uiPkgName}/item\`,
-  \`\${uiPkgName}/progress\`,
-  \`\${uiPkgName}/radio-group\`,
-  \`\${uiPkgName}/separator\`,
-  \`\${uiPkgName}/toggle\`,
-  \`\${uiPkgName}/toggle-group\`,
-  \`\${uiPkgName}/pdf-canvas\`,
-  \`\${uiPkgName}/hooks/use-toast\`,
+  ...uiClientLeafSubpaths,
   indiaPkgName,
   \`\${indiaPkgName}/react\`,
   \`\${indiaPkgName}/upi-qr\`,
@@ -438,62 +388,8 @@ console.log('✅ Fixture 2 CSS exports passed (@abeta.dev/ui/{style,theme,tokens
 const clientEntrypoints = [
   \`\${corePkgName}/hooks\`,
   uiPkgName,
-  \`\${uiPkgName}/hooks\`,
-  \`\${uiPkgName}/button\`,
-  \`\${uiPkgName}/dialog\`,
-  \`\${uiPkgName}/responsive-dialog\`,
-  \`\${uiPkgName}/accessible-tab-bar\`,
-  \`\${uiPkgName}/app-splash-screen\`,
-  \`\${uiPkgName}/error-boundary\`,
-  \`\${uiPkgName}/error-state\`,
-  \`\${uiPkgName}/empty-state\`,
-  \`\${uiPkgName}/rag-badge\`,
-  \`\${uiPkgName}/switch\`,
-  \`\${uiPkgName}/tabs\`,
-  \`\${uiPkgName}/slider\`,
-  \`\${uiPkgName}/copy-button\`,
-  \`\${uiPkgName}/install-pwa-banner\`,
-  \`\${uiPkgName}/network-status-banner\`,
-  \`\${uiPkgName}/expiry-alert-strip\`,
-  \`\${uiPkgName}/toast\`,
-  \`\${uiPkgName}/field\`,
-  \`\${uiPkgName}/input-group\`,
-  \`\${uiPkgName}/range-inputs\`,
-  \`\${uiPkgName}/range-slider\`,
-  \`\${uiPkgName}/data-sheet\`,
-  \`\${uiPkgName}/info-tip\`,
-  \`\${uiPkgName}/chip\`,
-  \`\${uiPkgName}/native-select\`,
-  \`\${uiPkgName}/countdown-undo-toast\`,
-  \`\${uiPkgName}/mobile-bottom-nav\`,
-  \`\${uiPkgName}/skeleton\`,
-  \`\${uiPkgName}/label\`,
-  \`\${uiPkgName}/textarea\`,
-  \`\${uiPkgName}/country-picker\`,
-  \`\${uiPkgName}/percentage-split-editor\`,
-  \`\${uiPkgName}/async-combobox\`,
-  \`\${uiPkgName}/delta-pill\`,
-  \`\${uiPkgName}/sparkline\`,
-  \`\${uiPkgName}/device-frame\`,
-  \`\${uiPkgName}/markdown-inline\`,
-  \`\${uiPkgName}/link-preview-card\`,
-  \`\${uiPkgName}/composer-command-menu\`,
-  \`\${uiPkgName}/section-anchor-bar\`,
-  \`\${uiPkgName}/accordion\`,
-  \`\${uiPkgName}/aspect-ratio\`,
-  \`\${uiPkgName}/avatar\`,
-  \`\${uiPkgName}/breadcrumb\`,
-  \`\${uiPkgName}/button-group\`,
-  \`\${uiPkgName}/checkbox\`,
-  \`\${uiPkgName}/collapsible\`,
-  \`\${uiPkgName}/item\`,
-  \`\${uiPkgName}/progress\`,
-  \`\${uiPkgName}/radio-group\`,
-  \`\${uiPkgName}/separator\`,
-  \`\${uiPkgName}/toggle\`,
-  \`\${uiPkgName}/toggle-group\`,
-  \`\${uiPkgName}/pdf-canvas\`,
-  \`\${uiPkgName}/hooks/use-toast\`,
+  ...uiClientLeafSubpaths,
+  \`\${uiPkgName}/pdf\`,
   \`\${indiaPkgName}/react\`,
   \`\${indiaPkgName}/upi-qr\`,
   talentPkgName,
@@ -598,6 +494,21 @@ import {
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
 import { ErrorState as LeafErrorState, type ErrorStateProps as LeafErrorStateProps } from '@abeta.dev/ui/error-state';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
+import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from '@abeta.dev/ui/input-otp';
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+  type ResizablePanelGroupProps,
+} from '@abeta.dev/ui/resizable';
+import {
+  Toaster as LeafSonnerDefault,
+  SonnerToaster,
+  Sonner,
+  type SonnerTheme,
+  type ToasterProps as LeafSonnerProps,
+  type SonnerToasterProps,
+} from '@abeta.dev/ui/sonner';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
@@ -625,6 +536,12 @@ const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<Compress
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
 const leafErrProps: LeafErrorStateProps = { title: 'Leaf Oops', description: 'Retry' };
+const resizableProps: ResizablePanelGroupProps = { orientation: 'horizontal' };
+const sonnerTheme: SonnerTheme = 'system';
+const sonnerProps: SonnerToasterProps = { theme: sonnerTheme };
+const leafSonnerProps: LeafSonnerProps = sonnerProps;
+void resizableProps;
+void leafSonnerProps;
 void passCheck;
 void emailOk;
 void mediaOrient;
@@ -665,6 +582,21 @@ function Inner() {
       <ErrorState {...errProps} />
       <LeafErrorState {...leafErrProps} />
       <SkeletonList count={2} />
+      <InputOTP maxLength={4}>
+        <InputOTPGroup>
+          <InputOTPSlot index={0} />
+          <InputOTPSlot index={1} />
+        </InputOTPGroup>
+        <InputOTPSeparator />
+      </InputOTP>
+      <ResizablePanelGroup {...resizableProps}>
+        <ResizablePanel defaultSize={50}>Left</ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize={50}>Right</ResizablePanel>
+      </ResizablePanelGroup>
+      <LeafSonnerDefault {...leafSonnerProps} />
+      <SonnerToaster {...sonnerProps} />
+      <Sonner {...sonnerProps} />
     </>
   );
 }
@@ -742,7 +674,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 59 zero-dependency subpaths incl. native primitives + Toast, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 99 zero-dependency subpaths incl. native primitives + Toast, Alert, Banner, Empty, Kbd, Pagination, Spinner, Stepper, Timeline, Toaster, Typography, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -828,6 +760,46 @@ import { Separator } from '@abeta.dev/ui/separator';
 import { ToastProvider, ToastViewport, Toast, ToastTitle, ToastDescription, ToastAction, ToastClose } from '@abeta.dev/ui/toast';
 import { Toggle } from '@abeta.dev/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
+import { ActiveFilterBadge } from '@abeta.dev/ui/active-filter-badge';
+import { Alert, AlertTitle, AlertDescription } from '@abeta.dev/ui/alert';
+import { AmountSummaryCard } from '@abeta.dev/ui/amount-summary-card';
+import { Banner } from '@abeta.dev/ui/banner';
+import { BilingualTooltip } from '@abeta.dev/ui/bilingual-tooltip';
+import { DetailGrid } from '@abeta.dev/ui/detail-grid';
+import { Empty, EmptyHeader, EmptyTitle } from '@abeta.dev/ui/empty';
+import { FileUpload } from '@abeta.dev/ui/file-upload';
+import { ImageViewer } from '@abeta.dev/ui/image-viewer';
+import { InfoList } from '@abeta.dev/ui/info-list';
+import { Kbd, KbdGroup } from '@abeta.dev/ui/kbd';
+import { KPICard } from '@abeta.dev/ui/kpi-card';
+import { LineItemsCard } from '@abeta.dev/ui/line-items-card';
+import { LoadingState } from '@abeta.dev/ui/loading-state';
+import { MetricTicker } from '@abeta.dev/ui/metric-ticker';
+import { MultiSelect } from '@abeta.dev/ui/multi-select';
+import { OnboardingNotice } from '@abeta.dev/ui/onboarding-notice';
+import { OnboardingPanel } from '@abeta.dev/ui/onboarding-panel';
+import { PageHeader } from '@abeta.dev/ui/page-header';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@abeta.dev/ui/pagination';
+import { PaymentLedger } from '@abeta.dev/ui/payment-ledger';
+import { ProgressRing } from '@abeta.dev/ui/progress-ring';
+import { QuotaCard } from '@abeta.dev/ui/quota-card';
+import { ReactionBar } from '@abeta.dev/ui/reaction-bar';
+import { SearchField } from '@abeta.dev/ui/search-field';
+import { SkillTagCloud } from '@abeta.dev/ui/skill-tag-cloud';
+import { Spinner } from '@abeta.dev/ui/spinner';
+import { StatusBadge } from '@abeta.dev/ui/status-badge';
+import { Stepper } from '@abeta.dev/ui/stepper';
+import { Timeline } from '@abeta.dev/ui/timeline';
+import { Toaster } from '@abeta.dev/ui/toaster';
+import { Typography } from '@abeta.dev/ui/typography';
+import { WorkspaceBanner } from '@abeta.dev/ui/workspace-banner';
+import { CheckpointRunner } from '@abeta.dev/ui/checkpoint-runner';
+import { MatchScoreGauge } from '@abeta.dev/ui/match-score-gauge';
+import { PipelineKanban } from '@abeta.dev/ui/pipeline-kanban';
+import { ProofOfWorkCard } from '@abeta.dev/ui/proof-of-work-card';
+import { ProofOfWorkCertificate } from '@abeta.dev/ui/proof-of-work-certificate';
+import { RadarSweep } from '@abeta.dev/ui/radar-sweep';
+import { SalaryRangeDisplay } from '@abeta.dev/ui/salary-range-display';
 
 const DummyNavIcon = ({ className }: { className?: string }) => <span className={className} />;
 
@@ -928,6 +900,46 @@ export function TypecheckedZeroRadixApp() {
         <Toast open={false}><ToastTitle>Saved</ToastTitle><ToastDescription>Done</ToastDescription><ToastAction altText="Undo">Undo</ToastAction><ToastClose /></Toast>
         <ToastViewport />
       </ToastProvider>
+      <ActiveFilterBadge label="Status: Active" onClear={() => {}} />
+      <Alert><AlertTitle>Note</AlertTitle><AlertDescription>Ready</AlertDescription></Alert>
+      <AmountSummaryCard baseAmount={1000} />
+      <Banner title="Notice" />
+      <BilingualTooltip active={false} />
+      <DetailGrid><div>Detail</div></DetailGrid>
+      <Empty><EmptyHeader><EmptyTitle>None</EmptyTitle></EmptyHeader></Empty>
+      <FileUpload />
+      <ImageViewer file="/sample.png" alt="Sample" />
+      <InfoList items={[{ label: 'Key', value: 'Val' }]} />
+      <KbdGroup><Kbd>K</Kbd></KbdGroup>
+      <KPICard title="ARR" value="$100k" />
+      <LineItemsCard items={[]} />
+      <LoadingState label="Loading" />
+      <MetricTicker items={[{ label: 'Users', value: 42 }]} />
+      <MultiSelect options={[{ label: 'A', value: 'a' }]} />
+      <OnboardingNotice message="Welcome" />
+      <OnboardingPanel activeStep={0} steps={[{ title: 'Step 1' }]} title="Setup">Body</OnboardingPanel>
+      <PageHeader title="Title" />
+      <Pagination><PaginationContent><PaginationItem><PaginationLink href="#1">1</PaginationLink></PaginationItem></PaginationContent></Pagination>
+      <PaymentLedger ledgerEntries={[]} />
+      <ProgressRing percentage={80} />
+      <QuotaCard title="Storage" used={10} total={100} />
+      <ReactionBar initialClaps={1} showReadingProgress={false} />
+      <SearchField aria-label="Filter" />
+      <SkillTagCloud tags={[{ name: 'React' }]} />
+      <Spinner />
+      <StatusBadge status="success" label="OK" />
+      <Stepper steps={[{ title: 'Start' }]} activeStep={0} />
+      <Timeline items={[{ title: 'Created', timestamp: 'Now' }]} />
+      <Toaster />
+      <Typography variant="h2">Heading</Typography>
+      <WorkspaceBanner title="Workspace" />
+      <CheckpointRunner checkpoints={[{ id: '1', title: 'Done', completed: true }]} />
+      <MatchScoreGauge score={90} />
+      <PipelineKanban columns={[{ id: 'c1', title: 'Open', items: [] }]} />
+      <ProofOfWorkCard item={{ title: 'PR', verified: true }} />
+      <ProofOfWorkCertificate certificateId="C1" recipientName="Ada" projectTitle="UI" issueDate="2026-12-23" />
+      <RadarSweep blips={[{ id: 'b1', x: 50, y: 50, label: 'Hit' }]} />
+      <SalaryRangeDisplay min={10} max={20} />
     </main>
   );
 }
@@ -935,7 +947,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 59 zero-dependency leaves (zero @radix-ui/* and zero @base-ui/* installed, incl. native Button/Switch/Checkbox/Tabs/Accordion/Label/Avatar/Progress/Separator/RadioGroup/Toggle/ToggleGroup/Collapsible/AspectRatio/Breadcrumb/ButtonGroup/Item/Field/InputGroup/CopyButton/Toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 99 zero-dependency leaves (zero @radix-ui/*, zero @base-ui/*, zero sonner/input-otp/react-resizable-panels installed).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -1013,6 +1025,46 @@ import { Separator } from '@abeta.dev/ui/separator';
 import { ToastProvider, ToastViewport, Toast, ToastTitle, ToastDescription, ToastClose } from '@abeta.dev/ui/toast';
 import { Toggle } from '@abeta.dev/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
+import { ActiveFilterBadge } from '@abeta.dev/ui/active-filter-badge';
+import { Alert, AlertTitle, AlertDescription } from '@abeta.dev/ui/alert';
+import { AmountSummaryCard } from '@abeta.dev/ui/amount-summary-card';
+import { Banner } from '@abeta.dev/ui/banner';
+import { BilingualTooltip } from '@abeta.dev/ui/bilingual-tooltip';
+import { DetailGrid } from '@abeta.dev/ui/detail-grid';
+import { Empty, EmptyHeader, EmptyTitle } from '@abeta.dev/ui/empty';
+import { FileUpload } from '@abeta.dev/ui/file-upload';
+import { ImageViewer } from '@abeta.dev/ui/image-viewer';
+import { InfoList } from '@abeta.dev/ui/info-list';
+import { Kbd, KbdGroup } from '@abeta.dev/ui/kbd';
+import { KPICard } from '@abeta.dev/ui/kpi-card';
+import { LineItemsCard } from '@abeta.dev/ui/line-items-card';
+import { LoadingState } from '@abeta.dev/ui/loading-state';
+import { MetricTicker } from '@abeta.dev/ui/metric-ticker';
+import { MultiSelect } from '@abeta.dev/ui/multi-select';
+import { OnboardingNotice } from '@abeta.dev/ui/onboarding-notice';
+import { OnboardingPanel } from '@abeta.dev/ui/onboarding-panel';
+import { PageHeader } from '@abeta.dev/ui/page-header';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@abeta.dev/ui/pagination';
+import { PaymentLedger } from '@abeta.dev/ui/payment-ledger';
+import { ProgressRing } from '@abeta.dev/ui/progress-ring';
+import { QuotaCard } from '@abeta.dev/ui/quota-card';
+import { ReactionBar } from '@abeta.dev/ui/reaction-bar';
+import { SearchField } from '@abeta.dev/ui/search-field';
+import { SkillTagCloud } from '@abeta.dev/ui/skill-tag-cloud';
+import { Spinner } from '@abeta.dev/ui/spinner';
+import { StatusBadge } from '@abeta.dev/ui/status-badge';
+import { Stepper } from '@abeta.dev/ui/stepper';
+import { Timeline } from '@abeta.dev/ui/timeline';
+import { Toaster } from '@abeta.dev/ui/toaster';
+import { Typography } from '@abeta.dev/ui/typography';
+import { WorkspaceBanner } from '@abeta.dev/ui/workspace-banner';
+import { CheckpointRunner } from '@abeta.dev/ui/checkpoint-runner';
+import { MatchScoreGauge } from '@abeta.dev/ui/match-score-gauge';
+import { PipelineKanban } from '@abeta.dev/ui/pipeline-kanban';
+import { ProofOfWorkCard } from '@abeta.dev/ui/proof-of-work-card';
+import { ProofOfWorkCertificate } from '@abeta.dev/ui/proof-of-work-certificate';
+import { RadarSweep } from '@abeta.dev/ui/radar-sweep';
+import { SalaryRangeDisplay } from '@abeta.dev/ui/salary-range-display';
 
 const DummyNavIcon = ({ className }) => React.createElement('span', { className });
 
@@ -1114,7 +1166,47 @@ export function ZeroPeerApp() {
         React.createElement(ToastClose, null)
       ),
       React.createElement(ToastViewport, null)
-    )
+    ),
+    React.createElement(ActiveFilterBadge, { label: 'Active', onClear: () => {} }),
+    React.createElement(Alert, null, React.createElement(AlertTitle, null, 'Note'), React.createElement(AlertDescription, null, 'OK')),
+    React.createElement(AmountSummaryCard, { baseAmount: 1000 }),
+    React.createElement(Banner, { title: 'Notice' }),
+    React.createElement(BilingualTooltip, { active: false }),
+    React.createElement(DetailGrid, null, React.createElement('div', null, 'Detail')),
+    React.createElement(Empty, null, React.createElement(EmptyHeader, null, React.createElement(EmptyTitle, null, 'None'))),
+    React.createElement(FileUpload, null),
+    React.createElement(ImageViewer, { file: '/sample.png', alt: 'Sample' }),
+    React.createElement(InfoList, { items: [{ label: 'K', value: 'V' }] }),
+    React.createElement(KbdGroup, null, React.createElement(Kbd, null, 'K')),
+    React.createElement(KPICard, { title: 'ARR', value: '$100k' }),
+    React.createElement(LineItemsCard, { items: [] }),
+    React.createElement(LoadingState, { label: 'Loading' }),
+    React.createElement(MetricTicker, { items: [{ label: 'U', value: 1 }] }),
+    React.createElement(MultiSelect, { options: [{ label: 'A', value: 'a' }] }),
+    React.createElement(OnboardingNotice, { message: 'Welcome' }),
+    React.createElement(OnboardingPanel, { activeStep: 0, steps: [{ title: 'Step 1' }], title: 'Setup' }, 'Body'),
+    React.createElement(PageHeader, { title: 'Header' }),
+    React.createElement(Pagination, null, React.createElement(PaginationContent, null, React.createElement(PaginationItem, null, React.createElement(PaginationLink, { href: '#1' }, '1')))),
+    React.createElement(PaymentLedger, { ledgerEntries: [] }),
+    React.createElement(ProgressRing, { percentage: 80 }),
+    React.createElement(QuotaCard, { title: 'Storage', used: 10, total: 100 }),
+    React.createElement(ReactionBar, { initialClaps: 1, showReadingProgress: false }),
+    React.createElement(SearchField, { 'aria-label': 'Filter' }),
+    React.createElement(SkillTagCloud, { tags: [{ name: 'React' }] }),
+    React.createElement(Spinner, null),
+    React.createElement(StatusBadge, { status: 'success', label: 'OK' }),
+    React.createElement(Stepper, { steps: [{ title: 'Start' }], activeStep: 0 }),
+    React.createElement(Timeline, { items: [{ title: 'Created', timestamp: 'Now' }] }),
+    React.createElement(Toaster, null),
+    React.createElement(Typography, { variant: 'h2' }, 'Heading'),
+    React.createElement(WorkspaceBanner, { title: 'Workspace' }),
+    React.createElement(CheckpointRunner, { checkpoints: [{ id: '1', title: 'Done', completed: true }] }),
+    React.createElement(MatchScoreGauge, { score: 90 }),
+    React.createElement(PipelineKanban, { columns: [{ id: 'c1', title: 'Open', items: [] }] }),
+    React.createElement(ProofOfWorkCard, { item: { title: 'PR', verified: true } }),
+    React.createElement(ProofOfWorkCertificate, { certificateId: 'C1', recipientName: 'Ada', projectTitle: 'UI', issueDate: '2026-12-23' }),
+    React.createElement(RadarSweep, { blips: [{ id: 'b1', x: 50, y: 50, label: 'Hit' }] }),
+    React.createElement(SalaryRangeDisplay, { min: 10, max: 20 })
   );
 }
 `
@@ -1340,6 +1432,10 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
           [uiPackage.name]: `file:${uiTarball}`,
           [talentPackage.name]: `file:${talentTarball}`,
         },
+        devDependencies: {
+          '@types/react': '^19.0.0',
+          '@types/react-dom': '^19.0.0',
+        },
         overrides: {
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
@@ -1371,6 +1467,118 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
   }
 
   writeFileSync(
+    join(talentStandaloneFixture, 'tsconfig.json'),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: [],
+        },
+        include: ['src/typecheck.tsx'],
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'src', 'typecheck.tsx'),
+    `import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle } from '@abeta.dev/ui/alert-dialog';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@abeta.dev/ui/context-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@abeta.dev/ui/dropdown-menu';
+import { HoverCard, HoverCardTrigger, HoverCardContent } from '@abeta.dev/ui/hover-card';
+import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarSeparator } from '@abeta.dev/ui/menubar';
+import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuLink } from '@abeta.dev/ui/navigation-menu';
+import { ScrollArea, ScrollBar } from '@abeta.dev/ui/scroll-area';
+import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
+import { ConfirmDialog } from '@abeta.dev/ui/confirm-dialog';
+import { CreateEntityPanel } from '@abeta.dev/ui/create-entity-panel';
+import { DiagnosticQuiz } from '@abeta.dev/ui/diagnostic-quiz';
+import { FilterSelect } from '@abeta.dev/ui/filter-select';
+import { LanguageToggle } from '@abeta.dev/ui/language-toggle';
+import { PersonaDropdown } from '@abeta.dev/ui/persona-dropdown';
+import { RoleEmptyState } from '@abeta.dev/ui/role-empty-state';
+
+export function BaseUiIsolatedLeafTypecheck() {
+  return (
+    <main>
+      <AlertDialog>
+        <AlertDialogTrigger>Delete</AlertDialogTrigger>
+        <AlertDialogContent><AlertDialogTitle>Confirm</AlertDialogTitle></AlertDialogContent>
+      </AlertDialog>
+      <ContextMenu>
+        <ContextMenuTrigger>Right click</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem>Copy</ContextMenuItem>
+          <ContextMenuSeparator orientation="vertical" className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+        </ContextMenuContent>
+      </ContextMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Edit</DropdownMenuItem>
+          <DropdownMenuSeparator orientation="horizontal" className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <HoverCard>
+        <HoverCardTrigger>@abeta</HoverCardTrigger>
+        <HoverCardContent>Profile</HoverCardContent>
+      </HoverCard>
+      <Menubar>
+        <MenubarMenu>
+          <MenubarTrigger>File</MenubarTrigger>
+          <MenubarContent>
+            <MenubarItem>New</MenubarItem>
+            <MenubarSeparator className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+          </MenubarContent>
+        </MenubarMenu>
+      </Menubar>
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <NavigationMenuLink href="#docs">Docs</NavigationMenuLink>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+      <ScrollArea className="h-24">
+        <div>Scroll</div>
+        <ScrollBar />
+      </ScrollArea>
+      <SidebarProvider defaultOpen>
+        <Sidebar>
+          <SidebarContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton>Overview</SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarContent>
+        </Sidebar>
+      </SidebarProvider>
+      <ConfirmDialog open={false} onOpenChange={() => {}} title="Delete?" onConfirm={() => {}} />
+      <CreateEntityPanel open={false} onOpenChange={() => {}} title="Create">Body</CreateEntityPanel>
+      <DiagnosticQuiz open={false} onOpenChange={() => {}} questions={[]} onComplete={() => {}} />
+      <FilterSelect options={[{ value: 'all', label: 'All' }]} value="all" onChange={() => {}} />
+      <LanguageToggle language="en" setLanguage={() => {}} />
+      <PersonaDropdown personas={[{ id: 'admin', title: 'Admin' }]} activePersonaId="admin" onSelectPersona={() => {}} />
+      <RoleEmptyState title="No records" />
+    </main>
+  );
+}
+`
+  );
+
+  run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], talentStandaloneFixture);
+  console.log('✅ Fixture 5 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 8 Base UI overlays + 7 Base UI composite leaves with ONLY @base-ui/react installed.');
+
+  writeFileSync(
     join(talentStandaloneFixture, 'index.html'),
     `<!doctype html>
 <html lang="en">
@@ -1395,6 +1603,21 @@ import {
   RadarSweep,
   SalaryRangeDisplay,
 } from '@abeta.dev/talent';
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle } from '@abeta.dev/ui/alert-dialog';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from '@abeta.dev/ui/context-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@abeta.dev/ui/dropdown-menu';
+import { HoverCard, HoverCardTrigger, HoverCardContent } from '@abeta.dev/ui/hover-card';
+import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem } from '@abeta.dev/ui/menubar';
+import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuLink } from '@abeta.dev/ui/navigation-menu';
+import { ScrollArea, ScrollBar } from '@abeta.dev/ui/scroll-area';
+import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
+import { ConfirmDialog } from '@abeta.dev/ui/confirm-dialog';
+import { CreateEntityPanel } from '@abeta.dev/ui/create-entity-panel';
+import { DiagnosticQuiz as LeafDiagnosticQuiz } from '@abeta.dev/ui/diagnostic-quiz';
+import { FilterSelect } from '@abeta.dev/ui/filter-select';
+import { LanguageToggle } from '@abeta.dev/ui/language-toggle';
+import { PersonaDropdown } from '@abeta.dev/ui/persona-dropdown';
+import { RoleEmptyState } from '@abeta.dev/ui/role-empty-state';
 
 export function TalentApp() {
   return React.createElement(
@@ -1422,7 +1645,22 @@ export function TalentApp() {
     }),
     React.createElement(MatchScoreGauge, { score: 92 }),
     React.createElement(RadarSweep, { blips: [{ id: 'b1', x: 50, y: 50, label: 'Match' }] }),
-    React.createElement(SalaryRangeDisplay, { min: 30, max: 45, currencySymbol: '₹', unit: 'L' })
+    React.createElement(SalaryRangeDisplay, { min: 30, max: 45, currencySymbol: '₹', unit: 'L' }),
+    React.createElement(AlertDialog, null, React.createElement(AlertDialogTrigger, null, 'Delete'), React.createElement(AlertDialogContent, null, React.createElement(AlertDialogTitle, null, 'Confirm'))),
+    React.createElement(ContextMenu, null, React.createElement(ContextMenuTrigger, null, 'Right click'), React.createElement(ContextMenuContent, null, React.createElement(ContextMenuItem, null, 'Copy'))),
+    React.createElement(DropdownMenu, null, React.createElement(DropdownMenuTrigger, null, 'Actions'), React.createElement(DropdownMenuContent, null, React.createElement(DropdownMenuItem, null, 'Edit'))),
+    React.createElement(HoverCard, null, React.createElement(HoverCardTrigger, null, '@abeta'), React.createElement(HoverCardContent, null, 'Profile')),
+    React.createElement(Menubar, null, React.createElement(MenubarMenu, null, React.createElement(MenubarTrigger, null, 'File'), React.createElement(MenubarContent, null, React.createElement(MenubarItem, null, 'New')))),
+    React.createElement(NavigationMenu, null, React.createElement(NavigationMenuList, null, React.createElement(NavigationMenuItem, null, React.createElement(NavigationMenuLink, { href: '#docs' }, 'Docs')))),
+    React.createElement(ScrollArea, { className: 'h-24' }, React.createElement('div', null, 'Scrollable Overlay Leaf'), React.createElement(ScrollBar, null)),
+    React.createElement(SidebarProvider, { defaultOpen: true }, React.createElement(Sidebar, null, React.createElement(SidebarContent, null, React.createElement(SidebarMenu, null, React.createElement(SidebarMenuItem, null, React.createElement(SidebarMenuButton, null, 'Overview')))))),
+    React.createElement(ConfirmDialog, { open: false, onOpenChange: () => {}, title: 'Confirm', onConfirm: () => {} }),
+    React.createElement(CreateEntityPanel, { open: false, onOpenChange: () => {}, title: 'New Item' }, 'Body'),
+    React.createElement(LeafDiagnosticQuiz, { open: false, onOpenChange: () => {}, questions: [], onComplete: () => {} }),
+    React.createElement(FilterSelect, { options: [{ value: 'all', label: 'All Items' }], value: 'all', onChange: () => {} }),
+    React.createElement(LanguageToggle, { language: 'en', setLanguage: () => {} }),
+    React.createElement(PersonaDropdown, { personas: [{ id: 'admin', title: 'Workspace Admin' }], activePersonaId: 'admin', onSelectPersona: () => {} }),
+    React.createElement(RoleEmptyState, { title: 'Empty Composite State' })
   );
 }
 `
@@ -1464,10 +1702,10 @@ const ssrEntry = existsSync('./dist/server/entry-server.mjs')
   : './dist/server/entry-server.js';
 const { render } = await import(ssrEntry);
 const html = render();
-if (!html.includes('Standalone Talent Verification') || !html.includes('Ada Lovelace') || !html.includes('Candidate 1')) {
+if (!html.includes('Standalone Talent Verification') || !html.includes('Ada Lovelace') || !html.includes('Candidate 1') || !html.includes('Scrollable Overlay Leaf') || !html.includes('Overview')) {
   throw new Error(\`Unexpected Fixture 5 Vite SSR output: \${html.slice(0, 300)}\`);
 }
-console.log('✅ Fixture 5 passed: standalone @abeta.dev/talent vite build + vite build --ssr + SSR renderToString verified with minimal peers only.');
+console.log('✅ Fixture 5 passed: standalone @abeta.dev/talent + all 8 Base UI overlay leaves (dropdown-menu, alert-dialog, context-menu, menubar, navigation-menu, hover-card, scroll-area, sidebar) vite build + SSR renderToString verified with ONLY @base-ui/react (zero sonner/input-otp/react-resizable-panels/Radix).');
 `
   );
   run('node', ['verify-ssr.mjs'], talentStandaloneFixture);

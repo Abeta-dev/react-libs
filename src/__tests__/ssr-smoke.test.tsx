@@ -138,6 +138,22 @@ import { MarkdownInline } from "../../packages/ui/src/data-display/markdown-inli
 import { LinkPreviewCard } from "../../packages/ui/src/data-display/link-preview-card";
 import { ComposerCommandMenu } from "../../packages/ui/src/overlays/composer-command-menu";
 import { SectionAnchorBar } from "../../packages/ui/src/navigation/section-anchor-bar";
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle } from "../../packages/ui/src/overlays/alert-dialog";
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from "../../packages/ui/src/overlays/context-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../../packages/ui/src/overlays/dropdown-menu";
+import { HoverCard, HoverCardTrigger, HoverCardContent } from "../../packages/ui/src/overlays/hover-card";
+import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem } from "../../packages/ui/src/navigation/menubar";
+import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuLink } from "../../packages/ui/src/navigation/navigation-menu";
+import { ScrollArea, ScrollBar } from "../../packages/ui/src/layout/scroll-area";
+import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "../../packages/ui/src/navigation/sidebar";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../../packages/ui/src/layout/resizable";
+import { ConfirmDialog } from "../../packages/ui/src/overlays/confirm-dialog";
+import { CreateEntityPanel } from "../../packages/ui/src/overlays/create-entity-panel";
+import { DiagnosticQuiz as UiDiagnosticQuiz } from "../../packages/ui/src/overlays/diagnostic-quiz";
+import { FilterSelect } from "../../packages/ui/src/forms/filter-select";
+import { LanguageToggle } from "../../packages/ui/src/core/language-toggle";
+import { PersonaDropdown } from "../../packages/ui/src/navigation/persona-dropdown";
+import { RoleEmptyState } from "../../packages/ui/src/feedback/role-empty-state";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -699,6 +715,136 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         />
       ),
     },
+    {
+      name: "AlertDialog (leaf)",
+      element: (
+        <AlertDialog>
+          <AlertDialogTrigger>Delete</AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogTitle>Confirm</AlertDialogTitle>
+          </AlertDialogContent>
+        </AlertDialog>
+      ),
+    },
+    {
+      name: "ContextMenu (leaf)",
+      element: (
+        <ContextMenu>
+          <ContextMenuTrigger>Right Click Target</ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem>Inspect</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      ),
+    },
+    {
+      name: "DropdownMenu (leaf)",
+      element: (
+        <DropdownMenu>
+          <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Edit</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+    },
+    {
+      name: "HoverCard (leaf)",
+      element: (
+        <HoverCard>
+          <HoverCardTrigger>@abeta</HoverCardTrigger>
+          <HoverCardContent>Profile</HoverCardContent>
+        </HoverCard>
+      ),
+    },
+    {
+      name: "Menubar (leaf)",
+      element: (
+        <Menubar>
+          <MenubarMenu>
+            <MenubarTrigger>File</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>New</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
+      ),
+    },
+    {
+      name: "NavigationMenu (leaf)",
+      element: (
+        <NavigationMenu>
+          <NavigationMenuList>
+            <NavigationMenuItem>
+              <NavigationMenuLink href="#docs">Docs</NavigationMenuLink>
+            </NavigationMenuItem>
+          </NavigationMenuList>
+        </NavigationMenu>
+      ),
+    },
+    {
+      name: "ScrollArea (leaf)",
+      element: (
+        <ScrollArea className="h-24">
+          <div>Scrollable SSR content</div>
+          <ScrollBar />
+        </ScrollArea>
+      ),
+    },
+    {
+      name: "Sidebar (leaf)",
+      element: (
+        <SidebarProvider defaultOpen>
+          <Sidebar>
+            <SidebarContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>Overview</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarContent>
+          </Sidebar>
+        </SidebarProvider>
+      ),
+    },
+    {
+      name: "ResizablePanelGroup (leaf)",
+      element: (
+        <ResizablePanelGroup orientation="horizontal">
+          <ResizablePanel defaultSize={50}>Left</ResizablePanel>
+          <ResizableHandle withHandle />
+          <ResizablePanel defaultSize={50}>Right</ResizablePanel>
+        </ResizablePanelGroup>
+      ),
+    },
+    {
+      name: "FilterSelect (leaf)",
+      element: (
+        <FilterSelect
+          options={[{ value: "active", label: "Active" }]}
+          value="active"
+          onChange={() => {}}
+        />
+      ),
+    },
+    {
+      name: "LanguageToggle (leaf)",
+      element: <LanguageToggle language="en" setLanguage={() => {}} />,
+    },
+    {
+      name: "PersonaDropdown (leaf)",
+      element: (
+        <PersonaDropdown
+          personas={[{ id: "admin", title: "Admin" }]}
+          activePersonaId="admin"
+          onSelectPersona={() => {}}
+        />
+      ),
+    },
+    {
+      name: "RoleEmptyState (leaf)",
+      element: <RoleEmptyState title="No entries" subtitle="Create an entry" />,
+    },
   ];
 
   for (const { name, element } of components) {
@@ -710,6 +856,20 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       }).not.toThrow();
     });
   }
+
+  it("renders portal-backed Base UI composite leaves (ConfirmDialog, CreateEntityPanel, DiagnosticQuiz) in SSR without crashing", () => {
+    const portalLeaves = [
+      <ConfirmDialog key="cd" open={false} onOpenChange={() => {}} title="Delete?" onConfirm={() => {}} />,
+      <CreateEntityPanel key="cep" open={false} onOpenChange={() => {}} title="Create">Body</CreateEntityPanel>,
+      <UiDiagnosticQuiz key="dq" open={false} onOpenChange={() => {}} questions={[]} onComplete={() => {}} />,
+    ];
+    for (const el of portalLeaves) {
+      expect(() => {
+        const html = renderToString(el);
+        expect(typeof html).toBe("string");
+      }).not.toThrow();
+    }
+  });
 });
 
 describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", () => {

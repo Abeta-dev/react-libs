@@ -30,7 +30,20 @@ const DEFAULT_PROVIDER_CONTEXT: ToastProviderContextValue = {
   setViewport: () => {},
 };
 
-const ToastProviderContext = React.createContext<ToastProviderContextValue>(
+const TOAST_PROVIDER_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/toast-provider-context");
+const TOAST_ITEM_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/toast-item-context");
+
+function getSharedContext<T>(key: symbol, defaultValue: T): React.Context<T> {
+  let ctx = Reflect.get(globalThis, key) as React.Context<T> | undefined;
+  if (!ctx) {
+    ctx = React.createContext<T>(defaultValue);
+    Reflect.set(globalThis, key, ctx);
+  }
+  return ctx;
+}
+
+const ToastProviderContext = getSharedContext<ToastProviderContextValue>(
+  TOAST_PROVIDER_CONTEXT_KEY,
   DEFAULT_PROVIDER_CONTEXT
 );
 
@@ -38,7 +51,10 @@ interface ToastItemContextValue {
   close: () => void;
 }
 
-const ToastItemContext = React.createContext<ToastItemContextValue | null>(null);
+const ToastItemContext = getSharedContext<ToastItemContextValue | null>(
+  TOAST_ITEM_CONTEXT_KEY,
+  null
+);
 
 export interface ToastProviderProps {
   children?: React.ReactNode;

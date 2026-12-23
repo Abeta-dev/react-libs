@@ -123,6 +123,79 @@ const LEAF_BATCH_D: Record<string, string> = {
   "toggle-group": "src/forms/toggle-group.tsx",
 };
 
+const LEAF_BATCH_E: Record<string, string> = {
+  // 8 Base UI overlays
+  "alert-dialog": "src/overlays/alert-dialog.tsx",
+  "context-menu": "src/overlays/context-menu.tsx",
+  "dropdown-menu": "src/overlays/dropdown-menu.tsx",
+  "hover-card": "src/overlays/hover-card.tsx",
+  menubar: "src/navigation/menubar.tsx",
+  "navigation-menu": "src/navigation/navigation-menu.tsx",
+  "scroll-area": "src/layout/scroll-area.tsx",
+  sidebar: "src/navigation/sidebar.tsx",
+  // 7 Base UI composite leaves
+  "confirm-dialog": "src/overlays/confirm-dialog.tsx",
+  "create-entity-panel": "src/overlays/create-entity-panel.tsx",
+  "diagnostic-quiz": "src/overlays/diagnostic-quiz.tsx",
+  "filter-select": "src/forms/filter-select.tsx",
+  "language-toggle": "src/core/language-toggle.tsx",
+  "persona-dropdown": "src/navigation/persona-dropdown.tsx",
+  "role-empty-state": "src/feedback/role-empty-state.tsx",
+};
+
+const LEAF_BATCH_W: Record<string, string> = {
+  // 3 isolated optional-widget leaves (separate batch keeps zero cross-peer DTS chunks)
+  "input-otp": "src/forms/input-otp.tsx",
+  resizable: "src/layout/resizable.tsx",
+  sonner: "src/feedback/sonner.tsx",
+};
+
+const LEAF_BATCH_F: Record<string, string> = {
+  "active-filter-badge": "src/data-display/ActiveFilterBadge.tsx",
+  alert: "src/feedback/alert.tsx",
+  "amount-summary-card": "src/data-display/amount-summary-card.tsx",
+  banner: "src/feedback/banner.tsx",
+  "bilingual-tooltip": "src/data-display/bilingual-tooltip.tsx",
+  "detail-grid": "src/layout/detail-grid.tsx",
+  empty: "src/feedback/empty.tsx",
+  "file-upload": "src/forms/file-upload.tsx",
+  "image-viewer": "src/data-display/image-viewer.tsx",
+  "info-list": "src/data-display/info-list.tsx",
+  kbd: "src/core/kbd.tsx",
+  "kpi-card": "src/data-display/kpi-card.tsx",
+  "line-items-card": "src/data-display/line-items-card.tsx",
+  "loading-state": "src/feedback/loading-state.tsx",
+  "metric-ticker": "src/data-display/metric-ticker.tsx",
+  "multi-select": "src/forms/multi-select.tsx",
+  "onboarding-notice": "src/feedback/onboarding-notice.tsx",
+  "onboarding-panel": "src/navigation/onboarding-panel.tsx",
+  "page-header": "src/layout/page-header.tsx",
+  pagination: "src/navigation/pagination.tsx",
+};
+
+const LEAF_BATCH_G: Record<string, string> = {
+  "payment-ledger": "src/data-display/payment-ledger.tsx",
+  "progress-ring": "src/feedback/progress-ring.tsx",
+  "quota-card": "src/data-display/quota-card.tsx",
+  "reaction-bar": "src/feedback/reaction-bar.tsx",
+  "search-field": "src/forms/search-field.tsx",
+  "skill-tag-cloud": "src/forms/skill-tag-cloud.tsx",
+  spinner: "src/feedback/spinner.tsx",
+  "status-badge": "src/data-display/status-badge.tsx",
+  stepper: "src/navigation/stepper.tsx",
+  timeline: "src/data-display/timeline.tsx",
+  toaster: "src/feedback/toaster.tsx",
+  typography: "src/core/typography.tsx",
+  "workspace-banner": "src/feedback/workspace-banner.tsx",
+  "checkpoint-runner": "src/feedback/checkpoint-runner.tsx",
+  "match-score-gauge": "src/data-display/match-score-gauge.tsx",
+  "pipeline-kanban": "src/data-display/pipeline-kanban.tsx",
+  "proof-of-work-card": "src/data-display/proof-of-work-card.tsx",
+  "proof-of-work-certificate": "src/data-display/proof-of-work-certificate.tsx",
+  "radar-sweep": "src/data-display/radar-sweep.tsx",
+  "salary-range-display": "src/data-display/salary-range-display.tsx",
+};
+
 export default defineConfig((options) => {
   if (!options.watch) {
     rmSync("dist", { recursive: true, force: true });
@@ -131,7 +204,7 @@ export default defineConfig((options) => {
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
     // Zero @radix-ui/* packages remain: @base-ui/react + sonner/input-otp/react-resizable-panels
-    // are optional peers, while 59 zero-dependency leaf subpaths require zero @radix-ui/* and zero @base-ui/* peers)
+    // are optional peers, while 99 zero-dependency leaf subpaths require zero @radix-ui/* and zero @base-ui/* peers)
     {
       entry: {
         index: "src/index.ts",
@@ -216,6 +289,74 @@ export default defineConfig((options) => {
       external: EXTERNAL,
       async onSuccess() {
         cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_D)));
+      },
+    },
+    // 1f. Standalone Client Leaf Micro-Bundles (Batch E — Remaining Base UI Overlays & Composites)
+    {
+      entry: leafEntries(LEAF_BATCH_E),
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_E)));
+      },
+    },
+    // 1f-w. Standalone Client Leaf Micro-Bundles (Batch W — Isolated Optional Widget Peers: input-otp, resizable, sonner)
+    {
+      entry: leafEntries(LEAF_BATCH_W),
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_W)));
+      },
+    },
+    // 1g. Standalone Client Leaf Micro-Bundles (Batch F — Zero-Dependency UI Primitives & Enterprise Composites, Part 1)
+    {
+      entry: leafEntries(LEAF_BATCH_F),
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_F)));
+      },
+    },
+    // 1h. Standalone Client Leaf Micro-Bundles (Batch G — Zero-Dependency UI Primitives & Enterprise Composites, Part 2)
+    {
+      entry: leafEntries(LEAF_BATCH_G),
+      format: ["esm", "cjs"],
+      dts: true,
+      sourcemap: true,
+      clean: false,
+      splitting: false,
+      injectStyle: false,
+      banner: {
+        js: "'use client';",
+      },
+      external: EXTERNAL,
+      async onSuccess() {
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_G)));
       },
     },
     // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Base UI/Recharts/Lucide bloat)

@@ -121,10 +121,12 @@ export {
   PaginationNext,
   PaginationPrevious,
   DataTablePagination,
-  type PaginationLinkProps,
-  type PaginationPreviousProps,
-  type PaginationNextProps,
-  type StandalonePaginationProps,
+} from "./components/ui/navigation/pagination";
+export type {
+  PaginationLinkProps,
+  PaginationPreviousProps,
+  PaginationNextProps,
+  StandalonePaginationProps,
 } from "./components/ui/navigation/pagination";
 export * from "./components/ui/navigation/persona-dropdown";
 export * from "./components/ui/navigation/sidebar";
@@ -167,7 +169,12 @@ export * from "./components/ui/feedback/reaction-bar";
 export * from "./components/ui/feedback/role-empty-state";
 export * from "./components/ui/feedback/skeleton";
 export * from "./components/ui/feedback/skeleton-list";
-export { Toaster as SonnerToaster, Toaster as Sonner } from "./components/ui/feedback/sonner";
+export {
+  Toaster as SonnerToaster,
+  Toaster as Sonner,
+  type SonnerTheme,
+  type ToasterProps as SonnerToasterProps,
+} from "./components/ui/feedback/sonner";
 export * from "./components/ui/feedback/spinner";
 export * from "./components/ui/feedback/success-micro-interaction";
 export * from "./components/ui/feedback/toast";

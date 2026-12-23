@@ -10,6 +10,7 @@ import {
   checkedDataState,
   createPreventableClickHandler,
   extractPositionerProps,
+  mergeBaseUiClassName,
   mergeCssVarStyle,
   openDataState,
   resolveActionBinding,
@@ -30,6 +31,7 @@ import { MENU_INDICATOR_SLOT_CLASS } from "./menu-styles";
 export {
   type AsChildRenderProps,
   OverlayDismissGuardsContext,
+  mergeBaseUiClassName,
   mergeCssVarStyle,
   resolveOpenDivRender,
   resolveOpenTriggerRender,

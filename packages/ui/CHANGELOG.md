@@ -5,6 +5,14 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Achieved **100% leaf export parity** (`132` standalone per-leaf micro-bundles under isolated `dist/leaves/<leaf>/` directories, `99` zero-dependency leaf subpaths, `21` `@base-ui/react`-only leaves, `142` total exports) so no consumer ever has to import the `@abeta.dev/ui` root barrel:
+  - Added all 8 remaining Base UI overlay leaves (`./alert-dialog`, `./context-menu`, `./dropdown-menu`, `./hover-card`, `./menubar`, `./navigation-menu`, `./scroll-area`, `./sidebar`) plus 7 Base UI composite leaves (`./confirm-dialog`, `./create-entity-panel`, `./diagnostic-quiz`, `./filter-select`, `./language-toggle`, `./persona-dropdown`, `./role-empty-state`), each depending strictly on `@base-ui/react` with zero `sonner`, `input-otp`, or `react-resizable-panels` leakage.
+  - Added isolated single-peer widget leaves `./input-otp` (`input-otp`), `./resizable` (`react-resizable-panels`), and `./sonner` (`sonner`, adding drop-in `SonnerToaster`, `Sonner`, and `SonnerToasterProps` aliases).
+  - Added 40 zero-dependency UI component leaves (`./active-filter-badge`, `./alert`, `./amount-summary-card`, `./banner`, `./bilingual-tooltip`, `./detail-grid`, `./empty`, `./file-upload`, `./image-viewer`, `./info-list`, `./kbd`, `./kpi-card`, `./line-items-card`, `./loading-state`, `./metric-ticker`, `./multi-select`, `./onboarding-notice`, `./onboarding-panel`, `./page-header`, `./pagination`, `./payment-ledger`, `./progress-ring`, `./quota-card`, `./reaction-bar`, `./search-field`, `./skill-tag-cloud`, `./spinner`, `./status-badge`, `./stepper`, `./timeline`, `./toaster`, `./typography`, `./workspace-banner`, `./checkpoint-runner`, `./match-score-gauge`, `./pipeline-kanban`, `./proof-of-work-card`, `./proof-of-work-certificate`, `./radar-sweep`, `./salary-range-display`), expanding zero-dependency subpaths from 59 to 99.
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

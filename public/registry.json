@@ -791,7 +791,7 @@
       "version": "0.38.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4, native zero-dep core primitives, and Base UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with zero @radix-ui/* dependencies: native zero-dependency core primitives (incl. ./toast) and a single optional @base-ui/react peer for floating overlays, menus, select, scroll-area, and slider (zero heavy optional peers in root barrel, 59 zero-dependency leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-dependency discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./toast, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with zero @radix-ui/* dependencies and 100% leaf export parity: native zero-dependency core primitives (incl. ./toast) and a single optional @base-ui/react peer for floating overlays, menus, select, scroll-area, sidebar, and slider (zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths, isolated ./input-otp, ./resizable, ./sonner leaves so no consumer ever needs the root barrel), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./utils & ./hooks Facades over @abeta.dev/core, and 132 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -901,7 +901,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1014,
+          "symbolCount": 1017,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1051,6 +1051,7 @@
             "ContextMenuRadioItem",
             "ContextMenuRadioItemProps",
             "ContextMenuSeparator",
+            "ContextMenuSeparatorProps",
             "ContextMenuShortcut",
             "ContextMenuSub",
             "ContextMenuSubContent",
@@ -1140,6 +1141,7 @@
             "DropdownMenuRadioItem",
             "DropdownMenuRadioItemProps",
             "DropdownMenuSeparator",
+            "DropdownMenuSeparatorProps",
             "DropdownMenuShortcut",
             "DropdownMenuSub",
             "DropdownMenuSubContent",
@@ -1333,6 +1335,7 @@
             "MenubarRadioItem",
             "MenubarRadioItemProps",
             "MenubarSeparator",
+            "MenubarSeparatorProps",
             "MenubarShortcut",
             "MenubarSub",
             "MenubarSubContent",
@@ -3614,6 +3617,905 @@
             "ToggleGroupMultipleProps",
             "ToggleGroupProps",
             "ToggleGroupSingleProps"
+          ]
+        },
+        {
+          "subpath": "./alert-dialog",
+          "importPath": "@abeta.dev/ui/alert-dialog",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 17,
+          "symbols": [
+            "AlertDialog",
+            "AlertDialogAction",
+            "AlertDialogActionProps",
+            "AlertDialogCancel",
+            "AlertDialogCancelProps",
+            "AlertDialogContent",
+            "AlertDialogContentProps",
+            "AlertDialogDescription",
+            "AlertDialogFooter",
+            "AlertDialogHeader",
+            "AlertDialogOverlay",
+            "AlertDialogPortal",
+            "AlertDialogPortalProps",
+            "AlertDialogProps",
+            "AlertDialogTitle",
+            "AlertDialogTrigger",
+            "AlertDialogTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./context-menu",
+          "importPath": "@abeta.dev/ui/context-menu",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 28,
+          "symbols": [
+            "ContextMenu",
+            "ContextMenuCheckboxItem",
+            "ContextMenuCheckboxItemProps",
+            "ContextMenuContent",
+            "ContextMenuContentProps",
+            "ContextMenuGroup",
+            "ContextMenuItem",
+            "ContextMenuItemProps",
+            "ContextMenuLabel",
+            "ContextMenuLabelProps",
+            "ContextMenuPortal",
+            "ContextMenuPortalProps",
+            "ContextMenuProps",
+            "ContextMenuRadioGroup",
+            "ContextMenuRadioGroupProps",
+            "ContextMenuRadioItem",
+            "ContextMenuRadioItemProps",
+            "ContextMenuSeparator",
+            "ContextMenuSeparatorProps",
+            "ContextMenuShortcut",
+            "ContextMenuSub",
+            "ContextMenuSubContent",
+            "ContextMenuSubContentProps",
+            "ContextMenuSubProps",
+            "ContextMenuSubTrigger",
+            "ContextMenuSubTriggerProps",
+            "ContextMenuTrigger",
+            "ContextMenuTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./dropdown-menu",
+          "importPath": "@abeta.dev/ui/dropdown-menu",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 28,
+          "symbols": [
+            "DropdownMenu",
+            "DropdownMenuCheckboxItem",
+            "DropdownMenuCheckboxItemProps",
+            "DropdownMenuContent",
+            "DropdownMenuContentProps",
+            "DropdownMenuGroup",
+            "DropdownMenuItem",
+            "DropdownMenuItemProps",
+            "DropdownMenuLabel",
+            "DropdownMenuLabelProps",
+            "DropdownMenuPortal",
+            "DropdownMenuPortalProps",
+            "DropdownMenuProps",
+            "DropdownMenuRadioGroup",
+            "DropdownMenuRadioGroupProps",
+            "DropdownMenuRadioItem",
+            "DropdownMenuRadioItemProps",
+            "DropdownMenuSeparator",
+            "DropdownMenuSeparatorProps",
+            "DropdownMenuShortcut",
+            "DropdownMenuSub",
+            "DropdownMenuSubContent",
+            "DropdownMenuSubContentProps",
+            "DropdownMenuSubProps",
+            "DropdownMenuSubTrigger",
+            "DropdownMenuSubTriggerProps",
+            "DropdownMenuTrigger",
+            "DropdownMenuTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./hover-card",
+          "importPath": "@abeta.dev/ui/hover-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "HoverCard",
+            "HoverCardContent",
+            "HoverCardContentProps",
+            "HoverCardProps",
+            "HoverCardTrigger",
+            "HoverCardTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./menubar",
+          "importPath": "@abeta.dev/ui/menubar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 30,
+          "symbols": [
+            "Menubar",
+            "MenubarCheckboxItem",
+            "MenubarCheckboxItemProps",
+            "MenubarContent",
+            "MenubarContentProps",
+            "MenubarGroup",
+            "MenubarItem",
+            "MenubarItemProps",
+            "MenubarLabel",
+            "MenubarLabelProps",
+            "MenubarMenu",
+            "MenubarMenuProps",
+            "MenubarPortal",
+            "MenubarPortalProps",
+            "MenubarProps",
+            "MenubarRadioGroup",
+            "MenubarRadioGroupProps",
+            "MenubarRadioItem",
+            "MenubarRadioItemProps",
+            "MenubarSeparator",
+            "MenubarSeparatorProps",
+            "MenubarShortcut",
+            "MenubarSub",
+            "MenubarSubContent",
+            "MenubarSubContentProps",
+            "MenubarSubProps",
+            "MenubarSubTrigger",
+            "MenubarSubTriggerProps",
+            "MenubarTrigger",
+            "MenubarTriggerProps"
+          ]
+        },
+        {
+          "subpath": "./navigation-menu",
+          "importPath": "@abeta.dev/ui/navigation-menu",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 13,
+          "symbols": [
+            "NavigationMenu",
+            "NavigationMenuContent",
+            "NavigationMenuContentProps",
+            "NavigationMenuIndicator",
+            "NavigationMenuItem",
+            "NavigationMenuLink",
+            "NavigationMenuLinkProps",
+            "NavigationMenuList",
+            "NavigationMenuProps",
+            "NavigationMenuTrigger",
+            "NavigationMenuTriggerProps",
+            "NavigationMenuViewport",
+            "navigationMenuTriggerStyle"
+          ]
+        },
+        {
+          "subpath": "./scroll-area",
+          "importPath": "@abeta.dev/ui/scroll-area",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "ScrollArea",
+            "ScrollAreaProps",
+            "ScrollBar",
+            "ScrollBarProps"
+          ]
+        },
+        {
+          "subpath": "./sidebar",
+          "importPath": "@abeta.dev/ui/sidebar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 25,
+          "symbols": [
+            "Sidebar",
+            "SidebarContent",
+            "SidebarFooter",
+            "SidebarGroup",
+            "SidebarGroupAction",
+            "SidebarGroupContent",
+            "SidebarGroupLabel",
+            "SidebarHeader",
+            "SidebarInput",
+            "SidebarInset",
+            "SidebarMenu",
+            "SidebarMenuAction",
+            "SidebarMenuBadge",
+            "SidebarMenuButton",
+            "SidebarMenuItem",
+            "SidebarMenuSkeleton",
+            "SidebarMenuSub",
+            "SidebarMenuSubButton",
+            "SidebarMenuSubItem",
+            "SidebarProvider",
+            "SidebarProviderProps",
+            "SidebarRail",
+            "SidebarSeparator",
+            "SidebarTrigger",
+            "useSidebar"
+          ]
+        },
+        {
+          "subpath": "./input-otp",
+          "importPath": "@abeta.dev/ui/input-otp",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "InputOTP",
+            "InputOTPGroup",
+            "InputOTPSeparator",
+            "InputOTPSlot"
+          ]
+        },
+        {
+          "subpath": "./resizable",
+          "importPath": "@abeta.dev/ui/resizable",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "ResizableHandle",
+            "ResizablePanel",
+            "ResizablePanelGroup",
+            "ResizablePanelGroupProps"
+          ]
+        },
+        {
+          "subpath": "./sonner",
+          "importPath": "@abeta.dev/ui/sonner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "Sonner",
+            "SonnerTheme",
+            "SonnerToaster",
+            "SonnerToasterProps",
+            "Toaster",
+            "ToasterProps"
+          ]
+        },
+        {
+          "subpath": "./confirm-dialog",
+          "importPath": "@abeta.dev/ui/confirm-dialog",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ConfirmDialog",
+            "ConfirmDialogProps"
+          ]
+        },
+        {
+          "subpath": "./create-entity-panel",
+          "importPath": "@abeta.dev/ui/create-entity-panel",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "CreateEntityPanel",
+            "CreateEntityPanelProps"
+          ]
+        },
+        {
+          "subpath": "./diagnostic-quiz",
+          "importPath": "@abeta.dev/ui/diagnostic-quiz",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "DiagnosticQuiz",
+            "DiagnosticQuizProps",
+            "QuizOption",
+            "QuizQuestion"
+          ]
+        },
+        {
+          "subpath": "./filter-select",
+          "importPath": "@abeta.dev/ui/filter-select",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "FilterOption",
+            "FilterSelect",
+            "FilterSelectProps"
+          ]
+        },
+        {
+          "subpath": "./language-toggle",
+          "importPath": "@abeta.dev/ui/language-toggle",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "DEFAULT_LANGUAGES",
+            "LanguageOption",
+            "LanguageToggle",
+            "LanguageToggleProps",
+            "SupportedLanguage"
+          ]
+        },
+        {
+          "subpath": "./persona-dropdown",
+          "importPath": "@abeta.dev/ui/persona-dropdown",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "PersonaDropdown",
+            "PersonaDropdownProps",
+            "PersonaOption"
+          ]
+        },
+        {
+          "subpath": "./role-empty-state",
+          "importPath": "@abeta.dev/ui/role-empty-state",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "RoleEmptyState",
+            "RoleEmptyStateProps"
+          ]
+        },
+        {
+          "subpath": "./active-filter-badge",
+          "importPath": "@abeta.dev/ui/active-filter-badge",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ActiveFilterBadge",
+            "ActiveFilterBadgeProps"
+          ]
+        },
+        {
+          "subpath": "./alert",
+          "importPath": "@abeta.dev/ui/alert",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "Alert",
+            "AlertDescription",
+            "AlertTitle"
+          ]
+        },
+        {
+          "subpath": "./amount-summary-card",
+          "importPath": "@abeta.dev/ui/amount-summary-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "AmountSummaryCard",
+            "AmountSummaryCardProps",
+            "AmountSummaryDeductionItem",
+            "AmountSummaryItem",
+            "AmountSummaryTaxItem"
+          ]
+        },
+        {
+          "subpath": "./banner",
+          "importPath": "@abeta.dev/ui/banner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "Banner",
+            "BannerProps"
+          ]
+        },
+        {
+          "subpath": "./bilingual-tooltip",
+          "importPath": "@abeta.dev/ui/bilingual-tooltip",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "BilingualTooltip",
+            "BilingualTooltipProps"
+          ]
+        },
+        {
+          "subpath": "./detail-grid",
+          "importPath": "@abeta.dev/ui/detail-grid",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "DetailGrid",
+            "DetailGridProps",
+            "MetricGrid",
+            "MetricGridProps",
+            "StatGrid",
+            "StatGridProps"
+          ]
+        },
+        {
+          "subpath": "./empty",
+          "importPath": "@abeta.dev/ui/empty",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "Empty",
+            "EmptyContent",
+            "EmptyDescription",
+            "EmptyHeader",
+            "EmptyMedia",
+            "EmptyTitle"
+          ]
+        },
+        {
+          "subpath": "./file-upload",
+          "importPath": "@abeta.dev/ui/file-upload",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "FileItem",
+            "FileUpload",
+            "FileUploadProps"
+          ]
+        },
+        {
+          "subpath": "./image-viewer",
+          "importPath": "@abeta.dev/ui/image-viewer",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ImageViewer",
+            "ImageViewerProps"
+          ]
+        },
+        {
+          "subpath": "./info-list",
+          "importPath": "@abeta.dev/ui/info-list",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "InfoItem",
+            "InfoList",
+            "InfoListProps"
+          ]
+        },
+        {
+          "subpath": "./kbd",
+          "importPath": "@abeta.dev/ui/kbd",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "Kbd",
+            "KbdGroup",
+            "KbdShortcut"
+          ]
+        },
+        {
+          "subpath": "./kpi-card",
+          "importPath": "@abeta.dev/ui/kpi-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 5,
+          "symbols": [
+            "KPICard",
+            "KPICardProps",
+            "KPICardTone",
+            "MetricCard",
+            "MetricCardProps"
+          ]
+        },
+        {
+          "subpath": "./line-items-card",
+          "importPath": "@abeta.dev/ui/line-items-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "LineItem",
+            "LineItemsCard",
+            "LineItemsCardProps"
+          ]
+        },
+        {
+          "subpath": "./loading-state",
+          "importPath": "@abeta.dev/ui/loading-state",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "LoadingState",
+            "LoadingStateProps"
+          ]
+        },
+        {
+          "subpath": "./metric-ticker",
+          "importPath": "@abeta.dev/ui/metric-ticker",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "MetricTicker",
+            "MetricTickerItem",
+            "MetricTickerProps",
+            "TickerItem"
+          ]
+        },
+        {
+          "subpath": "./multi-select",
+          "importPath": "@abeta.dev/ui/multi-select",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "MultiSelect",
+            "MultiSelectProps",
+            "Option"
+          ]
+        },
+        {
+          "subpath": "./onboarding-notice",
+          "importPath": "@abeta.dev/ui/onboarding-notice",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "OnboardingNotice",
+            "OnboardingNoticeProps",
+            "OnboardingNoticeTone"
+          ]
+        },
+        {
+          "subpath": "./onboarding-panel",
+          "importPath": "@abeta.dev/ui/onboarding-panel",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "OnboardingPanel",
+            "OnboardingPanelProps"
+          ]
+        },
+        {
+          "subpath": "./page-header",
+          "importPath": "@abeta.dev/ui/page-header",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "PageHeader",
+            "PageHeaderProps",
+            "PageHeaderSkeleton"
+          ]
+        },
+        {
+          "subpath": "./pagination",
+          "importPath": "@abeta.dev/ui/pagination",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 13,
+          "symbols": [
+            "DataTablePagination",
+            "DataTablePaginationProps",
+            "Pagination",
+            "PaginationContent",
+            "PaginationEllipsis",
+            "PaginationItem",
+            "PaginationLink",
+            "PaginationLinkProps",
+            "PaginationNext",
+            "PaginationNextProps",
+            "PaginationPrevious",
+            "PaginationPreviousProps",
+            "StandalonePaginationProps"
+          ]
+        },
+        {
+          "subpath": "./payment-ledger",
+          "importPath": "@abeta.dev/ui/payment-ledger",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "LedgerEntry",
+            "PaymentLedger",
+            "PaymentLedgerProps"
+          ]
+        },
+        {
+          "subpath": "./progress-ring",
+          "importPath": "@abeta.dev/ui/progress-ring",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ProgressRing",
+            "ProgressRingProps"
+          ]
+        },
+        {
+          "subpath": "./quota-card",
+          "importPath": "@abeta.dev/ui/quota-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "QuotaCard",
+            "QuotaCardProps"
+          ]
+        },
+        {
+          "subpath": "./reaction-bar",
+          "importPath": "@abeta.dev/ui/reaction-bar",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ReactionBar",
+            "ReactionBarProps"
+          ]
+        },
+        {
+          "subpath": "./search-field",
+          "importPath": "@abeta.dev/ui/search-field",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "SearchField",
+            "SearchFieldProps"
+          ]
+        },
+        {
+          "subpath": "./skill-tag-cloud",
+          "importPath": "@abeta.dev/ui/skill-tag-cloud",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "SkillTag",
+            "SkillTagCloud",
+            "SkillTagCloudProps"
+          ]
+        },
+        {
+          "subpath": "./spinner",
+          "importPath": "@abeta.dev/ui/spinner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Spinner"
+          ]
+        },
+        {
+          "subpath": "./status-badge",
+          "importPath": "@abeta.dev/ui/status-badge",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "StatusBadge",
+            "StatusBadgeProps",
+            "StatusValue"
+          ]
+        },
+        {
+          "subpath": "./stepper",
+          "importPath": "@abeta.dev/ui/stepper",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "StepItem",
+            "Stepper",
+            "StepperProps"
+          ]
+        },
+        {
+          "subpath": "./timeline",
+          "importPath": "@abeta.dev/ui/timeline",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "Timeline",
+            "TimelineItem",
+            "TimelineProps"
+          ]
+        },
+        {
+          "subpath": "./toaster",
+          "importPath": "@abeta.dev/ui/toaster",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 1,
+          "symbols": [
+            "Toaster"
+          ]
+        },
+        {
+          "subpath": "./typography",
+          "importPath": "@abeta.dev/ui/typography",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "Typography",
+            "typographyVariants"
+          ]
+        },
+        {
+          "subpath": "./workspace-banner",
+          "importPath": "@abeta.dev/ui/workspace-banner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "WorkspaceBanner",
+            "WorkspaceBannerProps"
+          ]
+        },
+        {
+          "subpath": "./checkpoint-runner",
+          "importPath": "@abeta.dev/ui/checkpoint-runner",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "CheckpointItem",
+            "CheckpointRunner",
+            "CheckpointRunnerProps"
+          ]
+        },
+        {
+          "subpath": "./match-score-gauge",
+          "importPath": "@abeta.dev/ui/match-score-gauge",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "MatchScoreGauge",
+            "MatchScoreGaugeProps",
+            "MatchScoreThresholds"
+          ]
+        },
+        {
+          "subpath": "./pipeline-kanban",
+          "importPath": "@abeta.dev/ui/pipeline-kanban",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 4,
+          "symbols": [
+            "KanbanCardItem",
+            "KanbanColumn",
+            "PipelineKanban",
+            "PipelineKanbanProps"
+          ]
+        },
+        {
+          "subpath": "./proof-of-work-card",
+          "importPath": "@abeta.dev/ui/proof-of-work-card",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 6,
+          "symbols": [
+            "MetricVerificationCard",
+            "MetricVerificationCardProps",
+            "MetricVerificationItem",
+            "ProofOfWorkCard",
+            "ProofOfWorkCardProps",
+            "ProofOfWorkItem"
+          ]
+        },
+        {
+          "subpath": "./proof-of-work-certificate",
+          "importPath": "@abeta.dev/ui/proof-of-work-certificate",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 2,
+          "symbols": [
+            "ProofOfWorkCertificate",
+            "ProofOfWorkCertificateProps"
+          ]
+        },
+        {
+          "subpath": "./radar-sweep",
+          "importPath": "@abeta.dev/ui/radar-sweep",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 3,
+          "symbols": [
+            "RadarBlip",
+            "RadarSweep",
+            "RadarSweepProps"
+          ]
+        },
+        {
+          "subpath": "./salary-range-display",
+          "importPath": "@abeta.dev/ui/salary-range-display",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 8,
+          "symbols": [
+            "CompensationRangeDisplay",
+            "CompensationRangeDisplayProps",
+            "MetricRangeBreakdownItem",
+            "MetricRangeDisplay",
+            "MetricRangeDisplayProps",
+            "SalaryRangeBreakdown",
+            "SalaryRangeDisplay",
+            "SalaryRangeDisplayProps"
           ]
         },
         {

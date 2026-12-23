@@ -13,8 +13,8 @@ const meta = {
       description: {
         component:
           '**@abeta.dev React Ecosystem (`v0.38.0`)** — 8 modular scoped packages ' +
-          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 74 UI micro-bundles · ' +
-          '59 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 132 UI micro-bundles · ' +
+          '99 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
   },
@@ -176,8 +176,8 @@ export const ComponentDirectory: Story = {
             {[
               { label: 'v0.38.0', accent: true },
               { label: '8 Scoped Packages' },
-              { label: '74 UI Micro-Bundles' },
-              { label: '59 Zero-Dep Leaves' },
+              { label: '132 UI Micro-Bundles' },
+              { label: '99 Zero-Dep Leaves' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -195,7 +195,7 @@ export const ComponentDirectory: Story = {
         {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
           <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
-          <StatCard value="74" label="UI Micro-Bundles" sub="59 zero-dep leaves" />
+          <StatCard value="132" label="UI Micro-Bundles" sub="99 zero-dep leaves" />
           <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
           <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
           <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
@@ -232,10 +232,10 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   UI
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (74 Per-Leaf Subpaths)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/ui (132 Per-Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Zero-Radix Tailwind v4 + native/Base UI system (zero heavy optional peers in root; 59 zero-dependency leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs; single optional <code>@base-ui/react</code> peer for floating overlays) plus standalone leaves:
+                Zero-Radix Tailwind v4 + native/Base UI system with 100% leaf export parity (zero heavy optional peers in root; 99 zero-dependency leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs; single optional <code>@base-ui/react</code> peer across 21 overlay/menu/sidebar leaves; isolated <code>./input-otp</code>, <code>./resizable</code>, <code>./sonner</code>) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>ErrorState</code>, <code>RangeInputs</code>, <code>RangeSlider</code>, <code>AppSplashScreen</code>,
                 <code>CountryPicker</code>, <code>PercentageSplitEditor</code>, <code>AsyncCombobox</code>,
                 <code>DeltaPill</code>, <code>Sparkline</code>, <code>DeviceFrame</code>,
