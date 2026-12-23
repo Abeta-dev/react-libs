@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.37.0] - 2026-12-23
+
+### Added
+- **`createSignOutStateWiper` (`clearOpenStoresOnBlocked`):** Added optional `clearOpenStoresOnBlocked?: Readonly<Record<string, readonly string[]>>` on `SignOutStateWiperOptions`, structural IndexedDB open/transaction types (`SignOutIDBObjectStoreLike`, `SignOutIDBTransactionLike`, `SignOutIDBObjectStoreNamesLike`, `SignOutIDBDatabaseLike`, `SignOutIDBOpenRequestLike`), `"cleared_open_stores"` on `SignOutIndexedDBStatus`, and `clearedStores` on `SignOutIndexedDBOutcome` so blocked or timed-out database deletions fall back cleanly to clearing matching existing object stores in a `'readwrite'` transaction and closing the handle without throwing.
+- **`@abeta.dev/core/media` (`isCompressibleRasterMime` & `passthroughOnDecodeError`):** Exported `isCompressibleRasterMime(mime)` (`image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/bmp` vs non-compressible/animated/vector/mobile-raw types) and added opt-in `passthroughOnDecodeError?: boolean` to `CompressImageOptions` so `compressImageBlob` safely returns the original blob (`reencoded: false`) on non-compressible raster types or decode failures while keeping SVG/XML/HTML XSS guards, `maxInputBytes`, decompression-bomb limits, and `AbortSignal` fail-closed.
+- **`createOfflineRetryQueue` defensive defaults:** Added safe zero-arg / omitted-`storageKey` defaults and SSR partial-storage guards.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added

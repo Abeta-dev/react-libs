@@ -13,7 +13,11 @@ export type {
   UseNotificationInboxOptions,
   UseNotificationInboxResult,
 } from './context';
-export type { PushClientLike } from '../types';
+export type {
+  BindAuthLogoutOptions,
+  PreLogoutUnsubscribeOptions,
+  PushClientLike,
+} from '../types';
 export { PushPermissionBanner } from './PushPermissionBanner';
 export type {
   PushPermissionBannerLabels,

@@ -256,6 +256,27 @@ export interface AuthLogoutSubscribable {
   subscribe(listener: (snapshot?: AuthLogoutSnapshot) => void): () => void;
 }
 
+export interface BindAuthLogoutOptions {
+  /**
+   * When `true`, post-logout auth transitions clean up only the local browser
+   * subscription, client snapshot, and persisted IndexedDB metadata without issuing
+   * a backend `DELETE /api/v1/push/devices/:deviceId` (avoiding guaranteed `401`s
+   * after auth tokens have already been cleared). Pair with `preLogoutUnsubscribe()`
+   * called before `authClient.logout()`.
+   *
+   * Default: `false`.
+   */
+  localOnly?: boolean | undefined;
+}
+
+export interface PreLogoutUnsubscribeOptions {
+  /**
+   * Bounded timeout in ms for the pre-logout authenticated `DELETE /api/v1/push/devices/:deviceId`
+   * call so offline or degraded networks never block sign-out (default: `3_000`).
+   */
+  revokeTimeoutMs?: number | undefined;
+}
+
 export interface PushClientOptions {
   adapter: PushAdapter;
   transport: PushBackendTransport;
@@ -263,6 +284,19 @@ export interface PushClientOptions {
   consentVersion?: string;
   deviceIdStorageKey?: string;
   broadcastChannelName?: string;
+  /**
+   * Optional non-secret API origin (e.g. `"https://api.example.com"`) persisted alongside
+   * `deviceId`, `platform`, and `vapidPublicKey` in `abeta_push_meta` IndexedDB for
+   * background Service Worker receipt/rotation fallback when no window client is open.
+   * Derived automatically from `transport.getStreamUrl()` when omitted and absolute.
+   */
+  apiOrigin?: string | undefined;
+  /**
+   * Automatically listen for `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED`
+   * messages posted by the Service Worker so foreground tabs flush receipts and rotated
+   * subscriptions via the authenticated `transport` (default: `true`).
+   */
+  enableSwRelayListener?: boolean | undefined;
   onError?: (error: Error) => void;
 }
 
@@ -280,8 +314,9 @@ export interface PushClientLike {
   init(): Promise<PushSnapshot>;
   subscribe(): Promise<PushDeviceRecord | null>;
   unsubscribe(): Promise<void>;
+  preLogoutUnsubscribe?(options?: PreLogoutUnsubscribeOptions): Promise<void>;
   updatePreferences(patch: UpdatePushPreferencesInput): Promise<PushPreferences>;
   recordReceipt(eventId: string, status: PushReceiptStatus): Promise<void>;
-  bindAuthLogout(authClient: AuthLogoutSubscribable): () => void;
+  bindAuthLogout(authClient: AuthLogoutSubscribable, options?: BindAuthLogoutOptions): () => void;
   destroy(): void;
 }

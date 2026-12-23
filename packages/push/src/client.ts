@@ -1,8 +1,23 @@
-import { persistPushDeviceMeta } from './idb-meta';
+import { clearPushDeviceMeta, persistPushDeviceMeta } from './idb-meta';
+import {
+  getOrCreateDeviceId,
+  isPushPlatform,
+  isReceiptStatus,
+  isTrustedServiceWorkerMessageOrigin,
+  parseRelayedSubscription,
+  resolveInitialApiOrigin,
+  resolveLocale,
+  resolvePreLogoutTimeoutMs,
+  resolveTimezone,
+  runWithBoundedTimeout,
+  runWithBoundedTimeoutResult,
+} from './client-helpers';
 import { getWebPushSupport } from './support';
 import type {
   AuthLogoutSnapshot,
   AuthLogoutSubscribable,
+  BindAuthLogoutOptions,
+  PreLogoutUnsubscribeOptions,
   PushAdapter,
   PushBackendTransport,
   PushClientLike,
@@ -19,54 +34,8 @@ import type {
 
 const DEFAULT_DEVICE_ID_KEY = 'abeta_push_device_id';
 const DEFAULT_BROADCAST_CHANNEL = 'abeta-push-sync';
-
-let fallbackIdCounter = 0;
-
-function generateDeviceId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `web_${crypto.randomUUID()}`;
-  }
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    return `web_${Date.now().toString(36)}_${hex}`;
-  }
-  fallbackIdCounter += 1;
-  return `web_${Date.now().toString(36)}_${fallbackIdCounter.toString(36)}`;
-}
-
-function getOrCreateDeviceId(storageKey: string): string {
-  if (typeof window === 'undefined') {
-    return 'ssr_device';
-  }
-  try {
-    const existing = window.localStorage.getItem(storageKey);
-    if (existing && existing.trim().length > 0) {
-      return existing.trim();
-    }
-    const created = generateDeviceId();
-    window.localStorage.setItem(storageKey, created);
-    return created;
-  } catch {
-    return generateDeviceId();
-  }
-}
-
-function resolveTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
-
-function resolveLocale(): string {
-  if (typeof navigator !== 'undefined' && navigator.language) {
-    return navigator.language;
-  }
-  return 'en-US';
-}
+const SW_RECEIPT_MSG_TYPE = 'ABETA_PUSH_RECEIPT';
+const SW_SUBSCRIPTION_ROTATED_MSG_TYPE = 'ABETA_PUSH_SUBSCRIPTION_ROTATED';
 
 /**
  * Framework-agnostic Push Notification lifecycle client with single-flight subscribe/unsubscribe
@@ -78,6 +47,7 @@ export class PushClient implements PushClientLike {
 
   private readonly appVersion: string | undefined;
   private readonly consentVersion: string | undefined;
+  private readonly apiOrigin: string | undefined;
   private readonly onError: ((error: Error) => void) | undefined;
   private readonly listeners = new Set<() => void>();
   private readonly foregroundListeners = new Set<(payload: PushPayload) => void>();
@@ -85,16 +55,23 @@ export class PushClient implements PushClientLike {
 
   private snapshot: PushSnapshot;
   private inFlightOp: Promise<void> | null = null;
-  private inFlightOpKind: 'subscribe' | 'unsubscribe' | null = null;
+  private inFlightOpKind: 'subscribe' | 'unsubscribe_remote' | 'unsubscribe_local' | null = null;
+  private localCleanupHadActiveSub = false;
+  private destroyed = false;
   private opEpoch = 0;
   private broadcastChannel: BroadcastChannel | null = null;
   private unsubscribeAdapterForeground: (() => void) | null = null;
+  private unsubscribeSwRelay: (() => void) | null = null;
 
   constructor(options: PushClientOptions) {
     this.adapter = options.adapter;
     this.transport = options.transport;
     this.appVersion = options.appVersion;
     this.consentVersion = options.consentVersion;
+    this.apiOrigin = resolveInitialApiOrigin(
+      options.apiOrigin,
+      options.transport.getStreamUrl?.(),
+    );
     this.onError = options.onError;
 
     const support = getWebPushSupport();
@@ -141,13 +118,129 @@ export class PushClient implements PushClientLike {
         }
       });
     }
+
+    if (options.enableSwRelayListener !== false) {
+      this.unsubscribeSwRelay = this.attachSwRelayListener();
+    }
   }
 
-  private persistDeviceMeta(platform: PushSnapshot['support']['platform']): void {
+  private attachSwRelayListener(): (() => void) | null {
+    if (
+      typeof window === 'undefined' ||
+      typeof navigator === 'undefined' ||
+      !navigator.serviceWorker ||
+      typeof navigator.serviceWorker.addEventListener !== 'function'
+    ) {
+      return null;
+    }
+    const handler = (event: MessageEvent) => {
+      if (this.destroyed || !isTrustedServiceWorkerMessageOrigin(event)) return;
+      this.handleSwRelayMessage(event.data);
+    };
+    navigator.serviceWorker.addEventListener('message', handler);
+    return () => {
+      try {
+        navigator.serviceWorker.removeEventListener('message', handler);
+      } catch {
+        // Ignore teardown errors on restricted serviceWorker containers.
+      }
+    };
+  }
+
+  private handleSwReceiptRelay(receipt: {
+    event_id?: unknown;
+    device_id?: unknown;
+    status?: unknown;
+    timestamp_epoch_ms?: unknown;
+  }): void {
+    const eventId = typeof receipt.event_id === 'string' ? receipt.event_id.trim() : '';
+    if (!eventId || !isReceiptStatus(receipt.status)) return;
+    const deviceId =
+      typeof receipt.device_id === 'string' && receipt.device_id.trim()
+        ? receipt.device_id.trim()
+        : this.snapshot.deviceId;
+    const timestamp =
+      typeof receipt.timestamp_epoch_ms === 'number' &&
+      Number.isFinite(receipt.timestamp_epoch_ms)
+        ? receipt.timestamp_epoch_ms
+        : Date.now();
+    void this.transport
+      .recordReceipt({
+        event_id: eventId,
+        device_id: deviceId,
+        status: receipt.status,
+        timestamp_epoch_ms: timestamp,
+      })
+      .catch(() => undefined);
+  }
+
+  private handleSwSubscriptionRotatedRelay(msg: {
+    device_id?: unknown;
+    platform?: unknown;
+    subscription?: unknown;
+  }): void {
+    const subscription = parseRelayedSubscription(msg.subscription);
+    if (!subscription) return;
+    const deviceId =
+      typeof msg.device_id === 'string' && msg.device_id.trim()
+        ? msg.device_id.trim()
+        : this.snapshot.deviceId;
+    const platform = isPushPlatform(msg.platform)
+      ? msg.platform
+      : this.snapshot.support.platform;
+    void this.transport
+      .registerDevice({
+        device_id: deviceId,
+        platform,
+        transport: 'web_vapid',
+        subscription,
+        locale: resolveLocale(),
+        timezone: resolveTimezone(),
+        ...(this.appVersion ? { app_version: this.appVersion } : {}),
+        ...(this.consentVersion ? { consent_version: this.consentVersion } : {}),
+      })
+      .then((updatedDevice) => {
+        if (!this.destroyed && this.snapshot.isSubscribed) {
+          this.updateSnapshot({ device: updatedDevice });
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  private handleSwRelayMessage(raw: unknown): void {
+    if (this.destroyed || !raw || typeof raw !== 'object') return;
+    const msg = raw as {
+      type?: unknown;
+      receipt?: {
+        event_id?: unknown;
+        device_id?: unknown;
+        status?: unknown;
+        timestamp_epoch_ms?: unknown;
+      };
+      device_id?: unknown;
+      platform?: unknown;
+      subscription?: unknown;
+    };
+    if (msg.type === SW_RECEIPT_MSG_TYPE && msg.receipt !== null && typeof msg.receipt === 'object') {
+      this.handleSwReceiptRelay(msg.receipt);
+      return;
+    }
+    if (msg.type === SW_SUBSCRIPTION_ROTATED_MSG_TYPE) {
+      this.handleSwSubscriptionRotatedRelay(msg);
+    }
+  }
+
+  private persistDeviceMeta(
+    platform: PushSnapshot['support']['platform'],
+    vapidPublicKey?: string,
+  ): void {
     if (typeof window !== 'undefined') {
+      const key = vapidPublicKey ?? this.snapshot.config?.vapid_public_key;
       void persistPushDeviceMeta({
         deviceId: this.snapshot.deviceId,
         platform,
+        ...(key ? { vapidPublicKey: key } : {}),
+        ...(this.apiOrigin ? { apiOrigin: this.apiOrigin } : {}),
       });
     }
   }
@@ -251,7 +344,7 @@ export class PushClient implements PushClientLike {
         status,
         error: null,
       });
-      this.persistDeviceMeta(support.platform);
+      this.persistDeviceMeta(support.platform, config?.vapid_public_key);
     } catch (err) {
       if (this.opEpoch === startEpoch && this.inFlightOp === null) {
         const error = err instanceof Error ? err : new Error(String(err));
@@ -299,7 +392,7 @@ export class PushClient implements PushClientLike {
         status: 'subscribed',
         error: null,
       });
-      this.persistDeviceMeta(this.snapshot.support.platform);
+      this.persistDeviceMeta(this.snapshot.support.platform, config?.vapid_public_key);
       this.broadcastState('subscribed', true);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
@@ -327,11 +420,58 @@ export class PushClient implements PushClientLike {
    * proceeds to unsubscribe so logout revocation is never silently dropped.
    */
   async unsubscribe(): Promise<void> {
+    await this.runSerializedTeardown('unsubscribe_remote', async () => {
+      try {
+        this.updateSnapshot({ status: 'unsubscribing', error: null });
+        let adapterErr: unknown;
+        try {
+          await this.adapter.unsubscribe();
+        } catch (err) {
+          adapterErr = err;
+        }
+        // Always revoke backend registration even if local browser adapter fails so logout stops delivery
+        await this.transport.revokeDevice(this.snapshot.deviceId).catch(() => undefined);
+        if (typeof window !== 'undefined') {
+          await clearPushDeviceMeta();
+        }
+        if (adapterErr !== undefined) {
+          throw adapterErr;
+        }
+        const nextStatus = this.derivePostUnsubscribeStatus();
+        this.updateSnapshot({
+          device: null,
+          isSubscribed: false,
+          status: nextStatus,
+          error: null,
+        });
+        this.broadcastState(nextStatus, false);
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        this.onError?.(error);
+        this.updateSnapshot({ device: null, isSubscribed: false, status: 'error', error: error.message });
+      }
+    });
+  }
+
+  private derivePostUnsubscribeStatus(): PushStatus {
+    const support = getWebPushSupport();
+    if (support.permission === 'denied') return 'denied';
+    if (support.supported) return 'prompt-ready';
+    return 'idle';
+  }
+
+  private async runSerializedTeardown(
+    kind: 'unsubscribe_remote' | 'unsubscribe_local',
+    work: () => Promise<void>,
+  ): Promise<void> {
     while (this.inFlightOp) {
       const activeOp = this.inFlightOp;
       const activeKind = this.inFlightOpKind;
       await activeOp;
-      if (activeKind === 'unsubscribe' && !this.inFlightOp) {
+      const satisfied =
+        activeKind === 'unsubscribe_remote' ||
+        (kind === 'unsubscribe_local' && activeKind === 'unsubscribe_local');
+      if (satisfied && !this.inFlightOp) {
         return;
       }
     }
@@ -341,40 +481,11 @@ export class PushClient implements PushClientLike {
       releaseOp = resolve;
     });
     this.inFlightOp = op;
-    this.inFlightOpKind = 'unsubscribe';
+    this.inFlightOpKind = kind;
     this.opEpoch += 1;
 
     try {
-      this.updateSnapshot({ status: 'unsubscribing', error: null });
-      let adapterErr: unknown;
-      try {
-        await this.adapter.unsubscribe();
-      } catch (err) {
-        adapterErr = err;
-      }
-      // Always revoke backend registration even if local browser adapter fails so logout stops delivery
-      await this.transport.revokeDevice(this.snapshot.deviceId).catch(() => undefined);
-      if (adapterErr !== undefined) {
-        throw adapterErr;
-      }
-      const support = getWebPushSupport();
-      let nextStatus: PushStatus = 'idle';
-      if (support.permission === 'denied') {
-        nextStatus = 'denied';
-      } else if (support.supported) {
-        nextStatus = 'prompt-ready';
-      }
-      this.updateSnapshot({
-        device: null,
-        isSubscribed: false,
-        status: nextStatus,
-        error: null,
-      });
-      this.broadcastState(nextStatus, false);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.onError?.(error);
-      this.updateSnapshot({ device: null, isSubscribed: false, status: 'error', error: error.message });
+      await work();
     } finally {
       if (this.inFlightOp === op) {
         this.inFlightOp = null;
@@ -382,6 +493,80 @@ export class PushClient implements PushClientLike {
       }
       releaseOp();
     }
+  }
+
+  private async clearLocalSubscriptionState(remainingMs?: () => number): Promise<void> {
+    if (remainingMs) {
+      await runWithBoundedTimeout(() => this.adapter.unsubscribe(), remainingMs());
+      if (typeof window !== 'undefined') {
+        await runWithBoundedTimeout(() => clearPushDeviceMeta(), remainingMs());
+      }
+    } else {
+      await this.adapter.unsubscribe().catch(() => undefined);
+      if (typeof window !== 'undefined') {
+        await clearPushDeviceMeta();
+      }
+    }
+    const nextStatus = this.derivePostUnsubscribeStatus();
+    this.updateSnapshot({
+      device: null,
+      isSubscribed: false,
+      status: nextStatus,
+      error: null,
+    });
+    this.broadcastState(nextStatus, false);
+  }
+
+  /**
+   * Revokes the active device registration via authenticated `DELETE /api/v1/push/devices/:deviceId`
+   * BEFORE auth tokens are cleared, then removes the local browser subscription and persisted
+   * IndexedDB push metadata. Safe to await before `authClient.logout()` — never throws when
+   * offline, unsubscribed, or in SSR.
+   */
+  async preLogoutUnsubscribe(options?: PreLogoutUnsubscribeOptions): Promise<void> {
+    const revokeTimeoutMs = resolvePreLogoutTimeoutMs(options?.revokeTimeoutMs);
+    const activeBeforeWait =
+      this.snapshot.isSubscribed ||
+      this.snapshot.device !== null ||
+      (this.inFlightOpKind === 'unsubscribe_local' && this.localCleanupHadActiveSub);
+    await this.runSerializedTeardown('unsubscribe_remote', async () => {
+      const deadline = Date.now() + revokeTimeoutMs;
+      const remainingMs = () => Math.max(0, deadline - Date.now());
+      let hasActiveSubscription =
+        activeBeforeWait || this.snapshot.isSubscribed || this.snapshot.device !== null;
+      if (!hasActiveSubscription) {
+        const existing = await runWithBoundedTimeoutResult(
+          () => this.adapter.getExistingSubscription(),
+          remainingMs(),
+          null,
+        );
+        hasActiveSubscription = Boolean(existing);
+      }
+
+      this.updateSnapshot({ status: 'unsubscribing', error: null });
+
+      if (hasActiveSubscription) {
+        await runWithBoundedTimeout(
+          () => this.transport.revokeDevice(this.snapshot.deviceId),
+          remainingMs(),
+        );
+      }
+
+      await this.clearLocalSubscriptionState(remainingMs);
+    });
+  }
+
+  private async cleanupLocalOnly(): Promise<void> {
+    await this.runSerializedTeardown('unsubscribe_local', async () => {
+      this.localCleanupHadActiveSub =
+        this.snapshot.isSubscribed || this.snapshot.device !== null;
+      try {
+        this.updateSnapshot({ status: 'unsubscribing', error: null });
+        await this.clearLocalSubscriptionState();
+      } finally {
+        this.localCleanupHadActiveSub = false;
+      }
+    });
   }
 
   async updatePreferences(patch: UpdatePushPreferencesInput): Promise<PushPreferences> {
@@ -400,10 +585,17 @@ export class PushClient implements PushClientLike {
   }
 
   /**
-   * Automatically revokes push registration when an `@abeta.dev/auth/core` `AuthClient`
+   * Automatically cleans up push registration when an `@abeta.dev/auth/core` `AuthClient`
    * transitions to an unauthenticated state so shared devices never leak notifications.
+   *
+   * Pass `{ localOnly: true }` when pairing with `preLogoutUnsubscribe()` to avoid issuing
+   * a post-logout server `DELETE` after auth tokens have already been cleared.
    */
-  bindAuthLogout(authClient: AuthLogoutSubscribable): () => void {
+  bindAuthLogout(
+    authClient: AuthLogoutSubscribable,
+    options?: BindAuthLogoutOptions,
+  ): () => void {
+    const localOnly = options?.localOnly === true;
     const readAuthState = (incoming?: AuthLogoutSnapshot) => {
       const snap = incoming ?? authClient.getSnapshot?.();
       const isAuth =
@@ -423,7 +615,8 @@ export class PushClient implements PushClientLike {
         wasAuthenticated = true;
       } else if (wasAuthenticated && isLoggedOut) {
         wasAuthenticated = false;
-        void this.unsubscribe();
+        const teardown = localOnly ? this.cleanupLocalOnly() : this.unsubscribe();
+        teardown.catch(() => undefined);
       }
     });
 
@@ -439,12 +632,15 @@ export class PushClient implements PushClientLike {
   }
 
   destroy(): void {
+    this.destroyed = true;
     for (const unbind of Array.from(this.authUnbinders)) {
       unbind();
     }
     this.authUnbinders.clear();
     this.unsubscribeAdapterForeground?.();
     this.unsubscribeAdapterForeground = null;
+    this.unsubscribeSwRelay?.();
+    this.unsubscribeSwRelay = null;
     try {
       this.broadcastChannel?.close();
     } catch {

@@ -7,6 +7,7 @@ import {
   decodeThumbHashBase64,
   encodeThumbHashBase64,
   getExifOrientationTransform,
+  isCompressibleRasterMime,
   readJpegExifOrientation,
   rgbaToThumbHash,
   shouldFallbackWebpToPng,
@@ -19,6 +20,8 @@ describe("@abeta.dev/core/media SSR / Node.js safety", () => {
     expect(typeof document).toBe("undefined");
 
     expect(readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]))).toBe(1);
+    expect(isCompressibleRasterMime("image/jpeg")).toBe(true);
+    expect(isCompressibleRasterMime("image/heic")).toBe(false);
     expect(shouldFallbackWebpToPng("image/webp")).toBe(false);
     expect(computeTargetDimensions(4000, 2000, 1000)).toEqual({ width: 1000, height: 500 });
     expect(getExifOrientationTransform(6, 100, 200)).toEqual([0, 1, -1, 0, 100, 0]);
@@ -34,6 +37,12 @@ describe("@abeta.dev/core/media SSR / Node.js safety", () => {
     const res = await compressImageBlob(blob);
     expect(res.reencoded).toBe(false);
     expect(res.blob).toBe(blob);
+
+    // Non-compressible HEIC passes through cleanly when passthroughOnDecodeError: true in SSR/Node
+    const heic = new Blob([new Uint8Array([0x00, 0x00, 0x00, 0x18])], { type: "image/heic" });
+    const heicRes = await compressImageBlob(heic, { passthroughOnDecodeError: true });
+    expect(heicRes.reencoded).toBe(false);
+    expect(heicRes.blob).toBe(heic);
 
     // SVG is STILL rejected fail-closed in SSR/Node even with allowPassthrough: true
     await expect(

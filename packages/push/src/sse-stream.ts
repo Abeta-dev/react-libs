@@ -59,6 +59,8 @@ export type PushStreamInitProvider = (
  */
 export interface FetchSseHandlers extends SseRetryClampOptions {
   onOpen?: (() => void) | undefined;
+  /** Invoked when a 2xx SSE stream reconnects after a prior open dropped or timed out. */
+  onReconnect?: (() => void) | undefined;
   onEvent: (eventName: string, data: string, event?: SseEvent) => void;
   onError?: ((status?: number) => void) | undefined;
   onAuthError?: ((status: 401 | 403) => void) | undefined;
@@ -117,6 +119,8 @@ export interface AuthenticatedSseOptions extends SseRetryClampOptions {
   maxBufferLength?: number | undefined;
   /** Invoked when a 2xx SSE connection opens cleanly. */
   onOpen?: (() => void) | undefined;
+  /** Invoked when a 2xx SSE connection re-opens after a drop, server close, or timeout (not on initial connect). */
+  onReconnect?: (() => void) | undefined;
   /** Invoked for every parsed SSE event frame. */
   onEvent: (event: SseEvent) => void;
   /** Invoked on network, stream, timeout, or non-2xx HTTP errors. */
@@ -430,6 +434,7 @@ function normalizeStartArgs(
   return {
     getInit: arg1,
     onOpen: handlers.onOpen,
+    onReconnect: handlers.onReconnect,
     onEvent: (event) => handlers.onEvent(event.event, event.data, event),
     onError: handlers.onError,
     onAuthError: handlers.onAuthError,
@@ -452,6 +457,7 @@ interface SseStreamRuntime {
   heartbeatTimeoutMs: number | undefined;
   retryOnUnauthorized: boolean;
   stopped: boolean;
+  hasOpenedOnce: boolean;
   lastEventId: string | null;
   serverRetryMs: number | null;
   retryTimer: ReturnType<typeof setTimeout> | null;
@@ -519,6 +525,59 @@ async function handleUnauthorizedAttempt(
   runtime.failClosedAuth(status);
 }
 
+function invokeCallbackSafe(fn: (() => void) | undefined): void {
+  if (!fn) return;
+  try {
+    fn();
+  } catch {
+    // Isolate synchronous callback errors so SSE connection lifecycle stays resilient.
+  }
+}
+
+function notifySseOpen(runtime: SseStreamRuntime): void {
+  const isReconnect = runtime.hasOpenedOnce;
+  runtime.hasOpenedOnce = true;
+  invokeCallbackSafe(runtime.options.onOpen);
+  if (isReconnect && !runtime.stopped) {
+    invokeCallbackSafe(runtime.options.onReconnect);
+  }
+}
+
+async function consumeOpenedSseResponse(
+  runtime: SseStreamRuntime,
+  body: ReadableStream<Uint8Array>,
+  attemptController: AbortController,
+  attempt: number,
+  state: { openedAt: number | null; receivedActivity: boolean; timedOut: boolean },
+): Promise<void> {
+  runtime.authRetriedConsecutively = false;
+  state.openedAt = Date.now();
+  notifySseOpen(runtime);
+  if (runtime.stopped) {
+    void body.cancel().catch(() => undefined);
+    return;
+  }
+  await consumeOpenStream(
+    runtime,
+    body,
+    attemptController,
+    () => {
+      state.receivedActivity = true;
+    },
+    () => {
+      state.timedOut = true;
+      invokeCallbackSafe(runtime.options.onHeartbeatTimeout);
+      attemptController.abort();
+    },
+  );
+  if (!runtime.stopped) {
+    runtime.options.onError?.();
+    runtime.scheduleReconnect(
+      resolveNextAttempt(attempt, state.openedAt, state.receivedActivity, state.timedOut),
+    );
+  }
+}
+
 async function runSseConnect(
   runtime: SseStreamRuntime,
   attempt: number,
@@ -529,9 +588,7 @@ async function runSseConnect(
   const attemptController = new AbortController();
   runtime.activeAttemptController = attemptController;
 
-  let openedAt: number | null = null;
-  let receivedActivity = false;
-  let timedOut = false;
+  const state = { openedAt: null as number | null, receivedActivity: false, timedOut: false };
   let unlinkSignal: () => void = () => undefined;
 
   try {
@@ -562,28 +619,7 @@ async function runSseConnect(
       return;
     }
 
-    runtime.authRetriedConsecutively = false;
-    openedAt = Date.now();
-    runtime.options.onOpen?.();
-
-    await consumeOpenStream(
-      runtime,
-      res.body,
-      attemptController,
-      () => {
-        receivedActivity = true;
-      },
-      () => {
-        timedOut = true;
-        runtime.options.onHeartbeatTimeout?.();
-        attemptController.abort();
-      },
-    );
-
-    if (!runtime.stopped) {
-      runtime.options.onError?.();
-      runtime.scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedActivity, timedOut));
-    }
+    await consumeOpenedSseResponse(runtime, res.body, attemptController, attempt, state);
   } catch {
     if (runtime.stopped) return;
     if (forceRefresh && pendingAuthStatus !== null) {
@@ -591,7 +627,9 @@ async function runSseConnect(
       return;
     }
     runtime.options.onError?.();
-    runtime.scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedActivity, timedOut));
+    runtime.scheduleReconnect(
+      resolveNextAttempt(attempt, state.openedAt, state.receivedActivity, state.timedOut),
+    );
   } finally {
     unlinkSignal();
     if (runtime.activeAttemptController === attemptController) {
@@ -613,6 +651,7 @@ function createSseStreamRuntime(options: AuthenticatedSseOptions): SseStreamRunt
     heartbeatTimeoutMs,
     retryOnUnauthorized,
     stopped: false,
+    hasOpenedOnce: false,
     lastEventId: options.lastEventId ?? null,
     serverRetryMs: null,
     retryTimer: null,

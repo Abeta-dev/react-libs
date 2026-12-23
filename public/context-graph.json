@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1780,
-    "edges": 2674,
+    "nodes": 1799,
+    "edges": 2705,
     "ragChunks": 133,
     "deprecations": 7,
     "adrs": 7,
@@ -42,7 +42,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -57,7 +57,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/core",
       "type": "Package",
       "name": "@abeta.dev/core",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
@@ -98,7 +98,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 301
+      "symbolCount": 306
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionListener",
@@ -920,6 +920,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBDatabaseLike",
+      "type": "Symbol",
+      "name": "SignOutIDBDatabaseLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
       "type": "Symbol",
       "name": "SignOutIDBFactoryLike",
@@ -929,9 +938,45 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreLike",
+      "type": "Symbol",
+      "name": "SignOutIDBObjectStoreLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreNamesLike",
+      "type": "Symbol",
+      "name": "SignOutIDBObjectStoreNamesLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBOpenRequestLike",
+      "type": "Symbol",
+      "name": "SignOutIDBOpenRequestLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
       "type": "Symbol",
       "name": "SignOutIDBRequestLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBTransactionLike",
+      "type": "Symbol",
+      "name": "SignOutIDBTransactionLike",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -2278,7 +2323,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 296
+      "symbolCount": 301
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -2642,7 +2687,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 34
+      "symbolCount": 35
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:Canvas2DContextLike",
@@ -2861,6 +2906,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/core:isCompressibleRasterMime",
+      "type": "Symbol",
+      "name": "isCompressibleRasterMime",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/media",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/core:readJpegExifOrientation",
       "type": "Symbol",
       "name": "readJpegExifOrientation",
@@ -2927,7 +2981,7 @@
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
-      "description": "Implementation guide for @abeta.dev/core (v0.36.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, in-app WebView/Android intent breakout, date normalization, HTTP clock skew) and SSR-hydration-safe React 18/19 hooks (./hooks, incl. lazyWithRetry, useConnectionQuality, useTableKeyboardNav, useLocalStorage, usePWAInstall + initPwaInstallCapture, usePlatform, useOfflineQueue, useFocusTrap).",
+      "description": "Implementation guide for @abeta.dev/core (v0.37.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), and SSR-hydration-safe React 18/19 hooks (./hooks).",
       "path": "skills/react-libs-core/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
     },
@@ -2935,7 +2989,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
@@ -2974,7 +3028,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 931
+      "symbolCount": 936
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -7189,6 +7243,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBDatabaseLike",
+      "type": "Symbol",
+      "name": "SignOutIDBDatabaseLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
       "type": "Symbol",
       "name": "SignOutIDBFactoryLike",
@@ -7198,9 +7261,45 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreLike",
+      "type": "Symbol",
+      "name": "SignOutIDBObjectStoreLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreNamesLike",
+      "type": "Symbol",
+      "name": "SignOutIDBObjectStoreNamesLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBOpenRequestLike",
+      "type": "Symbol",
+      "name": "SignOutIDBOpenRequestLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
       "type": "Symbol",
       "name": "SignOutIDBRequestLike",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBTransactionLike",
+      "type": "Symbol",
+      "name": "SignOutIDBTransactionLike",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -9447,7 +9546,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 296
+      "symbolCount": 301
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -11687,7 +11786,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.36.0) — optional-Radix-peer Tailwind CSS v4 + native/Radix UI design system (zero heavy optional peers in root barrel, 13 remaining Radix overlay/slider/scroll peers, 58 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.37.0) — optional-Radix-peer Tailwind CSS v4 + native/Radix UI design system (zero heavy optional peers in root barrel, 13 remaining Radix overlay/slider/scroll peers, 58 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./copy-button, ./field, ./input-group, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -11695,7 +11794,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -12593,7 +12692,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.36.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.37.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -12601,7 +12700,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -12844,7 +12943,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.36.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.37.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -12852,7 +12951,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -12892,7 +12991,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 125
+      "symbolCount": 128
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -13507,6 +13606,24 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeMeta",
+      "type": "Symbol",
+      "name": "SessionHintChangeMeta",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeSource",
+      "type": "Symbol",
+      "name": "SessionHintChangeSource",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
       "type": "Symbol",
       "name": "SessionHintListener",
@@ -13812,7 +13929,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 56
+      "symbolCount": 59
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/auth/react",
@@ -13851,7 +13968,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.36.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags & RFC 8693 impersonation (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.37.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & cross-tab-aware createSessionHint (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -13859,7 +13976,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -14192,7 +14309,7 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.36.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.37.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
     },
@@ -14200,7 +14317,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/push",
       "type": "Package",
       "name": "@abeta.dev/push",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
@@ -14237,7 +14354,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 74
+      "symbolCount": 77
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:AuthLogoutSnapshot",
@@ -14681,6 +14798,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:clearPushDeviceMeta",
+      "type": "Symbol",
+      "name": "clearPushDeviceMeta",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "type": "Symbol",
       "name": "createBffPushTransport",
@@ -14817,7 +14943,34 @@
       "runtime": "service-worker",
       "rscSafe": false,
       "useClientRequired": false,
-      "symbolCount": 9
+      "symbolCount": 14
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_FOREGROUND_MESSAGE_TYPE",
+      "type": "Symbol",
+      "name": "DEFAULT_FOREGROUND_MESSAGE_TYPE",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_RECEIPT_MESSAGE_TYPE",
+      "type": "Symbol",
+      "name": "DEFAULT_RECEIPT_MESSAGE_TYPE",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE",
+      "type": "Symbol",
+      "name": "DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:ServiceWorkerScopeLike",
@@ -14856,6 +15009,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwPushReceiptMessage",
+      "type": "Symbol",
+      "name": "SwPushReceiptMessage",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/push:SwPushSubscriptionChangeEventLike",
       "type": "Symbol",
       "name": "SwPushSubscriptionChangeEventLike",
@@ -14868,6 +15030,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
       "type": "Symbol",
       "name": "SwRegistrationLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwSubscriptionRotatedMessage",
+      "type": "Symbol",
+      "name": "SwSubscriptionRotatedMessage",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push/sw",
       "runtime": "service-worker",
@@ -14900,7 +15071,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 49
+      "symbolCount": 51
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:NotificationBellInbox",
@@ -15014,7 +15185,7 @@
       "id": "urn:abeta:skill:react-libs-push",
       "type": "AgentSkill",
       "name": "react-libs-push",
-      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers, durable Notification Inbox + live SSE hooks, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.36.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers with Window-client relay & IndexedDB fallback, pre-logout revocation, scoped cross-tab SSE Notification Inbox with reconnect delta reconciliation, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.37.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
       "path": "skills/react-libs-push/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
@@ -15022,7 +15193,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -15270,7 +15441,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.36.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.37.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -15278,7 +15449,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.36.0",
+      "version": "0.37.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, or @abeta.dev/mcp.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -16353,7 +16524,7 @@
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.36.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.37.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -17015,12 +17186,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBDatabaseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreNamesLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBOpenRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBTransactionLike",
       "relation": "exports_symbol"
     },
     {
@@ -18216,12 +18412,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBDatabaseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBFactoryLike",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBObjectStoreNamesLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBOpenRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:SignOutIDBTransactionLike",
       "relation": "exports_symbol"
     },
     {
@@ -19274,6 +19495,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/media",
       "target": "urn:abeta:symbol:@abeta.dev/core:getExifOrientationTransform",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/media",
+      "target": "urn:abeta:symbol:@abeta.dev/core:isCompressibleRasterMime",
       "relation": "exports_symbol"
     },
     {
@@ -21669,12 +21895,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBDatabaseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreNamesLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBOpenRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBTransactionLike",
       "relation": "exports_symbol"
     },
     {
@@ -23370,12 +23621,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBDatabaseLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBFactoryLike",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBObjectStoreNamesLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBOpenRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBRequestLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SignOutIDBTransactionLike",
       "relation": "exports_symbol"
     },
     {
@@ -27841,6 +28117,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeSource",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintListener",
       "relation": "exports_symbol"
     },
@@ -28173,6 +28459,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth/core",
       "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHint",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth/core",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:SessionHintChangeSource",
       "relation": "exports_symbol"
     },
     {
@@ -28853,6 +29149,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push",
+      "target": "urn:abeta:symbol:@abeta.dev/push:clearPushDeviceMeta",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push",
       "target": "urn:abeta:symbol:@abeta.dev/push:createBffPushTransport",
       "relation": "exports_symbol"
     },
@@ -28930,6 +29231,21 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_FOREGROUND_MESSAGE_TYPE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_RECEIPT_MESSAGE_TYPE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
       "target": "urn:abeta:symbol:@abeta.dev/push:ServiceWorkerScopeLike",
       "relation": "exports_symbol"
     },
@@ -28950,12 +29266,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwPushReceiptMessage",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
       "target": "urn:abeta:symbol:@abeta.dev/push:SwPushSubscriptionChangeEventLike",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/sw",
       "target": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwSubscriptionRotatedMessage",
       "relation": "exports_symbol"
     },
     {
@@ -29872,7 +30198,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.36.0"
+      "range": "0.37.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",

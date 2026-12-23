@@ -10,11 +10,14 @@ import type { AuthClientAdapter } from '../../../auth/src/types/client';
 import {
   PushClient,
   MockPushAdapter,
+  VapidPushAdapter,
   createBffPushTransport,
   getWebPushSupport,
   urlBase64ToUint8Array,
   sanitizePushUrl,
+  clearPushDeviceMeta,
   persistPushDeviceMeta,
+  readPushDeviceMeta,
   type PushBackendTransport,
   type PushClientLike,
   type PushConfig,
@@ -22,7 +25,13 @@ import {
   type NotificationInboxItem,
 } from '../index';
 import { FcmPushAdapter } from '../fcm/index';
-import { attachWebPushHandlers, type ServiceWorkerScopeLike } from '../sw/index';
+import {
+  DEFAULT_FOREGROUND_MESSAGE_TYPE,
+  DEFAULT_RECEIPT_MESSAGE_TYPE,
+  DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+  attachWebPushHandlers,
+  type ServiceWorkerScopeLike,
+} from '../sw/index';
 import {
   MAX_SSE_BUFFER_LENGTH,
   startAuthenticatedSseStream,
@@ -33,6 +42,7 @@ import {
   NotificationPreferencesCard,
   NotificationBellInbox,
   useForegroundPush,
+  useNotificationInbox,
   usePushClient,
   useWebPush,
   type PushClientLike as ReactPushClientLike,
@@ -470,10 +480,23 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
         data: expect.objectContaining({ clickPath: '/' }),
       }),
     );
-    expect(postMessage).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/push/receipts', expect.objectContaining({ keepalive: true }));
+    // Open window client receives both ABETA_PUSH_FOREGROUND and ABETA_PUSH_RECEIPT (delivered),
+    // skipping redundant unauthenticated direct fetch while a tab is open
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ type: DEFAULT_FOREGROUND_MESSAGE_TYPE }),
+    );
+    expect(postMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+        receipt: expect.objectContaining({ event_id: 'evt_sw_1', status: 'delivered' }),
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    // Trigger notificationclick
+    // Trigger notificationclick -> relays clicked receipt to open window client
     const clickPromises: Promise<unknown>[] = [];
     const close = vi.fn();
     listeners.get('notificationclick')?.({
@@ -482,9 +505,37 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
     });
     await Promise.all(clickPromises);
     expect(close).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+        receipt: expect.objectContaining({ event_id: 'evt_sw_1', status: 'clicked' }),
+      }),
+    );
 
     detach();
     expect(listeners.size).toBe(0);
+
+    // Explicit preferWindowRelay: false still issues direct keepalive fetch even with open window client
+    const detachDirect = attachWebPushHandlers(swSelf, {
+      receiptEndpoint: '/api/v1/push/receipts',
+      preferWindowRelay: false,
+      fetchFn: fetchMock,
+    });
+    const directPromises: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_sw_2', title: 'Direct', body: 'Body' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => directPromises.push(p),
+    });
+    await Promise.all(directPromises);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/push/receipts',
+      expect.objectContaining({ keepalive: true }),
+    );
+    detachDirect();
   });
 });
 
@@ -1624,5 +1675,1310 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     });
     client.destroy();
     expect(authUnsubSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports preLogoutUnsubscribe() before token wipe + bindAuthLogout({ localOnly: true }) without post-logout 401 DELETE', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+
+    try {
+      const order: string[] = [];
+      const adapter = new MockPushAdapter();
+      const origAdapterUnsub = adapter.unsubscribe.bind(adapter);
+      adapter.unsubscribe = vi.fn(async () => {
+        order.push('adapter.unsubscribe');
+        await origAdapterUnsub();
+      });
+
+      const { transport, revoked } = createMemoryTransport();
+      const origRevoke = transport.revokeDevice;
+      transport.revokeDevice = vi.fn(async (id) => {
+        order.push(`transport.revoke:${id}`);
+        await origRevoke(id);
+      });
+
+      const client = new PushClient({
+        adapter,
+        transport,
+        apiOrigin: 'https://api.example.com/v1/ignored',
+      });
+      await client.subscribe();
+      expect(client.getSnapshot().isSubscribed).toBe(true);
+
+      // Verify IDB persisted vapidPublicKey & normalized apiOrigin alongside deviceId/platform
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb);
+        expect(meta?.apiOrigin).toBe('https://api.example.com');
+        expect(meta?.vapidPublicKey).toContain('BNcRdreALRFX');
+      });
+
+      let authListener: ((s: { isAuthenticated?: boolean }) => void) | null = null;
+      const unbind = client.bindAuthLogout(
+        {
+          getSnapshot: () => ({ isAuthenticated: true }),
+          subscribe: (fn) => {
+            authListener = fn;
+            return () => {
+              authListener = null;
+            };
+          },
+        },
+        { localOnly: true },
+      );
+
+      // 1. Pre-logout revoke runs authenticated DELETE BEFORE adapter.unsubscribe and clears IDB meta
+      await client.preLogoutUnsubscribe();
+      expect(order[0]).toMatch(/^transport\.revoke:/);
+      expect(order[1]).toBe('adapter.unsubscribe');
+      expect(revoked).toHaveLength(1);
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+      expect(await readPushDeviceMeta(fakeIdb)).toBeNull();
+
+      // 2. Post-logout auth transition with { localOnly: true } NEVER calls transport.revokeDevice again
+      authListener?.({ isAuthenticated: false });
+      await waitFor(() => {
+        expect(client.getSnapshot().isSubscribed).toBe(false);
+      });
+      expect(revoked).toHaveLength(1);
+
+      // 3. Re-subscribe, then trigger post-logout { localOnly: true } directly (e.g. cross-tab logout) -> cleans local without server DELETE
+      authListener?.({ isAuthenticated: true });
+      await client.subscribe();
+      expect(client.getSnapshot().isSubscribed).toBe(true);
+      authListener?.({ isAuthenticated: false });
+      await waitFor(() => {
+        expect(client.getSnapshot().isSubscribed).toBe(false);
+      });
+      expect(revoked).toHaveLength(1);
+
+      // 4. Unsubscribed or offline preLogoutUnsubscribe never throws and skips DELETE when unsubscribed
+      await expect(client.preLogoutUnsubscribe()).resolves.toBeUndefined();
+      expect(revoked).toHaveLength(1);
+
+      await client.subscribe();
+      transport.revokeDevice = vi.fn(async () => {
+        throw new Error('Network offline');
+      });
+      adapter.unsubscribe = vi.fn(async () => {
+        throw new Error('SW offline');
+      });
+      await expect(client.preLogoutUnsubscribe()).resolves.toBeUndefined();
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+
+      unbind();
+      client.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('relays SW receipts & rotated subscriptions to open clients, falls back to IDB apiOrigin/vapidPublicKey when closed, and syncs templates/sw.js', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    // Persist vapidPublicKey & apiOrigin in IDB (path stripped to origin)
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'web_dev_77',
+        platform: 'web_android',
+        vapidPublicKey: 'SGVsbG8',
+        apiOrigin: 'https://api.example.com/nested',
+      },
+      fakeIdb,
+    );
+    const meta = await readPushDeviceMeta(fakeIdb);
+    expect(meta).toEqual({
+      deviceId: 'web_dev_77',
+      platform: 'web_android',
+      vapidPublicKey: 'SGVsbG8',
+      apiOrigin: 'https://api.example.com',
+    });
+
+    // 1. Open window client present -> pushsubscriptionchange relays ABETA_PUSH_SUBSCRIPTION_ROTATED
+    const posted: unknown[] = [];
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const subscribeMock = vi.fn(async () => ({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+      toJSON: () => ({ keys: { p256dh: 'rot-p256', auth: 'rot-auth' } }),
+    })) as unknown as NonNullable<ServiceWorkerScopeLike['registration']['pushManager']>['subscribe'];
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+
+    let activeClients = [
+      {
+        url: 'https://app.example.com/inbox',
+        focused: true,
+        visibilityState: 'visible',
+        focus: vi.fn(async () => ({}) as never),
+        postMessage: (m: unknown) => posted.push(m),
+      },
+    ];
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.example.com' },
+      registration: {
+        showNotification: vi.fn(async () => undefined),
+        pushManager: { subscribe: subscribeMock },
+      },
+      clients: {
+        matchAll: vi.fn(async () => activeClients),
+        openWindow: vi.fn(async () => null),
+      },
+      addEventListener: (type, fn) => swListeners.set(type, fn),
+      removeEventListener: (type) => swListeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, { indexedDB: fakeIdb, fetchFn: fetchMock });
+
+    const ps1: Promise<unknown>[] = [];
+    swListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    await Promise.all(ps1);
+
+    expect(subscribeMock).toHaveBeenCalledTimes(1);
+    expect(posted).toEqual([
+      {
+        type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+        device_id: 'web_dev_77',
+        platform: 'web_android',
+        transport: 'web_vapid',
+        subscription: {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+          keys: { p256dh: 'rot-p256', auth: 'rot-auth' },
+        },
+      },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 2. PushClient automatic SW relay listener flushes ABETA_PUSH_RECEIPT & ABETA_PUSH_SUBSCRIPTION_ROTATED
+    const swMessageListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport, receipts } = createMemoryTransport();
+      const registerSpy = vi.spyOn(transport, 'registerDevice');
+      const relayClient = new PushClient({ adapter: new MockPushAdapter(), transport });
+
+      for (const fn of swMessageListeners) {
+        fn({
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: {
+              event_id: 'evt_relay_1',
+              device_id: 'web_dev_77',
+              status: 'delivered',
+              timestamp_epoch_ms: 1_700_000_000_000,
+            },
+          },
+        } as MessageEvent);
+        fn({ data: posted[0] } as MessageEvent);
+      }
+      await waitFor(() => {
+        expect(receipts).toEqual([{ event_id: 'evt_relay_1', status: 'delivered' }]);
+        expect(registerSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            device_id: 'web_dev_77',
+            platform: 'web_android',
+            subscription: expect.objectContaining({
+              endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+            }),
+          }),
+        );
+      });
+      relayClient.destroy();
+      expect(swMessageListeners.size).toBe(0);
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 3. No open window clients -> falls back to apiOrigin + vapidPublicKey from IDB
+    activeClients = [];
+    const ps2: Promise<unknown>[] = [];
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_bg_1', title: 'BG', body: 'Hello' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    swListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    await Promise.all(ps2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/devices',
+      expect.objectContaining({ method: 'PUT', keepalive: true }),
+    );
+    detach();
+
+    // 4. Verify synced templates/sw.js handles push, notificationclick, and pushsubscriptionchange with IDB fallback & window relay
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplPosted: unknown[] = [];
+    const tplFetch = vi.fn(async () => new Response('', { status: 200 }));
+    let tplClients = [
+      {
+        url: 'https://app.example.com/home',
+        focused: true,
+        focus: async () => undefined,
+        navigate: async () => undefined,
+        postMessage: (m: unknown) => tplPosted.push(m),
+      },
+    ];
+    const tplSelf = {
+      location: { origin: 'https://app.example.com' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+      registration: {
+        showNotification: vi.fn(async () => undefined),
+        pushManager: {
+          subscribe: vi.fn(async () => ({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/tpl-rot',
+            toJSON: () => ({ keys: { p256dh: 'tp', auth: 'ta' } }),
+          })),
+        },
+      },
+      clients: {
+        matchAll: async () => tplClients,
+        openWindow: vi.fn(async () => null),
+      },
+    };
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
+    vm.runInNewContext(swTplSource, {
+      self: tplSelf,
+      navigator: {},
+      URL,
+      indexedDB: fakeIdb,
+      fetch: tplFetch,
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+    });
+    expect(tplListeners.has('push')).toBe(true);
+    expect(tplListeners.has('notificationclick')).toBe(true);
+    expect(tplListeners.has('pushsubscriptionchange')).toBe(true);
+
+    const tplPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_tpl_1', title: 'Tpl', body: 'Body' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    await Promise.all(tplPs);
+    expect(tplPosted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'ABETA_PUSH_FOREGROUND' }),
+        expect.objectContaining({
+          type: 'ABETA_PUSH_RECEIPT',
+          receipt: expect.objectContaining({ event_id: 'evt_tpl_1', device_id: 'web_dev_77', status: 'delivered' }),
+        }),
+      ]),
+    );
+    expect(tplFetch).not.toHaveBeenCalled();
+
+    tplClients = [];
+    const tplBgPs: Promise<unknown>[] = [];
+    tplListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => tplBgPs.push(p),
+    });
+    await Promise.all(tplBgPs);
+    expect(tplFetch).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/devices',
+      expect.objectContaining({ method: 'PUT', keepalive: true }),
+    );
+
+    await clearPushDeviceMeta(fakeIdb);
+    expect(await readPushDeviceMeta(fakeIdb)).toBeNull();
+  });
+
+  it('reconciles missed notifications via silent REST delta refresh on SSE reconnect in useNotificationInbox', async () => {
+    const encoder = new TextEncoder();
+    let streamOpens = 0;
+    let listCalls = 0;
+    const onReconnect = vi.fn();
+    let closeFirstStream: (() => void) | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      if (target.endsWith('/api/v1/notifications/stream')) {
+        streamOpens += 1;
+        const currentOpen = streamOpens;
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode('event: connected\ndata: {"unread_count":1}\n\n'));
+            if (currentOpen === 1) {
+              closeFirstStream = () => controller.close();
+            }
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
+      if (target.includes('/api/v1/notifications')) {
+        listCalls += 1;
+        const items =
+          listCalls === 1
+            ? []
+            : [
+                {
+                  id: 'ntf_reconciled',
+                  event_id: 'evt_reconciled',
+                  tenant_id: 't1',
+                  user_id: 'u1',
+                  category: 'orders',
+                  priority: 'HIGH',
+                  title: 'Missed During Edge Window',
+                  body: 'Recovered on SSE reconnect',
+                  read: false,
+                  created_at: '2026-06-01T00:00:00Z',
+                },
+              ];
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { items, unread_count: items.length, total: items.length },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+
+    const transport = createBffPushTransport({
+      baseUrl: 'https://bff.example',
+      tenantId: 't1',
+      getHeaders: () => ({ Authorization: 'Bearer live-token' }),
+      fetchFn: fetchMock,
+    });
+    const client = new PushClient({ adapter: new MockPushAdapter(), transport });
+
+    const { unmount } = render(
+      <PushProvider client={client} autoInit={false}>
+        <NotificationBellInbox
+          enableStream={true}
+          channelScope="t1:u1"
+          onReconnect={onReconnect}
+        />
+      </PushProvider>,
+    );
+
+    await waitFor(() => {
+      expect(closeFirstStream).not.toBeNull();
+      expect(listCalls).toBe(1);
+    });
+    expect(onReconnect).not.toHaveBeenCalled();
+
+    // Simulate 25s serverless edge close -> stream reconnects -> fires onReconnect + silent REST delta refresh
+    closeFirstStream!();
+
+    await waitFor(
+      () => {
+        expect(onReconnect).toHaveBeenCalledTimes(1);
+        expect(listCalls).toBe(2);
+        expect(screen.getByRole('button', { name: /Notifications \(1 unread\)/i })).toBeInTheDocument();
+      },
+      { timeout: 5_000 },
+    );
+
+    unmount();
+    client.destroy();
+  });
+
+  it('hardens SW origin/SSRF/asset checks, oldSubscription key fallback, templates/sw.js null & /..// handling, and IDB onblocked', async () => {
+    // 1. SW fails closed on http:// downgrade, javascript:, userinfo, disallowed allowedApiOrigins,
+    //    origin-prefix collision (https://app.example.com.evil.com), and unsafe iconUrl/badgeUrl
+    const evilPosted: unknown[] = [];
+    const evilFocus = vi.fn(async () => ({}) as never);
+    const openWindowSpy = vi.fn(async () => null);
+    const showNotifSpy = vi.fn(async () => undefined);
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+    const oldAppKey = new Uint8Array([4, 1, 2, 3]);
+    const subscribeMock = vi.fn(async () => ({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/old-key-rot',
+      expirationTime: 1_900_000_000_000,
+      toJSON: () => ({ keys: { p256dh: 'valid-p256', auth: 'valid-auth' } }),
+    })) as unknown as NonNullable<ServiceWorkerScopeLike['registration']['pushManager']>['subscribe'];
+
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.example.com' },
+      registration: {
+        showNotification: showNotifSpy,
+        pushManager: { subscribe: subscribeMock },
+      },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.example.com.evil.com/steal',
+            focused: true,
+            visibilityState: 'visible',
+            focus: evilFocus,
+            postMessage: (m: unknown) => evilPosted.push(m),
+          },
+        ]),
+        openWindow: openWindowSpy,
+      },
+      addEventListener: (type, fn) => swListeners.set(type, fn),
+      removeEventListener: (type) => swListeners.delete(type),
+    };
+
+    const detachBad = attachWebPushHandlers(swSelf, {
+      receiptEndpoint: 'http://evil.example.com/steal',
+      deviceSyncEndpoint: 'https://untrusted.example.com/devices',
+      allowedApiOrigins: ['https://api.example.com'],
+      defaultIcon: '/icons/safe-icon.png',
+      defaultBadge: 'javascript:alert(1)',
+      indexedDB: null,
+      fetchFn: fetchMock,
+    });
+
+    const ps: Promise<unknown>[] = [];
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_sec_1',
+          title: 'Sec',
+          body: 'Test',
+          iconUrl: 'http://insecure.evil/icon.png',
+          badgeUrl: 'data:image/svg+xml,<svg/>',
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => ps.push(p),
+    });
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/..//evil.com/phish', eventId: 'evt_sec_1' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => ps.push(p),
+    });
+    // pushsubscriptionchange uses oldSubscription.options.applicationServerKey when IDB has no vapidPublicKey,
+    // and still fails closed on untrusted deviceSyncEndpoint outside allowedApiOrigins!
+    swListeners.get('pushsubscriptionchange')?.({
+      oldSubscription: { options: { applicationServerKey: oldAppKey } } as unknown as PushSubscription,
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => ps.push(p),
+    });
+    // Rotated subscription with missing keys or http:// endpoint is dropped fail-closed
+    swListeners.get('pushsubscriptionchange')?.({
+      newSubscription: {
+        endpoint: 'http://evil.example.com/push',
+        toJSON: () => ({ keys: { p256dh: 'a', auth: 'b' } }),
+      } as unknown as PushSubscription,
+      waitUntil: (p: Promise<unknown>) => ps.push(p),
+    });
+    await Promise.all(ps);
+
+    // Cross-origin prefix-collision client MUST NOT receive messages or focus!
+    expect(evilPosted).toEqual([]);
+    expect(evilFocus).not.toHaveBeenCalled();
+    expect(openWindowSpy).toHaveBeenCalledWith('https://app.example.com/');
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Unsafe iconUrl fell back to safe defaultIcon; unsafe badgeUrl + defaultBadge omitted
+    expect(showNotifSpy).toHaveBeenCalledWith(
+      'Sec',
+      expect.objectContaining({ icon: '/icons/safe-icon.png' }),
+    );
+    const notifOpts = showNotifSpy.mock.calls[0]?.[1] as { badge?: string } | undefined;
+    expect(notifOpts?.badge).toBeUndefined();
+    expect(subscribeMock).toHaveBeenCalledWith({
+      userVisibleOnly: true,
+      applicationServerKey: oldAppKey,
+    });
+    detachBad();
+
+    // 2. templates/sw.js handles JSON null payload, /..// open redirect, cross-origin prefix collision,
+    //    oldSubscription.options.applicationServerKey, and IDB onblocked safely
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplPosted: unknown[] = [];
+    const tplShowNotif = vi.fn(async () => undefined);
+    const tplOpenWindow = vi.fn(async () => null);
+    const tplSubSpy = vi.fn(async () => ({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/tpl-old-key',
+      expirationTime: null,
+      toJSON: () => ({ keys: { p256dh: 'p1', auth: 'a1' } }),
+    }));
+    const blockedIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        queueMicrotask(() => (req.onblocked as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+    const tplSelf = {
+      location: { origin: 'https://app.example.com' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+      registration: {
+        showNotification: tplShowNotif,
+        pushManager: { subscribe: tplSubSpy },
+      },
+      clients: {
+        matchAll: async () => [
+          {
+            url: 'https://app.example.com.evil.com/x',
+            focused: true,
+            focus: vi.fn(async () => undefined),
+            postMessage: (m: unknown) => tplPosted.push(m),
+          },
+        ],
+        openWindow: tplOpenWindow,
+      },
+    };
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: tplSelf,
+      navigator: {},
+      URL,
+      indexedDB: blockedIdb,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+    });
+
+    const tplPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: { json: () => null, text: () => 'fallback body' },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    tplListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/..//evil.com/redirect' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    tplListeners.get('pushsubscriptionchange')?.({
+      oldSubscription: { options: { applicationServerKey: oldAppKey } },
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    await Promise.all(tplPs);
+
+    expect(tplPosted).toEqual([]);
+    expect(tplShowNotif).toHaveBeenCalledWith(
+      'New Notification',
+      expect.objectContaining({ body: 'fallback body', icon: '/icons/icon-192.png' }),
+    );
+    expect(tplOpenWindow).toHaveBeenCalledWith('https://app.example.com/');
+    expect(tplSubSpy).toHaveBeenCalledWith({
+      userVisibleOnly: true,
+      applicationServerKey: oldAppKey,
+    });
+  });
+
+  it('never lets concurrent localOnly cleanup drop remote preLogoutUnsubscribe revocation, bounds all preLogout steps, resolves relative apiOrigin, and updates snapshot.device on SW rotation', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const swMessageListeners = new Set<(e: MessageEvent) => void>();
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.delete(fn),
+      },
+    });
+
+    try {
+      let releaseLocalUnsub: (() => void) | null = null;
+      const adapter = new MockPushAdapter();
+      const origUnsub = adapter.unsubscribe.bind(adapter);
+      let holdFirstUnsub = false;
+      adapter.unsubscribe = vi.fn(async () => {
+        if (holdFirstUnsub) {
+          holdFirstUnsub = false;
+          await new Promise<void>((resolve) => {
+            releaseLocalUnsub = resolve;
+          });
+        }
+        await origUnsub();
+      });
+
+      const { transport, revoked } = createMemoryTransport();
+      // Relative stream URL (baseUrl: "") -> resolves window.location.origin as apiOrigin!
+      transport.getStreamUrl = () => '/api/v1/notifications/stream';
+      const registerSpy = vi.spyOn(transport, 'registerDevice');
+
+      const client = new PushClient({ adapter, transport });
+      await client.subscribe();
+
+      // Verify relative stream URL persisted window.location.origin (http://localhost:3000 in jsdom)
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb);
+        expect(meta?.apiOrigin).toBe(window.location.origin);
+      });
+
+      // SW relay updates snapshot.device when subscribed, and rejects unsafe endpoint/non-object receipt
+      for (const fn of swMessageListeners) {
+        fn({ data: { type: DEFAULT_RECEIPT_MESSAGE_TYPE, receipt: 'invalid' } } as MessageEvent);
+        fn({
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'http://evil.example.com/push', keys: { p256dh: 'p', auth: 'a' } },
+          },
+        } as MessageEvent);
+        fn({
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            device_id: 'web_rotated_dev',
+            platform: 'web_desktop',
+            subscription: {
+              endpoint: 'https://fcm.googleapis.com/fcm/send/rot-ok',
+              keys: { p256dh: '  valid_p256  ', auth: '  valid_auth  ' },
+            },
+          },
+        } as MessageEvent);
+      }
+      await waitFor(() => {
+        expect(client.getSnapshot().device?.device_id).toBe('web_rotated_dev');
+      });
+      // Only the valid HTTPS rotated subscription invoked registerDevice (not http://evil)
+      expect(registerSpy).toHaveBeenCalledTimes(2); // 1 from subscribe + 1 from valid rotation
+
+      // Concurrent cleanupLocalOnly() MUST NEVER swallow preLogoutUnsubscribe() remote revocation!
+      let authListener: ((s: { isAuthenticated?: boolean }) => void) | null = null;
+      client.bindAuthLogout(
+        {
+          getSnapshot: () => ({ isAuthenticated: true }),
+          subscribe: (fn) => {
+            authListener = fn;
+            return () => {
+              authListener = null;
+            };
+          },
+        },
+        { localOnly: true },
+      );
+
+      holdFirstUnsub = true;
+      authListener?.({ isAuthenticated: false }); // starts cleanupLocalOnly() (blocked in adapter.unsubscribe)
+      const preLogoutPromise = client.preLogoutUnsubscribe(); // queued behind cleanupLocalOnly
+      await waitFor(() => expect(releaseLocalUnsub).not.toBeNull());
+      releaseLocalUnsub?.();
+      await preLogoutPromise;
+
+      expect(revoked).toHaveLength(1);
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+
+      // unsubscribe() also clears abeta_push_meta IDB
+      await client.subscribe();
+      await waitFor(async () => expect(await readPushDeviceMeta(fakeIdb)).not.toBeNull());
+      await client.unsubscribe();
+      expect(await readPushDeviceMeta(fakeIdb)).toBeNull();
+
+      // Bounded timeout covers hanging getExistingSubscription / revokeDevice / adapter.unsubscribe
+      const hangingAdapter = new MockPushAdapter();
+      hangingAdapter.getExistingSubscription = () => new Promise(() => undefined);
+      hangingAdapter.unsubscribe = () => new Promise(() => undefined);
+      const hangingClient = new PushClient({ adapter: hangingAdapter, transport });
+      const started = Date.now();
+      await hangingClient.preLogoutUnsubscribe({ revokeTimeoutMs: 30 });
+      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(hangingClient.getSnapshot().isSubscribed).toBe(false);
+
+      hangingClient.destroy();
+      client.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('resets isStreamConnected on enableStream toggle, clears stale items on channelScope switch, and guards out-of-order listInbox responses', async () => {
+    const encoder = new TextEncoder();
+    let resolveFirstFetch: ((res: Response) => void) | null = null;
+    let listCallCount = 0;
+
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      if (target.endsWith('/api/v1/notifications/stream')) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode('event: connected\ndata: {"unread_count":1}\n\n'));
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
+      listCallCount += 1;
+      const callIdx = listCallCount;
+      if (callIdx === 1) {
+        return new Promise<Response>((resolve) => {
+          resolveFirstFetch = resolve;
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 'ntf_tenant_b',
+                event_id: 'evt_tenant_b',
+                tenant_id: 'tenant-b',
+                user_id: 'u2',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'Tenant B Item',
+                body: 'Scoped correctly',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 1,
+            total: 1,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    const transport = createBffPushTransport({
+      baseUrl: 'https://bff.example',
+      getHeaders: () => ({ Authorization: 'Bearer tok' }),
+      fetchFn: fetchMock,
+    });
+    const client = new PushClient({ adapter: new MockPushAdapter(), transport });
+
+    function InboxProbe({
+      enableStream,
+      channelScope,
+    }: {
+      enableStream: boolean;
+      channelScope: string;
+    }) {
+      const inbox = useNotificationInbox({ enableStream, channelScope });
+      return (
+        <div>
+          <span data-testid="connected">{String(inbox.isStreamConnected)}</span>
+          <span data-testid="titles">{inbox.items.map((i) => i.title).join(',')}</span>
+        </div>
+      );
+    }
+
+    const { rerender, unmount } = render(
+      <PushProvider client={client} autoInit={false}>
+        <InboxProbe enableStream={true} channelScope="tenant-a:u1" />
+      </PushProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('connected')).toHaveTextContent('true');
+      expect(resolveFirstFetch).not.toBeNull();
+    });
+
+    // Switch channelScope to Tenant B BEFORE Tenant A's slow listInbox resolves ->
+    // Tenant B loads immediately, and stale Tenant A response MUST NOT overwrite Tenant B items!
+    rerender(
+      <PushProvider client={client} autoInit={false}>
+        <InboxProbe enableStream={true} channelScope="tenant-b:u2" />
+      </PushProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('titles')).toHaveTextContent('Tenant B Item');
+    });
+
+    // Resolve stale Tenant A response out of order -> must be ignored by monotonic seq guard!
+    resolveFirstFetch!(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 'ntf_tenant_a',
+                event_id: 'evt_tenant_a',
+                tenant_id: 'tenant-a',
+                user_id: 'u1',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'Stale Tenant A Item',
+                body: 'Should never overwrite B',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 9,
+            total: 9,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.getByTestId('titles')).toHaveTextContent('Tenant B Item');
+
+    // Toggle enableStream -> false: isStreamConnected MUST immediately reset to false!
+    rerender(
+      <PushProvider client={client} autoInit={false}>
+        <InboxProbe enableStream={false} channelScope="tenant-b:u2" />
+      </PushProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('connected')).toHaveTextContent('false');
+    });
+
+    unmount();
+    client.destroy();
+  });
+
+  it('enforces exact event.origin, own-property keys, strict https endpoints, opaque null origin fail-closed, actionMap prototype safety, firebase-messaging-sw receipt relay, and markRead scope-epoch guards', async () => {
+    // 1. SW relay listener & VapidPushAdapter.onForegroundMessage reject cross-origin and opaque 'null' origins,
+    //    and parseRelayedSubscription rejects http://localhost, userinfo, and prototype-inherited keys
+    const swListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport, receipts } = createMemoryTransport();
+      const registerSpy = vi.spyOn(transport, 'registerDevice');
+      const vapidAdapter = new VapidPushAdapter();
+      const fgReceived: string[] = [];
+      const unsubFg = vapidAdapter.onForegroundMessage((p) => fgReceived.push(p.title));
+      const client = new PushClient({ adapter: vapidAdapter, transport });
+
+      const inheritedKeys = Object.create({ p256dh: 'proto_p256', auth: 'proto_auth' }) as Record<string, string>;
+      for (const fn of swListeners) {
+        // Cross-origin & opaque 'null' origin messages MUST be dropped
+        fn({
+          origin: 'https://evil.example.com',
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_evil', status: 'delivered' },
+          },
+        } as MessageEvent);
+        fn({
+          origin: 'null',
+          data: {
+            type: 'ABETA_PUSH_FOREGROUND',
+            payload: { title: 'Evil Foreground', body: '' },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: 'ABETA_PUSH_FOREGROUND',
+            payload: { title: 'Trusted Foreground', body: '' },
+          },
+        } as MessageEvent);
+        // http://localhost, userinfo, and inherited-prototype keys MUST be rejected
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'http://localhost:8080/push', keys: { p256dh: 'p', auth: 'a' } },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'https://user:pass@fcm.googleapis.com/x', keys: { p256dh: 'p', auth: 'a' } },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/proto', keys: inheritedKeys },
+          },
+        } as MessageEvent);
+      }
+
+      await Promise.resolve();
+      expect(receipts).toEqual([]);
+      expect(registerSpy).not.toHaveBeenCalled();
+      expect(fgReceived).toEqual(['Trusted Foreground']);
+
+      // Retained handler callback after destroy() must remain a no-op
+      const retainedHandlers = Array.from(swListeners);
+      client.destroy();
+      unsubFg();
+      for (const fn of retainedHandlers) {
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_after_destroy', status: 'delivered' },
+          },
+        } as MessageEvent);
+      }
+      await Promise.resolve();
+      expect(receipts).toEqual([]);
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Opaque 'null' SW origin fails closed (never relays to clients) + __proto__ actionMap safety
+    const nullOriginPosted: unknown[] = [];
+    const nullSwListeners = new Map<string, (e: unknown) => void>();
+    const nullOpenWindow = vi.fn(async () => null);
+    const nullSwSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'null' },
+      registration: { showNotification: vi.fn(async () => undefined) },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.example.com/inbox',
+            focused: true,
+            visibilityState: 'visible',
+            focus: vi.fn(async () => ({}) as never),
+            postMessage: (m: unknown) => nullOriginPosted.push(m),
+          },
+        ]),
+        openWindow: nullOpenWindow,
+      },
+      addEventListener: (type, fn) => nullSwListeners.set(type, fn),
+      removeEventListener: (type) => nullSwListeners.delete(type),
+    };
+    const detachNull = attachWebPushHandlers(nullSwSelf, { indexedDB: null });
+    const nullPs: Promise<unknown>[] = [];
+    nullSwListeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_null_1',
+          title: 'Opaque',
+          body: 'Test',
+          actions: [{ action: '__proto__', title: 'Bad', clickPath: '/evil' }],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => nullPs.push(p),
+    });
+    nullSwListeners.get('notificationclick')?.({
+      action: '__proto__',
+      notification: { data: { clickPath: '/safe', actionMap: {} }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => nullPs.push(p),
+    });
+    await Promise.all(nullPs);
+    expect(nullOriginPosted).toEqual([]);
+    expect(nullOpenWindow).toHaveBeenCalledWith('/safe');
+    detachNull();
+
+    // 3. templates/firebase-messaging-sw.js relays ABETA_PUSH_RECEIPT to exact same-origin Window clients
+    //    and falls back to abeta_push_meta IndexedDB apiOrigin when no same-origin client is open
+    const storeMap = new Map<string, unknown>([
+      ['device', { deviceId: 'fcm_dev_42', apiOrigin: 'https://api.abeta.dev' }],
+    ]);
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    let fcmBgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmPosted: unknown[] = [];
+    const fcmEvilPosted: unknown[] = [];
+    const fcmFetch = vi.fn(async () => new Response('', { status: 200 }));
+    let fcmClients: Array<Record<string, unknown>> = [
+      {
+        url: 'https://app.abeta.dev.evil.com/phish',
+        focused: true,
+        focus: vi.fn(async () => undefined),
+        postMessage: (m: unknown) => fcmEvilPosted.push(m),
+      },
+      {
+        url: 'https://app.abeta.dev/dashboard',
+        focused: true,
+        focus: vi.fn(async () => undefined),
+        navigate: vi.fn(async () => undefined),
+        postMessage: (m: unknown) => fcmPosted.push(m),
+      },
+    ];
+    const fcmSelf = {
+      location: { origin: 'https://app.abeta.dev' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+      registration: { showNotification: vi.fn(async () => undefined) },
+      clients: {
+        matchAll: async () => fcmClients,
+        openWindow: vi.fn(async () => null),
+      },
+    };
+    const nodeRequire = createRequire(import.meta.url);
+    const fcmSource = readFileSync(nodeRequire.resolve('../../templates/firebase-messaging-sw.js'), 'utf8');
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmSource, {
+      self: fcmSelf,
+      URL,
+      indexedDB: fakeIdb,
+      fetch: fcmFetch,
+      setTimeout,
+      clearTimeout,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBgHandler = fn;
+          },
+        }),
+      },
+    });
+    await fcmBgHandler!({
+      notification: { title: 'FCM', body: 'Hello' },
+      data: { notificationId: 'evt_fcm_1', clickPath: '/orders/7' },
+    });
+    expect(fcmEvilPosted).toEqual([]);
+    expect(fcmPosted).toEqual([
+      expect.objectContaining({
+        type: 'ABETA_PUSH_RECEIPT',
+        receipt: expect.objectContaining({
+          event_id: 'evt_fcm_1',
+          device_id: 'fcm_dev_42',
+          status: 'delivered',
+        }),
+      }),
+    ]);
+    expect(fcmFetch).not.toHaveBeenCalled();
+
+    // When no same-origin client is open, notificationclick falls back to IDB apiOrigin
+    fcmClients = [];
+    const fcmClickPs: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/orders/7', eventId: 'evt_fcm_1' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmClickPs.push(p),
+    });
+    await Promise.all(fcmClickPs);
+    expect(fcmFetch).toHaveBeenCalledWith(
+      'https://api.abeta.dev/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+
+    // 4. Stale in-flight markRead from Tenant A must NOT overwrite Tenant B's unreadCount after channelScope switch
+    let resolveMarkRead: ((v: { updated: number; unread_count: number }) => void) | null = null;
+    const { transport: scopeTransport } = createMemoryTransport();
+    let listCall = 0;
+    scopeTransport.listInbox = vi.fn(async () => {
+      listCall += 1;
+      return listCall === 1
+        ? {
+            items: [
+              {
+                id: 'a1',
+                event_id: 'ea1',
+                tenant_id: 'ta',
+                user_id: 'u1',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'A',
+                body: 'A',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 1,
+            total: 1,
+          }
+        : {
+            items: [
+              {
+                id: 'b1',
+                event_id: 'eb1',
+                tenant_id: 'tb',
+                user_id: 'u2',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'B',
+                body: 'B',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 5,
+            total: 1,
+          };
+    });
+    scopeTransport.markRead = vi.fn(
+      () =>
+        new Promise<{ updated: number; unread_count: number }>((resolve) => {
+          resolveMarkRead = resolve;
+        }),
+    );
+    const scopeClient = new PushClient({ adapter: new MockPushAdapter(), transport: scopeTransport });
+    let capturedMarkRead: ((ids: string[]) => Promise<void>) | null = null;
+
+    function ScopeMarkReadProbe({ scope }: { scope: string }) {
+      const inbox = useNotificationInbox({ enableStream: false, channelScope: scope });
+      capturedMarkRead = inbox.markRead;
+      return <span data-testid="scope-unread">{inbox.unreadCount}</span>;
+    }
+
+    const { rerender, unmount: unmountScope } = render(
+      <PushProvider client={scopeClient} autoInit={false}>
+        <ScopeMarkReadProbe scope="ta:u1" />
+      </PushProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('scope-unread')).toHaveTextContent('1'));
+
+    const staleMarkReadPromise = capturedMarkRead!(['a1']);
+    rerender(
+      <PushProvider client={scopeClient} autoInit={false}>
+        <ScopeMarkReadProbe scope="tb:u2" />
+      </PushProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('scope-unread')).toHaveTextContent('5'));
+
+    // Late Tenant A markRead resolves with unread_count: 0 -> MUST be discarded!
+    resolveMarkRead!({ updated: 1, unread_count: 0 });
+    await staleMarkReadPromise;
+    expect(screen.getByTestId('scope-unread')).toHaveTextContent('5');
+
+    unmountScope();
+    scopeClient.destroy();
   });
 });

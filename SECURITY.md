@@ -8,8 +8,8 @@ Only the current and recent active releases receive security updates and bug fix
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.36.x  | :white_check_mark: |
-| < 0.36  | :x:                |
+| 0.37.x  | :white_check_mark: |
+| < 0.37  | :x:                |
 
 We strongly advise all users to stay updated with the latest releases to ensure optimal security and compatibility.
 

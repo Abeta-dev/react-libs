@@ -5,7 +5,13 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.37.0] - 2026-12-23
+
+### Added
+- Isolated all 74 standalone UI micro-bundles into per-leaf `dist/leaves/<leaf>/index.{js,cjs,d.ts,d.cts}` directories (zero relative JS sibling imports) for scoped Tailwind CSS v4 `@source` scanning.
+- Added standalone zero-Radix `@abeta.dev/ui/error-state` leaf export (`ErrorState`, `ErrorStateProps`, bringing `@abeta.dev/ui` to 74 standalone micro-bundles and 58 zero-Radix leaves alongside the 14 native core primitive replacements).
+- Added optional `minGap` and `summary` props to `@abeta.dev/ui/range-slider` (`RangeSlider`) with pointer, input, and LTR/RTL keyboard clamping and dynamic ARIA bounds.
+- Re-exported `createSignOutStateWiper` `clearOpenStoresOnBlocked` open-store fallback types and behavior via `@abeta.dev/ui/utils`.
 
 ### Changed
 - Replaced 14 core HTML/state `@radix-ui/react-*` packages (`slot`, `separator`, `label`, `aspect-ratio`, `progress`, `avatar`, `switch`, `checkbox`, `toggle`, `toggle-group`, `collapsible`, `accordion`, `tabs`, `radio-group`) with zero-dependency, React 18/19-safe, WCAG 2.2 AA native implementations (`packages/ui/src/internal/slot.tsx` + `packages/ui/src/lib/primitive-utils.ts`) preserving full DOM, ARIA, roving-keyboard, controlled/uncontrolled, and native `<form>` submission/reset parity while keeping the remaining 13 overlay/scroll/slider Radix optional peers intact; expanded zero-Radix leaf subpaths from 38 to 58 (newly zero-Radix `./button`, `./copy-button`, `./field`, `./input-group`, `./label`, `./switch`, `./tabs`, plus 13 new standalone zero-Radix leaf micro-bundles: `./accordion`, `./aspect-ratio`, `./avatar`, `./breadcrumb`, `./button-group`, `./checkbox`, `./collapsible`, `./item`, `./progress`, `./radio-group`, `./separator`, `./toggle`, `./toggle-group` — 74 standalone UI micro-bundles total), removed Radix peers from `./form` and `./carousel`, and dropped `@radix-ui/react-slot` from `./combobox`, `./calendar`, and `./date-range-picker`.
