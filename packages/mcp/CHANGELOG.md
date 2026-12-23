@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.37.0] - 2026-12-23
+
+### Changed
+- Lockstep `0.37.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+
 ## [0.36.0] - 2026-12-22
 
 ### Changed

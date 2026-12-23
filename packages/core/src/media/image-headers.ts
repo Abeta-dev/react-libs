@@ -13,11 +13,34 @@ export const DEFAULT_MAX_INPUT_DIMENSION = 16_384;
 export const DEFAULT_MAX_INPUT_PIXELS = 64_000_000;
 
 const MAX_JPEG_SEGMENTS = 512;
-const SNIFF_SCAN_BYTES = 512;
+const MARKUP_PREFIX_SCAN_CHARS = 32;
 const ALLOWED_OUTPUT_MIMES = new Set(["image/webp", "image/jpeg", "image/png"]);
 const ALLOWED_FALLBACK_MIMES = new Set(["image/jpeg", "image/png"]);
-const BLOCKED_MARKUP_PREFIXES = ["<svg", "<?xml", "<!doctype", "<html", "<script"] as const;
-const BLOCKED_MARKUP_SUBSTRINGS = ["<svg", "<script", "<!entity"] as const;
+const COMPRESSIBLE_RASTER_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/bmp",
+]);
+const BLOCKED_DECLARATION_PREFIXES = ["<!--", "<?", "<!"] as const;
+const BLOCKED_OPENING_TAGS = [
+  "<svg",
+  "<html",
+  "<head",
+  "<body",
+  "<script",
+  "<iframe",
+  "<object",
+  "<embed",
+  "<img",
+  "<math",
+  "<meta",
+  "<style",
+  "<link",
+  "<form",
+  "<a",
+] as const;
 
 export interface ProbedImageDimensions {
   readonly width: number;
@@ -27,6 +50,7 @@ export interface ProbedImageDimensions {
 export interface InspectedImageHeader {
   readonly exifOrientation: number;
   readonly probedDimensions: ProbedImageDimensions | null;
+  readonly isGif: boolean;
 }
 
 export function assertAllowedOutputMime(
@@ -42,6 +66,18 @@ export function assertAllowedOutputMime(
 }
 
 /**
+ * Returns `true` for standard browser-decodable single-frame raster MIME types
+ * (`image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/bmp`), and `false`
+ * for animated, vector, mobile-raw, empty, or non-image MIME types (`image/gif`,
+ * `image/heic`, `image/heif`, `image/svg+xml`, `image/avif`, etc.).
+ */
+export function isCompressibleRasterMime(mime: string): boolean {
+  if (typeof mime !== "string") return false;
+  const baseMime = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return COMPRESSIBLE_RASTER_MIMES.has(baseMime);
+}
+
+/**
  * Rejects SVG (`image/svg+xml`) and non-raster MIME types fail-closed before decode or passthrough.
  * Empty string or `"application/octet-stream"` is permitted here and checked via byte sniffing.
  */
@@ -49,56 +85,109 @@ export function assertSafeRasterMime(mimeType: string | undefined): void {
   if (!mimeType) return;
   const baseMime = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
   if (!baseMime || baseMime === "application/octet-stream") return;
-  if (baseMime === "image/svg+xml" || baseMime.includes("svg")) {
-    throw new TypeError("SVG payloads are not supported by raster image compression");
+  if (baseMime.includes("svg") || baseMime.includes("xml") || baseMime.includes("html")) {
+    throw new TypeError("SVG/XML/HTML payloads are not supported by raster image compression");
   }
   if (!baseMime.startsWith("image/")) {
     throw new TypeError(`Non-image MIME type "${baseMime}" is not supported by image compression`);
   }
 }
 
-function findLeadingNonWhitespace(view: DataView, limit: number): number {
-  let start = 0;
+interface TextHeaderEncoding {
+  readonly start: number;
+  readonly stride: 1 | 2;
+  readonly littleEndian: boolean;
+}
+
+function isAsciiWhitespace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c;
+}
+
+function detectTextHeaderEncoding(view: DataView, limit: number): TextHeaderEncoding {
   if (
     limit >= 3 &&
     view.getUint8(0) === 0xef &&
     view.getUint8(1) === 0xbb &&
     view.getUint8(2) === 0xbf
   ) {
-    start = 3;
+    return { start: 3, stride: 1, littleEndian: false };
   }
-  while (start < limit && view.getUint8(start) <= 0x20) {
-    start += 1;
+  if (limit >= 2 && view.getUint8(0) === 0xff && view.getUint8(1) === 0xfe) {
+    return { start: 2, stride: 2, littleEndian: true };
   }
-  return start;
+  if (limit >= 2 && view.getUint8(0) === 0xfe && view.getUint8(1) === 0xff) {
+    return { start: 2, stride: 2, littleEndian: false };
+  }
+  return { start: 0, stride: 1, littleEndian: false };
 }
 
-function readLowercaseAscii(view: DataView, start: number, limit: number): string {
+function readEncodedCodeUnit(view: DataView, offset: number, enc: TextHeaderEncoding): number {
+  return enc.stride === 2 ? view.getUint16(offset, enc.littleEndian) : view.getUint8(offset);
+}
+
+function findLeadingNonWhitespace(view: DataView, limit: number, enc: TextHeaderEncoding): number {
+  let pos = enc.start;
+  while (pos + enc.stride <= limit && isAsciiWhitespace(readEncodedCodeUnit(view, pos, enc))) {
+    pos += enc.stride;
+  }
+  return pos;
+}
+
+function readLowercaseAsciiPrefix(
+  view: DataView,
+  start: number,
+  limit: number,
+  enc: TextHeaderEncoding
+): string {
   let ascii = "";
-  for (let i = start; i < limit; i += 1) {
-    const b = view.getUint8(i);
-    ascii += b >= 0x41 && b <= 0x5a ? String.fromCharCode(b + 32) : String.fromCharCode(b);
+  for (
+    let pos = start;
+    pos + enc.stride <= limit && ascii.length < MARKUP_PREFIX_SCAN_CHARS;
+    pos += enc.stride
+  ) {
+    const code = readEncodedCodeUnit(view, pos, enc);
+    if (code > 0x7f) break;
+    ascii += code >= 0x41 && code <= 0x5a ? String.fromCharCode(code + 32) : String.fromCharCode(code);
   }
   return ascii;
 }
 
+function matchesBlockedOpeningTag(ascii: string): boolean {
+  for (const tag of BLOCKED_OPENING_TAGS) {
+    if (!ascii.startsWith(tag)) continue;
+    if (ascii.length === tag.length) return true;
+    const nextCode = ascii.charCodeAt(tag.length);
+    if (
+      nextCode === 0x3e || // '>'
+      nextCode === 0x2f || // '/'
+      nextCode === 0x3a || // ':' (XML namespace prefix)
+      isAsciiWhitespace(nextCode)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Inspects the leading bytes for disguised SVG, XML, or HTML/script payloads
- * (handling UTF-8 BOM, leading whitespace, and XML/HTML comment wrappers).
+ * Inspects the full scanned header buffer for disguised SVG, XML, or HTML/script payloads
+ * (handling UTF-8 / UTF-16LE / UTF-16BE BOMs, arbitrary ASCII whitespace padding,
+ * HTML/XML comments, processing instructions, doctypes, and executable opening tags).
  */
 export function assertSafeRasterBytes(bytes: Uint8Array): void {
-  const limit = Math.min(bytes.byteLength, SNIFF_SCAN_BYTES);
+  const limit = bytes.byteLength;
   if (limit === 0) return;
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, limit);
-  const start = findLeadingNonWhitespace(view, limit);
-  if (start >= limit || view.getUint8(start) !== 0x3c) return;
+  const enc = detectTextHeaderEncoding(view, limit);
+  const start = findLeadingNonWhitespace(view, limit, enc);
+  if (start + enc.stride > limit || readEncodedCodeUnit(view, start, enc) !== 0x3c) return;
 
-  const ascii = readLowercaseAscii(view, start, limit);
-  const hasBlockedPrefix = BLOCKED_MARKUP_PREFIXES.some((prefix) => ascii.startsWith(prefix));
-  const hasBlockedComment =
-    ascii.startsWith("<!--") && BLOCKED_MARKUP_SUBSTRINGS.some((token) => ascii.includes(token));
-  if (hasBlockedPrefix || hasBlockedComment) {
+  const ascii = readLowercaseAsciiPrefix(view, start, limit, enc);
+  const hasBlockedDeclaration = BLOCKED_DECLARATION_PREFIXES.some((prefix) =>
+    ascii.startsWith(prefix)
+  );
+  if (hasBlockedDeclaration || matchesBlockedOpeningTag(ascii)) {
     throw new TypeError("SVG/XML/HTML payloads are not supported by raster image compression");
   }
 }
@@ -264,12 +353,18 @@ function probePngDimensions(view: DataView, len: number): ProbedImageDimensions 
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
-function probeGifDimensions(view: DataView, len: number): ProbedImageDimensions | null {
-  if (len < 10 || view.getUint32(0, false) !== 0x47494638) {
-    return null;
+function hasGifMagicBytes(view: DataView, len: number): boolean {
+  if (len < 6 || view.getUint32(0, false) !== 0x47494638) {
+    return false;
   }
   const ver = view.getUint16(4, false);
-  if (ver !== 0x3761 && ver !== 0x3961) return null;
+  return ver === 0x3761 || ver === 0x3961;
+}
+
+function probeGifDimensions(view: DataView, len: number): ProbedImageDimensions | null {
+  if (len < 10 || !hasGifMagicBytes(view, len)) {
+    return null;
+  }
   const width = view.getUint16(6, true);
   const height = view.getUint16(8, true);
   return width > 0 && height > 0 ? { width, height } : null;
@@ -373,17 +468,19 @@ export function probeRasterImageDimensions(bytes: Uint8Array): ProbedImageDimens
  */
 export async function inspectImageBlobHeader(file: Blob): Promise<InspectedImageHeader> {
   if (file.size === 0 || typeof file.slice !== "function") {
-    return { exifOrientation: 1, probedDimensions: null };
+    return { exifOrientation: 1, probedDimensions: null, isGif: false };
   }
   const head = file.slice(0, Math.min(file.size, EXIF_HEADER_SCAN_BYTES));
   if (typeof head.arrayBuffer !== "function") {
-    return { exifOrientation: 1, probedDimensions: null };
+    return { exifOrientation: 1, probedDimensions: null, isGif: false };
   }
   const buffer = await head.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   assertSafeRasterBytes(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return {
     exifOrientation: readJpegExifOrientation(bytes),
     probedDimensions: probeRasterImageDimensions(bytes),
+    isGif: hasGifMagicBytes(view, bytes.byteLength),
   };
 }

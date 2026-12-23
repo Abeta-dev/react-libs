@@ -1,3 +1,4 @@
+import { isTrustedServiceWorkerMessageOrigin } from './client-helpers';
 import { urlBase64ToUint8Array } from './support';
 import type {
   PushAdapter,
@@ -133,8 +134,9 @@ export class VapidPushAdapter implements PushAdapter {
       return () => undefined;
     }
     const handler = (event: MessageEvent) => {
+      if (!isTrustedServiceWorkerMessageOrigin(event)) return;
       const data = event.data as { type?: string; payload?: PushPayload } | null;
-      if (data && data.type === this.messageType && data.payload) {
+      if (data && data.type === this.messageType && data.payload && typeof data.payload === 'object') {
         listener(data.payload);
       }
     };

@@ -5,16 +5,29 @@ import {
   type SseStreamHandle,
   type SseStreamStopFn,
 } from './sse-stream';
-import { MAX_SSE_TIMER_DELAY_MS } from './sse-parser';
+import {
+  LEASE_STORAGE_PREFIX,
+  applyScopedName,
+  clearOwnedLease,
+  closeChannelSafe,
+  generateTabId,
+  postChannelSafe,
+  readLeaseRecord,
+  resolveBroadcastChannelCtor,
+  resolveElectionChannelName,
+  resolvePositiveDuration,
+  resolveStorage,
+  safeInvokeCallback,
+  sanitizeChannelScope,
+  writeLeaseRecord,
+  type BroadcastChannelCtor,
+  type StorageLike,
+} from './tab-leader-utils';
+
+export type { BroadcastChannelCtor, StorageLike };
 
 const DEFAULT_LEASE_MS = 10_000;
 const DEFAULT_SSE_CHANNEL = 'abeta-push-sse';
-const LEASE_STORAGE_PREFIX = 'abeta_tab_leader:';
-
-interface LeaderLeaseRecord {
-  leaderId: string;
-  expiresAt: number;
-}
 
 type LeaderChannelMessage =
   | { type: 'LEADER_CLAIM'; leaderId: string; expiresAt: number }
@@ -22,14 +35,16 @@ type LeaderChannelMessage =
   | { type: 'LEADER_RESIGN'; leaderId: string };
 
 type SseFanoutMessage =
-  | { type: 'SSE_OPEN'; senderId: string; lastEventId?: string | null | undefined }
+  | {
+      type: 'SSE_OPEN';
+      senderId: string;
+      lastEventId?: string | null | undefined;
+      reconnected?: boolean | undefined;
+    }
   | { type: 'SSE_EVENT'; senderId: string; event: SseEvent }
   | { type: 'SSE_ERROR'; senderId: string; status?: number | undefined }
   | { type: 'SSE_AUTH_ERROR'; senderId: string; status: 401 | 403 }
   | { type: 'SSE_STATUS_QUERY'; senderId: string };
-
-export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-export type BroadcastChannelCtor = new (name: string) => BroadcastChannel;
 
 /**
  * Shared timing, identity, and browser environment options for cross-tab leader election.
@@ -43,6 +58,12 @@ export interface TabLeaderSharedOptions {
   tabId?: string | undefined;
   /** Optional custom `localStorage` key (defaults to `abeta_tab_leader:${channelName}`). */
   storageKey?: string | undefined;
+  /**
+   * Optional multi-tenant / multi-user scope suffix applied to the `BroadcastChannel` name
+   * and default `localStorage` lease key (e.g. `"tenant-a:user-1"`) so tabs belonging to
+   * different tenants or sessions never share leader leases or cross-bleed SSE events.
+   */
+  channelScope?: string | undefined;
   /** Invoked whenever this tab gains (`true`) or loses (`false`) leadership. */
   onLeaderChange?: ((isLeader: boolean) => void) | undefined;
   /** Optional injectable `BroadcastChannel` constructor (defaults to `globalThis.BroadcastChannel` in browser). */
@@ -102,117 +123,6 @@ export interface LeaderElectedSseStreamHandle extends SseStreamHandle {
  * Callable cleanup function with attached `LeaderElectedSseStreamHandle` methods.
  */
 export type LeaderElectedSseStreamStopFn = (() => void) & LeaderElectedSseStreamHandle;
-
-let tabIdSequence = 0;
-
-function generateTabId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `tab_${crypto.randomUUID()}`;
-  }
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    return `tab_${Date.now().toString(36)}_${hex}`;
-  }
-  tabIdSequence += 1;
-  return `tab_${Date.now().toString(36)}_${tabIdSequence.toString(36)}`;
-}
-
-function resolvePositiveDuration(value: number | undefined, fallback: number, min: number): number {
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-    return Math.min(MAX_SSE_TIMER_DELAY_MS, Math.max(min, Math.floor(value)));
-  }
-  return Math.min(MAX_SSE_TIMER_DELAY_MS, fallback);
-}
-
-function resolveBroadcastChannelCtor(
-  explicit: BroadcastChannelCtor | undefined,
-): BroadcastChannelCtor | null {
-  if (explicit) return explicit;
-  if (typeof window === 'undefined') return null;
-  if (typeof globalThis.BroadcastChannel === 'function') {
-    return globalThis.BroadcastChannel;
-  }
-  return null;
-}
-
-function resolveStorage(explicit: StorageLike | undefined, tabId: string): StorageLike | null {
-  if (explicit) return explicit;
-  if (typeof window === 'undefined') return null;
-  try {
-    const storage = window.localStorage;
-    if (!storage) return null;
-    const probeKey = `${LEASE_STORAGE_PREFIX}__probe__:${tabId}`;
-    storage.setItem(probeKey, '1');
-    storage.removeItem(probeKey);
-    return storage;
-  } catch {
-    return null;
-  }
-}
-
-function readLeaseRecord(storage: StorageLike, storageKey: string): LeaderLeaseRecord | null {
-  try {
-    const raw = storage.getItem(storageKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<LeaderLeaseRecord> | null;
-    if (
-      parsed &&
-      typeof parsed.leaderId === 'string' &&
-      parsed.leaderId.length > 0 &&
-      typeof parsed.expiresAt === 'number' &&
-      Number.isFinite(parsed.expiresAt)
-    ) {
-      return { leaderId: parsed.leaderId, expiresAt: parsed.expiresAt };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeLeaseRecord(
-  storage: StorageLike,
-  storageKey: string,
-  record: LeaderLeaseRecord,
-): boolean {
-  try {
-    storage.setItem(storageKey, JSON.stringify(record));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function clearOwnedLease(storage: StorageLike, storageKey: string, tabId: string): void {
-  const current = readLeaseRecord(storage, storageKey);
-  if (current?.leaderId !== tabId) return;
-  try {
-    storage.removeItem(storageKey);
-  } catch {
-    // Ignore storage removal errors during unload/private mode
-  }
-}
-
-function postChannelSafe(channel: BroadcastChannel | null, message: unknown): void {
-  if (!channel) return;
-  try {
-    channel.postMessage(message);
-  } catch {
-    // Ignore post errors on already-closed channels
-  }
-}
-
-function closeChannelSafe(channel: BroadcastChannel | null): void {
-  if (!channel) return;
-  channel.onmessage = null;
-  try {
-    channel.close();
-  } catch {
-    // Ignore close errors
-  }
-}
 
 function createSingleTabFallbackHandle(
   tabId: string,
@@ -416,9 +326,15 @@ export function createTabLeaderElection(
     return createSingleTabFallbackHandle(tabId, false, options.onLeaderChange);
   }
 
+  const encodedScope = sanitizeChannelScope(options.channelScope);
+  const scopedChannelName = applyScopedName(options.channelName, encodedScope, 'scope');
+  const scopedStorageKey = options.storageKey
+    ? applyScopedName(options.storageKey, encodedScope, 'scope')
+    : `${LEASE_STORAGE_PREFIX}${scopedChannelName}`;
+
   let channel: BroadcastChannel | null = null;
   try {
-    channel = new ChannelCtor(options.channelName);
+    channel = new ChannelCtor(scopedChannelName);
   } catch {
     return createSingleTabFallbackHandle(tabId, false, options.onLeaderChange);
   }
@@ -434,7 +350,7 @@ export function createTabLeaderElection(
   const rt: ElectionRuntime = {
     tabId,
     storage,
-    storageKey: options.storageKey ?? `${LEASE_STORAGE_PREFIX}${options.channelName}`,
+    storageKey: scopedStorageKey,
     leaseMs,
     now: options.now ?? Date.now,
     onLeaderChange: options.onLeaderChange,
@@ -505,18 +421,32 @@ function extractAuthenticatedSseOptions(
   };
 }
 
+function handleFollowerSseOpen(
+  msg: Extract<SseFanoutMessage, { type: 'SSE_OPEN' }>,
+  state: FanoutStreamState,
+  options: LeaderElectedSseOptions,
+): void {
+  if (state.stopped) return;
+  if (typeof msg.lastEventId === 'string' && msg.lastEventId.length > 0) {
+    state.lastEventId = msg.lastEventId;
+  }
+  const shouldFireReconnect = msg.reconnected === true && state.hasOpenedOnce;
+  state.hasOpenedOnce = true;
+  safeInvokeCallback(options.onOpen);
+  if (shouldFireReconnect && !state.stopped) {
+    safeInvokeCallback(options.onReconnect);
+  }
+}
+
 function dispatchFollowerFanoutMessage(
   msg: Partial<SseFanoutMessage>,
+  state: FanoutStreamState,
   options: LeaderElectedSseOptions,
-  setLastEventId: (id: string) => void,
 ): void {
   if (msg.type === 'SSE_OPEN') {
-    if (typeof msg.lastEventId === 'string' && msg.lastEventId.length > 0) {
-      setLastEventId(msg.lastEventId);
-    }
-    options.onOpen?.();
+    handleFollowerSseOpen(msg as Extract<SseFanoutMessage, { type: 'SSE_OPEN' }>, state, options);
   } else if (msg.type === 'SSE_EVENT' && isValidSseEvent(msg.event)) {
-    if (msg.event.id !== null) setLastEventId(msg.event.id);
+    if (msg.event.id !== null) state.lastEventId = msg.event.id;
     options.onEvent(msg.event);
   } else if (msg.type === 'SSE_ERROR') {
     options.onError?.(typeof msg.status === 'number' ? msg.status : undefined);
@@ -531,6 +461,7 @@ interface FanoutStreamState {
   stopped: boolean;
   isLeader: boolean;
   streamOpen: boolean;
+  hasOpenedOnce: boolean;
   lastEventId: string | null;
   activeStream: SseStreamStopFn | null;
   fanoutChannel: BroadcastChannel | null;
@@ -554,9 +485,19 @@ function startLeaderSocket(state: FanoutStreamState): void {
     lastEventId: state.lastEventId,
     onOpen: () => {
       if (state.stopped) return;
+      const isReconnect = state.hasOpenedOnce;
+      state.hasOpenedOnce = true;
       state.streamOpen = true;
-      state.options.onOpen?.();
-      broadcast({ type: 'SSE_OPEN', senderId: state.tabId, lastEventId: state.lastEventId });
+      broadcast({
+        type: 'SSE_OPEN',
+        senderId: state.tabId,
+        lastEventId: state.lastEventId,
+        ...(isReconnect ? { reconnected: true } : {}),
+      });
+      safeInvokeCallback(state.options.onOpen);
+      if (isReconnect && !state.stopped) {
+        safeInvokeCallback(state.options.onReconnect);
+      }
     },
     onEvent: (event) => {
       if (state.stopped) return;
@@ -614,9 +555,7 @@ function attachFanoutChannelHandler(
       return;
     }
     if (state.isLeader) return;
-    dispatchFollowerFanoutMessage(msg, options, (id) => {
-      state.lastEventId = id;
-    });
+    dispatchFollowerFanoutMessage(msg, state, options);
   };
 }
 
@@ -629,8 +568,17 @@ function attachFanoutChannelHandler(
 export function startLeaderElectedSseStream(
   options: LeaderElectedSseOptions,
 ): LeaderElectedSseStreamStopFn {
-  const channelName = options.channelName ?? DEFAULT_SSE_CHANNEL;
-  const electionChannelName = options.electionChannelName ?? `${channelName}:leader`;
+  const baseChannel = options.channelName ?? DEFAULT_SSE_CHANNEL;
+  const encodedScope = sanitizeChannelScope(options.channelScope);
+  const scopedFanoutChannel = applyScopedName(baseChannel, encodedScope, 'scope');
+  const electionChannelName = resolveElectionChannelName(
+    baseChannel,
+    options.electionChannelName,
+    encodedScope,
+  );
+  const electionStorageKey = options.storageKey
+    ? applyScopedName(options.storageKey, encodedScope, 'scope')
+    : undefined;
   const isServerSsr =
     typeof window === 'undefined' && !options.broadcastChannelCtor && !options.storage;
   const tabId = options.tabId ?? generateTabId();
@@ -641,9 +589,10 @@ export function startLeaderElectedSseStream(
     stopped: false,
     isLeader: false,
     streamOpen: false,
+    hasOpenedOnce: false,
     lastEventId: options.lastEventId ?? null,
     activeStream: null,
-    fanoutChannel: openFanoutChannel(options, channelName, isServerSsr),
+    fanoutChannel: openFanoutChannel(options, scopedFanoutChannel, isServerSsr),
   };
   attachFanoutChannelHandler(state, options);
 
@@ -652,7 +601,7 @@ export function startLeaderElectedSseStream(
     leaseMs: options.leaseMs,
     heartbeatMs: options.heartbeatMs,
     tabId,
-    storageKey: options.storageKey,
+    storageKey: electionStorageKey,
     broadcastChannelCtor: options.broadcastChannelCtor,
     storage: options.storage,
     now: options.now,

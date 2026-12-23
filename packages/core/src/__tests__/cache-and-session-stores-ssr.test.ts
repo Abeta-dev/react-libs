@@ -47,6 +47,7 @@ describe("SSR / Node.js safety and facade re-exports for live cache and session 
       localStorage: { keys: ["k1"], prefixes: ["p."] },
       sessionStorage: { prefixes: ["s."] },
       indexedDBDatabases: ["outbox"],
+      clearOpenStoresOnBlocked: { outbox: ["items"] },
       cachePrefixes: ["api-"],
       onClear: () => {
         cleared = true;

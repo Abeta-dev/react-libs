@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSessionHint, type SessionHintStorage } from "../session-hint";
+import {
+  createSessionHint,
+  type SessionHintChangeMeta,
+  type SessionHintStorage,
+} from "../session-hint";
 import { createSessionHint as createSessionHintFromCore } from "../index";
 import { createSessionHint as createSessionHintFromRoot } from "../../index";
 
@@ -248,5 +252,95 @@ describe("createSessionHint", () => {
       unsubResilient();
     }).not.toThrow();
     addSpy.mockRestore();
+  });
+
+  it("passes { source: 'local' | 'storage' } metadata and suppresses same-tab callbacks when { crossTabOnly: true }", () => {
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+
+    const hint = createSessionHint();
+    const allEvents: Array<{ signedIn: boolean; source: SessionHintChangeMeta["source"] }> = [];
+    const crossTabEvents: Array<{ signedIn: boolean; source: SessionHintChangeMeta["source"] }> = [];
+
+    // Register crossTabOnly subscriber first to verify storage sync still attaches lazily
+    const unsubCrossTab = hint.subscribe(
+      (signedIn, meta) => {
+        crossTabEvents.push({ signedIn, source: meta.source });
+      },
+      { crossTabOnly: true }
+    );
+    expect(addSpy).toHaveBeenCalledWith("storage", expect.any(Function));
+
+    const unsubAll = hint.subscribe((signedIn, meta) => {
+      allEvents.push({ signedIn, source: meta.source });
+    });
+
+    // Same-tab markSignedIn / clear notify default subscriber with source: "local",
+    // and NEVER invoke crossTabOnly subscriber (prevents same-tab double-logout re-entrancy)
+    hint.markSignedIn();
+    hint.clear();
+    expect(allEvents).toEqual([
+      { signedIn: true, source: "local" },
+      { signedIn: false, source: "local" },
+    ]);
+    expect(crossTabEvents).toEqual([]);
+
+    // Cross-tab storage event notifies BOTH subscribers with source: "storage"
+    localStorage.setItem("abeta:session-hint", "1");
+    const loginEvent = new StorageEvent("storage", { key: "abeta:session-hint", newValue: "1" });
+    Object.defineProperty(loginEvent, "storageArea", { configurable: true, value: localStorage });
+    window.dispatchEvent(loginEvent);
+
+    localStorage.removeItem("abeta:session-hint");
+    const logoutEvent = new StorageEvent("storage", { key: "abeta:session-hint", newValue: null });
+    Object.defineProperty(logoutEvent, "storageArea", { configurable: true, value: localStorage });
+    window.dispatchEvent(logoutEvent);
+
+    expect(crossTabEvents).toEqual([
+      { signedIn: true, source: "storage" },
+      { signedIn: false, source: "storage" },
+    ]);
+    expect(allEvents).toEqual([
+      { signedIn: true, source: "local" },
+      { signedIn: false, source: "local" },
+      { signedIn: true, source: "storage" },
+      { signedIn: false, source: "storage" },
+    ]);
+
+    unsubAll();
+    expect(removeSpy).not.toHaveBeenCalledWith("storage", expect.any(Function));
+    unsubCrossTab();
+    expect(removeSpy).toHaveBeenCalledWith("storage", expect.any(Function));
+  });
+
+  it("still notifies crossTabOnly subscribers when isLikelySignedIn() reads storage before the cross-tab storage event fires", () => {
+    const hint = createSessionHint();
+    hint.markSignedIn();
+    expect(hint.isLikelySignedIn()).toBe(true);
+
+    const crossTabEvents: Array<{ signedIn: boolean; source: SessionHintChangeMeta["source"] }> = [];
+    const unsub = hint.subscribe(
+      (signedIn, meta) => {
+        crossTabEvents.push({ signedIn, source: meta.source });
+      },
+      { crossTabOnly: true }
+    );
+
+    // Another tab logs out and mutates localStorage BEFORE this tab processes the storage macrotask
+    localStorage.removeItem("abeta:session-hint");
+    // A React render or auth guard reads isLikelySignedIn() synchronously in the meantime
+    expect(hint.isLikelySignedIn()).toBe(false);
+
+    // Now the browser dispatches the cross-tab storage event -> MUST NOT be swallowed!
+    const logoutEvent = new StorageEvent("storage", { key: "abeta:session-hint", newValue: null });
+    Object.defineProperty(logoutEvent, "storageArea", { configurable: true, value: localStorage });
+    window.dispatchEvent(logoutEvent);
+
+    expect(crossTabEvents).toEqual([{ signedIn: false, source: "storage" }]);
+
+    // Duplicate storage event for the already-notified value still dedupes
+    window.dispatchEvent(logoutEvent);
+    expect(crossTabEvents).toEqual([{ signedIn: false, source: "storage" }]);
+    unsub();
   });
 });

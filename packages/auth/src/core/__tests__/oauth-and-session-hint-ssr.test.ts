@@ -17,14 +17,25 @@ describe("SSR / Node.js purity for createOAuthStateStore and createSessionHint",
     oauthStore.clear();
 
     const hint = createSessionHint();
-    const transitions: boolean[] = [];
-    const unsub = hint.subscribe((signedIn) => transitions.push(signedIn));
+    const transitions: Array<{ signedIn: boolean; source: string }> = [];
+    const crossTabOnlyTransitions: boolean[] = [];
+    const unsub = hint.subscribe((signedIn, meta) =>
+      transitions.push({ signedIn, source: meta.source })
+    );
+    const unsubCross = hint.subscribe((signedIn) => crossTabOnlyTransitions.push(signedIn), {
+      crossTabOnly: true,
+    });
     expect(hint.isLikelySignedIn()).toBe(false);
     hint.markSignedIn();
     expect(hint.isLikelySignedIn()).toBe(true);
     hint.clear();
     expect(hint.isLikelySignedIn()).toBe(false);
-    expect(transitions).toEqual([true, false]);
+    expect(transitions).toEqual([
+      { signedIn: true, source: "local" },
+      { signedIn: false, source: "local" },
+    ]);
+    expect(crossTabOnlyTransitions).toEqual([]);
     unsub();
+    unsubCross();
   });
 });

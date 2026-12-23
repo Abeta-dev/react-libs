@@ -969,4 +969,301 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
     expect(seenLastIds).toEqual([undefined, 'evt-500']);
     lateFollower.stop();
   });
+
+  it('isolates leader election and SSE fan-out across multi-tenant channelScope namespaces and fires onReconnect on drops and failover', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    const { BroadcastChannelCtor, channelsByName } = createMockBroadcastChannelRegistry();
+    const storage = createMemoryStorage();
+
+    const tenantAEvents: SseEvent[] = [];
+    const tenantAFollowerEvents: SseEvent[] = [];
+    const tenantBEvents: SseEvent[] = [];
+    const leaderAReconnect = vi.fn();
+    const followerAReconnect = vi.fn();
+    const leaderBReconnect = vi.fn();
+    const controllersByScope = new Map<string, ReadableStreamDefaultController<Uint8Array>[]>();
+
+    const makeScopedFetch = (scopeLabel: string) =>
+      vi.fn<typeof fetch>(async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const list = controllersByScope.get(scopeLabel) ?? [];
+            list.push(controller);
+            controllersByScope.set(scopeLabel, list);
+          },
+        });
+        return new Response(stream, { status: 200 });
+      });
+
+    const fetchA = makeScopedFetch('tenant-a');
+    const fetchB = makeScopedFetch('tenant-b');
+
+    const tabA1 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream?t=a',
+      channelScope: 'tenant-a:user-1',
+      leaseMs: 3_000,
+      heartbeatMs: 1_000,
+      tabId: 'a-1',
+      fetchFn: fetchA,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: (e) => tenantAEvents.push(e),
+      onReconnect: leaderAReconnect,
+    });
+    const tabA2 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream?t=a',
+      channelScope: 'tenant-a:user-1',
+      leaseMs: 3_000,
+      heartbeatMs: 1_000,
+      tabId: 'a-2',
+      fetchFn: fetchA,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: (e) => tenantAFollowerEvents.push(e),
+      onReconnect: followerAReconnect,
+    });
+    const tabB1 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream?t=b',
+      channelScope: 'tenant-b:user-2',
+      leaseMs: 3_000,
+      heartbeatMs: 1_000,
+      tabId: 'b-1',
+      fetchFn: fetchB,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: (e) => tenantBEvents.push(e),
+      onReconnect: leaderBReconnect,
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+
+    // Distinct scopes elect independent leaders and use collision-free encoded BroadcastChannel + localStorage keys
+    expect(tabA1.isLeader()).toBe(true);
+    expect(tabA2.isLeader()).toBe(false);
+    expect(tabB1.isLeader()).toBe(true);
+    expect(channelsByName.has('abeta-push-sse:scope:tenant-a%3Auser-1')).toBe(true);
+    expect(channelsByName.has('abeta-push-sse:scope:tenant-b%3Auser-2')).toBe(true);
+    expect(storage.map.has('abeta_tab_leader:abeta-push-sse:leader:tenant-a%3Auser-1')).toBe(true);
+    expect(storage.map.has('abeta_tab_leader:abeta-push-sse:leader:tenant-b%3Auser-2')).toBe(true);
+
+    // Initial open MUST NOT invoke onReconnect
+    expect(leaderAReconnect).not.toHaveBeenCalled();
+    expect(followerAReconnect).not.toHaveBeenCalled();
+    expect(leaderBReconnect).not.toHaveBeenCalled();
+
+    // Events in tenant-a fan out to tabA2 ONLY and NEVER cross-bleed into tenant-b
+    controllersByScope.get('tenant-a')![0]!.enqueue(
+      encoder.encode('id: a-1\nevent: notification\ndata: {"scope":"a"}\n\n'),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    expect(tenantAEvents).toHaveLength(1);
+    expect(tenantAFollowerEvents).toHaveLength(1);
+    expect(tenantBEvents).toHaveLength(0);
+
+    // Simulate 25s edge close on tenant-a leader -> reconnects -> fires onReconnect on BOTH leader & follower (NOT tenant-b)
+    controllersByScope.get('tenant-a')![0]!.close();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(leaderAReconnect).toHaveBeenCalledTimes(1);
+    expect(followerAReconnect).toHaveBeenCalledTimes(1);
+    expect(leaderBReconnect).not.toHaveBeenCalled();
+
+    // Closing tabA1 promotes tabA2 -> tabA2 opens a fresh socket and fires onReconnect for failover reconciliation
+    tabA1.stop();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(tabA2.isLeader()).toBe(true);
+    expect(followerAReconnect).toHaveBeenCalledTimes(2);
+
+    tabA2.stop();
+    tabB1.stop();
+  });
+
+  it('fires onReconnect in startAuthenticatedSseStream only after initial 2xx open (not on first open or first 401 refresh)', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    let calls = 0;
+    const onOpen = vi.fn();
+    const onReconnect = vi.fn();
+
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      calls += 1;
+      if (calls === 1) return new Response('Unauthorized', { status: 401 });
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(`id: c-${calls}\ndata: ok\n\n`));
+          if (calls === 2) controller.close();
+        },
+      });
+      return new Response(stream, { status: 200 });
+    });
+
+    const stop = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      getInit: async () => ({ headers: { Authorization: 'Bearer tok' } }),
+      fetchFn: fetchMock,
+      onOpen,
+      onReconnect,
+      onEvent: vi.fn(),
+    });
+
+    // Call 1 (401) -> Call 2 (200 OK, first open) -> onOpen=1, onReconnect=0
+    await vi.advanceTimersByTimeAsync(10);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onReconnect).toHaveBeenCalledTimes(0);
+
+    // Call 2 closed -> reconnects as Call 3 (200 OK) -> onOpen=2, onReconnect=1
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+
+    stop();
+  });
+
+  it('prevents channelScope :leader collisions, scopes custom storageKey, strips control chars, and isolates throwing onOpen/onReconnect callbacks', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    const { BroadcastChannelCtor, channelsByName } = createMockBroadcastChannelRegistry();
+    const storage = createMemoryStorage();
+
+    const makeStreamFetch = () => {
+      const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
+      const fetchFn = vi.fn<typeof fetch>(async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controllers.push(controller);
+          },
+        });
+        return new Response(stream, { status: 200 });
+      });
+      return { fetchFn, controllers };
+    };
+
+    const s1 = makeStreamFetch();
+    const s2 = makeStreamFetch();
+
+    // Adversarial scope "foo:leader" MUST NOT collide with scope "foo"'s election channel,
+    // and custom storageKey MUST be scoped per channelScope!
+    const tabFoo = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'ch',
+      channelScope: 'foo',
+      storageKey: 'custom_lease',
+      tabId: 'tab-foo',
+      fetchFn: s1.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: vi.fn(),
+    });
+    const tabFooLeader = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'ch',
+      channelScope: 'foo:leader\u0000\u001f\u007f',
+      storageKey: 'custom_lease',
+      tabId: 'tab-foo-leader',
+      fetchFn: s2.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onEvent: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+    expect(tabFoo.isLeader()).toBe(true);
+    expect(tabFooLeader.isLeader()).toBe(true);
+    expect(channelsByName.has('ch:scope:foo')).toBe(true);
+    expect(channelsByName.has('ch:leader:foo')).toBe(true);
+    expect(channelsByName.has('ch:scope:foo%3Aleader')).toBe(true);
+    expect(channelsByName.has('ch:leader:foo%3Aleader')).toBe(true);
+    expect(storage.map.has('custom_lease:scope:foo')).toBe(true);
+    expect(storage.map.has('custom_lease:scope:foo%3Aleader')).toBe(true);
+    tabFoo.stop();
+    tabFooLeader.stop();
+
+    // Throwing onOpen / onReconnect callbacks MUST NOT break SSE streaming, and stop() inside onOpen prevents onReconnect!
+    const receivedEvents: SseEvent[] = [];
+    let openCalls = 0;
+    const onReconnectSpy = vi.fn(() => {
+      throw new Error('user reconnect bug');
+    });
+    const s3 = makeStreamFetch();
+    const resilientStop = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      fetchFn: s3.fetchFn,
+      onOpen: () => {
+        openCalls += 1;
+        throw new Error('user onOpen bug');
+      },
+      onReconnect: onReconnectSpy,
+      onEvent: (ev) => receivedEvents.push(ev),
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+    expect(openCalls).toBe(1);
+    s3.controllers[0]!.enqueue(encoder.encode('id: e-1\ndata: alive\n\n'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(receivedEvents).toEqual([{ event: 'message', data: 'alive', id: 'e-1' }]);
+
+    // Close stream -> reconnects -> throwing onOpen & onReconnect STILL allow events to flow
+    s3.controllers[0]!.close();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(openCalls).toBe(2);
+    expect(onReconnectSpy).toHaveBeenCalledTimes(1);
+    s3.controllers[1]!.enqueue(encoder.encode('id: e-2\ndata: still-alive\n\n'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(receivedEvents).toHaveLength(2);
+    resilientStop();
+
+    // Calling stop() synchronously inside onOpen on reconnect suppresses onReconnect
+    const suppressedReconnect = vi.fn();
+    let stopOnSecondOpen: SseStreamStopFn | null = null;
+    let secondOpenCount = 0;
+    const s4 = makeStreamFetch();
+    stopOnSecondOpen = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      fetchFn: s4.fetchFn,
+      onOpen: () => {
+        secondOpenCount += 1;
+        if (secondOpenCount === 2) {
+          stopOnSecondOpen?.();
+        }
+      },
+      onReconnect: suppressedReconnect,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    s4.controllers[0]!.close();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(secondOpenCount).toBe(2);
+    expect(suppressedReconnect).not.toHaveBeenCalled();
+
+    // Leader throwing inside onOpen still broadcasts SSE_OPEN to follower tabs before throwing
+    const order: string[] = [];
+    const s5 = makeStreamFetch();
+    const leader5 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'throw-open-fanout',
+      tabId: 'tab-l5',
+      fetchFn: s5.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onOpen: () => {
+        order.push('leader-open');
+        throw new Error('leader onOpen error');
+      },
+      onEvent: vi.fn(),
+    });
+    const follower5 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'throw-open-fanout',
+      tabId: 'tab-f5',
+      fetchFn: s5.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onOpen: () => order.push('follower-open'),
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(order).toEqual(['follower-open', 'leader-open']);
+    leader5.stop();
+    follower5.stop();
+  });
 });

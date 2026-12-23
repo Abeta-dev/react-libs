@@ -95,9 +95,12 @@ export {
 export {
   createSessionHint,
   type SessionHint,
+  type SessionHintChangeMeta,
+  type SessionHintChangeSource,
   type SessionHintListener,
   type SessionHintOptions,
   type SessionHintStorage,
+  type SessionHintSubscribeOptions,
 } from './core/session-hint';
 
 // Context & Hooks

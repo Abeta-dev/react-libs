@@ -19,6 +19,7 @@ export {
   computeTargetDimensions,
   createImageCompressWorkerHandler,
   getExifOrientationTransform,
+  isCompressibleRasterMime,
   readJpegExifOrientation,
   shouldFallbackWebpToPng,
   type Canvas2DContextLike,
