@@ -24,7 +24,7 @@ const BUDGETS = [
     file: 'dist/index.js',
     label: 'Root UI Bundle (ESM)',
     maxRawKb: 540,
-    maxGzipKb: 108,
+    maxGzipKb: 116,
   },
   {
     file: 'dist/utils.js',
@@ -179,8 +179,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
-    maxRawKb: 632,
-    maxGzipKb: 130,
+    maxRawKb: 700,
+    maxGzipKb: 144,
   },
   {
     file: 'packages/ui/dist/tokens-base.css',

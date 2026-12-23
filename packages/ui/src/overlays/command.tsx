@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react"
-import { type DialogProps } from "@radix-ui/react-dialog"
 import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "lucide-react"
 
 import { cn } from "../lib/utils"
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./dialog"
+import { Dialog, DialogContent, DialogTitle, DialogDescription, type DialogProps } from "./dialog"
 
 const Command = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive>,

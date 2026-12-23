@@ -2,7 +2,7 @@
 
 > **Developer Guidelines & Operational Procedures for Claude Code CLI (`v0.37.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Omnibus) & `@abeta.dev/*` Workspace Monorepo  
-> **Technologies:** React 19 / 18, TypeScript (Strict), Tailwind CSS v4, Radix UI Primitives, Vitest, Turborepo
+> **Technologies:** React 19 / 18, TypeScript (Strict), Tailwind CSS v4, Native Primitives + Base UI (`@base-ui/react`), Vitest, Turborepo
 
 ---
 
@@ -93,7 +93,7 @@ When writing new features, components, or bugfixes, always identify the appropri
 | Package | Path | Responsibility | Primary Entrypoints |
 | :--- | :--- | :--- | :--- |
 | **`@abeta.dev/core`** | `packages/core` | Zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (`cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, CWE-1236 `buildCsv`/`buildTsv`/`buildXlsxBlob`, bounded `parseCsv`, BigInt `numericInput` & multi-currency `money`, IANA `timezone`, `createOfflineRetryQueue`, `printHtmlDocument`, SPA resilience `createChunkRecoveryHandler`/`importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`/`buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`) and SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall`, `usePlatform`, `useOfflineQueue`, `useFocusTrap`, `lazyWithRetry`, `useConnectionQuality`, `useTableKeyboardNav`). | `@abeta.dev/core`, `./utils` (RSC/Node), `./hooks` (Client) |
-| **`@abeta.dev/ui`** | `packages/ui` | Optional-Radix-peer Tailwind v4 + Radix UI design system (zero heavy optional peers in root `.`; 58 zero-Radix leaf subpaths; 13 remaining Radix overlay/scroll/slider optional peers; `AccessibleTabBar`, `AppSplashScreen`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `RangeInputs`, `RangeSlider`, `DeviceFrame`, `MarkdownInline`, `LinkPreviewCard`, `ComposerCommandMenu`, `SectionAnchorBar`), 74 standalone leaf micro-bundles (incl. native zero-Radix `./accordion`, `./aspect-ratio`, `./avatar`, `./breadcrumb`, `./button`, `./button-group`, `./checkbox`, `./collapsible`, `./copy-button`, `./field`, `./input-group`, `./item`, `./label`, `./progress`, `./radio-group`, `./separator`, `./switch`, `./tabs`, `./toggle`, `./toggle-group`, `./app-splash-screen`, `./range-slider`, `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, `./mobile-bottom-nav`, `./skeleton`, `./textarea`, `./device-frame`, `./markdown-inline`, `./link-preview-card`, `./composer-command-menu`, `./section-anchor-bar`, flagship `./data-sheet`, CSP-safe sandboxed `./pdf` & `./pdf-canvas`), facade `./utils` & `./hooks` over `@abeta.dev/core`, and triple CSS delivery (`./theme.css`, `./tokens-base.css`, `./style.css`). | `@abeta.dev/ui`, `./utils`, `./hooks`, `./pdf`, `./pdf-canvas`, `./hooks/use-toast`, `./theme.css`, `./tokens-base.css`, `./style.css`, 74 leaf micro-bundles |
+| **`@abeta.dev/ui`** | `packages/ui` | Zero-Radix Tailwind v4 + native/Base UI design system (zero heavy optional peers in root `.`; 59 zero-dependency leaf subpaths; single optional `@base-ui/react` peer for floating overlays/menus/select/scroll-area/slider; `AccessibleTabBar`, `AppSplashScreen`, `ResponsiveDialog`, `PanelErrorBoundary`, `RagBadge`, `ExpiryAlertStrip`, `NetworkStatusBanner`, `RangeInputs`, `RangeSlider`, `DeviceFrame`, `MarkdownInline`, `LinkPreviewCard`, `ComposerCommandMenu`, `SectionAnchorBar`), 74 standalone leaf micro-bundles (incl. native zero-dep `./accordion`, `./aspect-ratio`, `./avatar`, `./breadcrumb`, `./button`, `./button-group`, `./checkbox`, `./collapsible`, `./copy-button`, `./field`, `./input-group`, `./item`, `./label`, `./progress`, `./radio-group`, `./separator`, `./switch`, `./tabs`, `./toast`, `./toggle`, `./toggle-group`, `./app-splash-screen`, `./range-slider`, `./info-tip`, `./chip`, `./native-select`, `./countdown-undo-toast`, `./mobile-bottom-nav`, `./skeleton`, `./textarea`, `./device-frame`, `./markdown-inline`, `./link-preview-card`, `./composer-command-menu`, `./section-anchor-bar`, flagship `./data-sheet`, CSP-safe sandboxed `./pdf` & `./pdf-canvas`), facade `./utils` & `./hooks` over `@abeta.dev/core`, and triple CSS delivery (`./theme.css`, `./tokens-base.css`, `./style.css`). | `@abeta.dev/ui`, `./utils`, `./hooks`, `./pdf`, `./pdf-canvas`, `./hooks/use-toast`, `./theme.css`, `./tokens-base.css`, `./style.css`, 74 leaf micro-bundles |
 | **`@abeta.dev/india`** | `packages/india` | Zero-bloat India statutory tax (`calculateGSTSplit`, `calculateTDS`), GSTIN/PAN/IFSC/FSSAI validators, NPCI UPI URIs, and regional cards. | `@abeta.dev/india` (RSC/Server), `@abeta.dev/india/react` (Client) |
 | **`@abeta.dev/talent`** | `packages/talent` | `ProofOfWorkCertificate`, `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, `SalaryRangeDisplay`. | `@abeta.dev/talent` |
 | **`@abeta.dev/auth`** | `packages/auth` | Headless `AuthClient`, `AuthRefreshError`, `createAuthenticatedFetch`, RFC 7636 PKCE (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`), `decodeJwtPayload` / `isTokenExpired` / `getTokenSecondsRemaining`, `createPermissionEvaluator`, HttpOnly cookie refresh, CSRF protection, React providers, standalone zero-Radix `ImpersonationBanner` leaf, and semantic-token Auth UI (`AuthCard`, `LoginForm`, etc.). | `@abeta.dev/auth/core` (Zero-React), `@abeta.dev/auth/react`, `@abeta.dev/auth/impersonation-banner` (Zero-Radix), `@abeta.dev/auth` |
@@ -114,7 +114,7 @@ When writing new features, components, or bugfixes, always identify the appropri
 
 ### React 19 & Directive Placement
 1. **Client Components**:
-   - Any component utilizing React hooks (`useState`, `useEffect`, `useCallback`, etc.), browser globals (`window`, `document`, `navigator`), or Radix UI interactivity must include `'use client';` as the literal first line.
+   - Any component utilizing React hooks (`useState`, `useEffect`, `useCallback`, etc.), browser globals (`window`, `document`, `navigator`), or Base UI / interactive primitives must include `'use client';` as the literal first line.
    - Never place comments or imports above `'use client';`.
 2. **Universal / Server Modules**:
    - Utility functions, mathematical algorithms, string formatters, and statutory validators (`packages/india/src/validators.ts`, `src/utils.ts`) must NEVER include `'use client';`.
@@ -146,8 +146,8 @@ When writing new features, components, or bugfixes, always identify the appropri
    - Set `aria-invalid={!!error}` on invalid inputs.
    - Render error messages with `role="alert"`.
    - Interactive buttons in asynchronous pending states must render a loading spinner and announce `aria-busy="true"`.
-3. **Radix Primitives & Polymorphism**:
-   - Use Radix UI primitives with the `asChild` prop to enable flexible component composition without invalid nested DOM elements (e.g. nested buttons or links).
+3. **Base UI / Native Primitives & Polymorphism**:
+   - Support both `asChild` and Base UI `render` prop polymorphism on interactive primitives to enable flexible component composition without invalid nested DOM elements (e.g. nested buttons or links).
 
 ---
 

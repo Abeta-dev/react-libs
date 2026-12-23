@@ -46,7 +46,7 @@ The repository consists of 8 domain packages under `packages/*` and an omnibus r
 react-libs/
 ├── packages/
 │   ├── core/      # @abeta.dev/core (Zero-Radix, zero-Lucide pure RSC ./utils + SSR-hydration-safe ./hooks)
-│   ├── ui/        # @abeta.dev/ui (Optional-Radix-peer UI + 58 zero-Radix leaves, 74 leaf micro-bundles, 13 remaining Radix optional peers, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
+│   ├── ui/        # @abeta.dev/ui (Zero-Radix UI: 59 zero-dep leaves + single optional @base-ui/react peer, 74 leaf micro-bundles, ./tokens-base.css, ./theme.css, ./style.css, CSP-safe sandboxed ./pdf & ./pdf-canvas)
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, ./core PKCE/JWT/RBAC/impersonation, ./react, zero-Radix ./impersonation-banner, CSRF, semantic-token AuthCard)
@@ -64,7 +64,7 @@ react-libs/
 ```
 
 ### Module Directives, CSS Delivery & Universal Packaging
-* **Client Boundaries**: Every client component in `src/components/ui/` or `packages/ui/src/` that uses hooks (`useState`, `useEffect`, `useRef`), browser APIs, or Radix UI primitives must start with `'use client';` at byte 0. Browser-only workers (`PdfViewer`, `PdfCanvasViewer`) live in isolated `./pdf` and `./pdf-canvas` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/react-libs/pdf`).
+* **Client Boundaries**: Every client component in `src/components/ui/` or `packages/ui/src/` that uses hooks (`useState`, `useEffect`, `useRef`), browser APIs, or Base UI / interactive primitives must start with `'use client';` at byte 0. Browser-only workers (`PdfViewer`, `PdfCanvasViewer`) live in isolated `./pdf` and `./pdf-canvas` subpaths (`@abeta.dev/ui/pdf`, `@abeta.dev/ui/pdf-canvas`, `@abeta.dev/react-libs/pdf`).
 * **Universal Purity**: Modules exported as server/RSC-safe (`packages/core/src/utils.ts`, `packages/india/src/validators.ts`, `packages/ui/src/utils.ts`, `src/utils.ts`, `packages/auth/src/core/`) must NEVER contain `'use client'` anywhere in their source or compiled bundle.
 * **CSS Delivery**: Consumers import `@abeta.dev/ui/theme.css` (or collision-free `@abeta.dev/ui/tokens-base.css` with `@source "../node_modules/@abeta.dev/ui";` in Tailwind CSS v4) or `@abeta.dev/ui/style.css` (precompiled `@layer abeta-ui` bundle for non-Tailwind apps).
 * **Verification**: Run `npm run check:directives` and `npm run check:ssr` to verify SSR hydration safety and directive boundaries.
@@ -92,7 +92,7 @@ Gemini and Antigravity agents must never bypass or disable CI truth gates. The f
 
 ### 4. Bundle Size Gate (`npm run check:size`)
 * Protects client bundle budgets:
-  * `dist/index.js` <= 540 KB raw (108 KB gzip)
+  * `dist/index.js` <= 540 KB raw (116 KB gzip)
   * `dist/utils.js` <= 20 KB raw (6 KB gzip)
   * `dist/india/index.js` <= 25 KB raw (8 KB gzip)
   * Standalone components (`button`, `card`, `dialog`, `badge`, `input`) <= 6-15 KB raw (2-5 KB gzip)

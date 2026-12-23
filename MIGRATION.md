@@ -29,6 +29,22 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Unreleased — Zero `@radix-ui/*` Migration (`@base-ui/react` Overlays & Native `Toast`)
+
+100% API-compatible architectural migration eliminating the final 13 `@radix-ui/react-*` packages across `@abeta.dev/ui`, `@abeta.dev/talent`, and starter templates (`0` Radix packages remain):
+
+1. **Single Optional `@base-ui/react` Peer Replaces 12 Radix Packages:**
+   - `Dialog`, `Sheet`, `AlertDialog`, `Popover`, `Tooltip`, `HoverCard`, `DropdownMenu`, `ContextMenu`, `Menubar`, `NavigationMenu`, `Select`, `ScrollArea`, and `Slider` now run on a single optional peer `@base-ui/react` (`>=1.0.0 <2.0.0`) instead of 12 separate `@radix-ui/react-*` packages.
+   - All existing `asChild` triggers, `data-state="open"|"closed"` selectors, and single-argument `onOpenChange(open)` / `onValueChange(value)` callbacks continue to work identically, while consumers can also adopt Base UI's native `render` prop directly.
+   - Replace `@radix-ui/react-*` packages in your app's `package.json` with `@base-ui/react@^1.10.0` (only needed if you import overlay/menu/select/scroll-area/slider leaves or the `@abeta.dev/ui` root barrel).
+2. **Zero-Dependency Native `Toast` (`@abeta.dev/ui/toast`):**
+   - `ToastProvider`, `ToastViewport`, `Toast`, `ToastTitle`, `ToastDescription`, `ToastAction`, and `ToastClose` are now zero-dependency native primitives (`59` zero-dependency leaf subpaths total — zero `@radix-ui/*` and zero `@base-ui/react` required).
+3. **`@abeta.dev/talent` & `@abeta.dev/ui/drawer`:**
+   - `@abeta.dev/talent` replaces `@radix-ui/react-dialog` with `@base-ui/react` (`>=1.0.0 <2.0.0`) in `peerDependencies`.
+   - `@abeta.dev/ui/drawer` emits clean `vaul`-only `.d.ts` declarations with zero `@radix-ui/react-dialog` imports.
+
+---
+
 ## Upgrading to v0.37.0
 
 100% additive and backward-compatible minor release focusing on production push-logout sequencing, Service Worker Window-client relay, multi-tenant SSE stream isolation & reconnect reconciliation, blocked IndexedDB sign-out store clearing, resilient media passthrough, and cross-tab session-hint ergonomics:

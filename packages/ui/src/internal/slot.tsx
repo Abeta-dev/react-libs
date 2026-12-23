@@ -309,6 +309,7 @@ export {
   Slot as Root,
   Slottable,
   composeRefs,
+  getElementRef,
   useComposedRef,
   useComposedRef as useComposedRefs,
   mergeProps,

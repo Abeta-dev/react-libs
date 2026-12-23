@@ -141,7 +141,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
   });
 
   it("ignores JSDoc and line-comment import examples without mangling URL strings", () => {
-    const peers = new Set(["pdfjs-dist", "@radix-ui/react-dialog", "react-pdf"]);
+    const peers = new Set(["pdfjs-dist", "@base-ui/react", "react-pdf"]);
     const sample = [
       "/**",
       ' * Example: `import * as pdfjsLib from "pdfjs-dist"`',
@@ -152,8 +152,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     ].join("\n");
     expect([...extractOptionalPeersFromSource(sample, peers)]).toEqual([]);
 
-    const withRealImport = `${sample}\nimport * as DialogPrimitive from "@radix-ui/react-dialog";\n`;
-    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-dialog"]);
+    const withRealImport = `${sample}\nimport { Dialog } from "@base-ui/react/dialog";\n`;
+    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@base-ui/react"]);
   });
 
   it("verifies compiled ./pdf-canvas JS and .d.ts have zero static optional peer or Radix imports", () => {
@@ -209,7 +209,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     }
   });
 
-  it("exposes all 20 native zero-Radix core primitive leaves cleanly and retains strictly 13 Radix optional peers", () => {
+  it("exposes all 21 native zero-dependency core primitive leaves cleanly with zero Radix peers and single optional @base-ui/react peer", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -219,10 +219,12 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     const remainingRadixPeers = Object.keys(UI_PKG.peerDependencies).filter((dep) =>
       dep.startsWith("@radix-ui/")
     );
-    expect(remainingRadixPeers).toHaveLength(13);
+    expect(remainingRadixPeers).toHaveLength(0);
+    expect(UI_PKG.peerDependencies["@base-ui/react"]).toBe(">=1.0.0 <2.0.0");
+    expect(UI_PKG.peerDependenciesMeta?.["@base-ui/react"]?.optional).toBe(true);
 
     const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
-    const nativeZeroRadixLeaves = [
+    const nativeZeroDepLeaves = [
       "./accordion",
       "./aspect-ratio",
       "./avatar",
@@ -241,20 +243,21 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       "./separator",
       "./switch",
       "./tabs",
+      "./toast",
       "./toggle",
       "./toggle-group",
     ] as const;
 
-    for (const sub of nativeZeroRadixLeaves) {
+    for (const sub of nativeZeroDepLeaves) {
       expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
     }
 
     const hasCompiledDist =
       existsSync(join(UI_PKG_DIR, "dist/leaves/button/index.js")) &&
-      existsSync(join(UI_PKG_DIR, "dist/leaves/accordion/index.js"));
+      existsSync(join(UI_PKG_DIR, "dist/leaves/toast/index.js"));
     if (hasCompiledDist) {
-      for (const sub of nativeZeroRadixLeaves) {
+      for (const sub of nativeZeroDepLeaves) {
         const target = UI_PKG.exports[sub];
         if (!target || typeof target === "string") continue;
         for (const rel of [
@@ -264,10 +267,35 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
           target.require.types,
         ]) {
           const content = stripJsComments(readFileSync(join(UI_PKG_DIR, rel), "utf8"));
-          expect(content, `${rel} must contain ZERO @radix-ui/* imports`).not.toMatch(
-            /(?:from\s+|import\s+|require\()['"]@radix-ui\//
+          expect(content, `${rel} must contain ZERO @radix-ui/* or @base-ui/* imports`).not.toMatch(
+            /(?:from\s+|import\s+|require\()['"](?:@radix-ui|@base-ui)\//
           );
         }
+      }
+    }
+  });
+
+  it("emits ZERO @radix-ui/* imports across every compiled @abeta.dev/ui export artifact", () => {
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/index.js"));
+    const files: string[] = [];
+    for (const target of Object.values(UI_PKG.exports)) {
+      if (typeof target === "string") continue;
+      files.push(
+        target.import.default,
+        target.import.types,
+        target.require.default,
+        target.require.types
+      );
+    }
+    expect(files.length).toBeGreaterThan(0);
+    if (hasCompiledDist) {
+      for (const rel of files) {
+        const fp = join(UI_PKG_DIR, rel);
+        if (!existsSync(fp)) continue;
+        const content = stripJsComments(readFileSync(fp, "utf8"));
+        expect(content, `${rel} must contain ZERO @radix-ui/* imports`).not.toMatch(
+          /(?:from\s+|import\s+|require\()['"]@radix-ui\//
+        );
       }
     }
   });

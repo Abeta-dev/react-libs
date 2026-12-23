@@ -8,7 +8,7 @@ description: Implementation guide for @abeta.dev/talent (v0.37.0) — ProofOfWor
 ## Installation
 
 ```bash
-npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @radix-ui/react-dialog lucide-react
+npm install @abeta.dev/talent @abeta.dev/ui @abeta.dev/core @base-ui/react lucide-react
 ```
 
 `@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`), requiring zero other optional `@abeta.dev/ui` peers. Add `@source "../node_modules/@abeta.dev/talent";` to your Tailwind CSS v4 stylesheet (or import `@abeta.dev/ui/style.css` without Tailwind).

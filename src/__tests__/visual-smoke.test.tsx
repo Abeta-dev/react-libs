@@ -157,7 +157,8 @@ describe("Visual & Layout Smoke Regression Suite", () => {
   describe("Slider Touch Target & Hit Area", () => {
     it("renders slider thumb with extended touch target pseudo-element classes", () => {
       const { container } = render(<Slider defaultValue={[50]} max={100} step={1} />);
-      const thumb = container.querySelector('[role="slider"]');
+      expect(screen.getByRole("slider")).toBeInTheDocument();
+      const thumb = container.querySelector('[data-slot="slider-thumb"]');
       expect(thumb).toBeInTheDocument();
       expect(thumb).toHaveClass("before:-inset-3");
     });

@@ -13,7 +13,7 @@
     "@abeta.dev/india": "^0.37.0",
     "@abeta.dev/talent": "^0.37.0",
     "@abeta.dev/ui": "^0.37.0",
-    "@radix-ui/react-dialog": "^1.1.15",
+    "@base-ui/react": "^1.10.0",
     "lucide-react": "^0.577.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",

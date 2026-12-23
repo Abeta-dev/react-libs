@@ -2,16 +2,16 @@
 
 > **@abeta.dev Design System Architecture (`v0.37.0`)**  
 > **Source of Truth:** `packages/ui/src/styles/theme.css`, `packages/ui/src/styles/tokens-base.css`, `src/styles/theme.css`, `src/styles/tokens-base.css`, & `src/styles/tailwind-bundle.css`  
-> **Foundation:** React 19 / 18, Tailwind CSS v4 (`@theme inline` & `@theme default inline`), Radix UI Headless Primitives  
+> **Foundation:** React 19 / 18, Tailwind CSS v4 (`@theme inline` & `@theme default inline`), Zero-Dependency Native Primitives + Base UI (`@base-ui/react`)  
 > **Standards Compliance:** WCAG 2.2 AA (`>= 4.5:1` solid & tinted surfaces across Light and Dark), Section 508, Impeccable Craft Guidelines
 
 ---
 
 ## 1. Design System Philosophy
 
-1. **Zero-Runtime CSS Overhead**: Styles compile ahead-of-time via Tailwind CSS v4 (`@theme inline`) and canonical Tailwind cascade layers (`@layer theme, base, components, utilities;`, with `:root`/`.dark`/`.theme-orange` in `@layer base` and elevation/Radix animations in `@layer components`). Hosts choose `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css` (`--abeta-*` adapters), or standalone precompiled `@abeta.dev/ui/style.css` (`@layer abeta-ui`).
+1. **Zero-Runtime CSS Overhead**: Styles compile ahead-of-time via Tailwind CSS v4 (`@theme inline`) and canonical Tailwind cascade layers (`@layer theme, base, components, utilities;`, with `:root`/`.dark`/`.theme-orange` in `@layer base` and elevation/overlay animations in `@layer components`). Hosts choose `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css` (`--abeta-*` adapters), or standalone precompiled `@abeta.dev/ui/style.css` (`@layer abeta-ui`).
 2. **Accessible by Construction (WCAG 2.2 AA)**: Every semantic role (`primary`, `success`, `warning`, `destructive`, `info`, `muted-foreground`, `.theme-orange`) passes `>= 4.5:1` on solid buttons, `/10` resting tinted chips/badges, and `/15` hover surfaces in both Light and Dark polarities, backed by automated luminance contrast assertions and `axe-core` tests.
-3. **Radix Headless & Native Foundations**: Overlays (`Dialog`, `Drawer`, `Popover`, `Tooltip`, `Command`) leverage Radix UI or zero-dependency keyboard focus traps (`InfoTip`, `NotificationBellInbox`), enforcing `>= 44px` mobile touch targets (`min-h-11`), `React.useId()` pairings, and `Escape` dismissal.
+3. **Base UI Headless & Native Foundations**: Overlays (`Dialog`, `Drawer`, `Popover`, `Tooltip`, `Command`) leverage Base UI (`@base-ui/react`) or zero-dependency keyboard focus traps (`InfoTip`, `NotificationBellInbox`, `Toast`), enforcing `>= 44px` mobile touch targets (`min-h-11`), `React.useId()` pairings, and `Escape` dismissal.
 4. **Anti-Slop Craft Integrity**: Verified with `impeccable detect` (zero broken images, zero uncalibrated AI indigo/violet gradients, zero `animate-bounce` easings).
 
 ---
@@ -76,7 +76,7 @@ Anchored to a **4px base grid** (`--radius: 0.5rem`, `--page-padding: 1.5rem`):
 
 ## Components
 
-Every interactive surface across `@abeta.dev/ui` (55 standalone leaf micro-bundles incl. 32 zero-Radix leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
+Every interactive surface across `@abeta.dev/ui` (74 standalone leaf micro-bundles incl. 59 zero-dependency leaves + zero-heavy-optional-peer root), `@abeta.dev/india/react`, `@abeta.dev/india/upi-qr`, `@abeta.dev/talent`, `@abeta.dev/auth`, and `@abeta.dev/push/react` adheres to:
 
 | Component Family | Key Primitives | Surface & Accessibility Contract |
 | :--- | :--- | :--- |

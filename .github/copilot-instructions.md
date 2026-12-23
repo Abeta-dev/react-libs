@@ -16,7 +16,7 @@ Follow the fixed repository grounding order before writing or editing code:
 This repository is an enterprise B2B React 19 design system and business engine organized as an npm workspace monorepo (8 modular scoped packages + legacy backward-compatible root omnibus):
 
 * **`@abeta.dev/core` (`packages/core`)**: Zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `buildCsv`, `parseCsv`, `buildXlsxBlob`, `normalizeRagTone`, `evaluateExpiryItem`, `createOfflineRetryQueue`, `printHtmlDocument`) and SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useIsMobile`).
-* **`@abeta.dev/ui` (`packages/ui`)**: Optional-Radix-peer Tailwind CSS v4 + native/Radix UI design system (zero heavy optional peers in root `.`; 13 remaining Radix overlay/slider/scroll peers; 58 zero-Radix leaf subpaths), 74 standalone leaf subpaths (strictly isolating `cmdk`, `vaul`, `recharts`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`), facade `./utils` & `./hooks` over `@abeta.dev/core`, collision-free `./tokens-base.css`, `./theme.css`, `./style.css`, and CSP-safe sandboxed `./pdf` & `./pdf-canvas`.
+* **`@abeta.dev/ui` (`packages/ui`)**: Zero-Radix Tailwind CSS v4 + native/Base UI design system (zero `@radix-ui/*` packages; single optional `@base-ui/react` peer for floating overlays/menus/select/scroll-area/slider; zero heavy optional peers in root `.`; 59 zero-dependency leaf subpaths), 74 standalone leaf subpaths (strictly isolating `cmdk`, `vaul`, `recharts`, `react-day-picker`, `react-hook-form`, `embla-carousel-react`, `canvas-confetti`, `@tanstack/react-table`), facade `./utils` & `./hooks` over `@abeta.dev/core`, collision-free `./tokens-base.css`, `./theme.css`, `./style.css`, and CSP-safe sandboxed `./pdf` & `./pdf-canvas`.
 * **`@abeta.dev/india` (`packages/india`)**: Indian statutory tax/invoicing (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (`calculateGstTdsPaise`), Lakhs/Crores formatters, NPCI UPI payment URI/QR generation, and bilingual React FinTech cards.
 * **`@abeta.dev/talent` (`packages/talent`)**: Candidate evaluation, diagnostic quizzes, checkpoint runners, and `ProofOfWorkCertificate` credential cards.
 * **`@abeta.dev/auth` (`packages/auth`)**: Headless authentication client (`@abeta.dev/auth/core`) with HttpOnly cookie refresh, CSRF protection, browser-safe JWT helpers (`decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`), RBAC evaluator (`createPermissionEvaluator`), and React provider (`@abeta.dev/auth/react`).
@@ -85,7 +85,7 @@ import { useToast, toast } from "@abeta.dev/react-libs/hooks/use-toast";
 * Put `'use client';` as the literal line 1 of any component that:
   - Uses React hooks (`useState`, `useEffect`, `useCallback`, etc.).
   - Accesses browser APIs (`window`, `document`, `navigator`).
-  - Implements interactive Radix UI primitives.
+  - Implements interactive native or Base UI (`@base-ui/react`) primitives.
 * Never put `'use client';` in pure utilities, math functions, or statutory validation files.
 * Guard browser API access inside `useEffect` or post-mount hydration flags to avoid SSR hydration mismatches.
 
@@ -101,7 +101,7 @@ import { useToast, toast } from "@abeta.dev/react-libs/hooks/use-toast";
   - `pr-reviewer` (read-only): audits `'use client'` boundaries, SSR smoke, `attw` types matrix, bundle budgets, WCAG 2.2 AA, `check:truth`, and `check:ai-artifacts`.
   - `security-auditor` (read-only): audits XSS/DOM sanitization, `@abeta.dev/auth` session/CSRF/origin-lock flows, supply chain, CodeQL, and OpenSSF Scorecard hardening.
   - `docs-sync`: synchronizes docs, Storybook stories, `llms.txt`, `CHANGELOG.md`, and `public/{context-graph.json,rag-chunks.jsonl,registry.json}`.
-  - `react-design-engineer`: builds and refines React 19 + Tailwind CSS v4 + Radix UI components across `packages/{ui,india,talent,auth,analytics,push,mcp}` with WCAG 2.2 AA and Storybook coverage.
+  - `react-design-engineer`: builds and refines React 19 + Tailwind CSS v4 + native/Base UI components across `packages/{ui,india,talent,auth,analytics,push,mcp}` with WCAG 2.2 AA and Storybook coverage.
 * **Copilot Coding Agent Setup (`.github/workflows/copilot-setup-steps.yml`)**: Bootstraps Node.js 24, runs `npm ci`, and verifies `npm run check:types` with `contents: read` and `persist-credentials: false`.
 * **Fork-Safe AI PR Review & Issue Triage**:
   - Comment `/ai-review` on a PR (or dispatch `.github/workflows/ai-pr-review.yml`) as a maintainer with `admin`/`write` permission to run a read-only review from trusted `main` (supports `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`, and degrades cleanly with a sticky setup comment when unconfigured).

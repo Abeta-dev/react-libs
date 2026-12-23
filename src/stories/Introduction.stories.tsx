@@ -232,7 +232,7 @@ export const ComponentDirectory: Story = {
                 <span className="text-sm font-bold text-foreground">@abeta.dev/ui (74 Per-Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Optional-Radix-peer Tailwind v4 + native/Radix UI system (zero heavy optional peers in root; 58 zero-Radix leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs) plus standalone leaves:
+                Zero-Radix Tailwind v4 + native/Base UI system (zero heavy optional peers in root; 59 zero-dependency leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs; single optional <code>@base-ui/react</code> peer for floating overlays) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>ErrorState</code>, <code>RangeInputs</code>, <code>RangeSlider</code>, <code>AppSplashScreen</code>,
                 <code>CountryPicker</code>, <code>PercentageSplitEditor</code>, <code>AsyncCombobox</code>,
                 <code>DeltaPill</code>, <code>Sparkline</code>, <code>DeviceFrame</code>,

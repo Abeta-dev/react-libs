@@ -136,7 +136,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(
         <PopoverContent
           align="start"
           className={cn(
-            "w-[var(--radix-popover-trigger-width)] p-0",
+            "w-[var(--anchor-width)] p-0",
             contentClassName
           )}
           onWheel={(e) => e.stopPropagation()}
