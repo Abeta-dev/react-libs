@@ -48,6 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from "../components/ui/forms/toggle-grou
 import { Field, FieldLabel, FieldDescription } from "../components/ui/forms/field";
 
 // Data Display
+import { Avatar, AvatarImage, AvatarFallback, AvatarGroup } from "../components/ui/data-display/avatar";
 import { Badge } from "../components/ui/data-display/badge";
 import { StatusBadge } from "../components/ui/data-display/status-badge";
 import { AmountSummaryCard } from "../components/ui/data-display/amount-summary-card";
@@ -68,6 +69,7 @@ import { PipelineKanban } from "../components/ui/data-display/pipeline-kanban";
 import { MetricTicker } from "../components/ui/data-display/metric-ticker";
 
 // Layout
+import { AspectRatio } from "../components/ui/layout/aspect-ratio";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "../components/ui/layout/card";
 import { PageHeader } from "../components/ui/layout/page-header";
 import { Separator } from "../components/ui/layout/separator";
@@ -94,6 +96,7 @@ import { CheckpointRunner } from "../components/ui/feedback/checkpoint-runner";
 import { ReactionBar } from "../components/ui/feedback/reaction-bar";
 
 // Scoped @abeta.dev/ui Primitives
+import { Item, ItemContent, ItemTitle } from "../components/ui/core/item";
 import { AccessibleTabBar } from "../../packages/ui/src/navigation/accessible-tab-bar";
 import { AppSplashScreen } from "../../packages/ui/src/feedback/app-splash-screen";
 import { ResponsiveDialog } from "../../packages/ui/src/overlays/responsive-dialog";
@@ -139,6 +142,7 @@ import { SectionAnchorBar } from "../../packages/ui/src/navigation/section-ancho
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
     { name: "Button", element: <Button>Click me</Button> },
+    { name: "Button (asChild)", element: <Button asChild><a href="#action">Link Action</a></Button> },
     { name: "ButtonGroup", element: <ButtonGroup><Button>One</Button><Button>Two</Button></ButtonGroup> },
     { name: "Checkbox", element: <Checkbox aria-label="Check" /> },
     { name: "Input", element: <Input placeholder="Type..." aria-label="Input" /> },
@@ -166,6 +170,20 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           <Input id="f1" />
           <FieldDescription>Your full legal name</FieldDescription>
         </Field>
+      ),
+    },
+    {
+      name: "Avatar",
+      element: (
+        <AvatarGroup max={2}>
+          <Avatar>
+            <AvatarImage src="https://example.com/avatar.png" alt="Jane Doe" />
+            <AvatarFallback>JD</AvatarFallback>
+          </Avatar>
+          <Avatar>
+            <AvatarFallback delayMs={250}>AB</AvatarFallback>
+          </Avatar>
+        </AvatarGroup>
       ),
     },
     { name: "Badge", element: <Badge>Active</Badge> },
@@ -307,6 +325,26 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     { name: "MetricTicker", element: <MetricTicker items={[{ label: "Signups", value: 1234 }]} /> },
+    {
+      name: "AspectRatio",
+      element: (
+        <AspectRatio ratio={16 / 9}>
+          <div>16:9 media</div>
+        </AspectRatio>
+      ),
+    },
+    {
+      name: "Item (asChild)",
+      element: (
+        <Item asChild>
+          <a href="#item">
+            <ItemContent>
+              <ItemTitle>Slotted Item</ItemTitle>
+            </ItemContent>
+          </a>
+        </Item>
+      ),
+    },
     {
       name: "Card",
       element: (

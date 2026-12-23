@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Radix UI Tiered Hybrid Architecture (`@abeta.dev/ui`, `@abeta.dev/talent`):** Replaced 6 trivial Radix primitives (`@radix-ui/react-slot`, `@radix-ui/react-aspect-ratio`, `@radix-ui/react-separator`, `@radix-ui/react-label`, `@radix-ui/react-progress`, `@radix-ui/react-avatar`) with lightweight, zero-dependency, 100% API-compatible native implementations (`packages/ui/src/internal/slot.tsx`, `AspectRatio`, `Separator`, `Label`, `Progress`, `Avatar` / `AvatarImage` / `AvatarFallback`) while retaining all 21 interactive/overlay/ARIA Radix primitives; expanded zero-Radix / zero-optional-peer `@abeta.dev/ui` leaf subpaths from 38 to 43 (`./button`, `./copy-button`, `./field`, `./input-group`, `./label`), removed Radix peers from `./form` (`react-hook-form` only) and `./carousel` (`embla-carousel-react` only), dropped `@radix-ui/react-slot` from `./combobox`, `./calendar`, `./date-range-picker`, and `@abeta.dev/talent` (now requiring only `@radix-ui/react-dialog`), and converted legacy `src/components/ui/**` duplicates into single-source re-exports.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added

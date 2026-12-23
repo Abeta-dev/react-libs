@@ -141,7 +141,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
   });
 
   it("ignores JSDoc and line-comment import examples without mangling URL strings", () => {
-    const peers = new Set(["pdfjs-dist", "@radix-ui/react-slot", "react-pdf"]);
+    const peers = new Set(["pdfjs-dist", "@radix-ui/react-dialog", "react-pdf"]);
     const sample = [
       "/**",
       ' * Example: `import * as pdfjsLib from "pdfjs-dist"`',
@@ -152,8 +152,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     ].join("\n");
     expect([...extractOptionalPeersFromSource(sample, peers)]).toEqual([]);
 
-    const withRealImport = `${sample}\nimport { Slot } from "@radix-ui/react-slot";\n`;
-    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-slot"]);
+    const withRealImport = `${sample}\nimport * as Dialog from "@radix-ui/react-dialog";\n`;
+    expect([...extractOptionalPeersFromSource(withRealImport, peers)]).toEqual(["@radix-ui/react-dialog"]);
   });
 
   it("verifies compiled ./pdf-canvas JS and .d.ts have zero static optional peer or Radix imports", () => {
@@ -169,7 +169,20 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     expect([...extractOptionalPeersFromFile(dtsPath, optionalPeers)]).toEqual([]);
   });
 
-  it("exposes ./error-state, ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {
+  it("drops the 6 native-replaced Radix primitives and exposes ./button, ./copy-button, ./field, ./input-group, ./label as zero-Radix leaves", () => {
+    const removedRadixPackages = [
+      "@radix-ui/react-aspect-ratio",
+      "@radix-ui/react-avatar",
+      "@radix-ui/react-label",
+      "@radix-ui/react-progress",
+      "@radix-ui/react-separator",
+      "@radix-ui/react-slot",
+    ] as const;
+    for (const removed of removedRadixPackages) {
+      expect(UI_PKG.peerDependencies[removed], `${removed} must be removed from peerDependencies`).toBeUndefined();
+      expect(UI_PKG.peerDependenciesMeta?.[removed], `${removed} must be removed from peerDependenciesMeta`).toBeUndefined();
+    }
+
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -180,10 +193,15 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
 
     const zeroRadixLeaves = [
       "./app-splash-screen",
+      "./button",
+      "./copy-button",
       "./empty-state",
       "./error-boundary",
       "./error-state",
+      "./field",
+      "./input-group",
       "./install-pwa-banner",
+      "./label",
       "./mobile-bottom-nav",
       "./network-status-banner",
       "./skeleton",
@@ -194,8 +212,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       expect([...(tableMap.get(sub) ?? [])]).toEqual([]);
     }
 
-    expect(UI_PKG.exports["./label"], "Missing export ./label in packages/ui/package.json").toBeDefined();
-    expect([...(tableMap.get("./label") ?? [])]).toEqual(["@radix-ui/react-label"]);
+    expect([...(tableMap.get("./form") ?? [])]).toEqual(["react-hook-form"]);
+    expect([...(tableMap.get("./carousel") ?? [])]).toEqual(["embla-carousel-react"]);
 
     const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/mobile-bottom-nav/index.js"));
     if (hasCompiledDist) {
@@ -209,14 +227,23 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
         expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
       }
 
-      const labelTarget = UI_PKG.exports["./label"];
-      if (labelTarget && typeof labelTarget !== "string") {
-        const labelActual = new Set([
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.default), optionalPeers),
-          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, labelTarget.import.types), optionalPeers),
+      const formTarget = UI_PKG.exports["./form"];
+      if (formTarget && typeof formTarget !== "string") {
+        const formActual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, formTarget.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, formTarget.import.types), optionalPeers),
         ]);
-        expect([...labelActual], "./label must only import @radix-ui/react-label").toEqual([
-          "@radix-ui/react-label",
+        expect([...formActual], "./form must only import react-hook-form").toEqual(["react-hook-form"]);
+      }
+
+      const carouselTarget = UI_PKG.exports["./carousel"];
+      if (carouselTarget && typeof carouselTarget !== "string") {
+        const carouselActual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, carouselTarget.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, carouselTarget.import.types), optionalPeers),
+        ]);
+        expect([...carouselActual], "./carousel must only import embla-carousel-react").toEqual([
+          "embla-carousel-react",
         ]);
       }
     }

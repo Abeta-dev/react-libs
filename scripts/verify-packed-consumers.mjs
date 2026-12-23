@@ -13,7 +13,7 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 38 zero-Radix subpaths (35 UI component leaves incl. `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     — proving all 43 zero-Radix subpaths (40 UI component leaves incl. `@abeta.dev/ui/button`, `@abeta.dev/ui/copy-button`, `@abeta.dev/ui/field`, `@abeta.dev/ui/input-group`, `@abeta.dev/ui/label`, `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
  *     `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`, and per-leaf Tailwind v4 `@source` scanning build and typecheck
  *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
@@ -21,7 +21,7 @@
  *     (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) succeed cleanly in
  *     Node ESM, Vite SSR (`vite build --ssr`), AND esbuild (`esbuild --bundle`).
  *   - Fixture 5: Standalone `@abeta.dev/talent` consumer installing ONLY its minimal peers
- *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`,
+ *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-dialog`,
  *     `lucide-react`, `react`, `react-dom`) — proving `vite build`, `vite build --ssr`, and
  *     SSR `renderToString` succeed without installing the rest of `@abeta.dev/ui`'s optional peers.
  */
@@ -712,7 +712,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 38 zero-Radix subpaths incl. error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 43 zero-Radix subpaths incl. button, copy-button, field, input-group, label, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -744,7 +744,12 @@ import { useDebounce } from '@abeta.dev/ui/hooks';
 import { useToast, toast } from '@abeta.dev/ui/hooks/use-toast';
 import { Card, CardContent } from '@abeta.dev/ui/card';
 import { Badge } from '@abeta.dev/ui/badge';
+import { Button } from '@abeta.dev/ui/button';
+import { CopyButton } from '@abeta.dev/ui/copy-button';
+import { Field, FieldDescription, FieldLabel, FieldSeparator } from '@abeta.dev/ui/field';
 import { Input } from '@abeta.dev/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@abeta.dev/ui/input-group';
+import { Label } from '@abeta.dev/ui/label';
 import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
@@ -796,7 +801,22 @@ export function TypecheckedZeroRadixApp() {
       <Card>
         <CardContent>
           <Badge>{d}</Badge>
-          <Input aria-label="Search" defaultValue="" />
+          <Button asChild>
+            <a href={safe}>Open</a>
+          </Button>
+          <CopyButton value="ABETA-01" />
+          <Field>
+            <FieldLabel htmlFor="zero-radix-search">Search</FieldLabel>
+            <Input id="zero-radix-search" aria-label="Search" defaultValue="" />
+            <FieldDescription>Zero-Radix field</FieldDescription>
+            <FieldSeparator>or</FieldSeparator>
+          </Field>
+          <Label htmlFor="zero-radix-group">Group</Label>
+          <InputGroup>
+            <InputGroupAddon>@</InputGroupAddon>
+            <InputGroupInput id="zero-radix-group" aria-label="Handle" defaultValue="" />
+            <InputGroupButton>Go</InputGroupButton>
+          </InputGroup>
         </CardContent>
       </Card>
       <RagBadge status="verified" label="Healthy" />
@@ -860,7 +880,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 38 zero-Radix leaves (incl. @abeta.dev/ui/error-state, @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 43 zero-Radix leaves (incl. @abeta.dev/ui/button, @abeta.dev/ui/copy-button, @abeta.dev/ui/field, @abeta.dev/ui/input-group, @abeta.dev/ui/label, @abeta.dev/ui/error-state, @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -884,7 +904,12 @@ import { useDebounce } from '@abeta.dev/ui/hooks';
 import { useToast } from '@abeta.dev/ui/hooks/use-toast';
 import { Card, CardContent } from '@abeta.dev/ui/card';
 import { Badge } from '@abeta.dev/ui/badge';
+import { Button } from '@abeta.dev/ui/button';
+import { CopyButton } from '@abeta.dev/ui/copy-button';
+import { Field, FieldDescription, FieldLabel, FieldSeparator } from '@abeta.dev/ui/field';
 import { Input } from '@abeta.dev/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@abeta.dev/ui/input-group';
+import { Label } from '@abeta.dev/ui/label';
 import { Table, TableBody, TableRow, TableCell } from '@abeta.dev/ui/table';
 import { DataTable } from '@abeta.dev/ui/data-table';
 import { ResponsiveDialog } from '@abeta.dev/ui/responsive-dialog';
@@ -940,7 +965,24 @@ export function ZeroPeerApp() {
         null,
         React.createElement('span', null, 'Zero-Radix Ready ', debounced),
         React.createElement(Badge, null, 'OK'),
-        React.createElement(Input, { 'aria-label': 'Search', defaultValue: '' })
+        React.createElement(Button, { asChild: true }, React.createElement('a', { href: link }, 'Open')),
+        React.createElement(CopyButton, { value: 'ABETA-01' }),
+        React.createElement(
+          Field,
+          null,
+          React.createElement(FieldLabel, { htmlFor: 'zero-radix-search' }, 'Search'),
+          React.createElement(Input, { id: 'zero-radix-search', 'aria-label': 'Search', defaultValue: '' }),
+          React.createElement(FieldDescription, null, 'Zero-Radix field'),
+          React.createElement(FieldSeparator, null, 'or')
+        ),
+        React.createElement(Label, { htmlFor: 'zero-radix-group' }, 'Group'),
+        React.createElement(
+          InputGroup,
+          null,
+          React.createElement(InputGroupAddon, null, '@'),
+          React.createElement(InputGroupInput, { id: 'zero-radix-group', 'aria-label': 'Handle', defaultValue: '' }),
+          React.createElement(InputGroupButton, null, 'Go')
+        )
       )
     ),
     React.createElement(RagBadge, { status: 'verified', label: 'Healthy' }),
@@ -1194,7 +1236,10 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
   );
   console.log('✅ Fixture 4c (esbuild) passed: @abeta.dev/india/react bundles cleanly with zero qrcode installed.');
 
-  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: slot + dialog) ──
+  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peer only: @radix-ui/react-dialog) ──
+  if (talentPackage.peerDependencies['@radix-ui/react-slot'] !== undefined) {
+    throw new Error('Fixture 5 invariant violated: @abeta.dev/talent must not require @radix-ui/react-slot.');
+  }
   mkdirSync(join(talentStandaloneFixture, 'src'), { recursive: true });
   writeFileSync(
     join(talentStandaloneFixture, 'package.json'),
@@ -1207,7 +1252,6 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
           react: '^19.0.0',
           'react-dom': '^19.0.0',
           'lucide-react': '^0.577.0',
-          '@radix-ui/react-slot': talentPackage.peerDependencies['@radix-ui/react-slot'],
           '@radix-ui/react-dialog': talentPackage.peerDependencies['@radix-ui/react-dialog'],
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
