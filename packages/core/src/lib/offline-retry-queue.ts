@@ -314,7 +314,10 @@ function filterByScope<T>(
 function resolveQueueStorage(explicit: StorageLike | null | undefined): StorageLike | null {
   if (explicit !== undefined) return explicit;
   try {
-    return typeof globalThis.localStorage !== "undefined" ? globalThis.localStorage : null;
+    const candidate = globalThis.localStorage;
+    return candidate && typeof candidate.getItem === "function" && typeof candidate.setItem === "function"
+      ? candidate
+      : null;
   } catch {
     return null;
   }

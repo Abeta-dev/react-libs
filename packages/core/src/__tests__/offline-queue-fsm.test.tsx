@@ -1085,5 +1085,36 @@ describe("@abeta.dev/core — Adversarial Regression Guards (Epoch, Cross-Tenant
     const memRes = memQueue.enqueue({ tag: "mem" }, { id: "mem-1" });
     expect(memRes.persisted).toBe(false);
     expect(memQueue.list().map((e) => e.id)).toEqual(["mem-1"]);
+
+    // Explicit undefined options + unparameterized <T = unknown> inference
+    const inferredUnknownQueue = createOfflineRetryQueue(undefined);
+    inferredUnknownQueue.clearAll();
+    const inferredRes = inferredUnknownQueue.enqueue("raw-payload", { id: "unk-1" });
+    expect(inferredRes.entries[0]?.payload).toBe("raw-payload");
+    inferredUnknownQueue.clearAll();
+
+    // SSR fallback: undefined or partial-stub globalThis.localStorage (e.g. Node 22/25 without --localstorage-file)
+    // falls back cleanly to in-memory mode with persisted: false and zero spurious onStorageError callbacks.
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    try {
+      for (const ssrStub of [undefined, {} as unknown as Storage]) {
+        Object.defineProperty(globalThis, "localStorage", {
+          configurable: true,
+          writable: true,
+          value: ssrStub,
+        });
+        const onStorageError = vi.fn();
+        const ssrQueue = createOfflineRetryQueue<{ step: number }>({ onStorageError });
+        const res = ssrQueue.enqueue({ step: 1 }, { id: "ssr-1" });
+        expect(res.persisted).toBe(false);
+        expect(res.error).toBeUndefined();
+        expect(onStorageError).not.toHaveBeenCalled();
+        expect(ssrQueue.list().map((e) => e.id)).toEqual(["ssr-1"]);
+      }
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, "localStorage", originalDescriptor);
+      }
+    }
   });
 });

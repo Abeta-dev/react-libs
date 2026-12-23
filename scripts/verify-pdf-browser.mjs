@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Real-browser Playwright verification for `@abeta.dev/ui/pdf-canvas`.
- * Imports compiled `dist/pdf-canvas.js` (computeClampedCanvasBacking, isSafePdfUrl,
+ * Imports compiled `dist/leaves/pdf-canvas/index.js` (computeClampedCanvasBacking, isSafePdfUrl,
  * resolvePdfViewerLabels, SANDBOXED_PDF_DOCUMENT_OPTIONS) and exercises real HTMLCanvasElement
  * 2D rendering, iOS 16.7 MP / 4096px backing-store clamping, and accessible DOM semantics
  * inside headless Chromium.
@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
-const compiledPdfCanvasPath = resolve(repoRoot, 'packages/ui/dist/pdf-canvas.js');
+const compiledPdfCanvasPath = resolve(repoRoot, 'packages/ui/dist/leaves/pdf-canvas/index.js');
 
 if (!existsSync(compiledPdfCanvasPath)) {
   console.error(

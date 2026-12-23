@@ -12,7 +12,7 @@ globs: ["scripts/**/*", ".github/**/*", "tests/**/*", "src/**/__tests__/**/*", "
 
 ## 2. Module Directive Boundaries (`use client` vs Universal)
 - **Client Bundles**:
-  - `dist/index.js`, `dist/pdf.js`, `dist/hooks/use-toast.js`, `dist/india/react/index.js`, standalone UI subpaths, plus `packages/ui/dist/{index,pdf,hooks/use-toast}.js`, `packages/india/dist/react/index.js`, `packages/talent/dist/index.js`, and `packages/auth/dist/{index,react}.js` must have `'use client';` as the literal first token (first 40 bytes).
+  - `dist/index.js`, `dist/pdf.js`, `dist/hooks/use-toast.js`, `dist/india/react/index.js`, standalone UI subpaths, plus `packages/ui/dist/{index,hooks,hooks/use-toast}.js`, `packages/ui/dist/leaves/<leaf>/index.js`, `packages/india/dist/react/index.js`, `packages/talent/dist/index.js`, and `packages/auth/dist/{index,react}.js` must have `'use client';` as the literal first token (first 40 bytes).
   - No duplicate directives allowed.
 - **Universal / Server Modules**:
   - `dist/utils.js`, `dist/india/index.js`, `dist/analytics/index.js`, `packages/ui/dist/utils.js`, `packages/india/dist/index.js`, and `packages/auth/dist/core.js` must NEVER contain `'use client'` anywhere in the file.

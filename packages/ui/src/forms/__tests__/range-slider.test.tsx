@@ -430,12 +430,21 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     expect(onChange).toHaveBeenLastCalledWith([20, 40]);
     expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
 
-    // ArrowRight / ArrowUp / PageUp at min upper bound do not violate minGap
+    // ArrowRight / ArrowUp / PageUp at min upper bound do not violate minGap or fire spurious onValueCommit
+    expect(minSlider).toHaveAttribute("aria-valuemin", "0");
+    expect(minSlider).toHaveAttribute("aria-valuemax", "20");
+    expect(minSlider).toHaveAttribute("aria-valuenow", "20");
+    expect(maxSlider).toHaveAttribute("aria-valuemin", "40");
+    expect(maxSlider).toHaveAttribute("aria-valuemax", "50");
+    expect(maxSlider).toHaveAttribute("aria-valuenow", "40");
+
     onChange.mockClear();
+    onValueCommit.mockClear();
     await user.keyboard("{ArrowRight}");
     await user.keyboard("{ArrowUp}");
     await user.keyboard("{PageUp}");
     expect(onChange).not.toHaveBeenCalled();
+    expect(onValueCommit).not.toHaveBeenCalled();
     expect(minSlider.value).toBe("2");
 
     // 3. Keyboard Home / ArrowLeft / PageDown on max thumb respect min + minGap (40)
@@ -445,13 +454,15 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     await user.keyboard("{Home}");
     expect(onChange).toHaveBeenLastCalledWith([20, 40]);
     onChange.mockClear();
+    onValueCommit.mockClear();
     await user.keyboard("{ArrowLeft}");
     await user.keyboard("{ArrowDown}");
     await user.keyboard("{PageDown}");
     expect(onChange).not.toHaveBeenCalled();
+    expect(onValueCommit).not.toHaveBeenCalled();
     expect(maxSlider.value).toBe("4");
 
-    // 4. Pointer track drag clamps min thumb against max - minGap
+    // 4. Pointer track drag clamps min thumb against max - minGap and max thumb against min + minGap (no crossing)
     const control = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
     const track = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
     vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
@@ -465,12 +476,20 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
       height: 6,
       toJSON: () => ({}),
     });
-    // Click at x=0 (idx 0 -> moves min to 0), then drag to x=400 (idx 4 -> clamps min at idx 2 = 20)
+    // Click at x=0 (idx 0 -> moves min to 0), then drag past max to x=500 (clamps min at idx 2 = 20)
     fireEvent.pointerDown(control, { clientX: 0, pointerId: 11 });
     expect(onChange).toHaveBeenLastCalledWith([0, 40]);
-    fireEvent.pointerMove(control, { clientX: 400, pointerId: 11 });
+    fireEvent.pointerMove(control, { clientX: 500, pointerId: 11 });
     expect(onChange).toHaveBeenLastCalledWith([20, 40]);
-    fireEvent.pointerUp(control, { clientX: 400, pointerId: 11 });
+    fireEvent.pointerUp(control, { clientX: 500, pointerId: 11 });
+    expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
+
+    // Click at x=500 (idx 5 -> moves max to 50), then drag past min to x=0 (clamps max at idx 4 = 40)
+    fireEvent.pointerDown(control, { clientX: 500, pointerId: 12 });
+    expect(onChange).toHaveBeenLastCalledWith([20, 50]);
+    fireEvent.pointerMove(control, { clientX: 0, pointerId: 12 });
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    fireEvent.pointerUp(control, { clientX: 0, pointerId: 12 });
     expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
   });
 
@@ -489,11 +508,17 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     expect(sliders[0]).toHaveAttribute("data-stop-value", "30");
     expect(sliders[1]).toHaveAttribute("data-stop-value", "50");
 
-    // Unachievable minGap > total span widens safely to [first, last]
+    // Unachievable minGap > total span widens safely to [first, last] with consistent ARIA bounds
     rerender(<RangeSlider stops={[0, 10, 20]} value={[10, 10]} minGap={100} onChange={vi.fn()} />);
     sliders = screen.getAllByRole("slider") as HTMLInputElement[];
     expect(sliders[0]).toHaveAttribute("data-stop-value", "0");
+    expect(sliders[0]).toHaveAttribute("aria-valuemin", "0");
+    expect(sliders[0]).toHaveAttribute("aria-valuemax", "0");
+    expect(sliders[0]).toHaveAttribute("aria-valuenow", "0");
     expect(sliders[1]).toHaveAttribute("data-stop-value", "20");
+    expect(sliders[1]).toHaveAttribute("aria-valuemin", "20");
+    expect(sliders[1]).toHaveAttribute("aria-valuemax", "20");
+    expect(sliders[1]).toHaveAttribute("aria-valuenow", "20");
 
     // Decimal stops with IEEE-754 rounding (0.3 - 0.1 === 0.19999999999999998) still satisfy minGap=0.2
     const onDecimalChange = vi.fn();
@@ -509,12 +534,76 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     fireEvent.change(sliders[0], { target: { value: "1" } }); // 0.1 -> 0.3 - 0.1 = 0.2 >= 0.2
     expect(onDecimalChange).toHaveBeenLastCalledWith([0.1, 0.3]);
 
-    // Single-stop & negative/NaN minGap safety
+    // Single-stop & negative / NaN / Infinity / -Infinity minGap safety
     rerender(<RangeSlider stops={[500]} value={[500, 500]} minGap={100} onChange={vi.fn()} />);
-    rerender(<RangeSlider stops={[0, 10, 20]} value={[10, 10]} minGap={-5} onChange={vi.fn()} />);
-    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
-    expect(sliders[0]).toHaveAttribute("data-stop-value", "10");
-    expect(sliders[1]).toHaveAttribute("data-stop-value", "10");
+    for (const invalidGap of [-5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      rerender(<RangeSlider stops={[0, 10, 20]} value={[10, 10]} minGap={invalidGap} onChange={vi.fn()} />);
+      sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+      expect(sliders[0]).toHaveAttribute("data-stop-value", "10");
+      expect(sliders[1]).toHaveAttribute("data-stop-value", "10");
+    }
+  });
+
+  it("enforces minGap under RTL keyboard/pointer directions and readOnly/disabled states", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onValueCommit = vi.fn();
+
+    const { rerender } = render(
+      <div dir="rtl">
+        <RangeSlider
+          label="RTL Experience"
+          stops={[0, 10, 20, 30, 40, 50]}
+          defaultValue={[10, 40]}
+          minGap={20}
+          onChange={onChange}
+          onValueCommit={onValueCommit}
+        />
+      </div>
+    );
+
+    const [minSlider, maxSlider] = screen.getAllByRole("slider") as HTMLInputElement[];
+    minSlider.focus();
+    // In RTL, ArrowLeft increases min from 10 -> 20, then clamps at 20 (max 40 - minGap 20)
+    await user.keyboard("{ArrowLeft}");
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
+
+    onChange.mockClear();
+    onValueCommit.mockClear();
+    await user.keyboard("{ArrowLeft}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onValueCommit).not.toHaveBeenCalled();
+
+    // In RTL, ArrowRight decreases max; at [20, 40] max is clamped at 40
+    maxSlider.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onValueCommit).not.toHaveBeenCalled();
+
+    // readOnly & disabled block all changes with minGap active
+    for (const flags of [{ readOnly: true, disabled: false }, { readOnly: false, disabled: true }]) {
+      onChange.mockClear();
+      onValueCommit.mockClear();
+      rerender(
+        <RangeSlider
+          label="Locked Experience"
+          stops={[0, 10, 20, 30, 40, 50]}
+          value={[10, 40]}
+          minGap={20}
+          onChange={onChange}
+          onValueCommit={onValueCommit}
+          readOnly={flags.readOnly}
+          disabled={flags.disabled}
+        />
+      );
+      const lockedMin = screen.getByRole("slider", { name: "Minimum value" });
+      lockedMin.focus();
+      await user.keyboard("{ArrowRight}");
+      fireEvent.change(lockedMin, { target: { value: "2" } });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onValueCommit).not.toHaveBeenCalled();
+    }
   });
 
   it("renders optional summary as static ReactNode or live (low, high) render function, omits wrapper when absent, and passes axe-core", async () => {
@@ -559,15 +648,38 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     const a11y = await axe.run(container);
     expect(a11y.violations).toEqual([]);
 
-    // Render function returning null cleanly omits the wrapper
+    // Numeric 0 (static or from render function) MUST render "0" rather than being treated as falsy
     rerender(
       <RangeSlider
         label="Budget"
         stops={PRICE_STOPS}
         defaultValue={[1000, 50000]}
-        summary={() => null}
+        summary={0}
       />
     );
-    expect(document.querySelector('[data-slot="range-slider-summary"]')).toBeNull();
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toHaveTextContent("0");
+
+    rerender(
+      <RangeSlider
+        label="Budget"
+        stops={PRICE_STOPS}
+        defaultValue={[1000, 50000]}
+        summary={() => 0}
+      />
+    );
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toHaveTextContent("0");
+
+    // null, false, and empty string cleanly omit the summary wrapper
+    for (const emptySummary of [() => null, false, ""] as const) {
+      rerender(
+        <RangeSlider
+          label="Budget"
+          stops={PRICE_STOPS}
+          defaultValue={[1000, 50000]}
+          summary={emptySummary}
+        />
+      );
+      expect(document.querySelector('[data-slot="range-slider-summary"]')).toBeNull();
+    }
   });
 });

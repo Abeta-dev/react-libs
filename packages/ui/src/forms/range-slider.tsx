@@ -91,7 +91,7 @@ function normalizeMinGap(raw: number | undefined): number {
 
 function meetsMinGap(low: number, high: number, gap: number): boolean {
   if (gap <= 0) return high >= low;
-  const eps = Number.EPSILON * 8 * Math.max(1, Math.abs(high), Math.abs(low), Math.abs(gap));
+  const eps = Number.EPSILON * 16 * Math.max(Math.abs(high), Math.abs(low), Math.abs(gap));
   return high - low + eps >= gap;
 }
 
@@ -349,23 +349,21 @@ function useRangeSliderState(opts: SliderStateOptions) {
     latestRef.current = [minVal, maxVal];
   }, [minVal, maxVal]);
 
-  const emit = React.useCallback(
-    (nextMin: number, nextMax: number, commit: boolean) => {
-      if (disabled || readOnly) return;
-      const next: [number, number] = [stops.at(nextMin) ?? first, stops.at(nextMax) ?? last];
-      latestRef.current = next;
-      if (nextMin !== minIdx || nextMax !== maxIdx) {
-        if (!isControlled) setInternal(next);
-        onChange?.(next);
-        if (!commit) pendingCommitRef.current = true;
-      }
-      if (commit) {
-        pendingCommitRef.current = false;
-        onValueCommit?.(next);
-      }
-    },
-    [disabled, readOnly, stops, first, last, minIdx, maxIdx, isControlled, onChange, onValueCommit]
-  );
+  const emit = (nextMin: number, nextMax: number, commit: boolean) => {
+    if (disabled || readOnly) return;
+    const next: [number, number] = [stops.at(nextMin) ?? first, stops.at(nextMax) ?? last];
+    latestRef.current = next;
+    const changed = nextMin !== minIdx || nextMax !== maxIdx;
+    if (changed) {
+      if (!isControlled) setInternal(next);
+      onChange?.(next);
+      if (!commit) pendingCommitRef.current = true;
+    }
+    if (commit && (changed || pendingCommitRef.current)) {
+      pendingCommitRef.current = false;
+      onValueCommit?.(next);
+    }
+  };
 
   const apply = (thumb: "min" | "max", idx: number, commit: boolean) => {
     if (thumb === "min") emit(clampIdx(idx, 0, minUpperBound), maxIdx, commit);
@@ -403,7 +401,17 @@ function useRangeSliderState(opts: SliderStateOptions) {
   });
 
   return {
-    maxStopIndex, minIdx, maxIdx, minVal, maxVal, activeThumb, setActiveThumb,
+    maxStopIndex,
+    minIdx,
+    maxIdx,
+    minVal,
+    maxVal,
+    minAriaMin: first,
+    minAriaMax: stops.at(minUpperBound) ?? last,
+    maxAriaMin: stops.at(maxLowerBound) ?? first,
+    maxAriaMax: last,
+    activeThumb,
+    setActiveThumb,
     onThumbChange: (t: "min" | "max", raw: number) => {
       if (!disabled && !readOnly && Number.isFinite(raw)) {
         setActiveThumb(t);
@@ -498,6 +506,8 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
       ref: minRef,
       idx: s.minIdx,
       val: s.minVal,
+      ariaMin: s.minAriaMin,
+      ariaMax: s.minAriaMax,
       text: fMin,
       frac: minFrac,
       label: minAriaLabel ?? labels?.minLabel ?? "Minimum value",
@@ -510,6 +520,8 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
       ref: maxRef,
       idx: s.maxIdx,
       val: s.maxVal,
+      ariaMin: s.maxAriaMin,
+      ariaMax: s.maxAriaMax,
       text: fMax,
       frac: maxFrac,
       label: maxAriaLabel ?? labels?.maxLabel ?? "Maximum value",
@@ -569,6 +581,9 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
             disabled={disabled}
             name={name ? `${name}-${m.which}` : undefined}
             aria-label={m.label}
+            aria-valuemin={m.ariaMin}
+            aria-valuemax={m.ariaMax}
+            aria-valuenow={m.val}
             aria-valuetext={m.text}
             aria-describedby={ariaDescribedBy}
             aria-readonly={readOnly || undefined}
