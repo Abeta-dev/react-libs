@@ -11,7 +11,8 @@
 | :--- | :--- | :--- |
 | **Node.js** | `>= 20.0.0` | Node 24 |
 | **React / React DOM** | `^18.2.0 \|\| ^19.0.0` | React 19 (React 18 supported by peer range & API surface; not yet executed in CI matrix) |
-| **Tailwind CSS** | `^4.0.0` (`@abeta.dev/ui/theme.css` or `./tokens-base.css`) or none (`./style.css`) | Tailwind CSS 4.3.5 |
+| **Vite & Bundlers** | Vite 5 / 6 / 7 (Rollup) & Vite 8 (Rolldown) via `@abeta.dev/core/vite` (`abetaVitePlugin()`) + `@tailwindcss/vite`; Next.js App Router (Webpack / Turbopack); zero framework-specific runtime deps | Vite 8.4 (Rolldown) + `@tailwindcss/vite` 4.3.5 + packed Vite client/SSR fixtures |
+| **Tailwind CSS** | `^4.0.0` (`@abeta.dev/ui/theme.css`, `./tokens-base.css`, `@tailwindcss/vite`) or none (`./style.css`) | Tailwind CSS 4.3.5 |
 | **TypeScript** | `>= 5.0.0` (`exactOptionalPropertyTypes: true` & `skipLibCheck: false` safe) | TypeScript 5.9 |
 | **Package Managers** | npm 7+, pnpm 8+, Yarn 4 (note peer note below for `--legacy-peer-deps`, npm 6, and strict Yarn PnP) | npm 11 |
 
@@ -21,7 +22,7 @@
 
 | Consumer Package | `@abeta.dev/core` | `@abeta.dev/ui` | Other Internal / Runtime Peers |
 | :--- | :--- | :--- | :--- |
-| **`@abeta.dev/core`** | — | None (zero UI deps) | Optional `react` (`^18.2.0 \|\| ^19.0.0`) for `./hooks` |
+| **`@abeta.dev/core`** | — | None (zero UI deps) | Optional `react` (`^18.2.0 \|\| ^19.0.0`) for `./hooks`; zero-dep universal `.`, `./utils`, `./media`, and `./vite` (`abetaVitePlugin()` for Vite 5/6/7/8) |
 | **`@abeta.dev/ui`** | **Peer** `>=0.31.0 <1.0.0` (required; prevents dual-singleton drift) | — | Required `lucide-react`, `react`, `react-dom`; optional `@base-ui/react` (`>=1.0.0 <2.0.0`) & widget peers per subpath (zero `@radix-ui/*` packages; see Section 3) |
 | **`@abeta.dev/india`** | None | Optional peer `>=0.31.0 <1.0.0` (`./react` & `./upi-qr` only) | Optional `lucide-react`, `react`, `react-dom` (`./react`, `./upi-qr`); optional `qrcode` (`^1.5.4`) statically bound only on `./upi-qr` (zero static `qrcode` import in `.` or `./react`; `./react` accepts `qrEngine` or graceful fallback) |
 | **`@abeta.dev/talent`** | **Peer** `>=0.31.0 <1.0.0` (required; explicit for Yarn PnP) | **Peer** `>=0.32.0 <1.0.0` (leaf imports only: `./utils`, `./button`, `./badge`, `./card`, `./dialog`) | Required `@base-ui/react` (`>=1.0.0 <2.0.0`), `lucide-react`, `react`, `react-dom`; optional `canvas-confetti` (`^1.9.4`) |

@@ -6136,10 +6136,11 @@
     },
     {
       "id": "vite-react-19",
-      "title": "Vite + React 19 Zero-Tailwind Starter (@abeta.dev/ui/style.css)",
+      "title": "Vite + React 19 Starter (@abeta.dev/*, Tailwind CSS v4 + Vite 6/7/8)",
       "path": "examples/vite-react-19",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/examples/vite-react-19",
       "packages": [
+        "@abeta.dev/core",
         "@abeta.dev/ui",
         "@abeta.dev/india",
         "@abeta.dev/talent"

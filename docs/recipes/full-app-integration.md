@@ -4,26 +4,25 @@
 This production recipe demonstrates how to integrate the Abeta React ecosystem into an enterprise-grade web application (such as Next.js App Router or React 19 Single Page Applications). It covers global CSS layer configuration, behavioral analytics, multi-brand theming, and an end-to-end composite feature page.
 
 > [!TIP]
-> **Greenfield v0.38.0 Applications**: Prefer the modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui` with `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css`, or `@abeta.dev/ui/style.css`, `@abeta.dev/india` / `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics` / `@abeta.dev/analytics/react`, `@abeta.dev/push`, and `@abeta.dev/mcp` for AI agents). See runnable templates in [`examples/nextjs-app-router`](../../examples/nextjs-app-router/README.md) and [`examples/vite-react-19`](../../examples/vite-react-19/README.md). The omnibus `@abeta.dev/react-libs` imports shown below remain 100% backward-compatible for existing apps.
+> **Greenfield v0.38.0 Applications**: Prefer the modular scoped packages (`@abeta.dev/core` + `@abeta.dev/core/vite`, `@abeta.dev/ui` with `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css`, or `@abeta.dev/ui/style.css`, `@abeta.dev/india` / `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics` / `@abeta.dev/analytics/react`, `@abeta.dev/push`, and `@abeta.dev/mcp` for AI agents). For **Vite 5/6/7/8**, `@tailwindcss/vite`, subpath `/admin/` SPA deployments, and **dual-app (Next.js public + Vite internal) topologies**, see the dedicated [Vite & Dual-App Architecture Recipe](./vite-and-dual-app-architecture.md). Runnable templates live in [`examples/nextjs-app-router`](../../examples/nextjs-app-router/README.md) and [`examples/vite-react-19`](../../examples/vite-react-19/README.md). The omnibus `@abeta.dev/react-libs` imports shown below remain 100% backward-compatible for existing apps.
 
 ---
 
 ### Table of Contents
 
 1. [Architectural Overview](#1-architectural-overview)
-2. [Step 1: Root Configuration & Global Bootstrap](#step-2-root-configuration--global-bootstrap)
+2. [Step 1: Root Configuration & Global Bootstrap](#2-root-configuration--global-bootstrap)
    - [CSS Layering & Tailwind v4 Integration](#css-layering--tailwind-v4-integration)
    - [Behavioral Analytics Initialization](#behavioral-analytics-initialization)
    - [Mounting Global Feedback Toasters](#mounting-global-feedback-toasters)
-3. [Step 2: Theming & Multi-Brand Token Scoping](#step-3-theming--multi-brand-token-scoping)
+3. [Step 2: Theming & Multi-Brand Token Scoping](#3-theming--multi-brand-token-scoping)
    - [Root Tokens & Dark Mode (.dark Class)](#root-tokens--dark-mode-dark-class)
    - [Multi-Tenant / Multi-Brand Container Scoping (.theme-orange)](#multi-tenant--multi-brand-container-scoping-theme-orange)
-4. [Step 3: Behavioral Analytics & DOM Delegation](#step-4-behavioral-analytics--dom-delegation)
+4. [Step 3: Behavioral Analytics & DOM Delegation](#4-behavioral-analytics--dom-delegation)
    - [Route Transition Tracking with `<PageViewTracker />`](#route-transition-tracking-with-pageviewtracker-)
    - [Scoped Interactive Click Clusters with `<TrackArea />`](#scoped-interactive-click-clusters-with-trackarea-)
    - [Typed Domain Event Dispatching with `useAnalytics()`](#typed-domain-event-dispatching-with-useanalytics)
-5. [Step 4: Composite Feature Example (`InvoiceListPage`)](#step-5-composite-feature-example-invoicelistpage)
-   - [Architecture: Server Cache vs Client UI State](#architecture-server-cache-vs-client-ui-state)
+5. [Step 4: Composite Feature Example (`InvoiceListPage`)](#5-composite-feature-example-invoicelistpage)
    - [Complete Production TypeScript Implementation](#complete-production-typescript-implementation)
 6. [Production Verification & Checklist](#6-production-verification--checklist)
 
@@ -124,9 +123,15 @@ interface AppProvidersProps {
 }
 
 export function AppProviders({ children, authToken }: AppProvidersProps) {
-  // Memoize analytics configuration
+  // Memoize analytics configuration (note: greenfield apps should import from
+  // `@abeta.dev/analytics`, `@abeta.dev/analytics/react`, `@abeta.dev/ui/toaster`,
+  // and `@abeta.dev/ui/sonner`).
   const analyticsConfig = React.useMemo<AnalyticsConfig>(() => {
-    const isDev = process.env.NODE_ENV === "development";
+    // Framework-safe dev check: works in Vite (`import.meta.env.DEV`) and Next.js
+    // without triggering `ReferenceError: process is not defined` in native ESM browsers.
+    const isDev =
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+      (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
     return {
       appId: "enterprise-portal-v2",
@@ -143,7 +148,7 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
           headers: {
             "X-Client-Platform": "web-dashboard",
           },
-          getHeaders: async () => {
+          getHeaders: async (): Promise<Record<string, string>> => {
             return authToken ? { Authorization: `Bearer ${authToken}` } : {};
           },
         }),
@@ -151,7 +156,7 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
         ...(isDev ? [new ConsoleAdapter()] : []),
       ],
       globalMetadata: {
-        environment: process.env.NODE_ENV,
+        environment: isDev ? "development" : "production",
         release: "2026.09.1",
         locale: "en-IN",
       },
@@ -832,3 +837,6 @@ Before shipping your application integration to production, verify the following
 - [ ] Keyboard navigation: Verify that `DataTable` headers can be sorted via `Enter` or `Space` keys.
 - [ ] Modals: Verify that `<Dialog>` traps focus properly and dismisses via `Esc` key.
 - [ ] High contrast: Test both light and dark mode (`.dark` class on `html`) to verify text legibility and contrast ratios.
+
+### 5. Vite 5/6/7/8 & Dual-App Topologies
+- [ ] For Vite (`abetaVitePlugin()` from `@abeta.dev/core/vite`, `@tailwindcss/vite`, subpath `/admin/sw.js` push workers, dev PDF workers) or dual-app Next.js + Vite monorepo setups, follow the [Vite & Dual-App Architecture Recipe](./vite-and-dual-app-architecture.md).

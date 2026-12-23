@@ -18,18 +18,28 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 
 ## 2. Canonical Integration Flow
 
-1. **Copy Service Worker Template**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`, which relays `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages to open Window clients for Bearer-authenticated flushing via `PushClient`, falling back to persisted `deviceId`, `platform`, `vapidPublicKey`, and `apiOrigin` in `abeta_push_meta` IndexedDB when no window client is open).
-2. **Initialize `PushClient` + `createBffPushTransport`**:
+1. **Copy Service Worker Template (Root or Subpath)**: Copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` (served at `/sw.js`, or at `/admin/sw.js` under Vite `base: '/admin/'` or Next.js `public/admin/sw.js`) — or bundle `@abeta.dev/push/sw`'s `attachWebPushHandlers(self, { receiptEndpoint: '/api/v1/push/receipts' })`. Both automatically derive default `clickPath` from `self.registration.scope`, enforce **subpath-bounded Window-client isolation** (foreground `postMessage`, receipt/rotation relay, and `notificationclick` tab-focus only target tabs within the SW's `registration.scope` pathname, never hijacking sibling `/` tabs), relay `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages to open Window clients for Bearer-authenticated flushing via `PushClient`, and fall back to persisted `deviceId`, `platform`, `vapidPublicKey`, and `apiOrigin` in `abeta_push_meta` IndexedDB when no window client is open. The copyable `templates/sw.js` and `templates/firebase-messaging-sw.js` templates also derive default `${scope}icons/icon-192.png` and `${scope}icons/badge-72.png` assets from `self.registration.scope`, whereas `attachWebPushHandlers` omits `icon`/`badge` unless `defaultIcon`/`defaultBadge` are explicitly passed.
+2. **Initialize `PushClient` + `createBffPushTransport` (Vite & Next.js)**:
    ```ts
    import { PushClient, VapidPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 
+   // Vite:    const bffBaseUrl = import.meta.env.VITE_BFF_URL;
+   // Next.js: const bffBaseUrl = process.env.NEXT_PUBLIC_BFF_URL;
+   const bffBaseUrl = import.meta.env.VITE_BFF_URL ?? '/api'; // or process.env.NEXT_PUBLIC_BFF_URL in Next.js
+
    const client = new PushClient({
+     // `scope` auto-infers from `serviceWorkerUrl`: '/sw.js' -> '/', '/admin/sw.js' -> '/admin/'
+     // (for Vite subpath deploys, pass `${import.meta.env.BASE_URL}sw.js`).
+     // Uses exact-scope registration lookup so a root '/' SW never shadows a subpath SW.
      adapter: new VapidPushAdapter({ serviceWorkerUrl: '/sw.js' }),
-     transport: createBffPushTransport({ baseUrl: process.env.NEXT_PUBLIC_BFF_URL }),
+     transport: createBffPushTransport({ baseUrl: bffBaseUrl }),
+     // Optional for same-origin dual-app isolation (e.g. public '/' + admin '/admin/'):
+     // deviceIdStorageKey: 'admin_push_device_id',
+     // broadcastChannelName: 'admin-push-sync',
      consentVersion: 'v1.0',
    });
    ```
-   When `tenantId`, `userId`, `getHeaders` (e.g. `Authorization: Bearer ...`), or custom `fetchFn` is configured, `createBffPushTransport` automatically provides `getStreamInit()` so `useNotificationInbox` streams over authenticated `fetch`-SSE instead of headerless `EventSource`.
+   When `tenantId`, `userId`, `getHeaders` (e.g. `Authorization: Bearer ...`), or custom `fetchFn` is configured, `createBffPushTransport` automatically provides `getStreamInit()` so `useNotificationInbox` streams over authenticated `fetch`-SSE instead of headerless `EventSource`. See `docs/recipes/vite-and-dual-app-architecture.md` for full dual-app subpath isolation patterns.
 3. **Bind Shared-Device Logout Revocation**: For Bearer-token SPAs, await `client.preLogoutUnsubscribe()` right before `authClient.logout()` to revoke the active device via authenticated `DELETE /api/v1/push/devices/:deviceId` and clear local subscription + IDB metadata (`clearPushDeviceMeta`), and pair with `client.bindAuthLogout(authClient, { localOnly: true })` so post-logout transitions clean local state without a guaranteed-`401` server `DELETE` (calling `client.bindAuthLogout(authClient)` without options preserves full remote + local unsubscribe).
 4. **Standalone Authenticated SSE, Scoped Cross-Tab Leader Election & Reconnect Reconciliation (`@abeta.dev/push` / `@abeta.dev/push/react`)**: Use `startAuthenticatedSseStream` (single 401/403 forced-refresh retry via `getInit({ forceRefresh: true })`, clamped `retry:` directives, silent-socket `heartbeatTimeoutMs` watchdog, `onReconnect` callback, bounded linear `createSseParser`) or `startLeaderElectedSseStream` + `createTabLeaderElection` (single shared HTTP socket per `channelScope` with `BroadcastChannel` fan-out, `onReconnect`, and `Last-Event-ID` failover).
 5. **Mount Soft-Ask UI & Bell Inbox (`@abeta.dev/push/react`)**:

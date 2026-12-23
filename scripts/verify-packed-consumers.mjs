@@ -30,12 +30,28 @@
  *     all 8 Base UI overlay leaves (`dropdown-menu`, `alert-dialog`, `context-menu`, `menubar`, `navigation-menu`,
  *     `hover-card`, `scroll-area`, `sidebar`) without installing `@radix-ui/*`, `sonner`, `input-otp`,
  *     `react-resizable-panels`, or any other optional `@abeta.dev/ui` peers.
+ *   - Fixture 6: Dual-surface Vite 8 + Tailwind CSS v4 + `@tailwindcss/vite` + `@vitejs/plugin-react`
+ *     internal SSO SPA under `base: '/admin/'` installing packed `@abeta.dev/{core,ui,auth,push,analytics}`
+ *     + workspace-resolved peers (`ZERO` `next`, `ZERO` `@radix-ui/*`) — verifying strict TS (`--skipLibCheck false`),
+ *     `abetaVitePlugin()` `enforce: "post"` before `tailwindcss()`/`react()` with zero `MODULE_LEVEL_DIRECTIVE` or
+ *     `rollupOptions`/`rolldownOptions` warnings, AST browser safety (`0` unguarded `process` accesses & `0` `node:` leaks),
+ *     lazy code splitting + Tailwind v4 CSS output (`--abeta-` tokens + utilities), and Vite SSR `renderToString`.
  */
 
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { findUnguardedProcessAccesses } from './process-safety-checker.mjs';
 
 const root = resolve(process.cwd());
 const scratch = mkdtempSync(join(tmpdir(), 'react-libs-packed-consumer-'));
@@ -45,25 +61,582 @@ const fullFixture = join(scratch, 'fixture-full-react');
 const zeroPeerViteFixture = join(scratch, 'fixture-zero-peer-vite');
 const indiaNoQrFixture = join(scratch, 'fixture-india-no-qrcode');
 const talentStandaloneFixture = join(scratch, 'fixture-talent-standalone');
+const viteTailwindSubpathSsoFixture = join(scratch, 'fixture-vite-tailwind-subpath-sso');
 
 const viteBin = join(root, 'node_modules', '.bin', 'vite');
 const tscBin = join(root, 'node_modules', '.bin', 'tsc');
 const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
 const tailwindBin = join(root, 'node_modules', '.bin', 'tailwindcss');
 
-function run(command, args, cwd = root, options = {}) {
+const FIXTURE6_FORBIDDEN_WARN_RE =
+  /MODULE_LEVEL_DIRECTIVE|Module level directives cause errors when bundled|module level directive|rollupOptions|rolldownOptions/i;
+const FIXTURE6_FORBIDDEN_DEPS = ['next', '@radix-ui', 'firebase', 'qrcode', 'react-pdf'];
+
+function runCapture(command, args, cwd = root, options = {}) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe', ...options });
+  const stdout = result.stdout ?? '';
+  const stderr = result.stderr ?? '';
   if (result.error) {
-    if (result.stdout) process.stderr.write(result.stdout);
-    if (result.stderr) process.stderr.write(result.stderr);
+    if (stdout) process.stderr.write(stdout);
+    if (stderr) process.stderr.write(stderr);
     throw result.error;
   }
   if (result.status !== 0) {
-    if (result.stdout) process.stderr.write(result.stdout);
-    if (result.stderr) process.stderr.write(result.stderr);
+    if (stdout) process.stderr.write(stdout);
+    if (stderr) process.stderr.write(stderr);
     throw new Error(`${command} ${args.join(' ')} failed with exit code ${result.status}`);
   }
-  return result.stdout;
+  return { stdout, stderr, combined: `${stdout}\n${stderr}` };
+}
+
+function run(command, args, cwd = root, options = {}) {
+  return runCapture(command, args, cwd, options).stdout;
+}
+
+function readWorkspaceDepVersion(pkgName) {
+  const pkgPath = join(root, 'node_modules', ...pkgName.split('/'), 'package.json');
+  if (!existsSync(pkgPath)) {
+    throw new Error(`Workspace dependency "${pkgName}" missing at ${pkgPath}`);
+  }
+  return JSON.parse(readFileSync(pkgPath, 'utf8')).version;
+}
+
+function unpackTarball(tarballPath, destDir) {
+  mkdirSync(destDir, { recursive: true });
+  run('tar', ['-xzf', tarballPath, '--strip-components=1', '-C', destDir]);
+}
+
+function linkWorkspaceDep(fixtureDir, pkgName) {
+  const srcPath = join(root, 'node_modules', ...pkgName.split('/'));
+  if (!existsSync(srcPath)) {
+    throw new Error(`Fixture 6 workspace dependency missing: ${pkgName}`);
+  }
+  const destPath = join(fixtureDir, 'node_modules', ...pkgName.split('/'));
+  mkdirSync(dirname(destPath), { recursive: true });
+  symlinkSync(srcPath, destPath, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+function isForbiddenFixture6Dep(depName) {
+  return FIXTURE6_FORBIDDEN_DEPS.some(
+    (forbidden) => depName === forbidden || depName.startsWith(`${forbidden}/`)
+  );
+}
+
+function assertTarballNoForbiddenDeps(fixtureDir, pkgName) {
+  const pkgJsonPath = join(fixtureDir, 'node_modules', ...pkgName.split('/'), 'package.json');
+  const pkgJson = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    for (const depName of Object.keys(pkgJson[field] || {})) {
+      if (isForbiddenFixture6Dep(depName)) {
+        throw new Error(
+          `Fixture 6 invariant violated: unpacked tarball "${pkgName}" declares forbidden "${depName}" in ${field}.`
+        );
+      }
+    }
+  }
+}
+
+function installFixture6Deps(fixtureDir, localTarballs) {
+  const runtimeWorkspaceDeps = [
+    'react',
+    'react-dom',
+    'lucide-react',
+    '@base-ui/react',
+    '@tanstack/react-table',
+    'pdfjs-dist',
+  ];
+  const devWorkspaceDeps = [
+    'tailwindcss',
+    '@tailwindcss/vite',
+    '@vitejs/plugin-react',
+    'vite',
+    'typescript',
+    '@types/react',
+    '@types/react-dom',
+    '@types/node',
+  ];
+  const transitivePackedDeps = ['class-variance-authority', 'clsx', 'tailwind-merge'];
+
+  mkdirSync(join(fixtureDir, 'src'), { recursive: true });
+  writeFileSync(
+    join(fixtureDir, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: 'packed-vite-tailwind-subpath-sso-consumer',
+        private: true,
+        type: 'module',
+        dependencies: {
+          ...Object.fromEntries(Object.entries(localTarballs).map(([k, v]) => [k, `file:${v}`])),
+          ...Object.fromEntries(runtimeWorkspaceDeps.map((dep) => [dep, readWorkspaceDepVersion(dep)])),
+        },
+        devDependencies: Object.fromEntries(
+          devWorkspaceDeps.map((dep) => [dep, readWorkspaceDepVersion(dep)])
+        ),
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  for (const [pkgName, tarballPath] of Object.entries(localTarballs)) {
+    unpackTarball(tarballPath, join(fixtureDir, 'node_modules', ...pkgName.split('/')));
+    assertTarballNoForbiddenDeps(fixtureDir, pkgName);
+  }
+  for (const dep of [...transitivePackedDeps, ...runtimeWorkspaceDeps, ...devWorkspaceDeps]) {
+    linkWorkspaceDep(fixtureDir, dep);
+  }
+  for (const forbidden of FIXTURE6_FORBIDDEN_DEPS) {
+    if (existsSync(join(fixtureDir, 'node_modules', ...forbidden.split('/')))) {
+      throw new Error(`Fixture 6 invariant violated: "${forbidden}" must NOT be installed.`);
+    }
+  }
+}
+
+function writeFixture6Config(fixtureDir) {
+  writeFileSync(
+    join(fixtureDir, 'tsconfig.json'),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          verbatimModuleSyntax: true,
+          skipLibCheck: false,
+          noEmit: true,
+        },
+        include: ['vite.config.ts', 'src/**/*.ts', 'src/**/*.tsx'],
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(fixtureDir, 'vite.config.ts'),
+    `import { createLogger, defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { abetaVitePlugin } from '@abeta.dev/core/vite';
+
+const baseLogger = createLogger();
+const FORBIDDEN_WARN_RE = ${FIXTURE6_FORBIDDEN_WARN_RE.toString()};
+
+const strictLogger = {
+  ...baseLogger,
+  warn(msg: string, options?: Parameters<typeof baseLogger.warn>[1]) {
+    baseLogger.warn(msg, options);
+    if (FORBIDDEN_WARN_RE.test(msg)) {
+      throw new Error(\`Strict Vite logger caught forbidden warning: \${msg}\`);
+    }
+  },
+  warnOnce(msg: string, options?: Parameters<typeof baseLogger.warnOnce>[1]) {
+    baseLogger.warnOnce(msg, options);
+    if (FORBIDDEN_WARN_RE.test(msg)) {
+      throw new Error(\`Strict Vite logger caught forbidden warning: \${msg}\`);
+    }
+  },
+};
+
+export default defineConfig({
+  base: '/admin/',
+  customLogger: strictLogger,
+  plugins: [abetaVitePlugin(), tailwindcss(), react()],
+});
+`
+  );
+}
+
+function writeFixture6StylesAndHtml(fixtureDir) {
+  writeFileSync(
+    join(fixtureDir, 'index.html'),
+    `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Abeta Internal SSO Admin</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
+`
+  );
+
+  writeFileSync(
+    join(fixtureDir, 'src', 'index.css'),
+    `@import "tailwindcss";
+@import "@abeta.dev/ui/tokens-base.css";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/button";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/card";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/sidebar";
+@source "../node_modules/@abeta.dev/auth/dist";
+@source "../node_modules/@abeta.dev/push/dist";
+`
+  );
+}
+
+function buildFixture6AuthAdapterSource() {
+  return `const stubAuthAdapter: AuthClientAdapter = {
+  login: async () => { throw new Error('stub'); },
+  signup: async () => ({ status: 'activation_required', accepted: true }),
+  inspectActivation: async () => ({ status: 'valid' }),
+  completeActivation: async () => undefined,
+  resendActivation: async () => ({ status: 'activation_required', accepted: true }),
+  inspectInvitation: async () => ({ status: 'valid', requiresLogin: true }),
+  acceptInvitation: async () => ({ accepted: true }),
+  forgotPassword: async () => undefined,
+  inspectPasswordReset: async () => ({ status: 'valid' }),
+  resetPassword: async () => undefined,
+  changePassword: async () => undefined,
+  me: async () => ({ id: 'ops_1', email: 'ops@example.test', name: 'Ops Admin' }),
+  refresh: async () => null,
+  logout: async () => undefined,
+};
+const stubCsrf: CsrfProvider = { getToken: async () => 'csrf-token' };`;
+}
+
+function buildFixture6InternalShellPreamble() {
+  const adapterSource = buildFixture6AuthAdapterSource();
+  return `import * as React from 'react';
+import { AuthClient, type AuthClientAdapter, type CsrfProvider } from '@abeta.dev/auth/core';
+import { AuthClientProvider } from '@abeta.dev/auth/react';
+import { AuthProvider, MockAuthAdapter, OAuthButtonGroup } from '@abeta.dev/auth';
+import { PushClient, VapidPushAdapter, createBffPushTransport } from '@abeta.dev/push';
+import { PushProvider, NotificationBellInbox } from '@abeta.dev/push/react';
+import { ConsoleAdapter } from '@abeta.dev/analytics';
+import { AnalyticsProvider, PageViewTracker } from '@abeta.dev/analytics/react';
+import { SidebarProvider, Sidebar, SidebarContent, SidebarInset, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
+import { DataSheet, createSheetColumns } from '@abeta.dev/ui/data-sheet';
+import { PdfCanvasViewer, type PdfJsLike } from '@abeta.dev/ui/pdf-canvas';
+
+const ssrSafePdfjsLib: PdfJsLike = {
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: new Promise(() => {}),
+    destroy: () => Promise.resolve(),
+  }),
+};
+
+interface AuditRow {
+  id: string;
+  actor: string;
+  status: string;
+}
+
+const AUDIT_ROWS: AuditRow[] = [
+  { id: 'AUD-1', actor: 'ops@example.test', status: 'verified' },
+];
+const AUDIT_COLUMNS = createSheetColumns<AuditRow>([
+  { id: 'id', header: 'Audit ID', accessor: 'id' },
+  { id: 'actor', header: 'Actor', accessor: 'actor' },
+  { id: 'status', header: 'Status', accessor: 'status' },
+]);
+
+${adapterSource}`;
+}
+
+function writeFixture6InternalShell(fixtureDir) {
+  const preamble = buildFixture6InternalShellPreamble();
+  writeFileSync(
+    join(fixtureDir, 'src', 'internal-shell.tsx'),
+    `${preamble}
+
+export default function InternalShell() {
+  const authClient = React.useMemo(() => new AuthClient({ adapter: stubAuthAdapter, csrf: stubCsrf }), []);
+  const oauthAdapter = React.useMemo(() => new MockAuthAdapter({ latencyMs: 0 }), []);
+  const pushClient = React.useMemo(
+    () =>
+      new PushClient({
+        adapter: new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js' }),
+        transport: createBffPushTransport({ baseUrl: 'https://api.example.test' }),
+      }),
+    []
+  );
+  const analyticsConfig = React.useMemo(
+    () => ({ appId: 'admin-sso', adapters: [new ConsoleAdapter()] }),
+    []
+  );
+
+  return (
+    <AnalyticsProvider config={analyticsConfig}>
+      <PageViewTracker
+        pageTitle="Internal SSO Console"
+        path="/admin/console"
+        metadata={{ surface: 'internal', tenant: 'ops', roles: ['admin'] }}
+      />
+      <AuthClientProvider client={authClient}>
+        <AuthProvider adapter={oauthAdapter}>
+          <PushProvider client={pushClient} autoInit={false}>
+            <SidebarProvider cookieName="admin_sidebar_state" cookiePath="/admin" defaultOpen>
+              <Sidebar>
+                <SidebarContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton>Internal SSO Console</SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarContent>
+              </Sidebar>
+              <SidebarInset className="p-4 space-y-4">
+                <header className="flex items-center justify-between gap-4">
+                  <h2 className="text-lg font-semibold">Internal SSO Console</h2>
+                  <NotificationBellInbox enableStream={false} channelScope="admin:ops" />
+                </header>
+                <OAuthButtonGroup providers={['google', 'linkedin']} />
+                <DataSheet columns={AUDIT_COLUMNS} data={AUDIT_ROWS} caption="SSO audit ledger" />
+                <PdfCanvasViewer
+                  file="/admin/docs/handbook.pdf"
+                  pdfjsLib={ssrSafePdfjsLib}
+                  workerSrc="http://localhost:5173/assets/pdf.worker.min.mjs"
+                />
+              </SidebarInset>
+            </SidebarProvider>
+          </PushProvider>
+        </AuthProvider>
+      </AuthClientProvider>
+    </AnalyticsProvider>
+  );
+}
+`
+  );
+}
+
+function writeFixture6Entries(fixtureDir) {
+  writeFileSync(
+    join(fixtureDir, 'src', 'entry-client.tsx'),
+    `import './index.css';
+import * as React from 'react';
+import { createRoot } from 'react-dom/client';
+import { createChunkRecoveryHandler } from '@abeta.dev/core';
+import { lazyWithRetry } from '@abeta.dev/core/hooks';
+import { Button } from '@abeta.dev/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@abeta.dev/ui/card';
+
+const recovery = createChunkRecoveryHandler({ storageKey: 'admin:chunk-recovery' });
+if (typeof window !== 'undefined') {
+  recovery.attachWindowListeners();
+}
+const LazyInternalShell = lazyWithRetry(() => import('./internal-shell'), {
+  recoveryHandler: recovery,
+});
+
+export function PublicSsoApp() {
+  return (
+    <main className="p-6 space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Abeta Admin Gateway</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Button type="button">Open SSO Console</Button>
+          <React.Suspense fallback={<p>Loading internal shell…</p>}>
+            <LazyInternalShell />
+          </React.Suspense>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+const mount = typeof document !== 'undefined' ? document.getElementById('root') : null;
+if (mount) {
+  createRoot(mount).render(<PublicSsoApp />);
+}
+`
+  );
+
+  writeFileSync(
+    join(fixtureDir, 'src', 'entry-server.tsx'),
+    `import { renderToString } from 'react-dom/server';
+import { createChunkRecoveryHandler } from '@abeta.dev/core';
+import { Button } from '@abeta.dev/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@abeta.dev/ui/card';
+import InternalShell from './internal-shell';
+
+export function render(): string {
+  const recovery = createChunkRecoveryHandler({ storageKey: 'admin:chunk-recovery' });
+  const detach = recovery.attachWindowListeners();
+  detach();
+  return renderToString(
+    <main className="p-6 space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Abeta Admin Gateway</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Button type="button">Open SSO Console</Button>
+          <InternalShell />
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+`
+  );
+}
+
+function writeFixture6Typecheck(fixtureDir) {
+  writeFileSync(
+    join(fixtureDir, 'src', 'typecheck.ts'),
+    `import type { Plugin } from 'vite';
+import * as pdfjsLib from 'pdfjs-dist';
+import { abetaVitePlugin } from '@abeta.dev/core/vite';
+import type { PdfCanvasViewerProps } from '@abeta.dev/ui/pdf-canvas';
+
+export const p: Plugin = abetaVitePlugin();
+export const pdfViewerTypecheck: PdfCanvasViewerProps = {
+  file: '/admin/docs/handbook.pdf',
+  pdfjsLib,
+  workerSrc: 'http://localhost:5173/assets/pdf.worker.min.mjs',
+};
+`
+  );
+}
+
+function verifyFixture6BuildArtifacts(fixtureDir) {
+  const assetsDir = join(fixtureDir, 'dist', 'assets');
+  const assetFiles = readdirSync(assetsDir);
+  const jsFiles = assetFiles.filter((f) => f.endsWith('.js'));
+  const cssFiles = assetFiles.filter((f) => f.endsWith('.css'));
+
+  if (jsFiles.length < 2 || !jsFiles.some((f) => /internal-shell/i.test(f))) {
+    throw new Error(
+      `Fixture 6 expected code-split lazy internal-shell chunk (>= 2 JS files), got ${jsFiles.length}: ${jsFiles.join(', ')}`
+    );
+  }
+  const indexHtml = readFileSync(join(fixtureDir, 'dist', 'index.html'), 'utf8');
+  if (
+    !/<script[^>]+src="\/admin\/assets\/[^"]+\.js"/i.test(indexHtml) ||
+    !/<link[^>]+href="\/admin\/assets\/[^"]+\.css"/i.test(indexHtml) ||
+    /\b(?:src|href)="\/assets\//i.test(indexHtml)
+  ) {
+    throw new Error(
+      `Fixture 6 dist/index.html failed strict base "/admin/" asset rewrite check: ${indexHtml.slice(0, 400)}`
+    );
+  }
+
+  const nodeSpecifierRe = /['"`]node:[a-z][a-z0-9_/-]*['"`]/i;
+  for (const jsFile of jsFiles) {
+    const source = readFileSync(join(assetsDir, jsFile), 'utf8');
+    const processIssues = findUnguardedProcessAccesses(source, jsFile);
+    if (processIssues.length > 0) {
+      const sample = processIssues
+        .slice(0, 3)
+        .map((i) => `${jsFile}:${i.line}:${i.column} (${i.text}: ${i.lineText})`)
+        .join('; ');
+      throw new Error(`Fixture 6 browser chunk ${jsFile} has ${processIssues.length} unguarded process access(es): ${sample}`);
+    }
+    const nodeMatch = nodeSpecifierRe.exec(source);
+    if (nodeMatch) {
+      throw new Error(`Fixture 6 browser chunk ${jsFile} leaked Node specifier ${nodeMatch[0]}`);
+    }
+  }
+
+  if (cssFiles.length === 0) {
+    throw new Error('Fixture 6 emitted zero CSS files under dist/assets/.');
+  }
+  const combinedCss = cssFiles.map((f) => readFileSync(join(assetsDir, f), 'utf8')).join('\n');
+  if (!combinedCss.includes('--abeta-surface') || !combinedCss.includes('--abeta-accent-hover')) {
+    throw new Error('Fixture 6 emitted CSS is missing --abeta-* tokens from @abeta.dev/ui/tokens-base.css.');
+  }
+  const expectedUtilities = [
+    ['@abeta.dev/push/dist', 'max-w-\\[calc\\(100vw-2rem\\)\\]'],
+    ['@abeta.dev/auth/dist', 'gap-2\\.5'],
+    ['@abeta.dev/auth/dist', 'min-h-\\[44px\\]'],
+    ['@abeta.dev/ui/dist/leaves/data-sheet', 'sm\\:shadow-\\[1px_0_0_0\\]'],
+    ['@abeta.dev/ui/dist/leaves/sidebar', '--sidebar-width'],
+    ['@abeta.dev/ui/dist/leaves/pdf-canvas', 'max-h-\\[70vh\\]'],
+    ['@abeta.dev/ui/dist/leaves/button', 'border-button-outline'],
+    ['@abeta.dev/ui/dist/leaves/card', 'text-card-foreground'],
+  ];
+  for (const [sourcePkg, expectedUtility] of expectedUtilities) {
+    if (!combinedCss.includes(expectedUtility)) {
+      throw new Error(
+        `Fixture 6 emitted CSS is missing scanned Tailwind v4 utility "${expectedUtility}" from ${sourcePkg}.`
+      );
+    }
+  }
+  console.log(
+    `✅ Fixture 6 Checks 3 & 4 passed: ${jsFiles.length} code-split JS chunks verified (${jsFiles.join(', ')}; 0 unguarded process, 0 node: leaks) + ${cssFiles.length} CSS file(s) with --abeta-* tokens & all ${expectedUtilities.length} per-package Tailwind v4 @source utilities.`
+  );
+}
+
+function verifyFixture6Ssr(fixtureDir) {
+  const ssrBuild = runCapture(
+    viteBin,
+    ['build', '--ssr', 'src/entry-server.tsx', '--outDir', 'dist-ssr'],
+    fixtureDir
+  );
+  if (FIXTURE6_FORBIDDEN_WARN_RE.test(ssrBuild.combined)) {
+    throw new Error(`Fixture 6 SSR build emitted forbidden warning:\n${ssrBuild.combined}`);
+  }
+  const expectedSsrMarkers = [
+    'Abeta Admin Gateway',
+    'Internal SSO Console',
+    'sidebar-wrapper',
+    'PDF document viewer',
+    'SSO audit ledger',
+    'AUD-1',
+    'ops@example.test',
+    'Third-party authentication options',
+    'Google',
+    'LinkedIn',
+    'Notifications',
+  ];
+  writeFileSync(
+    join(fixtureDir, 'verify-ssr.mjs'),
+    `import { existsSync } from 'node:fs';
+const ssrEntry = existsSync('./dist-ssr/entry-server.mjs')
+  ? './dist-ssr/entry-server.mjs'
+  : './dist-ssr/entry-server.js';
+const { render } = await import(ssrEntry);
+const html = render();
+if (typeof html !== 'string' || html.length === 0) {
+  throw new Error(\`Unexpected Fixture 6 Vite SSR output: \${String(html).slice(0, 400)}\`);
+}
+if (html.includes('PDF engine not configured')) {
+  throw new Error('Fixture 6 Vite SSR rendered fallback "PDF engine not configured" instead of PdfCanvasDocument.');
+}
+const expectedMarkers = ${JSON.stringify(expectedSsrMarkers)};
+const missingMarkers = expectedMarkers.filter((marker) => !html.includes(marker));
+if (missingMarkers.length > 0) {
+  throw new Error(\`Fixture 6 Vite SSR output missing markers [\${missingMarkers.join(', ')}]: \${html.slice(0, 400)}\`);
+}
+console.log(\`✅ Fixture 6 Check 5 passed: Vite SSR build + renderToString succeeded (\${html.length} chars, all \${expectedMarkers.length} SSR markers verified, zero DOM global crashes).\`);
+`
+  );
+  const ssrOut = run('node', ['verify-ssr.mjs'], fixtureDir, { timeout: 15_000 });
+  if (ssrOut.trim()) {
+    console.log(ssrOut.trim());
+  }
+}
+
+function runFixture6ViteTailwindSubpathSso(fixtureDir, localTarballs) {
+  installFixture6Deps(fixtureDir, localTarballs);
+  writeFixture6Config(fixtureDir);
+  writeFixture6StylesAndHtml(fixtureDir);
+  writeFixture6InternalShell(fixtureDir);
+  writeFixture6Entries(fixtureDir);
+  writeFixture6Typecheck(fixtureDir);
+
+  run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], fixtureDir);
+  console.log('✅ Fixture 6 Check 1 passed: tsc --noEmit --skipLibCheck false succeeded (incl. strict Plugin = abetaVitePlugin()).');
+
+  const clientBuild = runCapture(viteBin, ['build'], fixtureDir);
+  if (FIXTURE6_FORBIDDEN_WARN_RE.test(clientBuild.combined)) {
+    throw new Error(`Fixture 6 client build emitted forbidden warning:\n${clientBuild.combined}`);
+  }
+  console.log('✅ Fixture 6 Check 2 passed: Vite 8 client build (base: "/admin/" + @tailwindcss/vite + abetaVitePlugin() first) exited 0 with 0 directive/conflict warnings.');
+
+  verifyFixture6BuildArtifacts(fixtureDir);
+  verifyFixture6Ssr(fixtureDir);
 }
 
 function pack(cwd) {
@@ -1747,6 +2320,15 @@ console.log('✅ Fixture 5 passed: standalone @abeta.dev/talent + all 8 Base UI 
   );
   run('node', ['verify-ssr.mjs'], talentStandaloneFixture);
 
+  // ── Fixture 6: Dual-Surface Vite 8 + Tailwind CSS v4 + Subpath Internal SSO SPA ──
+  runFixture6ViteTailwindSubpathSso(viteTailwindSubpathSsoFixture, {
+    [corePackage.name]: coreTarball,
+    [uiPackage.name]: uiTarball,
+    [authPackage.name]: authTarball,
+    [pushPackage.name]: pushTarball,
+    [analyticsPackage.name]: analyticsTarball,
+  });
+
   const verifiedTarballs = [
     coreTarball,
     uiTarball,
@@ -1758,7 +2340,7 @@ console.log('✅ Fixture 5 passed: standalone @abeta.dev/talent + all 8 Base UI 
     mcpTarball,
     rootTarball,
   ].map((t) => basename(t));
-  console.log(`✅ Packed external consumers verified all 9 tarballs across 5 fixtures: ${verifiedTarballs.join(', ')}.`);
+  console.log(`✅ Packed external consumers verified all 9 tarballs across 6 fixtures: ${verifiedTarballs.join(', ')}.`);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

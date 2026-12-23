@@ -381,7 +381,7 @@ Machine-readable LLM documentation following the `llmstxt.org` specification is 
 ### 4. Runnable Starter Templates
 Copy-ready starter apps are now available under `examples/`:
 - `examples/nextjs-app-router` — Next.js App Router + Tailwind CSS v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui`.
-- `examples/vite-react-19` — Vite + React 19 with zero-Tailwind `@abeta.dev/ui/style.css`, `@abeta.dev/india/react`, and `@abeta.dev/talent`.
+- `examples/vite-react-19` — Vite 8 + React 19 + Tailwind CSS v4 (`@tailwindcss/vite`, `@abeta.dev/core/vite`, with zero-Tailwind `@abeta.dev/ui/style.css` fallback), `@abeta.dev/india/react`, and `@abeta.dev/talent`.
 
 ### 5. Synchronized Package Versions
 All scoped packages (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`) and legacy `@abeta.dev/react-libs` are synchronized at `0.21.0`.

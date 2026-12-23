@@ -136,6 +136,9 @@ jobs:
       - name: Verify Starter Templates (examples/*)
         run: npm run check:examples
 
+      - name: Verify Starter Template Production Build (vite-react-19)
+        run: npm run check:examples:build
+
   # ── 4. Validate Aggregate (Satisfies Branch Protection Check) ───────────────
   validate:
     name: validate

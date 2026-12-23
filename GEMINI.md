@@ -55,7 +55,7 @@ react-libs/
 │   └── mcp/       # @abeta.dev/mcp (Zero-dependency offline-first stdio MCP server & SDK: abeta-mcp)
 ├── examples/
 │   ├── nextjs-app-router/ # Next.js App Router + Tailwind v4 (@abeta.dev/ui/theme.css) + RSC @abeta.dev/india
-│   └── vite-react-19/     # Vite + React 19 zero-Tailwind (@abeta.dev/ui/style.css) + @abeta.dev/india + @abeta.dev/talent
+│   └── vite-react-19/     # Vite 8 + React 19 + Tailwind CSS v4 (@tailwindcss/vite, @abeta.dev/core/vite, with zero-Tailwind @abeta.dev/ui/style.css fallback) + @abeta.dev/india + @abeta.dev/talent
 ├── public/        # Static Storybook assets: llms.txt, llms-full.txt, context-graph.json, rag-chunks.jsonl, registry.json
 ├── skills/        # 9 modular package Agent Skills + 2 review skills (+ .skills/react-libs/SKILL.md)
 ├── src/           # Root omnibus implementation (100% backward compatibility surface)

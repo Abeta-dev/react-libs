@@ -1,27 +1,33 @@
+@import "tailwindcss";
+@import "@abeta.dev/ui/theme.css";
+
 /*
- * Optional application styles layered above `@layer react-libs`.
- * No Tailwind setup is needed because `@abeta.dev/ui/style.css` is precompiled.
+ * Tailwind CSS v4 `@source` directives resolve relative to this CSS file (`src/index.css`).
+ * Scanning individual `@abeta.dev/ui/dist/leaves/*` folders emits only utility classes used
+ * by imported UI primitives instead of the full component library.
+ */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/button";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/card";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/badge";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/dialog";
+@source "../node_modules/@abeta.dev/india/dist";
+@source "../node_modules/@abeta.dev/talent/dist";
+
+/*
+ * Alternative styling modes:
+ * 1. Host apps with custom `--color-accent`, `--font-sans`, or `oklch(...)` tokens:
+ *    swap `@import "@abeta.dev/ui/theme.css";` for `@import "@abeta.dev/ui/tokens-base.css";`
+ *    so Abeta surfaces bind through collision-free `--abeta-*` adapter variables.
+ * 2. Zero-Tailwind fallback:
+ *    remove `@tailwindcss/vite`, `@import "tailwindcss";`, `@import "@abeta.dev/ui/theme.css";`,
+ *    and `@source` lines, then add `import "@abeta.dev/ui/style.css";` once in `src/main.tsx`.
  */
 
-body {
-  margin: 0;
-  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
-}
-
-.starter-shell {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 2.5rem 1.5rem 4rem;
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.starter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.5rem;
-  align-items: start;
+@layer base {
+  body {
+    margin: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
 }

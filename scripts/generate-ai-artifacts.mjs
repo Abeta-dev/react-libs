@@ -793,8 +793,8 @@ function buildArtifacts() {
       id: 'vite-react-19',
       path: 'examples/vite-react-19',
       readme: 'examples/vite-react-19/README.md',
-      title: 'Vite + React 19 Zero-Tailwind Starter (@abeta.dev/ui/style.css)',
-      packages: ['@abeta.dev/ui', '@abeta.dev/india', '@abeta.dev/talent'],
+      title: 'Vite + React 19 Starter (@abeta.dev/*, Tailwind CSS v4 + Vite 6/7/8)',
+      packages: ['@abeta.dev/core', '@abeta.dev/ui', '@abeta.dev/india', '@abeta.dev/talent'],
     },
   ];
 

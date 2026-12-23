@@ -21,7 +21,7 @@ Install only the domain slice your application requires — zero monolithic depe
 
 | Package | Install | RSC / Client Compatibility | What's Inside |
 | :--- | :--- | :--- | :--- |
-| [**`@abeta.dev/core`**](https://www.npmjs.com/package/@abeta.dev/core) | `npm i @abeta.dev/core` | **RSC-safe** `.`, `./utils` · **Client** `./hooks` | Zero-Radix, zero-Lucide, zero-optional-peer pure utilities (`cn`, formatters, masking, universal validators `isValidEmail`/`isValidPhone`/`validateRequired`/`validatePositiveNumber`/`validateDateRange`/`validateTimeRange`/`validatePassword`, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, `buildCsv`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `parseCsv`, `normalizeCsvHeader`, `buildXlsxBlob`, BigInt `parseNonNeg`/`formatScaled`/`syncRangeText`, multi-currency `toMinor`/`fromMinor`/`formatMinorCurrency`, IANA TZ `toISO`/`isoToDateInput`/`dateInputToEndOfDayISO`, `createDebouncer`/`createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, `createOfflineRetryQueue`, SPA resilience `isChunkLoadError`/`createChunkRecoveryHandler`/`importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`/`buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`) and SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useDebouncedCallback`, `useIsMobile`, `lazyWithRetry`, `useConnectionQuality`, `useTableKeyboardNav`). |
+| [**`@abeta.dev/core`**](https://www.npmjs.com/package/@abeta.dev/core) | `npm i @abeta.dev/core` | **RSC-safe** `.`, `./utils`, `./media`, `./vite` · **Client** `./hooks` | Zero-Radix, zero-Lucide, zero-optional-peer pure utilities (`cn`, formatters, masking, universal validators `isValidEmail`/`isValidPhone`/`validateRequired`/`validatePositiveNumber`/`validateDateRange`/`validateTimeRange`/`validatePassword`, `safeHttpUrl`, `safeAllowedHostUrl`, `escapeHtml`, `buildCsv`, `buildTsv`, `downloadCsv`, `copyTextSafe`, `parseCsv`, `normalizeCsvHeader`, `buildXlsxBlob`, BigInt `parseNonNeg`/`formatScaled`/`syncRangeText`, multi-currency `toMinor`/`fromMinor`/`formatMinorCurrency`, IANA TZ `toISO`/`isoToDateInput`/`dateInputToEndOfDayISO`, `createDebouncer`/`createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, `createOfflineRetryQueue`, SPA resilience `isChunkLoadError`/`createChunkRecoveryHandler`/`importWithRetry`, `createVersionCacheEvictor`, `detectInAppWebView`/`buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates`, `createServerClockOffsetTracker`), zero-dep Vite 5/6/7/8 plugin (`./vite`: `abetaVitePlugin()` supporting Rollup `onwarn` and Vite 8 Rolldown `onLog`), and SSR-hydration-safe React 18/19 hooks (`useLocalStorage`, `usePWAInstall` + `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue`, `useKeyedAsyncResource`, `useMutationAction`, `useFocusTrap`, `useClickBackpressure`, `useDebounce`, `useDebouncedCallback`, `useIsMobile`, `lazyWithRetry`, `useConnectionQuality`, `useTableKeyboardNav`). |
 | [**`@abeta.dev/ui`**](https://www.npmjs.com/package/@abeta.dev/ui) | `npm i @abeta.dev/ui @abeta.dev/core` | **RSC-safe** `./utils` · **Client** `.`, `./hooks`, `./pdf`, `./pdf-canvas`, `./hooks/use-toast`, 132 per-leaf micro-bundles | Zero-Radix Tailwind CSS v4 + native/Base UI design system with **100% leaf export parity** (zero `@radix-ui/*` packages; single optional `@base-ui/react` peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. `./alert-dialog`, `./context-menu`, `./dropdown-menu`, `./hover-card`, `./menubar`, `./navigation-menu`, `./scroll-area`, `./sidebar`; isolated `./input-otp`, `./resizable`, `./sonner`; zero heavy optional peers in root `.`; 99 zero-dependency leaf subpaths; per-leaf `dist/leaves/<leaf>/` directories for scoped Tailwind v4 `@source`; every non-deprecated public UI component available as its own standalone leaf so no consumer ever has to import the root barrel), flagship `./data-sheet` Excel-like grid (`@tanstack/react-table` optional peer), isolated heavy optional-peer leaf subpaths (`./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`), CSP-safe sandboxed `./pdf` & `./pdf-canvas`, `@abeta.dev/ui/theme.css`, collision-free `@abeta.dev/ui/tokens-base.css`, and `@abeta.dev/ui/style.css` (see [`COMPATIBILITY.md`](./COMPATIBILITY.md)). |
 | [**`@abeta.dev/india`**](https://www.npmjs.com/package/@abeta.dev/india) | `npm i @abeta.dev/india` | **RSC & Server-Safe** `.` · **Client** `./react` | Zero-bloat Indian statutory validators (`validateGSTIN` with ISO/IEC 7064 Mod-36 checksum, `computeGSTINCheckDigit`, `isValidGSTINChecksum`, `validatePAN`, `validateIFSC`, `validateFSSAI`, `validatePincode`), exact BigInt integer-paise `calculateGstTdsPaise` (FY 2026-27 GST, TDS & Section 194R barter/benefit), `calculateGSTSplit` / `calculateTDS`, NPCI UPI URI engine, timezone-safe IST dates & exact-paise INR helpers (`todayIST`, `formatISTDate`, `rupeesToPaise`, `paiseToRupees`, `formatPaiseInr`, `formatInrCompact`, `CASH_80G_LIMIT_PAISE`, `isCashDonationOver80GCap`, `resolveIncomeTaxActLabel`), plus interactive `AmountSummaryCardIndia` & `UpiQrCard` (`./react`). |
 | [**`@abeta.dev/talent`**](https://www.npmjs.com/package/@abeta.dev/talent) | `npm i @abeta.dev/talent` | **Client** `.` (`'use client'`) | `ProofOfWorkCertificate` (print-ready verifiable credentials), `CheckpointRunner`, `DiagnosticQuiz`, `PipelineKanban`, `ProofOfWorkCard`, `MatchScoreGauge`, `RadarSweep`, and `SalaryRangeDisplay`. |
@@ -150,11 +150,14 @@ export function App() {
 }
 ```
 
+> [!TIP]
+> **Vite 5/6/7/8 + Tailwind CSS v4 & Dual-App Monorepos:** Add `abetaVitePlugin()` from `@abeta.dev/core/vite` to `vite.config.ts` (zero-dependency, `enforce: "post"`, supports both Vite 5–7 Rollup `onwarn` and Vite 8 Rolldown `onLog`) alongside `@tailwindcss/vite`. See the complete [Vite & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md) for public + internal SSO topologies, subpath `/admin/sw.js` push workers, and dev PDF workers.
+
 ### 3. Starter Templates & AI Coding Assistants
 
 - **Starter Templates**:
   - [`examples/nextjs-app-router`](./examples/nextjs-app-router) — Next.js App Router + Tailwind CSS v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui`
-  - [`examples/vite-react-19`](./examples/vite-react-19) — Vite + React 19 + zero-Tailwind `@abeta.dev/ui/style.css` + `@abeta.dev/india/react` + `@abeta.dev/talent`
+  - [`examples/vite-react-19`](./examples/vite-react-19) — Vite 6/7/8 + React 19 + `@abeta.dev/core/vite` (`abetaVitePlugin()`) + Tailwind CSS v4 (`@tailwindcss/vite` & per-leaf `@source`) + `lazyWithRetry` / `createChunkRecoveryHandler` + `@abeta.dev/ui` leaves + `@abeta.dev/india/react` + `@abeta.dev/talent` (with zero-Tailwind `@abeta.dev/ui/style.css` option)
 - **AI Coding Assistants, RAG Pipelines & External Context Graphs (Cursor, Claude Code, Copilot, Gemini CLI, LlamaIndex, LangChain, Neo4j, GraphRAG)**:
   - Concise index (`llmstxt.org`): [https://abeta-dev.github.io/react-libs/llms.txt](https://abeta-dev.github.io/react-libs/llms.txt) ([`public/llms.txt`](./public/llms.txt))
   - Complete single-file API & recipe reference: [https://abeta-dev.github.io/react-libs/llms-full.txt](https://abeta-dev.github.io/react-libs/llms-full.txt) ([`public/llms-full.txt`](./public/llms-full.txt))
@@ -181,6 +184,7 @@ const graph = await fetch("https://abeta-dev.github.io/react-libs/context-graph.
 3. [Installation & Peer Dependencies](#installation)
 4. [Quick Start & Subpath Reference](#quick-start--imports)
    - [Enterprise Integration Recipe](docs/recipes/full-app-integration.md)
+   - [Vite & Dual-App Architecture Recipe](docs/recipes/vite-and-dual-app-architecture.md)
    - [Subpath Reference Table](#subpath-reference-table)
    - [Tree-Shaking Scope & Standalone Primitives](#tree-shaking-scope--standalone-primitives)
    - [SSR Compatibility & Hydration Architecture](#ssr-compatibility--hydration-architecture)
@@ -266,6 +270,7 @@ The ecosystem exposes dedicated entry points across modular packages and the bac
 
 | Subpath / Export | Module Formats | SSR / RSC Compatibility | Purpose & Contents |
 |---|---|---|---|
+| `@abeta.dev/core/vite` | ESM (`import`), CJS (`require`) | **Node / Vite Config** | Zero-dependency Vite 5/6/7/8 plugin (`abetaVitePlugin()`, `createUseClientOnWarn`, `createUseClientOnLog`, `isUseClientDirectiveWarning`) filtering benign `'use client'` `MODULE_LEVEL_DIRECTIVE` notices across both Rollup (`onwarn`) and Vite 8 Rolldown (`onLog`). |
 | `@abeta.dev/ui` *(legacy: `@abeta.dev/react-libs`)* | ESM (`import`), CJS (`require`) | **Client Components** (`'use client'`) | Primary UI component library (accessible Tailwind UI components, primitives, forms, dialogs, charts, error boundaries, and hooks). SSR-compatible with browser APIs guarded inside lifecycle hooks. |
 | `@abeta.dev/ui/utils` *(legacy: `@abeta.dev/react-libs/utils`)* | ESM (`import`), CJS (`require`) | **RSC & Server-Safe** | Pure utility helpers (`cn`, formatters, masking, `safeHttpUrl`, `escapeHtml`, `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, zero-dep `buildXlsxBlob`, `extractErrorMessage`, `buildQueryString`, `parseContentDispositionFilename`, `createOfflineRetryQueue`). Zero DOM and zero React dependencies; safe in Next.js Server Components, Server Actions, Route Handlers, and Edge runtimes. |
 | `@abeta.dev/ui/hooks` | ESM (`import`), CJS (`require`) | **Client Hooks** (`'use client'`) | Lightweight pure React hooks subpath (`useFocusTrap`, `useKeyedAsyncResource`, `useMutationAction`, `useOfflineQueue`, `usePWAInstall`, `useClickBackpressure`, `useDebounce`, `useLocalStorage`, `useIsMobile`, `usePlatform`) with zero Radix UI, Base UI, Recharts, or Lucide overhead. |
@@ -455,8 +460,8 @@ export function CheckoutStandee() {
 
 The ecosystem provides two delivery strategies for styling and design tokens depending on your build system and Tailwind version:
 
-### 1. For Tailwind CSS v4 Applications
-Import the design system theme directly into your global CSS stylesheet (e.g. `src/index.css` or `app/globals.css`) and point `@source` to the installed `@abeta.dev/*` packages:
+### 1. For Tailwind CSS v4 Applications (Next.js App Router & Vite `@tailwindcss/vite`)
+Import the design system theme directly into your global CSS stylesheet (e.g. `src/index.css` or `app/globals.css`) and point CSS-file-relative `@source` directives to the installed `@abeta.dev/*` packages (in Vite 5/6/7/8, pair `@tailwindcss/vite` with `abetaVitePlugin()` from `@abeta.dev/core/vite` — see [Vite & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md)):
 
 ```css
 @import "tailwindcss";
@@ -466,6 +471,7 @@ Import the design system theme directly into your global CSS stylesheet (e.g. `s
 @source "../node_modules/@abeta.dev/india";
 @source "../node_modules/@abeta.dev/talent";
 @source "../node_modules/@abeta.dev/auth";
+@source "../node_modules/@abeta.dev/push";
 ```
 
 When importing only individual `@abeta.dev/ui/<leaf>` subpaths (instead of the root barrel), point `@source` at each leaf's dedicated `dist/leaves/<leaf>` directory so Tailwind CSS v4 scans only the utility classes used by those leaves without pulling in unused barrel/sidebar styles:
@@ -757,22 +763,26 @@ The library includes a client behavioral analytics engine with automated DOM tra
 > For a complete, production-ready recipe showing how to configure `AnalyticsProvider`, route tracking with `<PageViewTracker />`, click scoping with `<TrackArea />`, and multi-brand theming, see [Enterprise Integration Recipe](docs/recipes/full-app-integration.md).
 
 ```tsx
-import { initAnalytics, ConsoleAdapter, trackEvent } from "@abeta.dev/react-libs/analytics";
-import { AnalyticsProvider, useAnalytics } from "@abeta.dev/react-libs/analytics/react";
+import { initAnalytics, ConsoleAdapter } from "@abeta.dev/analytics";
+import { AnalyticsProvider, useAnalytics } from "@abeta.dev/analytics/react";
+
+const isDev =
+  Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+  (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
 // Initialize analytics globally (pure engine — RSC/Server-safe)
-initAnalytics({
+const analytics = initAnalytics({
   autoTrackDom: true,
   batchSize: 10,
   flushIntervalMs: 5000,
   adapters: [new ConsoleAdapter()],
   globalMetadata: {
-    environment: process.env.NODE_ENV,
+    environment: isDev ? "development" : "production",
   },
 });
 
 // Explicit event tracking
-trackEvent("order_submitted", { orderId: "12345", total: 4999 });
+analytics.track("order_submitted", { orderId: "12345", total: 4999 });
 ```
 
 For browser runtime resilience, `@abeta.dev/analytics` also exports `createRuntimeErrorWatchdog(config)` for burst-throttled capture of `window.onerror`, `unhandledrejection`, `recordApiError`, and optional `> 1500ms` main-thread freeze detection flushed via `sendBeacon` / `fetch`.
