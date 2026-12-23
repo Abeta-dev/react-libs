@@ -7,6 +7,10 @@ import { cn } from "../lib/utils";
 const EVENT_HANDLER_RE = /^on[A-Z]/;
 const BLOCKED_PROP_KEYS = /*#__PURE__*/ new Set(["__proto__", "constructor", "prototype"]);
 
+/** SSR-safe layout effect that avoids React server-rendering warnings. */
+export const useIsomorphicLayoutEffect: typeof React.useEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 type PossibleRef<T> = React.Ref<T> | undefined;
 type CleanupFn = () => void;
 type GenericEventHandler = (...args: unknown[]) => unknown;
@@ -98,22 +102,54 @@ function isPlainStyleObject(value: unknown): value is React.CSSProperties {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+type BaseUiPreventableEvent = {
+  preventBaseUIHandler?: (() => void) | undefined;
+  baseUIHandlerPrevented?: boolean | undefined;
+};
+
 function mergeEventHandlers(
   slotHandler: GenericEventHandler,
-  childHandler: GenericEventHandler
+  childHandler: GenericEventHandler,
+  respectBaseUiPrevent = false
 ): GenericEventHandler {
   return (...args: unknown[]) => {
-    const result = childHandler(...args);
-    slotHandler(...args);
+    const evt = respectBaseUiPrevent
+      ? (args.at(0) as BaseUiPreventableEvent | null | undefined)
+      : undefined;
+    let prevented = false;
+    let shimmed = false;
+    if (evt && typeof evt === "object" && typeof evt.preventBaseUIHandler !== "function") {
+      shimmed = true;
+      evt.preventBaseUIHandler = () => {
+        prevented = true;
+        evt.baseUIHandlerPrevented = true;
+      };
+    }
+    let result: unknown;
+    try {
+      result = childHandler(...args);
+    } finally {
+      if (shimmed && evt) {
+        delete evt.preventBaseUIHandler;
+      }
+    }
+    if (!prevented && !evt?.baseUIHandlerPrevented) {
+      slotHandler(...args);
+    }
     return result;
   };
 }
 
-function mergeEventProp(slotValue: unknown, childValue: unknown): unknown {
+function mergeEventProp(
+  slotValue: unknown,
+  childValue: unknown,
+  respectBaseUiPrevent = false
+): unknown {
   if (typeof slotValue === "function" && typeof childValue === "function") {
     return mergeEventHandlers(
       slotValue as GenericEventHandler,
-      childValue as GenericEventHandler
+      childValue as GenericEventHandler,
+      respectBaseUiPrevent
     );
   }
   return childValue !== undefined ? childValue : slotValue;
@@ -135,10 +171,11 @@ function mergeClassNameProp(slotValue: unknown, childValue: unknown): unknown {
 function mergeSingleProp(
   propName: string,
   slotValue: unknown,
-  childValue: unknown
+  childValue: unknown,
+  respectBaseUiPrevent = false
 ): unknown {
   if (EVENT_HANDLER_RE.test(propName)) {
-    return mergeEventProp(slotValue, childValue);
+    return mergeEventProp(slotValue, childValue, respectBaseUiPrevent);
   }
   if (propName === "style") {
     return mergeStyleProp(slotValue, childValue);
@@ -158,7 +195,8 @@ function mergeSingleProp(
  */
 export function mergeProps(
   slotProps: Record<string, unknown>,
-  childProps: Record<string, unknown>
+  childProps: Record<string, unknown>,
+  respectBaseUiPrevent = false
 ): Record<string, unknown> {
   const keys = new Set<string>([
     ...Object.keys(slotProps),
@@ -170,7 +208,10 @@ export function mergeProps(
     if (BLOCKED_PROP_KEYS.has(propName)) continue;
     const slotValue = getOwnPropValue(slotProps, propName);
     const childValue = getOwnPropValue(childProps, propName);
-    entries.push([propName, mergeSingleProp(propName, slotValue, childValue)]);
+    entries.push([
+      propName,
+      mergeSingleProp(propName, slotValue, childValue, respectBaseUiPrevent),
+    ]);
   }
 
   return Object.fromEntries(entries);

@@ -34,12 +34,13 @@ export interface AlertDialogTriggerProps
     AsChildRenderProps<Record<string, unknown>, AlertDialogPrimitive.Trigger.State> {}
 
 const AlertDialogTrigger = React.forwardRef<HTMLButtonElement, AlertDialogTriggerProps>(
-  ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <AlertDialogPrimitive.Trigger
         ref={ref}
         render={resolved.render as AlertDialogPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as AlertDialogPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >

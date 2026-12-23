@@ -11,9 +11,24 @@ import {
   openDataState,
   resolveBaseUiRender,
   resolveBaseUiStateRender,
+  resolveOpenDivRender,
   resolveOpenTriggerRender,
   wrapValueChange,
 } from "../internal/base-ui-compat";
+
+const NavigationMenuOpenContext = React.createContext(false);
+
+function getNavigationMotionProps(
+  state: NavigationMenuPrimitive.Content.State
+): Record<string, unknown> | undefined {
+  if (state.activationDirection === "left") {
+    return { "data-motion": state.open ? "from-start" : "to-start" };
+  }
+  if (state.activationDirection === "right") {
+    return { "data-motion": state.open ? "from-end" : "to-end" };
+  }
+  return undefined;
+}
 
 export interface NavigationMenuProps
   extends Omit<
@@ -36,6 +51,8 @@ const NavigationMenu = React.forwardRef<HTMLElement, NavigationMenuProps>(
     {
       className,
       children,
+      value,
+      defaultValue,
       onValueChange,
       delayDuration,
       skipDelayDuration: _skipDelayDuration,
@@ -45,25 +62,41 @@ const NavigationMenu = React.forwardRef<HTMLElement, NavigationMenuProps>(
     },
     ref
   ) => {
-    const handleValueChange = React.useMemo(
+    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultValue != null);
+    const isControlled = value !== undefined;
+    const isOpen = isControlled ? value != null : uncontrolledOpen;
+    const wrappedValueChange = React.useMemo(
       () => wrapValueChange(onValueChange),
       [onValueChange]
     );
+    const handleValueChange = React.useCallback(
+      (next: string | null, details: NavigationMenuPrimitive.Root.ChangeEventDetails) => {
+        if (!isControlled) {
+          setUncontrolledOpen(next != null);
+        }
+        wrappedValueChange?.(next, details);
+      },
+      [isControlled, wrappedValueChange]
+    );
     const resolvedDelay = delay ?? delayDuration;
     return (
-      <NavigationMenuPrimitive.Root
-        ref={ref}
-        {...(resolvedDelay !== undefined ? { delay: resolvedDelay } : {})}
-        {...(handleValueChange !== undefined ? { onValueChange: handleValueChange } : {})}
-        className={cn(
-          "relative z-10 flex max-w-max flex-1 items-center justify-center",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        {viewport && <NavigationMenuViewport />}
-      </NavigationMenuPrimitive.Root>
+      <NavigationMenuOpenContext.Provider value={isOpen}>
+        <NavigationMenuPrimitive.Root
+          ref={ref}
+          {...(value !== undefined ? { value } : {})}
+          {...(defaultValue !== undefined ? { defaultValue } : {})}
+          {...(resolvedDelay !== undefined ? { delay: resolvedDelay } : {})}
+          onValueChange={handleValueChange}
+          className={cn(
+            "relative z-10 flex max-w-max flex-1 items-center justify-center",
+            className
+          )}
+          {...props}
+        >
+          {children}
+          {viewport && <NavigationMenuViewport />}
+        </NavigationMenuPrimitive.Root>
+      </NavigationMenuOpenContext.Provider>
     );
   }
 );
@@ -95,20 +128,22 @@ export interface NavigationMenuTriggerProps
     AsChildRenderProps<Record<string, unknown>, NavigationMenuPrimitive.Trigger.State> {}
 
 const NavigationMenuTrigger = React.forwardRef<HTMLButtonElement, NavigationMenuTriggerProps>(
-  ({ className, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ className, children, asChild, render, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <NavigationMenuPrimitive.Trigger
         ref={ref}
         render={resolved.render as NavigationMenuPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as NavigationMenuPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(navigationMenuTriggerStyle(), "group", className)}
         {...props}
       >
-        {resolved.children}
-        {!asChild && (
+        {asChild ? (
+          resolved.children
+        ) : (
           <>
-            {" "}
+            {resolved.children}{" "}
             <ChevronDown
               className="relative top-[1px] ml-1 h-3 w-3 transition duration-300 group-data-[state=open]:rotate-180"
               aria-hidden="true"
@@ -130,13 +165,17 @@ export interface NavigationMenuContentProps
 const NavigationMenuContent = React.forwardRef<HTMLDivElement, NavigationMenuContentProps>(
   ({ className, forceMount, keepMounted, asChild, render, children, ...props }, ref) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiStateRender({
+    const resolved = resolveBaseUiStateRender<
+      Record<string, unknown>,
+      NavigationMenuPrimitive.Content.State
+    >({
       asChild,
       render,
       children,
       defaultNativeButton: false,
       defaultTag: "div",
       getDataState: openDataState,
+      getExtraProps: getNavigationMotionProps,
     });
     return (
       <NavigationMenuPrimitive.Content
@@ -144,7 +183,7 @@ const NavigationMenuContent = React.forwardRef<HTMLDivElement, NavigationMenuCon
         render={resolved.render as NavigationMenuPrimitive.Content.Props["render"]}
         {...(resolvedKeepMounted !== undefined ? { keepMounted: resolvedKeepMounted } : {})}
         className={cn(
-          "left-0 top-0 w-full data-[motion^=from-]:animate-in data-[motion^=to-]:animate-out data-[motion^=from-]:fade-in data-[motion^=to-]:fade-out data-[motion=from-end]:slide-in-from-right-52 data-[motion=from-start]:slide-in-from-left-52 data-[motion=to-end]:slide-out-to-right-52 data-[motion=to-start]:slide-out-to-left-52 md:w-auto",
+          "left-0 top-0 w-full data-[state=open]:animate-in data-[state=closed]:animate-out data-[motion^=from-]:animate-in data-[motion^=to-]:animate-out data-[motion^=from-]:fade-in data-[motion^=to-]:fade-out data-[motion=from-end]:slide-in-from-right-52 data-[motion=from-start]:slide-in-from-left-52 data-[motion=to-end]:slide-out-to-right-52 data-[motion=to-start]:slide-out-to-left-52 md:w-auto",
           className
         )}
         {...props}
@@ -186,43 +225,54 @@ NavigationMenuLink.displayName = "NavigationMenuLink";
 const NavigationMenuViewport = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Viewport>
->(({ className, ...props }, ref) => (
-  <NavigationMenuPrimitive.Portal>
-    <NavigationMenuPrimitive.Positioner
-      sideOffset={6}
-      align="start"
-      className="z-50"
-    >
-      <NavigationMenuPrimitive.Popup
-        render={<div />}
-        className={cn(
-          "origin-top-center relative mt-1.5 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow data-[open]:animate-in data-[closed]:animate-out data-[closed]:zoom-out-95 data-[open]:zoom-in-90 md:w-auto",
-          className
-        )}
+>(({ className, ...props }, ref) => {
+  const popupResolved = resolveOpenDivRender<
+    Record<string, unknown>,
+    NavigationMenuPrimitive.Popup.State
+  >({});
+  return (
+    <NavigationMenuPrimitive.Portal>
+      <NavigationMenuPrimitive.Positioner
+        sideOffset={6}
+        align="start"
+        className="z-50"
       >
-        <NavigationMenuPrimitive.Viewport ref={ref} {...props} />
-      </NavigationMenuPrimitive.Popup>
-    </NavigationMenuPrimitive.Positioner>
-  </NavigationMenuPrimitive.Portal>
-));
+        <NavigationMenuPrimitive.Popup
+          render={popupResolved.render as NavigationMenuPrimitive.Popup.Props["render"]}
+          className={cn(
+            "origin-top-center relative mt-1.5 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-90 md:w-auto",
+            className
+          )}
+        >
+          <NavigationMenuPrimitive.Viewport ref={ref} {...props} />
+        </NavigationMenuPrimitive.Popup>
+      </NavigationMenuPrimitive.Positioner>
+    </NavigationMenuPrimitive.Portal>
+  );
+});
 NavigationMenuViewport.displayName = "NavigationMenuViewport";
 
 const NavigationMenuIndicator = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    data-slot="navigation-menu-indicator"
-    className={cn(
-      "top-full z-[1] flex h-1.5 items-end justify-center overflow-hidden data-[state=visible]:animate-in data-[state=hidden]:animate-out data-[state=hidden]:fade-out data-[state=visible]:fade-in",
-      className
-    )}
-    {...props}
-  >
-    <div className="relative top-[60%] h-2 w-2 rotate-45 rounded-tl-sm bg-border shadow-md" />
-  </div>
-));
+>(({ className, ...props }, ref) => {
+  const isOpen = React.useContext(NavigationMenuOpenContext);
+  return (
+    <div
+      ref={ref}
+      hidden={!isOpen}
+      data-slot="navigation-menu-indicator"
+      data-state={isOpen ? "visible" : "hidden"}
+      className={cn(
+        "top-full z-[1] flex h-1.5 items-end justify-center overflow-hidden data-[state=visible]:animate-in data-[state=hidden]:animate-out data-[state=hidden]:fade-out data-[state=visible]:fade-in",
+        className
+      )}
+      {...props}
+    >
+      <div className="relative top-[60%] h-2 w-2 rotate-45 rounded-tl-sm bg-border shadow-md" />
+    </div>
+  );
+});
 NavigationMenuIndicator.displayName = "NavigationMenuIndicator";
 
 export {

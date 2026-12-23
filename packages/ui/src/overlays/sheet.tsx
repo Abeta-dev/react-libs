@@ -36,12 +36,13 @@ export interface SheetTriggerProps
     AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Trigger.State> {}
 
 const SheetTrigger = React.forwardRef<HTMLButtonElement, SheetTriggerProps>(
-  ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <SheetPrimitive.Trigger
         ref={ref}
         render={resolved.render as SheetPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as SheetPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >
@@ -159,13 +160,17 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           {...focusBridge}
           {...popupProps}
         >
-          {!allProps.asChild && (
-            <SheetPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
-              <X className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">{closeLabel}</span>
-            </SheetPrimitive.Close>
+          {allProps.asChild ? (
+            resolved.children
+          ) : (
+            <>
+              <SheetPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+                <X className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{closeLabel}</span>
+              </SheetPrimitive.Close>
+              {resolved.children}
+            </>
           )}
-          {resolved.children}
         </SheetPrimitive.Popup>
       </SheetPortal>
     );

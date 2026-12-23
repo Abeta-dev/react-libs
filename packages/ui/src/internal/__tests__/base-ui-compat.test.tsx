@@ -252,4 +252,37 @@ describe("base-ui-compat adapter utilities", () => {
     expect(container.querySelector("a")).toHaveAttribute("data-state", "open");
     expect(container.querySelector("a")).toHaveAttribute("data-slot", "link-trigger");
   });
+
+  it("supports preventBaseUIHandler inside element render props and merges defaultProps className/style", () => {
+    const baseClick = vi.fn();
+    const renderer = createStateRender<Record<string, unknown>, { open: boolean }>({
+      defaultTag: "button",
+      render: (
+        <button
+          type="button"
+          className="child-cls"
+          onClick={(event) => {
+            (event as React.MouseEvent & { preventBaseUIHandler: () => void }).preventBaseUIHandler();
+          }}
+        >
+          Stop Base UI
+        </button>
+      ),
+      getDataState: openDataState,
+      defaultProps: { className: "default-cls", style: { margin: "2px" } },
+    });
+
+    const { getByRole } = render(
+      renderer({ className: "base-cls", style: { padding: "4px" }, onClick: baseClick }, { open: true })
+    );
+    const btn = getByRole("button", { name: "Stop Base UI" });
+    expect(btn.className).toContain("default-cls");
+    expect(btn.className).toContain("base-cls");
+    expect(btn.className).toContain("child-cls");
+    expect(btn.style.margin).toBe("2px");
+    expect(btn.style.padding).toBe("4px");
+
+    fireEvent.click(btn);
+    expect(baseClick).not.toHaveBeenCalled();
+  });
 });

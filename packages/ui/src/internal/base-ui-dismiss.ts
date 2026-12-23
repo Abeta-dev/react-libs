@@ -6,6 +6,7 @@ import {
   type BaseUiRenderFn,
   type BaseUiRenderProp,
   resolveOpenDivRender,
+  useIsomorphicLayoutEffect,
   wrapBoolChange,
 } from "./base-ui-compat";
 
@@ -34,16 +35,44 @@ export const OverlayDismissGuardsContext = /*#__PURE__*/ React.createContext<Ove
   null
 );
 
+const EVENT_META_KEYS = ["target", "currentTarget", "relatedTarget", "key", "code"] as const;
+
+function buildCancelableGuardEvent(rawEvent: Event | undefined, fallbackType: string): Event {
+  if (rawEvent?.cancelable) return rawEvent;
+  const type = rawEvent?.type || fallbackType;
+  const wrapped =
+    typeof CustomEvent === "function"
+      ? new CustomEvent(type, {
+          cancelable: true,
+          detail: rawEvent ? { originalEvent: rawEvent } : undefined,
+        })
+      : new Event(type, { cancelable: true });
+  if (rawEvent) {
+    for (const key of EVENT_META_KEYS) {
+      const value = Reflect.get(rawEvent, key);
+      if (value !== undefined) {
+        try {
+          Object.defineProperty(wrapped, key, {
+            value,
+            configurable: true,
+            enumerable: true,
+          });
+        } catch {
+          // Ignore non-configurable event properties in exotic runtimes
+        }
+      }
+    }
+  }
+  return wrapped;
+}
+
 function runGuard(
   guard: ((event: never) => void) | undefined,
   rawEvent: Event | undefined,
   fallbackType: string
 ): boolean {
   if (!guard) return false;
-  const event =
-    rawEvent?.cancelable
-      ? rawEvent
-      : new Event(rawEvent?.type || fallbackType, { cancelable: true });
+  const event = buildCancelableGuardEvent(rawEvent, fallbackType);
   (guard as (event: Event) => void)(event);
   return event.defaultPrevented;
 }
@@ -68,9 +97,9 @@ export function useOverlayDismissRoot<
         if (reason === "escape-key") {
           canceled = runGuard(g.onEscapeKeyDown, event, "keydown");
         } else if (reason === "outside-press") {
-          canceled =
-            runGuard(g.onPointerDownOutside, event, "pointerdown") ||
-            runGuard(g.onInteractOutside, event, "pointerdown");
+          const pointerCanceled = runGuard(g.onPointerDownOutside, event, "pointerdown");
+          const interactCanceled = runGuard(g.onInteractOutside, event, "pointerdown");
+          canceled = pointerCanceled || interactCanceled;
         } else if (reason === "focus-out") {
           canceled = runGuard(g.onInteractOutside, event, "focusout");
         }
@@ -151,7 +180,7 @@ export function useOverlayPopupCompat<
   } = props;
 
   const guardsRef = React.useContext(OverlayDismissGuardsContext);
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!guardsRef) return undefined;
     guardsRef.current = { onEscapeKeyDown, onPointerDownOutside, onInteractOutside };
     return () => {
@@ -159,8 +188,14 @@ export function useOverlayPopupCompat<
     };
   }, [guardsRef, onEscapeKeyDown, onPointerDownOutside, onInteractOutside]);
 
-  const resolvedInitial = resolveFocusCb(initialFocus, onOpenAutoFocus, "abeta.openAutoFocus");
-  const resolvedFinal = resolveFocusCb(finalFocus, onCloseAutoFocus, "abeta.closeAutoFocus");
+  const resolvedInitial = React.useMemo(
+    () => resolveFocusCb(initialFocus, onOpenAutoFocus, "abeta.openAutoFocus"),
+    [initialFocus, onOpenAutoFocus]
+  );
+  const resolvedFinal = React.useMemo(
+    () => resolveFocusCb(finalFocus, onCloseAutoFocus, "abeta.closeAutoFocus"),
+    [finalFocus, onCloseAutoFocus]
+  );
 
   type ResolvedState = ExtractRenderState<NonNullable<T["render"]>>;
   return {

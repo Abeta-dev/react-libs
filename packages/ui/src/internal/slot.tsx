@@ -2,7 +2,13 @@
 
 import * as React from "react";
 
-import { composeRefs, getElementRef, mergeProps, useComposedRef } from "./slot-utils";
+import {
+  composeRefs,
+  getElementRef,
+  mergeProps,
+  useComposedRef,
+  useIsomorphicLayoutEffect,
+} from "./slot-utils";
 
 const SLOTTABLE_SYMBOL = Symbol("abeta.slottable");
 
@@ -107,5 +113,6 @@ export {
   getElementRef,
   useComposedRef,
   useComposedRef as useComposedRefs,
+  useIsomorphicLayoutEffect,
   mergeProps,
 };

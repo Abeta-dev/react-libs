@@ -7,8 +7,10 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
-  openDataState,
+  extractPositionerProps,
+  mergeCssVarStyle,
   resolveBaseUiStateRender,
+  resolveOpenDivRender,
   resolveOpenTriggerRender,
   wrapBoolChange,
   wrapValueChange,
@@ -144,12 +146,13 @@ export interface SelectTriggerProps
     AsChildRenderProps<Record<string, unknown>, SelectPrimitive.Trigger.State> {}
 
 const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  ({ className, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ className, children, asChild, render, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <SelectPrimitive.Trigger
         ref={ref}
         render={resolved.render as SelectPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as SelectPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         className={cn(
           "group flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background",
@@ -162,14 +165,18 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
         )}
         {...props}
       >
-        {resolved.children}
-        {!asChild && (
-          <SelectPrimitive.Icon className="shrink-0">
-            <ChevronDown
-              className="h-4 w-4 shrink-0 opacity-50 transition-transform duration-200 group-data-[state=open]:rotate-180"
-              aria-hidden="true"
-            />
-          </SelectPrimitive.Icon>
+        {asChild ? (
+          resolved.children
+        ) : (
+          <>
+            {resolved.children}
+            <SelectPrimitive.Icon className="shrink-0">
+              <ChevronDown
+                className="h-4 w-4 shrink-0 opacity-50 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                aria-hidden="true"
+              />
+            </SelectPrimitive.Icon>
+          </>
         )}
       </SelectPrimitive.Trigger>
     );
@@ -214,6 +221,10 @@ export interface SelectContentProps
   sideOffset?: SelectPrimitive.Positioner.Props["sideOffset"];
   alignOffset?: SelectPrimitive.Positioner.Props["alignOffset"];
   collisionPadding?: SelectPrimitive.Positioner.Props["collisionPadding"];
+  collisionBoundary?: SelectPrimitive.Positioner.Props["collisionBoundary"];
+  collisionAvoidance?: SelectPrimitive.Positioner.Props["collisionAvoidance"];
+  /** Radix-compatible flag disabling collision flipping/shifting when `false`. */
+  avoidCollisions?: boolean | undefined;
   keepMounted?: boolean | undefined;
   forceMount?: boolean | undefined;
 }
@@ -225,27 +236,33 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
       style,
       children,
       position = "popper",
-      side,
-      align,
-      sideOffset = 4,
-      alignOffset,
-      collisionPadding,
       keepMounted,
       forceMount,
       asChild,
       render,
-      ...props
+      ...rawProps
     },
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiStateRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-      defaultTag: "div",
-      getDataState: openDataState,
+    const { positionerProps, restProps } = extractPositionerProps(rawProps, { sideOffset: 4 });
+    const isAsChildShell =
+      Boolean(asChild) &&
+      render === undefined &&
+      React.isValidElement<{ children?: React.ReactNode }>(children) &&
+      children.type !== React.Fragment;
+    const shellRender = isAsChildShell
+      ? React.cloneElement(children as React.ReactElement<{ children?: React.ReactNode }>, {
+          children: undefined,
+        })
+      : render;
+    const listChildren = isAsChildShell
+      ? (children as React.ReactElement<{ children?: React.ReactNode }>).props.children
+      : children;
+    const resolved = resolveOpenDivRender({
+      asChild: false,
+      render: shellRender,
+      children: listChildren,
       defaultProps: { "data-slot": "select-content" },
     });
 
@@ -260,10 +277,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
             "--radix-select-trigger-width": "var(--anchor-width)",
           };
 
-    const mergedStyle: React.CSSProperties | ((state: SelectPrimitive.Popup.State) => React.CSSProperties | undefined) =
-      typeof style === "function"
-        ? (state) => ({ ...popperStyleVars, ...style(state) } as React.CSSProperties)
-        : ({ ...popperStyleVars, ...style } as React.CSSProperties);
+    const mergedStyle = mergeCssVarStyle(style, popperStyleVars);
 
     return (
       <SelectPrimitive.Portal
@@ -271,12 +285,8 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
       >
         <SelectPrimitive.Positioner
           alignItemWithTrigger={position !== "popper"}
-          sideOffset={sideOffset}
           className="z-[100]"
-          {...(side !== undefined ? { side } : {})}
-          {...(align !== undefined ? { align } : {})}
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
-          {...(collisionPadding !== undefined ? { collisionPadding } : {})}
+          {...(positionerProps as Partial<SelectPrimitive.Positioner.Props>)}
         >
           <SelectPrimitive.Popup
             ref={ref}
@@ -294,7 +304,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
               className
             )}
             style={mergedStyle}
-            {...props}
+            {...restProps}
           >
             <SelectScrollUpButton />
             <SelectPrimitive.List
@@ -324,35 +334,62 @@ const SelectLabel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
 SelectLabel.displayName = "SelectLabel";
 
 export interface SelectItemProps
-  extends Omit<React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>, "value"> {
+  extends Omit<React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>, "value" | "render">,
+    AsChildRenderProps<Record<string, unknown>, SelectPrimitive.Item.State> {
   value: string;
 }
 
+function selectItemDataState(state: SelectPrimitive.Item.State): "checked" | "unchecked" {
+  return state.selected ? "checked" : "unchecked";
+}
+
 const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
-  ({ className, children, ...props }, ref) => (
-    <SelectPrimitive.Item
-      ref={ref}
-      className={cn(
-        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none",
-        "transition-colors duration-100",
-        "focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground",
-        "data-[highlighted]:bg-abeta-accent-hover data-[highlighted]:text-abeta-accent-hover-foreground",
-        "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        "[&>span]:truncate",
-        className
-      )}
-      {...props}
-    >
-      <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <Check className="h-4 w-4" aria-hidden="true" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
-      <SelectPrimitive.ItemText>
-        <span className="block truncate w-full pr-1">{children}</span>
-      </SelectPrimitive.ItemText>
-    </SelectPrimitive.Item>
-  )
+  ({ className, children, asChild, render, nativeButton, ...props }, ref) => {
+    const resolved = resolveBaseUiStateRender<
+      Record<string, unknown>,
+      SelectPrimitive.Item.State
+    >({
+      asChild,
+      render,
+      children,
+      nativeButton,
+      defaultNativeButton: false,
+      defaultTag: "div",
+      getDataState: selectItemDataState,
+    });
+    return (
+      <SelectPrimitive.Item
+        ref={ref}
+        render={resolved.render as SelectPrimitive.Item.Props["render"]}
+        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
+        className={cn(
+          "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none",
+          "transition-colors duration-100",
+          "focus:bg-abeta-accent-hover focus:text-abeta-accent-hover-foreground",
+          "data-[highlighted]:bg-abeta-accent-hover data-[highlighted]:text-abeta-accent-hover-foreground",
+          "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+          "[&>span]:truncate",
+          className
+        )}
+        {...props}
+      >
+        {asChild ? (
+          resolved.children
+        ) : (
+          <>
+            <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
+              <SelectPrimitive.ItemIndicator>
+                <Check className="h-4 w-4" aria-hidden="true" />
+              </SelectPrimitive.ItemIndicator>
+            </span>
+            <SelectPrimitive.ItemText>
+              <span className="block truncate w-full pr-1">{resolved.children}</span>
+            </SelectPrimitive.ItemText>
+          </>
+        )}
+      </SelectPrimitive.Item>
+    );
+  }
 );
 SelectItem.displayName = "SelectItem";
 

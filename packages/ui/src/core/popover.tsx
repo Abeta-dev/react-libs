@@ -5,7 +5,13 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { cn } from "../lib/utils";
 import { Slot, useComposedRef } from "../internal/slot";
-import { type AsChildRenderProps, resolveCloseButtonBinding, resolveOpenTriggerRender } from "../internal/base-ui-compat";
+import {
+  type AsChildRenderProps,
+  extractPositionerProps,
+  mergeCssVarStyle,
+  resolveCloseButtonBinding,
+  resolveOpenTriggerRender,
+} from "../internal/base-ui-compat";
 import { type OverlayDismissCompatProps, OverlayDismissGuardsContext, useOverlayDismissRoot, useOverlayPopupCompat } from "../internal/base-ui-dismiss";
 
 interface PopoverAnchorContextValue {
@@ -50,12 +56,13 @@ export interface PopoverTriggerProps
     AsChildRenderProps<Record<string, unknown>, PopoverPrimitive.Trigger.State> {}
 
 const PopoverTrigger = React.forwardRef<HTMLButtonElement, PopoverTriggerProps>(
-  ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <PopoverPrimitive.Trigger
         ref={ref}
         render={resolved.render as PopoverPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as PopoverPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >
@@ -127,6 +134,9 @@ export interface PopoverContentProps
   alignOffset?: PopoverPrimitive.Positioner.Props["alignOffset"];
   collisionPadding?: PopoverPrimitive.Positioner.Props["collisionPadding"];
   collisionBoundary?: PopoverPrimitive.Positioner.Props["collisionBoundary"];
+  collisionAvoidance?: PopoverPrimitive.Positioner.Props["collisionAvoidance"];
+  /** Radix-compatible flag disabling collision flipping/shifting when `false`. */
+  avoidCollisions?: boolean | undefined;
   sticky?: PopoverPrimitive.Positioner.Props["sticky"];
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
   /** Keep the portal mounted when closed (Base UI native prop). */
@@ -137,42 +147,21 @@ export interface PopoverContentProps
 }
 
 const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
-  (
-    {
-      className,
-      style,
-      align = "start",
-      sideOffset = 4,
-      side,
-      alignOffset,
-      collisionPadding,
-      collisionBoundary,
-      sticky,
-      anchor,
-      keepMounted,
-      forceMount,
-      container,
-      ...allProps
-    },
-    ref
-  ) => {
+  ({ className, style, anchor, keepMounted, forceMount, container, ...rawProps }, ref) => {
     const ctx = React.useContext(PopoverAnchorContext);
     const resolvedAnchor = anchor ?? ctx?.anchorEl ?? undefined;
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const { focusBridge, resolved, popupProps } = useOverlayPopupCompat(allProps, {
+    const { positionerProps, restProps } = extractPositionerProps(rawProps, {
+      align: "start",
+      sideOffset: 4,
+    });
+    const { focusBridge, resolved, popupProps } = useOverlayPopupCompat(restProps, {
       "data-slot": "popover-content",
     });
 
-    const mergedStyle: React.CSSProperties | ((state: PopoverPrimitive.Popup.State) => React.CSSProperties | undefined) =
-      typeof style === "function"
-        ? (state) => ({
-            "--radix-popover-trigger-width": "var(--anchor-width)",
-            ...style(state),
-          } as React.CSSProperties)
-        : ({
-            "--radix-popover-trigger-width": "var(--anchor-width)",
-            ...style,
-          } as React.CSSProperties);
+    const mergedStyle = mergeCssVarStyle(style, {
+      "--radix-popover-trigger-width": "var(--anchor-width)",
+    });
 
     return (
       <PopoverPrimitive.Portal
@@ -181,14 +170,8 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
       >
         <PopoverPrimitive.Positioner
           data-slot="popover-positioner"
-          align={align}
-          sideOffset={sideOffset}
           className="z-50 outline-none"
-          {...(side !== undefined ? { side } : {})}
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
-          {...(collisionPadding !== undefined ? { collisionPadding } : {})}
-          {...(collisionBoundary !== undefined ? { collisionBoundary } : {})}
-          {...(sticky !== undefined ? { sticky } : {})}
+          {...(positionerProps as Partial<PopoverPrimitive.Positioner.Props>)}
           {...(resolvedAnchor !== undefined ? { anchor: resolvedAnchor } : {})}
         >
           <PopoverPrimitive.Popup

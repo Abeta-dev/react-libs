@@ -74,6 +74,7 @@ import {
   NavigationMenuTrigger,
   NavigationMenuContent,
   NavigationMenuLink,
+  NavigationMenuIndicator,
 } from "../../navigation/navigation-menu";
 import {
   Select,
@@ -388,7 +389,10 @@ describe("Base UI Overlays & Native Toast — Composition, Keyboard, SSR & WCAG 
       await user.click(screen.getByRole("button", { name: "Stay Open" }));
       expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-      fireEvent.pointerDown(screen.getByTestId("outside-el"));
+      const dialogOverlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+      expect(dialogOverlay).not.toBeNull();
+      await user.click(dialogOverlay!);
+      expect(onOutsideBlocked).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("dialog")).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Close" }));
@@ -556,6 +560,198 @@ describe("Base UI Overlays & Native Toast — Composition, Keyboard, SSR & WCAG 
 
       fireEvent.contextMenu(screen.getByTestId("ctx-zone"));
       expect(await screen.findByRole("menuitem", { name: "Inspect" })).toBeInTheDocument();
+    });
+
+    it("enforces trigger preventDefault/preventBaseUIHandler, indeterminate CheckboxItem, avoidCollisions, SelectItem data-state, NavigationMenuIndicator, Slider min default, and childless asChild slots", async () => {
+      const user = userEvent.setup();
+      const onMenuEscape = vi.fn((event: KeyboardEvent) => {
+        if (event.key === "Escape") event.preventDefault();
+      });
+      const onPointerOutside = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+      const onInteractOutside = vi.fn();
+
+      const CustomPanel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+        ({ children, ...rest }, ref) => (
+          <div ref={ref} data-testid="childless-panel" {...rest}>
+            {children ?? <span>Fallback Panel Body</span>}
+          </div>
+        )
+      );
+      CustomPanel.displayName = "CustomPanel";
+
+      render(
+        <div>
+          <button type="button" data-testid="outside-target">
+            Outside Target
+          </button>
+
+          <Dialog>
+            <DialogTrigger
+              onClick={(event) => {
+                event.preventDefault();
+              }}
+            >
+              Blocked Direct Trigger
+            </DialogTrigger>
+            <DialogContent>
+              <DialogTitle>Never Opens</DialogTitle>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                }}
+              >
+                Blocked AsChild Trigger
+              </button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogTitle>Never Opens AsChild</DialogTitle>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog>
+            <DialogTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    (
+                      event as React.MouseEvent & { preventBaseUIHandler: () => void }
+                    ).preventBaseUIHandler();
+                  }}
+                >
+                  Blocked Render Trigger
+                </button>
+              }
+            />
+            <DialogContent>
+              <DialogTitle>Never Opens Render</DialogTitle>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <button type="button">Open Slotted Dialog</button>
+            </DialogTrigger>
+            <DialogContent
+              asChild
+              onPointerDownOutside={onPointerOutside}
+              onInteractOutside={onInteractOutside}
+            >
+              <CustomPanel aria-label="Slotted Dialog" />
+            </DialogContent>
+          </Dialog>
+
+          <Popover defaultOpen>
+            <PopoverTrigger asChild>
+              <button type="button">No Collision Popover</button>
+            </PopoverTrigger>
+            <PopoverContent avoidCollisions={false} data-testid="no-collision-popover">
+              Popover Body
+            </PopoverContent>
+          </Popover>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button">Indeterminate Menu</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent onEscapeKeyDown={onMenuEscape} avoidCollisions={false}>
+              <DropdownMenuCheckboxItem checked="indeterminate">
+                Partial Selection
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Select defaultValue="en">
+            <SelectTrigger aria-label="Slotted Select">
+              <SelectValue placeholder="Choose" />
+            </SelectTrigger>
+            <SelectContent asChild avoidCollisions={false}>
+              <div data-testid="slotted-select-shell">
+                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="hi">Hindi</SelectItem>
+              </div>
+            </SelectContent>
+          </Select>
+
+          <NavigationMenu aria-label="Indicator nav">
+            <NavigationMenuList>
+              <NavigationMenuItem value="docs">
+                <NavigationMenuTrigger>Docs</NavigationMenuTrigger>
+                <NavigationMenuContent>
+                  <NavigationMenuLink href="#api">API</NavigationMenuLink>
+                </NavigationMenuContent>
+              </NavigationMenuItem>
+              <NavigationMenuIndicator data-testid="nav-indicator" />
+            </NavigationMenuList>
+          </NavigationMenu>
+
+          <Slider min={25} max={100} thumbLabels={["Min Default Slider"]} />
+        </div>
+      );
+
+      // avoidCollisions is consumed by Positioner and never leaked to DOM
+      // Check before clicking outside triggers which dismiss the defaultOpen Popover
+      expect(screen.getByTestId("no-collision-popover")).not.toHaveAttribute("avoidCollisions");
+
+      // Direct, asChild, and native render preventDefault/preventBaseUIHandler all block opening
+      await user.click(screen.getByRole("button", { name: "Blocked Direct Trigger" }));
+      await user.click(screen.getByRole("button", { name: "Blocked AsChild Trigger" }));
+      await user.click(screen.getByRole("button", { name: "Blocked Render Trigger" }));
+      expect(screen.queryByText("Never Opens")).not.toBeInTheDocument();
+      expect(screen.queryByText("Never Opens AsChild")).not.toBeInTheDocument();
+      expect(screen.queryByText("Never Opens Render")).not.toBeInTheDocument();
+
+      // Indeterminate CheckboxItem emits aria-checked="mixed" and menu Escape guard blocks close
+      await user.click(screen.getByRole("button", { name: "Indeterminate Menu" }));
+      const partialItem = await screen.findByRole("menuitemcheckbox", { name: "Partial Selection" });
+      expect(partialItem).toHaveAttribute("aria-checked", "mixed");
+      expect(partialItem).toHaveAttribute("data-state", "indeterminate");
+      await user.keyboard("{Escape}");
+      expect(onMenuEscape).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("menuitemcheckbox", { name: "Partial Selection" })).toBeInTheDocument();
+
+      // Close menu by clicking outside so sibling controls are accessible
+      fireEvent.pointerDown(screen.getByTestId("outside-target"));
+
+      // SelectContent asChild preserves SelectPrimitive.List and SelectItem emits data-state
+      await user.click(screen.getByRole("combobox", { name: "Slotted Select" }));
+      const englishOpt = await screen.findByRole("option", { name: "English" });
+      const hindiOpt = screen.getByRole("option", { name: "Hindi" });
+      expect(englishOpt).toHaveAttribute("data-state", "checked");
+      expect(hindiOpt).toHaveAttribute("data-state", "unchecked");
+      await user.keyboard("{Escape}");
+
+      // NavigationMenuIndicator starts hidden and becomes visible when a trigger opens
+      const indicator = screen.getByTestId("nav-indicator");
+      expect(indicator).toHaveAttribute("data-state", "hidden");
+      expect(indicator).toHaveAttribute("hidden");
+      await user.click(screen.getByRole("button", { name: "Docs" }));
+      expect(indicator).toHaveAttribute("data-state", "visible");
+      expect(indicator).not.toHaveAttribute("hidden");
+
+      // Uncontrolled Slider respects min > 0 as its initial value
+      expect(screen.getByRole("slider", { name: "Min Default Slider" })).toHaveAttribute(
+        "aria-valuenow",
+        "25"
+      );
+
+      // Childless asChild DialogContent receives undefined children (not [undefined, false])
+      // and both onPointerDownOutside + onInteractOutside run without short-circuiting
+      await user.click(screen.getByRole("button", { name: "Open Slotted Dialog" }));
+      expect(await screen.findByText("Fallback Panel Body")).toBeInTheDocument();
+      const slottedBackdrop = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+      expect(slottedBackdrop).not.toBeNull();
+      await user.click(slottedBackdrop!);
+      expect(onPointerOutside).toHaveBeenCalledTimes(1);
+      expect(onInteractOutside).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -732,6 +928,70 @@ describe("Base UI Overlays & Native Toast — Composition, Keyboard, SSR & WCAG 
       expect(slotted.tagName).toBe("ARTICLE");
       expect(slotted).toHaveAttribute("role", "status");
       expect(container.querySelector("article[data-state='open']")).toBe(slotted);
+    });
+
+    it("does not hijack clicks on ToastClose/ToastAction with swipe pointer capture, closes on resume when remaining hits zero, and avoids duplicate live-region roles", () => {
+      vi.useFakeTimers();
+      const onOpenChange = vi.fn();
+      const onAction = vi.fn();
+
+      const { rerender } = render(
+        <ToastProvider duration={1000} swipeDirection="left" swipeThreshold={40}>
+          <Toast open onOpenChange={onOpenChange} role="alert" aria-live="assertive">
+            <ToastTitle>Interactive Toast</ToastTitle>
+            <ToastAction altText="Retry" onClick={onAction}>
+              Retry
+            </ToastAction>
+            <ToastClose />
+          </Toast>
+          <ToastViewport />
+        </ToastProvider>
+      );
+
+      const alertRegion = screen.getByRole("alert");
+      const toastLi = alertRegion.closest("li")!;
+      // Custom role/aria-live live on the inner region, never duplicated on <li>
+      expect(toastLi).not.toHaveAttribute("role");
+      expect(toastLi).not.toHaveAttribute("aria-live");
+
+      const captureSpy = vi.fn();
+      Object.defineProperty(toastLi, "setPointerCapture", { value: captureSpy, configurable: true });
+      const retryBtn = screen.getByRole("button", { name: "Retry" });
+      fireEvent.pointerDown(retryBtn, { button: 0, clientX: 0, clientY: 0 });
+      fireEvent.pointerUp(retryBtn, { button: 0, clientX: 0, clientY: 0 });
+      expect(captureSpy).not.toHaveBeenCalled();
+      expect(toastLi).not.toHaveAttribute("data-swipe");
+
+      // Swipe left dismisses cleanly
+      fireEvent.pointerDown(toastLi, { button: 0, clientX: 100, clientY: 0 });
+      fireEvent.pointerMove(toastLi, { clientX: 40, clientY: 0 });
+      fireEvent.pointerUp(toastLi, { clientX: 40, clientY: 0 });
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+
+      // Pause when elapsed >= remaining, then resume -> must close immediately (not stay stuck open)
+      onOpenChange.mockClear();
+      rerender(
+        <ToastProvider duration={500}>
+          <Toast open={false} onOpenChange={onOpenChange}>
+            <ToastTitle>Closed</ToastTitle>
+          </Toast>
+          <ToastViewport />
+        </ToastProvider>
+      );
+      rerender(
+        <ToastProvider duration={500}>
+          <Toast open onOpenChange={onOpenChange}>
+            <ToastTitle>Zero Remaining Resume</ToastTitle>
+          </Toast>
+          <ToastViewport />
+        </ToastProvider>
+      );
+      const li2 = screen.getByRole("status").closest("li")!;
+      const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600);
+      fireEvent.pointerEnter(li2);
+      nowSpy.mockRestore();
+      fireEvent.pointerLeave(li2);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
     });
   });
 

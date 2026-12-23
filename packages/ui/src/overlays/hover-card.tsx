@@ -6,10 +6,16 @@ import { PreviewCard as HoverCardPrimitive } from "@base-ui/react/preview-card";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
+  extractPositionerProps,
   openDataState,
   resolveBaseUiStateRender,
-  wrapBoolChange,
 } from "../internal/base-ui-compat";
+import {
+  type OverlayDismissCompatProps,
+  OverlayDismissGuardsContext,
+  useOverlayDismissRoot,
+  useOverlayPopupCompat,
+} from "../internal/base-ui-dismiss";
 
 interface HoverCardDelayContextValue {
   delay?: number | undefined;
@@ -31,20 +37,19 @@ export interface HoverCardProps {
 }
 
 const HoverCard = ({ openDelay, closeDelay, onOpenChange, children, ...props }: HoverCardProps) => {
-  const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
+  const { guardsRef, handleOpenChange } = useOverlayDismissRoot(onOpenChange);
   const delayCtx = React.useMemo(
     () => ({ delay: openDelay, closeDelay }),
     [openDelay, closeDelay]
   );
   return (
-    <HoverCardDelayContext.Provider value={delayCtx}>
-      <HoverCardPrimitive.Root
-        {...props}
-        {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
-      >
-        {children}
-      </HoverCardPrimitive.Root>
-    </HoverCardDelayContext.Provider>
+    <OverlayDismissGuardsContext.Provider value={guardsRef}>
+      <HoverCardDelayContext.Provider value={delayCtx}>
+        <HoverCardPrimitive.Root {...props} onOpenChange={handleOpenChange}>
+          {children}
+        </HoverCardPrimitive.Root>
+      </HoverCardDelayContext.Provider>
+    </OverlayDismissGuardsContext.Provider>
   );
 };
 HoverCard.displayName = "HoverCard";
@@ -83,58 +88,39 @@ HoverCardTrigger.displayName = "HoverCardTrigger";
 
 export interface HoverCardContentProps
   extends Omit<React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Popup>, "render">,
-    AsChildRenderProps<Record<string, unknown>, HoverCardPrimitive.Popup.State> {
+    AsChildRenderProps<Record<string, unknown>, HoverCardPrimitive.Popup.State>,
+    OverlayDismissCompatProps {
   align?: HoverCardPrimitive.Positioner.Props["align"];
   side?: HoverCardPrimitive.Positioner.Props["side"];
   sideOffset?: HoverCardPrimitive.Positioner.Props["sideOffset"];
   alignOffset?: HoverCardPrimitive.Positioner.Props["alignOffset"];
   collisionPadding?: HoverCardPrimitive.Positioner.Props["collisionPadding"];
+  collisionBoundary?: HoverCardPrimitive.Positioner.Props["collisionBoundary"];
+  collisionAvoidance?: HoverCardPrimitive.Positioner.Props["collisionAvoidance"];
+  /** Radix-compatible flag disabling collision flipping/shifting when `false`. */
+  avoidCollisions?: boolean | undefined;
   sticky?: HoverCardPrimitive.Positioner.Props["sticky"];
   keepMounted?: boolean | undefined;
   forceMount?: boolean | undefined;
 }
 
 const HoverCardContent = React.forwardRef<HTMLDivElement, HoverCardContentProps>(
-  (
-    {
-      className,
-      align = "center",
-      sideOffset = 4,
-      side,
-      alignOffset,
-      collisionPadding,
-      sticky,
-      keepMounted,
-      forceMount,
-      asChild,
-      render,
-      children,
-      ...props
-    },
-    ref
-  ) => {
+  ({ className, keepMounted, forceMount, ...rawProps }, ref) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiStateRender({
-      asChild,
-      render,
-      children,
-      defaultNativeButton: false,
-      defaultTag: "div",
-      getDataState: openDataState,
-      defaultProps: { "data-slot": "hover-card-content" },
+    const { positionerProps, restProps } = extractPositionerProps(rawProps, {
+      align: "center",
+      sideOffset: 4,
+    });
+    const { resolved, popupProps } = useOverlayPopupCompat(restProps, {
+      "data-slot": "hover-card-content",
     });
     return (
       <HoverCardPrimitive.Portal
         {...(resolvedKeepMounted !== undefined ? { keepMounted: resolvedKeepMounted } : {})}
       >
         <HoverCardPrimitive.Positioner
-          align={align}
-          sideOffset={sideOffset}
           className="z-50"
-          {...(side !== undefined ? { side } : {})}
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
-          {...(collisionPadding !== undefined ? { collisionPadding } : {})}
-          {...(sticky !== undefined ? { sticky } : {})}
+          {...(positionerProps as Partial<HoverCardPrimitive.Positioner.Props>)}
         >
           <HoverCardPrimitive.Popup
             ref={ref}
@@ -143,7 +129,7 @@ const HoverCardContent = React.forwardRef<HTMLDivElement, HoverCardContentProps>
               "z-50 w-64 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none",
               className
             )}
-            {...props}
+            {...popupProps}
           >
             {resolved.children}
           </HoverCardPrimitive.Popup>

@@ -4,7 +4,7 @@ import * as React from "react";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { cn } from "../lib/utils";
-import { wrapValueChange } from "../internal/base-ui-compat";
+import { useIsomorphicLayoutEffect, wrapValueChange } from "../internal/base-ui-compat";
 import { type BaseUiDirection, wrapDirection } from "../internal/base-ui-direction";
 
 export interface SliderProps
@@ -53,7 +53,7 @@ function SliderThumbWithInputSync({
 }) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
 
-  React.useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
     if (readOnly) {
@@ -122,8 +122,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
     },
     ref
   ) => {
-    const effectiveDefaultValue = value === undefined ? (defaultValue ?? [0]) : undefined;
-    const thumbCount = Math.max(1, (value ?? effectiveDefaultValue ?? [0]).length);
+    const effectiveDefaultValue = value === undefined ? (defaultValue ?? [props.min ?? 0]) : undefined;
+    const thumbCount = Math.max(1, (value ?? effectiveDefaultValue ?? [props.min ?? 0]).length);
 
     const wrappedChange = React.useMemo(() => wrapValueChange(onValueChange), [onValueChange]);
     const commitHandler = onValueCommitted ?? onValueCommit;

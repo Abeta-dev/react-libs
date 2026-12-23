@@ -2,19 +2,12 @@
 
 import * as React from "react";
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
-import { Check, ChevronRight, Circle } from "lucide-react";
+import { Check, ChevronRight, Circle, Minus } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import { type AsChildRenderProps, resolveOpenDivRender, resolveOpenTriggerRender, wrapBoolChange, wrapValueChange } from "../internal/base-ui-compat";
 import { wrapDirection } from "../internal/base-ui-direction";
-import { resolveMenuItemBinding, resolveRadioMenuItemBinding, useCheckboxMenuItemBinding } from "./menu-helpers";
-import {
-  MENU_CHOICE_ITEM_CLASS,
-  MENU_INDICATOR_SLOT_CLASS,
-  MENU_ITEM_CLASS,
-  MENU_SUB_CONTENT_CLASS,
-  MENU_SUB_TRIGGER_CLASS,
-} from "./menu-styles";
+import * as menuHelpers from "./menu-helpers";
+import * as menuStyles from "./menu-styles";
 
 const DropdownMenuGroupContext = React.createContext(false);
 
@@ -31,28 +24,28 @@ export interface DropdownMenuProps {
 }
 
 const DropdownMenu = ({ onOpenChange, dir, ...props }: DropdownMenuProps) => {
-  const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
+  const { guardsRef, handleOpenChange } = menuHelpers.useOverlayDismissRoot(onOpenChange);
   return wrapDirection(
     dir,
-    <DropdownMenuPrimitive.Root
-      {...props}
-      {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
-    />
+    <menuHelpers.OverlayDismissGuardsContext.Provider value={guardsRef}>
+      <DropdownMenuPrimitive.Root {...props} onOpenChange={handleOpenChange} />
+    </menuHelpers.OverlayDismissGuardsContext.Provider>
   );
 };
 DropdownMenu.displayName = "DropdownMenu";
 
 export interface DropdownMenuTriggerProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>, "render">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Trigger.State> {}
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Trigger.State> {}
 
 const DropdownMenuTrigger = React.forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(
-  ({ asChild, render, children, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const resolved = menuHelpers.resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
     return (
       <DropdownMenuPrimitive.Trigger
         ref={ref}
         render={resolved.render as DropdownMenuPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as DropdownMenuPrimitive.Trigger.Props["onClick"]}
         {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
         {...props}
       >
@@ -97,7 +90,7 @@ export interface DropdownMenuSubProps {
 }
 
 const DropdownMenuSub = ({ onOpenChange, ...props }: DropdownMenuSubProps) => {
-  const handleOpenChange = React.useMemo(() => wrapBoolChange(onOpenChange), [onOpenChange]);
+  const handleOpenChange = React.useMemo(() => menuHelpers.wrapBoolChange(onOpenChange), [onOpenChange]);
   return (
     <DropdownMenuPrimitive.SubmenuRoot
       {...props}
@@ -119,7 +112,7 @@ export interface DropdownMenuRadioGroupProps
 
 const DropdownMenuRadioGroup = React.forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(
   ({ onValueChange, children, ...props }, ref) => {
-    const handleValueChange = React.useMemo(() => wrapValueChange(onValueChange), [onValueChange]);
+    const handleValueChange = React.useMemo(() => menuHelpers.wrapValueChange(onValueChange), [onValueChange]);
     return (
       <DropdownMenuGroupContext.Provider value={true}>
         <DropdownMenuPrimitive.RadioGroup
@@ -137,28 +130,29 @@ DropdownMenuRadioGroup.displayName = "DropdownMenuRadioGroup";
 
 export interface DropdownMenuSubTriggerProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubmenuTrigger>, "render">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.SubmenuTrigger.State> {
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.SubmenuTrigger.State> {
   inset?: boolean | undefined;
 }
 
 const DropdownMenuSubTrigger = React.forwardRef<HTMLDivElement, DropdownMenuSubTriggerProps>(
   ({ className, inset, children, asChild, render, nativeButton, ...props }, ref) => {
-    const resolved = resolveOpenDivRender({ asChild, render, children, nativeButton });
+    const { triggerProps, content } = menuHelpers.resolveSubTriggerBinding(
+      { asChild, render, children, nativeButton },
+      <ChevronRight className="ml-auto" aria-hidden="true" />
+    );
     return (
       <DropdownMenuPrimitive.SubmenuTrigger
         ref={ref}
-        render={resolved.render as DropdownMenuPrimitive.SubmenuTrigger.Props["render"]}
-        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
+        {...(triggerProps as Partial<DropdownMenuPrimitive.SubmenuTrigger.Props>)}
         className={cn(
-          MENU_SUB_TRIGGER_CLASS,
+          menuStyles.MENU_SUB_TRIGGER_CLASS,
           "gap-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
           inset && "pl-8",
           className
         )}
         {...props}
       >
-        {resolved.children}
-        {!asChild && <ChevronRight className="ml-auto" aria-hidden="true" />}
+        {content}
       </DropdownMenuPrimitive.SubmenuTrigger>
     );
   }
@@ -167,30 +161,24 @@ DropdownMenuSubTrigger.displayName = "DropdownMenuSubTrigger";
 
 export interface DropdownMenuSubContentProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Popup>, "render">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Popup.State> {
-  sideOffset?: DropdownMenuPrimitive.Positioner.Props["sideOffset"];
-  alignOffset?: DropdownMenuPrimitive.Positioner.Props["alignOffset"];
-  side?: DropdownMenuPrimitive.Positioner.Props["side"];
-  align?: DropdownMenuPrimitive.Positioner.Props["align"];
-}
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Popup.State>,
+    menuHelpers.MenuPositionerCompatProps<DropdownMenuPrimitive.Positioner.Props> {}
 
 const DropdownMenuSubContent = React.forwardRef<HTMLDivElement, DropdownMenuSubContentProps>(
-  ({ className, sideOffset = 4, alignOffset, side = "right", align = "start", asChild, render, children, ...props }, ref) => {
-    const resolved = resolveOpenDivRender({ asChild, render, children });
+  ({ className, ...allProps }, ref) => {
+    const { positionerProps, resolved, popupProps } =
+      menuHelpers.resolveMenuSubContentCompat(allProps);
     return (
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Positioner
-          side={side}
-          align={align}
-          sideOffset={sideOffset}
           className="z-50"
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
+          {...(positionerProps as Partial<DropdownMenuPrimitive.Positioner.Props>)}
         >
           <DropdownMenuPrimitive.Popup
             ref={ref}
             render={resolved.render as DropdownMenuPrimitive.Popup.Props["render"]}
-            className={cn(MENU_SUB_CONTENT_CLASS, className)}
-            {...props}
+            className={cn(menuStyles.MENU_SUB_CONTENT_CLASS, className)}
+            {...popupProps}
           >
             {resolved.children}
           </DropdownMenuPrimitive.Popup>
@@ -203,64 +191,24 @@ DropdownMenuSubContent.displayName = "DropdownMenuSubContent";
 
 export interface DropdownMenuContentProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Popup>, "render">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Popup.State> {
-  sideOffset?: DropdownMenuPrimitive.Positioner.Props["sideOffset"];
-  align?: DropdownMenuPrimitive.Positioner.Props["align"];
-  side?: DropdownMenuPrimitive.Positioner.Props["side"];
-  alignOffset?: DropdownMenuPrimitive.Positioner.Props["alignOffset"];
-  collisionPadding?: DropdownMenuPrimitive.Positioner.Props["collisionPadding"];
-  keepMounted?: boolean | undefined;
-  forceMount?: boolean | undefined;
-}
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Popup.State>,
+    menuHelpers.MenuContentCompatProps<DropdownMenuPrimitive.Positioner.Props> {}
 
 const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(
-  (
-    {
-      className,
-      style,
-      sideOffset = 4,
-      align,
-      side,
-      alignOffset,
-      collisionPadding,
-      keepMounted,
-      forceMount,
-      asChild,
-      render,
-      children,
-      ...props
-    },
-    ref
-  ) => {
-    const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveOpenDivRender({
-      asChild,
-      render,
-      children,
-      defaultProps: { "data-slot": "dropdown-menu-content" },
+  ({ className, style, ...allProps }, ref) => {
+    const { keepMounted, positionerProps, focusBridge, resolved, popupProps } =
+      menuHelpers.useMenuContentCompat(allProps, { sideOffset: 4 }, { "data-slot": "dropdown-menu-content" });
+    const mergedStyle = menuHelpers.mergeCssVarStyle(style, {
+      "--radix-dropdown-menu-content-available-height": "var(--available-height)",
     });
-    const mergedStyle: React.CSSProperties | ((state: DropdownMenuPrimitive.Popup.State) => React.CSSProperties | undefined) =
-      typeof style === "function"
-        ? (state) => ({
-            "--radix-dropdown-menu-content-available-height": "var(--available-height)",
-            ...style(state),
-          } as React.CSSProperties)
-        : ({
-            "--radix-dropdown-menu-content-available-height": "var(--available-height)",
-            ...style,
-          } as React.CSSProperties);
 
     return (
       <DropdownMenuPrimitive.Portal
-        {...(resolvedKeepMounted !== undefined ? { keepMounted: resolvedKeepMounted } : {})}
+        {...(keepMounted !== undefined ? { keepMounted } : {})}
       >
         <DropdownMenuPrimitive.Positioner
-          sideOffset={sideOffset}
           className="z-50"
-          {...(align !== undefined ? { align } : {})}
-          {...(side !== undefined ? { side } : {})}
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
-          {...(collisionPadding !== undefined ? { collisionPadding } : {})}
+          {...(positionerProps as Partial<DropdownMenuPrimitive.Positioner.Props>)}
         >
           <DropdownMenuPrimitive.Popup
             ref={ref}
@@ -270,7 +218,8 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
               "z-50 max-h-[var(--available-height,80vh)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
               className
             )}
-            {...props}
+            {...(focusBridge.finalFocus !== undefined ? { finalFocus: focusBridge.finalFocus } : {})}
+            {...popupProps}
           >
             {resolved.children}
           </DropdownMenuPrimitive.Popup>
@@ -283,7 +232,7 @@ DropdownMenuContent.displayName = "DropdownMenuContent";
 
 export interface DropdownMenuItemProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>, "render" | "onSelect">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Item.State> {
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.Item.State> {
   inset?: boolean | undefined;
   /** Radix-compatible selection callback triggered when the item is activated. */
   onSelect?: ((event: Event) => void) | undefined;
@@ -291,9 +240,9 @@ export interface DropdownMenuItemProps
 
 const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>(
   ({ className, inset, asChild, render, children, nativeButton, onClick, onSelect, ...props }, ref) => {
-    const { bindingProps, children: content } = resolveMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
+    const { bindingProps, children: content } = menuHelpers.resolveMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <DropdownMenuPrimitive.Item ref={ref} {...(bindingProps as Partial<DropdownMenuPrimitive.Item.Props>)} className={cn(MENU_ITEM_CLASS, "gap-2 transition-colors [&>svg]:size-4 [&>svg]:shrink-0", inset && "pl-8", className)} {...props}>
+      <DropdownMenuPrimitive.Item ref={ref} {...(bindingProps as Partial<DropdownMenuPrimitive.Item.Props>)} className={cn(menuStyles.MENU_ITEM_CLASS, "gap-2 transition-colors [&>svg]:size-4 [&>svg]:shrink-0", inset && "pl-8", className)} {...props}>
         {content}
       </DropdownMenuPrimitive.Item>
     );
@@ -306,7 +255,7 @@ export interface DropdownMenuCheckboxItemProps
       React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>,
       "checked" | "onCheckedChange" | "render" | "onSelect"
     >,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.CheckboxItem.State> {
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.CheckboxItem.State> {
   checked?: boolean | "indeterminate" | undefined;
   onCheckedChange?: ((checked: boolean, eventDetails?: DropdownMenuPrimitive.CheckboxItem.ChangeEventDetails) => void) | undefined;
   onSelect?: ((event: Event) => void) | undefined;
@@ -314,17 +263,20 @@ export interface DropdownMenuCheckboxItemProps
 
 const DropdownMenuCheckboxItem = React.forwardRef<HTMLDivElement, DropdownMenuCheckboxItemProps>(
   ({ className, children, checked, onCheckedChange, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const { itemProps, children: content } = useCheckboxMenuItemBinding({ checked, onCheckedChange, onClick, onSelect, asChild, render, children, nativeButton });
+    const { isIndeterminate, itemProps, children: content } = menuHelpers.useCheckboxMenuItemBinding({ checked, onCheckedChange, onClick, onSelect, asChild, render, children, nativeButton });
     return (
-      <DropdownMenuPrimitive.CheckboxItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.CheckboxItem.Props>)} {...props}>
-        {!asChild && (
-          <span className={MENU_INDICATOR_SLOT_CLASS}>
+      <DropdownMenuPrimitive.CheckboxItem ref={ref} className={cn(menuStyles.MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.CheckboxItem.Props>)} {...props}>
+        {menuHelpers.buildMenuChoiceContent(
+          asChild,
+          content,
+          isIndeterminate ? (
+            <Minus className="h-4 w-4" aria-hidden="true" />
+          ) : (
             <DropdownMenuPrimitive.CheckboxItemIndicator>
               <Check className="h-4 w-4" aria-hidden="true" />
             </DropdownMenuPrimitive.CheckboxItemIndicator>
-          </span>
+          )
         )}
-        {content}
       </DropdownMenuPrimitive.CheckboxItem>
     );
   }
@@ -333,23 +285,22 @@ DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
 
 export interface DropdownMenuRadioItemProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>, "render" | "onSelect">,
-    AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.RadioItem.State> {
+    menuHelpers.AsChildRenderProps<Record<string, unknown>, DropdownMenuPrimitive.RadioItem.State> {
   onSelect?: ((event: Event) => void) | undefined;
 }
 
 const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadioItemProps>(
   ({ className, children, onClick, onSelect, asChild, render, nativeButton, ...props }, ref) => {
-    const { itemProps, children: content } = resolveRadioMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
+    const { itemProps, children: content } = menuHelpers.resolveRadioMenuItemBinding({ asChild, render, children, nativeButton, onClick, onSelect });
     return (
-      <DropdownMenuPrimitive.RadioItem ref={ref} className={cn(MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.RadioItem.Props>)} {...props}>
-        {!asChild && (
-          <span className={MENU_INDICATOR_SLOT_CLASS}>
-            <DropdownMenuPrimitive.RadioItemIndicator>
-              <Circle className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-            </DropdownMenuPrimitive.RadioItemIndicator>
-          </span>
+      <DropdownMenuPrimitive.RadioItem ref={ref} className={cn(menuStyles.MENU_CHOICE_ITEM_CLASS, "transition-colors", className)} {...(itemProps as Partial<DropdownMenuPrimitive.RadioItem.Props>)} {...props}>
+        {menuHelpers.buildMenuChoiceContent(
+          asChild,
+          content,
+          <DropdownMenuPrimitive.RadioItemIndicator>
+            <Circle className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+          </DropdownMenuPrimitive.RadioItemIndicator>
         )}
-        {content}
       </DropdownMenuPrimitive.RadioItem>
     );
   }

@@ -2,7 +2,97 @@
 
 import * as React from "react";
 
-import { composeRefs, getElementRef, mergeProps } from "./slot-utils";
+import { composeRefs, getElementRef, mergeProps, useIsomorphicLayoutEffect } from "./slot-utils";
+
+export { useIsomorphicLayoutEffect };
+
+export interface BaseUiCollisionAvoidance {
+  side?: "flip" | "shift" | "none" | undefined;
+  align?: "flip" | "shift" | "none" | undefined;
+  fallbackAxisSide?: "start" | "end" | "none" | undefined;
+}
+
+const NO_COLLISION_AVOIDANCE = {
+  side: "none",
+  align: "none",
+  fallbackAxisSide: "none",
+} as const;
+
+export function resolveCollisionAvoidance<T extends BaseUiCollisionAvoidance>(
+  avoidCollisions?: boolean | undefined,
+  collisionAvoidance?: T | undefined
+): { collisionAvoidance?: T | typeof NO_COLLISION_AVOIDANCE } {
+  if (collisionAvoidance !== undefined) {
+    return { collisionAvoidance };
+  }
+  if (avoidCollisions === false) {
+    return { collisionAvoidance: NO_COLLISION_AVOIDANCE };
+  }
+  return {};
+}
+
+export interface PositionerDefaults {
+  side?: unknown;
+  align?: unknown;
+  sideOffset?: unknown;
+  alignOffset?: unknown;
+}
+
+type PositionerExtractKeys =
+  | "side"
+  | "align"
+  | "sideOffset"
+  | "alignOffset"
+  | "collisionPadding"
+  | "collisionBoundary"
+  | "collisionAvoidance"
+  | "avoidCollisions"
+  | "sticky";
+
+export function extractPositionerProps<
+  T extends {
+    side?: unknown;
+    align?: unknown;
+    sideOffset?: unknown;
+    alignOffset?: unknown;
+    collisionPadding?: unknown;
+    collisionBoundary?: unknown;
+    collisionAvoidance?: BaseUiCollisionAvoidance | undefined;
+    avoidCollisions?: boolean | undefined;
+    sticky?: unknown;
+  },
+>(
+  props: T,
+  defaults?: PositionerDefaults
+): {
+  positionerProps: Record<string, unknown>;
+  restProps: Omit<T, PositionerExtractKeys>;
+} {
+  const {
+    side = defaults?.side,
+    align = defaults?.align,
+    sideOffset = defaults?.sideOffset,
+    alignOffset = defaults?.alignOffset,
+    collisionPadding,
+    collisionBoundary,
+    collisionAvoidance,
+    avoidCollisions,
+    sticky,
+    ...restProps
+  } = props;
+  const positionerProps: Record<string, unknown> = resolveCollisionAvoidance(
+    avoidCollisions,
+    collisionAvoidance
+  );
+  if (side !== undefined) positionerProps.side = side;
+  if (align !== undefined) positionerProps.align = align;
+  if (sideOffset !== undefined) positionerProps.sideOffset = sideOffset;
+  if (alignOffset !== undefined) positionerProps.alignOffset = alignOffset;
+  if (collisionPadding !== undefined) positionerProps.collisionPadding = collisionPadding;
+  if (collisionBoundary !== undefined) positionerProps.collisionBoundary = collisionBoundary;
+  if (sticky !== undefined) positionerProps.sticky = sticky;
+  return { positionerProps, restProps };
+}
 
 export type BaseUiRenderFn<Props = Record<string, unknown>, State = Record<string, unknown>> = (
   props: Props,
@@ -147,19 +237,24 @@ export function createStateRender<
   defaultTag,
   render,
   getDataState,
+  getExtraProps,
   defaultProps,
 }: {
   defaultTag: keyof React.JSX.IntrinsicElements;
   render?: BaseUiRenderProp<Props, State> | undefined;
   getDataState: (state: State) => string | undefined;
+  getExtraProps?: ((state: State) => Record<string, unknown> | undefined) | undefined;
   defaultProps?: Record<string, unknown> | undefined;
 }): BaseUiRenderFn<Props, State> {
   return (props: Props, state: State) => {
     const dataState = getDataState(state);
-    const enriched: Record<string, unknown> = {
-      ...(defaultProps ?? {}),
-      ...props,
-    };
+    const extraStateProps = getExtraProps?.(state);
+    const baseWithDefaults = defaultProps
+      ? mergeProps(defaultProps, props)
+      : { ...props };
+    const enriched: Record<string, unknown> = extraStateProps
+      ? { ...extraStateProps, ...baseWithDefaults }
+      : baseWithDefaults;
     if (dataState !== undefined && enriched["data-state"] === undefined) {
       enriched["data-state"] = dataState;
     }
@@ -170,7 +265,7 @@ export function createStateRender<
 
     if (React.isValidElement(render)) {
       const childProps = (render.props ?? {}) as Record<string, unknown>;
-      const merged = mergeProps(enriched, childProps);
+      const merged = mergeProps(enriched, childProps, true);
       const baseRef = enriched.ref as React.Ref<unknown> | undefined;
       const childRef = getElementRef(render);
       if (baseRef && childRef) {
@@ -199,6 +294,7 @@ export function resolveBaseUiStateRender<
   defaultNativeButton = true,
   defaultTag,
   getDataState,
+  getExtraProps,
   defaultProps,
 }: {
   asChild?: boolean | undefined;
@@ -208,6 +304,7 @@ export function resolveBaseUiStateRender<
   defaultNativeButton?: boolean | undefined;
   defaultTag: keyof React.JSX.IntrinsicElements;
   getDataState: (state: State) => string | undefined;
+  getExtraProps?: ((state: State) => Record<string, unknown> | undefined) | undefined;
   defaultProps?: Record<string, unknown> | undefined;
 }): {
   render: BaseUiRenderFn<Props, State>;
@@ -226,6 +323,7 @@ export function resolveBaseUiStateRender<
       defaultTag,
       render: resolved.render,
       getDataState,
+      getExtraProps,
       defaultProps,
     }),
     children: resolved.children,
@@ -233,17 +331,19 @@ export function resolveBaseUiStateRender<
   };
 }
 
+export function mergeCssVarStyle<State>(
+  style: React.CSSProperties | ((state: State) => React.CSSProperties | undefined) | undefined,
+  vars: Record<string, string>
+): React.CSSProperties | ((state: State) => React.CSSProperties | undefined) {
+  return typeof style === "function"
+    ? (state) => ({ ...vars, ...style(state) } as React.CSSProperties)
+    : ({ ...vars, ...style } as React.CSSProperties);
+}
+
 export function wrapBoolChange<Details = unknown>(
   handler?: ((value: boolean, eventDetails?: Details) => void) | undefined
 ): ((value: boolean, eventDetails: Details) => void) | undefined {
-  if (!handler) return undefined;
-  return (value: boolean, eventDetails: Details) => {
-    if (handler.length >= 2) {
-      handler(value, eventDetails);
-    } else {
-      handler(value);
-    }
-  };
+  return wrapValueChange(handler);
 }
 
 export function wrapValueChange<T, Details = unknown>(
@@ -285,36 +385,60 @@ export function createPreventableClickHandler<E extends React.SyntheticEvent>(
 export function resolveOpenTriggerRender<
   Props extends Record<string, unknown> = Record<string, unknown>,
   State extends { open: boolean } = { open: boolean },
->(opts: {
+  E extends React.SyntheticEvent = React.MouseEvent<HTMLButtonElement>,
+>({
+  onClick,
+  ...opts
+}: {
   asChild?: boolean | undefined;
   render?: BaseUiRenderProp<Props, State> | undefined;
   children?: React.ReactNode;
   nativeButton?: boolean | undefined;
+  onClick?: ((event: E) => void) | undefined;
 }) {
-  return resolveBaseUiStateRender<Props, State>({
+  const resolved = resolveBaseUiStateRender<Props, State>({
     ...opts,
     defaultNativeButton: true,
     defaultTag: "button",
     getDataState: openDataState,
   });
+  return {
+    ...resolved,
+    onClick: createPreventableClickHandler(onClick),
+  };
 }
 
 export function resolveOpenDivRender<
   Props extends Record<string, unknown> = Record<string, unknown>,
   State extends { open: boolean } = { open: boolean },
->(opts: {
+>({
+  asChild,
+  render,
+  children,
+  defaultProps,
+}: {
   asChild?: boolean | undefined;
   render?: BaseUiRenderProp<Props, State> | undefined;
   children?: React.ReactNode;
-  nativeButton?: boolean | undefined;
   defaultProps?: Record<string, unknown> | undefined;
-}) {
-  return resolveBaseUiStateRender<Props, State>({
-    ...opts,
-    defaultNativeButton: false,
-    defaultTag: "div",
-    getDataState: openDataState,
-  });
+}): {
+  render: BaseUiRenderFn<Props, State>;
+  children: React.ReactNode;
+} {
+  const isSlotted =
+    render === undefined &&
+    Boolean(asChild) &&
+    React.isValidElement(children) &&
+    children.type !== React.Fragment;
+  return {
+    render: createStateRender<Props, State>({
+      defaultTag: "div",
+      render: isSlotted ? (children as React.ReactElement) : render,
+      getDataState: openDataState,
+      defaultProps,
+    }),
+    children: isSlotted ? undefined : children,
+  };
 }
 
 export function resolveActionBinding<

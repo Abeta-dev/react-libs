@@ -37,12 +37,13 @@ export interface DialogTriggerProps
 
 const DialogTrigger = /*#__PURE__*/ Object.assign(
   /*#__PURE__*/ React.forwardRef<HTMLButtonElement, DialogTriggerProps>(
-    ({ asChild, render, children, nativeButton, ...props }, ref) => {
-      const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton });
+    ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+      const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
       return (
         <DialogPrimitive.Trigger
           ref={ref}
           render={resolved.render as DialogPrimitive.Trigger.Props["render"]}
+          onClick={resolved.onClick as DialogPrimitive.Trigger.Props["onClick"]}
           {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
           {...props}
         >
@@ -153,12 +154,16 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
           {...focusBridge}
           {...popupProps}
         >
-          {resolved.children}
-          {!allProps.asChild && (
-            <DialogPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-abeta-accent-hover data-[state=open]:text-abeta-accent-hover-foreground">
-              <X className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">{closeLabel}</span>
-            </DialogPrimitive.Close>
+          {allProps.asChild ? (
+            resolved.children
+          ) : (
+            <>
+              {resolved.children}
+              <DialogPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-abeta-accent-hover data-[state=open]:text-abeta-accent-hover-foreground">
+                <X className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{closeLabel}</span>
+              </DialogPrimitive.Close>
+            </>
           )}
         </DialogPrimitive.Popup>
       </DialogPortal>

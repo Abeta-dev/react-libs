@@ -6,8 +6,10 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "../lib/utils";
 import {
   type AsChildRenderProps,
+  extractPositionerProps,
   openDataState,
   resolveBaseUiStateRender,
+  resolveOpenDivRender,
   wrapBoolChange,
 } from "../internal/base-ui-compat";
 
@@ -157,6 +159,10 @@ export interface TooltipContentProps
   align?: TooltipPrimitive.Positioner.Props["align"];
   alignOffset?: TooltipPrimitive.Positioner.Props["alignOffset"];
   collisionPadding?: TooltipPrimitive.Positioner.Props["collisionPadding"];
+  collisionBoundary?: TooltipPrimitive.Positioner.Props["collisionBoundary"];
+  collisionAvoidance?: TooltipPrimitive.Positioner.Props["collisionAvoidance"];
+  /** Radix-compatible flag disabling collision flipping/shifting when `false`. */
+  avoidCollisions?: boolean | undefined;
   sticky?: TooltipPrimitive.Positioner.Props["sticky"];
   keepMounted?: boolean | undefined;
   forceMount?: boolean | undefined;
@@ -166,12 +172,6 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
   (
     {
       className,
-      sideOffset = 6,
-      side,
-      align,
-      alignOffset,
-      collisionPadding,
-      sticky,
       showArrow = false,
       keepMounted,
       forceMount,
@@ -180,18 +180,16 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
       asChild,
       render,
       children,
-      ...props
+      ...rawProps
     },
     ref
   ) => {
     const resolvedKeepMounted = keepMounted ?? forceMount;
-    const resolved = resolveBaseUiStateRender({
+    const { positionerProps, restProps } = extractPositionerProps(rawProps, { sideOffset: 6 });
+    const resolved = resolveOpenDivRender({
       asChild,
       render,
       children,
-      defaultNativeButton: false,
-      defaultTag: "div",
-      getDataState: openDataState,
       defaultProps: { "data-slot": "tooltip-content" },
     });
 
@@ -204,13 +202,8 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
         {...(resolvedKeepMounted !== undefined ? { keepMounted: resolvedKeepMounted } : {})}
       >
         <TooltipPrimitive.Positioner
-          sideOffset={sideOffset}
           className="z-50"
-          {...(side !== undefined ? { side } : {})}
-          {...(align !== undefined ? { align } : {})}
-          {...(alignOffset !== undefined ? { alignOffset } : {})}
-          {...(collisionPadding !== undefined ? { collisionPadding } : {})}
-          {...(sticky !== undefined ? { sticky } : {})}
+          {...(positionerProps as Partial<TooltipPrimitive.Positioner.Props>)}
         >
           <TooltipPrimitive.Popup
             ref={ref}
@@ -222,10 +215,16 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
               "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
               className
             )}
-            {...props}
+            {...restProps}
           >
-            {resolved.children}
-            {!asChild && showArrow && <TooltipArrow />}
+            {asChild ? (
+              resolved.children
+            ) : (
+              <>
+                {resolved.children}
+                {showArrow && <TooltipArrow />}
+              </>
+            )}
           </TooltipPrimitive.Popup>
         </TooltipPrimitive.Positioner>
       </TooltipPrimitive.Portal>
