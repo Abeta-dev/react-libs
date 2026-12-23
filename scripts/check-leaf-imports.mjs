@@ -14,7 +14,7 @@
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 38 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *    - All 43 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
  *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
@@ -59,9 +59,11 @@ const ZERO_RADIX_LEAVES = [
   'app-splash-screen',
   'async-combobox',
   'badge',
+  'button',
   'card',
   'chip',
   'composer-command-menu',
+  'copy-button',
   'countdown-undo-toast',
   'country-picker',
   'data-table',
@@ -71,9 +73,12 @@ const ZERO_RADIX_LEAVES = [
   'error-boundary',
   'error-state',
   'expiry-alert-strip',
+  'field',
   'info-tip',
   'input',
+  'input-group',
   'install-pwa-banner',
+  'label',
   'link-preview-card',
   'markdown-inline',
   'mobile-bottom-nav',
@@ -302,7 +307,7 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 38 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 43 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {

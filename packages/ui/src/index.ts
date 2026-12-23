@@ -3,11 +3,14 @@
  * Accessible, high-performance React 19 UI component primitives built with
  * Tailwind CSS v4 and Radix UI.
  *
- * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation (`v0.32.0`):
- * All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
+ * Zero-Heavy-Optional-Peer Root & Tiered Hybrid Zero-Radix Leaf Isolation:
+ * The 6 trivial primitives (`Slot`, `AspectRatio`, `Separator`, `Label`, `Progress`,
+ * `Avatar`) ship as zero-dependency native implementations, while the 21 interactive
+ * `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and
  * `react-resizable-panels` are optional peers; consumers importing any of the
- * 38 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
- * `./app-splash-screen`, `./card`, `./badge`, `./input`, `./table`, `./data-table`,
+ * 43 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * `./app-splash-screen`, `./button`, `./card`, `./badge`, `./copy-button`, `./field`,
+ * `./input`, `./input-group`, `./label`, `./table`, `./data-table`,
  * `./empty-state`, `./error-boundary`, `./error-state`, `./install-pwa-banner`, `./network-status-banner`,
  * `./chip`, `./info-tip`, `./native-select`, `./pdf-canvas`, `./range-inputs`, `./range-slider`,
  * `./countdown-undo-toast`, `./rag-badge`, `./expiry-alert-strip`,

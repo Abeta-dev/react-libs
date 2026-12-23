@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Removed `@radix-ui/react-slot` from `peerDependencies` and `devDependencies` after `@abeta.dev/ui/button` adopted the zero-dependency internal slot primitive; `@abeta.dev/talent` now requires only `@radix-ui/react-dialog` as a Radix peer.
+
 ## [0.36.0] - 2026-12-22
 
 ### Changed

@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Implemented the Radix UI Tiered Hybrid Architecture by replacing 6 trivial Radix primitives (`@radix-ui/react-slot`, `@radix-ui/react-aspect-ratio`, `@radix-ui/react-separator`, `@radix-ui/react-label`, `@radix-ui/react-progress`, `@radix-ui/react-avatar`) with zero-dependency, 100% API-compatible native implementations (`packages/ui/src/internal/slot.tsx`, `AspectRatio`, `Separator`, `Label`, `Progress`, `Avatar` / `AvatarImage` / `AvatarFallback`) while keeping all 21 interactive/overlay/ARIA Radix optional peers intact; expanded zero-Radix / zero-optional-peer leaves from 38 to 43 (`./button`, `./copy-button`, `./field`, `./input-group`, `./label`), removed Radix peers from `./form` and `./carousel`, and dropped `@radix-ui/react-slot` from `./combobox`, `./calendar`, and `./date-range-picker`.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added
