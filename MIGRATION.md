@@ -29,6 +29,24 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.37.0
+
+100% additive and backward-compatible minor release focusing on production push-logout sequencing, Service Worker Window-client relay, multi-tenant SSE stream isolation & reconnect reconciliation, blocked IndexedDB sign-out store clearing, resilient media passthrough, and cross-tab session-hint ergonomics:
+
+1. **`@abeta.dev/core` & `@abeta.dev/core/media`:**
+   - Added optional `clearOpenStoresOnBlocked?: Record<string, readonly string[]>` to `createSignOutStateWiper` (`SignOutStateWiperOptions`) so blocked or timed-out `indexedDB.deleteDatabase` calls fall back cleanly to opening the DB, clearing matching object stores in a `'readwrite'` transaction, closing the handle, and reporting `"cleared_open_stores"` + `clearedStores` without throwing.
+   - Exported `isCompressibleRasterMime(mime)` and added opt-in `passthroughOnDecodeError?: boolean` to `compressImageBlob` (`CompressImageOptions`) so non-compressible/animated/mobile-raw raster types (`image/heic`, `image/heif`, `image/gif`, `image/avif`) or decode errors return the original blob (`reencoded: false`) while keeping SVG/XML/HTML XSS checks, `maxInputBytes`, decompression-bomb limits, and `AbortSignal` fail-closed.
+2. **`@abeta.dev/auth/core` & `@abeta.dev/auth`:**
+   - Enhanced `createSessionHint().subscribe(listener, options?)` to pass `{ source: "local" | "storage" }` (`SessionHintChangeMeta`) as the second callback argument and accept `{ crossTabOnly?: boolean }` (`SessionHintSubscribeOptions`), eliminating same-tab double-`logout()` re-entrancy while staying 100% compatible with existing 0-arg / 1-arg subscribers and `useSyncExternalStore`.
+3. **`@abeta.dev/push`, `@abeta.dev/push/sw` & `@abeta.dev/push/react`:**
+   - Added `PushClient.preLogoutUnsubscribe(options?)` (and `useWebPush().preLogoutUnsubscribe`) to revoke active push devices via authenticated `DELETE /api/v1/push/devices/:deviceId` BEFORE auth tokens are cleared, then clear local browser subscriptions and `abeta_push_meta` IndexedDB (`clearPushDeviceMeta`) safely without throwing; pair with `pushClient.bindAuthLogout(authClient, { localOnly: true })` so post-logout auth transitions clean local state without firing guaranteed-`401` server `DELETE` calls.
+   - Extended `PushDeviceMeta` (`persistPushDeviceMeta` / `readPushDeviceMeta`) with optional non-secret `vapidPublicKey` and `apiOrigin`, and updated `attachWebPushHandlers` + `templates/sw.js` to relay `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages to open Window clients (auto-flushed by `PushClient`) while falling back to IndexedDB `apiOrigin` + `vapidPublicKey` when no Window client is open.
+   - Added optional `channelScope?: string` to `createTabLeaderElection`, `startLeaderElectedSseStream`, `useNotificationInbox`, and `NotificationBellInbox` for multi-tenant/multi-user BroadcastChannel + leader-lease isolation, and `onReconnect?: () => void` + automatic silent REST delta reconciliation (`reconcileOnReconnect`, default `true`) on SSE reconnects.
+4. **`@abeta.dev/ui`:**
+   - All 61 standalone UI micro-bundles (38 zero-Radix leaves, including `./error-state`) now emit into isolated `dist/leaves/<leaf>/` directories for scoped Tailwind CSS v4 `@source`, and `RangeSlider` adds optional `minGap` and `summary` props.
+
+---
+
 ## Upgrading to v0.36.0
 
 100% additive and backward-compatible minor release expanding `@abeta.dev/ui` to **60 standalone UI micro-bundles (37 zero-Radix leaves)**, launching universal `@abeta.dev/core/media`, and shipping pure runtime stores, dual-transport networking, inline Markdown/template/timeline/dwell utilities, SSR-safe media/scroll hooks, OAuth state/session hints, and route activity pings:

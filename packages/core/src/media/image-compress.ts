@@ -5,11 +5,17 @@ import {
   assertImageDimensionsWithinLimits,
   assertSafeRasterMime,
   inspectImageBlobHeader,
+  isCompressibleRasterMime,
   readJpegExifOrientation,
 } from "./image-headers";
 import { encodeThumbHashBase64, rgbaToThumbHash } from "./thumbhash";
 
-export { DEFAULT_MAX_INPUT_DIMENSION, DEFAULT_MAX_INPUT_PIXELS, readJpegExifOrientation };
+export {
+  DEFAULT_MAX_INPUT_DIMENSION,
+  DEFAULT_MAX_INPUT_PIXELS,
+  isCompressibleRasterMime,
+  readJpegExifOrientation,
+};
 
 export const DEFAULT_MAX_IMAGE_DIMENSION = 1920;
 export const DEFAULT_IMAGE_QUALITY = 0.82;
@@ -90,6 +96,14 @@ export interface CompressImageOptions {
   readonly applyExifOrientation?: boolean | undefined;
   /** Return the original blob when Canvas/ImageBitmap APIs are unavailable (default: `true`). */
   readonly allowPassthrough?: boolean | undefined;
+  /**
+   * When `true`, safely pass through the original blob (`reencoded: false`) instead of rejecting
+   * when `!isCompressibleRasterMime(file.type)` (e.g. `image/heic`, `image/heif`, `image/gif`,
+   * `image/avif`) or when image decoding fails. Security checks (SVG/XML/HTML rejection,
+   * `maxInputBytes`, decompression bomb limits, and `AbortSignal`) still fail closed.
+   * Default: `false`.
+   */
+  readonly passthroughOnDecodeError?: boolean | undefined;
   /** When `true`, sample pixels and attach a compact Base64 ThumbHash if `getImageData` is available. */
   readonly generateThumbHash?: boolean | undefined;
   /** Injectable image decoder for deterministic Node/jsdom tests or custom pipelines. */
@@ -317,6 +331,7 @@ function validateCompressionOptions(
   maxInputPixels: number;
   maxOutputBytes: number | undefined;
   allowPassthrough: boolean;
+  passthroughOnDecodeError: boolean;
 } {
   assertSafeRasterMime(file.type);
 
@@ -368,6 +383,7 @@ function validateCompressionOptions(
     maxInputPixels,
     maxOutputBytes,
     allowPassthrough: options?.allowPassthrough ?? true,
+    passthroughOnDecodeError: options?.passthroughOnDecodeError ?? false,
   };
 }
 
@@ -568,6 +584,9 @@ export async function compressImageBlob(
   if (file.size === 0) {
     return makePassthroughResult(file, exifOrientation);
   }
+  if (cfg.passthroughOnDecodeError && !isCompressibleRasterMime(file.type)) {
+    return makePassthroughResult(file, exifOrientation);
+  }
 
   const hasDecoder = options?.decodeBitmap !== undefined || typeof createImageBitmap === "function";
   const createCanvas = options?.createCanvas ?? createDefaultCanvas;
@@ -584,7 +603,18 @@ export async function compressImageBlob(
   }
 
   const decode = options?.decodeBitmap ?? decodeDefaultBitmap;
-  const bitmap = await decode(file);
+  let bitmap: DecodedImageLike;
+  try {
+    bitmap = await decode(file);
+  } catch (err) {
+    if (options?.signal?.aborted) {
+      throw makeAbortError();
+    }
+    if (cfg.passthroughOnDecodeError) {
+      return makePassthroughResult(file, exifOrientation);
+    }
+    throw err;
+  }
 
   try {
     return await renderAndEncodeBitmap({

@@ -14,7 +14,9 @@ import {
   getWebPushSupport,
   urlBase64ToUint8Array,
   sanitizePushUrl,
+  clearPushDeviceMeta,
   persistPushDeviceMeta,
+  readPushDeviceMeta,
   type PushBackendTransport,
   type PushClientLike,
   type PushConfig,
@@ -22,7 +24,13 @@ import {
   type NotificationInboxItem,
 } from '../index';
 import { FcmPushAdapter } from '../fcm/index';
-import { attachWebPushHandlers, type ServiceWorkerScopeLike } from '../sw/index';
+import {
+  DEFAULT_FOREGROUND_MESSAGE_TYPE,
+  DEFAULT_RECEIPT_MESSAGE_TYPE,
+  DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+  attachWebPushHandlers,
+  type ServiceWorkerScopeLike,
+} from '../sw/index';
 import {
   MAX_SSE_BUFFER_LENGTH,
   startAuthenticatedSseStream,
@@ -470,10 +478,23 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
         data: expect.objectContaining({ clickPath: '/' }),
       }),
     );
-    expect(postMessage).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/push/receipts', expect.objectContaining({ keepalive: true }));
+    // Open window client receives both ABETA_PUSH_FOREGROUND and ABETA_PUSH_RECEIPT (delivered),
+    // skipping redundant unauthenticated direct fetch while a tab is open
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ type: DEFAULT_FOREGROUND_MESSAGE_TYPE }),
+    );
+    expect(postMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+        receipt: expect.objectContaining({ event_id: 'evt_sw_1', status: 'delivered' }),
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    // Trigger notificationclick
+    // Trigger notificationclick -> relays clicked receipt to open window client
     const clickPromises: Promise<unknown>[] = [];
     const close = vi.fn();
     listeners.get('notificationclick')?.({
@@ -482,9 +503,37 @@ describe('@abeta.dev/push PushClient, FCM adapter & Service Worker runtime', () 
     });
     await Promise.all(clickPromises);
     expect(close).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+        receipt: expect.objectContaining({ event_id: 'evt_sw_1', status: 'clicked' }),
+      }),
+    );
 
     detach();
     expect(listeners.size).toBe(0);
+
+    // Explicit preferWindowRelay: false still issues direct keepalive fetch even with open window client
+    const detachDirect = attachWebPushHandlers(swSelf, {
+      receiptEndpoint: '/api/v1/push/receipts',
+      preferWindowRelay: false,
+      fetchFn: fetchMock,
+    });
+    const directPromises: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_sw_2', title: 'Direct', body: 'Body' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => directPromises.push(p),
+    });
+    await Promise.all(directPromises);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/push/receipts',
+      expect.objectContaining({ keepalive: true }),
+    );
+    detachDirect();
   });
 });
 
@@ -1624,5 +1673,498 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     });
     client.destroy();
     expect(authUnsubSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports preLogoutUnsubscribe() before token wipe + bindAuthLogout({ localOnly: true }) without post-logout 401 DELETE', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+
+    try {
+      const order: string[] = [];
+      const adapter = new MockPushAdapter();
+      const origAdapterUnsub = adapter.unsubscribe.bind(adapter);
+      adapter.unsubscribe = vi.fn(async () => {
+        order.push('adapter.unsubscribe');
+        await origAdapterUnsub();
+      });
+
+      const { transport, revoked } = createMemoryTransport();
+      const origRevoke = transport.revokeDevice;
+      transport.revokeDevice = vi.fn(async (id) => {
+        order.push(`transport.revoke:${id}`);
+        await origRevoke(id);
+      });
+
+      const client = new PushClient({
+        adapter,
+        transport,
+        apiOrigin: 'https://api.example.com/v1/ignored',
+      });
+      await client.subscribe();
+      expect(client.getSnapshot().isSubscribed).toBe(true);
+
+      // Verify IDB persisted vapidPublicKey & normalized apiOrigin alongside deviceId/platform
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb);
+        expect(meta?.apiOrigin).toBe('https://api.example.com');
+        expect(meta?.vapidPublicKey).toContain('BNcRdreALRFX');
+      });
+
+      let authListener: ((s: { isAuthenticated?: boolean }) => void) | null = null;
+      const unbind = client.bindAuthLogout(
+        {
+          getSnapshot: () => ({ isAuthenticated: true }),
+          subscribe: (fn) => {
+            authListener = fn;
+            return () => {
+              authListener = null;
+            };
+          },
+        },
+        { localOnly: true },
+      );
+
+      // 1. Pre-logout revoke runs authenticated DELETE BEFORE adapter.unsubscribe and clears IDB meta
+      await client.preLogoutUnsubscribe();
+      expect(order[0]).toMatch(/^transport\.revoke:/);
+      expect(order[1]).toBe('adapter.unsubscribe');
+      expect(revoked).toHaveLength(1);
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+      expect(await readPushDeviceMeta(fakeIdb)).toBeNull();
+
+      // 2. Post-logout auth transition with { localOnly: true } NEVER calls transport.revokeDevice again
+      authListener?.({ isAuthenticated: false });
+      await waitFor(() => {
+        expect(client.getSnapshot().isSubscribed).toBe(false);
+      });
+      expect(revoked).toHaveLength(1);
+
+      // 3. Re-subscribe, then trigger post-logout { localOnly: true } directly (e.g. cross-tab logout) -> cleans local without server DELETE
+      authListener?.({ isAuthenticated: true });
+      await client.subscribe();
+      expect(client.getSnapshot().isSubscribed).toBe(true);
+      authListener?.({ isAuthenticated: false });
+      await waitFor(() => {
+        expect(client.getSnapshot().isSubscribed).toBe(false);
+      });
+      expect(revoked).toHaveLength(1);
+
+      // 4. Unsubscribed or offline preLogoutUnsubscribe never throws and skips DELETE when unsubscribed
+      await expect(client.preLogoutUnsubscribe()).resolves.toBeUndefined();
+      expect(revoked).toHaveLength(1);
+
+      await client.subscribe();
+      transport.revokeDevice = vi.fn(async () => {
+        throw new Error('Network offline');
+      });
+      adapter.unsubscribe = vi.fn(async () => {
+        throw new Error('SW offline');
+      });
+      await expect(client.preLogoutUnsubscribe()).resolves.toBeUndefined();
+      expect(client.getSnapshot().isSubscribed).toBe(false);
+
+      unbind();
+      client.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('relays SW receipts & rotated subscriptions to open clients, falls back to IDB apiOrigin/vapidPublicKey when closed, and syncs templates/sw.js', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    // Persist vapidPublicKey & apiOrigin in IDB (path stripped to origin)
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'web_dev_77',
+        platform: 'web_android',
+        vapidPublicKey: 'SGVsbG8',
+        apiOrigin: 'https://api.example.com/nested',
+      },
+      fakeIdb,
+    );
+    const meta = await readPushDeviceMeta(fakeIdb);
+    expect(meta).toEqual({
+      deviceId: 'web_dev_77',
+      platform: 'web_android',
+      vapidPublicKey: 'SGVsbG8',
+      apiOrigin: 'https://api.example.com',
+    });
+
+    // 1. Open window client present -> pushsubscriptionchange relays ABETA_PUSH_SUBSCRIPTION_ROTATED
+    const posted: unknown[] = [];
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const subscribeMock = vi.fn(async () => ({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+      toJSON: () => ({ keys: { p256dh: 'rot-p256', auth: 'rot-auth' } }),
+    })) as unknown as NonNullable<ServiceWorkerScopeLike['registration']['pushManager']>['subscribe'];
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+
+    let activeClients = [
+      {
+        url: 'https://app.example.com/inbox',
+        focused: true,
+        visibilityState: 'visible',
+        focus: vi.fn(async () => ({}) as never),
+        postMessage: (m: unknown) => posted.push(m),
+      },
+    ];
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.example.com' },
+      registration: {
+        showNotification: vi.fn(async () => undefined),
+        pushManager: { subscribe: subscribeMock },
+      },
+      clients: {
+        matchAll: vi.fn(async () => activeClients),
+        openWindow: vi.fn(async () => null),
+      },
+      addEventListener: (type, fn) => swListeners.set(type, fn),
+      removeEventListener: (type) => swListeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, { indexedDB: fakeIdb, fetchFn: fetchMock });
+
+    const ps1: Promise<unknown>[] = [];
+    swListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    await Promise.all(ps1);
+
+    expect(subscribeMock).toHaveBeenCalledTimes(1);
+    expect(posted).toEqual([
+      {
+        type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+        device_id: 'web_dev_77',
+        platform: 'web_android',
+        transport: 'web_vapid',
+        subscription: {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+          keys: { p256dh: 'rot-p256', auth: 'rot-auth' },
+        },
+      },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 2. PushClient automatic SW relay listener flushes ABETA_PUSH_RECEIPT & ABETA_PUSH_SUBSCRIPTION_ROTATED
+    const swMessageListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport, receipts } = createMemoryTransport();
+      const registerSpy = vi.spyOn(transport, 'registerDevice');
+      const relayClient = new PushClient({ adapter: new MockPushAdapter(), transport });
+
+      for (const fn of swMessageListeners) {
+        fn({
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: {
+              event_id: 'evt_relay_1',
+              device_id: 'web_dev_77',
+              status: 'delivered',
+              timestamp_epoch_ms: 1_700_000_000_000,
+            },
+          },
+        } as MessageEvent);
+        fn({ data: posted[0] } as MessageEvent);
+      }
+      await waitFor(() => {
+        expect(receipts).toEqual([{ event_id: 'evt_relay_1', status: 'delivered' }]);
+        expect(registerSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            device_id: 'web_dev_77',
+            platform: 'web_android',
+            subscription: expect.objectContaining({
+              endpoint: 'https://fcm.googleapis.com/fcm/send/rotated-1',
+            }),
+          }),
+        );
+      });
+      relayClient.destroy();
+      expect(swMessageListeners.size).toBe(0);
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 3. No open window clients -> falls back to apiOrigin + vapidPublicKey from IDB
+    activeClients = [];
+    const ps2: Promise<unknown>[] = [];
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_bg_1', title: 'BG', body: 'Hello' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    swListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    await Promise.all(ps2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/devices',
+      expect.objectContaining({ method: 'PUT', keepalive: true }),
+    );
+    detach();
+
+    // 4. Verify synced templates/sw.js handles push, notificationclick, and pushsubscriptionchange with IDB fallback & window relay
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplPosted: unknown[] = [];
+    const tplFetch = vi.fn(async () => new Response('', { status: 200 }));
+    let tplClients = [
+      {
+        url: 'https://app.example.com/home',
+        focused: true,
+        focus: async () => undefined,
+        navigate: async () => undefined,
+        postMessage: (m: unknown) => tplPosted.push(m),
+      },
+    ];
+    const tplSelf = {
+      location: { origin: 'https://app.example.com' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+      registration: {
+        showNotification: vi.fn(async () => undefined),
+        pushManager: {
+          subscribe: vi.fn(async () => ({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/tpl-rot',
+            toJSON: () => ({ keys: { p256dh: 'tp', auth: 'ta' } }),
+          })),
+        },
+      },
+      clients: {
+        matchAll: async () => tplClients,
+        openWindow: vi.fn(async () => null),
+      },
+    };
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
+    vm.runInNewContext(swTplSource, {
+      self: tplSelf,
+      navigator: {},
+      URL,
+      indexedDB: fakeIdb,
+      fetch: tplFetch,
+      atob: globalThis.atob,
+      Uint8Array,
+    });
+    expect(tplListeners.has('push')).toBe(true);
+    expect(tplListeners.has('notificationclick')).toBe(true);
+    expect(tplListeners.has('pushsubscriptionchange')).toBe(true);
+
+    const tplPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_tpl_1', title: 'Tpl', body: 'Body' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    await Promise.all(tplPs);
+    expect(tplPosted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'ABETA_PUSH_FOREGROUND' }),
+        expect.objectContaining({
+          type: 'ABETA_PUSH_RECEIPT',
+          receipt: expect.objectContaining({ event_id: 'evt_tpl_1', device_id: 'web_dev_77', status: 'delivered' }),
+        }),
+      ]),
+    );
+    expect(tplFetch).not.toHaveBeenCalled();
+
+    tplClients = [];
+    const tplBgPs: Promise<unknown>[] = [];
+    tplListeners.get('pushsubscriptionchange')?.({
+      newSubscription: null,
+      waitUntil: (p: Promise<unknown>) => tplBgPs.push(p),
+    });
+    await Promise.all(tplBgPs);
+    expect(tplFetch).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/push/devices',
+      expect.objectContaining({ method: 'PUT', keepalive: true }),
+    );
+
+    await clearPushDeviceMeta(fakeIdb);
+    expect(await readPushDeviceMeta(fakeIdb)).toBeNull();
+  });
+
+  it('reconciles missed notifications via silent REST delta refresh on SSE reconnect in useNotificationInbox', async () => {
+    const encoder = new TextEncoder();
+    let streamOpens = 0;
+    let listCalls = 0;
+    const onReconnect = vi.fn();
+    let closeFirstStream: (() => void) | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      if (target.endsWith('/api/v1/notifications/stream')) {
+        streamOpens += 1;
+        const currentOpen = streamOpens;
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode('event: connected\ndata: {"unread_count":1}\n\n'));
+            if (currentOpen === 1) {
+              closeFirstStream = () => controller.close();
+            }
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
+      if (target.includes('/api/v1/notifications')) {
+        listCalls += 1;
+        const items =
+          listCalls === 1
+            ? []
+            : [
+                {
+                  id: 'ntf_reconciled',
+                  event_id: 'evt_reconciled',
+                  tenant_id: 't1',
+                  user_id: 'u1',
+                  category: 'orders',
+                  priority: 'HIGH',
+                  title: 'Missed During Edge Window',
+                  body: 'Recovered on SSE reconnect',
+                  read: false,
+                  created_at: '2026-06-01T00:00:00Z',
+                },
+              ];
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { items, unread_count: items.length, total: items.length },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+
+    const transport = createBffPushTransport({
+      baseUrl: 'https://bff.example',
+      tenantId: 't1',
+      getHeaders: () => ({ Authorization: 'Bearer live-token' }),
+      fetchFn: fetchMock,
+    });
+    const client = new PushClient({ adapter: new MockPushAdapter(), transport });
+
+    const { unmount } = render(
+      <PushProvider client={client} autoInit={false}>
+        <NotificationBellInbox
+          enableStream={true}
+          channelScope="t1:u1"
+          onReconnect={onReconnect}
+        />
+      </PushProvider>,
+    );
+
+    await waitFor(() => {
+      expect(closeFirstStream).not.toBeNull();
+      expect(listCalls).toBe(1);
+    });
+    expect(onReconnect).not.toHaveBeenCalled();
+
+    // Simulate 25s serverless edge close -> stream reconnects -> fires onReconnect + silent REST delta refresh
+    closeFirstStream!();
+
+    await waitFor(
+      () => {
+        expect(onReconnect).toHaveBeenCalledTimes(1);
+        expect(listCalls).toBe(2);
+        expect(screen.getByRole('button', { name: /Notifications \(1 unread\)/i })).toBeInTheDocument();
+      },
+      { timeout: 5_000 },
+    );
+
+    unmount();
+    client.destroy();
   });
 });

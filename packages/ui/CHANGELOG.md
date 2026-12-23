@@ -5,6 +5,14 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.37.0] - 2026-12-23
+
+### Added
+- Isolated all 61 standalone UI micro-bundles into per-leaf `dist/leaves/<leaf>/index.{js,cjs,d.ts,d.cts}` directories (zero relative JS sibling imports) for scoped Tailwind CSS v4 `@source` scanning.
+- Added standalone zero-Radix `@abeta.dev/ui/error-state` leaf export (`ErrorState`, `ErrorStateProps`, bringing `@abeta.dev/ui` to 61 standalone micro-bundles and 38 zero-Radix leaves).
+- Added optional `minGap` and `summary` props to `@abeta.dev/ui/range-slider` (`RangeSlider`) with pointer, input, and LTR/RTL keyboard clamping and dynamic ARIA bounds.
+- Re-exported `createSignOutStateWiper` `clearOpenStoresOnBlocked` open-store fallback types and behavior via `@abeta.dev/ui/utils`.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added

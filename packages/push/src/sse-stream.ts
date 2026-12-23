@@ -59,6 +59,8 @@ export type PushStreamInitProvider = (
  */
 export interface FetchSseHandlers extends SseRetryClampOptions {
   onOpen?: (() => void) | undefined;
+  /** Invoked when a 2xx SSE stream reconnects after a prior open dropped or timed out. */
+  onReconnect?: (() => void) | undefined;
   onEvent: (eventName: string, data: string, event?: SseEvent) => void;
   onError?: ((status?: number) => void) | undefined;
   onAuthError?: ((status: 401 | 403) => void) | undefined;
@@ -117,6 +119,8 @@ export interface AuthenticatedSseOptions extends SseRetryClampOptions {
   maxBufferLength?: number | undefined;
   /** Invoked when a 2xx SSE connection opens cleanly. */
   onOpen?: (() => void) | undefined;
+  /** Invoked when a 2xx SSE connection re-opens after a drop, server close, or timeout (not on initial connect). */
+  onReconnect?: (() => void) | undefined;
   /** Invoked for every parsed SSE event frame. */
   onEvent: (event: SseEvent) => void;
   /** Invoked on network, stream, timeout, or non-2xx HTTP errors. */
@@ -430,6 +434,7 @@ function normalizeStartArgs(
   return {
     getInit: arg1,
     onOpen: handlers.onOpen,
+    onReconnect: handlers.onReconnect,
     onEvent: (event) => handlers.onEvent(event.event, event.data, event),
     onError: handlers.onError,
     onAuthError: handlers.onAuthError,
@@ -452,6 +457,7 @@ interface SseStreamRuntime {
   heartbeatTimeoutMs: number | undefined;
   retryOnUnauthorized: boolean;
   stopped: boolean;
+  hasOpenedOnce: boolean;
   lastEventId: string | null;
   serverRetryMs: number | null;
   retryTimer: ReturnType<typeof setTimeout> | null;
@@ -564,7 +570,12 @@ async function runSseConnect(
 
     runtime.authRetriedConsecutively = false;
     openedAt = Date.now();
+    const isReconnect = runtime.hasOpenedOnce;
+    runtime.hasOpenedOnce = true;
     runtime.options.onOpen?.();
+    if (isReconnect) {
+      runtime.options.onReconnect?.();
+    }
 
     await consumeOpenStream(
       runtime,
@@ -613,6 +624,7 @@ function createSseStreamRuntime(options: AuthenticatedSseOptions): SseStreamRunt
     heartbeatTimeoutMs,
     retryOnUnauthorized,
     stopped: false,
+    hasOpenedOnce: false,
     lastEventId: options.lastEventId ?? null,
     serverRetryMs: null,
     retryTimer: null,

@@ -27,7 +27,26 @@ export interface SessionHintOptions {
   syncAcrossTabs?: boolean | undefined;
 }
 
-export type SessionHintListener = (isLikelySignedIn: boolean) => void;
+export type SessionHintChangeSource = "local" | "storage";
+
+export interface SessionHintChangeMeta {
+  /** Origin of the hint transition: `"local"` for same-tab writes, `"storage"` for cross-tab storage events. */
+  readonly source: SessionHintChangeSource;
+}
+
+export interface SessionHintSubscribeOptions {
+  /**
+   * When `true`, only cross-tab `"storage"` events invoke `listener`; same-tab
+   * `markSignedIn()` / `clear()` calls update state without firing `listener`.
+   * Prevents same-tab double-logout re-entrancy when bridging sign-out handlers.
+   */
+  crossTabOnly?: boolean | undefined;
+}
+
+export type SessionHintListener = (
+  isLikelySignedIn: boolean,
+  meta: SessionHintChangeMeta
+) => void;
 
 export interface SessionHint {
   /** Returns `true` when this browser likely has an active authenticated session. */
@@ -38,9 +57,11 @@ export interface SessionHint {
   clear(): void;
   /**
    * Subscribes to hint transitions (local writes and optional cross-tab `storage` events).
-   * Compatible with React `useSyncExternalStore`. Returns an idempotent unsubscribe callback.
+   * Passes `{ source: "local" | "storage" }` as the second callback argument, and supports
+   * `{ crossTabOnly: true }` to ignore same-tab writes. Compatible with React
+   * `useSyncExternalStore`. Returns an idempotent unsubscribe callback.
    */
-  subscribe(listener: SessionHintListener): () => void;
+  subscribe(listener: SessionHintListener, options?: SessionHintSubscribeOptions): () => void;
 }
 
 const DEFAULT_SESSION_HINT_KEY = "abeta:session-hint";
@@ -80,10 +101,23 @@ function writeToStorage(
   }
 }
 
-function notifySubscribers(listeners: Set<SessionHintListener>, value: boolean): void {
-  for (const listener of [...listeners]) {
+interface SessionHintSubscription {
+  readonly listener: SessionHintListener;
+  readonly crossTabOnly: boolean;
+}
+
+function notifySubscribers(
+  subscriptions: Set<SessionHintSubscription>,
+  value: boolean,
+  source: SessionHintChangeSource
+): void {
+  const meta: SessionHintChangeMeta = { source };
+  for (const sub of [...subscriptions]) {
+    if (sub.crossTabOnly && source === "local") {
+      continue;
+    }
     try {
-      listener(value);
+      sub.listener(value, meta);
     } catch {
       // Isolate individual subscriber exceptions so auth transitions always propagate cleanly.
     }
@@ -147,7 +181,7 @@ export function createSessionHint(options?: SessionHintOptions): SessionHint {
   let memoryValue = initialRead.ok ? initialRead.value : false;
   let useMemoryFallback = false;
 
-  const listeners = new Set<SessionHintListener>();
+  const subscriptions = new Set<SessionHintSubscription>();
   let detachStorageSync: (() => void) | null = null;
 
   const isLikelySignedIn = (): boolean => {
@@ -170,13 +204,20 @@ export function createSessionHint(options?: SessionHintOptions): SessionHint {
       useMemoryFallback = !writeToStorage(storage, storageKey, nextValue);
     }
     if (prevValue !== nextValue) {
-      notifySubscribers(listeners, nextValue);
+      notifySubscribers(subscriptions, nextValue, "local");
     }
   };
 
-  const subscribe = (listener: SessionHintListener): (() => void) => {
-    listeners.add(listener);
-    if (shouldSyncAcrossTabs && listeners.size === 1 && detachStorageSync === null) {
+  const subscribe = (
+    listener: SessionHintListener,
+    subscribeOptions?: SessionHintSubscribeOptions
+  ): (() => void) => {
+    const entry: SessionHintSubscription = {
+      listener,
+      crossTabOnly: subscribeOptions?.crossTabOnly === true,
+    };
+    subscriptions.add(entry);
+    if (shouldSyncAcrossTabs && detachStorageSync === null) {
       // Sync baseline from storage before listening so cross-tab writes prior to subscribe()
       // do not leave memoryValue stale.
       isLikelySignedIn();
@@ -186,12 +227,15 @@ export function createSessionHint(options?: SessionHintOptions): SessionHint {
         }
         memoryValue = nextValue;
         useMemoryFallback = false;
-        notifySubscribers(listeners, nextValue);
+        notifySubscribers(subscriptions, nextValue, "storage");
       });
     }
+    let active = true;
     return () => {
-      listeners.delete(listener);
-      if (listeners.size === 0 && detachStorageSync !== null) {
+      if (!active) return;
+      active = false;
+      subscriptions.delete(entry);
+      if (subscriptions.size === 0 && detachStorageSync !== null) {
         detachStorageSync();
         detachStorageSync = null;
       }

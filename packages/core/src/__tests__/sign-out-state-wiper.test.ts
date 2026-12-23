@@ -322,4 +322,205 @@ describe("createSignOutStateWiper", () => {
     expect(partialReport.completed).toBe(false);
     expect(partialReport.deletedCaches).toEqual(["app-a"]);
   });
+
+  it("clears matching open object stores via readwrite transaction fallback when deleteDatabase is blocked or times out", async () => {
+    vi.useFakeTimers();
+
+    const clearedByDb: Record<string, string[]> = {};
+    const closedDbs: string[] = [];
+
+    const makeMockDb = (name: string, existingStores: string[]) => ({
+      objectStoreNames: {
+        contains: (store: string) => existingStores.includes(store),
+      },
+      transaction: (storeNames: string | string[], mode?: string) => {
+        expect(mode).toBe("readwrite");
+        const names = Array.isArray(storeNames) ? storeNames : [storeNames];
+        const tx = {
+          oncomplete: null as ((this: never, event: never) => unknown) | null,
+          onerror: null as ((this: never, event: never) => unknown) | null,
+          onabort: null as ((this: never, event: never) => unknown) | null,
+          objectStore: (storeName: string) => ({
+            clear: () => {
+              clearedByDb[name] = [...(clearedByDb[name] ?? []), storeName];
+              const clearReq: SignOutIDBRequestLike = { onsuccess: null, onerror: null };
+              return clearReq;
+            },
+          }),
+        };
+        queueMicrotask(() => {
+          expect(names.length).toBeGreaterThan(0);
+          (tx.oncomplete as (() => void) | null)?.();
+        });
+        return tx;
+      },
+      close: () => {
+        closedDbs.push(name);
+      },
+    });
+
+    const idb: SignOutIDBFactoryLike = {
+      deleteDatabase: (name) => {
+        const req: SignOutIDBRequestLike = { onsuccess: null, onerror: null, onblocked: null };
+        if (name === "blocked.db") {
+          queueMicrotask(() => {
+            (req.onblocked as (() => void) | null)?.();
+          });
+        }
+        // "timedout.db" and "empty-stores.db" never resolve deleteDatabase
+        return req;
+      },
+      open: (name) => {
+        const storesByDb: Record<string, string[]> = {
+          "blocked.db": ["drafts", "outbox", "untouched"],
+          "timedout.db": ["sessions"],
+        };
+        const existing = storesByDb[name] ?? [];
+        const db = makeMockDb(name, existing);
+        const openReq = {
+          result: db,
+          onsuccess: null as ((this: never, event: never) => unknown) | null,
+          onerror: null as ((this: never, event: never) => unknown) | null,
+          onblocked: null as ((this: never, event: never) => unknown) | null,
+        };
+        queueMicrotask(() => {
+          (openReq.onsuccess as (() => void) | null)?.();
+        });
+        return openReq;
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      indexedDBDatabases: ["blocked.db", "timedout.db", "empty-stores.db"],
+      clearOpenStoresOnBlocked: {
+        "blocked.db": ["drafts", "outbox", "missing-store", "drafts"],
+        "timedout.db": ["sessions"],
+        "empty-stores.db": ["nonexistent"],
+      },
+      indexedDBTimeoutMs: 40,
+      indexedDB: idb,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+      caches: null,
+    });
+
+    const pending = wiper.wipe();
+    await vi.advanceTimersByTimeAsync(50);
+    const report = await pending;
+
+    expect(report.completed).toBe(true);
+    expect(report.errors).toEqual([]);
+    expect(report.indexedDB).toEqual([
+      { name: "blocked.db", status: "cleared_open_stores", clearedStores: ["drafts", "outbox"] },
+      { name: "timedout.db", status: "cleared_open_stores", clearedStores: ["sessions"] },
+      { name: "empty-stores.db", status: "cleared_open_stores", clearedStores: [] },
+    ]);
+    expect(clearedByDb["blocked.db"]).toEqual(["drafts", "outbox"]);
+    expect(clearedByDb["timedout.db"]).toEqual(["sessions"]);
+    expect(clearedByDb["empty-stores.db"]).toBeUndefined();
+    expect(closedDbs.sort()).toEqual(["blocked.db", "empty-stores.db", "timedout.db"]);
+  });
+
+  it("handles clearOpenStoresOnBlocked open/tx errors, timeouts, and late-resolving handles safely without throwing", async () => {
+    vi.useFakeTimers();
+
+    const lateClosed = vi.fn();
+    let triggerLateOpenSuccess: (() => void) | null = null;
+
+    const idb: SignOutIDBFactoryLike = {
+      deleteDatabase: (name) => {
+        const req: SignOutIDBRequestLike = { onsuccess: null, onerror: null, onblocked: null };
+        if (name !== "timeout-fallback.db") {
+          queueMicrotask(() => {
+            (req.onblocked as (() => void) | null)?.();
+          });
+        }
+        return req;
+      },
+      open: (name) => {
+        if (name === "sync-throw.db") {
+          throw new Error("open denied");
+        }
+        if (name === "tx-abort.db") {
+          const db = {
+            objectStoreNames: { contains: () => true },
+            transaction: () => {
+              const tx = {
+                oncomplete: null as ((this: never, event: never) => unknown) | null,
+                onerror: null as ((this: never, event: never) => unknown) | null,
+                onabort: null as ((this: never, event: never) => unknown) | null,
+                error: new Error("quota aborted"),
+                objectStore: () => ({
+                  clear: () => ({ onsuccess: null, onerror: null }),
+                }),
+              };
+              queueMicrotask(() => {
+                (tx.onabort as (() => void) | null)?.();
+              });
+              return tx;
+            },
+            close: vi.fn(),
+          };
+          const openReq = {
+            result: db,
+            onsuccess: null as ((this: never, event: never) => unknown) | null,
+            onerror: null as ((this: never, event: never) => unknown) | null,
+            onblocked: null as ((this: never, event: never) => unknown) | null,
+          };
+          queueMicrotask(() => {
+            (openReq.onsuccess as (() => void) | null)?.();
+          });
+          return openReq;
+        }
+        // "timeout-fallback.db" hangs during open, then resolves late after timeout
+        const lateDb = {
+          objectStoreNames: { contains: () => false },
+          transaction: () => {
+            throw new Error("should not start tx after timeout");
+          },
+          close: lateClosed,
+        };
+        const hangingReq = {
+          result: lateDb,
+          onsuccess: null as ((this: never, event: never) => unknown) | null,
+          onerror: null as ((this: never, event: never) => unknown) | null,
+          onblocked: null as ((this: never, event: never) => unknown) | null,
+        };
+        triggerLateOpenSuccess = () => {
+          (hangingReq.onsuccess as (() => void) | null)?.();
+        };
+        return hangingReq;
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      indexedDBDatabases: ["sync-throw.db", "tx-abort.db", "timeout-fallback.db"],
+      clearOpenStoresOnBlocked: {
+        "sync-throw.db": ["items"],
+        "tx-abort.db": ["items"],
+        "timeout-fallback.db": ["items"],
+      },
+      indexedDBTimeoutMs: 30,
+      indexedDB: idb,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+      caches: null,
+    });
+
+    const pending = wiper.wipe();
+    await vi.advanceTimersByTimeAsync(70);
+    const report = await pending;
+
+    expect(report.completed).toBe(false);
+    expect(report.indexedDB).toEqual([
+      { name: "sync-throw.db", status: "blocked" },
+      { name: "tx-abort.db", status: "blocked" },
+      { name: "timeout-fallback.db", status: "timed_out" },
+    ]);
+    expect(report.errors).toHaveLength(3);
+
+    // Late open resolution after timeout must close the DB handle so it doesn't leak
+    triggerLateOpenSuccess?.();
+    expect(lateClosed).toHaveBeenCalledTimes(1);
+  });
 });

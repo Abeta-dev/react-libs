@@ -34,6 +34,12 @@ export interface NotificationBellInboxProps {
   enableStream?: boolean | undefined;
   /** Maximum inbox items displayed in the dropdown panel. Default: `25`. */
   limit?: number | undefined;
+  /** Optional multi-tenant / multi-user scope for cross-tab leader-elected SSE fan-out. */
+  channelScope?: string | undefined;
+  /** Automatically reconcile inbox items via REST when SSE reconnects (default: `true`). */
+  reconcileOnReconnect?: boolean | undefined;
+  /** Optional callback invoked when the live SSE stream reconnects after a drop or timeout. */
+  onReconnect?: (() => void) | undefined;
   /** Optional full i18n label map for all visible copy and ARIA labels. */
   labels?: NotificationBellInboxLabels | undefined;
   /** Optional wrapper class name. */
@@ -268,12 +274,21 @@ export function NotificationBellInbox({
   onNavigate,
   enableStream = true,
   limit = 25,
+  channelScope,
+  reconcileOnReconnect,
+  onReconnect,
   labels,
   className = '',
 }: NotificationBellInboxProps) {
   const client = usePushClient();
   const { items, unreadCount, isLoading, isStreamConnected, error, markRead, markAllRead, refresh } =
-    useNotificationInbox({ enableStream, limit });
+    useNotificationInbox({
+      enableStream,
+      limit,
+      channelScope,
+      reconcileOnReconnect,
+      onReconnect,
+    });
 
   const [open, setOpen] = React.useState(false);
   const panelId = React.useId();

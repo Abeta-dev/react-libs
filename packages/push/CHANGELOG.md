@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.37.0] - 2026-12-23
+
+### Added
+- **Pre-Logout Push Revocation & Local-Only Auth Logout Cleanup (`@abeta.dev/push` & `@abeta.dev/push/react`):** Added `PushClient.preLogoutUnsubscribe(options?)` (`PreLogoutUnsubscribeOptions`, optional on `PushClientLike`, exposed via `useWebPush`) to revoke active devices via authenticated `DELETE /api/v1/push/devices/:deviceId` with bounded timeout before auth tokens are cleared, then clean up the local browser subscription and IndexedDB metadata (`clearPushDeviceMeta`) safely without throwing. Added `BindAuthLogoutOptions` (`{ localOnly?: boolean }`) to `bindAuthLogout(authClient, options?)` so post-logout transitions clean up local subscription/state/IDB without issuing a guaranteed-`401` server `DELETE`.
+- **Service Worker Window-Client Relay & IndexedDB Fallback (`@abeta.dev/push/sw`, `templates/sw.js` & `PushClient`):** Extended `PushDeviceMeta` (`persistPushDeviceMeta`, `readPushDeviceMeta`) with optional non-secret `vapidPublicKey` and `apiOrigin`; updated `attachWebPushHandlers` (`DEFAULT_FOREGROUND_MESSAGE_TYPE`, `DEFAULT_RECEIPT_MESSAGE_TYPE`, `DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE`, `SwPushReceiptMessage`, `SwSubscriptionRotatedMessage`) and `templates/sw.js` to relay `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages via `client.postMessage(...)` to open window clients (automatically flushed by `PushClient` via authenticated transport calls) while falling back to IndexedDB `apiOrigin` + `vapidPublicKey` when no window client is open.
+- **Scoped Cross-Tab Leader Election & SSE Reconnect Reconciliation (`@abeta.dev/push` & `@abeta.dev/push/react`):** Added optional `channelScope?: string` on `createTabLeaderElection`, `startLeaderElectedSseStream`, `useNotificationInbox`, and `NotificationBellInbox` to isolate BroadcastChannel names and leader-election storage keys across multi-tenant/multi-user tabs; added `onReconnect?: () => void` on `startAuthenticatedSseStream`, `startLeaderElectedSseStream`, `useNotificationInbox`, and `NotificationBellInbox` with automatic silent REST delta reconciliation (`reconcileOnReconnect`, default `true`) after SSE drops or serverless edge timeouts.
+
 ## [0.36.0] - 2026-12-22
 
 ### Changed

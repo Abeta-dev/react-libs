@@ -16,6 +16,13 @@ const MAX_JPEG_SEGMENTS = 512;
 const SNIFF_SCAN_BYTES = 512;
 const ALLOWED_OUTPUT_MIMES = new Set(["image/webp", "image/jpeg", "image/png"]);
 const ALLOWED_FALLBACK_MIMES = new Set(["image/jpeg", "image/png"]);
+const COMPRESSIBLE_RASTER_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/bmp",
+]);
 const BLOCKED_MARKUP_PREFIXES = ["<svg", "<?xml", "<!doctype", "<html", "<script"] as const;
 const BLOCKED_MARKUP_SUBSTRINGS = ["<svg", "<script", "<!entity"] as const;
 
@@ -39,6 +46,18 @@ export function assertAllowedOutputMime(
       `Unsupported ${fallbackOnly ? "fallbackOutputType" : "outputType"}: "${String(mime)}"`
     );
   }
+}
+
+/**
+ * Returns `true` for standard browser-decodable single-frame raster MIME types
+ * (`image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/bmp`), and `false`
+ * for animated, vector, mobile-raw, empty, or non-image MIME types (`image/gif`,
+ * `image/heic`, `image/heif`, `image/svg+xml`, `image/avif`, etc.).
+ */
+export function isCompressibleRasterMime(mime: string): boolean {
+  if (typeof mime !== "string") return false;
+  const baseMime = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return COMPRESSIBLE_RASTER_MIMES.has(baseMime);
 }
 
 /**

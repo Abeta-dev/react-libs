@@ -5,7 +5,7 @@ export { createBffPushTransport } from './transport';
 export type { BffPushTransportOptions } from './transport';
 export { getWebPushSupport, urlBase64ToUint8Array, sanitizePushUrl } from './support';
 export type { WebPushEnvironment } from './support';
-export { persistPushDeviceMeta, readPushDeviceMeta } from './idb-meta';
+export { clearPushDeviceMeta, persistPushDeviceMeta, readPushDeviceMeta } from './idb-meta';
 export type { PushDeviceMeta } from './idb-meta';
 export {
   MAX_SSE_BUFFER_LENGTH,
@@ -44,11 +44,13 @@ export type {
 export type {
   AuthLogoutSnapshot,
   AuthLogoutSubscribable,
+  BindAuthLogoutOptions,
   MarkNotificationsReadInput,
   MarkNotificationsReadResult,
   NotificationAction,
   NotificationInboxItem,
   NotificationInboxList,
+  PreLogoutUnsubscribeOptions,
   PushAdapter,
   PushAdapterSubscription,
   PushBackendTransport,
