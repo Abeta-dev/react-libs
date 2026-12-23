@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "./theme.css";
+@source not "../../docs";
+@source not "../../examples";
+@source not "../../scripts";
 @source "../components";
 @source "../lib";
 @source "../hooks";
