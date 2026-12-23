@@ -43,7 +43,7 @@ Evaluate every diff against all six engineering gates:
    - Flag changes likely to regress `npm run check:size` budgets (`dist/index.js` <= 540 KB raw / 108 KB gzip, `dist/utils.js` <= 20 KB / 6 KB, `dist/india/index.js` <= 25 KB / 8 KB, leaf primitives 6–15 KB raw) or P95 render SLA (`<= 750ms`).
 
 5. **Accessibility (WCAG 2.2 AA) & Design Tokens (`DESIGN.md`)**
-   - `React.useId()` pairing for labels/inputs/errors, `aria-invalid`, `role="alert"` / `role="status"` live regions, `aria-busy="true"` + `motion-reduce:animate-none` spinners, `useFocusTrap` on custom overlays, keyboard navigation, and Radix `asChild` support.
+   - `React.useId()` pairing for labels/inputs/errors, `aria-invalid`, `role="alert"` / `role="status"` live regions, `aria-busy="true"` + `motion-reduce:animate-none` spinners, `useFocusTrap` on custom overlays, keyboard navigation, and `asChild` / Base UI `render` support.
    - Tailwind CSS v4 semantic tokens via `cn(...)` only; zero raw hex/rgb/hsl color literals, zero hardcoded fonts, zero `tailwind.config.*`.
 
 6. **Truth Gates, Deprecations & AI Artifacts (`check:truth`, `check:ai-artifacts`)**

@@ -25,7 +25,7 @@ const CLIENT_EXTERNAL = [
   'class-variance-authority',
   'clsx',
   'tailwind-merge',
-  /^@radix-ui\/.+/,
+  /^@base-ui\/react(\/.*)?$/,
   /^@abeta\.dev\/auth(\/.+)?$/,
 ];
 

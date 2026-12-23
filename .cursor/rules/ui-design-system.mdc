@@ -1,5 +1,5 @@
 ---
-description: Tailwind CSS v4 design system, tokens, accessible patterns, and Radix UI conventions for @abeta.dev UI components
+description: Tailwind CSS v4 design system, tokens, accessible patterns, and native/Base UI conventions for @abeta.dev UI components
 globs: ["packages/ui/**/*", "src/components/**/*", "src/styles/**/*"]
 ---
 
@@ -25,7 +25,7 @@ globs: ["packages/ui/**/*", "src/components/**/*", "src/styles/**/*"]
 - **No Inline Styles**:
   Do not use `style={{ ... }}` for static styling, layout, or color assignments. Use Tailwind classes.
 
-## 2. Radix UI & Component Composition
+## 2. Native Primitives, Base UI & Component Composition
 
 - **Polymorphism with `Slot` (`asChild`)**:
   Interactive primitives (Button, Link, Card triggers) must support the `asChild` prop via our zero-dependency native `Slot` (`packages/ui/src/internal/slot.tsx`):

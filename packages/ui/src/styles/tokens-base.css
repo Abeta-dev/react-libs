@@ -328,58 +328,46 @@
     transform: translateY(0);
   }
 
-  [data-radix-dialog-overlay][data-state=open],
-  [data-radix-alert-dialog-overlay][data-state=open] {
+  :is([data-slot=dialog-overlay],[data-slot=alert-dialog-overlay],[data-radix-dialog-overlay],[data-radix-alert-dialog-overlay])[data-state=open] {
     animation: radix-overlay-in 0.15s ease-out;
   }
-  [data-radix-dialog-overlay][data-state=closed],
-  [data-radix-alert-dialog-overlay][data-state=closed] {
+  :is([data-slot=dialog-overlay],[data-slot=alert-dialog-overlay],[data-radix-dialog-overlay],[data-radix-alert-dialog-overlay])[data-state=closed] {
     animation: radix-overlay-out 0.15s ease-in;
   }
-  [data-radix-dialog-content][data-state=open],
-  [data-radix-alert-dialog-content][data-state=open] {
+  :is([data-slot=dialog-content],[data-slot=alert-dialog-content],[data-radix-dialog-content],[data-radix-alert-dialog-content])[data-state=open] {
     animation: radix-content-in 0.2s ease-out;
   }
-  [data-radix-dialog-content][data-state=closed],
-  [data-radix-alert-dialog-content][data-state=closed] {
+  :is([data-slot=dialog-content],[data-slot=alert-dialog-content],[data-radix-dialog-content],[data-radix-alert-dialog-content])[data-state=closed] {
     animation: radix-content-out 0.15s ease-in;
   }
-  [data-radix-dropdown-menu-content][data-state=open],
-  [data-radix-select-content][data-state=open],
-  [data-radix-popover-content][data-state=open],
-  [data-radix-tooltip-content][data-state=open],
-  [data-radix-context-menu-content][data-state=open] {
+  :is([data-slot=dropdown-menu-content],[data-slot=select-content],[data-slot=popover-content],[data-slot=tooltip-content],[data-slot=context-menu-content],[data-slot=hover-card-content],[data-slot=menubar-content],[data-radix-dropdown-menu-content],[data-radix-select-content],[data-radix-popover-content],[data-radix-tooltip-content],[data-radix-context-menu-content])[data-state=open] {
     animation: radix-popup-in 0.15s ease-out;
   }
-  [data-radix-dropdown-menu-content][data-state=closed],
-  [data-radix-select-content][data-state=closed],
-  [data-radix-popover-content][data-state=closed],
-  [data-radix-tooltip-content][data-state=closed],
-  [data-radix-context-menu-content][data-state=closed] {
+  :is([data-slot=dropdown-menu-content],[data-slot=select-content],[data-slot=popover-content],[data-slot=tooltip-content],[data-slot=context-menu-content],[data-slot=hover-card-content],[data-slot=menubar-content],[data-radix-dropdown-menu-content],[data-radix-select-content],[data-radix-popover-content],[data-radix-tooltip-content],[data-radix-context-menu-content])[data-state=closed] {
     animation: radix-popup-out 0.1s ease-in;
   }
-  [data-radix-dialog-content][data-side=right][data-state=open] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=right][data-state=open] {
     animation: radix-sheet-in-right 0.3s ease-out;
   }
-  [data-radix-dialog-content][data-side=right][data-state=closed] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=right][data-state=closed] {
     animation: radix-sheet-out-right 0.25s ease-in;
   }
-  [data-radix-dialog-content][data-side=left][data-state=open] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=left][data-state=open] {
     animation: radix-sheet-in-left 0.3s ease-out;
   }
-  [data-radix-dialog-content][data-side=left][data-state=closed] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=left][data-state=closed] {
     animation: radix-sheet-out-left 0.25s ease-in;
   }
-  [data-radix-dialog-content][data-side=top][data-state=open] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=top][data-state=open] {
     animation: radix-sheet-in-top 0.3s ease-out;
   }
-  [data-radix-dialog-content][data-side=top][data-state=closed] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=top][data-state=closed] {
     animation: radix-sheet-out-top 0.25s ease-in;
   }
-  [data-radix-dialog-content][data-side=bottom][data-state=open] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=bottom][data-state=open] {
     animation: radix-sheet-in-bottom 0.3s ease-out;
   }
-  [data-radix-dialog-content][data-side=bottom][data-state=closed] {
+  :is([data-slot=dialog-content],[data-radix-dialog-content])[data-side=bottom][data-state=closed] {
     animation: radix-sheet-out-bottom 0.25s ease-in;
   }
 }

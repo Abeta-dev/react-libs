@@ -38,7 +38,7 @@ This production recipe demonstrates how to integrate the Abeta React ecosystem i
 │                                   Application Root                                     │
 │  ┌─────────────────────────┐  ┌───────────────────────────┐  ┌──────────────────────┐  │
 │  │  @layer react-libs CSS  │  │    AnalyticsProvider      │  │   Global Toaster     │  │
-│  │ (Tailwind v4 Encaps.)   │  │ (Queue, HTTP/Console Dst) │  │  (Radix / Sonner)    │  │
+│  │ (Tailwind v4 Encaps.)   │  │ (Queue, HTTP/Console Dst) │  │  (Native / Sonner)   │  │
 │  └─────────────────────────┘  └───────────────────────────┘  └──────────────────────┘  │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │
@@ -164,7 +164,7 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
   return (
     <AnalyticsProvider config={analyticsConfig}>
       {children}
-      {/* Primary Radix UI Toast Manager */}
+      {/* Primary Native Toast Manager */}
       <Toaster />
       {/* High-density Sonner Toast Manager */}
       <SonnerToaster position="bottom-right" richColors />

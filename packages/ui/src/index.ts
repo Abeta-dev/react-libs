@@ -1,30 +1,33 @@
 /**
  * @module @abeta.dev/ui
  * Accessible, high-performance React 19 UI component primitives built with
- * Tailwind CSS v4 and Radix UI.
+ * Tailwind CSS v4, zero-dependency native primitives, and Base UI (`@base-ui/react`).
  *
- * Zero-Heavy-Optional-Peer Root & Zero-Radix Leaf Isolation:
- * The remaining 13 `@radix-ui/react-*` overlay/scroll/slider packages, `sonner`,
- * `date-fns`, `input-otp`, and `react-resizable-panels` are optional peers;
- * 14 core HTML/state primitives (`Slot`, `Separator`, `Label`, `AspectRatio`,
- * `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`, `ToggleGroup`,
- * `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`) are native zero-Radix
- * implementations, so consumers importing any of the 58 zero-Radix leaf subpaths
- * (`./utils`, `./hooks`, `./hooks/use-toast`, `./accordion`, `./app-splash-screen`,
- * `./aspect-ratio`, `./avatar`, `./badge`, `./breadcrumb`, `./button`, `./button-group`,
- * `./card`, `./checkbox`, `./chip`, `./collapsible`, `./copy-button`, `./data-table`,
- * `./empty-state`, `./error-boundary`, `./error-state`, `./field`, `./info-tip`,
- * `./input`, `./input-group`, `./install-pwa-banner`, `./item`, `./label`,
+ * Zero-Radix & Zero-Heavy-Optional-Peer Architecture:
+ * Zero `@radix-ui/*` packages remain in `@abeta.dev/ui`. Floating overlays,
+ * menus, select, scroll-area, and slider use a single optional `@base-ui/react`
+ * peer alongside optional widget peers (`sonner`, `date-fns`, `input-otp`,
+ * `react-resizable-panels`). 15 core HTML/state primitives (`Slot`, `Separator`,
+ * `Label`, `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`,
+ * `ToggleGroup`, `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`, and `Toast`)
+ * are native zero-dependency implementations, so consumers importing any of the
+ * 59 zero-dependency leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
+ * `./accordion`, `./app-splash-screen`, `./aspect-ratio`, `./avatar`, `./badge`,
+ * `./breadcrumb`, `./button`, `./button-group`, `./card`, `./checkbox`, `./chip`,
+ * `./collapsible`, `./copy-button`, `./data-table`, `./empty-state`,
+ * `./error-boundary`, `./error-state`, `./field`, `./info-tip`, `./input`,
+ * `./input-group`, `./install-pwa-banner`, `./item`, `./label`,
  * `./native-select`, `./network-status-banner`, `./pdf-canvas`, `./progress`,
  * `./radio-group`, `./range-inputs`, `./range-slider`, `./countdown-undo-toast`,
  * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`,
  * `./separator`, `./mobile-bottom-nav`, `./skeleton`, `./switch`, `./table`, `./tabs`,
- * `./textarea`, `./toggle`, `./toggle-group`, `./country-picker`,
+ * `./textarea`, `./toast`, `./toggle`, `./toggle-group`, `./country-picker`,
  * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`,
  * `./device-frame`, `./markdown-inline`, `./link-preview-card`,
  * `./composer-command-menu`, `./section-anchor-bar`)
- * require zero Radix packages. Heavy optional-peer widgets remain isolated exclusively
- * on their dedicated leaf subpaths (never re-exported from the root barrel):
+ * require zero `@radix-ui/*` and zero `@base-ui/react` packages. Heavy optional-peer
+ * widgets remain isolated exclusively on their dedicated leaf subpaths (never
+ * re-exported from the root barrel):
  * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
  * - `@abeta.dev/ui/drawer` (`vaul`)
  * - `@abeta.dev/ui/calendar`, `@abeta.dev/ui/date-range-picker` (`react-day-picker`)

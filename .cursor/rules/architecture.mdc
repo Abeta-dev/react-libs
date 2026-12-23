@@ -10,7 +10,7 @@ globs: ["packages/**/*", "src/**/*", "package.json", "tsup.config.ts"]
 The repository follows an npm workspace monorepo layout:
 
 1. **`@abeta.dev/ui` (`packages/ui`)**:
-   - Contains 111 accessible primitives built with Tailwind CSS v4 and Radix UI.
+   - Contains accessible primitives built with Tailwind CSS v4, zero-dependency native primitives, and optional `@base-ui/react` peer (zero `@radix-ui/*`).
    - Atomic subpath exports for micro-bundles (`@abeta.dev/ui/button`, `@abeta.dev/ui/dialog`, `@abeta.dev/ui/card`, etc.).
    - Isolate heavy peer dependencies (`cmdk`, `vaul`, `recharts`, `react-day-picker`) to dedicated subpaths.
 

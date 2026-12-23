@@ -7,15 +7,17 @@
  * Verifies:
  * 1. Source Import Hygiene:
  *    - Zero imports from deprecated `@abeta.dev/react-libs` inside `packages/*` or `examples/*`.
+ *    - Zero imports from `@radix-ui/*` inside `packages/<pkg>/src/` or `src/`.
  *    - Zero barrel re-entry imports (`./index`, `../index`, `../../index`) inside `packages/ui/src/`.
  *    - Zero root `@abeta.dev/ui` barrel imports inside `packages/talent/src/` or `packages/india/src/`.
  * 2. Compiled Leaf-Bundle Isolation:
+ *    - Zero `@radix-ui/*` imports across ALL compiled JS, CJS, DTS, and DCTS bundles in the repo.
  *    - `@abeta.dev/ui` root barrel (`.`) and lightweight UI leaf bundles never transitively pull
  *      heavy optional peers (`pdfjs-dist`, `react-pdf`, `recharts`, `jspdf`, `canvas-confetti`,
  *      `embla-carousel`, `cmdk`, `vaul`, `next-themes`, `react-day-picker`, `react-hook-form`,
  *      `@tanstack/react-table` — except on their dedicated leaf subpaths).
- *    - All 58 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
- *      `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
+ *    - All 59 `ZERO_RADIX_LEAVES` compiled JS, CJS, and DTS outputs contain ZERO `@radix-ui/*`,
+ *      `@base-ui/*`, `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, or heavy optional peers.
  *    - `@abeta.dev/india` core (`.`) and `./react` never statically import `qrcode`
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
  *    - `@abeta.dev/talent` never imports the `@abeta.dev/ui` root barrel (leaf subpaths only).
@@ -44,6 +46,7 @@ const HEAVY_OPTIONAL_PEERS = [
 
 const ZERO_RADIX_FORBIDDEN = [
   '@radix-ui/',
+  '@base-ui/',
   'sonner',
   'date-fns',
   'input-otp',
@@ -108,6 +111,7 @@ const ZERO_RADIX_LEAVES = [
   'table',
   'tabs',
   'textarea',
+  'toast',
   'toggle',
   'toggle-group',
 ];
@@ -261,11 +265,13 @@ function checkSourceImports() {
     'packages/analytics/src',
     'packages/push/src',
     'packages/mcp/src',
+    'src',
     'examples',
   ];
   const omnibusImportRe = /(?:from|import)\s+['"]@abeta\.dev\/react-libs['"/]/;
   const barrelReentryRe = /(?:from|import)\s+['"](?:\.\/index|\.\.\/index|\.\.\/\.\.\/index)['"]/;
   const uiRootBarrelRe = /(?:from|import)\s+['"]@abeta\.dev\/ui['"]/;
+  const radixImportRe = /(?:from|import|require\()\s*['"]@radix-ui\//;
 
   let checkedFiles = 0;
 
@@ -276,8 +282,13 @@ function checkSourceImports() {
       checkedFiles++;
       const relFile = relative(ROOT, file).replace(/\\/g, '/');
       const content = readFileSync(file, 'utf8');
+      const stripped = stripComments(content);
 
-      if (omnibusImportRe.test(content)) {
+      if (radixImportRe.test(stripped)) {
+        fail(`${relFile} imports removed '@radix-ui/*' dependency. Use native primitives or '@base-ui/react' instead.`);
+      }
+
+      if (!relFile.startsWith('src/') && omnibusImportRe.test(content)) {
         fail(`${relFile} imports deprecated omnibus '@abeta.dev/react-libs'. Use scoped leaf packages instead.`);
       }
 
@@ -297,8 +308,27 @@ function checkSourceImports() {
   }
 
   if (!hasError) {
-    pass(`Scanned ${checkedFiles} workspace & example source files: 0 omnibus imports, 0 UI barrel re-entries, 0 cross-package UI root barrel imports.`);
+    pass(`Scanned ${checkedFiles} workspace, src & example source files: 0 @radix-ui/* imports, 0 omnibus imports, 0 UI barrel re-entries, 0 cross-package UI root barrel imports.`);
   }
+}
+
+function walkDistFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) {
+      walkDistFiles(full, out);
+    } else if (
+      entry.endsWith('.js') ||
+      entry.endsWith('.cjs') ||
+      entry.endsWith('.d.ts') ||
+      entry.endsWith('.d.cts')
+    ) {
+      out.push(full);
+    }
+  }
+  return out;
 }
 
 const UI_TOP_LEVEL_SUBPATHS = new Set(['utils', 'hooks', 'hooks/use-toast']);
@@ -335,15 +365,42 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 58 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
-  // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
+  // Enforce ZERO @radix-ui/* imports across ALL compiled JS, CJS, DTS, and DCTS bundles in the entire repository.
+  const distDirs = [
+    'dist',
+    'packages/core/dist',
+    'packages/ui/dist',
+    'packages/india/dist',
+    'packages/talent/dist',
+    'packages/auth/dist',
+    'packages/analytics/dist',
+    'packages/push/dist',
+    'packages/mcp/dist',
+  ];
+  const distRadixRe = /(?:from\s+|import\s+|require\()['"]@radix-ui\//;
+  let totalDistScanned = 0;
+  for (const relDist of distDirs) {
+    for (const fp of walkDistFiles(join(ROOT, relDist))) {
+      totalDistScanned++;
+      const stripped = stripComments(readFileSync(fp, 'utf8'));
+      if (distRadixRe.test(stripped)) {
+        fail(`${relative(ROOT, fp).replace(/\\/g, '/')} imports removed '@radix-ui/*' in compiled output!`);
+      }
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${totalDistScanned} compiled dist artifacts (JS/CJS/DTS/DCTS) across all packages: 0 @radix-ui/* imports.`);
+  }
+
+  // Verify ALL 59 zero-dependency @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // of @radix-ui/*, @base-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {
     for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
       const relPath = resolveUiDistRelPath(leaf, ext);
       const fullPath = join(ROOT, relPath);
       if (!existsSync(fullPath)) {
-        fail(`Expected zero-Radix compiled artifact missing: ${relPath}`);
+        fail(`Expected zero-dependency compiled artifact missing: ${relPath}`);
         continue;
       }
       zeroRadixChecked++;
@@ -356,12 +413,12 @@ function checkCompiledLeafBundles() {
         return re.test(content);
       });
       if (leaked.length > 0) {
-        fail(`${relPath} leaks forbidden Radix/optional peer(s) into a zero-Radix leaf: ${leaked.join(', ')}`);
+        fail(`${relPath} leaks forbidden headless/optional peer(s) into a zero-dependency leaf: ${leaked.join(', ')}`);
       }
     }
   }
   if (!hasError) {
-    pass(`Verified ${zeroRadixChecked} zero-Radix leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/widget peer leaks.`);
+    pass(`Verified ${zeroRadixChecked} zero-dependency leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/Base UI/widget peer leaks.`);
   }
 
   // Verify ALL isolated @abeta.dev/ui per-leaf JS & CJS bundles under packages/ui/dist/leaves/<leaf>/
@@ -394,7 +451,7 @@ function checkCompiledLeafBundles() {
   }
 
   // Verify @abeta.dev/ui root barrel imports ZERO heavy optional peers (heavy widgets stay on dedicated leaf subpaths;
-  // Radix primitives + sonner + input-otp + react-resizable-panels are optional peers required by root barrel consumers).
+  // @base-ui/react + sonner + input-otp + react-resizable-panels are optional peers required by root barrel consumers).
   for (const relUiRoot of ['packages/ui/dist/index.js', 'packages/ui/dist/index.cjs']) {
     const fullUiRoot = join(ROOT, relUiRoot);
     if (!existsSync(fullUiRoot)) continue;
@@ -457,8 +514,8 @@ function checkCompiledLeafBundles() {
     }
   }
 
-  // Verify lightweight @abeta.dev/core/hooks and @abeta.dev/ui/hooks subpaths stay free of Radix UI, Recharts, and Lucide bloat
-  const hooksForbidden = ['@radix-ui/', 'recharts', 'lucide-react', 'sonner'];
+  // Verify lightweight @abeta.dev/core/hooks and @abeta.dev/ui/hooks subpaths stay free of Radix UI, Base UI, Recharts, and Lucide bloat
+  const hooksForbidden = ['@radix-ui/', '@base-ui/', 'recharts', 'lucide-react', 'sonner'];
   for (const relHooks of [
     'packages/core/dist/hooks.js',
     'packages/core/dist/hooks.cjs',

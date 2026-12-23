@@ -14,7 +14,7 @@ const meta = {
         component:
           '**@abeta.dev React Ecosystem (`v0.37.0`)** — 8 modular scoped packages ' +
           '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 74 UI micro-bundles · ' +
-          '58 zero-Radix leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
+          '59 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
   },
@@ -177,7 +177,7 @@ export const ComponentDirectory: Story = {
               { label: 'v0.37.0', accent: true },
               { label: '8 Scoped Packages' },
               { label: '74 UI Micro-Bundles' },
-              { label: '58 Zero-Radix Leaves' },
+              { label: '59 Zero-Dep Leaves' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -195,7 +195,7 @@ export const ComponentDirectory: Story = {
         {/* ── Architecture Stats ── */}
         <div className="flex flex-wrap gap-4">
           <StatCard value="8" label="Scoped Packages" sub="@abeta.dev/{core..mcp}" accent />
-          <StatCard value="74" label="UI Micro-Bundles" sub="58 zero-Radix leaves" />
+          <StatCard value="74" label="UI Micro-Bundles" sub="59 zero-dep leaves" />
           <StatCard value="3" label="CSS Modes" sub="theme, tokens-base, style" />
           <StatCard value="≥ 4.5:1" label="WCAG 2.2 AA" sub="Light & Dark verified" accent />
           <StatCard value="0" label="attw Ignores" sub="Dual ESM + CJS types" accent />
@@ -235,7 +235,7 @@ export const ComponentDirectory: Story = {
                 <span className="text-sm font-bold text-foreground">@abeta.dev/ui (74 Per-Leaf Subpaths)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Optional-Radix-peer Tailwind v4 + native/Radix UI system (zero heavy optional peers in root; 58 zero-Radix leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs) plus standalone leaves:
+                Zero-Radix Tailwind v4 + native/Base UI system (zero heavy optional peers in root; 59 zero-dependency leaves in isolated <code>dist/leaves/&lt;leaf&gt;/</code> dirs; single optional <code>@base-ui/react</code> peer for floating overlays) plus standalone leaves:
                 <code>DataSheet</code>, <code>PdfCanvasViewer</code>, <code>ErrorState</code>, <code>RangeInputs</code>, <code>RangeSlider</code>, <code>AppSplashScreen</code>,
                 <code>CountryPicker</code>, <code>PercentageSplitEditor</code>, <code>AsyncCombobox</code>,
                 <code>DeltaPill</code>, <code>Sparkline</code>, <code>DeviceFrame</code>,

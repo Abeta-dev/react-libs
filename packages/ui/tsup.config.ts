@@ -24,7 +24,7 @@ const EXTERNAL = [
   "class-variance-authority",
   "clsx",
   "tailwind-merge",
-  /^@radix-ui\/.+/,
+  /^@base-ui\/react(\/.*)?$/,
 ];
 
 function leafEntries(leaves: Record<string, string>): Record<string, string> {
@@ -130,8 +130,8 @@ export default defineConfig((options) => {
 
   return [
     // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
-    // Remaining 13 Radix overlay/scroll/slider primitives + sonner/input-otp/react-resizable-panels
-    // are optional peers, while 58 zero-Radix leaf subpaths require zero Radix peers)
+    // Zero @radix-ui/* packages remain: @base-ui/react + sonner/input-otp/react-resizable-panels
+    // are optional peers, while 59 zero-dependency leaf subpaths require zero @radix-ui/* and zero @base-ui/* peers)
     {
       entry: {
         index: "src/index.ts",
@@ -218,7 +218,7 @@ export default defineConfig((options) => {
         cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_D)));
       },
     },
-    // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)
+    // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Base UI/Recharts/Lucide bloat)
     {
       entry: {
         hooks: "src/hooks/index.ts",

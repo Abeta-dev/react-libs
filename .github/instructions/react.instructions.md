@@ -9,7 +9,7 @@ Follow the repository grounding order before editing any source file:
 
 ## 1. `'use client'` vs. Pure Server / Universal Boundaries (ADR-0003, ADR-0006)
 
-- **Client modules** (hooks, DOM/browser globals, Radix UI interactivity) MUST place `'use client';` on literal line 1 (verified within the first 40 bytes of compiled `dist/*.js` and `dist/*.cjs` by `scripts/verify-directives.mjs`):
+- **Client modules** (hooks, DOM/browser globals, Base UI / interactive primitives) MUST place `'use client';` on literal line 1 (verified within the first 40 bytes of compiled `dist/*.js` and `dist/*.cjs` by `scripts/verify-directives.mjs`):
   - `@abeta.dev/ui` (root barrel, 18 leaf micro-bundles, `./hooks`, `./hooks/use-toast`, `./pdf`)
   - `@abeta.dev/india/react`
   - `@abeta.dev/talent`
@@ -41,7 +41,7 @@ Follow the repository grounding order before editing any source file:
 
 - Use CSS-first Tailwind CSS v4 tokens from `src/styles/theme.css` (`bg-background`, `text-foreground`, `bg-primary`, `bg-card`, `text-muted-foreground`, `border-input`, `ring-ring`, `bg-destructive`) and merge classes with `cn(...)`. Never add `tailwind.config.*` or raw hex/rgb/hsl color literals (enforced by ESLint `design-tokens/*`).
 - Pair form controls and errors with `React.useId()` (`htmlFor`, `id`, `aria-describedby`), set `aria-invalid`, mark error banners with `role="alert"` (`aria-live="assertive"`), non-blocking status banners with `role="status"` (`aria-live="polite"`), async pending buttons with `aria-busy="true"` + `motion-reduce:animate-none` spinners, and trap focus in custom overlays via `useFocusTrap`.
-- Support controlled (`value` / `onValueChange`) and uncontrolled (`defaultValue`) symmetry and Radix `asChild` polymorphism where appropriate.
+- Support controlled (`value` / `onValueChange`) and uncontrolled (`defaultValue`) symmetry and `asChild` / Base UI `render` polymorphism where appropriate.
 
 ## 5. Strict TypeScript, Bundle Budgets & Verification
 

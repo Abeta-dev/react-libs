@@ -168,8 +168,10 @@ describe("Popover Component", () => {
     );
 
     const content = await screen.findByTestId("aligned-content");
-    const container = content.closest("[data-radix-popper-content-wrapper]");
+    const container = content.closest("[data-slot='popover-positioner']");
     expect(container).toBeInTheDocument();
+    expect(container).toHaveAttribute("data-align", "center");
+    expect(container).toHaveAttribute("data-side", "bottom");
   });
 
   it("renders with PopoverAnchor as positioning boundary", async () => {

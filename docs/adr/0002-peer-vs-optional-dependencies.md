@@ -20,9 +20,10 @@ We establish a 3-tier dependency architecture:
    - `react` (`^18.2.0 || ^19.0.0`)
    - `react-dom` (`^18.2.0 || ^19.0.0`)
    - `lucide-react` (`>=0.450.0`)
-3. **Optional Peer Dependencies & Native Zero-Radix Primitives**:
-   - Core HTML/state primitives (`Slot`, `Separator`, `Label`, `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`, `ToggleGroup`, `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`) are implemented natively with zero external `@radix-ui/*` runtime dependencies, enabling 58 zero-Radix leaf subpaths on `@abeta.dev/ui`.
-   - The remaining 13 overlay/floating/scroll/slider `@radix-ui/react-*` packages (`alert-dialog`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `menubar`, `navigation-menu`, `popover`, `scroll-area`, `select`, `slider`, `toast`, `tooltip`) and specialized feature libraries are declared as optional peers under `peerDependencies` and marked in `peerDependenciesMeta`:
+3. **Optional Peer Dependencies, Native Zero-Dependency Primitives & Single `@base-ui/react` Peer**:
+   - All 27 legacy `@radix-ui/react-*` packages have been eliminated from the repository (`0` Radix packages remain).
+   - Core HTML/state primitives (`Slot`, `Separator`, `Label`, `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`, `ToggleGroup`, `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`, and `Toast`) are implemented natively with zero external headless-UI runtime dependencies, enabling 59 zero-dependency leaf subpaths on `@abeta.dev/ui`.
+   - Floating overlays, menus, select, scroll-area, and slider (`Dialog`, `Sheet`, `AlertDialog`, `Popover`, `Tooltip`, `HoverCard`, `DropdownMenu`, `ContextMenu`, `Menubar`, `NavigationMenu`, `Select`, `ScrollArea`, `Slider`) run on a single optional peer `@base-ui/react` (`>=1.0.0 <2.0.0`), alongside specialized widget optional peers marked in `peerDependenciesMeta`:
      - `recharts` (for `ChartContainer`, `ChartTooltip`, `ChartLegend`)
      - `canvas-confetti` (for confetti micro-interactions)
      - `embla-carousel-react` (for `Carousel`)

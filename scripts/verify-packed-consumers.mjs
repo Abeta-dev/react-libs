@@ -6,27 +6,27 @@
  * non-workspace consumer fixtures:
  *
  *   - Fixture 1: Zero-bloat pure backend / RSC consumer (`@abeta.dev/{core,india,analytics,push,mcp}`)
- *     asserting zero `react`, zero `@abeta.dev/ui`, zero `@radix-ui/*`, zero `firebase`, zero `qrcode`.
+ *     asserting zero `react`, zero `@abeta.dev/ui`, zero `@radix-ui/*`, zero `@base-ui/*`, zero `firebase`, zero `qrcode`.
  *   - Fixture 2: Full React consumer of all 9 tarballs verifying ESM/CJS imports (incl. `@abeta.dev/india/upi-qr`),
  *     CSS token exports (`style.css`, `theme.css`, `tokens-base.css`), and strict
  *     `'use client'` vs universal directive boundaries.
- *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
+ *   - Fixture 3: Zero-headless / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 58 zero-Radix subpaths (55 UI component leaves incl. native Button, Switch,
+ *     — proving all 59 zero-dependency subpaths (56 UI component leaves incl. native Button, Switch,
  *     Checkbox, Tabs, Accordion, Label, Avatar, Progress, Separator, RadioGroup, Toggle, ToggleGroup,
- *     Collapsible, AspectRatio, Breadcrumb, ButtonGroup, Item, Field, InputGroup, CopyButton,
+ *     Collapsible, AspectRatio, Breadcrumb, ButtonGroup, Item, Field, InputGroup, CopyButton, Toast,
  *     `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`,
  *     `@abeta.dev/ui/hooks`, `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`,
  *     and per-leaf Tailwind v4 `@source` scanning build and typecheck cleanly with zero `@radix-ui/*`,
- *     `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
+ *     `@base-ui/*`, `sonner`, `date-fns`, `input-otp`, `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
  *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
  *     (`AmountSummaryCardIndia`, `LanguageToggle`, `BilingualTooltip`) succeed cleanly in
  *     Node ESM, Vite SSR (`vite build --ssr`), AND esbuild (`esbuild --bundle`).
  *   - Fixture 5: Standalone `@abeta.dev/talent` consumer installing ONLY its minimal peers
- *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@radix-ui/react-dialog`,
+ *     (`@abeta.dev/core`, `@abeta.dev/ui`, `@base-ui/react`,
  *     `lucide-react`, `react`, `react-dom`) — proving `vite build`, `vite build --ssr`, and
- *     SSR `renderToString` succeed without installing the rest of `@abeta.dev/ui`'s optional peers.
+ *     SSR `renderToString` succeed without installing `@radix-ui/*` or the rest of `@abeta.dev/ui`'s optional peers.
  */
 
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -137,8 +137,8 @@ const analyticsPkgName = ${JSON.stringify(analyticsPackage.name)};
 const pushPkgName = ${JSON.stringify(pushPackage.name)};
 const mcpPkgName = ${JSON.stringify(mcpPackage.name)};
 
-// 1. Assert zero React / @abeta.dev/ui / Radix / Lucide / firebase / qrcode bloat in node_modules
-for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '@radix-ui', 'qrcode']) {
+// 1. Assert zero React / @abeta.dev/ui / Radix / Base UI / Lucide / firebase / qrcode bloat in node_modules
+for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '@radix-ui', '@base-ui', 'qrcode']) {
   const parts = forbidden.split('/');
   if (existsSync(join(process.cwd(), 'node_modules', ...parts))) {
     throw new Error(\`Zero-bloat regression: backend packages unexpectedly pulled in "\${forbidden}".\`);
@@ -715,9 +715,10 @@ export function CrossEntryConsumer() {
 
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], zeroPeerViteFixture);
 
-  // Verify ZERO optional peers and ZERO @radix-ui/* packages exist in Fixture 3 node_modules
+  // Verify ZERO optional peers, ZERO @radix-ui/*, and ZERO @base-ui/* packages exist in Fixture 3 node_modules
   const optionalPeers = [
     '@radix-ui',
+    '@base-ui',
     '@tanstack/react-table',
     'canvas-confetti',
     'cmdk',
@@ -741,7 +742,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 58 zero-Radix subpaths incl. native primitives, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 59 zero-dependency subpaths incl. native primitives + Toast, error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -824,6 +825,7 @@ import { Item, ItemTitle } from '@abeta.dev/ui/item';
 import { Progress } from '@abeta.dev/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@abeta.dev/ui/radio-group';
 import { Separator } from '@abeta.dev/ui/separator';
+import { ToastProvider, ToastViewport, Toast, ToastTitle, ToastDescription, ToastAction, ToastClose } from '@abeta.dev/ui/toast';
 import { Toggle } from '@abeta.dev/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
 
@@ -922,6 +924,10 @@ export function TypecheckedZeroRadixApp() {
       <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/">Home</BreadcrumbLink></BreadcrumbItem></BreadcrumbList></Breadcrumb>
       <ButtonGroup><Button>One</Button></ButtonGroup>
       <Item><ItemTitle>Row</ItemTitle></Item>
+      <ToastProvider>
+        <Toast open={false}><ToastTitle>Saved</ToastTitle><ToastDescription>Done</ToastDescription><ToastAction altText="Undo">Undo</ToastAction><ToastClose /></Toast>
+        <ToastViewport />
+      </ToastProvider>
     </main>
   );
 }
@@ -929,7 +935,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 58 zero-Radix leaves (incl. native Button/Switch/Checkbox/Tabs/Accordion/Label/Avatar/Progress/Separator/RadioGroup/Toggle/ToggleGroup/Collapsible/AspectRatio/Breadcrumb/ButtonGroup/Item/Field/InputGroup/CopyButton, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 59 zero-dependency leaves (zero @radix-ui/* and zero @base-ui/* installed, incl. native Button/Switch/Checkbox/Tabs/Accordion/Label/Avatar/Progress/Separator/RadioGroup/Toggle/ToggleGroup/Collapsible/AspectRatio/Breadcrumb/ButtonGroup/Item/Field/InputGroup/CopyButton/Toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -1004,6 +1010,7 @@ import { Item, ItemTitle } from '@abeta.dev/ui/item';
 import { Progress } from '@abeta.dev/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@abeta.dev/ui/radio-group';
 import { Separator } from '@abeta.dev/ui/separator';
+import { ToastProvider, ToastViewport, Toast, ToastTitle, ToastDescription, ToastClose } from '@abeta.dev/ui/toast';
 import { Toggle } from '@abeta.dev/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@abeta.dev/ui/toggle-group';
 
@@ -1095,7 +1102,19 @@ export function ZeroPeerApp() {
     React.createElement(Separator, null),
     React.createElement(Breadcrumb, null, React.createElement(BreadcrumbList, null, React.createElement(BreadcrumbItem, null, React.createElement(BreadcrumbLink, { href: '/' }, 'Home')))),
     React.createElement(ButtonGroup, null, React.createElement(Button, null, 'Group')),
-    React.createElement(Item, null, React.createElement(ItemTitle, null, 'Row'))
+    React.createElement(Item, null, React.createElement(ItemTitle, null, 'Row')),
+    React.createElement(
+      ToastProvider,
+      null,
+      React.createElement(
+        Toast,
+        { open: false },
+        React.createElement(ToastTitle, null, 'Saved'),
+        React.createElement(ToastDescription, null, 'OK'),
+        React.createElement(ToastClose, null)
+      ),
+      React.createElement(ToastViewport, null)
+    )
   );
 }
 `
@@ -1225,7 +1244,7 @@ console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers tsc (--skipL
 
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], indiaNoQrFixture);
 
-  for (const forbidden of ['qrcode', '@radix-ui']) {
+  for (const forbidden of ['qrcode', '@radix-ui', '@base-ui']) {
     if (existsSync(join(indiaNoQrFixture, 'node_modules', forbidden))) {
       throw new Error(`Fixture 4 invariant violated: "${forbidden}" must NOT be installed.`);
     }
@@ -1303,7 +1322,7 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
   );
   console.log('✅ Fixture 4c (esbuild) passed: @abeta.dev/india/react bundles cleanly with zero qrcode installed.');
 
-  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: dialog) ──
+  // ── Fixture 5: Standalone @abeta.dev/talent consumer (minimal peers only: @base-ui/react) ──
   mkdirSync(join(talentStandaloneFixture, 'src'), { recursive: true });
   writeFileSync(
     join(talentStandaloneFixture, 'package.json'),
@@ -1316,7 +1335,7 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
           react: '^19.0.0',
           'react-dom': '^19.0.0',
           'lucide-react': '^0.577.0',
-          '@radix-ui/react-dialog': talentPackage.peerDependencies['@radix-ui/react-dialog'],
+          '@base-ui/react': talentPackage.peerDependencies['@base-ui/react'],
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
           [talentPackage.name]: `file:${talentTarball}`,
@@ -1334,12 +1353,9 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
 
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund'], talentStandaloneFixture);
 
-  // Assert the remaining optional @abeta.dev/ui peers were NOT installed
+  // Assert zero @radix-ui/* packages and none of the remaining optional @abeta.dev/ui peers were installed
   for (const forbidden of [
-    '@radix-ui/react-toast',
-    '@radix-ui/react-select',
-    '@radix-ui/react-popover',
-    '@radix-ui/react-tooltip',
+    '@radix-ui',
     'sonner',
     'input-otp',
     'react-resizable-panels',

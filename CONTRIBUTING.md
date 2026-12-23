@@ -1,6 +1,6 @@
 # Contributing to Abeta React Ecosystem (`@abeta.dev/*`) 🧱
 
-> Production-grade React 19 / React 18 monorepo (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, plus backward-compatible omnibus `@abeta.dev/react-libs`) with Tailwind CSS v4 & Radix UI primitives.
+> Production-grade React 19 / React 18 monorepo (`@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/mcp`, plus backward-compatible omnibus `@abeta.dev/react-libs`) with Tailwind CSS v4, zero-dependency native primitives & Base UI (`@base-ui/react`).
 
 ---
 
@@ -83,9 +83,9 @@ Place the component in its semantic domain:
 touch src/components/ui/data-display/gauge.tsx
 ```
 
-### Step B — Build with Radix + CVA
+### Step B — Build with Native Primitives / Base UI + CVA
 
-- Use **Radix UI headless primitives** (`@radix-ui/*`) for accessibility whenever available
+- Use **zero-dependency native primitives** for core HTML/state controls and **Base UI** (`@base-ui/react`) for floating overlays, menus, select, scroll-area, and slider (never introduce `@radix-ui/*`)
 - Use **`cva`** (class-variance-authority) for variant props
 - Use **`cn`** utility for class merging — never use string template literals for classes
 
@@ -251,7 +251,7 @@ import { Button } from "../forms/button";
 
 ### Dialog Rule
 
-**Never build custom modals.** Always use `Dialog` from `@abeta.dev/ui` — it manages portal, overlay, animation, and focus trap via Radix.
+**Never build custom modals.** Always use `Dialog` from `@abeta.dev/ui` — it manages portal, overlay, animation, and focus trap via Base UI.
 
 ### Portal Testing Rule
 

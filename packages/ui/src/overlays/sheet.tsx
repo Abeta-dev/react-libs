@@ -1,32 +1,120 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import * as SheetPrimitive from "@radix-ui/react-dialog"
-import { cva, type VariantProps } from "class-variance-authority"
-import { X } from "lucide-react"
+import * as React from "react";
+import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
+import { cva, type VariantProps } from "class-variance-authority";
+import { X } from "lucide-react";
 
-import { cn } from "../lib/utils"
+import { cn } from "../lib/utils";
+import { type AsChildRenderProps, resolveCloseButtonBinding, resolveOpenDivRender, resolveOpenTriggerRender } from "../internal/base-ui-compat";
+import { type OverlayDismissCompatProps, OverlayDismissGuardsContext, useOverlayDismissRoot, useOverlayPopupCompat } from "../internal/base-ui-dismiss";
 
+export interface SheetProps {
+  open?: boolean | undefined;
+  defaultOpen?: boolean | undefined;
+  onOpenChange?: ((open: boolean, eventDetails?: SheetPrimitive.Root.ChangeEventDetails) => void) | undefined;
+  onOpenChangeComplete?: ((open: boolean) => void) | undefined;
+  modal?: boolean | "trap-focus" | undefined;
+  disablePointerDismissal?: boolean | undefined;
+  children?: React.ReactNode;
+}
 
-const Sheet = SheetPrimitive.Root
+const Sheet = ({ onOpenChange, children, ...props }: SheetProps) => {
+  const { guardsRef, handleOpenChange } = useOverlayDismissRoot(onOpenChange);
+  return (
+    <OverlayDismissGuardsContext.Provider value={guardsRef}>
+      <SheetPrimitive.Root {...props} onOpenChange={handleOpenChange}>
+        {children}
+      </SheetPrimitive.Root>
+    </OverlayDismissGuardsContext.Provider>
+  );
+};
+Sheet.displayName = "Sheet";
 
-const SheetTrigger = SheetPrimitive.Trigger
+export interface SheetTriggerProps
+  extends Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Trigger>, "render">,
+    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Trigger.State> {}
 
-const SheetClose = SheetPrimitive.Close
+const SheetTrigger = React.forwardRef<HTMLButtonElement, SheetTriggerProps>(
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const resolved = resolveOpenTriggerRender({ asChild, render, children, nativeButton, onClick });
+    return (
+      <SheetPrimitive.Trigger
+        ref={ref}
+        render={resolved.render as SheetPrimitive.Trigger.Props["render"]}
+        onClick={resolved.onClick as SheetPrimitive.Trigger.Props["onClick"]}
+        {...(resolved.nativeButton !== undefined ? { nativeButton: resolved.nativeButton } : {})}
+        {...props}
+      >
+        {resolved.children}
+      </SheetPrimitive.Trigger>
+    );
+  }
+);
+SheetTrigger.displayName = "SheetTrigger";
 
-const SheetPortal = SheetPrimitive.Portal
+export interface SheetCloseProps
+  extends Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Close>, "render">,
+    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Close.State> {}
+
+const SheetClose = React.forwardRef<HTMLButtonElement, SheetCloseProps>(
+  ({ asChild, render, children, nativeButton, onClick, ...props }, ref) => {
+    const { bindingProps, children: content } = resolveCloseButtonBinding({
+      asChild,
+      render,
+      children,
+      nativeButton,
+      onClick,
+    });
+    return (
+      <SheetPrimitive.Close
+        ref={ref}
+        {...(bindingProps as Partial<SheetPrimitive.Close.Props>)}
+        {...props}
+      >
+        {content}
+      </SheetPrimitive.Close>
+    );
+  }
+);
+SheetClose.displayName = "SheetClose";
+
+export interface SheetPortalProps
+  extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Portal> {
+  forceMount?: boolean | undefined;
+}
+
+const SheetPortal = ({ forceMount, keepMounted, ...props }: SheetPortalProps) => (
+  <SheetPrimitive.Portal
+    {...props}
+    {...((keepMounted ?? forceMount) !== undefined ? { keepMounted: keepMounted ?? forceMount } : {})}
+  />
+);
+SheetPortal.displayName = "SheetPortal";
 
 const SheetOverlay = React.forwardRef<
-  React.ComponentRef<typeof SheetPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <SheetPrimitive.Overlay
-    className={cn("fixed inset-0 z-50 bg-black/80", className)}
-    {...props}
-    ref={ref}
-  />
-))
-SheetOverlay.displayName = SheetPrimitive.Overlay.displayName
+  HTMLDivElement,
+  Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Backdrop>, "render"> &
+    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Backdrop.State>
+>(({ className, asChild, render, children, ...props }, ref) => {
+  const resolved = resolveOpenDivRender({
+    asChild,
+    render,
+    children,
+    defaultProps: { "data-slot": "dialog-overlay" },
+  });
+  return (
+    <SheetPrimitive.Backdrop
+      ref={ref}
+      render={resolved.render as SheetPrimitive.Backdrop.Props["render"]}
+      className={cn("fixed inset-0 z-50 bg-black/80", className)}
+      {...props}
+    >
+      {resolved.children}
+    </SheetPrimitive.Backdrop>
+  );
+});
+SheetOverlay.displayName = "SheetOverlay";
 
 const sheetVariants = cva(
   "fixed z-50 gap-4 bg-background text-foreground p-6 shadow-lg transition-transform ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
@@ -43,36 +131,52 @@ const sheetVariants = cva(
       side: "right",
     },
   }
-)
+);
 
 export interface SheetContentProps
-  extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {
+  extends Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Popup>, "render">,
+    VariantProps<typeof sheetVariants>,
+    AsChildRenderProps<Record<string, unknown>, SheetPrimitive.Popup.State>,
+    OverlayDismissCompatProps {
   /** Localized accessible label for the built-in close button (default: `"Close"`). */
-  closeLabel?: string | undefined
+  closeLabel?: string | undefined;
+  forceMount?: boolean | undefined;
 }
 
-const SheetContent = React.forwardRef<
-  React.ComponentRef<typeof SheetPrimitive.Content>,
-  SheetContentProps
->(({ side = "right", className, children, closeLabel = "Close", ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      aria-describedby={props["aria-describedby"] ?? undefined}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-    >
-      <SheetPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
-        <X className="h-4 w-4" aria-hidden="true" />
-        <span className="sr-only">{closeLabel}</span>
-      </SheetPrimitive.Close>
-      {children}
-    </SheetPrimitive.Content>
-  </SheetPortal>
-))
-SheetContent.displayName = SheetPrimitive.Content.displayName
+const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
+  ({ side = "right", className, closeLabel = "Close", forceMount, ...allProps }, ref) => {
+    const resolvedSide = side ?? "right";
+    const { focusBridge, resolved, popupProps } = useOverlayPopupCompat(allProps, {
+      "data-slot": "dialog-content",
+      "data-side": resolvedSide,
+    });
+    return (
+      <SheetPortal {...(forceMount !== undefined ? { forceMount } : {})}>
+        <SheetOverlay />
+        <SheetPrimitive.Popup
+          ref={ref}
+          render={resolved.render as SheetPrimitive.Popup.Props["render"]}
+          className={cn(sheetVariants({ side: resolvedSide }), className)}
+          {...focusBridge}
+          {...popupProps}
+        >
+          {allProps.asChild ? (
+            resolved.children
+          ) : (
+            <>
+              <SheetPrimitive.Close className="absolute right-2 top-2 sm:right-3 sm:top-3 inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+                <X className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{closeLabel}</span>
+              </SheetPrimitive.Close>
+              {resolved.children}
+            </>
+          )}
+        </SheetPrimitive.Popup>
+      </SheetPortal>
+    );
+  }
+);
+SheetContent.displayName = "SheetContent";
 
 const SheetHeader = ({
   className,
@@ -82,8 +186,8 @@ const SheetHeader = ({
     className={cn("flex flex-col space-y-2 text-center sm:text-left", className)}
     {...props}
   />
-)
-SheetHeader.displayName = "SheetHeader"
+);
+SheetHeader.displayName = "SheetHeader";
 
 const SheetFooter = ({
   className,
@@ -93,11 +197,11 @@ const SheetFooter = ({
     className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
     {...props}
   />
-)
-SheetFooter.displayName = "SheetFooter"
+);
+SheetFooter.displayName = "SheetFooter";
 
 const SheetTitle = React.forwardRef<
-  React.ComponentRef<typeof SheetPrimitive.Title>,
+  HTMLHeadingElement,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title>
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
@@ -105,11 +209,11 @@ const SheetTitle = React.forwardRef<
     className={cn("text-lg font-semibold text-foreground", className)}
     {...props}
   />
-))
-SheetTitle.displayName = SheetPrimitive.Title.displayName
+));
+SheetTitle.displayName = "SheetTitle";
 
 const SheetDescription = React.forwardRef<
-  React.ComponentRef<typeof SheetPrimitive.Description>,
+  HTMLParagraphElement,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Description>
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Description
@@ -117,8 +221,8 @@ const SheetDescription = React.forwardRef<
     className={cn("text-sm text-muted-foreground", className)}
     {...props}
   />
-))
-SheetDescription.displayName = SheetPrimitive.Description.displayName
+));
+SheetDescription.displayName = "SheetDescription";
 
 export {
   Sheet,
@@ -131,4 +235,4 @@ export {
   SheetFooter,
   SheetTitle,
   SheetDescription,
-}
+};

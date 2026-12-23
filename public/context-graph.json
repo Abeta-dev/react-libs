@@ -2992,8 +2992,8 @@
       "version": "0.37.0",
       "deprecated": false,
       "deprecationNotice": null,
-      "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with native zero-Radix core primitives and optional Radix overlay/widget peers (zero heavy optional peers in root barrel, 58 zero-Radix leaf subpaths, 13 remaining optional Radix peers), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
+      "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4, native zero-dep core primitives, and Base UI.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 design system with zero @radix-ui/* dependencies: native zero-dependency core primitives (incl. ./toast) and a single optional @base-ui/react peer for floating overlays, menus, select, scroll-area, and slider (zero heavy optional peers in root barrel, 59 zero-dependency leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-dependency discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./button, ./button-group, ./checkbox, ./switch, ./radio-group, ./toggle, ./toggle-group, ./tabs, ./accordion, ./collapsible, ./avatar, ./progress, ./separator, ./aspect-ratio, ./breadcrumb, ./item, ./toast, ./utils & ./hooks Facades over @abeta.dev/core, and 74 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "keywords": [
         "react",
@@ -3001,7 +3001,7 @@
         "tailwind",
         "tailwindcss",
         "tailwind-v4",
-        "radix-ui",
+        "base-ui",
         "design-system",
         "ui-components",
         "accessible",
@@ -3028,7 +3028,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 936
+      "symbolCount": 1014
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -9882,7 +9882,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 16
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/responsive-dialog",
@@ -9992,7 +9992,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1
+      "symbolCount": 2
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/copy-button",
@@ -10047,7 +10047,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 10
+      "symbolCount": 13
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/field",
@@ -10815,7 +10815,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 10
+      "symbolCount": 14
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/form",
@@ -10909,7 +10909,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 15
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/drawer",
@@ -10920,7 +10920,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 10
+      "symbolCount": 18
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:Drawer",
@@ -11021,7 +11021,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 5
+      "symbolCount": 10
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/tooltip",
@@ -11032,7 +11032,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 5
+      "symbolCount": 9
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/calendar",
@@ -11786,7 +11786,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.37.0) — optional-Radix-peer Tailwind CSS v4 + native/Radix UI design system (zero heavy optional peers in root barrel, 13 remaining Radix overlay/slider/scroll peers, 58 zero-Radix leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./copy-button, ./field, ./input-group, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.37.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system (zero @radix-ui/* packages, single optional @base-ui/react peer for floating overlays/menus/select/scroll-area/slider, zero heavy optional peers in root barrel, 59 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 74 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning (incl. ./accordion, ./aspect-ratio, ./avatar, ./breadcrumb, ./button, ./button-group, ./checkbox, ./collapsible, ./copy-button, ./field, ./input-group, ./item, ./progress, ./radio-group, ./separator, ./switch, ./tabs, ./toast, ./toggle, ./toggle-group, ./app-splash-screen, ./empty-state, ./error-boundary, ./error-state, ./install-pwa-banner, ./network-status-banner, ./range-slider, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, flagship ./data-sheet & ./range-inputs), facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -15460,7 +15460,7 @@
         "react19",
         "tailwind",
         "tailwindcss",
-        "radix-ui",
+        "base-ui",
         "components",
         "design-system",
         "ui-kit",
