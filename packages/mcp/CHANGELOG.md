@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/mcp` are documented here.
 ## [0.37.0] - 2026-12-23
 
 ### Changed
-- Lockstep `0.37.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+- Lockstep `0.37.0` minor release alignment for `@abeta.dev/*` ecosystem (re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` covering `74` `@abeta.dev/ui` per-leaf micro-bundles in `dist/leaves/<leaf>/` / `58` zero-Radix leaves / `13` remaining optional Radix peers after native zero-Radix replacement of 14 core primitives, `@abeta.dev/push` pre-logout device revocation, SW window-client relay, and scoped SSE reconnect reconciliation, `@abeta.dev/core` `clearOpenStoresOnBlocked` & `isCompressibleRasterMime` / `passthroughOnDecodeError`, and `@abeta.dev/auth` `createSessionHint` source metadata & `crossTabOnly`).
 
 ## [0.36.0] - 2026-12-22
 
