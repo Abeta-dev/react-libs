@@ -783,6 +783,15 @@
             "thumbHashToDataUrl",
             "thumbHashToRgba"
           ]
+        },
+        {
+          "subpath": "./vite",
+          "importPath": "@abeta.dev/core/vite",
+          "runtime": "client",
+          "useClientRequired": true,
+          "rscSafe": false,
+          "symbolCount": 0,
+          "symbols": []
         }
       ]
     },

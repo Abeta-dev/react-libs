@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import {
@@ -515,6 +515,238 @@ describe('useSidebar hook', () => {
       expect(triggerRef.current).toBeInstanceOf(HTMLButtonElement);
       expect(railRef.current).toBeInstanceOf(HTMLButtonElement);
       expect(separatorRef.current).toBeInstanceOf(HTMLDivElement);
+    });
+  });
+
+  describe('SidebarProvider cookie scoping and sanitization', () => {
+    const clearCookies = () => {
+      const names = [
+        'sidebar_state',
+        'admin_sidebar_state',
+        'app.sidebar+v2^$state',
+        'appXsidebar+v2^$state',
+        'portal_a_sidebar',
+        'portal_b_sidebar',
+      ];
+      for (const name of names) {
+        document.cookie = `${name}=; path=/; max-age=0`;
+        document.cookie = `${name}=; path=/admin; max-age=0`;
+      }
+    };
+
+    const spyCookieWrites = () => {
+      const writes: string[] = [];
+      const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      if (!descriptor?.get || !descriptor?.set) {
+        throw new Error('Document.prototype.cookie descriptor unavailable');
+      }
+      const origGet = descriptor.get;
+      const origSet = descriptor.set;
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get() {
+          return origGet.call(document);
+        },
+        set(value: string) {
+          writes.push(value);
+          origSet.call(document, value);
+        },
+      });
+      return {
+        writes,
+        restore: () => {
+          delete (document as unknown as Record<string, unknown>).cookie;
+        },
+      };
+    };
+
+    beforeEach(() => {
+      window.history.pushState({}, '', '/');
+      clearCookies();
+    });
+
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).cookie;
+      window.history.pushState({}, '', '/');
+      clearCookies();
+    });
+
+    it('preserves default sidebar_state and path=/ behavior when cookie props are omitted', () => {
+      document.cookie = 'sidebar_state=false; path=/';
+      const spy = spyCookieWrites();
+
+      const { container } = render(
+        <SidebarProvider defaultOpen={true}>
+          <SidebarTrigger />
+          <Sidebar><span>Default Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+      expect(spy.writes).toContain('sidebar_state=true; path=/; max-age=604800; SameSite=Lax');
+
+      spy.restore();
+    });
+
+    it('reads and writes custom cookieName and cookiePath without colliding with sidebar_state', () => {
+      window.history.pushState({}, '', '/admin/settings');
+      document.cookie = 'sidebar_state=true; path=/';
+      document.cookie = 'admin_sidebar_state=false; path=/admin';
+      const spy = spyCookieWrites();
+
+      const { container } = render(
+        <SidebarProvider
+          defaultOpen={true}
+          cookieName="admin_sidebar_state"
+          cookiePath="/admin"
+        >
+          <SidebarTrigger />
+          <Sidebar><span>Admin Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      // Must not leak custom props onto the DOM wrapper element
+      const wrapper = container.querySelector('[data-slot="sidebar-wrapper"]');
+      expect(wrapper).not.toHaveAttribute('cookieName');
+      expect(wrapper).not.toHaveAttribute('cookiePath');
+
+      // Reads admin_sidebar_state=false instead of sidebar_state=true
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+
+      // Writes scoped cookie without mutating sidebar_state
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+      expect(spy.writes).toContain(
+        'admin_sidebar_state=true; path=/admin; max-age=604800; SameSite=Lax'
+      );
+      expect(document.cookie).toContain('sidebar_state=true');
+      expect(document.cookie).toContain('admin_sidebar_state=true');
+
+      spy.restore();
+    });
+
+    it('persists controlled open changes using custom cookieName and cookiePath', () => {
+      const onOpenChange = vi.fn();
+      const spy = spyCookieWrites();
+
+      render(
+        <SidebarProvider
+          open={true}
+          onOpenChange={onOpenChange}
+          cookieName="admin_sidebar_state"
+          cookiePath="/admin"
+        >
+          <SidebarTrigger />
+          <Sidebar><span>Controlled Admin</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(spy.writes).toContain(
+        'admin_sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax'
+      );
+
+      spy.restore();
+    });
+
+    it('handles RFC 6265 cookie names containing regex metacharacters without ReDoS or wildcard matches', () => {
+      document.cookie = 'appXsidebar+v2^$state=true; path=/';
+      document.cookie = 'app.sidebar+v2^$state=false; path=/';
+      const spy = spyCookieWrites();
+
+      const { container } = render(
+        <SidebarProvider defaultOpen={true} cookieName="app.sidebar+v2^$state">
+          <SidebarTrigger />
+          <Sidebar><span>Regex Meta Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(spy.writes).toContain(
+        'app.sidebar+v2^$state=true; path=/; max-age=604800; SameSite=Lax'
+      );
+
+      spy.restore();
+    });
+
+    it('re-synchronizes state when cookieName prop changes', () => {
+      document.cookie = 'portal_a_sidebar=false; path=/';
+      document.cookie = 'portal_b_sidebar=true; path=/';
+
+      const { container, rerender } = render(
+        <SidebarProvider defaultOpen={true} cookieName="portal_a_sidebar">
+          <Sidebar><span>Portal Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+
+      rerender(
+        <SidebarProvider defaultOpen={true} cookieName="portal_b_sidebar">
+          <Sidebar><span>Portal Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+    });
+
+    it('falls back safely to sidebar_state and path=/ for malicious or invalid cookieName and cookiePath values', () => {
+      const invalidNames = [
+        'bad; path=/evil',
+        'has space',
+        'name=value',
+        '',
+        'a'.repeat(129),
+      ];
+      const invalidPaths = [
+        '/admin; domain=evil.com',
+        'admin',
+        '/admin\r\nSet-Cookie: evil=1',
+        '/admin\u0000',
+        '/admin\u007f',
+        '/admin path',
+        `/${'a'.repeat(256)}`,
+      ];
+
+      for (const badName of invalidNames) {
+        clearCookies();
+        const spy = spyCookieWrites();
+        const { unmount } = render(
+          <SidebarProvider defaultOpen={true} cookieName={badName}>
+            <SidebarTrigger />
+            <Sidebar><span>Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes, `expected fallback cookieName for ${JSON.stringify(badName)}`).toContain(
+          'sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
+        );
+        unmount();
+        spy.restore();
+      }
+
+      for (const badPath of invalidPaths) {
+        clearCookies();
+        const spy = spyCookieWrites();
+        const { unmount } = render(
+          <SidebarProvider defaultOpen={true} cookieName="admin_sidebar_state" cookiePath={badPath}>
+            <SidebarTrigger />
+            <Sidebar><span>Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes, `expected fallback cookiePath for ${JSON.stringify(badPath)}`).toContain(
+          'admin_sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
+        );
+        unmount();
+        spy.restore();
+      }
     });
   });
 });

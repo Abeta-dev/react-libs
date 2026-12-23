@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { OAuthButton } from '../oauth-button';
 import { OAuthButtonGroup } from '../oauth-button-group';
 import { AuthProvider } from '../../context/auth-context';
@@ -191,5 +191,95 @@ describe('OAuthButton & OAuthButtonGroup', () => {
     expect(msBtn.querySelector('rect[fill="#7FBA00"]')).toBeInTheDocument();
     expect(msBtn.querySelector('rect[fill="#00A4EF"]')).toBeInTheDocument();
     expect(msBtn.querySelector('rect[fill="#FFB900"]')).toBeInTheDocument();
+  });
+
+  describe('browser-runtime safety when globalThis.process is undefined', () => {
+    it('handles redirect rejection, normal state generation, and error catch without ReferenceError', async () => {
+      const realProcess = globalThis.process;
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+      const adapter = new MockAuthAdapter({ latencyMs: 5 });
+      const signInSpy = vi.spyOn(adapter, 'signInWithOAuth');
+
+      vi.stubGlobal('process', undefined);
+      try {
+        // 1. Redirect rejection path
+        const { rerender } = render(
+          <AuthProvider adapter={adapter}>
+            <OAuthButtonGroup
+              providers={['google']}
+              debounceSec={false}
+              options={{ redirectUrl: 'https://evil-attacker.example/steal' }}
+              allowedOrigins={['https://trustedapp.example']}
+            />
+          </AuthProvider>
+        );
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+        });
+        expect(signInSpy).not.toHaveBeenCalled();
+        expect(errorSpy).not.toHaveBeenCalled();
+
+        // 2. Normal state generation & PKCE path
+        rerender(
+          <AuthProvider adapter={adapter}>
+            <OAuthButtonGroup
+              providers={['google']}
+              debounceSec={false}
+              options={{ redirectUrl: 'https://trustedapp.example/callback' }}
+              allowedOrigins={['https://trustedapp.example']}
+            />
+          </AuthProvider>
+        );
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+        });
+        await waitFor(() => {
+          expect(signInSpy).toHaveBeenCalledTimes(1);
+        });
+        await waitFor(() => {
+          expect(screen.getByRole('button', { name: /continue with google/i })).not.toBeDisabled();
+        });
+        expect(signInSpy).toHaveBeenCalledWith(
+          'google',
+          expect.objectContaining({
+            state: expect.any(String),
+            codeVerifier: expect.any(String),
+            codeChallenge: expect.any(String),
+            codeChallengeMethod: 'S256',
+          })
+        );
+        expect(debugSpy).not.toHaveBeenCalled();
+
+        // 3. Error catch path when signInWithOAuth rejects
+        const upstreamError = new Error('OAuth provider unavailable');
+        signInSpy.mockRejectedValueOnce(upstreamError);
+
+        const capturedRejections: unknown[] = [];
+        const onUnhandledRejection = (reason: unknown) => {
+          capturedRejections.push(reason);
+        };
+        realProcess.on('unhandledRejection', onUnhandledRejection);
+        try {
+          await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+          });
+          await waitFor(() => {
+            expect(capturedRejections).toHaveLength(1);
+          });
+          expect(capturedRejections[0]).toBe(upstreamError);
+          expect(errorSpy).not.toHaveBeenCalled();
+        } finally {
+          realProcess.off('unhandledRejection', onUnhandledRejection);
+        }
+      } finally {
+        vi.unstubAllGlobals();
+        errorSpy.mockRestore();
+        debugSpy.mockRestore();
+      }
+    });
   });
 });

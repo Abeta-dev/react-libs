@@ -229,6 +229,57 @@ describe("React Analytics Integration", () => {
 
       engine.destroy();
     });
+
+    it("does not duplicate trackPageView on SPA parent re-renders with fresh inline metadata objects, and re-tracks when values change", async () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      function Parent({ userRole, tick }: { userRole: string; tick: number }) {
+        return (
+          <AnalyticsProvider engine={engine}>
+            <div data-tick={tick}>
+              <PageViewTracker path="/admin/users" metadata={{ role: userRole }} />
+            </div>
+          </AnalyticsProvider>
+        );
+      }
+
+      const { rerender } = render(<Parent userRole="ops" tick={1} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/admin/users" },
+        { role: "ops" }
+      );
+
+      // Re-render parent multiple times with new inline object references holding identical values
+      rerender(<Parent userRole="ops" tick={2} />);
+      rerender(<Parent userRole="ops" tick={3} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Re-render with genuinely changed metadata value
+      rerender(<Parent userRole="finance" tick={4} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/admin/users" },
+        { role: "finance" }
+      );
+
+      await engine.flush();
+      const adminPageViews = trackedEvents.filter(
+        (e) => e.eventName === "page_view" && e.page.path === "/admin/users"
+      );
+      expect(adminPageViews).toHaveLength(2);
+      expect(adminPageViews[0]?.metadata.role).toBe("ops");
+      expect(adminPageViews[1]?.metadata.role).toBe("finance");
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
   });
 
   describe("AnalyticsProvider configuration and lifecycle", () => {

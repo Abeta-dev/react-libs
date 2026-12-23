@@ -52,17 +52,18 @@ export function PdfViewer({
   rendererAdapter,
   ...props
 }: PdfViewerProps) {
-  const trimmedWorkerSrc = typeof workerSrc === "string" ? workerSrc.trim() : "";
+  const rawWorkerSrc = typeof workerSrc === "string" ? workerSrc : "";
+  const trimmedWorkerSrc = rawWorkerSrc.trim();
   const targetPdfjs = pdfjsLib ?? pdfjs;
   const [readyWorkerSrc, setReadyWorkerSrc] = React.useState<string>("");
 
   React.useEffect(() => {
     if (!trimmedWorkerSrc) return;
-    configurePdfWorker(trimmedWorkerSrc, targetPdfjs);
-    setReadyWorkerSrc(trimmedWorkerSrc);
-  }, [trimmedWorkerSrc, targetPdfjs]);
+    configurePdfWorker(rawWorkerSrc, targetPdfjs);
+    setReadyWorkerSrc(rawWorkerSrc);
+  }, [rawWorkerSrc, trimmedWorkerSrc, targetPdfjs]);
 
-  const isWorkerReady = !trimmedWorkerSrc || readyWorkerSrc === trimmedWorkerSrc;
+  const isWorkerReady = !trimmedWorkerSrc || readyWorkerSrc === rawWorkerSrc;
 
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {

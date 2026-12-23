@@ -4,8 +4,20 @@ import {
   readPushDeviceMeta,
   validateSafePushHttpsUrl,
 } from '../idb-meta';
-import { sanitizePushUrl, urlBase64ToUint8Array } from '../support';
+import { urlBase64ToUint8Array } from '../support';
 import type { PushPayload, PushPlatform, PushReceiptInput, PushReceiptStatus } from '../types';
+import {
+  buildAllowedApiOrigins,
+  FORBIDDEN_ACTION_KEYS,
+  hasExactOrigin,
+  isClientWithinScope,
+  isOriginPermitted,
+  normalizeSafeRelativePath,
+  resolveScopeBasePath,
+  sanitizeClickPath,
+  sanitizeNotificationAssetUrl,
+  validateStrictHttpsPushEndpoint,
+} from './scope-security';
 
 export const DEFAULT_FOREGROUND_MESSAGE_TYPE = 'ABETA_PUSH_FOREGROUND';
 export const DEFAULT_RECEIPT_MESSAGE_TYPE = 'ABETA_PUSH_RECEIPT';
@@ -49,6 +61,7 @@ export interface SwClientsLike {
 }
 
 export interface SwRegistrationLike {
+  scope?: string | undefined;
   showNotification(title: string, options?: NotificationOptions): Promise<void>;
   pushManager?: {
     subscribe(options: { userVisibleOnly: boolean; applicationServerKey?: BufferSource }): Promise<PushSubscription>;
@@ -91,11 +104,11 @@ export interface ServiceWorkerScopeLike {
 }
 
 export interface AttachWebPushHandlersOptions {
-  /** Default icon URL used when payload omits `iconUrl`. */
+  /** Default icon URL used when payload omits `iconUrl` (default: `<scopePath>icons/icon-192.png`). */
   defaultIcon?: string;
-  /** Default monochrome badge URL used on Android status bars. */
+  /** Default monochrome badge URL used on Android status bars (default: `<scopePath>icons/badge-72.png`). */
   defaultBadge?: string;
-  /** Default click path when payload omits `clickPath` (default: `/`). */
+  /** Default click path when payload omits `clickPath` (default: derived from `registration.scope`, e.g. `/` or `/admin/`). */
   defaultClickPath?: string;
   /** Optional `POST /api/v1/push/receipts` URL for non-blocking `keepalive` delivery/click receipts. */
   receiptEndpoint?: string;
@@ -154,78 +167,6 @@ function parsePushPayload(event: SwPushEventLike): PushPayload {
     return { title: 'Notification', body: event.data.text() };
   } catch {
     return { title: 'Notification', body: '' };
-  }
-}
-
-const SW_SENTINEL_ORIGIN = 'https://abeta.invalid';
-const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-function validateStrictHttpsPushEndpoint(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.origin === 'null') {
-      return undefined;
-    }
-    return parsed.href;
-  } catch {
-    return undefined;
-  }
-}
-
-function buildAllowedApiOrigins(raw: ReadonlyArray<string> | undefined): ReadonlySet<string> | null {
-  if (raw === undefined) return null;
-  const set = new Set<string>();
-  for (const entry of raw) {
-    const normalized = normalizePushApiOrigin(entry);
-    if (normalized) set.add(normalized);
-  }
-  return set;
-}
-
-function isOriginPermitted(
-  origin: string | undefined,
-  allowedApiOrigins: ReadonlySet<string> | null,
-): boolean {
-  if (!origin) return false;
-  return allowedApiOrigins === null || allowedApiOrigins.has(origin);
-}
-
-function normalizeSafeRelativePath(raw: string): string | undefined {
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || hasPushControlChars(raw)) {
-    return undefined;
-  }
-  try {
-    const parsed = new URL(raw, SW_SENTINEL_ORIGIN);
-    if (parsed.origin !== SW_SENTINEL_ORIGIN) return undefined;
-    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function sanitizeNotificationAssetUrl(raw: string | undefined): string | undefined {
-  if (!raw || typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  if (trimmed.startsWith('/')) {
-    return normalizeSafeRelativePath(trimmed);
-  }
-  return validateSafePushHttpsUrl(trimmed);
-}
-
-function hasExactOrigin(url: string | undefined, origin: string): boolean {
-  if (origin === 'null') return false;
-  if (!origin) return true;
-  if (!url) return false;
-  try {
-    const parsedOrigin = new URL(url).origin;
-    return parsedOrigin !== 'null' && parsedOrigin === origin;
-  } catch {
-    return false;
   }
 }
 
@@ -306,9 +247,12 @@ function resolveSwEndpoint(
 function rankWindowClients(
   clients: SwWindowClientLike[],
   origin: string,
+  scopePath = '/',
 ): SwWindowClientLike[] {
   if (origin === 'null') return [];
-  const pool = origin ? clients.filter((c) => hasExactOrigin(c.url, origin)) : clients;
+  const pool = clients.filter(
+    (c) => (!origin || hasExactOrigin(c.url, origin)) && isClientWithinScope(c.url, scopePath),
+  );
   return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
     const scoreB = (b.focused ? 2 : 0) + (b.visibilityState === 'visible' ? 1 : 0);
@@ -319,9 +263,10 @@ function rankWindowClients(
 function relayToPrimaryWindowClient(
   clients: SwWindowClientLike[],
   origin: string,
+  scopePath: string,
   message: unknown,
 ): boolean {
-  for (const client of rankWindowClients(clients, origin)) {
+  for (const client of rankWindowClients(clients, origin, scopePath)) {
     try {
       client.postMessage(message);
       return true;
@@ -353,7 +298,10 @@ function sendKeepaliveReceipt(
 
 interface SwRelayRuntime {
   origin: string;
+  scopePath: string;
   defaultClickPath: string;
+  defaultIcon: string | undefined;
+  defaultBadge: string | undefined;
   foregroundMessageType: string;
   receiptMessageType: string;
   subscriptionRotatedMessageType: string;
@@ -382,7 +330,7 @@ function deliverOrRelayReceipt(
       type: runtime.receiptMessageType,
       receipt,
     };
-    if (relayToPrimaryWindowClient(clients, runtime.origin, message)) {
+    if (relayToPrimaryWindowClient(clients, runtime.origin, runtime.scopePath, message)) {
       return Promise.resolve();
     }
   }
@@ -403,9 +351,10 @@ function createPushHandler(
   return (rawEvent: unknown) => {
     const event = rawEvent as SwPushEventLike;
     const payload = parsePushPayload(event);
-    const clickPath = sanitizePushUrl(
-      payload.clickPath ?? payload.click_path ?? runtime.defaultClickPath,
+    const clickPath = sanitizeClickPath(
+      payload.clickPath ?? payload.click_path,
       runtime.origin,
+      runtime.defaultClickPath,
     );
     const eventId = payload.notificationId ?? payload.event_id;
 
@@ -414,7 +363,7 @@ function createPushHandler(
         swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true }),
         resolveDeviceIdentity(options, runtime),
       ]);
-      for (const client of rankWindowClients(clients, runtime.origin)) {
+      for (const client of rankWindowClients(clients, runtime.origin, runtime.scopePath)) {
         try {
           client.postMessage({
             type: runtime.foregroundMessageType,
@@ -432,7 +381,11 @@ function createPushHandler(
 
       const actionMap: Record<string, string> = {};
       const swActions = (payload.actions ?? []).slice(0, 2).map((act) => {
-        const safePath = sanitizePushUrl(act.clickPath ?? act.click_path ?? clickPath, runtime.origin);
+        const safePath = sanitizeClickPath(
+          act.clickPath ?? act.click_path ?? clickPath,
+          runtime.origin,
+          runtime.defaultClickPath,
+        );
         if (typeof act.action === 'string' && act.action && !FORBIDDEN_ACTION_KEYS.has(act.action)) {
           Object.defineProperty(actionMap, act.action, {
             value: safePath,
@@ -444,12 +397,8 @@ function createPushHandler(
         return { action: act.action, title: act.title };
       });
 
-      const icon =
-        sanitizeNotificationAssetUrl(payload.iconUrl) ??
-        sanitizeNotificationAssetUrl(options.defaultIcon);
-      const badge =
-        sanitizeNotificationAssetUrl(payload.badgeUrl) ??
-        sanitizeNotificationAssetUrl(options.defaultBadge);
+      const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
+      const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;
 
       const notifOptions: NotificationOptions & { actions?: Array<{ action: string; title: string }> } = {
         body: payload.body,
@@ -495,7 +444,7 @@ function createNotificationClickHandler(
         ? actionDesc.value
         : (data['clickPath'] as string | undefined);
     const safeOrigin = runtime.origin && runtime.origin !== 'null' ? runtime.origin : '';
-    const targetPath = sanitizePushUrl(selectedRaw ?? runtime.defaultClickPath, safeOrigin);
+    const targetPath = sanitizeClickPath(selectedRaw, safeOrigin, runtime.defaultClickPath);
     const targetUrl = safeOrigin ? `${safeOrigin}${targetPath}` : targetPath;
     const eventId = data['eventId'] as string | undefined;
 
@@ -505,7 +454,7 @@ function createNotificationClickHandler(
         resolveDeviceIdentity(options, runtime),
       ]);
       await deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'clicked');
-      for (const client of rankWindowClients(clients, runtime.origin)) {
+      for (const client of rankWindowClients(clients, runtime.origin, runtime.scopePath)) {
         await client.focus();
         if (typeof client.navigate === 'function' && client.url !== targetUrl) {
           await client.navigate(targetUrl).catch(() => undefined);
@@ -590,7 +539,7 @@ function createSubscriptionChangeHandler(
           transport: 'web_vapid',
           subscription,
         };
-        if (relayToPrimaryWindowClient(clients, runtime.origin, message)) {
+        if (relayToPrimaryWindowClient(clients, runtime.origin, runtime.scopePath, message)) {
           return;
         }
       }
@@ -639,9 +588,26 @@ export function attachWebPushHandlers(
   options: AttachWebPushHandlersOptions = {},
 ): () => void {
   const origin = swSelf.location?.origin ?? '';
+  const scopePath = resolveScopeBasePath(swSelf.registration?.scope);
+  const defaultClickPath =
+    options.defaultClickPath !== undefined
+      ? sanitizeClickPath(options.defaultClickPath, origin, scopePath)
+      : scopePath;
+  const defaultIcon =
+    options.defaultIcon !== undefined
+      ? sanitizeNotificationAssetUrl(options.defaultIcon)
+      : sanitizeNotificationAssetUrl(`${scopePath}icons/icon-192.png`);
+  const defaultBadge =
+    options.defaultBadge !== undefined
+      ? sanitizeNotificationAssetUrl(options.defaultBadge)
+      : sanitizeNotificationAssetUrl(`${scopePath}icons/badge-72.png`);
+
   const runtime: SwRelayRuntime = {
     origin,
-    defaultClickPath: sanitizePushUrl(options.defaultClickPath ?? '/', origin),
+    scopePath,
+    defaultClickPath,
+    defaultIcon,
+    defaultBadge,
     foregroundMessageType: options.foregroundMessageType ?? DEFAULT_FOREGROUND_MESSAGE_TYPE,
     receiptMessageType: options.receiptMessageType ?? DEFAULT_RECEIPT_MESSAGE_TYPE,
     subscriptionRotatedMessageType:

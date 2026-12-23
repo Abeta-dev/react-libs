@@ -16,6 +16,14 @@ export const OAUTH_STORAGE_KEYS = {
   PROVIDER: 'abeta_oauth_provider',
 } as const;
 
+function isDevRuntime(): boolean {
+  return (
+    typeof process !== 'undefined' &&
+    typeof process?.env === 'object' &&
+    process.env?.NODE_ENV !== 'production'
+  );
+}
+
 export function getStoredOAuthState(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -85,7 +93,7 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     if (options?.redirectUrl) {
       const isValid = isValidRedirectUrl(options.redirectUrl, allowedOrigins);
       if (!isValid) {
-        if (process.env.NODE_ENV !== 'production') {
+        if (isDevRuntime()) {
           console.error('[OAuthButtonGroup] Blocked untrusted redirect URL:', options.redirectUrl);
         }
         return;
@@ -97,7 +105,7 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     if (!state || state.length < 16) {
       throw new Error('Failed to generate cryptographically secure OAuth state parameter');
     }
-    if (process.env.NODE_ENV !== 'production') {
+    if (isDevRuntime()) {
       console.debug(`[OAuthButtonGroup] Generated verified state nonce for provider: ${provider}`);
     }
 
@@ -128,7 +136,7 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     try {
       await signInWithOAuth(provider, enhancedOptions);
     } catch (err) {
-      if (process.env.NODE_ENV !== 'production') {
+      if (isDevRuntime()) {
         console.error('[OAuthButtonGroup] OAuth sign in error:', err);
       }
       throw err;

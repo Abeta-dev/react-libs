@@ -10,6 +10,7 @@ export default defineConfig({
       { find: /^@abeta\.dev\/core\/utils$/, replacement: path.resolve(rootDir, 'packages/core/src/utils.ts') },
       { find: /^@abeta\.dev\/core\/hooks$/, replacement: path.resolve(rootDir, 'packages/core/src/hooks/index.ts') },
       { find: /^@abeta\.dev\/core\/media$/, replacement: path.resolve(rootDir, 'packages/core/src/media/index.ts') },
+      { find: /^@abeta\.dev\/core\/vite$/, replacement: path.resolve(rootDir, 'packages/core/src/vite.ts') },
       { find: /^@abeta\.dev\/core$/, replacement: path.resolve(rootDir, 'packages/core/src/index.ts') },
       { find: /^@abeta\.dev\/ui$/, replacement: path.resolve(rootDir, 'packages/ui/src/index.ts') },
       { find: /^@abeta\.dev\/ui\/utils$/, replacement: path.resolve(rootDir, 'packages/ui/src/utils.ts') },

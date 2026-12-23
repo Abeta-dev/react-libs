@@ -90,6 +90,16 @@
         "types": "./dist/media.d.cts",
         "default": "./dist/media.cjs"
       }
+    },
+    "./vite": {
+      "import": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
+      },
+      "require": {
+        "types": "./dist/vite.d.cts",
+        "default": "./dist/vite.cjs"
+      }
     }
   },
   "typesVersions": {
@@ -102,6 +112,9 @@
       ],
       "media": [
         "./dist/media.d.ts"
+      ],
+      "vite": [
+        "./dist/vite.d.ts"
       ]
     }
   },

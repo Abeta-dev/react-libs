@@ -177,6 +177,12 @@ const BUDGETS = [
     maxGzipKb: 12,
   },
   {
+    file: 'packages/core/dist/vite.js',
+    label: '@abeta.dev/core Vite Helper (ESM)',
+    maxRawKb: 4,
+    maxGzipKb: 1.5,
+  },
+  {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 704,

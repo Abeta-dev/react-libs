@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1857,
-    "edges": 2972,
+    "nodes": 1858,
+    "edges": 2973,
     "ragChunks": 135,
     "deprecations": 7,
     "adrs": 7,
@@ -2976,6 +2976,17 @@
       "importPath": "@abeta.dev/core/media",
       "runtime": "rsc-universal",
       "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "type": "Subpath",
+      "package": "@abeta.dev/core",
+      "subpath": "./vite",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "client",
+      "rscSafe": false,
+      "useClientRequired": true,
+      "symbolCount": 0
     },
     {
       "id": "urn:abeta:skill:react-libs-core",
@@ -20174,6 +20185,12 @@
       "source": "urn:abeta:subpath:@abeta.dev/core/media",
       "target": "urn:abeta:symbol:@abeta.dev/core:thumbHashToRgba",
       "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:pkg:@abeta.dev/core",
+      "target": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "relation": "exports_subpath",
+      "runtime": "client"
     },
     {
       "source": "urn:abeta:skill:react-libs-core",

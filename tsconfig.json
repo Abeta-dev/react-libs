@@ -23,6 +23,7 @@
       "@abeta.dev/core/utils": ["./packages/core/src/utils.ts"],
       "@abeta.dev/core/hooks": ["./packages/core/src/hooks/index.ts"],
       "@abeta.dev/core/media": ["./packages/core/src/media/index.ts"],
+      "@abeta.dev/core/vite": ["./packages/core/src/vite.ts"],
       "@abeta.dev/ui": ["./packages/ui/src/index.ts"],
       "@abeta.dev/ui/utils": ["./packages/ui/src/utils.ts"],
       "@abeta.dev/ui/hooks": ["./packages/ui/src/hooks/index.ts"],
