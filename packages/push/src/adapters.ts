@@ -1,5 +1,11 @@
 import { isTrustedServiceWorkerMessageOrigin } from './client-helpers';
 import { urlBase64ToUint8Array } from './support';
+import {
+  ensureScopedSwRegistration,
+  findExactScopedRegistration,
+  inferSwScope,
+  requestNotificationPermissionOrThrow,
+} from './sw-registration';
 import type {
   PushAdapter,
   PushAdapterSubscription,
@@ -9,9 +15,9 @@ import type {
 } from './types';
 
 export interface VapidPushAdapterOptions {
-  /** Root-scoped service worker script URL (default: `/sw.js`). */
+  /** Service Worker script URL (default: `/sw.js`). */
   serviceWorkerUrl?: string;
-  /** Optional Service Worker registration scope (default: `/`). */
+  /** Optional Service Worker registration scope (default: inferred from `serviceWorkerUrl`, e.g. `/admin/sw.js` -> `/admin/`, `/sw.js` -> `/`). */
   scope?: string;
   /** Optional static VAPID public key fallback when not passed to `subscribe()`. */
   vapidPublicKey?: string;
@@ -45,29 +51,18 @@ export class VapidPushAdapter implements PushAdapter {
 
   constructor(options: VapidPushAdapterOptions = {}) {
     this.swUrl = options.serviceWorkerUrl ?? '/sw.js';
-    this.scope = options.scope ?? '/';
+    this.scope = options.scope?.trim() || inferSwScope(this.swUrl);
     this.fallbackVapidKey = options.vapidPublicKey;
     this.messageType = options.foregroundMessageType ?? 'ABETA_PUSH_FOREGROUND';
   }
 
   private async ensureRegistration(): Promise<ServiceWorkerRegistration> {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      throw new Error('Service Worker API is unavailable in this environment.');
-    }
-    const existing = await navigator.serviceWorker.getRegistration(this.scope);
-    if (existing) {
-      return existing;
-    }
-    await navigator.serviceWorker.register(this.swUrl, { scope: this.scope });
-    return navigator.serviceWorker.ready;
+    return ensureScopedSwRegistration(this.swUrl, this.scope);
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      return null;
-    }
-    const reg = await navigator.serviceWorker.getRegistration(this.scope);
-    if (!reg || !reg.pushManager) {
+    const reg = await findExactScopedRegistration(this.scope);
+    if (!reg?.pushManager) {
       return null;
     }
     const sub = await reg.pushManager.getSubscription();
@@ -81,22 +76,7 @@ export class VapidPushAdapter implements PushAdapter {
   }
 
   async subscribe(vapidPublicKey?: string): Promise<PushAdapterSubscription> {
-    if (typeof Notification === 'undefined') {
-      throw new Error('Notification API is unavailable in this browser.');
-    }
-
-    const permission =
-      Notification.permission === 'granted'
-        ? 'granted'
-        : await Notification.requestPermission();
-
-    if (permission !== 'granted') {
-      throw new Error(
-        permission === 'denied'
-          ? 'Push notification permission was denied by the user.'
-          : 'Push notification permission prompt was dismissed.',
-      );
-    }
+    await requestNotificationPermissionOrThrow();
 
     const key = (vapidPublicKey ?? this.fallbackVapidKey ?? '').trim();
     if (!key) {
@@ -119,10 +99,7 @@ export class VapidPushAdapter implements PushAdapter {
   }
 
   async unsubscribe(): Promise<void> {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      return;
-    }
-    const reg = await navigator.serviceWorker.getRegistration(this.scope);
+    const reg = await findExactScopedRegistration(this.scope);
     const sub = await reg?.pushManager?.getSubscription();
     if (sub) {
       await sub.unsubscribe();

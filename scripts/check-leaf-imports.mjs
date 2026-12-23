@@ -27,10 +27,15 @@
  *      (`qrcode` static binding is isolated exclusively to `@abeta.dev/india/upi-qr`).
  *    - `@abeta.dev/talent` never imports the `@abeta.dev/ui` root barrel (leaf subpaths only).
  *    - Pure server / RSC / headless bundles never import `react`, `react-dom`, or `@abeta.dev/ui`.
+ * 3. Compiled Browser-Runtime Safety:
+ *    - Zero unguarded `process` accesses (bare `process` or non-optional `globalThis/window/self.process.*`)
+ *      across all compiled `.js` and `.cjs` bundles in root `dist/` (when present) and the 7 workspace
+ *      browser packages (`core`, `ui`, `india`, `talent`, `auth`, `analytics`, `push`; excludes Node-only `mcp`).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { findUnguardedProcessAccesses } from './process-safety-checker.mjs';
 
 const ROOT = resolve(process.cwd());
 
@@ -324,6 +329,8 @@ const SERVER_PURE_BUNDLES = [
   'packages/core/dist/utils.cjs',
   'packages/core/dist/media.js',
   'packages/core/dist/media.cjs',
+  'packages/core/dist/vite.js',
+  'packages/core/dist/vite.cjs',
   'packages/ui/dist/utils.js',
   'packages/ui/dist/utils.cjs',
   'packages/india/dist/index.js',
@@ -950,8 +957,58 @@ function checkCompatibilityMatrixCompiledDist() {
   }
 }
 
+const BROWSER_PACKAGE_DIST_DIRS = [
+  'packages/core/dist',
+  'packages/ui/dist',
+  'packages/india/dist',
+  'packages/talent/dist',
+  'packages/auth/dist',
+  'packages/analytics/dist',
+  'packages/push/dist',
+];
+
+function checkBrowserRuntimeProcessSafety() {
+  console.log('\n🔍 Checking Compiled Browser-Runtime Safety (AST Zero Unguarded process)...');
+  let bundlesScanned = 0;
+  let violations = 0;
+
+  const distDirsToScan = [...BROWSER_PACKAGE_DIST_DIRS];
+  if (existsSync(join(ROOT, 'dist'))) {
+    distDirsToScan.unshift('dist');
+  }
+
+  for (const relDist of distDirsToScan) {
+    const absDist = join(ROOT, relDist);
+    if (!existsSync(absDist)) {
+      fail(`Expected compiled browser package dist directory missing: ${relDist}`);
+      continue;
+    }
+
+    for (const filePath of walkDistFiles(absDist)) {
+      if (!filePath.endsWith('.js') && !filePath.endsWith('.cjs')) continue;
+      bundlesScanned++;
+      const raw = readFileSync(filePath, 'utf8');
+      const relFile = relative(ROOT, filePath).replace(/\\/g, '/');
+      const found = findUnguardedProcessAccesses(raw, relFile);
+      for (const issue of found) {
+        violations++;
+        fail(
+          `${relFile}:${issue.line}:${issue.column} contains unguarded "${issue.text}" access (${issue.kind}; unsafe in Vite/ESM browsers without a typeof process guard): ${issue.lineText}`
+        );
+      }
+    }
+  }
+
+  if (violations === 0 && !hasError) {
+    pass(
+      `Verified ${bundlesScanned} compiled JS/CJS browser bundles across ${distDirsToScan.length} dist directories via AST checker: 0 unguarded process accesses.`
+    );
+  }
+}
+
 checkSourceImports();
 checkCompiledLeafBundles();
+checkBrowserRuntimeProcessSafety();
 checkCompatibilityMatrixCompiledDist();
 
 if (hasError) {

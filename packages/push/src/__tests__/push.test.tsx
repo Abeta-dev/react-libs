@@ -26,12 +26,19 @@ import {
 } from '../index';
 import { FcmPushAdapter } from '../fcm/index';
 import {
+  ensureScopedSwRegistration,
+  inferSwScope,
+  normalizeScopeHref,
+  requestNotificationPermissionOrThrow,
+} from '../sw-registration';
+import {
   DEFAULT_FOREGROUND_MESSAGE_TYPE,
   DEFAULT_RECEIPT_MESSAGE_TYPE,
   DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
   attachWebPushHandlers,
   type ServiceWorkerScopeLike,
 } from '../sw/index';
+import { hasExactOrigin, isClientWithinScope } from '../sw/scope-security';
 import {
   MAX_SSE_BUFFER_LENGTH,
   startAuthenticatedSseStream,
@@ -2980,5 +2987,1287 @@ describe('@abeta.dev/push/react accessible UI components', () => {
 
     unmountScope();
     scopeClient.destroy();
+  });
+
+  it('infers and normalizes Service Worker scopes across subpath, nested, relative, absolute, and malformed URLs', () => {
+    expect(inferSwScope('/sw.js')).toBe('/');
+    expect(inferSwScope('/admin/sw.js')).toBe('/admin/');
+    expect(inferSwScope('/admin/nested/sw.js')).toBe('/admin/nested/');
+    expect(inferSwScope('/admin/v2/sw.js?v=1')).toBe('/admin/v2/');
+    expect(inferSwScope('/admin/v2/sw.js?v=1#hash')).toBe('/admin/v2/');
+    expect(inferSwScope('./sw.js')).toBe('./');
+    expect(inferSwScope('./admin/sw.js')).toBe('./admin/');
+    expect(inferSwScope('./nested/sw.js?v=2')).toBe('./nested/');
+    expect(inferSwScope('sw.js')).toBe('./');
+    expect(inferSwScope('sw.js?v=1')).toBe('./');
+    expect(inferSwScope('admin/sw.js')).toBe('admin/');
+    expect(inferSwScope('https://app.test/admin/sw.js')).toBe('/admin/');
+    expect(inferSwScope('https://app.test/admin/nested/sw.js?v=3#top')).toBe('/admin/nested/');
+    expect(inferSwScope('https://app.test/sw.js')).toBe('/');
+    expect(inferSwScope('/admin/..')).toBe('/');
+    expect(inferSwScope('/admin/%2e%2e')).toBe('/');
+    expect(inferSwScope('/admin/nested/..')).toBe('/admin/');
+    expect(inferSwScope('/admin/nested/%2e%2e')).toBe('/admin/');
+    expect(inferSwScope('https://app.test/admin/..')).toBe('/');
+    expect(inferSwScope('https://app.test/admin/nested/..')).toBe('/admin/');
+
+    // Empty, dot-segment relative paths, protocol-relative, backslash, control-char, and non-HTTP schemes fall back safely to '/'
+    expect(inferSwScope('')).toBe('/');
+    expect(inferSwScope('   ')).toBe('/');
+    expect(inferSwScope('admin/%2e%2e/sw.js')).toBe('/');
+    expect(inferSwScope('admin/..//evil.com/sw.js')).toBe('/');
+    expect(inferSwScope('./../sw.js')).toBe('/');
+    expect(inferSwScope('././sw.js')).toBe('/');
+    expect(inferSwScope('//evil.test/admin/sw.js')).toBe('/');
+    expect(inferSwScope('/admin\\evil/sw.js')).toBe('/');
+    expect(inferSwScope('/admin/sw.js\r\n')).toBe('/');
+    expect(inferSwScope('/..//evil/sw.js')).toBe('/');
+    expect(inferSwScope('javascript:alert(1)')).toBe('/');
+
+    // normalizeScopeHref resolves against location and ensures trailing slash
+    expect(normalizeScopeHref('https://app.test/admin')).toBe('https://app.test/admin/');
+    expect(normalizeScopeHref('https://app.test/admin/')).toBe('https://app.test/admin/');
+    expect(normalizeScopeHref('/admin')).toBe(`${window.location.origin}/admin/`);
+    expect(normalizeScopeHref('/admin/')).toBe(`${window.location.origin}/admin/`);
+    expect(normalizeScopeHref('/')).toBe(`${window.location.origin}/`);
+  });
+
+  it('VapidPushAdapter infers subpath /admin/ scope, ignores shadowing root SW, and avoids navigator.serviceWorker.ready deadlock', async () => {
+    const originalNotification = globalThis.Notification;
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const neverResolvingReady = new Promise<ServiceWorkerRegistration>(() => undefined);
+
+    const rootSubUnsubscribe = vi.fn(async () => true);
+    const rootRegistration = {
+      scope: 'https://app.test/',
+      pushManager: {
+        getSubscription: vi.fn(async () => ({
+          endpoint: 'https://push.example/root-sub',
+          toJSON: () => ({ keys: { p256dh: 'root_p256', auth: 'root_auth' } }),
+          unsubscribe: rootSubUnsubscribe,
+        })),
+        subscribe: vi.fn(),
+      },
+    } as unknown as ServiceWorkerRegistration;
+
+    const adminSubUnsubscribe = vi.fn(async () => true);
+    let adminPushSub: PushSubscription | null = null;
+    const adminSubscribe = vi.fn(async () => {
+      adminPushSub = {
+        endpoint: 'https://push.example/admin-sub',
+        toJSON: () => ({ keys: { p256dh: 'admin_p256', auth: 'admin_auth' } }),
+        unsubscribe: adminSubUnsubscribe,
+      } as unknown as PushSubscription;
+      return adminPushSub;
+    });
+    const adminRegistration = {
+      scope: 'https://app.test/admin/',
+      active: { state: 'activated' },
+      pushManager: {
+        getSubscription: vi.fn(async () => adminPushSub),
+        subscribe: adminSubscribe,
+      },
+    } as unknown as ServiceWorkerRegistration;
+
+    // Real listener-driven installing -> activating -> activated transition (no dead microtask race)
+    const stateListeners = new Set<() => void>();
+    const addListenerSpy = vi.fn((_type: string, fn: () => void) => {
+      stateListeners.add(fn);
+    });
+    const removeListenerSpy = vi.fn((_type: string, fn: () => void) => {
+      stateListeners.delete(fn);
+    });
+    const installingWorker = {
+      state: 'installing',
+      addEventListener: addListenerSpy,
+      removeEventListener: removeListenerSpy,
+    };
+    const activatingAdminReg = {
+      scope: 'https://app.test/admin/',
+      active: null as unknown,
+      installing: installingWorker as unknown,
+      waiting: null as unknown,
+      pushManager: {
+        getSubscription: vi.fn(async () => adminPushSub),
+        subscribe: adminSubscribe,
+      },
+    } as unknown as ServiceWorkerRegistration;
+
+    const getRegistration = vi.fn(async () => rootRegistration);
+    let allRegistrations: ServiceWorkerRegistration[] = [rootRegistration];
+    const getRegistrations = vi.fn(async () => allRegistrations);
+    const register = vi.fn(async () => activatingAdminReg);
+
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: { permission: 'granted', requestPermission: vi.fn(async () => 'granted') },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration,
+        getRegistrations,
+        register,
+        ready: neverResolvingReady,
+      },
+    });
+
+    try {
+      const adapter = new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js' });
+
+      // getExistingSubscription ignores the shadowing root SW ('https://app.test/')
+      expect(await adapter.getExistingSubscription()).toBeNull();
+      expect(getRegistration).toHaveBeenCalledWith('/admin/');
+
+      // subscribe() registers '/admin/sw.js' with inferred scope '/admin/' and waits on real statechange events
+      let subSettled = false;
+      const subPromise = adapter.subscribe('SGVsbG8').finally(() => {
+        subSettled = true;
+      });
+      await waitFor(() => {
+        expect(addListenerSpy).toHaveBeenCalledWith('statechange', expect.any(Function));
+      });
+      expect(subSettled).toBe(false);
+
+      // Transition to 'activating' WITH reg.active assigned: MUST remain pending until 'activated'!
+      installingWorker.state = 'activating';
+      (activatingAdminReg as unknown as { active: unknown; installing: unknown }).active =
+        installingWorker;
+      (activatingAdminReg as unknown as { active: unknown; installing: unknown }).installing = null;
+      for (const fn of stateListeners) fn();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(subSettled).toBe(false);
+      expect(removeListenerSpy).not.toHaveBeenCalled();
+
+      // Transition to 'activated': resolves cleanly and removes listener without touching global `ready`
+      installingWorker.state = 'activated';
+      for (const fn of stateListeners) fn();
+      const result = await subPromise;
+      expect(register).toHaveBeenCalledWith('/admin/sw.js', { scope: '/admin/' });
+      expect(result).toEqual({
+        transport: 'web_vapid',
+        subscription: {
+          endpoint: 'https://push.example/admin-sub',
+          keys: { p256dh: 'admin_p256', auth: 'admin_auth' },
+        },
+      });
+      expect(removeListenerSpy).toHaveBeenCalledWith('statechange', expect.any(Function));
+      expect(stateListeners.size).toBe(0);
+      expect(rootRegistration.pushManager.subscribe).not.toHaveBeenCalled();
+
+      // When both root and /admin/ exist in getRegistrations(), even if getRegistration('/admin/')
+      // returns root SW, findExactScopedRegistration locates exact /admin/ registration
+      allRegistrations = [rootRegistration, adminRegistration];
+      const existing = await adapter.getExistingSubscription();
+      expect(existing?.subscription?.endpoint).toBe('https://push.example/admin-sub');
+
+      // unsubscribe() unsubscribes ONLY the /admin/ subscription, never the root SW subscription
+      await adapter.unsubscribe();
+      expect(adminSubUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(rootSubUnsubscribe).not.toHaveBeenCalled();
+
+      // Backward compatibility: minimal mock omitting `.scope` and legacy mock returning `undefined` from `register()`
+      const minimalReg = {
+        pushManager: {
+          getSubscription: vi.fn(async () => adminPushSub),
+          subscribe: adminSubscribe,
+        },
+      } as unknown as ServiceWorkerRegistration;
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn(async () => minimalReg),
+          register: vi.fn(),
+        },
+      });
+      expect((await adapter.getExistingSubscription())?.subscription?.endpoint).toBe(
+        'https://push.example/admin-sub',
+      );
+
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn(async () => undefined),
+          register: vi.fn(async () => undefined),
+          ready: Promise.resolve(minimalReg),
+        },
+      });
+      const legacyResult = await adapter.subscribe('SGVsbG8');
+      expect(legacyResult.subscription?.endpoint).toBe('https://push.example/admin-sub');
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
+  it('FcmPushAdapter infers subpath /admin/ scope, avoids root-SW shadowing, and avoids navigator.serviceWorker.ready deadlock', async () => {
+    const originalNotification = globalThis.Notification;
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const neverResolvingReady = new Promise<ServiceWorkerRegistration>(() => undefined);
+
+    const rootRegistration = {
+      scope: 'https://app.test/',
+      pushManager: {
+        getSubscription: vi.fn(async () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/root' })),
+      },
+    } as unknown as ServiceWorkerRegistration;
+    const adminRegistration = {
+      scope: 'https://app.test/admin/',
+      pushManager: {
+        getSubscription: vi.fn(async () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/admin' })),
+      },
+    } as unknown as ServiceWorkerRegistration;
+
+    const getRegistration = vi.fn(async () => rootRegistration);
+    let allRegistrations: ServiceWorkerRegistration[] = [rootRegistration];
+    const getRegistrations = vi.fn(async () => allRegistrations);
+    const register = vi.fn(async () => adminRegistration);
+    const getToken = vi.fn(async () => 'fcm-admin-token-42');
+
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      value: { permission: 'granted', requestPermission: vi.fn(async () => 'granted') },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration,
+        getRegistrations,
+        register,
+        ready: neverResolvingReady,
+      },
+    });
+
+    try {
+      const fcm = new FcmPushAdapter({
+        messaging: { app: 'admin-app' },
+        messagingSdk: { getToken },
+        vapidKey: 'vapid-admin-key',
+        serviceWorkerUrl: '/admin/firebase-messaging-sw.js',
+      });
+
+      // Shadowing root SW must NOT satisfy getExistingSubscription() for /admin/
+      expect(await fcm.getExistingSubscription()).toBeNull();
+      expect(getRegistration).toHaveBeenCalledWith('/admin/');
+      expect(getToken).not.toHaveBeenCalled();
+
+      // subscribe() registers with inferred scope '/admin/' and returns without awaiting global ready
+      const sub = await fcm.subscribe();
+      expect(register).toHaveBeenCalledWith('/admin/firebase-messaging-sw.js', { scope: '/admin/' });
+      expect(getToken).toHaveBeenCalledWith(
+        { app: 'admin-app' },
+        { vapidKey: 'vapid-admin-key', serviceWorkerRegistration: adminRegistration },
+      );
+      expect(sub).toEqual({ transport: 'fcm_web', token: 'fcm-admin-token-42' });
+
+      // Fresh instance restores via getRegistrations() exact match even when getRegistration('/admin/') shadows with root
+      allRegistrations = [rootRegistration, adminRegistration];
+      const reloadedFcm = new FcmPushAdapter({
+        messaging: { app: 'admin-app' },
+        messagingSdk: { getToken },
+        vapidKey: 'vapid-admin-key',
+        serviceWorkerUrl: '/admin/firebase-messaging-sw.js',
+      });
+      expect(await reloadedFcm.getExistingSubscription()).toEqual({
+        transport: 'fcm_web',
+        token: 'fcm-admin-token-42',
+      });
+      expect(register).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
+  it('isolates subpath /admin/ SW defaults and window-client tab focus across attachWebPushHandlers, templates/sw.js, and templates/firebase-messaging-sw.js', async () => {
+    // 1. attachWebPushHandlers under registration.scope = 'https://app.test/admin/'
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const showNotification = vi.fn(async () => undefined);
+    const openWindow = vi.fn(async () => null);
+    const pricingFocus = vi.fn(async () => ({}) as never);
+    const pricingNavigate = vi.fn(async () => null);
+    const pricingPostMessage = vi.fn();
+    const prefixCollisionFocus = vi.fn(async () => ({}) as never);
+    const prefixCollisionPostMessage = vi.fn();
+    const adminFocus = vi.fn(async () => ({}) as never);
+    const adminNavigate = vi.fn(async () => null);
+    const adminPostMessage = vi.fn();
+
+    let currentClients = [
+      {
+        url: 'https://app.test/pricing',
+        focused: true,
+        visibilityState: 'visible',
+        focus: pricingFocus,
+        navigate: pricingNavigate,
+        postMessage: pricingPostMessage,
+      },
+      {
+        url: 'https://app.test/administrator',
+        focused: true,
+        visibilityState: 'visible',
+        focus: prefixCollisionFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: prefixCollisionPostMessage,
+      },
+    ];
+
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.test' },
+      registration: {
+        scope: 'https://app.test/admin/',
+        showNotification,
+      },
+      clients: {
+        matchAll: vi.fn(async () => currentClients),
+        openWindow,
+      },
+      addEventListener: (type, fn) => swListeners.set(type, fn),
+      removeEventListener: (type) => swListeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, { indexedDB: null });
+
+    // Push omitting clickPath/iconUrl/badgeUrl derives '/admin/' clickPath, omits icon/badge when
+    // options.defaultIcon/defaultBadge are unspecified (backward compatible), and never relays to
+    // public /pricing or /administrator tabs
+    const pushPs: Promise<unknown>[] = [];
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({ title: 'Admin Alert', body: 'New order' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => pushPs.push(p),
+    });
+    // Evil clickPath falls back to scoped '/admin/' instead of root '/'
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Security Check',
+          body: 'Blocked redirect',
+          clickPath: 'https://evil.example/phish',
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => pushPs.push(p),
+    });
+    await Promise.all(pushPs);
+
+    expect(showNotification).toHaveBeenNthCalledWith(
+      1,
+      'Admin Alert',
+      expect.objectContaining({
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    const firstNotifOpts = showNotification.mock.calls[0]?.[1] as
+      | { icon?: string; badge?: string }
+      | undefined;
+    expect(firstNotifOpts?.icon).toBeUndefined();
+    expect(firstNotifOpts?.badge).toBeUndefined();
+    expect(showNotification).toHaveBeenNthCalledWith(
+      2,
+      'Security Check',
+      expect.objectContaining({
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    expect(pricingPostMessage).not.toHaveBeenCalled();
+    expect(prefixCollisionPostMessage).not.toHaveBeenCalled();
+
+    // notificationclick with only public /pricing & /administrator open -> opens new window, never hijacks public tab
+    const clickPs1: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickPs1.push(p),
+    });
+    await Promise.all(clickPs1);
+    expect(pricingFocus).not.toHaveBeenCalled();
+    expect(pricingNavigate).not.toHaveBeenCalled();
+    expect(prefixCollisionFocus).not.toHaveBeenCalled();
+    expect(openWindow).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+
+    // When an existing /admin/dashboard tab IS open alongside /pricing, focuses/navigates /admin/dashboard only
+    currentClients = [
+      ...currentClients,
+      {
+        url: 'https://app.test/admin/dashboard',
+        focused: false,
+        visibilityState: 'visible',
+        focus: adminFocus,
+        navigate: adminNavigate,
+        postMessage: adminPostMessage,
+      },
+    ];
+    const clickPs2: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickPs2.push(p),
+    });
+    await Promise.all(clickPs2);
+    expect(adminFocus).toHaveBeenCalledTimes(1);
+    expect(adminNavigate).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+    expect(pricingFocus).not.toHaveBeenCalled();
+    expect(openWindow).toHaveBeenCalledTimes(1);
+    detach();
+
+    // 2. templates/sw.js under registration.scope = 'https://app.test/admin/'
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplShowNotif = vi.fn(async () => undefined);
+    const tplOpenWindow = vi.fn(async () => null);
+    const tplPricingFocus = vi.fn(async () => undefined);
+    const tplPricingPost = vi.fn();
+    const tplAdminFocus = vi.fn(async () => undefined);
+    const tplAdminNav = vi.fn(async () => undefined);
+    const tplAdminPost = vi.fn();
+    let tplClients: Array<Record<string, unknown>> = [
+      {
+        url: 'https://app.test/pricing',
+        focused: true,
+        visibilityState: 'visible',
+        focus: tplPricingFocus,
+        navigate: vi.fn(async () => undefined),
+        postMessage: tplPricingPost,
+      },
+      {
+        url: 'https://app.test/administrator',
+        focused: true,
+        visibilityState: 'visible',
+        focus: tplPricingFocus,
+        navigate: vi.fn(async () => undefined),
+        postMessage: tplPricingPost,
+      },
+    ];
+    const tplSelf = {
+      location: { origin: 'https://app.test' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+      registration: {
+        scope: 'https://app.test/admin/',
+        showNotification: tplShowNotif,
+      },
+      clients: {
+        matchAll: async () => tplClients,
+        openWindow: tplOpenWindow,
+      },
+    };
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: tplSelf,
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+    });
+
+    const tplPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: { json: () => ({ title: 'Admin Tpl', body: 'Hello' }), text: () => '' },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    tplListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    await Promise.all(tplPs);
+
+    expect(tplShowNotif).toHaveBeenCalledWith(
+      'Admin Tpl',
+      expect.objectContaining({
+        icon: '/admin/icons/icon-192.png',
+        badge: '/admin/icons/badge-72.png',
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    expect(tplPricingPost).not.toHaveBeenCalled();
+    expect(tplPricingFocus).not.toHaveBeenCalled();
+    expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+
+    // Focus existing /admin/dashboard tab when open
+    tplClients = [
+      ...tplClients,
+      {
+        url: 'https://app.test/admin/dashboard',
+        focused: false,
+        visibilityState: 'visible',
+        focus: tplAdminFocus,
+        navigate: tplAdminNav,
+        postMessage: tplAdminPost,
+      },
+    ];
+    const tplClickPs2: Promise<unknown>[] = [];
+    tplListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplClickPs2.push(p),
+    });
+    await Promise.all(tplClickPs2);
+    expect(tplAdminFocus).toHaveBeenCalledTimes(1);
+    expect(tplAdminNav).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+    expect(tplPricingFocus).not.toHaveBeenCalled();
+
+    // 3. templates/firebase-messaging-sw.js under registration.scope = 'https://app.test/admin/'
+    const fcmTplSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    );
+    let fcmBgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmShowNotif = vi.fn(async () => undefined);
+    const fcmOpenWindow = vi.fn(async () => null);
+    const fcmPricingFocus = vi.fn(async () => undefined);
+    const fcmPricingPost = vi.fn();
+    const fcmAdminFocus = vi.fn(async () => undefined);
+    const fcmAdminNav = vi.fn(async () => undefined);
+    let fcmClients: Array<Record<string, unknown>> = [
+      {
+        url: 'https://app.test/pricing',
+        focused: true,
+        visibilityState: 'visible',
+        focus: fcmPricingFocus,
+        navigate: vi.fn(async () => undefined),
+        postMessage: fcmPricingPost,
+      },
+      {
+        url: 'https://app.test/administrator',
+        focused: true,
+        visibilityState: 'visible',
+        focus: fcmPricingFocus,
+        navigate: vi.fn(async () => undefined),
+        postMessage: fcmPricingPost,
+      },
+    ];
+    const fcmSelf = {
+      location: { origin: 'https://app.test' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+      registration: {
+        scope: 'https://app.test/admin/',
+        showNotification: fcmShowNotif,
+      },
+      clients: {
+        matchAll: async () => fcmClients,
+        openWindow: fcmOpenWindow,
+      },
+    };
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmTplSource, {
+      self: fcmSelf,
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      setTimeout,
+      clearTimeout,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBgHandler = fn;
+          },
+        }),
+      },
+    });
+
+    await fcmBgHandler!({
+      notification: { title: 'Admin FCM', body: 'New event' },
+      data: { notificationId: 'evt_fcm_admin_1' },
+    });
+    expect(fcmShowNotif).toHaveBeenCalledWith(
+      'Admin FCM',
+      expect.objectContaining({
+        icon: '/admin/icons/icon-192.png',
+        badge: '/admin/icons/badge-72.png',
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    expect(fcmPricingPost).not.toHaveBeenCalled();
+
+    // Open-redirect clickPath in FCM falls back to scoped '/admin/'
+    await fcmBgHandler!({
+      notification: { title: 'Admin FCM Bad', body: 'Blocked' },
+      data: { clickPath: 'https://evil.example/hijack' },
+    });
+    expect(fcmShowNotif).toHaveBeenLastCalledWith(
+      'Admin FCM Bad',
+      expect.objectContaining({
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+
+    const fcmClickPs1: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmClickPs1.push(p),
+    });
+    await Promise.all(fcmClickPs1);
+    expect(fcmPricingFocus).not.toHaveBeenCalled();
+    expect(fcmOpenWindow).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+
+    fcmClients = [
+      ...fcmClients,
+      {
+        url: 'https://app.test/admin/dashboard',
+        focused: false,
+        visibilityState: 'visible',
+        focus: fcmAdminFocus,
+        navigate: fcmAdminNav,
+        postMessage: vi.fn(),
+      },
+    ];
+    const fcmClickPs2: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/42' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmClickPs2.push(p),
+    });
+    await Promise.all(fcmClickPs2);
+    expect(fcmAdminFocus).toHaveBeenCalledTimes(1);
+    expect(fcmAdminNav).toHaveBeenCalledWith('https://app.test/admin/orders/42');
+    expect(fcmPricingFocus).not.toHaveBeenCalled();
+  });
+
+  it('handles SW waiting->redundant, active activating->activated, 10s activation timeout, and throwing addEventListener without leaking timers', async () => {
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    try {
+      // 1. Existing reg.active already in 'activating' state waits for 'activated'
+      const activeListeners = new Set<() => void>();
+      const activeWorker = {
+        state: 'activating',
+        addEventListener: vi.fn((_type: string, fn: () => void) => activeListeners.add(fn)),
+        removeEventListener: vi.fn((_type: string, fn: () => void) => activeListeners.delete(fn)),
+      };
+      const activatingReg = {
+        scope: 'https://app.test/admin/',
+        active: activeWorker,
+        installing: null,
+        waiting: null,
+      } as unknown as ServiceWorkerRegistration;
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn(async () => activatingReg),
+          register: vi.fn(),
+        },
+      });
+      let activeSettled = false;
+      const activePromise = ensureScopedSwRegistration('/admin/sw.js', '/admin/').finally(() => {
+        activeSettled = true;
+      });
+      await waitFor(() => {
+        expect(activeWorker.addEventListener).toHaveBeenCalledWith(
+          'statechange',
+          expect.any(Function),
+        );
+      });
+      expect(activeSettled).toBe(false);
+      activeWorker.state = 'activated';
+      for (const fn of activeListeners) fn();
+      expect(await activePromise).toBe(activatingReg);
+      expect(activeWorker.removeEventListener).toHaveBeenCalledWith(
+        'statechange',
+        expect.any(Function),
+      );
+      expect(activeListeners.size).toBe(0);
+
+      // 2. waiting -> redundant resolves cleanly and removes listener
+      const waitingListeners = new Set<() => void>();
+      const waitingWorker = {
+        state: 'installed',
+        addEventListener: vi.fn((_type: string, fn: () => void) => waitingListeners.add(fn)),
+        removeEventListener: vi.fn((_type: string, fn: () => void) => waitingListeners.delete(fn)),
+      };
+      const waitingReg = {
+        scope: 'https://app.test/admin/',
+        active: null,
+        installing: null,
+        waiting: waitingWorker,
+      } as unknown as ServiceWorkerRegistration;
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn(async () => undefined),
+          register: vi.fn(async () => waitingReg),
+        },
+      });
+      let waitingSettled = false;
+      const waitingPromise = ensureScopedSwRegistration('/admin/sw.js', '/admin/').finally(() => {
+        waitingSettled = true;
+      });
+      await waitFor(() => {
+        expect(waitingWorker.addEventListener).toHaveBeenCalledWith(
+          'statechange',
+          expect.any(Function),
+        );
+      });
+      expect(waitingSettled).toBe(false);
+      waitingWorker.state = 'redundant';
+      for (const fn of waitingListeners) fn();
+      expect(await waitingPromise).toBe(waitingReg);
+      expect(waitingWorker.removeEventListener).toHaveBeenCalledWith(
+        'statechange',
+        expect.any(Function),
+      );
+      expect(waitingListeners.size).toBe(0);
+
+      // 3. Activation timeout (10_000ms) resolves cleanly and removes listener, and throwing addEventListener clears timer
+      vi.useFakeTimers();
+      try {
+        const timeoutListeners = new Set<() => void>();
+        const stuckWorker = {
+          state: 'installing',
+          addEventListener: vi.fn((_type: string, fn: () => void) => timeoutListeners.add(fn)),
+          removeEventListener: vi.fn((_type: string, fn: () => void) => timeoutListeners.delete(fn)),
+        };
+        const stuckReg = {
+          scope: 'https://app.test/admin/',
+          active: null,
+          installing: stuckWorker,
+          waiting: null,
+        } as unknown as ServiceWorkerRegistration;
+        Object.defineProperty(navigator, 'serviceWorker', {
+          configurable: true,
+          value: {
+            getRegistration: vi.fn(async () => undefined),
+            register: vi.fn(async () => stuckReg),
+          },
+        });
+        let timeoutSettled = false;
+        const timeoutPromise = ensureScopedSwRegistration('/admin/sw.js', '/admin/').finally(() => {
+          timeoutSettled = true;
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(stuckWorker.addEventListener).toHaveBeenCalledWith(
+          'statechange',
+          expect.any(Function),
+        );
+        expect(timeoutSettled).toBe(false);
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(timeoutSettled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await timeoutPromise).toBe(stuckReg);
+        expect(stuckWorker.removeEventListener).toHaveBeenCalledWith(
+          'statechange',
+          expect.any(Function),
+        );
+        expect(timeoutListeners.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+
+        // 4. Synchronous addEventListener throw resolves cleanly without leaking the 10s timer
+        const throwingWorker = {
+          state: 'installing',
+          addEventListener: vi.fn(() => {
+            throw new Error('DOMException: listener rejected');
+          }),
+          removeEventListener: vi.fn(),
+        };
+        const throwingReg = {
+          scope: 'https://app.test/admin/',
+          active: null,
+          installing: throwingWorker,
+          waiting: null,
+        } as unknown as ServiceWorkerRegistration;
+        Object.defineProperty(navigator, 'serviceWorker', {
+          configurable: true,
+          value: {
+            getRegistration: vi.fn(async () => undefined),
+            register: vi.fn(async () => throwingReg),
+          },
+        });
+        const resolved = await ensureScopedSwRegistration('/admin/sw.js', '/admin/');
+        expect(resolved).toBe(throwingReg);
+        expect(throwingWorker.addEventListener).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
+  it('validates requestNotificationPermissionOrThrow error states and trims/falls back explicit whitespace adapter scope', async () => {
+    const originalNotification = globalThis.Notification;
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    try {
+      // Notification undefined
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: undefined,
+      });
+      await expect(requestNotificationPermissionOrThrow()).rejects.toThrow(
+        'Notification API is unavailable in this browser.',
+      );
+
+      // Permission denied
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'default', requestPermission: vi.fn(async () => 'denied') },
+      });
+      await expect(requestNotificationPermissionOrThrow()).rejects.toThrow(
+        'Push notification permission was denied by the user.',
+      );
+
+      // Permission prompt dismissed ('default')
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'default', requestPermission: vi.fn(async () => 'default') },
+      });
+      await expect(requestNotificationPermissionOrThrow()).rejects.toThrow(
+        'Push notification permission prompt was dismissed.',
+      );
+
+      // Adapter explicit whitespace scope trimming & blank-scope fallback
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: { permission: 'granted', requestPermission: vi.fn(async () => 'granted') },
+      });
+      const getRegistration = vi.fn(async () => undefined);
+      const register = vi.fn(async (_url: string, opts?: RegistrationOptions) => ({
+        scope: `https://app.test${opts?.scope ?? '/'}`,
+        active: { state: 'activated' },
+        pushManager: {
+          getSubscription: vi.fn(async () => null),
+          subscribe: vi.fn(async () => ({
+            endpoint: 'https://push.example/custom',
+            toJSON: () => ({ keys: { p256dh: 'p1', auth: 'a1' } }),
+          })),
+        },
+      }));
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: { getRegistration, register },
+      });
+
+      const vapidTrimmed = new VapidPushAdapter({
+        serviceWorkerUrl: '/admin/sw.js',
+        scope: '  /custom/  ',
+      });
+      await vapidTrimmed.subscribe('SGVsbG8');
+      expect(getRegistration).toHaveBeenCalledWith('/custom/');
+      expect(register).toHaveBeenCalledWith('/admin/sw.js', { scope: '/custom/' });
+
+      const vapidBlankScope = new VapidPushAdapter({
+        serviceWorkerUrl: '/admin/sw.js',
+        scope: '   ',
+      });
+      await vapidBlankScope.subscribe('SGVsbG8');
+      expect(getRegistration).toHaveBeenCalledWith('/admin/');
+      expect(register).toHaveBeenCalledWith('/admin/sw.js', { scope: '/admin/' });
+
+      const getToken = vi.fn(async () => 'fcm-custom-tok');
+      const fcmTrimmed = new FcmPushAdapter({
+        messaging: {},
+        messagingSdk: { getToken },
+        serviceWorkerUrl: '/admin/firebase-messaging-sw.js',
+        scope: '  /custom/  ',
+      });
+      await fcmTrimmed.subscribe();
+      expect(register).toHaveBeenCalledWith('/admin/firebase-messaging-sw.js', {
+        scope: '/custom/',
+      });
+
+      const fcmBlankScope = new FcmPushAdapter({
+        messaging: {},
+        messagingSdk: { getToken },
+        serviceWorkerUrl: '/admin/firebase-messaging-sw.js',
+        scope: '   ',
+      });
+      await fcmBlankScope.subscribe();
+      expect(register).toHaveBeenCalledWith('/admin/firebase-messaging-sw.js', {
+        scope: '/admin/',
+      });
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalSwDesc) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
+  });
+
+  it('hardens isClientWithinScope, fail-closed empty/null origins, and firebase-messaging-sw.js origin/icon parity', async () => {
+    // 1. Direct scope-security guards: non-trailing-slash '/admin' vs '/administrator', backslash/origin escape, empty origin
+    expect(isClientWithinScope('https://app.test/administrator', '/admin')).toBe(false);
+    expect(isClientWithinScope('https://app.test/admin', '/admin')).toBe(true);
+    expect(isClientWithinScope('https://app.test/admin/orders', '/admin')).toBe(true);
+    expect(isClientWithinScope('/\\evil.com/admin/', '/admin/')).toBe(false);
+    expect(isClientWithinScope('/..//evil.com/admin/', '/admin/')).toBe(false);
+    expect(isClientWithinScope('/admin/orders\r\n', '/admin/')).toBe(false);
+    expect(hasExactOrigin('https://app.test/admin/', '')).toBe(false);
+    expect(hasExactOrigin('https://app.test/admin/', 'null')).toBe(false);
+    expect(hasExactOrigin('https://app.test/admin/', 'https://app.test')).toBe(true);
+
+    // 2. attachWebPushHandlers fails closed when self.location.origin === '' (never posts to or focuses clients)
+    const emptyOriginListeners = new Map<string, (e: unknown) => void>();
+    const emptyOriginPosted: unknown[] = [];
+    const emptyOriginFocus = vi.fn(async () => ({}) as never);
+    const emptyOriginOpenWindow = vi.fn(async () => null);
+    const emptyOriginSelf: ServiceWorkerScopeLike = {
+      location: { origin: '' },
+      registration: {
+        scope: 'https://app.test/admin/',
+        showNotification: vi.fn(async () => undefined),
+      },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.test/admin/dashboard',
+            focused: true,
+            visibilityState: 'visible',
+            focus: emptyOriginFocus,
+            postMessage: (m: unknown) => emptyOriginPosted.push(m),
+          },
+        ]),
+        openWindow: emptyOriginOpenWindow,
+      },
+      addEventListener: (type, fn) => emptyOriginListeners.set(type, fn),
+      removeEventListener: (type) => emptyOriginListeners.delete(type),
+    };
+    const detachEmpty = attachWebPushHandlers(emptyOriginSelf, { indexedDB: null });
+    const emptyPs: Promise<unknown>[] = [];
+    emptyOriginListeners.get('push')?.({
+      data: { json: () => ({ notificationId: 'evt_empty', title: 'Empty', body: 'Test' }), text: () => '' },
+      waitUntil: (p: Promise<unknown>) => emptyPs.push(p),
+    });
+    emptyOriginListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => emptyPs.push(p),
+    });
+    await Promise.all(emptyPs);
+    expect(emptyOriginPosted).toEqual([]);
+    expect(emptyOriginFocus).not.toHaveBeenCalled();
+    expect(emptyOriginOpenWindow).toHaveBeenCalledWith('/admin/orders');
+    detachEmpty();
+
+    // 3. templates/sw.js also fails closed when self.location.origin === ''
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const swEmptyListeners = new Map<string, (e: unknown) => void>();
+    const swEmptyPosted: unknown[] = [];
+    const swEmptyFocus = vi.fn(async () => undefined);
+    const swEmptyOpenWindow = vi.fn(async () => null);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: '' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => swEmptyListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: async () => [
+            {
+              url: 'https://app.test/admin/dashboard',
+              focused: true,
+              visibilityState: 'visible',
+              focus: swEmptyFocus,
+              postMessage: (m: unknown) => swEmptyPosted.push(m),
+            },
+          ],
+          openWindow: swEmptyOpenWindow,
+        },
+      },
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+    });
+    const swEmptyPs: Promise<unknown>[] = [];
+    swEmptyListeners.get('push')?.({
+      data: { json: () => ({ title: 'Empty Tpl', body: 'Body' }), text: () => '' },
+      waitUntil: (p: Promise<unknown>) => swEmptyPs.push(p),
+    });
+    swEmptyListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => swEmptyPs.push(p),
+    });
+    await Promise.all(swEmptyPs);
+    expect(swEmptyPosted).toEqual([]);
+    expect(swEmptyFocus).not.toHaveBeenCalled();
+    expect(swEmptyOpenWindow).toHaveBeenCalledWith('/admin/orders');
+
+    // 4. templates/firebase-messaging-sw.js under opaque 'null' origin rejects https://abeta.invalid/steal -> '/admin/'
+    //    and aligns icon URL policy to https: or loopback http:
+    const fcmSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    );
+    const runFcmSandbox = (origin: string) => {
+      let bgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+      const listeners = new Map<string, (e: unknown) => void>();
+      const showNotif = vi.fn(async () => undefined);
+      const openWindow = vi.fn(async () => null);
+      const clientFocus = vi.fn(async () => undefined);
+      // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+      vm.runInNewContext(fcmSource, {
+        self: {
+          location: { origin },
+          addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
+          registration: {
+            scope: 'https://app.test/admin/',
+            showNotification: showNotif,
+          },
+          clients: {
+            matchAll: async () => [
+              {
+                url: 'https://app.test/admin/dashboard',
+                focused: true,
+                visibilityState: 'visible',
+                focus: clientFocus,
+                postMessage: vi.fn(),
+              },
+            ],
+            openWindow,
+          },
+        },
+        URL,
+        indexedDB: undefined,
+        fetch: vi.fn(async () => new Response('', { status: 200 })),
+        setTimeout,
+        clearTimeout,
+        importScripts: () => undefined,
+        firebase: {
+          initializeApp: () => undefined,
+          messaging: () => ({
+            onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+              bgHandler = fn;
+            },
+          }),
+        },
+      });
+      return { bgHandler: bgHandler!, listeners, showNotif, openWindow, clientFocus };
+    };
+
+    const nullFcm = runFcmSandbox('null');
+    await nullFcm.bgHandler({
+      notification: { title: 'Opaque', body: 'Guard', icon: 'http://app.test/insecure.png' },
+      data: { clickPath: 'https://abeta.invalid/steal' },
+    });
+    expect(nullFcm.showNotif).toHaveBeenLastCalledWith(
+      'Opaque',
+      expect.objectContaining({
+        icon: '/admin/icons/icon-192.png',
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    await nullFcm.bgHandler({
+      notification: { title: 'Loopback', body: 'Dev', icon: 'http://localhost:3000/dev-icon.png' },
+      data: { clickPath: '/admin/orders' },
+    });
+    expect(nullFcm.showNotif).toHaveBeenLastCalledWith(
+      'Loopback',
+      expect.objectContaining({
+        icon: 'http://localhost:3000/dev-icon.png',
+        data: expect.objectContaining({ clickPath: '/admin/orders' }),
+      }),
+    );
+
+    // 5. templates/firebase-messaging-sw.js under empty '' origin handles relative '/admin/orders' cleanly without throwing
+    const emptyFcm = runFcmSandbox('');
+    await emptyFcm.bgHandler({
+      notification: { title: 'EmptyOrigin', body: 'Relative', icon: '/admin/custom.png' },
+      data: { clickPath: '/admin/orders' },
+    });
+    expect(emptyFcm.showNotif).toHaveBeenLastCalledWith(
+      'EmptyOrigin',
+      expect.objectContaining({
+        icon: '/admin/custom.png',
+        data: expect.objectContaining({ clickPath: '/admin/orders' }),
+      }),
+    );
+    await emptyFcm.bgHandler({
+      notification: { title: 'EmptyOriginAbs', body: 'Blocked' },
+      data: { clickPath: 'https://abeta.invalid/steal' },
+    });
+    expect(emptyFcm.showNotif).toHaveBeenLastCalledWith(
+      'EmptyOriginAbs',
+      expect.objectContaining({
+        data: expect.objectContaining({ clickPath: '/admin/' }),
+      }),
+    );
+    const emptyFcmClickPs: Promise<unknown>[] = [];
+    emptyFcm.listeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => emptyFcmClickPs.push(p),
+    });
+    await Promise.all(emptyFcmClickPs);
+    expect(emptyFcm.clientFocus).not.toHaveBeenCalled();
+    expect(emptyFcm.openWindow).toHaveBeenCalledWith('/admin/orders');
+  });
+
+  it('recovers when client.focus() throws mid-notificationclick by trying the next in-scope tab or falling back to openWindow', async () => {
+    // 1. attachWebPushHandlers: first ranked tab throws -> focuses second tab; all throw -> openWindow
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const openWindow = vi.fn(async () => null);
+    const closingFocus = vi.fn(async () => {
+      throw new Error('Window closed');
+    });
+    const backupFocus = vi.fn(async () => ({}) as never);
+    const backupNavigate = vi.fn(async () => null);
+    let swClients = [
+      {
+        url: 'https://app.test/admin/tab1',
+        focused: true,
+        visibilityState: 'visible',
+        focus: closingFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: vi.fn(),
+      },
+      {
+        url: 'https://app.test/admin/tab2',
+        focused: false,
+        visibilityState: 'visible',
+        focus: backupFocus,
+        navigate: backupNavigate,
+        postMessage: vi.fn(),
+      },
+    ];
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => swClients),
+          openWindow,
+        },
+        addEventListener: (type, fn) => swListeners.set(type, fn),
+        removeEventListener: (type) => swListeners.delete(type),
+      },
+      { indexedDB: null },
+    );
+
+    const clickPs1: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/7' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickPs1.push(p),
+    });
+    await Promise.all(clickPs1);
+    expect(closingFocus).toHaveBeenCalledTimes(1);
+    expect(backupFocus).toHaveBeenCalledTimes(1);
+    expect(backupNavigate).toHaveBeenCalledWith('https://app.test/admin/orders/7');
+    expect(openWindow).not.toHaveBeenCalled();
+
+    swClients = [swClients[0]!];
+    const clickPs2: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/orders/7' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickPs2.push(p),
+    });
+    await Promise.all(clickPs2);
+    expect(openWindow).toHaveBeenCalledWith('https://app.test/admin/orders/7');
+    detach();
+
+    // 2. templates/sw.js and templates/firebase-messaging-sw.js also fall through cleanly
+    const nodeRequire = createRequire(import.meta.url);
+    for (const templateRel of ['../../templates/sw.js', '../../templates/firebase-messaging-sw.js']) {
+      const tplSource = readFileSync(nodeRequire.resolve(templateRel), 'utf8');
+      const tplListeners = new Map<string, (e: unknown) => void>();
+      const tplOpenWindow = vi.fn(async () => null);
+      const tplClosingFocus = vi.fn(async () => {
+        throw new Error('Tab closed');
+      });
+      const tplSecondFocus = vi.fn(async () => undefined);
+      const tplSecondNav = vi.fn(async () => undefined);
+      let tplClients: Array<Record<string, unknown>> = [
+        {
+          url: 'https://app.test/admin/tab1',
+          focused: true,
+          visibilityState: 'visible',
+          focus: tplClosingFocus,
+          navigate: vi.fn(async () => undefined),
+          postMessage: vi.fn(),
+        },
+        {
+          url: 'https://app.test/admin/tab2',
+          focused: false,
+          visibilityState: 'visible',
+          focus: tplSecondFocus,
+          navigate: tplSecondNav,
+          postMessage: vi.fn(),
+        },
+      ];
+      // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+      vm.runInNewContext(tplSource, {
+        self: {
+          location: { origin: 'https://app.test' },
+          addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+          registration: {
+            scope: 'https://app.test/admin/',
+            showNotification: vi.fn(async () => undefined),
+          },
+          clients: {
+            matchAll: async () => tplClients,
+            openWindow: tplOpenWindow,
+          },
+        },
+        navigator: {},
+        URL,
+        indexedDB: undefined,
+        fetch: vi.fn(async () => new Response('', { status: 200 })),
+        atob: globalThis.atob,
+        Uint8Array,
+        setTimeout,
+        clearTimeout,
+        importScripts: () => undefined,
+        firebase: {
+          initializeApp: () => undefined,
+          messaging: () => ({ onBackgroundMessage: () => undefined }),
+        },
+      });
+
+      const psA: Promise<unknown>[] = [];
+      tplListeners.get('notificationclick')?.({
+        notification: { data: { clickPath: '/admin/orders/9' }, close: vi.fn() },
+        waitUntil: (p: Promise<unknown>) => psA.push(p),
+      });
+      await Promise.all(psA);
+      expect(tplClosingFocus).toHaveBeenCalledTimes(1);
+      expect(tplSecondFocus).toHaveBeenCalledTimes(1);
+      expect(tplSecondNav).toHaveBeenCalledWith('https://app.test/admin/orders/9');
+      expect(tplOpenWindow).not.toHaveBeenCalled();
+
+      tplClients = [tplClients[0]!];
+      const psB: Promise<unknown>[] = [];
+      tplListeners.get('notificationclick')?.({
+        notification: { data: { clickPath: '/admin/orders/9' }, close: vi.fn() },
+        waitUntil: (p: Promise<unknown>) => psB.push(p),
+      });
+      await Promise.all(psB);
+      expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/orders/9');
+    }
   });
 });

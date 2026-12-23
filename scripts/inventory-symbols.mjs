@@ -58,6 +58,7 @@ export function getExportedSymbols() {
     'packages/core/src/utils.ts',
     'packages/core/src/hooks/index.ts',
     'packages/core/src/media/index.ts',
+    'packages/core/src/vite.ts',
     'packages/ui/src/index.ts',
     'packages/ui/src/utils.ts',
     'packages/ui/src/hooks/index.ts',

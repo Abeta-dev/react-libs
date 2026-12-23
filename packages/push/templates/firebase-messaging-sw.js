@@ -1,11 +1,13 @@
 /**
  * Optional Firebase Cloud Messaging (FCM) background Service Worker template.
- * Copy to `public/firebase-messaging-sw.js` ONLY if you opt into `@abeta.dev/push/fcm`.
+ * Copy to `public/firebase-messaging-sw.js` (or a subpath such as
+ * `public/admin/firebase-messaging-sw.js`) ONLY if you opt into `@abeta.dev/push/fcm`.
  * Replace the placeholder Firebase config values with your project's public web config.
  *
- * Includes open-redirect protection, icon URL validation, Window-client receipt relay
- * (`ABETA_PUSH_RECEIPT`), and IndexedDB (`abeta_push_meta`) `apiOrigin` fallback when no
- * same-origin Window client is open.
+ * Includes open-redirect protection, icon/badge URL validation, automatic
+ * `self.registration.scope` subpath defaults and Window-client isolation, Window-client
+ * receipt relay (`ABETA_PUSH_RECEIPT`), and IndexedDB (`abeta_push_meta`) `apiOrigin`
+ * fallback when no scoped same-origin Window client is open.
  */
 
 /* global importScripts, firebase, self, URL, indexedDB, fetch, setTimeout, clearTimeout */
@@ -22,8 +24,6 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 const RECEIPT_MSG_TYPE = 'ABETA_PUSH_RECEIPT';
-const DEFAULT_CLICK_PATH = '/';
-const DEFAULT_ICON_URL = '/icons/icon-192.png';
 const SENTINEL_ORIGIN = 'https://abeta.invalid';
 const META_DB_NAME = 'abeta_push_meta';
 const META_STORE_NAME = 'meta';
@@ -46,17 +46,20 @@ function isLoopbackHost(hostname) {
   return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
 }
 
-function getEffectiveOrigin() {
-  return self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
+function getSelfOrigin() {
+  return self.location &&
+    typeof self.location.origin === 'string' &&
+    self.location.origin.length > 0 &&
+    self.location.origin !== 'null'
     ? self.location.origin
-    : SENTINEL_ORIGIN;
+    : '';
 }
 
-function normalizeRelativePath(trimmed, origin, fallback) {
+function normalizeRelativePath(trimmed, fallback) {
   if (trimmed.startsWith('//')) return fallback;
   try {
-    const parsed = new URL(trimmed, origin);
-    if (parsed.origin !== origin) return fallback;
+    const parsed = new URL(trimmed, SENTINEL_ORIGIN);
+    if (parsed.origin !== SENTINEL_ORIGIN) return fallback;
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : fallback;
   } catch {
@@ -71,46 +74,44 @@ function cleanRawUrl(raw) {
   return trimmed;
 }
 
-function sanitizeClickPath(rawPath) {
-  const trimmed = cleanRawUrl(rawPath);
-  if (!trimmed) return DEFAULT_CLICK_PATH;
-  const origin = getEffectiveOrigin();
-  if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed, origin, DEFAULT_CLICK_PATH);
-  }
+function extractScopePathname(trimmed) {
   try {
-    const parsed = new URL(trimmed);
-    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    if (parsed.username || parsed.password || !isHttp || parsed.origin !== origin) {
-      return DEFAULT_CLICK_PATH;
+    if (trimmed.startsWith('/')) {
+      const parsed = new URL(trimmed, SENTINEL_ORIGIN);
+      return parsed.origin === SENTINEL_ORIGIN ? parsed.pathname : null;
     }
-    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : DEFAULT_CLICK_PATH;
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.username ||
+      parsed.password ||
+      parsed.origin === 'null'
+    ) {
+      return null;
+    }
+    return parsed.pathname;
   } catch {
-    return DEFAULT_CLICK_PATH;
+    return null;
   }
 }
 
-function sanitizeIconUrl(rawIcon) {
-  const trimmed = cleanRawUrl(rawIcon);
-  if (!trimmed) return DEFAULT_ICON_URL;
-  const origin = getEffectiveOrigin();
-  if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed, origin, DEFAULT_ICON_URL);
+function resolveScopeBasePath(scope) {
+  const trimmed = cleanRawUrl(scope);
+  if (!trimmed || trimmed.startsWith('//')) {
+    return '/';
   }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return DEFAULT_ICON_URL;
-    if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.origin === origin)) {
-      return parsed.toString();
-    }
-    return DEFAULT_ICON_URL;
-  } catch {
-    return DEFAULT_ICON_URL;
+  const pathname = extractScopePathname(trimmed);
+  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) {
+    return '/';
   }
+  return pathname.endsWith('/') ? pathname : `${pathname}/`;
 }
 
-function normalizeApiOrigin(raw) {
+function getScopePath() {
+  return resolveScopeBasePath(self.registration?.scope);
+}
+
+function validateSafeHttpsUrl(raw) {
   const trimmed = cleanRawUrl(raw);
   if (!trimmed) return undefined;
   try {
@@ -121,14 +122,62 @@ function normalizeApiOrigin(raw) {
     if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
       return undefined;
     }
-    return parsed.origin;
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeClickPath(rawPath, fallbackPath = getScopePath()) {
+  const trimmed = cleanRawUrl(rawPath);
+  if (!trimmed) return fallbackPath;
+  if (trimmed.startsWith('/')) {
+    return normalizeRelativePath(trimmed, fallbackPath);
+  }
+  const selfOrigin = getSelfOrigin();
+  if (!selfOrigin) return fallbackPath;
+  try {
+    const parsed = new URL(trimmed);
+    const originUrl = new URL(selfOrigin);
+    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (
+      parsed.username ||
+      parsed.password ||
+      !isHttp ||
+      parsed.origin === 'null' ||
+      parsed.origin !== originUrl.origin
+    ) {
+      return fallbackPath;
+    }
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : fallbackPath;
+  } catch {
+    return fallbackPath;
+  }
+}
+
+function sanitizeIconUrl(rawIcon, fallbackUrl) {
+  const trimmed = cleanRawUrl(rawIcon);
+  if (!trimmed) return fallbackUrl;
+  if (trimmed.startsWith('/')) {
+    return normalizeRelativePath(trimmed, fallbackUrl);
+  }
+  return validateSafeHttpsUrl(trimmed) || fallbackUrl;
+}
+
+function normalizeApiOrigin(raw) {
+  const safeHref = validateSafeHttpsUrl(raw);
+  if (!safeHref) return undefined;
+  try {
+    const origin = new URL(safeHref).origin;
+    return origin && origin !== 'null' ? origin : undefined;
   } catch {
     return undefined;
   }
 }
 
 function isSameOriginUrl(rawUrl, origin) {
-  if (!origin || origin === 'null' || origin === SENTINEL_ORIGIN || !rawUrl) return false;
+  if (!origin || origin === 'null' || !rawUrl) return false;
   try {
     const parsedOrigin = new URL(rawUrl).origin;
     return parsedOrigin !== 'null' && parsedOrigin === origin;
@@ -210,21 +259,39 @@ function readPushDeviceMeta() {
   });
 }
 
-function rankSameOriginWindowClients(windowClients) {
-  const origin =
-    self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
-      ? self.location.origin
-      : '';
+function isUrlWithinScopePath(rawUrl, scopePath) {
+  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
+  try {
+    const isRelative = trimmed.startsWith('/');
+    const parsed = isRelative ? new URL(trimmed, SENTINEL_ORIGIN) : new URL(trimmed);
+    if (isRelative && parsed.origin !== SENTINEL_ORIGIN) return false;
+    if (parsed.pathname.startsWith('//')) return false;
+    if (!scopePath || scopePath === '/') return true;
+    const normalizedScope = scopePath.endsWith('/') ? scopePath : `${scopePath}/`;
+    const scopeNoSlash = normalizedScope.slice(0, -1);
+    return parsed.pathname === scopeNoSlash || parsed.pathname.startsWith(normalizedScope);
+  } catch {
+    return false;
+  }
+}
+
+function rankSameOriginWindowClients(windowClients, scopePath = getScopePath()) {
+  const origin = getSelfOrigin();
   if (!origin) return [];
-  return [...windowClients.filter((c) => isSameOriginUrl(c.url, origin))].sort((a, b) => {
+  const pool = windowClients.filter(
+    (c) => isSameOriginUrl(c.url, origin) && isUrlWithinScopePath(c.url, scopePath),
+  );
+  return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
     const scoreB = (b.focused ? 2 : 0) + (b.visibilityState === 'visible' ? 1 : 0);
     return scoreB - scoreA;
   });
 }
 
-function relayReceiptToWindowClient(windowClients, receipt) {
-  for (const client of rankSameOriginWindowClients(windowClients)) {
+function relayReceiptToWindowClient(windowClients, receipt, scopePath = getScopePath()) {
+  for (const client of rankSameOriginWindowClients(windowClients, scopePath)) {
     if (typeof client.postMessage !== 'function') continue;
     try {
       client.postMessage({ type: RECEIPT_MSG_TYPE, receipt });
@@ -236,7 +303,7 @@ function relayReceiptToWindowClient(windowClients, receipt) {
   return false;
 }
 
-function deliverOrRelayReceipt(windowClients, meta, eventId, status) {
+function deliverOrRelayReceipt(windowClients, meta, eventId, status, scopePath = getScopePath()) {
   if (!eventId) return Promise.resolve();
   const receipt = {
     event_id: eventId,
@@ -244,7 +311,7 @@ function deliverOrRelayReceipt(windowClients, meta, eventId, status) {
     status,
     timestamp_epoch_ms: Date.now(),
   };
-  if (relayReceiptToWindowClient(windowClients, receipt)) {
+  if (relayReceiptToWindowClient(windowClients, receipt, scopePath)) {
     return Promise.resolve();
   }
   if (!meta?.apiOrigin || typeof fetch !== 'function') {
@@ -262,15 +329,24 @@ function deliverOrRelayReceipt(windowClients, meta, eventId, status) {
 }
 
 messaging.onBackgroundMessage((payload) => {
+  const scopePath = getScopePath();
   const title = payload?.notification?.title || payload?.data?.title || 'New Notification';
   const body = payload?.notification?.body || payload?.data?.body || '';
-  const clickPath = sanitizeClickPath(payload?.data?.clickPath || payload?.data?.click_path);
-  const icon = sanitizeIconUrl(payload?.notification?.icon || payload?.data?.iconUrl);
+  const clickPath = sanitizeClickPath(payload?.data?.clickPath || payload?.data?.click_path, scopePath);
+  const icon = sanitizeIconUrl(
+    payload?.notification?.icon || payload?.data?.iconUrl,
+    `${scopePath}icons/icon-192.png`,
+  );
+  const badge = sanitizeIconUrl(
+    payload?.notification?.badge || payload?.data?.badgeUrl,
+    `${scopePath}icons/badge-72.png`,
+  );
   const eventId = payload?.data?.notificationId || payload?.data?.event_id;
 
   const showPromise = self.registration.showNotification(title, {
     body,
     icon,
+    badge,
     data: { clickPath, ...(eventId ? { eventId } : {}) },
   });
 
@@ -284,7 +360,7 @@ messaging.onBackgroundMessage((payload) => {
         ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => [])
         : [];
     const meta = await readPushDeviceMeta();
-    await deliverOrRelayReceipt(windowClients, meta, eventId, 'delivered');
+    await deliverOrRelayReceipt(windowClients, meta, eventId, 'delivered', scopePath);
   })();
 
   return Promise.all([showPromise, receiptPromise]);
@@ -292,11 +368,9 @@ messaging.onBackgroundMessage((payload) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification?.close?.();
-  const targetPath = sanitizeClickPath(event.notification?.data?.clickPath);
-  const origin =
-    self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
-      ? self.location.origin
-      : '';
+  const scopePath = getScopePath();
+  const targetPath = sanitizeClickPath(event.notification?.data?.clickPath, scopePath);
+  const origin = getSelfOrigin();
   const targetUrl = origin ? `${origin}${targetPath}` : targetPath;
   const eventId = event.notification?.data?.eventId;
 
@@ -309,9 +383,13 @@ self.addEventListener('notificationclick', (event) => {
         }),
         eventId ? readPushDeviceMeta() : Promise.resolve(null),
       ]);
-      await deliverOrRelayReceipt(windowClients, meta, eventId, 'clicked');
-      for (const client of rankSameOriginWindowClients(windowClients)) {
-        await client.focus();
+      await deliverOrRelayReceipt(windowClients, meta, eventId, 'clicked', scopePath);
+      for (const client of rankSameOriginWindowClients(windowClients, scopePath)) {
+        try {
+          await client.focus();
+        } catch {
+          continue;
+        }
         if (typeof client.navigate === 'function' && client.url !== targetUrl) {
           await client.navigate(targetUrl).catch(() => undefined);
         }

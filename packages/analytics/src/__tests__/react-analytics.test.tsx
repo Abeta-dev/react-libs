@@ -229,6 +229,304 @@ describe("React Analytics Integration", () => {
 
       engine.destroy();
     });
+
+    it("does not duplicate trackPageView on SPA parent re-renders with fresh inline metadata objects, and re-tracks when values change", async () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      function Parent({ userRole, tick }: { userRole: string; tick: number }) {
+        return (
+          <AnalyticsProvider engine={engine}>
+            <div data-tick={tick}>
+              <PageViewTracker path="/admin/users" metadata={{ role: userRole }} />
+            </div>
+          </AnalyticsProvider>
+        );
+      }
+
+      const { rerender } = render(<Parent userRole="ops" tick={1} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/admin/users" },
+        { role: "ops" }
+      );
+
+      // Re-render parent multiple times with new inline object references holding identical values
+      rerender(<Parent userRole="ops" tick={2} />);
+      rerender(<Parent userRole="ops" tick={3} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Re-render with genuinely changed metadata value
+      rerender(<Parent userRole="finance" tick={4} />);
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/admin/users" },
+        { role: "finance" }
+      );
+
+      await engine.flush();
+      const adminPageViews = trackedEvents.filter(
+        (e) => e.eventName === "page_view" && e.page.path === "/admin/users"
+      );
+      expect(adminPageViews).toHaveLength(2);
+      expect(adminPageViews[0]?.metadata.role).toBe("ops");
+      expect(adminPageViews[1]?.metadata.role).toBe("finance");
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("is invariant to object key order across top-level and nested metadata", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/key-order" metadata={{ a: 1, b: 2, nested: { x: 1, y: 2 } }} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/key-order" metadata={{ b: 2, nested: { y: 2, x: 1 }, a: 1 }} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("distinguishes BigInt values from string equivalents", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/bigint" metadata={{ id: BigInt(1) }} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/bigint" metadata={{ id: "1" }} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("handles circular metadata safely without throwing and detects value changes", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const circA: Record<string, unknown> = { role: "ops" };
+      circA.self = circA;
+      const circB: Record<string, unknown> = { role: "ops" };
+      circB.self = circB;
+      const circC: Record<string, unknown> = { role: "admin" };
+      circC.self = circC;
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/circular" metadata={circA} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/circular" metadata={circB} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/circular" metadata={circC} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("falls back to object identity when toJSON throws (same ref fires once, distinct refs fire twice)", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const throwingMetaA: Record<string, unknown> = {
+        id: 1,
+        toJSON() {
+          throw new Error("cannot serialize");
+        },
+      };
+      const throwingMetaB: Record<string, unknown> = {
+        id: 2,
+        toJSON() {
+          throw new Error("cannot serialize");
+        },
+      };
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/throwing-tojson" metadata={throwingMetaA} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Same object reference should NOT re-fire
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/throwing-tojson" metadata={throwingMetaA} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Distinct throwing object reference MUST re-fire
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/throwing-tojson" metadata={throwingMetaB} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/throwing-tojson" },
+        throwingMetaB
+      );
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("falls back to object identity when toJSON returns undefined (distinct objects fire twice)", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const undefMetaA: Record<string, unknown> = {
+        id: 1,
+        toJSON() {
+          return undefined;
+        },
+      };
+      const undefMetaB: Record<string, unknown> = {
+        id: 2,
+        toJSON() {
+          return undefined;
+        },
+      };
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/undefined-tojson" metadata={undefMetaA} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Same reference does not re-fire
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/undefined-tojson" metadata={undefMetaA} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+
+      // Distinct object whose toJSON returns undefined MUST re-fire
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/undefined-tojson" metadata={undefMetaB} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/undefined-tojson" },
+        undefMetaB
+      );
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
+
+    it("transitions cleanly from defined metadata to undefined and distinguishes {} from undefined", () => {
+      const engine = initAnalytics({
+        adapters: [mockAdapter],
+        batchSize: 1,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      const trackPageViewSpy = vi.spyOn(engine, "trackPageView");
+
+      const { rerender } = render(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/transition" metadata={{ role: "ops" }} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(1);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/transition" },
+        { role: "ops" }
+      );
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/transition" metadata={undefined} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(2);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/transition" },
+        undefined
+      );
+
+      rerender(
+        <AnalyticsProvider engine={engine}>
+          <PageViewTracker path="/transition" metadata={{}} />
+        </AnalyticsProvider>
+      );
+      expect(trackPageViewSpy).toHaveBeenCalledTimes(3);
+      expect(trackPageViewSpy).toHaveBeenLastCalledWith(
+        { path: "/transition" },
+        {}
+      );
+
+      trackPageViewSpy.mockRestore();
+      engine.destroy();
+    });
   });
 
   describe("AnalyticsProvider configuration and lifecycle", () => {

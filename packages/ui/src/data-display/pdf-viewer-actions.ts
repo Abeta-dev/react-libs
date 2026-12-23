@@ -185,7 +185,8 @@ function copySafeOptions(
  * Builds document options for `pdfjs-dist` / `react-pdf`.
  * When `sandboxed` is `true` (default), hardened security flags always take precedence
  * and external resource URL options (`cMapUrl`, `standardFontDataUrl`, `wasmUrl`, `iccUrl`,
- * `docBaseUrl`) are restricted to safe relative paths or credential-free `https:` URLs.
+ * `docBaseUrl`) are restricted to safe relative paths, loopback `http:` dev URLs, or
+ * credential-free `https:` URLs.
  */
 export function getSandboxedPdfOptions(
   sandboxed: boolean = true,
@@ -202,6 +203,16 @@ export function getSandboxedPdfOptions(
 }
 
 const WORKER_SENTINEL_ORIGIN = "https://abeta.invalid";
+
+function isLoopbackHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return (
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "[::1]" ||
+    normalized === "::1"
+  );
+}
 
 function isSafeRelativePdfPath(trimmed: string): boolean {
   try {
@@ -221,26 +232,41 @@ export function isSafePdfWorkerSrc(workerSrc: string): boolean {
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" && isSafeHttpParsed(parsed, trimmed);
+    if (!isSafeHttpParsed(parsed, trimmed)) return false;
+    return (
+      parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" && isLoopbackHostname(parsed.hostname))
+    );
   } catch {
     return false;
   }
 }
 
 /**
- * Explicitly configures a validated consumer-owned worker URL (e.g. Vite `?url` local bundle
- * or `https:` URL) on a pdf.js host without ever mutating global state with third-party CDN
- * defaults or unsafe schemes (`javascript:`, `data:`, `http:`, `//`).
+ * Explicitly configures a validated consumer-owned worker URL — including relative paths
+ * (e.g. Vite `?url` local bundles), credential-free `https:` URLs, or loopback `http:` dev
+ * URLs (`http://localhost`, `http://127.0.0.1`, `http://[::1]`, such as Vite's
+ * `new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()`) — on a pdf.js
+ * host without ever mutating global state with third-party CDN defaults or unsafe schemes
+ * (`javascript:`, `data:`, `blob:`, non-loopback `http:`, `//`).
  */
 export function configurePdfWorker(
   workerSrc: string | undefined,
   targetPdfjs: PdfJsWorkerHost | undefined
 ): void {
   if (typeof window === "undefined") return;
-  const trimmed = typeof workerSrc === "string" ? workerSrc.trim() : "";
-  if (!trimmed || !targetPdfjs?.GlobalWorkerOptions) return;
-  if (!isSafePdfWorkerSrc(trimmed)) return;
-  targetPdfjs.GlobalWorkerOptions.workerSrc = trimmed;
+  if (typeof workerSrc !== "string" || !targetPdfjs?.GlobalWorkerOptions) return;
+  if (!isSafePdfWorkerSrc(workerSrc)) return;
+  const trimmed = workerSrc.trim();
+  let resolved = trimmed;
+  if (hasSchemePrefix(trimmed)) {
+    try {
+      resolved = new URL(trimmed).href;
+    } catch {
+      return;
+    }
+  }
+  targetPdfjs.GlobalWorkerOptions.workerSrc = resolved;
 }
 
 export function toPdfError(err: unknown): Error {
@@ -279,7 +305,7 @@ function hasAuthorityUserinfo(url: string): boolean {
 
 function isSafeHttpParsed(parsed: URL, raw: string): boolean {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-  if (!/^https?:\/\//i.test(raw)) return false;
+  if (!/^https?:\/\//i.test(raw) || /^https?:\/\/\//i.test(raw)) return false;
   if (!parsed.hostname || parsed.username || parsed.password) return false;
   return !hasAuthorityUserinfo(raw);
 }

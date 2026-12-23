@@ -1,3 +1,9 @@
+import {
+  ensureScopedSwRegistration,
+  findExactScopedRegistration,
+  inferSwScope,
+  requestNotificationPermissionOrThrow,
+} from '../sw-registration';
 import type { PushAdapter, PushAdapterSubscription, PushPayload, PushTransport } from '../types';
 
 export interface FirebaseMessagingLike {
@@ -23,9 +29,9 @@ export interface FcmPushAdapterOptions {
   messagingSdk: FirebaseMessagingLike;
   /** Optional Firebase Web Push certificate key pair (VAPID key). */
   vapidKey?: string;
-  /** Optional root Service Worker URL (default: `/firebase-messaging-sw.js`). */
+  /** Optional Service Worker URL (default: `/firebase-messaging-sw.js`). */
   serviceWorkerUrl?: string;
-  /** Optional Service Worker registration scope (default: `/`). */
+  /** Optional Service Worker registration scope (default: inferred from `serviceWorkerUrl`, e.g. `/admin/firebase-messaging-sw.js` -> `/admin/`, `/firebase-messaging-sw.js` -> `/`). */
   scope?: string;
 }
 
@@ -47,19 +53,18 @@ export class FcmPushAdapter implements PushAdapter {
     this.sdk = options.messagingSdk;
     this.fallbackVapidKey = options.vapidKey;
     this.swUrl = options.serviceWorkerUrl ?? '/firebase-messaging-sw.js';
-    this.scope = options.scope ?? '/';
+    this.scope = options.scope?.trim() || inferSwScope(this.swUrl);
   }
 
   private async ensureSwRegistration(): Promise<ServiceWorkerRegistration | undefined> {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !navigator.serviceWorker
+    ) {
       return undefined;
     }
-    const existing = await navigator.serviceWorker.getRegistration(this.scope);
-    if (existing) {
-      return existing;
-    }
-    await navigator.serviceWorker.register(this.swUrl, { scope: this.scope });
-    return navigator.serviceWorker.ready;
+    return ensureScopedSwRegistration(this.swUrl, this.scope);
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
@@ -77,7 +82,7 @@ export class FcmPushAdapter implements PushAdapter {
       return null;
     }
     try {
-      const existingRegistration = await navigator.serviceWorker.getRegistration(this.scope);
+      const existingRegistration = await findExactScopedRegistration(this.scope);
       if (
         !existingRegistration?.pushManager ||
         typeof existingRegistration.pushManager.getSubscription !== 'function'
@@ -107,22 +112,7 @@ export class FcmPushAdapter implements PushAdapter {
   }
 
   async subscribe(vapidPublicKey?: string): Promise<PushAdapterSubscription> {
-    if (typeof Notification === 'undefined') {
-      throw new Error('Notification API is unavailable in this browser.');
-    }
-
-    const permission =
-      Notification.permission === 'granted'
-        ? 'granted'
-        : await Notification.requestPermission();
-
-    if (permission !== 'granted') {
-      throw new Error(
-        permission === 'denied'
-          ? 'Push notification permission was denied by the user.'
-          : 'Push notification permission prompt was dismissed.',
-      );
-    }
+    await requestNotificationPermissionOrThrow();
 
     const vapidKey = (this.fallbackVapidKey ?? vapidPublicKey ?? '').trim();
     const serviceWorkerRegistration = await this.ensureSwRegistration();

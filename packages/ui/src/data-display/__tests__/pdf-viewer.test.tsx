@@ -940,4 +940,151 @@ describe('PdfViewer Component', () => {
       expect(screen.getByTestId('pdf-canvas-document')).toHaveAttribute('data-rotate', '0');
     });
   });
+
+  it('allows Vite dev loopback http:// worker URLs while strictly rejecting non-loopback http://, spoofed hosts, userinfo, and unsafe schemes', () => {
+    // Positive Vite dev loopback URLs (localhost, 127.0.0.1, [::1], case-insensitive)
+    const validLoopbackUrls = [
+      'http://localhost:5173/node_modules/.vite/deps/pdf.worker.min.mjs',
+      'http://localhost:5173/assets/pdf.worker.min.mjs?v=abc123',
+      'http://localhost/pdf.worker.min.mjs',
+      'HTTP://LOCALHOST:5173/assets/pdf.worker.min.mjs',
+      'http://127.0.0.1:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+      'http://127.0.0.1/pdf.worker.min.mjs',
+      'http://[::1]:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+      'http://[::1]/pdf.worker.min.mjs',
+      'https://cdn.example.com/pdf.worker.min.mjs',
+      '/assets/pdf.worker.min.mjs',
+      './pdf.worker.min.mjs',
+    ];
+    for (const url of validLoopbackUrls) {
+      expect(isSafePdfWorkerSrc(url), `expected valid workerSrc: ${url}`).toBe(true);
+    }
+
+    // Negative security edge cases
+    const invalidWorkerUrls = [
+      'http://cdn.example.com/w.js',
+      'http://10.0.0.1:5173/w.js',
+      'http://192.168.1.10:5173/w.js',
+      'http://0.0.0.0:5173/w.js',
+      'http://127.0.0.2:5173/w.js',
+      'http://localhost.evil.com/w.js',
+      'http://127.0.0.1.evil.com/w.js',
+      'http://evil-localhost:5173/w.js',
+      'http://sub.localhost:5173/w.js',
+      'http://localhost./w.js',
+      'http://user:pass@localhost:5173/w.js',
+      'http://@localhost:5173/w.js',
+      'http://localhost:5173@evil.com/w.js',
+      'https://user:pass@cdn.example.com/w.js',
+      '//evil.com/w.js',
+      '//localhost:5173/w.js',
+      'http:localhost:5173/w.js',
+      'http:///localhost/w.js',
+      'https:///cdn.example.com/w.js',
+      'http:////localhost/w.js',
+      'javascript:alert(1)',
+      'data:text/javascript,alert(1)',
+      'blob:http://localhost:5173/worker',
+      'blob:https://example.com/worker',
+      'file:///etc/passwd',
+      'http://localhost:5173\\w.js',
+      '/assets\\w.js',
+      'http://localhost:5173/w.js\nX-Injected: 1',
+      'http://localhost:5173/w.js\r\n',
+      'http://localhost:5173/w.js\u0085',
+      '   ',
+    ];
+    for (const url of invalidWorkerUrls) {
+      expect(isSafePdfWorkerSrc(url), `expected rejected workerSrc: ${url}`).toBe(false);
+    }
+    expect(isSafePdfUrl('http:///localhost/doc.pdf')).toBe(false);
+    expect(isSafePdfUrl('https:///cdn.example.com/doc.pdf')).toBe(false);
+
+    // configurePdfWorker accepts Vite dev loopback URLs, canonicalizes absolute URLs, and ignores all rejected URLs
+    const host = { GlobalWorkerOptions: { workerSrc: '/initial.worker.mjs' } };
+    for (const badUrl of invalidWorkerUrls) {
+      configurePdfWorker(badUrl, host);
+      expect(host.GlobalWorkerOptions.workerSrc).toBe('/initial.worker.mjs');
+    }
+
+    configurePdfWorker('  http://localhost:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs  ', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe(
+      'http://localhost:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
+    );
+
+    configurePdfWorker('HTTP://LOCALHOST:5173/assets/pdf.worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe(
+      'http://localhost:5173/assets/pdf.worker.min.mjs'
+    );
+
+    configurePdfWorker('HTTPS://CDN.EXAMPLE.COM/pdf.worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe(
+      'https://cdn.example.com/pdf.worker.min.mjs'
+    );
+
+    configurePdfWorker('/assets/relative-worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe('/assets/relative-worker.min.mjs');
+
+    configurePdfWorker('http://127.0.0.1:5173/pdf.worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe('http://127.0.0.1:5173/pdf.worker.min.mjs');
+
+    configurePdfWorker('http://[::1]:5173/pdf.worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe('http://[::1]:5173/pdf.worker.min.mjs');
+
+    // Sandboxed resource URL options also accept loopback dev URLs while stripping non-loopback http://
+    expect(
+      getSandboxedPdfOptions(true, {
+        cMapUrl: 'http://localhost:5173/cmaps/',
+        standardFontDataUrl: 'http://cdn.example.com/fonts/',
+      })
+    ).toEqual({
+      cMapUrl: 'http://localhost:5173/cmaps/',
+      ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
+    });
+  });
+
+  it('does not mutate GlobalWorkerOptions.workerSrc for unsafe workerSrc and configures valid loopback dev workerSrc on PdfViewer with pdfjsLib', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const createMockPdfjs = (initialWorkerSrc: string): PdfJsLike => ({
+      GlobalWorkerOptions: { workerSrc: initialWorkerSrc },
+      getDocument: vi.fn(() => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: vi.fn(async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+            render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+          })),
+          destroy: vi.fn(),
+        }),
+        destroy: vi.fn(),
+      })),
+    });
+
+    const unsafeMockPdfjs = createMockPdfjs('/initial-safe.worker.mjs');
+    const { unmount: unmountUnsafe } = render(
+      <PdfViewer file="test.pdf" workerSrc={'/assets/worker.mjs\r\n'} pdfjsLib={unsafeMockPdfjs} />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+    expect(unsafeMockPdfjs.GlobalWorkerOptions?.workerSrc).toBe('/initial-safe.worker.mjs');
+    unmountUnsafe();
+
+    const loopbackMockPdfjs = createMockPdfjs('');
+    const { unmount: unmountLoopback } = render(
+      <PdfViewer
+        file="test.pdf"
+        workerSrc="http://localhost:5173/pdf.worker.min.mjs"
+        pdfjsLib={loopbackMockPdfjs}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+    expect(loopbackMockPdfjs.GlobalWorkerOptions?.workerSrc).toBe(
+      'http://localhost:5173/pdf.worker.min.mjs'
+    );
+    unmountLoopback();
+  });
 });

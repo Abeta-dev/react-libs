@@ -1,3 +1,5 @@
+import { hasPushControlChars } from './idb-meta';
+import { PUSH_SENTINEL_ORIGIN } from './scope-url';
 import type { PushPermissionState, PushPlatform, PushSupportInfo } from './types';
 
 export interface WebPushEnvironment {
@@ -68,65 +70,46 @@ export function getWebPushSupport(envOverride?: WebPushEnvironment): PushSupport
   }
 
   const ua = env.userAgent ?? '';
-  const isIPadOS = env.platform === 'MacIntel' && (env.maxTouchPoints ?? 0) > 1;
-  const isIOS = IOS_UA_RE.test(ua) || isIPadOS;
-  const isAndroid = ANDROID_UA_RE.test(ua);
-  const isStandalonePWA = Boolean(env.standalone || env.displayModeStandalone);
-  const isSecureContext = Boolean(env.isSecureContext);
-  const hasServiceWorker = Boolean(env.hasServiceWorker);
-  const hasPushManager = Boolean(env.hasPushManager);
-  const hasNotificationApi = Boolean(env.hasNotificationApi);
-
+  const isIOS = IOS_UA_RE.test(ua) || (env.platform === 'MacIntel' && (env.maxTouchPoints ?? 0) > 1);
   let platform: PushPlatform = 'web_desktop';
   if (isIOS) {
     platform = 'web_ios_pwa';
-  } else if (isAndroid) {
+  } else if (ANDROID_UA_RE.test(ua)) {
     platform = 'web_android';
   }
+  const base = {
+    isSecureContext: Boolean(env.isSecureContext),
+    hasServiceWorker: Boolean(env.hasServiceWorker),
+    hasPushManager: Boolean(env.hasPushManager),
+    hasNotificationApi: Boolean(env.hasNotificationApi),
+    isIOS,
+    isStandalonePWA: Boolean(env.standalone || env.displayModeStandalone),
+    platform,
+  };
 
-  if (!isSecureContext) {
+  if (!base.isSecureContext) {
     return {
+      ...base,
       supported: false,
-      isSecureContext,
-      hasServiceWorker,
-      hasPushManager,
-      hasNotificationApi,
-      isIOS,
-      isStandalonePWA,
       requiresHomeScreenInstall: false,
-      platform,
       permission: 'unsupported',
       reason: 'Web Push requires HTTPS or localhost secure context.',
     };
   }
-
-  if (isIOS && !isStandalonePWA) {
+  if (base.isIOS && !base.isStandalonePWA) {
     return {
+      ...base,
       supported: false,
-      isSecureContext,
-      hasServiceWorker,
-      hasPushManager,
-      hasNotificationApi,
-      isIOS,
-      isStandalonePWA,
       requiresHomeScreenInstall: true,
-      platform,
       permission: 'ios-needs-install',
       reason: 'On iOS Safari, add this app to your Home Screen before enabling push notifications.',
     };
   }
-
-  if (!hasServiceWorker || !hasPushManager || !hasNotificationApi) {
+  if (!base.hasServiceWorker || !base.hasPushManager || !base.hasNotificationApi) {
     return {
+      ...base,
       supported: false,
-      isSecureContext,
-      hasServiceWorker,
-      hasPushManager,
-      hasNotificationApi,
-      isIOS,
-      isStandalonePWA,
       requiresHomeScreenInstall: false,
-      platform,
       permission: 'unsupported',
       reason: 'This browser does not support Service Workers, PushManager, or the Notification API.',
     };
@@ -135,19 +118,7 @@ export function getWebPushSupport(envOverride?: WebPushEnvironment): PushSupport
   const rawPermission = env.notificationPermission ?? 'default';
   const permission: PushPermissionState =
     rawPermission === 'granted' || rawPermission === 'denied' ? rawPermission : 'default';
-
-  return {
-    supported: true,
-    isSecureContext,
-    hasServiceWorker,
-    hasPushManager,
-    hasNotificationApi,
-    isIOS,
-    isStandalonePWA,
-    requiresHomeScreenInstall: false,
-    platform,
-    permission,
-  };
+  return { ...base, supported: true, requiresHomeScreenInstall: false, permission };
 }
 
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
@@ -179,18 +150,6 @@ export function urlBase64ToUint8Array(base64UrlString: string): Uint8Array<Array
     view.setUint8(i, binary.charCodeAt(i));
   }
   return new Uint8Array(buffer);
-}
-
-const PUSH_SENTINEL_ORIGIN = 'https://abeta.invalid';
-
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function normalizeRelativePushPath(trimmed: string): string {
@@ -230,7 +189,7 @@ function normalizeSameOriginPushUrl(trimmed: string, effectiveOrigin: string): s
  * userinfo credentials, and cross-origin absolute URLs). Same-origin URLs are normalized to relative path+search+hash.
  */
 export function sanitizePushUrl(rawUrl: string | undefined | null, allowedOrigin?: string): string {
-  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) {
+  if (!rawUrl || typeof rawUrl !== 'string' || hasPushControlChars(rawUrl)) {
     return '/';
   }
   const trimmed = rawUrl.trim();

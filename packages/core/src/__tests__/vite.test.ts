@@ -1,0 +1,405 @@
+// @vitest-environment node
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it, expect, vi } from "vitest";
+import { build as viteBuild, createLogger, defineConfig, type Plugin, type UserConfig } from "vite";
+import {
+  abetaVitePlugin,
+  createUseClientOnLog,
+  createUseClientOnWarn,
+  isUseClientDirectiveWarning,
+  type AbetaVitePlugin,
+  type AbetaVitePluginOptions,
+  type ViteBuildOptionsLike,
+  type ViteLogLike,
+  type VitePluginContextLike,
+  type ViteUserConfigLike,
+  type ViteWarningLike,
+} from "../vite";
+
+const DOUBLE_QUOTED_CLIENT_WARNING: ViteWarningLike = {
+  code: "MODULE_LEVEL_DIRECTIVE",
+  message:
+    'Module level directives cause errors when bundled, "use client" in "node_modules/@abeta.dev/ui/dist/leaves/button/index.js" was ignored.',
+};
+
+const SINGLE_QUOTED_CLIENT_WARNING: ViteLogLike = {
+  code: "MODULE_LEVEL_DIRECTIVE",
+  message:
+    "Module level directives cause errors when bundled, 'use client' in 'node_modules/@abeta.dev/auth/dist/index.js' was ignored.",
+};
+
+const USE_SERVER_WARNING: ViteWarningLike = {
+  code: "MODULE_LEVEL_DIRECTIVE",
+  message: 'Module level directives cause errors when bundled, "use server" in "src/actions.ts" was ignored.',
+};
+
+const UNRELATED_WARNING: ViteWarningLike = {
+  code: "CIRCULAR_DEPENDENCY",
+  message: 'Circular dependency involving "use client" module src/a.ts -> src/b.ts',
+};
+
+describe("@abeta.dev/core/vite", () => {
+  describe("isUseClientDirectiveWarning", () => {
+    it("matches MODULE_LEVEL_DIRECTIVE warnings with lowercase quoted use client on the header line", () => {
+      expect(isUseClientDirectiveWarning(DOUBLE_QUOTED_CLIENT_WARNING)).toBe(true);
+      expect(isUseClientDirectiveWarning(SINGLE_QUOTED_CLIENT_WARNING)).toBe(true);
+      expect(
+        isUseClientDirectiveWarning({
+          code: "MODULE_LEVEL_DIRECTIVE",
+          message: 'Module level directives cause errors when bundled, "use client" was ignored.\n1: "use client";',
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects nullish inputs, non-matching codes, uppercase/unquoted directives, and non-header-line mentions", () => {
+      expect(isUseClientDirectiveWarning(null)).toBe(false);
+      expect(isUseClientDirectiveWarning(undefined)).toBe(false);
+      expect(isUseClientDirectiveWarning({})).toBe(false);
+      expect(isUseClientDirectiveWarning({ code: "MODULE_LEVEL_DIRECTIVE" })).toBe(false);
+      expect(isUseClientDirectiveWarning(USE_SERVER_WARNING)).toBe(false);
+      expect(isUseClientDirectiveWarning(UNRELATED_WARNING)).toBe(false);
+      expect(
+        isUseClientDirectiveWarning({
+          code: "MODULE_LEVEL_DIRECTIVE",
+          message: "'use server'; // not use client",
+        }),
+      ).toBe(false);
+      expect(
+        isUseClientDirectiveWarning({
+          code: "MODULE_LEVEL_DIRECTIVE",
+          message:
+            'Module level directives cause errors when bundled, "use server" in "src/actions.ts" was ignored.\n1: \'use server\'; // not "use client"',
+        }),
+      ).toBe(false);
+      expect(
+        isUseClientDirectiveWarning({
+          code: "MODULE_LEVEL_DIRECTIVE",
+          message: 'Ignored "USE CLIENT" directive in bundle',
+        }),
+      ).toBe(false);
+      expect(
+        isUseClientDirectiveWarning({
+          code: "MODULE_LEVEL_DIRECTIVE",
+          message: 'Ignored "use   client" directive in bundle',
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe("createUseClientOnWarn (Vite 5/6/7 Rollup & Vite 8 compat)", () => {
+    it("suppresses matching use client directive warnings and forwards other warnings to defaultHandler", () => {
+      const defaultHandler = vi.fn();
+      const onwarn = createUseClientOnWarn();
+
+      onwarn(DOUBLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      onwarn(SINGLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      expect(defaultHandler).not.toHaveBeenCalled();
+
+      onwarn(USE_SERVER_WARNING, defaultHandler);
+      onwarn(UNRELATED_WARNING, defaultHandler);
+      expect(defaultHandler).toHaveBeenCalledTimes(2);
+      expect(defaultHandler).toHaveBeenNthCalledWith(1, USE_SERVER_WARNING);
+      expect(defaultHandler).toHaveBeenNthCalledWith(2, UNRELATED_WARNING);
+    });
+
+    it("chains an existing user-provided onwarn handler for non-matching warnings", () => {
+      const defaultHandler = vi.fn();
+      const previous = vi.fn((warning: ViteWarningLike, next: (w: ViteWarningLike) => void) => {
+        if (warning.code !== "CIRCULAR_DEPENDENCY") {
+          next(warning);
+        }
+      });
+      const onwarn = createUseClientOnWarn(previous);
+
+      onwarn(DOUBLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      expect(previous).not.toHaveBeenCalled();
+      expect(defaultHandler).not.toHaveBeenCalled();
+
+      onwarn(UNRELATED_WARNING, defaultHandler);
+      expect(previous).toHaveBeenCalledTimes(1);
+      expect(previous).toHaveBeenCalledWith(UNRELATED_WARNING, defaultHandler);
+      expect(defaultHandler).not.toHaveBeenCalled();
+
+      onwarn(USE_SERVER_WARNING, defaultHandler);
+      expect(previous).toHaveBeenCalledTimes(2);
+      expect(defaultHandler).toHaveBeenCalledTimes(1);
+      expect(defaultHandler).toHaveBeenCalledWith(USE_SERVER_WARNING);
+    });
+  });
+
+  describe("createUseClientOnLog (Vite 8 Rolldown)", () => {
+    it("suppresses matching use client directive logs and forwards other logs to defaultHandler", () => {
+      const defaultHandler = vi.fn();
+      const onLog = createUseClientOnLog();
+
+      onLog("warn", DOUBLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      onLog("warn", SINGLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      expect(defaultHandler).not.toHaveBeenCalled();
+
+      onLog("warn", USE_SERVER_WARNING, defaultHandler);
+      onLog("info", UNRELATED_WARNING, defaultHandler);
+      expect(defaultHandler).toHaveBeenCalledTimes(2);
+      expect(defaultHandler).toHaveBeenNthCalledWith(1, "warn", USE_SERVER_WARNING);
+      expect(defaultHandler).toHaveBeenNthCalledWith(2, "info", UNRELATED_WARNING);
+    });
+
+    it("chains an existing user-provided onLog handler for non-matching logs", () => {
+      const defaultHandler = vi.fn();
+      const previous = vi.fn(
+        (level: string, log: ViteLogLike, next: (lvl: string, entry: ViteLogLike) => void) => {
+          next(level, log);
+        },
+      );
+      const onLog = createUseClientOnLog(previous);
+
+      onLog("warn", SINGLE_QUOTED_CLIENT_WARNING, defaultHandler);
+      expect(previous).not.toHaveBeenCalled();
+      expect(defaultHandler).not.toHaveBeenCalled();
+
+      onLog("warn", UNRELATED_WARNING, defaultHandler);
+      expect(previous).toHaveBeenCalledTimes(1);
+      expect(previous).toHaveBeenCalledWith("warn", UNRELATED_WARNING, defaultHandler);
+      expect(defaultHandler).toHaveBeenCalledTimes(1);
+      expect(defaultHandler).toHaveBeenCalledWith("warn", UNRELATED_WARNING);
+    });
+  });
+
+  describe("abetaVitePlugin", () => {
+    it("sets enforce: 'post' and configures only build.rollupOptions.onwarn on Vite 5/6/7 (Rollup / unbound)", () => {
+      const existingOnWarn = vi.fn(
+        (warning: ViteWarningLike, defaultHandler: (w: ViteWarningLike) => void) => {
+          defaultHandler(warning);
+        },
+      );
+
+      const plugin: AbetaVitePlugin = abetaVitePlugin();
+      expect(plugin.name).toBe("@abeta.dev/core:vite");
+      expect(plugin.enforce).toBe("post");
+
+      const patch: ViteUserConfigLike = plugin.config({
+        build: {
+          rollupOptions: { onwarn: existingOnWarn },
+        },
+      });
+      const build: ViteBuildOptionsLike | undefined = patch.build;
+      expect(build?.rollupOptions?.onwarn).toBeTypeOf("function");
+      expect(build?.rolldownOptions).toBeUndefined();
+
+      const defaultWarn = vi.fn();
+      build?.rollupOptions?.onwarn?.(DOUBLE_QUOTED_CLIENT_WARNING, defaultWarn);
+      expect(existingOnWarn).not.toHaveBeenCalled();
+      expect(defaultWarn).not.toHaveBeenCalled();
+
+      build?.rollupOptions?.onwarn?.(UNRELATED_WARNING, defaultWarn);
+      expect(existingOnWarn).toHaveBeenCalledTimes(1);
+      expect(defaultWarn).toHaveBeenCalledWith(UNRELATED_WARNING);
+    });
+
+    it("configures only build.rolldownOptions.onLog on Vite 8 (Rolldown) and chains rolldownOptions or rollupOptions onLog", () => {
+      const existingRolldownOnLog = vi.fn(
+        (level: string, log: ViteLogLike, defaultHandler: (l: string, entry: ViteLogLike) => void) => {
+          defaultHandler(level, log);
+        },
+      );
+      const existingRollupOnLog = vi.fn(
+        (level: string, log: ViteLogLike, defaultHandler: (l: string, entry: ViteLogLike) => void) => {
+          defaultHandler(level, log);
+        },
+      );
+
+      const plugin = abetaVitePlugin();
+      const rolldownCtx: VitePluginContextLike = { meta: { rolldownVersion: "1.4.0" } };
+
+      const patchFromRolldown = plugin.config.call(rolldownCtx, {
+        build: {
+          rolldownOptions: { onLog: existingRolldownOnLog },
+          rollupOptions: { onLog: existingRollupOnLog },
+        },
+      });
+      expect(patchFromRolldown.build?.rolldownOptions?.onLog).toBeTypeOf("function");
+      expect(patchFromRolldown.build?.rollupOptions).toBeUndefined();
+
+      const defaultLog = vi.fn();
+      patchFromRolldown.build?.rolldownOptions?.onLog?.("warn", SINGLE_QUOTED_CLIENT_WARNING, defaultLog);
+      expect(existingRolldownOnLog).not.toHaveBeenCalled();
+      expect(defaultLog).not.toHaveBeenCalled();
+
+      patchFromRolldown.build?.rolldownOptions?.onLog?.("warn", USE_SERVER_WARNING, defaultLog);
+      expect(existingRolldownOnLog).toHaveBeenCalledTimes(1);
+      expect(existingRollupOnLog).not.toHaveBeenCalled();
+      expect(defaultLog).toHaveBeenCalledWith("warn", USE_SERVER_WARNING);
+
+      // Falls back to userConfig.build.rollupOptions.onLog when rolldownOptions.onLog is absent
+      const fallbackPatch = plugin.config.call(rolldownCtx, {
+        build: {
+          rollupOptions: { onLog: existingRollupOnLog },
+        },
+      });
+      expect(fallbackPatch.build?.rollupOptions).toBeUndefined();
+      const fallbackDefault = vi.fn();
+      fallbackPatch.build?.rolldownOptions?.onLog?.("warn", USE_SERVER_WARNING, fallbackDefault);
+      expect(existingRollupOnLog).toHaveBeenCalledTimes(1);
+      expect(fallbackDefault).toHaveBeenCalledWith("warn", USE_SERVER_WARNING);
+    });
+
+    it("returns an empty config patch when suppressUseClientWarnings is false", () => {
+      const options: AbetaVitePluginOptions = { suppressUseClientWarnings: false };
+      const plugin = abetaVitePlugin(options);
+      expect(plugin.name).toBe("@abeta.dev/core:vite");
+      expect(plugin.enforce).toBe("post");
+      expect(plugin.config({ build: {} })).toEqual({});
+      expect(plugin.config.call({ meta: { rolldownVersion: "1.4.0" } }, { build: {} })).toEqual({});
+    });
+
+    it("is strictly assignable to Vite 8 Plugin, onwarn, and onLog types", () => {
+      const _p: Plugin = abetaVitePlugin();
+      type RollupOnWarn = NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rollupOptions"]>["onwarn"]>;
+      type RolldownOnLog = NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rolldownOptions"]>["onLog"]>;
+
+      const typedRollupOnWarn: RollupOnWarn = (warning, defaultHandler) => {
+        defaultHandler(warning);
+      };
+      const typedRolldownOnLog: RolldownOnLog = (level, log, defaultHandler) => {
+        defaultHandler(level, log);
+      };
+
+      const wrappedOnWarn: RollupOnWarn = createUseClientOnWarn(typedRollupOnWarn);
+      const wrappedOnLog: RolldownOnLog = createUseClientOnLog(typedRolldownOnLog);
+
+      const viteConfig = defineConfig({
+        plugins: [_p],
+        build: {
+          rolldownOptions: {
+            onLog: wrappedOnLog,
+          },
+        },
+      });
+
+      expect(_p.enforce).toBe("post");
+      expect(wrappedOnWarn).toBeTypeOf("function");
+      expect(wrappedOnLog).toBeTypeOf("function");
+      expect(viteConfig.plugins).toHaveLength(1);
+    });
+
+    it("integrates with a real Vite 8 vite.build() bundling a client fixture with zero conflict/directive warnings and 100% second-plugin chaining", async () => {
+      const tempRoot = mkdtempSync(join(tmpdir(), "abeta-core-vite8-"));
+      try {
+        const clientFixtureFile = join(tempRoot, "client-module.js");
+        const serverFixtureFile = join(tempRoot, "server-module.js");
+        const entryFile = join(tempRoot, "entry.js");
+
+        writeFileSync(
+          clientFixtureFile,
+          `'use client';\nexport function useClientFixture() {\n  return "client-ok";\n}\n`,
+          "utf8",
+        );
+        writeFileSync(
+          serverFixtureFile,
+          `'use server'; // not use client\nexport function serverFixture() {\n  return "server-ok";\n}\n`,
+          "utf8",
+        );
+        writeFileSync(
+          entryFile,
+          `export { useClientFixture } from "./client-module.js";\nexport { serverFixture } from "./server-module.js";\n`,
+          "utf8",
+        );
+
+        const capturedLoggerWarnings: string[] = [];
+        const baseLogger = createLogger("warn");
+        const customLogger = {
+          ...baseLogger,
+          warn(msg: string) {
+            capturedLoggerWarnings.push(msg);
+          },
+          warnOnce(msg: string) {
+            capturedLoggerWarnings.push(msg);
+          },
+        };
+
+        const chainedLogs: Array<{ level: string; code?: string | undefined; message: string }> = [];
+        const secondPlugin: Plugin = {
+          name: "consumer-second-plugin",
+          config() {
+            return {
+              build: {
+                rolldownOptions: {
+                  onLog(level, log, defaultHandler) {
+                    chainedLogs.push({ level, code: log.code, message: log.message });
+                    defaultHandler(level, log);
+                  },
+                },
+              },
+            };
+          },
+          buildStart() {
+            this.warn({
+              code: "CUSTOM_CONSUMER_WARNING",
+              message: "Consumer diagnostic warning should propagate cleanly",
+            });
+          },
+        };
+
+        // Place abetaVitePlugin() BEFORE secondPlugin to verify enforce: "post" runs after normal plugins
+        await viteBuild({
+          root: tempRoot,
+          configFile: false,
+          logLevel: "warn",
+          customLogger,
+          plugins: [abetaVitePlugin(), secondPlugin],
+          build: {
+            write: false,
+            minify: false,
+            lib: {
+              entry: entryFile,
+              formats: ["es"],
+            },
+            rolldownOptions: {
+              external: ["react", /^react\//],
+            },
+          },
+        });
+
+        // 0 Vite rollupOptions + rolldownOptions conflict warnings
+        expect(
+          capturedLoggerWarnings.filter((msg) => /rollupOptions|rolldownOptions/i.test(msg)),
+        ).toEqual([]);
+
+        // 0 MODULE_LEVEL_DIRECTIVE warnings for 'use client' in logger OR second plugin's onLog
+        expect(
+          capturedLoggerWarnings.filter((msg) => /["']use\x20client["']/.test(msg)),
+        ).toEqual([]);
+        expect(
+          chainedLogs.filter(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" &&
+              /["']use\x20client["']/.test(entry.message.split("\n", 1)[0] ?? ""),
+          ),
+        ).toEqual([]);
+
+        // Non-client MODULE_LEVEL_DIRECTIVE ('use server'; // not use client) MUST propagate!
+        expect(
+          chainedLogs.some(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" && entry.message.includes("use server"),
+          ),
+        ).toBe(true);
+
+        // 100% chaining of non-client warnings through second plugin and defaultHandler -> customLogger
+        expect(
+          chainedLogs.some((entry) =>
+            entry.message.includes("Consumer diagnostic warning should propagate cleanly"),
+          ),
+        ).toBe(true);
+        expect(
+          capturedLoggerWarnings.some((msg) =>
+            msg.includes("Consumer diagnostic warning should propagate cleanly"),
+          ),
+        ).toBe(true);
+      } finally {
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
+    });
+  });
+});

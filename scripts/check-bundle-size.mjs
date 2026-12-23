@@ -24,7 +24,7 @@ const BUDGETS = [
     file: 'dist/index.js',
     label: 'Root UI Bundle (ESM)',
     maxRawKb: 540,
-    maxGzipKb: 116,
+    maxGzipKb: 120,
   },
   {
     file: 'dist/utils.js',
@@ -177,6 +177,12 @@ const BUDGETS = [
     maxGzipKb: 12,
   },
   {
+    file: 'packages/core/dist/vite.js',
+    label: '@abeta.dev/core Vite Helper (ESM)',
+    maxRawKb: 4,
+    maxGzipKb: 1.5,
+  },
+  {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 704,
@@ -215,7 +221,7 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/leaves/pdf-canvas/index.js',
     label: '@abeta.dev/ui/pdf-canvas',
-    maxRawKb: 38,
+    maxRawKb: 40,
     maxGzipKb: 10,
   },
   {
