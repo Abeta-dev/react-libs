@@ -6,7 +6,8 @@ import { ChevronDown } from "lucide-react";
 import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
-  useControllableState,
+  toggleSelectionValue,
+  useSingleOrMultipleState,
 } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
@@ -86,12 +87,6 @@ interface AccordionItemContextValue {
 const AccordionItemContext =
   React.createContext<AccordionItemContextValue | null>(null);
 
-function toggleMultipleItem(prev: string[], itemValue: string): string[] {
-  return prev.includes(itemValue)
-    ? prev.filter((v) => v !== itemValue)
-    : [...prev, itemValue];
-}
-
 const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
   (props, ref) => {
     const {
@@ -118,41 +113,11 @@ const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
       delete (divProps as { collapsible?: unknown }).collapsible;
     }
 
-    const normalizedProp = React.useMemo<string[] | undefined>(() => {
-      if (valueProp === undefined) return undefined;
-      if (type === "single") {
-        return typeof valueProp === "string" && valueProp !== ""
-          ? [valueProp]
-          : [];
-      }
-      return Array.isArray(valueProp) ? valueProp : [];
-    }, [type, valueProp]);
-
-    const normalizedDefault = React.useMemo<string[]>(() => {
-      if (type === "single") {
-        return typeof defaultValue === "string" && defaultValue !== ""
-          ? [defaultValue]
-          : [];
-      }
-      return Array.isArray(defaultValue) ? defaultValue : [];
-    }, [type, defaultValue]);
-
-    const handleArrayChange = React.useCallback(
-      (next: string[]) => {
-        if (!onValueChange) return;
-        if (type === "single") {
-          (onValueChange as (val: string) => void)(next.at(0) ?? "");
-        } else {
-          (onValueChange as (val: string[]) => void)(next);
-        }
-      },
-      [type, onValueChange]
-    );
-
-    const [openValues, setOpenValues] = useControllableState<string[]>({
-      prop: normalizedProp,
-      defaultProp: normalizedDefault,
-      onChange: handleArrayChange,
+    const [openValues, setOpenValues] = useSingleOrMultipleState({
+      type,
+      value: valueProp,
+      defaultValue,
+      onValueChange,
     });
 
     const rootRef = React.useRef<HTMLDivElement | null>(null);
@@ -168,7 +133,7 @@ const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
             return [itemValue];
           });
         } else {
-          setOpenValues((prev) => toggleMultipleItem(prev, itemValue));
+          setOpenValues((prev) => toggleSelectionValue(prev, itemValue));
         }
       },
       [type, collapsible, setOpenValues]

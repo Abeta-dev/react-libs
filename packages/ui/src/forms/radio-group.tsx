@@ -3,15 +3,17 @@
 import * as React from "react";
 import { Circle } from "lucide-react";
 
+import {
+  CheckableIndicator,
+  HiddenFormInput,
+  useFormButtonControl,
+} from "../internal/form-control-parts";
 import { useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
   useControllableState,
   useEnabledRovingValues,
   useFormReset,
-  useHasFormAncestor,
-  useHiddenInputSync,
-  VISUALLY_HIDDEN_INPUT_STYLE,
 } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
@@ -186,19 +188,15 @@ export interface RadioGroupIndicatorProps
 const RadioGroupIndicator = React.forwardRef<
   HTMLSpanElement,
   RadioGroupIndicatorProps
->(({ forceMount, "data-state": dataState, className, ...props }, ref) => {
-  if (!forceMount && dataState !== "checked") {
-    return null;
-  }
-  return (
-    <span
-      ref={ref}
-      data-state={dataState}
-      className={className}
-      {...props}
-    />
-  );
-});
+>(({ forceMount, "data-state": dataState, ...props }, ref) => (
+  <CheckableIndicator
+    ref={ref}
+    visible={dataState === "checked"}
+    forceMount={forceMount}
+    data-state={dataState}
+    {...props}
+  />
+));
 RadioGroupIndicator.displayName = "RadioGroupIndicator";
 
 export interface RadioGroupItemProps
@@ -232,14 +230,10 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
     const resolvedForm = formProp ?? context?.form;
     const dataState = checked ? "checked" : "unchecked";
 
-    const buttonRef = React.useRef<HTMLButtonElement | null>(null);
-    const inputRef = React.useRef<HTMLInputElement | null>(null);
-    const composedRef = useComposedRef(ref, buttonRef);
-    const isFormControl = useHasFormAncestor(
-      buttonRef,
-      context?.name,
-      resolvedForm
-    );
+    const { composedRef, isFormControl } = useFormButtonControl(ref, {
+      name: context?.name,
+      form: resolvedForm,
+    });
 
     const syncEnabledValues = context?.syncEnabledValues;
     React.useEffect(() => {
@@ -248,13 +242,6 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
         syncEnabledValues?.();
       };
     }, [syncEnabledValues, value, isDisabled]);
-
-    useHiddenInputSync(inputRef, {
-      active: isFormControl,
-      checked,
-      defaultChecked: context?.defaultValue === value,
-      formAttr: resolvedForm,
-    });
 
     let computedTabIndex = tabIndexProp;
     if (computedTabIndex === undefined && !isDisabled) {
@@ -353,19 +340,15 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
           </RadioGroupIndicator>
         </button>
         {isFormControl && (
-          <input
-            ref={inputRef}
+          <HiddenFormInput
             type="radio"
-            aria-hidden="true"
-            tabIndex={-1}
             name={context?.name}
             form={resolvedForm}
             value={value}
             checked={checked}
+            defaultChecked={context?.defaultValue === value}
             required={isRequired}
             disabled={isDisabled}
-            readOnly
-            style={VISUALLY_HIDDEN_INPUT_STYLE}
           />
         )}
       </>

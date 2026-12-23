@@ -6,8 +6,9 @@ import { type VariantProps } from "class-variance-authority";
 import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
-  useControllableState,
+  toggleSelectionValue,
   useEnabledRovingValues,
+  useSingleOrMultipleState,
 } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 import { toggleVariants } from "./toggle";
@@ -64,12 +65,6 @@ const ToggleGroupContext = React.createContext<ToggleGroupContextValue | null>(
   null
 );
 
-function toggleMultipleItem(prev: string[], itemValue: string): string[] {
-  return prev.includes(itemValue)
-    ? prev.filter((v) => v !== itemValue)
-    : [...prev, itemValue];
-}
-
 function resolveToggleGroupTabStop(
   enabledValues: readonly string[],
   focusedTabStop: string | null,
@@ -109,41 +104,11 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
 
     const groupId = React.useId();
 
-    const normalizedProp = React.useMemo<string[] | undefined>(() => {
-      if (valueProp === undefined) return undefined;
-      if (type === "single") {
-        return typeof valueProp === "string" && valueProp !== ""
-          ? [valueProp]
-          : [];
-      }
-      return Array.isArray(valueProp) ? valueProp : [];
-    }, [type, valueProp]);
-
-    const normalizedDefault = React.useMemo<string[]>(() => {
-      if (type === "single") {
-        return typeof defaultValue === "string" && defaultValue !== ""
-          ? [defaultValue]
-          : [];
-      }
-      return Array.isArray(defaultValue) ? defaultValue : [];
-    }, [type, defaultValue]);
-
-    const handleArrayChange = React.useCallback(
-      (next: string[]) => {
-        if (!onValueChange) return;
-        if (type === "single") {
-          (onValueChange as (val: string) => void)(next.at(0) ?? "");
-        } else {
-          (onValueChange as (val: string[]) => void)(next);
-        }
-      },
-      [type, onValueChange]
-    );
-
-    const [values, setValues] = useControllableState<string[]>({
-      prop: normalizedProp,
-      defaultProp: normalizedDefault,
-      onChange: handleArrayChange,
+    const [values, setValues] = useSingleOrMultipleState({
+      type,
+      value: valueProp,
+      defaultValue,
+      onValueChange,
     });
 
     const [focusedTabStop, setFocusedTabStop] = React.useState<string | null>(
@@ -165,7 +130,7 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
         if (type === "single") {
           setValues((prev) => (prev.includes(itemValue) ? [] : [itemValue]));
         } else {
-          setValues((prev) => toggleMultipleItem(prev, itemValue));
+          setValues((prev) => toggleSelectionValue(prev, itemValue));
         }
       },
       [type, setValues]

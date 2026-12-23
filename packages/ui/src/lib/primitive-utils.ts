@@ -369,3 +369,77 @@ export const VISUALLY_HIDDEN_INPUT_STYLE: React.CSSProperties = {
   width: 0,
   height: 0,
 };
+
+/**
+ * Toggles membership of `itemValue` inside an immutable selection array.
+ */
+export function toggleSelectionValue(
+  prev: readonly string[],
+  itemValue: string
+): string[] {
+  return prev.includes(itemValue)
+    ? prev.filter((v) => v !== itemValue)
+    : [...prev, itemValue];
+}
+
+export interface UseSingleOrMultipleStateParams {
+  type: "single" | "multiple";
+  value?: string | string[] | undefined;
+  defaultValue?: string | string[] | undefined;
+  onValueChange?:
+    | ((value: string) => void)
+    | ((value: string[]) => void)
+    | undefined;
+}
+
+/**
+ * Shared single/multiple string selection state adapter used by both
+ * `Accordion` and `ToggleGroup`, normalizing single values to a 0/1-element
+ * array while dispatching the exact typed callback signature.
+ */
+export function useSingleOrMultipleState({
+  type,
+  value: valueProp,
+  defaultValue,
+  onValueChange,
+}: UseSingleOrMultipleStateParams): [
+  string[],
+  (next: string[] | ((prev: string[]) => string[])) => void,
+] {
+  const normalizedProp = React.useMemo<string[] | undefined>(() => {
+    if (valueProp === undefined) return undefined;
+    if (type === "single") {
+      return typeof valueProp === "string" && valueProp !== ""
+        ? [valueProp]
+        : [];
+    }
+    return Array.isArray(valueProp) ? valueProp : [];
+  }, [type, valueProp]);
+
+  const normalizedDefault = React.useMemo<string[]>(() => {
+    if (type === "single") {
+      return typeof defaultValue === "string" && defaultValue !== ""
+        ? [defaultValue]
+        : [];
+    }
+    return Array.isArray(defaultValue) ? defaultValue : [];
+  }, [type, defaultValue]);
+
+  const handleArrayChange = React.useCallback(
+    (next: string[]) => {
+      if (!onValueChange) return;
+      if (type === "single") {
+        (onValueChange as (val: string) => void)(next.at(0) ?? "");
+      } else {
+        (onValueChange as (val: string[]) => void)(next);
+      }
+    },
+    [type, onValueChange]
+  );
+
+  return useControllableState<string[]>({
+    prop: normalizedProp,
+    defaultProp: normalizedDefault,
+    onChange: handleArrayChange,
+  });
+}

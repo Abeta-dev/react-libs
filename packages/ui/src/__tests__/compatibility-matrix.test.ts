@@ -209,7 +209,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     }
   });
 
-  it("exposes all 20 Phase 1 native zero-Radix primitive leaves cleanly and retains strictly 13 Radix optional peers", () => {
+  it("exposes all 20 native zero-Radix core primitive leaves cleanly and retains strictly 13 Radix optional peers", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})

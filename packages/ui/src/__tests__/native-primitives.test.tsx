@@ -39,7 +39,7 @@ import {
 } from "../navigation/breadcrumb";
 import { Item, ItemTitle, ItemDescription } from "../core/item";
 
-describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", () => {
+describe("Zero-Radix Native Primitives — Behavior, Keyboard & Forms", () => {
   describe("Separator, Label & AspectRatio", () => {
     it("renders decorative vs semantic Separator with proper ARIA orientation", () => {
       const { rerender, container } = render(<Separator />);
@@ -683,9 +683,9 @@ describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", 
   });
 
   describe("SSR renderToString & WCAG 2.2 AA axe-core Audit", () => {
-    const AllPhase1Tree = () => (
+    const AllNativePrimitivesTree = () => (
       <main>
-        <h1>Phase 1 Native Primitives Showcase</h1>
+        <h1>Zero-Radix Native Primitives Showcase</h1>
         <h2>Interactive Controls</h2>
         <Breadcrumb>
           <BreadcrumbList>
@@ -781,8 +781,8 @@ describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", 
     );
 
     it("renders all 14 native primitives cleanly via SSR renderToString", () => {
-      const html = renderToString(<AllPhase1Tree />);
-      expect(html).toContain("Phase 1 Native Primitives Showcase");
+      const html = renderToString(<AllNativePrimitivesTree />);
+      expect(html).toContain("Zero-Radix Native Primitives Showcase");
       expect(html).toContain('role="progressbar"');
       expect(html).toContain('role="switch"');
       expect(html).toContain('role="checkbox"');
@@ -792,7 +792,7 @@ describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", 
     });
 
     it("passes axe-core WCAG 2.2 AA audit with zero violations across all 14 native primitives", async () => {
-      const { container } = render(<AllPhase1Tree />);
+      const { container } = render(<AllNativePrimitivesTree />);
       const results = await axe.run(container);
       expect(results.violations).toEqual([]);
     });

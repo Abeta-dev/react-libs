@@ -2,14 +2,12 @@
 
 import * as React from "react";
 
-import { Slot, useComposedRef } from "../internal/slot";
 import {
-  useControllableState,
-  useFormReset,
-  useHasFormAncestor,
-  useHiddenInputSync,
-  VISUALLY_HIDDEN_INPUT_STYLE,
-} from "../lib/primitive-utils";
+  HiddenFormInput,
+  useFormButtonControl,
+} from "../internal/form-control-parts";
+import { Slot } from "../internal/slot";
+import { useControllableState } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
 export interface SwitchProps
@@ -74,25 +72,11 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       onChange: onCheckedChange,
     });
 
-    const buttonRef = React.useRef<HTMLButtonElement | null>(null);
-    const inputRef = React.useRef<HTMLInputElement | null>(null);
-    const composedRef = useComposedRef(ref, buttonRef);
-    const isFormControl = useHasFormAncestor(buttonRef, name, form);
-
-    useFormReset(
-      buttonRef,
-      checkedProp === undefined,
-      () => {
-        setChecked(defaultChecked);
-      },
-      form
-    );
-
-    useHiddenInputSync(inputRef, {
-      active: isFormControl,
-      checked,
-      defaultChecked,
-      formAttr: form,
+    const { composedRef, isFormControl } = useFormButtonControl(ref, {
+      name,
+      form,
+      isUncontrolled: checkedProp === undefined,
+      onReset: () => setChecked(defaultChecked),
     });
 
     const state = checked ? "checked" : "unchecked";
@@ -165,19 +149,15 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       <>
         {triggerElement}
         {isFormControl && (
-          <input
-            ref={inputRef}
+          <HiddenFormInput
             type="checkbox"
-            aria-hidden="true"
-            tabIndex={-1}
             name={name}
             form={form}
             value={value}
             checked={checked}
+            defaultChecked={defaultChecked}
             required={required}
             disabled={disabled}
-            readOnly
-            style={VISUALLY_HIDDEN_INPUT_STYLE}
           />
         )}
       </>
