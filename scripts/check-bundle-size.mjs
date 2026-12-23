@@ -392,6 +392,48 @@ const BUDGETS = [
     maxRawKb: 32,
     maxGzipKb: 8.5,
   },
+  {
+    file: 'packages/ui/dist/leaves/confirm-dialog/index.js',
+    label: '@abeta.dev/ui/confirm-dialog',
+    maxRawKb: 28,
+    maxGzipKb: 7.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/create-entity-panel/index.js',
+    label: '@abeta.dev/ui/create-entity-panel',
+    maxRawKb: 38,
+    maxGzipKb: 9.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/diagnostic-quiz/index.js',
+    label: '@abeta.dev/ui/diagnostic-quiz',
+    maxRawKb: 40,
+    maxGzipKb: 10.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/filter-select/index.js',
+    label: '@abeta.dev/ui/filter-select',
+    maxRawKb: 30,
+    maxGzipKb: 7.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/language-toggle/index.js',
+    label: '@abeta.dev/ui/language-toggle',
+    maxRawKb: 50,
+    maxGzipKb: 11.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/persona-dropdown/index.js',
+    label: '@abeta.dev/ui/persona-dropdown',
+    maxRawKb: 50,
+    maxGzipKb: 11.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/role-empty-state/index.js',
+    label: '@abeta.dev/ui/role-empty-state',
+    maxRawKb: 42,
+    maxGzipKb: 10.5,
+  },
 ];
 
 function formatKb(bytes) {

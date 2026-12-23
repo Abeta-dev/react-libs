@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { cn } from "../lib/utils";
 import { composeRefs, getElementRef, mergeProps, useIsomorphicLayoutEffect } from "./slot-utils";
 
 export { useIsomorphicLayoutEffect };
@@ -338,6 +339,15 @@ export function mergeCssVarStyle<State>(
   return typeof style === "function"
     ? (state) => ({ ...vars, ...style(state) } as React.CSSProperties)
     : ({ ...vars, ...style } as React.CSSProperties);
+}
+
+export function mergeBaseUiClassName<State>(
+  baseClass: string,
+  className: string | ((state: State) => string | undefined) | undefined
+): string | ((state: State) => string | undefined) {
+  return typeof className === "function"
+    ? (state: State) => cn(baseClass, className(state))
+    : cn(baseClass, className);
 }
 
 export function wrapBoolChange<Details = unknown>(

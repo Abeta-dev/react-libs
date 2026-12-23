@@ -494,6 +494,21 @@ import {
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
 import { ErrorState as LeafErrorState, type ErrorStateProps as LeafErrorStateProps } from '@abeta.dev/ui/error-state';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
+import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from '@abeta.dev/ui/input-otp';
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+  type ResizablePanelGroupProps,
+} from '@abeta.dev/ui/resizable';
+import {
+  Toaster as LeafSonnerDefault,
+  SonnerToaster,
+  Sonner,
+  type SonnerTheme,
+  type ToasterProps as LeafSonnerProps,
+  type SonnerToasterProps,
+} from '@abeta.dev/ui/sonner';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
 import { PushProvider, usePushClient } from '@abeta.dev/push/react';
@@ -521,6 +536,12 @@ const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<Compress
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
 const leafErrProps: LeafErrorStateProps = { title: 'Leaf Oops', description: 'Retry' };
+const resizableProps: ResizablePanelGroupProps = { orientation: 'horizontal' };
+const sonnerTheme: SonnerTheme = 'system';
+const sonnerProps: SonnerToasterProps = { theme: sonnerTheme };
+const leafSonnerProps: LeafSonnerProps = sonnerProps;
+void resizableProps;
+void leafSonnerProps;
 void passCheck;
 void emailOk;
 void mediaOrient;
@@ -561,6 +582,21 @@ function Inner() {
       <ErrorState {...errProps} />
       <LeafErrorState {...leafErrProps} />
       <SkeletonList count={2} />
+      <InputOTP maxLength={4}>
+        <InputOTPGroup>
+          <InputOTPSlot index={0} />
+          <InputOTPSlot index={1} />
+        </InputOTPGroup>
+        <InputOTPSeparator />
+      </InputOTP>
+      <ResizablePanelGroup {...resizableProps}>
+        <ResizablePanel defaultSize={50}>Left</ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize={50}>Right</ResizablePanel>
+      </ResizablePanelGroup>
+      <LeafSonnerDefault {...leafSonnerProps} />
+      <SonnerToaster {...sonnerProps} />
+      <Sonner {...sonnerProps} />
     </>
   );
 }
@@ -1396,6 +1432,10 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
           [uiPackage.name]: `file:${uiTarball}`,
           [talentPackage.name]: `file:${talentTarball}`,
         },
+        devDependencies: {
+          '@types/react': '^19.0.0',
+          '@types/react-dom': '^19.0.0',
+        },
         overrides: {
           [corePackage.name]: `file:${coreTarball}`,
           [uiPackage.name]: `file:${uiTarball}`,
@@ -1425,6 +1465,118 @@ console.log('✅ Fixture 4b (Vite SSR) passed: @abeta.dev/india/react builds and
       throw new Error(`Fixture 5 invariant violated: optional peer "${forbidden}" should NOT be installed.`);
     }
   }
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'tsconfig.json'),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: [],
+        },
+        include: ['src/typecheck.tsx'],
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(talentStandaloneFixture, 'src', 'typecheck.tsx'),
+    `import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle } from '@abeta.dev/ui/alert-dialog';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@abeta.dev/ui/context-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@abeta.dev/ui/dropdown-menu';
+import { HoverCard, HoverCardTrigger, HoverCardContent } from '@abeta.dev/ui/hover-card';
+import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarSeparator } from '@abeta.dev/ui/menubar';
+import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuLink } from '@abeta.dev/ui/navigation-menu';
+import { ScrollArea, ScrollBar } from '@abeta.dev/ui/scroll-area';
+import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
+import { ConfirmDialog } from '@abeta.dev/ui/confirm-dialog';
+import { CreateEntityPanel } from '@abeta.dev/ui/create-entity-panel';
+import { DiagnosticQuiz } from '@abeta.dev/ui/diagnostic-quiz';
+import { FilterSelect } from '@abeta.dev/ui/filter-select';
+import { LanguageToggle } from '@abeta.dev/ui/language-toggle';
+import { PersonaDropdown } from '@abeta.dev/ui/persona-dropdown';
+import { RoleEmptyState } from '@abeta.dev/ui/role-empty-state';
+
+export function BaseUiIsolatedLeafTypecheck() {
+  return (
+    <main>
+      <AlertDialog>
+        <AlertDialogTrigger>Delete</AlertDialogTrigger>
+        <AlertDialogContent><AlertDialogTitle>Confirm</AlertDialogTitle></AlertDialogContent>
+      </AlertDialog>
+      <ContextMenu>
+        <ContextMenuTrigger>Right click</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem>Copy</ContextMenuItem>
+          <ContextMenuSeparator orientation="vertical" className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+        </ContextMenuContent>
+      </ContextMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Edit</DropdownMenuItem>
+          <DropdownMenuSeparator orientation="horizontal" className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <HoverCard>
+        <HoverCardTrigger>@abeta</HoverCardTrigger>
+        <HoverCardContent>Profile</HoverCardContent>
+      </HoverCard>
+      <Menubar>
+        <MenubarMenu>
+          <MenubarTrigger>File</MenubarTrigger>
+          <MenubarContent>
+            <MenubarItem>New</MenubarItem>
+            <MenubarSeparator className={(s) => (s.orientation === 'vertical' ? 'w-px' : 'h-px')} />
+          </MenubarContent>
+        </MenubarMenu>
+      </Menubar>
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <NavigationMenuLink href="#docs">Docs</NavigationMenuLink>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+      <ScrollArea className="h-24">
+        <div>Scroll</div>
+        <ScrollBar />
+      </ScrollArea>
+      <SidebarProvider defaultOpen>
+        <Sidebar>
+          <SidebarContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton>Overview</SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarContent>
+        </Sidebar>
+      </SidebarProvider>
+      <ConfirmDialog open={false} onOpenChange={() => {}} title="Delete?" onConfirm={() => {}} />
+      <CreateEntityPanel open={false} onOpenChange={() => {}} title="Create">Body</CreateEntityPanel>
+      <DiagnosticQuiz open={false} onOpenChange={() => {}} questions={[]} onComplete={() => {}} />
+      <FilterSelect options={[{ value: 'all', label: 'All' }]} value="all" onChange={() => {}} />
+      <LanguageToggle language="en" setLanguage={() => {}} />
+      <PersonaDropdown personas={[{ id: 'admin', title: 'Admin' }]} activePersonaId="admin" onSelectPersona={() => {}} />
+      <RoleEmptyState title="No records" />
+    </main>
+  );
+}
+`
+  );
+
+  run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], talentStandaloneFixture);
+  console.log('✅ Fixture 5 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 8 Base UI overlays + 7 Base UI composite leaves with ONLY @base-ui/react installed.');
 
   writeFileSync(
     join(talentStandaloneFixture, 'index.html'),
@@ -1459,6 +1611,13 @@ import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem } fro
 import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuLink } from '@abeta.dev/ui/navigation-menu';
 import { ScrollArea, ScrollBar } from '@abeta.dev/ui/scroll-area';
 import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
+import { ConfirmDialog } from '@abeta.dev/ui/confirm-dialog';
+import { CreateEntityPanel } from '@abeta.dev/ui/create-entity-panel';
+import { DiagnosticQuiz as LeafDiagnosticQuiz } from '@abeta.dev/ui/diagnostic-quiz';
+import { FilterSelect } from '@abeta.dev/ui/filter-select';
+import { LanguageToggle } from '@abeta.dev/ui/language-toggle';
+import { PersonaDropdown } from '@abeta.dev/ui/persona-dropdown';
+import { RoleEmptyState } from '@abeta.dev/ui/role-empty-state';
 
 export function TalentApp() {
   return React.createElement(
@@ -1494,7 +1653,14 @@ export function TalentApp() {
     React.createElement(Menubar, null, React.createElement(MenubarMenu, null, React.createElement(MenubarTrigger, null, 'File'), React.createElement(MenubarContent, null, React.createElement(MenubarItem, null, 'New')))),
     React.createElement(NavigationMenu, null, React.createElement(NavigationMenuList, null, React.createElement(NavigationMenuItem, null, React.createElement(NavigationMenuLink, { href: '#docs' }, 'Docs')))),
     React.createElement(ScrollArea, { className: 'h-24' }, React.createElement('div', null, 'Scrollable Overlay Leaf'), React.createElement(ScrollBar, null)),
-    React.createElement(SidebarProvider, { defaultOpen: true }, React.createElement(Sidebar, null, React.createElement(SidebarContent, null, React.createElement(SidebarMenu, null, React.createElement(SidebarMenuItem, null, React.createElement(SidebarMenuButton, null, 'Overview'))))))
+    React.createElement(SidebarProvider, { defaultOpen: true }, React.createElement(Sidebar, null, React.createElement(SidebarContent, null, React.createElement(SidebarMenu, null, React.createElement(SidebarMenuItem, null, React.createElement(SidebarMenuButton, null, 'Overview')))))),
+    React.createElement(ConfirmDialog, { open: false, onOpenChange: () => {}, title: 'Confirm', onConfirm: () => {} }),
+    React.createElement(CreateEntityPanel, { open: false, onOpenChange: () => {}, title: 'New Item' }, 'Body'),
+    React.createElement(LeafDiagnosticQuiz, { open: false, onOpenChange: () => {}, questions: [], onComplete: () => {} }),
+    React.createElement(FilterSelect, { options: [{ value: 'all', label: 'All Items' }], value: 'all', onChange: () => {} }),
+    React.createElement(LanguageToggle, { language: 'en', setLanguage: () => {} }),
+    React.createElement(PersonaDropdown, { personas: [{ id: 'admin', title: 'Workspace Admin' }], activePersonaId: 'admin', onSelectPersona: () => {} }),
+    React.createElement(RoleEmptyState, { title: 'Empty Composite State' })
   );
 }
 `

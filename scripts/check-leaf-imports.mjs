@@ -30,7 +30,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(process.cwd());
 
@@ -472,6 +472,89 @@ function resolveUiDistRelPath(leaf, ext) {
     : `packages/ui/dist/leaves/${leaf}/index${ext}`;
 }
 
+function resolveRelativeDeclarationFile(fromFile, spec) {
+  const baseDir = dirname(fromFile);
+  const candidates = [];
+  if (spec.endsWith('.js')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -3)}.d.ts`));
+  } else if (spec.endsWith('.cjs')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.cts`));
+  } else if (spec.endsWith('.mjs')) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.mts`));
+  } else if (spec.endsWith('.d.ts') || spec.endsWith('.d.cts') || spec.endsWith('.d.mts')) {
+    candidates.push(join(baseDir, spec));
+  } else {
+    candidates.push(
+      join(baseDir, `${spec}.d.ts`),
+      join(baseDir, `${spec}.d.cts`),
+      join(baseDir, spec, 'index.d.ts'),
+      join(baseDir, spec, 'index.d.cts')
+    );
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function collectTransitiveArtifactFiles(entryPath, visited = new Set()) {
+  const abs = resolve(entryPath);
+  if (visited.has(abs) || !existsSync(abs)) return [];
+  visited.add(abs);
+  const files = [abs];
+  if (abs.endsWith('.d.ts') || abs.endsWith('.d.cts') || abs.endsWith('.d.mts')) {
+    const stripped = stripComments(readFileSync(abs, 'utf8'));
+    const relRe = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
+    let m;
+    while ((m = relRe.exec(stripped)) !== null) {
+      const target = resolveRelativeDeclarationFile(abs, m[1]);
+      if (target) {
+        files.push(...collectTransitiveArtifactFiles(target, visited));
+      }
+    }
+  }
+  return files;
+}
+
+function findForbiddenDepsInArtifact(fullPath, forbiddenDeps) {
+  const leaked = new Set();
+  for (const filePath of collectTransitiveArtifactFiles(fullPath)) {
+    const content = stripComments(readFileSync(filePath, 'utf8'));
+    for (const dep of forbiddenDeps) {
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = dep.endsWith('/')
+        ? new RegExp(`(?:from\\s+|import\\s+|import\\(\\s*|require\\(\\s*)['"]${escaped}`)
+        : new RegExp(`(?:from\\s+|import\\s+|import\\(\\s*|require\\(\\s*)['"]${escaped}(?:[/'"])`);
+      if (re.test(content)) {
+        leaked.add(dep);
+      }
+    }
+  }
+  return [...leaked];
+}
+
+function verifyLeafPeerGroup(entries, groupSummary) {
+  let checked = 0;
+  for (const { leaf, forbidden, errorContext } of entries) {
+    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
+      const relPath = resolveUiDistRelPath(leaf, ext);
+      const fullPath = join(ROOT, relPath);
+      if (!existsSync(fullPath)) {
+        fail(`Expected ${errorContext} artifact missing: ${relPath}`);
+        continue;
+      }
+      checked++;
+      const leaked = findForbiddenDepsInArtifact(fullPath, forbidden);
+      if (leaked.length > 0) {
+        fail(`${relPath} leaks forbidden peer(s) into ${errorContext}: ${leaked.join(', ')}`);
+      }
+    }
+  }
+  if (!hasError) {
+    pass(`Verified ${checked} ${groupSummary}.`);
+  }
+}
+
 function checkCompiledLeafBundles() {
   console.log('\n🔍 [2/2] Checking Compiled Leaf-Bundle Isolation & Server Purity...');
 
@@ -525,97 +608,39 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${totalDistScanned} compiled dist artifacts (JS/CJS/DTS/DCTS) across all packages: 0 @radix-ui/* imports.`);
   }
 
-  // Verify ALL 99 zero-dependency @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
-  // of @radix-ui/*, @base-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
-  let zeroRadixChecked = 0;
-  for (const leaf of ZERO_RADIX_LEAVES) {
-    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
-      const relPath = resolveUiDistRelPath(leaf, ext);
-      const fullPath = join(ROOT, relPath);
-      if (!existsSync(fullPath)) {
-        fail(`Expected zero-dependency compiled artifact missing: ${relPath}`);
-        continue;
-      }
-      zeroRadixChecked++;
-      const content = stripComments(readFileSync(fullPath, 'utf8'));
-      const leaked = ZERO_RADIX_FORBIDDEN.filter((dep) => {
-        const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = dep.endsWith('/')
-          ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
-          : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
-        return re.test(content);
-      });
-      if (leaked.length > 0) {
-        fail(`${relPath} leaks forbidden headless/optional peer(s) into a zero-dependency leaf: ${leaked.join(', ')}`);
-      }
-    }
-  }
-  if (!hasError) {
-    pass(`Verified ${zeroRadixChecked} zero-dependency leaf artifacts (JS/CJS/DTS/DCTS across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/Base UI/widget peer leaks.`);
-  }
+  // Verify ALL 99 zero-dependency, 21 Base-UI-only, and 3 isolated single-widget-peer leaf subpaths
+  // (JS, CJS, DTS, DCTS + transitive relative .d.ts/.d.cts chunks) via shared peer-group helper.
+  verifyLeafPeerGroup(
+    ZERO_RADIX_LEAVES.map((leaf) => ({
+      leaf,
+      forbidden: ZERO_RADIX_FORBIDDEN,
+      errorContext: 'zero-dependency leaf',
+    })),
+    `zero-dependency leaf artifacts (JS/CJS/DTS/DCTS + transitive DTS chunks across ${ZERO_RADIX_LEAVES.length} subpaths): 0 Radix/Base UI/widget peer leaks`
+  );
 
-  // Verify ALL Base-UI-only leaves (21 leaves incl. all 8 overlay leaves) never pull sonner, input-otp,
-  // react-resizable-panels, date-fns, or heavy optional peers in JS/CJS/DTS/DCTS.
   const baseUiForbidden = ZERO_RADIX_FORBIDDEN.filter((dep) => dep !== '@base-ui/');
-  let baseUiChecked = 0;
-  for (const leaf of BASE_UI_ONLY_LEAVES) {
-    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
-      const relPath = resolveUiDistRelPath(leaf, ext);
-      const fullPath = join(ROOT, relPath);
-      if (!existsSync(fullPath)) {
-        fail(`Expected Base-UI leaf artifact missing: ${relPath}`);
-        continue;
-      }
-      baseUiChecked++;
-      const content = stripComments(readFileSync(fullPath, 'utf8'));
-      const leaked = baseUiForbidden.filter((dep) => {
-        const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = dep.endsWith('/')
-          ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
-          : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
-        return re.test(content);
-      });
-      if (leaked.length > 0) {
-        fail(`${relPath} leaks unrelated optional peer(s) into Base-UI-only leaf: ${leaked.join(', ')}`);
-      }
-    }
-  }
-  if (!hasError) {
-    pass(`Verified ${baseUiChecked} Base-UI-only leaf artifacts across ${BASE_UI_ONLY_LEAVES.length} subpaths: 0 sonner/input-otp/react-resizable-panels/heavy-peer leaks.`);
-  }
+  verifyLeafPeerGroup(
+    BASE_UI_ONLY_LEAVES.map((leaf) => ({
+      leaf,
+      forbidden: baseUiForbidden,
+      errorContext: 'Base-UI-only leaf',
+    })),
+    `Base-UI-only leaf artifacts (+ transitive DTS chunks across ${BASE_UI_ONLY_LEAVES.length} subpaths): 0 sonner/input-otp/react-resizable-panels/heavy-peer leaks`
+  );
 
-  // Verify isolated optional-widget leaves (./input-otp, ./resizable, ./sonner) import ONLY their own peer.
-  let widgetChecked = 0;
-  for (const { leaf, peer } of SINGLE_WIDGET_PEER_LEAVES) {
-    const widgetForbidden = ZERO_RADIX_FORBIDDEN.filter((dep) => dep !== peer);
-    for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
-      const relPath = resolveUiDistRelPath(leaf, ext);
-      const fullPath = join(ROOT, relPath);
-      if (!existsSync(fullPath)) {
-        fail(`Expected isolated widget leaf artifact missing: ${relPath}`);
-        continue;
-      }
-      widgetChecked++;
-      const content = stripComments(readFileSync(fullPath, 'utf8'));
-      const leaked = widgetForbidden.filter((dep) => {
-        const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = dep.endsWith('/')
-          ? new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}`)
-          : new RegExp(`(?:from\\s+|import\\s+|require\\()['"]${escaped}(?:[/'"])`);
-        return re.test(content);
-      });
-      if (leaked.length > 0) {
-        fail(`${relPath} leaks unrelated optional peer(s) into isolated "${peer}" leaf: ${leaked.join(', ')}`);
-      }
-    }
-  }
-  if (!hasError) {
-    pass(`Verified ${widgetChecked} isolated widget leaf artifacts (input-otp, resizable, sonner): strictly single-peer isolation.`);
-  }
+  verifyLeafPeerGroup(
+    SINGLE_WIDGET_PEER_LEAVES.map(({ leaf, peer }) => ({
+      leaf,
+      forbidden: ZERO_RADIX_FORBIDDEN.filter((dep) => dep !== peer),
+      errorContext: `isolated "${peer}" leaf`,
+    })),
+    'isolated widget leaf artifacts (+ transitive DTS chunks for input-otp, resizable, sonner): strictly single-peer isolation'
+  );
 
   // Verify 100% root-to-leaf coverage parity: every non-deprecated local module re-exported by
   // packages/ui/src/index.ts must map to an explicit standalone subpath in packages/ui/package.json.
-  const uiIndexSource = readFileSync(join(ROOT, 'packages/ui/src/index.ts'), 'utf8');
+  const uiIndexSource = stripComments(readFileSync(join(ROOT, 'packages/ui/src/index.ts'), 'utf8')).replace(/\s+/g, ' ');
   const uiPkgExportsMap = JSON.parse(readFileSync(join(ROOT, 'packages/ui/package.json'), 'utf8')).exports ?? {};
   const foldedOrDeprecatedRootModules = new Set([
     './navigation/sidebar-context', // re-exported by ./sidebar
@@ -623,7 +648,7 @@ function checkCompiledLeafBundles() {
     './feedback/skeleton-list', // re-exported by ./skeleton
     './feedback/impersonation-banner', // @deprecated -> @abeta.dev/auth/impersonation-banner
   ]);
-  const rootExportRe = /export\s+(?:\*|\{[^}]+\})\s+from\s+['"](\.[^'"]+)['"]/gs;
+  const rootExportRe = /\bexport (?:type )?(?:\*|\{[^}]+\}) from ['"](\.[^'"]+)['"]/g;
   let rootModulesVerified = 0;
   let rm;
   while ((rm = rootExportRe.exec(uiIndexSource)) !== null) {
@@ -864,14 +889,17 @@ function parseCompatTableSubpaths(markdown, optionalPeers) {
 
 function collectOptionalPeerImports(filePaths, optionalPeers) {
   const actual = new Set();
+  const visited = new Set();
   for (const fp of filePaths) {
-    const content = stripComments(readFileSync(fp, 'utf8'));
-    const re = /(?:from\s+|import\s+|require\()['"]([^'"./][^'"]*)['"]/g;
-    let m;
-    while ((m = re.exec(content)) !== null) {
-      const spec = m[1];
-      const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec);
-      if (optionalPeers.has(pkg)) actual.add(pkg);
+    for (const targetPath of collectTransitiveArtifactFiles(fp, visited)) {
+      const content = stripComments(readFileSync(targetPath, 'utf8'));
+      const re = /(?:from\s+|import\s+|import\(\s*|require\(\s*)['"]([^'"./][^'"]*)['"]/g;
+      let m;
+      while ((m = re.exec(content)) !== null) {
+        const spec = m[1];
+        const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec);
+        if (optionalPeers.has(pkg)) actual.add(pkg);
+      }
     }
   }
   return actual;
@@ -896,14 +924,18 @@ function checkCompatibilityMatrixCompiledDist() {
       continue;
     }
     if (subpath === '.') continue;
-    const jsPath = join(uiPkgDir, target.import.default);
-    const dtsPath = join(uiPkgDir, target.import.types);
-    if (!existsSync(jsPath) || !existsSync(dtsPath)) {
-      fail(`Missing compiled JS/DTS for ${subpath} while verifying COMPATIBILITY.md parity`);
+    const artifactPaths = [
+      join(uiPkgDir, target.import.default),
+      join(uiPkgDir, target.import.types),
+      join(uiPkgDir, target.require.default),
+      join(uiPkgDir, target.require.types),
+    ];
+    if (artifactPaths.some((fp) => !existsSync(fp))) {
+      fail(`Missing compiled JS/CJS/DTS/DCTS for ${subpath} while verifying COMPATIBILITY.md parity`);
       continue;
     }
     checked++;
-    const actual = collectOptionalPeerImports([jsPath, dtsPath], optionalPeers);
+    const actual = collectOptionalPeerImports(artifactPaths, optionalPeers);
     const docPeers = tableMap.get(subpath) ?? new Set();
     const trans = allowedTransitive.get(subpath) ?? new Set();
     for (const p of actual) {

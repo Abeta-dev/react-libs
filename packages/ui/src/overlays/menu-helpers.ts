@@ -2,8 +2,6 @@
 
 import * as React from "react";
 
-import { cn } from "../lib/utils";
-
 import {
   type AsChildRenderProps,
   type BaseUiCollisionAvoidance,
@@ -12,6 +10,7 @@ import {
   checkedDataState,
   createPreventableClickHandler,
   extractPositionerProps,
+  mergeBaseUiClassName,
   mergeCssVarStyle,
   openDataState,
   resolveActionBinding,
@@ -32,6 +31,7 @@ import { MENU_INDICATOR_SLOT_CLASS } from "./menu-styles";
 export {
   type AsChildRenderProps,
   OverlayDismissGuardsContext,
+  mergeBaseUiClassName,
   mergeCssVarStyle,
   resolveOpenDivRender,
   resolveOpenTriggerRender,
@@ -39,16 +39,6 @@ export {
   wrapBoolChange,
   wrapValueChange,
 };
-
-export function mergeBaseUiClassName<State>(
-  baseClass: string,
-  className: string | ((state: State) => string | undefined) | undefined
-): string | ((state: State) => string | undefined) {
-  if (typeof className === "function") {
-    return (state: State) => cn(baseClass, className(state));
-  }
-  return cn(baseClass, className);
-}
 
 export type MenuPositionerDefaults = PositionerDefaults;
 

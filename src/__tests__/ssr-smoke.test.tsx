@@ -147,6 +147,13 @@ import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuL
 import { ScrollArea, ScrollBar } from "../../packages/ui/src/layout/scroll-area";
 import { SidebarProvider, Sidebar, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "../../packages/ui/src/navigation/sidebar";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../../packages/ui/src/layout/resizable";
+import { ConfirmDialog } from "../../packages/ui/src/overlays/confirm-dialog";
+import { CreateEntityPanel } from "../../packages/ui/src/overlays/create-entity-panel";
+import { DiagnosticQuiz as UiDiagnosticQuiz } from "../../packages/ui/src/overlays/diagnostic-quiz";
+import { FilterSelect } from "../../packages/ui/src/forms/filter-select";
+import { LanguageToggle } from "../../packages/ui/src/core/language-toggle";
+import { PersonaDropdown } from "../../packages/ui/src/navigation/persona-dropdown";
+import { RoleEmptyState } from "../../packages/ui/src/feedback/role-empty-state";
 
 describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
   const components: Array<{ name: string; element: React.ReactElement }> = [
@@ -810,6 +817,34 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         </ResizablePanelGroup>
       ),
     },
+    {
+      name: "FilterSelect (leaf)",
+      element: (
+        <FilterSelect
+          options={[{ value: "active", label: "Active" }]}
+          value="active"
+          onChange={() => {}}
+        />
+      ),
+    },
+    {
+      name: "LanguageToggle (leaf)",
+      element: <LanguageToggle language="en" setLanguage={() => {}} />,
+    },
+    {
+      name: "PersonaDropdown (leaf)",
+      element: (
+        <PersonaDropdown
+          personas={[{ id: "admin", title: "Admin" }]}
+          activePersonaId="admin"
+          onSelectPersona={() => {}}
+        />
+      ),
+    },
+    {
+      name: "RoleEmptyState (leaf)",
+      element: <RoleEmptyState title="No entries" subtitle="Create an entry" />,
+    },
   ];
 
   for (const { name, element } of components) {
@@ -821,6 +856,20 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       }).not.toThrow();
     });
   }
+
+  it("renders portal-backed Base UI composite leaves (ConfirmDialog, CreateEntityPanel, DiagnosticQuiz) in SSR without crashing", () => {
+    const portalLeaves = [
+      <ConfirmDialog key="cd" open={false} onOpenChange={() => {}} title="Delete?" onConfirm={() => {}} />,
+      <CreateEntityPanel key="cep" open={false} onOpenChange={() => {}} title="Create">Body</CreateEntityPanel>,
+      <UiDiagnosticQuiz key="dq" open={false} onOpenChange={() => {}} questions={[]} onComplete={() => {}} />,
+    ];
+    for (const el of portalLeaves) {
+      expect(() => {
+        const html = renderToString(el);
+        expect(typeof html).toBe("string");
+      }).not.toThrow();
+    }
+  });
 });
 
 describe("SSR Subpath Purity & Execution Suite - All 8 package.json Exports", () => {

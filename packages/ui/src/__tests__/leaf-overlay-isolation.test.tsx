@@ -68,6 +68,13 @@ import {
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "../forms/input-otp";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../layout/resizable";
 import { Sonner, SonnerToaster, Toaster } from "../feedback/sonner";
+import { ConfirmDialog } from "../overlays/confirm-dialog";
+import { CreateEntityPanel } from "../overlays/create-entity-panel";
+import { DiagnosticQuiz } from "../overlays/diagnostic-quiz";
+import { FilterSelect } from "../forms/filter-select";
+import { LanguageToggle } from "../core/language-toggle";
+import { PersonaDropdown } from "../navigation/persona-dropdown";
+import { RoleEmptyState } from "../feedback/role-empty-state";
 
 const REPO_ROOT = resolve(process.cwd());
 const UI_LEAVES_DIR = join(REPO_ROOT, "packages/ui/dist/leaves");
@@ -288,6 +295,45 @@ describe("Remaining 8 Base UI Overlay Leaves & Isolated Widget Leaves — SSR, C
           </NavigationMenuList>
         </NavigationMenu>
 
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <span data-testid="cm-aschild">Context asChild</span>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem>Inspect</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+
+        <ContextMenu>
+          <ContextMenuTrigger render={<section data-testid="cm-render" />}>
+            Context render
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem>Inspect</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+
+        <Menubar>
+          <MenubarMenu>
+            <MenubarTrigger asChild>
+              <button type="button" data-testid="mb-aschild">
+                Menubar asChild
+              </button>
+            </MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>New</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger render={<button type="button" data-testid="mb-render" />}>
+              Menubar render
+            </MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>Open</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
+
         <SidebarProvider defaultOpen>
           <Sidebar>
             <SidebarContent>
@@ -308,6 +354,10 @@ describe("Remaining 8 Base UI Overlay Leaves & Isolated Widget Leaves — SSR, C
 
     expect(screen.getByTestId("dd-aschild").tagName).toBe("BUTTON");
     expect(screen.getByTestId("dd-render").tagName).toBe("BUTTON");
+    expect(screen.getByTestId("cm-aschild").tagName).toBe("SPAN");
+    expect(screen.getByTestId("cm-render").tagName).toBe("SECTION");
+    expect(screen.getByTestId("mb-aschild").tagName).toBe("BUTTON");
+    expect(screen.getByTestId("mb-render").tagName).toBe("BUTTON");
     expect(screen.getByTestId("ad-aschild").tagName).toBe("BUTTON");
     expect(screen.getByTestId("ad-render").tagName).toBe("BUTTON");
     expect(screen.getByTestId("hc-aschild").tagName).toBe("A");
@@ -367,6 +417,13 @@ describe("Remaining 8 Base UI Overlay Leaves & Isolated Widget Leaves — SSR, C
         "input-otp": ["InputOTP", "InputOTPGroup", "InputOTPSlot", "InputOTPSeparator"],
         resizable: ["ResizablePanelGroup", "ResizablePanel", "ResizableHandle"],
         sonner: ["Toaster", "SonnerToaster", "Sonner"],
+        "confirm-dialog": ["ConfirmDialog"],
+        "create-entity-panel": ["CreateEntityPanel"],
+        "diagnostic-quiz": ["DiagnosticQuiz"],
+        "filter-select": ["FilterSelect"],
+        "language-toggle": ["LanguageToggle", "DEFAULT_LANGUAGES"],
+        "persona-dropdown": ["PersonaDropdown"],
+        "role-empty-state": ["RoleEmptyState"],
       };
 
       for (const [leaf, symbols] of Object.entries(expectedExports)) {
@@ -378,6 +435,48 @@ describe("Remaining 8 Base UI Overlay Leaves & Isolated Widget Leaves — SSR, C
       }
     }
   );
+
+  it("renders all 7 newly exposed Base UI composite leaves cleanly via SSR renderToString", () => {
+    expect(() =>
+      renderToString(
+        <ConfirmDialog open={false} onOpenChange={() => {}} title="Delete?" onConfirm={() => {}} />
+      )
+    ).not.toThrow();
+    expect(() =>
+      renderToString(
+        <CreateEntityPanel open={false} onOpenChange={() => {}} title="Create">
+          Body
+        </CreateEntityPanel>
+      )
+    ).not.toThrow();
+    expect(() =>
+      renderToString(
+        <DiagnosticQuiz open={false} onOpenChange={() => {}} questions={[]} onComplete={() => {}} />
+      )
+    ).not.toThrow();
+    expect(
+      renderToString(
+        <FilterSelect
+          options={[{ value: "active", label: "Active" }]}
+          value="active"
+          onChange={() => {}}
+        />
+      )
+    ).toContain("Active");
+    expect(renderToString(<LanguageToggle language="en" setLanguage={() => {}} />)).toContain("EN");
+    expect(
+      renderToString(
+        <PersonaDropdown
+          personas={[{ id: "ops", title: "Operations Lead" }]}
+          activePersonaId="ops"
+          onSelectPersona={() => {}}
+        />
+      )
+    ).toContain("Operations Lead");
+    expect(renderToString(<RoleEmptyState title="No items assigned" />)).toContain(
+      "No items assigned"
+    );
+  });
 
   it("preserves full BaseUiSeparatorProps (ref, orientation, data-*, render, string & function className) on menu separators", () => {
     const menubarRef = React.createRef<HTMLDivElement>();

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(process.cwd());
@@ -42,9 +42,55 @@ function extractOptionalPeersFromSource(source: string, optionalPeerSet: Set<str
   return found;
 }
 
-function extractOptionalPeersFromFile(filePath: string, optionalPeerSet: Set<string>): Set<string> {
-  if (!existsSync(filePath)) return new Set<string>();
-  return extractOptionalPeersFromSource(readFileSync(filePath, "utf8"), optionalPeerSet);
+function resolveRelativeDeclarationFile(fromFile: string, spec: string): string | null {
+  const baseDir = dirname(fromFile);
+  const candidates: string[] = [];
+  if (spec.endsWith(".js")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -3)}.d.ts`));
+  } else if (spec.endsWith(".cjs")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.cts`));
+  } else if (spec.endsWith(".mjs")) {
+    candidates.push(join(baseDir, `${spec.slice(0, -4)}.d.mts`));
+  } else if (spec.endsWith(".d.ts") || spec.endsWith(".d.cts") || spec.endsWith(".d.mts")) {
+    candidates.push(join(baseDir, spec));
+  } else {
+    candidates.push(
+      join(baseDir, `${spec}.d.ts`),
+      join(baseDir, `${spec}.d.cts`),
+      join(baseDir, spec, "index.d.ts"),
+      join(baseDir, spec, "index.d.cts")
+    );
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function extractOptionalPeersFromFile(
+  filePath: string,
+  optionalPeerSet: Set<string>,
+  visited: Set<string> = new Set()
+): Set<string> {
+  const abs = resolve(filePath);
+  if (visited.has(abs) || !existsSync(abs)) return new Set<string>();
+  visited.add(abs);
+  const raw = readFileSync(abs, "utf8");
+  const found = extractOptionalPeersFromSource(raw, optionalPeerSet);
+  if (abs.endsWith(".d.ts") || abs.endsWith(".d.cts") || abs.endsWith(".d.mts")) {
+    const stripped = stripJsComments(raw);
+    const relRe = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
+    let m: RegExpExecArray | null;
+    while ((m = relRe.exec(stripped)) !== null) {
+      const target = resolveRelativeDeclarationFile(abs, m[1] ?? "");
+      if (target) {
+        for (const peer of extractOptionalPeersFromFile(target, optionalPeerSet, visited)) {
+          found.add(peer);
+        }
+      }
+    }
+  }
+  return found;
 }
 
 function extractBacktickTokens(cell: string): string[] {
@@ -113,12 +159,18 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
 
       const jsPath = join(UI_PKG_DIR, target.import.default);
       const dtsPath = join(UI_PKG_DIR, target.import.types);
+      const cjsPath = join(UI_PKG_DIR, target.require.default);
+      const dctsPath = join(UI_PKG_DIR, target.require.types);
       expect(existsSync(jsPath), `Missing compiled JS for ${subpath}: ${jsPath}`).toBe(true);
       expect(existsSync(dtsPath), `Missing compiled DTS for ${subpath}: ${dtsPath}`).toBe(true);
+      expect(existsSync(cjsPath), `Missing compiled CJS for ${subpath}: ${cjsPath}`).toBe(true);
+      expect(existsSync(dctsPath), `Missing compiled DCTS for ${subpath}: ${dctsPath}`).toBe(true);
 
       const actualPeers = new Set([
         ...extractOptionalPeersFromFile(jsPath, optionalPeers),
         ...extractOptionalPeersFromFile(dtsPath, optionalPeers),
+        ...extractOptionalPeersFromFile(cjsPath, optionalPeers),
+        ...extractOptionalPeersFromFile(dctsPath, optionalPeers),
       ]);
       const documentedPeers = tableMap.get(subpath) ?? new Set<string>();
       const transitiveAllowed = allowedTransitiveDocs.get(subpath) ?? new Set<string>();
@@ -435,7 +487,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
   });
 
   it("achieves 100% root-to-leaf export parity so no non-deprecated @abeta.dev/ui component requires importing the root barrel", () => {
-    const uiIndex = readFileSync(join(UI_PKG_DIR, "src/index.ts"), "utf8");
+    const uiIndex = stripJsComments(readFileSync(join(UI_PKG_DIR, "src/index.ts"), "utf8")).replace(/\s+/g, " ");
     const foldedOrDeprecated = new Set([
       "./navigation/sidebar-context", // re-exported by ./sidebar
       "./navigation/sidebar-menu", // re-exported by ./sidebar
@@ -444,7 +496,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     ]);
 
     const missingSubpaths: string[] = [];
-    const rootExportRe = /export\s+(?:\*|\{[^}]+\})\s+from\s+['"](\.[^'"]+)['"]/gs;
+    const rootExportRe = /\bexport (?:type )?(?:\*|\{[^}]+\}) from ['"](\.[^'"]+)['"]/g;
     let match: RegExpExecArray | null;
     while ((match = rootExportRe.exec(uiIndex)) !== null) {
       const relMod = match[1] ?? "";
