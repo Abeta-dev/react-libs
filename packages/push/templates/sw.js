@@ -120,10 +120,12 @@ function sanitizeAssetUrl(raw, fallback) {
 }
 
 function hasExactOrigin(url, origin) {
+  if (origin === 'null') return false;
   if (!origin) return true;
   if (!url) return false;
   try {
-    return new URL(url).origin === origin;
+    const parsedOrigin = new URL(url).origin;
+    return parsedOrigin !== 'null' && parsedOrigin === origin;
   } catch {
     return false;
   }
@@ -220,8 +222,9 @@ function readPushDeviceMeta() {
 }
 
 function rankSameOriginWindowClients(windowClients) {
-  const origin = self.location?.origin && self.location.origin !== 'null' ? self.location.origin : '';
-  const pool = origin ? windowClients.filter((c) => hasExactOrigin(c.url, origin)) : windowClients;
+  const rawOrigin = self.location && typeof self.location.origin === 'string' ? self.location.origin : '';
+  if (rawOrigin === 'null') return [];
+  const pool = rawOrigin ? windowClients.filter((c) => hasExactOrigin(c.url, rawOrigin)) : windowClients;
   return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
     const scoreB = (b.focused ? 2 : 0) + (b.visibilityState === 'visible' ? 1 : 0);
@@ -376,16 +379,22 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       if (!nextSub) return;
 
       const endpoint = validateSafeHttpsUrl(nextSub.endpoint);
+      if (!endpoint || !endpoint.startsWith('https://')) return;
       const json = nextSub.toJSON();
-      const p256dh = typeof json.keys?.p256dh === 'string' ? json.keys.p256dh.trim() : '';
-      const auth = typeof json.keys?.auth === 'string' ? json.keys.auth.trim() : '';
-      if (!endpoint || !p256dh || !auth) return;
+      const keys = json.keys;
+      if (!keys || typeof keys !== 'object') return;
+      const rawP256dh = Object.prototype.hasOwnProperty.call(keys, 'p256dh') ? keys.p256dh : undefined;
+      const rawAuth = Object.prototype.hasOwnProperty.call(keys, 'auth') ? keys.auth : undefined;
+      const p256dh = typeof rawP256dh === 'string' && !hasControlChars(rawP256dh) ? rawP256dh.trim() : '';
+      const auth = typeof rawAuth === 'string' && !hasControlChars(rawAuth) ? rawAuth.trim() : '';
+      if (!p256dh || !auth) return;
 
+      const hasValidExpiration =
+        (typeof nextSub.expirationTime === 'number' && Number.isFinite(nextSub.expirationTime)) ||
+        nextSub.expirationTime === null;
       const subscription = {
         endpoint,
-        ...(typeof nextSub.expirationTime === 'number' || nextSub.expirationTime === null
-          ? { expirationTime: nextSub.expirationTime }
-          : {}),
+        ...(hasValidExpiration ? { expirationTime: nextSub.expirationTime } : {}),
         keys: { p256dh, auth },
       };
       const payload = {

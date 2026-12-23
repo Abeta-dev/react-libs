@@ -1234,5 +1234,36 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
     await vi.advanceTimersByTimeAsync(1_500);
     expect(secondOpenCount).toBe(2);
     expect(suppressedReconnect).not.toHaveBeenCalled();
+
+    // Leader throwing inside onOpen still broadcasts SSE_OPEN to follower tabs before throwing
+    const order: string[] = [];
+    const s5 = makeStreamFetch();
+    const leader5 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'throw-open-fanout',
+      tabId: 'tab-l5',
+      fetchFn: s5.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onOpen: () => {
+        order.push('leader-open');
+        throw new Error('leader onOpen error');
+      },
+      onEvent: vi.fn(),
+    });
+    const follower5 = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'throw-open-fanout',
+      tabId: 'tab-f5',
+      fetchFn: s5.fetchFn,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+      onOpen: () => order.push('follower-open'),
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(order).toEqual(['follower-open', 'leader-open']);
+    leader5.stop();
+    follower5.stop();
   });
 });

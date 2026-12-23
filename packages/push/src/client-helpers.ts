@@ -1,4 +1,4 @@
-import { normalizePushApiOrigin, validateSafePushHttpsUrl } from './idb-meta';
+import { hasPushControlChars, normalizePushApiOrigin } from './idb-meta';
 import type { PushPlatform, PushReceiptStatus, WebPushSubscriptionJSON } from './types';
 
 const DEFAULT_PRE_LOGOUT_REVOKE_TIMEOUT_MS = 3_000;
@@ -91,23 +91,74 @@ export function resolveInitialApiOrigin(
   return normalizePushApiOrigin(trimmedStream);
 }
 
+export function isTrustedServiceWorkerMessageOrigin(event: MessageEvent): boolean {
+  const expectedOrigin = typeof window !== 'undefined' ? window.location?.origin : '';
+  if (expectedOrigin === 'null') return false;
+  const eventOrigin = typeof event.origin === 'string' ? event.origin : '';
+  if (!eventOrigin) return true;
+  if (eventOrigin === 'null') return false;
+  if (!expectedOrigin) return false;
+  return eventOrigin === expectedOrigin;
+}
+
+function validateStrictPushEndpointUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\')) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username ||
+      parsed.password ||
+      parsed.origin === 'null'
+    ) {
+      return undefined;
+    }
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseRelayedSubscription(raw: unknown): WebPushSubscriptionJSON | null {
   if (!raw || typeof raw !== 'object') return null;
+  if (
+    !Object.prototype.hasOwnProperty.call(raw, 'endpoint') ||
+    !Object.prototype.hasOwnProperty.call(raw, 'keys')
+  ) {
+    return null;
+  }
   const sub = raw as {
     endpoint?: unknown;
     expirationTime?: unknown;
-    keys?: { p256dh?: unknown; auth?: unknown } | null;
+    keys?: unknown;
   };
-  const endpoint = validateSafePushHttpsUrl(sub.endpoint);
+  const endpoint = validateStrictPushEndpointUrl(sub.endpoint);
   if (!endpoint) return null;
-  const p256dh = typeof sub.keys?.p256dh === 'string' ? sub.keys.p256dh.trim() : '';
-  const auth = typeof sub.keys?.auth === 'string' ? sub.keys.auth.trim() : '';
+  if (!sub.keys || typeof sub.keys !== 'object') return null;
+  const keys = sub.keys as { p256dh?: unknown; auth?: unknown };
+  if (
+    !Object.prototype.hasOwnProperty.call(keys, 'p256dh') ||
+    !Object.prototype.hasOwnProperty.call(keys, 'auth')
+  ) {
+    return null;
+  }
+  const p256dh =
+    typeof keys.p256dh === 'string' && !hasPushControlChars(keys.p256dh)
+      ? keys.p256dh.trim()
+      : '';
+  const auth =
+    typeof keys.auth === 'string' && !hasPushControlChars(keys.auth) ? keys.auth.trim() : '';
   if (!p256dh || !auth) return null;
+  const hasOwnExpiration = Object.prototype.hasOwnProperty.call(sub, 'expirationTime');
+  const hasValidExpiration =
+    hasOwnExpiration &&
+    (sub.expirationTime === null ||
+      (typeof sub.expirationTime === 'number' && Number.isFinite(sub.expirationTime)));
   return {
     endpoint,
-    ...(typeof sub.expirationTime === 'number' || sub.expirationTime === null
-      ? { expirationTime: sub.expirationTime }
-      : {}),
+    ...(hasValidExpiration ? { expirationTime: sub.expirationTime as number | null } : {}),
     keys: { p256dh, auth },
   };
 }

@@ -488,17 +488,15 @@ function startLeaderSocket(state: FanoutStreamState): void {
       const isReconnect = state.hasOpenedOnce;
       state.hasOpenedOnce = true;
       state.streamOpen = true;
+      broadcast({
+        type: 'SSE_OPEN',
+        senderId: state.tabId,
+        lastEventId: state.lastEventId,
+        ...(isReconnect ? { reconnected: true } : {}),
+      });
       safeInvokeCallback(state.options.onOpen);
       if (isReconnect && !state.stopped) {
         safeInvokeCallback(state.options.onReconnect);
-      }
-      if (!state.stopped) {
-        broadcast({
-          type: 'SSE_OPEN',
-          senderId: state.tabId,
-          lastEventId: state.lastEventId,
-          ...(isReconnect ? { reconnected: true } : {}),
-        });
       }
     },
     onEvent: (event) => {

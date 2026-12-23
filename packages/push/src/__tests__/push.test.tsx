@@ -10,6 +10,7 @@ import type { AuthClientAdapter } from '../../../auth/src/types/client';
 import {
   PushClient,
   MockPushAdapter,
+  VapidPushAdapter,
   createBffPushTransport,
   getWebPushSupport,
   urlBase64ToUint8Array,
@@ -2648,5 +2649,336 @@ describe('@abeta.dev/push/react accessible UI components', () => {
 
     unmount();
     client.destroy();
+  });
+
+  it('enforces exact event.origin, own-property keys, strict https endpoints, opaque null origin fail-closed, actionMap prototype safety, firebase-messaging-sw receipt relay, and markRead scope-epoch guards', async () => {
+    // 1. SW relay listener & VapidPushAdapter.onForegroundMessage reject cross-origin and opaque 'null' origins,
+    //    and parseRelayedSubscription rejects http://localhost, userinfo, and prototype-inherited keys
+    const swListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport, receipts } = createMemoryTransport();
+      const registerSpy = vi.spyOn(transport, 'registerDevice');
+      const vapidAdapter = new VapidPushAdapter();
+      const fgReceived: string[] = [];
+      const unsubFg = vapidAdapter.onForegroundMessage((p) => fgReceived.push(p.title));
+      const client = new PushClient({ adapter: vapidAdapter, transport });
+
+      const inheritedKeys = Object.create({ p256dh: 'proto_p256', auth: 'proto_auth' }) as Record<string, string>;
+      for (const fn of swListeners) {
+        // Cross-origin & opaque 'null' origin messages MUST be dropped
+        fn({
+          origin: 'https://evil.example.com',
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_evil', status: 'delivered' },
+          },
+        } as MessageEvent);
+        fn({
+          origin: 'null',
+          data: {
+            type: 'ABETA_PUSH_FOREGROUND',
+            payload: { title: 'Evil Foreground', body: '' },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: 'ABETA_PUSH_FOREGROUND',
+            payload: { title: 'Trusted Foreground', body: '' },
+          },
+        } as MessageEvent);
+        // http://localhost, userinfo, and inherited-prototype keys MUST be rejected
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'http://localhost:8080/push', keys: { p256dh: 'p', auth: 'a' } },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'https://user:pass@fcm.googleapis.com/x', keys: { p256dh: 'p', auth: 'a' } },
+          },
+        } as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/proto', keys: inheritedKeys },
+          },
+        } as MessageEvent);
+      }
+
+      await Promise.resolve();
+      expect(receipts).toEqual([]);
+      expect(registerSpy).not.toHaveBeenCalled();
+      expect(fgReceived).toEqual(['Trusted Foreground']);
+
+      // Retained handler callback after destroy() must remain a no-op
+      const retainedHandlers = Array.from(swListeners);
+      client.destroy();
+      unsubFg();
+      for (const fn of retainedHandlers) {
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_after_destroy', status: 'delivered' },
+          },
+        } as MessageEvent);
+      }
+      await Promise.resolve();
+      expect(receipts).toEqual([]);
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Opaque 'null' SW origin fails closed (never relays to clients) + __proto__ actionMap safety
+    const nullOriginPosted: unknown[] = [];
+    const nullSwListeners = new Map<string, (e: unknown) => void>();
+    const nullOpenWindow = vi.fn(async () => null);
+    const nullSwSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'null' },
+      registration: { showNotification: vi.fn(async () => undefined) },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.example.com/inbox',
+            focused: true,
+            visibilityState: 'visible',
+            focus: vi.fn(async () => ({}) as never),
+            postMessage: (m: unknown) => nullOriginPosted.push(m),
+          },
+        ]),
+        openWindow: nullOpenWindow,
+      },
+      addEventListener: (type, fn) => nullSwListeners.set(type, fn),
+      removeEventListener: (type) => nullSwListeners.delete(type),
+    };
+    const detachNull = attachWebPushHandlers(nullSwSelf, { indexedDB: null });
+    const nullPs: Promise<unknown>[] = [];
+    nullSwListeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_null_1',
+          title: 'Opaque',
+          body: 'Test',
+          actions: [{ action: '__proto__', title: 'Bad', clickPath: '/evil' }],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => nullPs.push(p),
+    });
+    nullSwListeners.get('notificationclick')?.({
+      action: '__proto__',
+      notification: { data: { clickPath: '/safe', actionMap: {} }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => nullPs.push(p),
+    });
+    await Promise.all(nullPs);
+    expect(nullOriginPosted).toEqual([]);
+    expect(nullOpenWindow).toHaveBeenCalledWith('/safe');
+    detachNull();
+
+    // 3. templates/firebase-messaging-sw.js relays ABETA_PUSH_RECEIPT to exact same-origin Window clients
+    //    and falls back to abeta_push_meta IndexedDB apiOrigin when no same-origin client is open
+    const storeMap = new Map<string, unknown>([
+      ['device', { deviceId: 'fcm_dev_42', apiOrigin: 'https://api.abeta.dev' }],
+    ]);
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    let fcmBgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmPosted: unknown[] = [];
+    const fcmEvilPosted: unknown[] = [];
+    const fcmFetch = vi.fn(async () => new Response('', { status: 200 }));
+    let fcmClients: Array<Record<string, unknown>> = [
+      {
+        url: 'https://app.abeta.dev.evil.com/phish',
+        focused: true,
+        focus: vi.fn(async () => undefined),
+        postMessage: (m: unknown) => fcmEvilPosted.push(m),
+      },
+      {
+        url: 'https://app.abeta.dev/dashboard',
+        focused: true,
+        focus: vi.fn(async () => undefined),
+        navigate: vi.fn(async () => undefined),
+        postMessage: (m: unknown) => fcmPosted.push(m),
+      },
+    ];
+    const fcmSelf = {
+      location: { origin: 'https://app.abeta.dev' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+      registration: { showNotification: vi.fn(async () => undefined) },
+      clients: {
+        matchAll: async () => fcmClients,
+        openWindow: vi.fn(async () => null),
+      },
+    };
+    const nodeRequire = createRequire(import.meta.url);
+    const fcmSource = readFileSync(nodeRequire.resolve('../../templates/firebase-messaging-sw.js'), 'utf8');
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmSource, {
+      self: fcmSelf,
+      URL,
+      indexedDB: fakeIdb,
+      fetch: fcmFetch,
+      setTimeout,
+      clearTimeout,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBgHandler = fn;
+          },
+        }),
+      },
+    });
+    await fcmBgHandler!({
+      notification: { title: 'FCM', body: 'Hello' },
+      data: { notificationId: 'evt_fcm_1', clickPath: '/orders/7' },
+    });
+    expect(fcmEvilPosted).toEqual([]);
+    expect(fcmPosted).toEqual([
+      expect.objectContaining({
+        type: 'ABETA_PUSH_RECEIPT',
+        receipt: expect.objectContaining({
+          event_id: 'evt_fcm_1',
+          device_id: 'fcm_dev_42',
+          status: 'delivered',
+        }),
+      }),
+    ]);
+    expect(fcmFetch).not.toHaveBeenCalled();
+
+    // When no same-origin client is open, notificationclick falls back to IDB apiOrigin
+    fcmClients = [];
+    const fcmClickPs: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/orders/7', eventId: 'evt_fcm_1' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmClickPs.push(p),
+    });
+    await Promise.all(fcmClickPs);
+    expect(fcmFetch).toHaveBeenCalledWith(
+      'https://api.abeta.dev/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+
+    // 4. Stale in-flight markRead from Tenant A must NOT overwrite Tenant B's unreadCount after channelScope switch
+    let resolveMarkRead: ((v: { updated: number; unread_count: number }) => void) | null = null;
+    const { transport: scopeTransport } = createMemoryTransport();
+    let listCall = 0;
+    scopeTransport.listInbox = vi.fn(async () => {
+      listCall += 1;
+      return listCall === 1
+        ? {
+            items: [
+              {
+                id: 'a1',
+                event_id: 'ea1',
+                tenant_id: 'ta',
+                user_id: 'u1',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'A',
+                body: 'A',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 1,
+            total: 1,
+          }
+        : {
+            items: [
+              {
+                id: 'b1',
+                event_id: 'eb1',
+                tenant_id: 'tb',
+                user_id: 'u2',
+                category: 'orders',
+                priority: 'NORMAL',
+                title: 'B',
+                body: 'B',
+                read: false,
+                created_at: '2026-06-01T00:00:00Z',
+              },
+            ],
+            unread_count: 5,
+            total: 1,
+          };
+    });
+    scopeTransport.markRead = vi.fn(
+      () =>
+        new Promise<{ updated: number; unread_count: number }>((resolve) => {
+          resolveMarkRead = resolve;
+        }),
+    );
+    const scopeClient = new PushClient({ adapter: new MockPushAdapter(), transport: scopeTransport });
+    let capturedMarkRead: ((ids: string[]) => Promise<void>) | null = null;
+
+    function ScopeMarkReadProbe({ scope }: { scope: string }) {
+      const inbox = useNotificationInbox({ enableStream: false, channelScope: scope });
+      capturedMarkRead = inbox.markRead;
+      return <span data-testid="scope-unread">{inbox.unreadCount}</span>;
+    }
+
+    const { rerender, unmount: unmountScope } = render(
+      <PushProvider client={scopeClient} autoInit={false}>
+        <ScopeMarkReadProbe scope="ta:u1" />
+      </PushProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('scope-unread')).toHaveTextContent('1'));
+
+    const staleMarkReadPromise = capturedMarkRead!(['a1']);
+    rerender(
+      <PushProvider client={scopeClient} autoInit={false}>
+        <ScopeMarkReadProbe scope="tb:u2" />
+      </PushProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('scope-unread')).toHaveTextContent('5'));
+
+    // Late Tenant A markRead resolves with unread_count: 0 -> MUST be discarded!
+    resolveMarkRead!({ updated: 1, unread_count: 0 });
+    await staleMarkReadPromise;
+    expect(screen.getByTestId('scope-unread')).toHaveTextContent('5');
+
+    unmountScope();
+    scopeClient.destroy();
   });
 });

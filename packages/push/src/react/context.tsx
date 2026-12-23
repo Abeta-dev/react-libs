@@ -264,12 +264,69 @@ function attachEventSourceInboxStream(
 
 function wrapStreamStop(
   stop: () => void,
+  deactivate: () => void,
   setIsStreamConnected: React.Dispatch<React.SetStateAction<boolean>>,
 ): () => void {
   return () => {
+    deactivate();
     stop();
     setIsStreamConnected(false);
   };
+}
+
+function openInboxStream(params: {
+  transport: PushClientLike['transport'];
+  normalizedScope: string | undefined;
+  dispatch: (name: string, data: string) => void;
+  notifyReconnect: () => void;
+  setConnectedIfActive: (connected: boolean) => void;
+  setIsStreamConnected: React.Dispatch<React.SetStateAction<boolean>>;
+}): (() => void) | undefined {
+  const {
+    transport,
+    normalizedScope,
+    dispatch,
+    notifyReconnect,
+    setConnectedIfActive,
+    setIsStreamConnected,
+  } = params;
+  const getStreamInit = transport.getStreamInit;
+  if (getStreamInit) {
+    return normalizedScope
+      ? startLeaderElectedSseStream({
+          getInit: (opts) => getStreamInit.call(transport, opts),
+          channelScope: normalizedScope,
+          onOpen: () => setConnectedIfActive(true),
+          onReconnect: notifyReconnect,
+          onEvent: (event) => dispatch(event.event, event.data),
+          onError: () => setConnectedIfActive(false),
+        })
+      : startAuthenticatedSseStream((opts) => getStreamInit.call(transport, opts), {
+          onOpen: () => setConnectedIfActive(true),
+          onReconnect: notifyReconnect,
+          onEvent: dispatch,
+          onError: () => setConnectedIfActive(false),
+        });
+  }
+  const streamUrl = transport.getStreamUrl?.();
+  if (!streamUrl) return undefined;
+  if (normalizedScope && typeof globalThis.fetch === 'function') {
+    return startLeaderElectedSseStream({
+      url: streamUrl,
+      credentials: 'include',
+      channelScope: normalizedScope,
+      onOpen: () => setConnectedIfActive(true),
+      onReconnect: notifyReconnect,
+      onEvent: (event) => dispatch(event.event, event.data),
+      onError: () => setConnectedIfActive(false),
+    });
+  }
+  return attachEventSourceInboxStream(
+    streamUrl,
+    dispatch,
+    notifyReconnect,
+    setIsStreamConnected,
+  );
 }
 
 function useInboxStreamEffect(
@@ -290,53 +347,36 @@ function useInboxStreamEffect(
       setIsStreamConnected(false);
       return;
     }
-    const dispatch = (name: string, data: string) =>
-      handleInboxSsePayload(name, data, limit, {
-        setItems,
-        setUnreadCount,
-        setTotal,
-        setIsStreamConnected,
-      });
-    const notifyReconnect = () => onReconnectRef.current();
-    const transport = client.transport;
-    const getStreamInit = transport.getStreamInit;
-    const normalizedScope = channelScope?.trim() || undefined;
-
-    if (getStreamInit) {
-      const stop = normalizedScope
-        ? startLeaderElectedSseStream({
-            getInit: (opts) => getStreamInit.call(transport, opts),
-            channelScope: normalizedScope,
-            onOpen: () => setIsStreamConnected(true),
-            onReconnect: notifyReconnect,
-            onEvent: (event) => dispatch(event.event, event.data),
-            onError: () => setIsStreamConnected(false),
-          })
-        : startAuthenticatedSseStream((opts) => getStreamInit.call(transport, opts), {
-            onOpen: () => setIsStreamConnected(true),
-            onReconnect: notifyReconnect,
-            onEvent: dispatch,
-            onError: () => setIsStreamConnected(false),
-          });
-      return wrapStreamStop(stop, setIsStreamConnected);
-    }
-
-    const streamUrl = transport.getStreamUrl?.();
-    if (!streamUrl) return;
-    if (normalizedScope && typeof globalThis.fetch === 'function') {
-      const stop = startLeaderElectedSseStream({
-        url: streamUrl,
-        credentials: 'include',
-        channelScope: normalizedScope,
-        onOpen: () => setIsStreamConnected(true),
-        onReconnect: notifyReconnect,
-        onEvent: (event) => dispatch(event.event, event.data),
-        onError: () => setIsStreamConnected(false),
-      });
-      return wrapStreamStop(stop, setIsStreamConnected);
-    }
-
-    return attachEventSourceInboxStream(streamUrl, dispatch, notifyReconnect, setIsStreamConnected);
+    let active = true;
+    const stop = openInboxStream({
+      transport: client.transport,
+      normalizedScope: channelScope?.trim() || undefined,
+      dispatch: (name, data) => {
+        if (!active) return;
+        handleInboxSsePayload(name, data, limit, {
+          setItems,
+          setUnreadCount,
+          setTotal,
+          setIsStreamConnected,
+        });
+      },
+      notifyReconnect: () => {
+        if (active) onReconnectRef.current();
+      },
+      setConnectedIfActive: (connected) => {
+        if (active) setIsStreamConnected(connected);
+      },
+      setIsStreamConnected,
+    });
+    return stop
+      ? wrapStreamStop(
+          stop,
+          () => {
+            active = false;
+          },
+          setIsStreamConnected,
+        )
+      : undefined;
   }, [client, enableStream, limit, channelScope, setIsStreamConnected, setItems, setTotal, setUnreadCount]);
 }
 
@@ -369,8 +409,10 @@ export function useNotificationInbox(
   const mountedRef = React.useRef(true);
   const onReconnectCallbackRef = React.useRef(onReconnect);
   const requestSeqRef = React.useRef(0);
+  const scopeEpochRef = React.useRef(0);
   const inFlightReconcileRef = React.useRef<Promise<void> | null>(null);
   const lastReconcileAtRef = React.useRef(0);
+  const prevClientRef = React.useRef<PushClientLike>(client);
   const prevScopeRef = React.useRef<string | undefined>(normalizedScope);
 
   React.useEffect(() => {
@@ -385,21 +427,26 @@ export function useNotificationInbox(
   }, []);
 
   const refresh = React.useCallback(async () => {
+    const epoch = scopeEpochRef.current;
     const seq = requestSeqRef.current + 1;
     requestSeqRef.current = seq;
     setIsLoading(true);
     setError(null);
     try {
       const list = await client.transport.listInbox({ unreadOnly, limit });
-      if (!mountedRef.current || seq !== requestSeqRef.current) return;
+      if (!mountedRef.current || epoch !== scopeEpochRef.current || seq !== requestSeqRef.current) {
+        return;
+      }
       setItems(list.items);
       setUnreadCount(list.unread_count);
       setTotal(list.total);
     } catch (err) {
-      if (!mountedRef.current || seq !== requestSeqRef.current) return;
+      if (!mountedRef.current || epoch !== scopeEpochRef.current || seq !== requestSeqRef.current) {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to load notifications.');
     } finally {
-      if (mountedRef.current && seq === requestSeqRef.current) {
+      if (mountedRef.current && epoch === scopeEpochRef.current && seq === requestSeqRef.current) {
         setIsLoading(false);
       }
     }
@@ -414,13 +461,16 @@ export function useNotificationInbox(
       return;
     }
     lastReconcileAtRef.current = now;
+    const epoch = scopeEpochRef.current;
     const seq = requestSeqRef.current + 1;
     requestSeqRef.current = seq;
 
     const task = (async () => {
       try {
         const list = await client.transport.listInbox({ unreadOnly, limit });
-        if (!mountedRef.current || seq !== requestSeqRef.current) return;
+        if (!mountedRef.current || epoch !== scopeEpochRef.current || seq !== requestSeqRef.current) {
+          return;
+        }
         setItems(list.items);
         setUnreadCount(list.unread_count);
         setTotal(list.total);
@@ -449,8 +499,11 @@ export function useNotificationInbox(
   }, [reconcileOnReconnect, reconcileSilently]);
 
   React.useEffect(() => {
-    if (prevScopeRef.current !== normalizedScope) {
+    if (prevClientRef.current !== client || prevScopeRef.current !== normalizedScope) {
+      prevClientRef.current = client;
       prevScopeRef.current = normalizedScope;
+      scopeEpochRef.current += 1;
+      requestSeqRef.current += 1;
       inFlightReconcileRef.current = null;
       lastReconcileAtRef.current = 0;
       setItems([]);
@@ -459,7 +512,7 @@ export function useNotificationInbox(
       setError(null);
     }
     void refresh();
-  }, [refresh, normalizedScope]);
+  }, [client, refresh, normalizedScope]);
 
   useInboxStreamEffect(
     client,
@@ -480,8 +533,10 @@ export function useNotificationInbox(
   const markRead = React.useCallback(
     async (ids: string[]) => {
       if (ids.length === 0) return;
+      const epoch = scopeEpochRef.current;
       try {
         const res = await client.transport.markRead({ ids });
+        if (!mountedRef.current || epoch !== scopeEpochRef.current) return;
         setError(null);
         const idSet = new Set(ids);
         setItems((prev) =>
@@ -491,6 +546,7 @@ export function useNotificationInbox(
         );
         setUnreadCount(res.unread_count);
       } catch (err) {
+        if (!mountedRef.current || epoch !== scopeEpochRef.current) return;
         setError(err instanceof Error ? err.message : 'Failed to mark notifications as read.');
       }
     },
@@ -498,12 +554,15 @@ export function useNotificationInbox(
   );
 
   const markAllRead = React.useCallback(async () => {
+    const epoch = scopeEpochRef.current;
     try {
       const res = await client.transport.markRead({ mark_all: true });
+      if (!mountedRef.current || epoch !== scopeEpochRef.current) return;
       setError(null);
       setItems((prev) => prev.map((it) => ({ ...it, read: true })));
       setUnreadCount(res.unread_count);
     } catch (err) {
+      if (!mountedRef.current || epoch !== scopeEpochRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to mark all notifications as read.');
     }
   }, [client]);

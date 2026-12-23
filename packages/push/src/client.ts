@@ -3,6 +3,7 @@ import {
   getOrCreateDeviceId,
   isPushPlatform,
   isReceiptStatus,
+  isTrustedServiceWorkerMessageOrigin,
   parseRelayedSubscription,
   resolveInitialApiOrigin,
   resolveLocale,
@@ -133,6 +134,7 @@ export class PushClient implements PushClientLike {
       return null;
     }
     const handler = (event: MessageEvent) => {
+      if (this.destroyed || !isTrustedServiceWorkerMessageOrigin(event)) return;
       this.handleSwRelayMessage(event.data);
     };
     navigator.serviceWorker.addEventListener('message', handler);
@@ -206,7 +208,7 @@ export class PushClient implements PushClientLike {
   }
 
   private handleSwRelayMessage(raw: unknown): void {
-    if (!raw || typeof raw !== 'object') return;
+    if (this.destroyed || !raw || typeof raw !== 'object') return;
     const msg = raw as {
       type?: unknown;
       receipt?: {

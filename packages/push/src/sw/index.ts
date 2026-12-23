@@ -158,6 +158,22 @@ function parsePushPayload(event: SwPushEventLike): PushPayload {
 }
 
 const SW_SENTINEL_ORIGIN = 'https://abeta.invalid';
+const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function validateStrictHttpsPushEndpoint(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\')) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.origin === 'null') {
+      return undefined;
+    }
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
 
 function buildAllowedApiOrigins(raw: ReadonlyArray<string> | undefined): ReadonlySet<string> | null {
   if (raw === undefined) return null;
@@ -202,10 +218,12 @@ function sanitizeNotificationAssetUrl(raw: string | undefined): string | undefin
 }
 
 function hasExactOrigin(url: string | undefined, origin: string): boolean {
+  if (origin === 'null') return false;
   if (!origin) return true;
   if (!url) return false;
   try {
-    return new URL(url).origin === origin;
+    const parsedOrigin = new URL(url).origin;
+    return parsedOrigin !== 'null' && parsedOrigin === origin;
   } catch {
     return false;
   }
@@ -289,6 +307,7 @@ function rankWindowClients(
   clients: SwWindowClientLike[],
   origin: string,
 ): SwWindowClientLike[] {
+  if (origin === 'null') return [];
   const pool = origin ? clients.filter((c) => hasExactOrigin(c.url, origin)) : clients;
   return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
@@ -414,7 +433,14 @@ function createPushHandler(
       const actionMap: Record<string, string> = {};
       const swActions = (payload.actions ?? []).slice(0, 2).map((act) => {
         const safePath = sanitizePushUrl(act.clickPath ?? act.click_path ?? clickPath, runtime.origin);
-        actionMap[act.action] = safePath;
+        if (typeof act.action === 'string' && act.action && !FORBIDDEN_ACTION_KEYS.has(act.action)) {
+          Object.defineProperty(actionMap, act.action, {
+            value: safePath,
+            enumerable: true,
+            configurable: true,
+            writable: true,
+          });
+        }
         return { action: act.action, title: act.title };
       });
 
@@ -460,12 +486,17 @@ function createNotificationClickHandler(
 
     const data = event.notification.data ?? {};
     const actionMap = (data['actionMap'] as Record<string, string> | undefined) ?? {};
+    const actionDesc =
+      event.action && !FORBIDDEN_ACTION_KEYS.has(event.action)
+        ? Object.getOwnPropertyDescriptor(actionMap, event.action)
+        : undefined;
     const selectedRaw =
-      event.action && Object.getOwnPropertyDescriptor(actionMap, event.action)?.value
-        ? (Object.getOwnPropertyDescriptor(actionMap, event.action)?.value as string)
+      typeof actionDesc?.value === 'string' && actionDesc.value
+        ? actionDesc.value
         : (data['clickPath'] as string | undefined);
-    const targetPath = sanitizePushUrl(selectedRaw ?? runtime.defaultClickPath, runtime.origin);
-    const targetUrl = runtime.origin ? `${runtime.origin}${targetPath}` : targetPath;
+    const safeOrigin = runtime.origin && runtime.origin !== 'null' ? runtime.origin : '';
+    const targetPath = sanitizePushUrl(selectedRaw ?? runtime.defaultClickPath, safeOrigin);
+    const targetUrl = safeOrigin ? `${safeOrigin}${targetPath}` : targetPath;
     const eventId = data['eventId'] as string | undefined;
 
     const work = (async () => {
@@ -491,17 +522,23 @@ function createNotificationClickHandler(
 function extractValidatedRotatedSubscription(
   nextSub: PushSubscription,
 ): SwSubscriptionRotatedMessage['subscription'] | null {
-  const endpoint = validateSafePushHttpsUrl(nextSub.endpoint);
+  const endpoint = validateStrictHttpsPushEndpoint(nextSub.endpoint);
   if (!endpoint) return null;
   const json = nextSub.toJSON();
-  const p256dh = typeof json.keys?.['p256dh'] === 'string' ? json.keys['p256dh'].trim() : '';
-  const auth = typeof json.keys?.['auth'] === 'string' ? json.keys['auth'].trim() : '';
+  const keys = json.keys;
+  if (!keys || typeof keys !== 'object') return null;
+  const rawP256dh = Object.prototype.hasOwnProperty.call(keys, 'p256dh') ? keys['p256dh'] : undefined;
+  const rawAuth = Object.prototype.hasOwnProperty.call(keys, 'auth') ? keys['auth'] : undefined;
+  const p256dh =
+    typeof rawP256dh === 'string' && !hasPushControlChars(rawP256dh) ? rawP256dh.trim() : '';
+  const auth = typeof rawAuth === 'string' && !hasPushControlChars(rawAuth) ? rawAuth.trim() : '';
   if (!p256dh || !auth) return null;
+  const hasValidExpiration =
+    (typeof nextSub.expirationTime === 'number' && Number.isFinite(nextSub.expirationTime)) ||
+    nextSub.expirationTime === null;
   return {
     endpoint,
-    ...(typeof nextSub.expirationTime === 'number' || nextSub.expirationTime === null
-      ? { expirationTime: nextSub.expirationTime }
-      : {}),
+    ...(hasValidExpiration ? { expirationTime: nextSub.expirationTime } : {}),
     keys: { p256dh, auth },
   };
 }

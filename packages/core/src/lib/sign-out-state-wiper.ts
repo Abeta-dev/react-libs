@@ -336,6 +336,58 @@ function clearOpenStoresInDatabase(
   }
 }
 
+function isFreshDatabaseUpgrade(event: unknown): boolean {
+  if (!event || typeof event !== "object" || !("oldVersion" in event)) return true;
+  const oldVersion = (event as { oldVersion?: unknown }).oldVersion;
+  return oldVersion === undefined || oldVersion === 0;
+}
+
+function bindPreClearOpenRequest(params: {
+  openReq: SignOutIDBOpenRequestLike;
+  storeNames: ReadonlyArray<string>;
+  isSettled: () => boolean;
+  onOpenedDb: (db: SignOutIDBDatabaseLike) => void;
+  onActiveTx: (tx: SignOutIDBTransactionLike | null) => void;
+  finish: (result: PreClearResult, keepLateGuards: boolean) => void;
+}): void {
+  const { openReq, storeNames, isSettled, onOpenedDb, onActiveTx, finish } = params;
+  let upgradeAborted = false;
+
+  openReq.onupgradeneeded = (event: never) => {
+    if (isFreshDatabaseUpgrade(event)) {
+      upgradeAborted = true;
+      abortOpenUpgrade(openReq);
+    }
+  };
+  openReq.onerror = () =>
+    finish(
+      upgradeAborted
+        ? { state: "not_found" }
+        : { state: "error", message: errorMessage(openReq.error ?? new Error("Failed to open IndexedDB")) },
+      false
+    );
+  openReq.onblocked = () =>
+    finish({ state: "error", message: "IndexedDB open fallback was blocked" }, true);
+  openReq.onsuccess = () => {
+    const db = openReq.result;
+    if (isSettled() || upgradeAborted) {
+      safeCloseDatabase(db);
+      if (!isSettled()) finish({ state: "not_found" }, false);
+      return;
+    }
+    if (!db) {
+      finish({ state: "error", message: "IndexedDB open returned empty database handle" }, false);
+      return;
+    }
+    onOpenedDb(db);
+    try {
+      clearOpenStoresInDatabase(db, storeNames, (res) => finish(res, false), onActiveTx);
+    } catch (err) {
+      finish({ state: "error", message: errorMessage(err) }, false);
+    }
+  };
+}
+
 function preClearOpenStores(
   openFn: (name: string) => SignOutIDBOpenRequestLike,
   name: string,
@@ -344,7 +396,6 @@ function preClearOpenStores(
 ): Promise<PreClearResult> {
   return new Promise((resolve) => {
     let settled = false;
-    let upgradeAborted = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let openReq: SignOutIDBOpenRequestLike | null = null;
     let openedDb: SignOutIDBDatabaseLike | null = null;
@@ -375,39 +426,18 @@ function preClearOpenStores(
 
     try {
       openReq = openFn(name);
-      openReq.onupgradeneeded = () => {
-        upgradeAborted = true;
-        abortOpenUpgrade(openReq);
-      };
-      openReq.onerror = () =>
-        finish(
-          upgradeAborted
-            ? { state: "not_found" }
-            : { state: "error", message: errorMessage(openReq?.error ?? new Error("Failed to open IndexedDB")) },
-          false
-        );
-      openReq.onblocked = () =>
-        finish({ state: "error", message: "IndexedDB open fallback was blocked" }, true);
-      openReq.onsuccess = () => {
-        const db = openReq?.result;
-        if (settled || upgradeAborted) {
-          safeCloseDatabase(db);
-          if (!settled) finish({ state: "not_found" }, false);
-          return;
-        }
-        if (!db) {
-          finish({ state: "error", message: "IndexedDB open returned empty database handle" }, false);
-          return;
-        }
-        openedDb = db;
-        try {
-          clearOpenStoresInDatabase(db, storeNames, (res) => finish(res, false), (tx) => {
-            activeTx = tx;
-          });
-        } catch (err) {
-          finish({ state: "error", message: errorMessage(err) }, false);
-        }
-      };
+      bindPreClearOpenRequest({
+        openReq,
+        storeNames,
+        isSettled: () => settled,
+        onOpenedDb: (db) => {
+          openedDb = db;
+        },
+        onActiveTx: (tx) => {
+          activeTx = tx;
+        },
+        finish,
+      });
     } catch (err) {
       finish({ state: "error", message: errorMessage(err) }, true);
     }
