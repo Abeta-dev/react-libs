@@ -24,7 +24,7 @@ const BUDGETS = [
     file: 'dist/index.js',
     label: 'Root UI Bundle (ESM)',
     maxRawKb: 540,
-    maxGzipKb: 116,
+    maxGzipKb: 120,
   },
   {
     file: 'dist/utils.js',

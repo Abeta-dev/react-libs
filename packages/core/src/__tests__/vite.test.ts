@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { build as viteBuild, createLogger, defineConfig, type Plugin, type UserConfig } from "vite";
 import {
@@ -283,17 +283,26 @@ describe("@abeta.dev/core/vite", () => {
       expect(viteConfig.plugins).toHaveLength(1);
     });
 
-    it("integrates with a real Vite 8 vite.build() bundling dist/hooks.js with zero conflict/directive warnings and 100% second-plugin chaining", async () => {
-      const hooksDistPath = resolve(__dirname, "../../dist/hooks.js");
-      const hooksSource = readFileSync(hooksDistPath, "utf8");
-      expect(hooksSource.trimStart().startsWith("'use client';")).toBe(true);
-
+    it("integrates with a real Vite 8 vite.build() bundling a client fixture with zero conflict/directive warnings and 100% second-plugin chaining", async () => {
       const tempRoot = mkdtempSync(join(tmpdir(), "abeta-core-vite8-"));
       try {
+        const clientFixtureFile = join(tempRoot, "client-module.js");
+        const serverFixtureFile = join(tempRoot, "server-module.js");
         const entryFile = join(tempRoot, "entry.js");
+
+        writeFileSync(
+          clientFixtureFile,
+          `'use client';\nexport function useClientFixture() {\n  return "client-ok";\n}\n`,
+          "utf8",
+        );
+        writeFileSync(
+          serverFixtureFile,
+          `'use server'; // not use client\nexport function serverFixture() {\n  return "server-ok";\n}\n`,
+          "utf8",
+        );
         writeFileSync(
           entryFile,
-          `import { useDebounce } from ${JSON.stringify(hooksDistPath)};\nexport { useDebounce };\n`,
+          `export { useClientFixture } from "./client-module.js";\nexport { serverFixture } from "./server-module.js";\n`,
           "utf8",
         );
 
@@ -357,11 +366,25 @@ describe("@abeta.dev/core/vite", () => {
           capturedLoggerWarnings.filter((msg) => /rollupOptions|rolldownOptions/i.test(msg)),
         ).toEqual([]);
 
-        // 0 MODULE_LEVEL_DIRECTIVE warnings in logger OR leaked into second plugin's onLog
+        // 0 MODULE_LEVEL_DIRECTIVE warnings for 'use client' in logger OR second plugin's onLog
         expect(
-          capturedLoggerWarnings.filter((msg) => /MODULE_LEVEL_DIRECTIVE|use client/i.test(msg)),
+          capturedLoggerWarnings.filter((msg) => /["']use\x20client["']/.test(msg)),
         ).toEqual([]);
-        expect(chainedLogs.filter((entry) => entry.code === "MODULE_LEVEL_DIRECTIVE")).toEqual([]);
+        expect(
+          chainedLogs.filter(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" &&
+              /["']use\x20client["']/.test(entry.message.split("\n", 1)[0] ?? ""),
+          ),
+        ).toEqual([]);
+
+        // Non-client MODULE_LEVEL_DIRECTIVE ('use server'; // not use client) MUST propagate!
+        expect(
+          chainedLogs.some(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" && entry.message.includes("use server"),
+          ),
+        ).toBe(true);
 
         // 100% chaining of non-client warnings through second plugin and defaultHandler -> customLogger
         expect(

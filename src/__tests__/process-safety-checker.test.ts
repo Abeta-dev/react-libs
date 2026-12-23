@@ -298,5 +298,73 @@ describe("process-safety-checker (TypeScript AST browser-runtime safety gate)", 
       expect(violations).toHaveLength(1);
       expect(violations[0]?.kind).toBe("bare-process");
     });
+
+    it("rejects typeof process <= 'undefined' and Yoda 'undefined' >= typeof process", () => {
+      expect(
+        findUnguardedProcessAccesses('const x = typeof process <= "undefined" && process.env.NODE_ENV;'),
+      ).toHaveLength(1);
+      expect(
+        findUnguardedProcessAccesses('const x = "undefined" >= typeof process && process.env.NODE_ENV;'),
+      ).toHaveLength(1);
+      expect(
+        findUnguardedProcessAccesses('const x = typeof globalThis.process <= "undefined" && globalThis.process.env;'),
+      ).toHaveLength(1);
+      // But <= "u" is still valid
+      expect(
+        findUnguardedProcessAccesses('const x = typeof process <= "u" && process.env.NODE_ENV;'),
+      ).toEqual([]);
+    });
+
+    it("rejects unguarded destructuring of globalThis/window.process and unshadowed shorthand assignment", () => {
+      expect(findUnguardedProcessAccesses("const { env } = globalThis.process;")).toHaveLength(1);
+      expect(findUnguardedProcessAccesses("let env; ({ env } = window.process);")).toHaveLength(1);
+      expect(findUnguardedProcessAccesses("const obj = { process: 1 }; ({ process } = obj);")).toHaveLength(1);
+      // Guarded destructuring & shadowed shorthand assignment remain safe
+      expect(
+        findUnguardedProcessAccesses("if (globalThis.process) { const { env } = globalThis.process; void env; }"),
+      ).toEqual([]);
+      expect(
+        findUnguardedProcessAccesses("function f() { let process; ({ process } = { process: 1 }); return process; }"),
+      ).toEqual([]);
+    });
+
+    it("handles minified comma expressions in conditions without false positives or left-operand bypasses", () => {
+      expect(
+        findUnguardedProcessAccesses(
+          'let a; if (a = 1, typeof process !== "undefined") { console.log(process.env.NODE_ENV); }',
+        ),
+      ).toEqual([]);
+      expect(
+        findUnguardedProcessAccesses('let a; const x = (a = 1, typeof process < "u") && process.env.NODE_ENV;'),
+      ).toEqual([]);
+      expect(
+        findUnguardedProcessAccesses('if (typeof process !== "undefined", flag) { console.log(process.env.NODE_ENV); }'),
+      ).toHaveLength(1);
+    });
+
+    it("rejects inner labeled break masquerading as an unconditional early exit", () => {
+      const code = `
+        function f() {
+          if (typeof process === "undefined") {
+            lbl: { break lbl; }
+          }
+          return process.env.NODE_ENV;
+        }
+      `;
+      expect(findUnguardedProcessAccesses(code)).toHaveLength(1);
+    });
+
+    it("does not leak shadowed local process guard into globalThis.process", () => {
+      const code = `
+        function f(process) {
+          if (typeof process !== "undefined") {
+            return globalThis.process.env.NODE_ENV;
+          }
+        }
+      `;
+      const violations = findUnguardedProcessAccesses(code);
+      expect(violations).toHaveLength(1);
+      expect(violations[0]?.kind).toBe("global-process-chain");
+    });
   });
 });

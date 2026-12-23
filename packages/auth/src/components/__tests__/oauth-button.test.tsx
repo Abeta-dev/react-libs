@@ -194,6 +194,11 @@ describe('OAuthButton & OAuthButtonGroup', () => {
   });
 
   describe('browser-runtime safety when globalThis.process is undefined', () => {
+    const drainPendingNextTicks = (proc: NodeJS.Process) =>
+      new Promise<void>((resolve) => {
+        proc.nextTick(resolve);
+      });
+
     it('handles redirect rejection, normal state generation, and error catch without ReferenceError', async () => {
       const realProcess = globalThis.process;
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -202,6 +207,8 @@ describe('OAuthButton & OAuthButtonGroup', () => {
       const adapter = new MockAuthAdapter({ latencyMs: 5 });
       const signInSpy = vi.spyOn(adapter, 'signInWithOAuth');
 
+      // Drain Vitest worker RPC withSafeTimers() nextTick callback before stubbing process
+      await drainPendingNextTicks(realProcess);
       vi.stubGlobal('process', undefined);
       try {
         // 1. Redirect rejection path
@@ -282,9 +289,10 @@ describe('OAuthButton & OAuthButtonGroup', () => {
       }
     });
 
-    it('silences all dev console logs when process.env is null, undefined, or NODE_ENV is production', async () => {
+    it('silences all dev console logs when process is null, process.env is null/undefined, or NODE_ENV is production', async () => {
       const realProcess = globalThis.process;
       const scenarios: Array<{ label: string; stubbedProcess: unknown }> = [
+        { label: 'process = null', stubbedProcess: null },
         { label: 'process.env = null', stubbedProcess: { env: null } },
         { label: 'process.env = undefined', stubbedProcess: { env: undefined } },
         { label: 'NODE_ENV = production', stubbedProcess: { env: { NODE_ENV: 'production' } } },
@@ -296,6 +304,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
         const adapter = new MockAuthAdapter({ latencyMs: 5 });
         const signInSpy = vi.spyOn(adapter, 'signInWithOAuth');
 
+        await drainPendingNextTicks(realProcess);
         vi.stubGlobal('process', stubbedProcess);
         try {
           const { rerender, unmount } = render(
@@ -375,6 +384,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
       const upstreamError = new Error('Dev-mode OAuth provider failure');
       const signInSpy = vi.spyOn(adapter, 'signInWithOAuth').mockRejectedValueOnce(upstreamError);
 
+      await drainPendingNextTicks(realProcess);
       vi.stubGlobal('process', { env: { NODE_ENV: 'development' } });
       const capturedRejections: unknown[] = [];
       const onUnhandledRejection = (reason: unknown) => {

@@ -137,9 +137,15 @@ function evalTypeofComparison(left, op, right, targetRoot) {
       return { whenTruthy: false, whenFalsy: false };
 
     case ts.SyntaxKind.LessThanToken:
-    case ts.SyntaxKind.LessThanEqualsToken:
       // All JS `typeof` results other than "undefined" sort strictly before "u" and "undefined".
       if (str === 'u' || str === 'undefined') {
+        return { whenTruthy: true, whenFalsy: false };
+      }
+      return { whenTruthy: false, whenFalsy: false };
+
+    case ts.SyntaxKind.LessThanEqualsToken:
+      // `"undefined" <= "undefined"` is true, so only `<= "u"` proves definedness.
+      if (str === 'u') {
         return { whenTruthy: true, whenFalsy: false };
       }
       return { whenTruthy: false, whenFalsy: false };
@@ -234,6 +240,11 @@ function evalConditionForTarget(expr, targetRoot) {
   if (ts.isBinaryExpression(n)) {
     const op = n.operatorToken.kind;
 
+    // Sequence/comma expression `(a = 1, typeof process < "u")`: truthiness equals rightmost operand
+    if (op === ts.SyntaxKind.CommaToken) {
+      return evalConditionForTarget(n.right, targetRoot);
+    }
+
     // Logical AND: truthy requires BOTH; falsy requires EITHER
     if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
       const l = evalConditionForTarget(n.left, targetRoot);
@@ -276,14 +287,14 @@ function createEmptyGuardState() {
   };
 }
 
-function applyConditionToGuardState(state, condExpr, branch) {
+function applyConditionToGuardState(state, condExpr, branch, shadowed) {
   const check = (targetRoot) => {
     const res = evalConditionForTarget(condExpr, targetRoot);
     return branch === 'truthy' ? res.whenTruthy : res.whenFalsy;
   };
 
-  const nextBare = state.bare || check(null);
-  const nextGlobalThis = state.globalThis || nextBare || check('globalThis');
+  const nextBare = shadowed ? state.bare : state.bare || check(null);
+  const nextGlobalThis = state.globalThis || (!shadowed && nextBare) || check('globalThis');
   const nextWindow = state.window || check('window');
   const nextSelf = state.self || check('self');
 
@@ -313,8 +324,8 @@ function statementAlwaysExits(stmt) {
   if (
     ts.isReturnStatement(stmt) ||
     ts.isThrowStatement(stmt) ||
-    ts.isBreakStatement(stmt) ||
-    ts.isContinueStatement(stmt)
+    ts.isContinueStatement(stmt) ||
+    (ts.isBreakStatement(stmt) && !stmt.label)
   ) {
     return true;
   }
@@ -327,9 +338,6 @@ function statementAlwaysExits(stmt) {
         statementAlwaysExits(stmt.thenStatement) &&
         statementAlwaysExits(stmt.elseStatement)
     );
-  }
-  if (ts.isLabeledStatement(stmt)) {
-    return statementAlwaysExits(stmt.statement);
   }
   return false;
 }
@@ -428,26 +436,6 @@ function isInTypePosition(node) {
   return false;
 }
 
-function isShorthandAssignmentTarget(shorthandNode) {
-  let cur = shorthandNode.parent;
-  while (cur && (ts.isObjectLiteralExpression(cur) || ts.isArrayLiteralExpression(cur) || ts.isParenthesizedExpression(cur) || ts.isPropertyAssignment(cur) || ts.isSpreadAssignment(cur) || ts.isSpreadElement(cur))) {
-    const parent = cur.parent;
-    if (
-      parent &&
-      ts.isBinaryExpression(parent) &&
-      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      parent.left === cur
-    ) {
-      return true;
-    }
-    if (parent && (ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === cur) {
-      return true;
-    }
-    cur = parent;
-  }
-  return false;
-}
-
 function isNonReferenceIdentifierPosition(node) {
   const parent = node.parent;
   if (!parent) return false;
@@ -458,9 +446,6 @@ function isNonReferenceIdentifierPosition(node) {
   // Property names (`obj.process`, `{ process: 1 }`, class members, enum members)
   if (ts.isPropertyAccessExpression(parent) && parent.name === node) return true;
   if (ts.isPropertyAssignment(parent) && parent.name === node) return true;
-  if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) {
-    return isShorthandAssignmentTarget(parent);
-  }
   if (
     (ts.isMethodDeclaration(parent) ||
       ts.isGetAccessorDeclaration(parent) ||
@@ -579,9 +564,9 @@ export function findUnguardedProcessAccesses(sourceText, fileName = 'bundle.js')
       // Update active guards for subsequent statements when `stmt` is an unconditional early-exit `if`
       if (ts.isIfStatement(stmt)) {
         if (statementAlwaysExits(stmt.thenStatement)) {
-          activeGuards = applyConditionToGuardState(activeGuards, stmt.expression, 'falsy');
+          activeGuards = applyConditionToGuardState(activeGuards, stmt.expression, 'falsy', shadowed);
         } else if (stmt.elseStatement && statementAlwaysExits(stmt.elseStatement)) {
-          activeGuards = applyConditionToGuardState(activeGuards, stmt.expression, 'truthy');
+          activeGuards = applyConditionToGuardState(activeGuards, stmt.expression, 'truthy', shadowed);
         }
       }
     }
@@ -683,10 +668,10 @@ export function findUnguardedProcessAccesses(sourceText, fileName = 'bundle.js')
     // 5. `if (cond) thenStmt else elseStmt`
     if (ts.isIfStatement(node)) {
       visit(node.expression, guardState, shadowed);
-      const thenGuards = applyConditionToGuardState(guardState, node.expression, 'truthy');
+      const thenGuards = applyConditionToGuardState(guardState, node.expression, 'truthy', shadowed);
       visit(node.thenStatement, thenGuards, shadowed);
       if (node.elseStatement) {
-        const elseGuards = applyConditionToGuardState(guardState, node.expression, 'falsy');
+        const elseGuards = applyConditionToGuardState(guardState, node.expression, 'falsy', shadowed);
         visit(node.elseStatement, elseGuards, shadowed);
       }
       return;
@@ -695,27 +680,48 @@ export function findUnguardedProcessAccesses(sourceText, fileName = 'bundle.js')
     // 6. Ternary `cond ? whenTrue : whenFalse`
     if (ts.isConditionalExpression(node)) {
       visit(node.condition, guardState, shadowed);
-      const trueGuards = applyConditionToGuardState(guardState, node.condition, 'truthy');
-      const falseGuards = applyConditionToGuardState(guardState, node.condition, 'falsy');
+      const trueGuards = applyConditionToGuardState(guardState, node.condition, 'truthy', shadowed);
+      const falseGuards = applyConditionToGuardState(guardState, node.condition, 'falsy', shadowed);
       visit(node.whenTrue, trueGuards, shadowed);
       visit(node.whenFalse, falseGuards, shadowed);
       return;
     }
 
-    // 7. Short-circuit logical binary expressions (`&&`, `||`)
+    // 7. Short-circuit logical binary expressions (`&&`, `||`) and destructuring of `<root>.process`
     if (ts.isBinaryExpression(node)) {
       const op = node.operatorToken.kind;
       if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
         visit(node.left, guardState, shadowed);
-        const rhsGuards = applyConditionToGuardState(guardState, node.left, 'truthy');
+        const rhsGuards = applyConditionToGuardState(guardState, node.left, 'truthy', shadowed);
         visit(node.right, rhsGuards, shadowed);
         return;
       }
       if (op === ts.SyntaxKind.BarBarToken) {
         visit(node.left, guardState, shadowed);
-        const rhsGuards = applyConditionToGuardState(guardState, node.left, 'falsy');
+        const rhsGuards = applyConditionToGuardState(guardState, node.left, 'falsy', shadowed);
         visit(node.right, rhsGuards, shadowed);
         return;
+      }
+      if (op === ts.SyntaxKind.EqualsToken) {
+        const lhs = unwrapParens(node.left);
+        if (lhs && (ts.isObjectLiteralExpression(lhs) || ts.isArrayLiteralExpression(lhs))) {
+          const globalRoot = getGlobalProcessRoot(node.right);
+          if (globalRoot !== null && !guardState[globalRoot]) {
+            reportViolation(node.right, 'global-process-chain');
+          }
+        }
+      }
+    }
+
+    // 7b. Variable / binding destructuring of unguarded `<root>.process` (`const { env } = globalThis.process`)
+    if (
+      (ts.isVariableDeclaration(node) || ts.isBindingElement(node)) &&
+      node.initializer &&
+      (ts.isObjectBindingPattern(node.name) || ts.isArrayBindingPattern(node.name))
+    ) {
+      const globalRoot = getGlobalProcessRoot(node.initializer);
+      if (globalRoot !== null && !guardState[globalRoot]) {
+        reportViolation(node.initializer, 'global-process-chain');
       }
     }
 
