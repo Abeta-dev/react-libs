@@ -1,6 +1,6 @@
 # DESIGN.md — Design System & Craft Specification
 
-> **@abeta.dev Design System Architecture (`v0.37.0`)**  
+> **@abeta.dev Design System Architecture (`v0.38.0`)**  
 > **Source of Truth:** `packages/ui/src/styles/theme.css`, `packages/ui/src/styles/tokens-base.css`, `src/styles/theme.css`, `src/styles/tokens-base.css`, & `src/styles/tailwind-bundle.css`  
 > **Foundation:** React 19 / 18, Tailwind CSS v4 (`@theme inline` & `@theme default inline`), Zero-Dependency Native Primitives + Base UI (`@base-ui/react`)  
 > **Standards Compliance:** WCAG 2.2 AA (`>= 4.5:1` solid & tinted surfaces across Light and Dark), Section 508, Impeccable Craft Guidelines

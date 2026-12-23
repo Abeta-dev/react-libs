@@ -9,9 +9,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@abeta.dev/core": "^0.37.0",
-    "@abeta.dev/india": "^0.37.0",
-    "@abeta.dev/ui": "^0.37.0",
+    "@abeta.dev/core": "^0.38.0",
+    "@abeta.dev/india": "^0.38.0",
+    "@abeta.dev/ui": "^0.38.0",
     "lucide-react": "^0.577.0",
     "next": "^15.3.0",
     "qrcode": "^1.5.4",

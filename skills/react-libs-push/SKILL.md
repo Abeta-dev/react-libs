@@ -1,9 +1,9 @@
 ---
 name: react-libs-push
-description: "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers with Window-client relay & IndexedDB fallback, pre-logout revocation, scoped cross-tab SSE Notification Inbox with reconnect delta reconciliation, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.37.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes."
+description: "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers with Window-client relay & IndexedDB fallback, pre-logout revocation, scoped cross-tab SSE Notification Inbox with reconnect delta reconciliation, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.38.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes."
 ---
 
-# `@abeta.dev/push` (`v0.37.0`) — Multi-Platform Web Push & Durable Inbox Skill
+# `@abeta.dev/push` (`v0.38.0`) — Multi-Platform Web Push & Durable Inbox Skill
 
 Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker push handlers, or a live Notification Inbox into React 18/19, Next.js App Router, or Vite apps backed by `Abeta-dev/sdui-bff@v0.6.0` and `Abeta-dev/go-app-kit@v0.11.0`.
 

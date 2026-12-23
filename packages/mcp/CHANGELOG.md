@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.38.0] - 2026-12-23
+
+### Changed
+- Lockstep `0.38.0` minor release alignment for `@abeta.dev/*` ecosystem (re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` reflecting the 100% zero-Radix `0.38.0` architecture: `0` `@radix-ui/*` peers, `1` optional `@base-ui/react` peer, `59` zero-dependency leaves across `74` standalone UI micro-bundles, native zero-dep `Toast`, and zero-cycle production imports).
+
 ## [0.37.0] - 2026-12-23
 
 ### Changed

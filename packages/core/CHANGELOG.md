@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.38.0] - 2026-12-23
+
+### Changed
+- Extracted `useOfflineQueue` shared TypeScript interfaces into internal sibling `src/hooks/offline-queue-types.ts` with 100% identical public type re-exports from `use-offline-queue.ts`, eliminating the `import type` cycle among `use-offline-queue.ts`, `offline-queue-engine.ts`, and `offline-queue-storage.ts` (`0` runtime and `0` type-only import cycles).
+- Lockstep `0.38.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+
 ## [0.37.0] - 2026-12-23
 
 ### Added

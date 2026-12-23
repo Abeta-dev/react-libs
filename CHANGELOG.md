@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.38.0] - 2026-12-23
 
 ### Changed
 - **`@abeta.dev/ui` & `@abeta.dev/talent` (Zero `@radix-ui/*` — Base UI Overlays & Native Zero-Dependency `Toast`):** Eliminated all 13 remaining `@radix-ui/react-*` packages across the entire repository (`0` Radix packages remain). Migrated `Dialog`, `Sheet`, `AlertDialog`, `Popover`, `Tooltip`, `HoverCard`, `DropdownMenu`, `ContextMenu`, `Menubar`, `NavigationMenu`, `Select`, `ScrollArea`, and `Slider` to a single optional `@base-ui/react` (`>=1.0.0 <2.0.0`) peer via a backward-compatible `asChild` + `render` adapter (`packages/ui/src/internal/base-ui-compat.tsx`), preserving existing DOM, `data-state`, ARIA, keyboard, and single-argument callback parity; replaced `@radix-ui/react-toast` with a zero-dependency accessible live-region `Toast` primitive (making `./toast` the 59th zero-dependency leaf subpath, requiring neither `@radix-ui/*` nor `@base-ui/react`); decoupled `Command` and `Drawer` declaration outputs from `@radix-ui/react-dialog`; replaced `@radix-ui/react-dialog` with `@base-ui/react` in `@abeta.dev/talent` and `examples/vite-react-19`; and deduplicated remaining legacy `src/components/ui/*` overlay/layout mirrors into thin re-exports.
+- **`@abeta.dev/core` & `@abeta.dev/analytics` (Zero Import Cycles):** Extracted internal type-only declarations into `packages/core/src/hooks/offline-queue-types.ts` and `packages/analytics/src/error-watchdog-types.ts` with 100% identical public type re-exports from `use-offline-queue.ts` and `error-watchdog.ts`, achieving `0` runtime cycles and `0` `import type` cycles across all production source files.
 
 ## [0.37.0] - 2026-12-23
 
