@@ -3,14 +3,16 @@
 import * as React from "react";
 import { Circle } from "lucide-react";
 
+import { useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
   useControllableState,
+  useEnabledRovingValues,
   useFormReset,
   useHasFormAncestor,
+  useHiddenInputSync,
   VISUALLY_HIDDEN_INPUT_STYLE,
 } from "../lib/primitive-utils";
-import { useComposedRefs } from "../lib/slot";
 import { cn } from "../lib/utils";
 
 export interface RadioGroupProps
@@ -23,6 +25,8 @@ export interface RadioGroupProps
   onValueChange?: ((value: string) => void) | undefined;
   /** Form field name submitted with the selected radio value. */
   name?: string | undefined;
+  /** External `<form>` ID when rendered outside a `<form>` ancestor. */
+  form?: string | undefined;
   /** When `true`, indicates that the user must select a radio option before submitting. */
   required?: boolean | undefined;
   /** Disables all radio items in the group. */
@@ -36,16 +40,20 @@ export interface RadioGroupProps
 }
 
 interface RadioGroupContextValue {
+  groupId: string;
   name?: string | undefined;
+  form?: string | undefined;
   required: boolean;
   disabled: boolean;
   value: string | undefined;
+  defaultValue: string | undefined;
   onValueChange: (value: string) => void;
   dir?: "ltr" | "rtl" | undefined;
   orientation?: "horizontal" | "vertical" | undefined;
   loop: boolean;
-  firstEnabledValue: string | null;
-  registerFirstEnabled: (value: string) => void;
+  activeTabStop: string | null;
+  hasSyncedItems: boolean;
+  syncEnabledValues: () => void;
   groupRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -58,6 +66,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
     {
       className,
       name,
+      form,
       required = false,
       disabled = false,
       value: valueProp,
@@ -70,6 +79,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
     },
     ref
   ) => {
+    const groupId = React.useId();
     const [value, setValue] = useControllableState<string | undefined>({
       prop: valueProp,
       defaultProp: defaultValue,
@@ -80,19 +90,23 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
       },
     });
 
-    const [firstEnabledValue, setFirstEnabledValue] = React.useState<
-      string | null
-    >(null);
     const groupRef = React.useRef<HTMLDivElement | null>(null);
-    const composedRef = useComposedRefs(ref, groupRef);
+    const composedRef = useComposedRef(ref, groupRef);
+    const { enabledValues, syncEnabledValues } = useEnabledRovingValues(
+      groupRef,
+      '[role="radio"]',
+      "data-abeta-radio-group",
+      groupId
+    );
 
-    useFormReset(groupRef, valueProp === undefined, () => {
-      setValue(defaultValue);
-    });
-
-    const registerFirstEnabled = React.useCallback((itemValue: string) => {
-      setFirstEnabledValue((prev) => prev ?? itemValue);
-    }, []);
+    useFormReset(
+      groupRef,
+      valueProp === undefined,
+      () => {
+        setValue(defaultValue);
+      },
+      form
+    );
 
     const handleValueChange = React.useCallback(
       (nextValue: string) => {
@@ -101,31 +115,45 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
       [setValue]
     );
 
+    const hasSyncedItems = enabledValues.length > 0;
+    const activeTabStop =
+      value !== undefined && enabledValues.includes(value)
+        ? value
+        : (enabledValues.at(0) ?? null);
+
     const contextValue = React.useMemo<RadioGroupContextValue>(
       () => ({
+        groupId,
         name,
+        form,
         required,
         disabled,
         value,
+        defaultValue,
         onValueChange: handleValueChange,
         dir,
         orientation,
         loop,
-        firstEnabledValue,
-        registerFirstEnabled,
+        activeTabStop,
+        hasSyncedItems,
+        syncEnabledValues,
         groupRef,
       }),
       [
+        groupId,
         name,
+        form,
         required,
         disabled,
         value,
+        defaultValue,
         handleValueChange,
         dir,
         orientation,
         loop,
-        firstEnabledValue,
-        registerFirstEnabled,
+        activeTabStop,
+        hasSyncedItems,
+        syncEnabledValues,
       ]
     );
 
@@ -189,6 +217,7 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
       value,
       disabled,
       required,
+      form: formProp,
       onClick,
       onKeyDown,
       tabIndex: tabIndexProp,
@@ -200,26 +229,40 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
     const checked = context?.value === value;
     const isDisabled = Boolean(context?.disabled || disabled);
     const isRequired = Boolean(context?.required || required);
+    const resolvedForm = formProp ?? context?.form;
     const dataState = checked ? "checked" : "unchecked";
 
     const buttonRef = React.useRef<HTMLButtonElement | null>(null);
-    const composedRef = useComposedRefs(ref, buttonRef);
-    const isFormControl = useHasFormAncestor(buttonRef, context?.name);
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+    const composedRef = useComposedRef(ref, buttonRef);
+    const isFormControl = useHasFormAncestor(
+      buttonRef,
+      context?.name,
+      resolvedForm
+    );
 
+    const syncEnabledValues = context?.syncEnabledValues;
     React.useEffect(() => {
-      if (!isDisabled && context) {
-        context.registerFirstEnabled(value);
-      }
-    }, [isDisabled, context, value]);
+      syncEnabledValues?.();
+      return () => {
+        syncEnabledValues?.();
+      };
+    }, [syncEnabledValues, value, isDisabled]);
+
+    useHiddenInputSync(inputRef, {
+      active: isFormControl,
+      checked,
+      defaultChecked: context?.defaultValue === value,
+      formAttr: resolvedForm,
+    });
 
     let computedTabIndex = tabIndexProp;
     if (computedTabIndex === undefined && !isDisabled) {
-      const isDefaultTabStop =
-        context !== null &&
-        context.value === undefined &&
-        (context.firstEnabledValue === null ||
-          context.firstEnabledValue === value);
-      computedTabIndex = checked || isDefaultTabStop ? 0 : -1;
+      if (context?.hasSyncedItems) {
+        computedTabIndex = context.activeTabStop === value ? 0 : -1;
+      } else {
+        computedTabIndex = checked || context?.value === undefined ? 0 : -1;
+      }
     }
 
     return (
@@ -232,7 +275,10 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
           data-state={dataState}
           data-disabled={isDisabled ? "" : undefined}
           data-value={value}
+          data-roving-value={value}
+          data-abeta-radio-group={context?.groupId}
           value={value}
+          form={resolvedForm}
           disabled={isDisabled}
           tabIndex={computedTabIndex}
           className={cn(
@@ -272,6 +318,10 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
                 event.key,
                 {
                   selector: '[role="radio"]',
+                  scope: {
+                    attr: "data-abeta-radio-group",
+                    value: context.groupId,
+                  },
                   orientation: context.orientation,
                   dir: context.dir,
                   loop: context.loop,
@@ -299,15 +349,17 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
               "data-[state=checked]:scale-100 data-[state=checked]:opacity-100"
             )}
           >
-            <Circle className="h-2.5 w-2.5 fill-primary" />
+            <Circle aria-hidden="true" className="h-2.5 w-2.5 fill-primary" />
           </RadioGroupIndicator>
         </button>
         {isFormControl && (
           <input
+            ref={inputRef}
             type="radio"
             aria-hidden="true"
             tabIndex={-1}
             name={context?.name}
+            form={resolvedForm}
             value={value}
             checked={checked}
             required={isRequired}

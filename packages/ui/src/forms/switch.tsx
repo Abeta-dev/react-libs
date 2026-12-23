@@ -2,13 +2,14 @@
 
 import * as React from "react";
 
+import { Slot, useComposedRef } from "../internal/slot";
 import {
   useControllableState,
   useFormReset,
   useHasFormAncestor,
+  useHiddenInputSync,
   VISUALLY_HIDDEN_INPUT_STYLE,
 } from "../lib/primitive-utils";
-import { Slot, useComposedRefs } from "../lib/slot";
 import { cn } from "../lib/utils";
 
 export interface SwitchProps
@@ -58,9 +59,11 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       disabled,
       required,
       name,
+      form,
       value = "on",
       asChild = false,
       onClick,
+      children,
       ...props
     },
     ref
@@ -72,51 +75,103 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     });
 
     const buttonRef = React.useRef<HTMLButtonElement | null>(null);
-    const composedRef = useComposedRefs(ref, buttonRef);
-    const isFormControl = useHasFormAncestor(buttonRef, name);
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+    const composedRef = useComposedRef(ref, buttonRef);
+    const isFormControl = useHasFormAncestor(buttonRef, name, form);
 
-    useFormReset(buttonRef, checkedProp === undefined, () => {
-      setChecked(defaultChecked);
+    useFormReset(
+      buttonRef,
+      checkedProp === undefined,
+      () => {
+        setChecked(defaultChecked);
+      },
+      form
+    );
+
+    useHiddenInputSync(inputRef, {
+      active: isFormControl,
+      checked,
+      defaultChecked,
+      formAttr: form,
     });
 
     const state = checked ? "checked" : "unchecked";
-    const Comp = asChild ? Slot : "button";
+    const thumb = (
+      <SwitchThumb
+        data-state={state}
+        data-disabled={disabled ? "" : undefined}
+      />
+    );
 
-    return (
-      <>
-        <Comp
-          type={asChild ? undefined : "button"}
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      onClick?.(event);
+      if (!event.defaultPrevented && !disabled) {
+        setChecked(!checked);
+      }
+    };
+
+    const sharedClassName = cn(
+      "peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']",
+      className
+    );
+
+    let triggerElement: React.ReactElement;
+    if (asChild && React.isValidElement<{ children?: React.ReactNode }>(children)) {
+      triggerElement = (
+        <Slot
+          ref={composedRef as React.Ref<HTMLElement>}
+          role="switch"
+          aria-checked={checked}
+          aria-required={required}
+          aria-disabled={disabled || undefined}
+          data-state={state}
+          data-disabled={disabled ? "" : undefined}
+          className={sharedClassName}
+          onClick={
+            handleClick as unknown as React.MouseEventHandler<HTMLElement>
+          }
+          {...(props as React.ComponentPropsWithoutRef<typeof Slot>)}
+        >
+          {React.cloneElement(
+            children,
+            undefined,
+            children.props.children ?? thumb
+          )}
+        </Slot>
+      );
+    } else {
+      triggerElement = (
+        <button
+          type="button"
           role="switch"
           aria-checked={checked}
           aria-required={required}
           data-state={state}
           data-disabled={disabled ? "" : undefined}
-          disabled={asChild ? undefined : disabled}
+          disabled={disabled}
           value={value}
-          className={cn(
-            "peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']",
-            className
-          )}
-          onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-            onClick?.(event);
-            if (!event.defaultPrevented && !disabled) {
-              setChecked(!checked);
-            }
-          }}
+          form={form}
+          className={sharedClassName}
+          onClick={handleClick}
           {...props}
           ref={composedRef}
         >
-          <SwitchThumb
-            data-state={state}
-            data-disabled={disabled ? "" : undefined}
-          />
-        </Comp>
+          {children ?? thumb}
+        </button>
+      );
+    }
+
+    return (
+      <>
+        {triggerElement}
         {isFormControl && (
           <input
+            ref={inputRef}
             type="checkbox"
             aria-hidden="true"
             tabIndex={-1}
             name={name}
+            form={form}
             value={value}
             checked={checked}
             required={required}

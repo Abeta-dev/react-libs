@@ -1,5 +1,7 @@
+"use client";
+
 import * as React from "react"
-import { Slot } from "../lib/slot"
+import { Slot } from "../internal/slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "../lib/utils"

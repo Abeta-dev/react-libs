@@ -3,14 +3,14 @@
 import * as React from "react";
 import { Check, Minus } from "lucide-react";
 
+import { useComposedRef } from "../internal/slot";
 import {
   useControllableState,
   useFormReset,
   useHasFormAncestor,
-  useIsoLayoutEffect,
+  useHiddenInputSync,
   VISUALLY_HIDDEN_INPUT_STYLE,
 } from "../lib/primitive-utils";
-import { useComposedRefs } from "../lib/slot";
 import { cn } from "../lib/utils";
 
 export type CheckedState = boolean | "indeterminate";
@@ -74,6 +74,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
       disabled,
       required,
       name,
+      form,
       value = "on",
       onClick,
       onKeyDown,
@@ -89,22 +90,29 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
 
     const buttonRef = React.useRef<HTMLButtonElement | null>(null);
     const inputRef = React.useRef<HTMLInputElement | null>(null);
-    const composedRef = useComposedRefs(ref, buttonRef);
-    const isFormControl = useHasFormAncestor(buttonRef, name);
+    const composedRef = useComposedRef(ref, buttonRef);
+    const isFormControl = useHasFormAncestor(buttonRef, name, form);
 
-    useFormReset(buttonRef, checkedProp === undefined, () => {
-      setChecked(defaultChecked);
-    });
+    useFormReset(
+      buttonRef,
+      checkedProp === undefined,
+      () => {
+        setChecked(defaultChecked);
+      },
+      form
+    );
 
     const isIndeterminate = checked === "indeterminate";
     const isChecked = checked === true;
     const dataState = resolveDataState(checked);
 
-    useIsoLayoutEffect(() => {
-      if (inputRef.current) {
-        inputRef.current.indeterminate = isIndeterminate;
-      }
-    }, [isIndeterminate]);
+    useHiddenInputSync(inputRef, {
+      active: isFormControl,
+      checked: isChecked,
+      defaultChecked: defaultChecked === true,
+      indeterminate: isIndeterminate,
+      formAttr: form,
+    });
 
     return (
       <>
@@ -118,6 +126,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
           data-disabled={disabled ? "" : undefined}
           disabled={disabled}
           value={value}
+          form={form}
           className={cn(
             "peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background",
             // Smooth bg colour transition on check/uncheck
@@ -158,12 +167,14 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
           >
             {/* Check shown for checked state */}
             <Check
+              aria-hidden="true"
               data-state={dataState}
               className="h-3 w-3 data-[state=indeterminate]:hidden"
               strokeWidth={3}
             />
             {/* Minus shown for indeterminate state — hidden by default */}
             <Minus
+              aria-hidden="true"
               data-state={dataState}
               className="hidden h-3 w-3 data-[state=indeterminate]:block"
               strokeWidth={3}
@@ -177,6 +188,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
             aria-hidden="true"
             tabIndex={-1}
             name={name}
+            form={form}
             value={value}
             checked={isChecked}
             required={required}

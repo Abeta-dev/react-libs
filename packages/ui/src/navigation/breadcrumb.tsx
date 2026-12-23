@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react"
-import { Slot } from "../lib/slot"
+import { Slot } from "../internal/slot"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
 
 import { cn } from "../lib/utils"

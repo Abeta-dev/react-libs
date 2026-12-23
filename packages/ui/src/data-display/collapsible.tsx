@@ -3,13 +3,16 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 
+import { Slot } from "../internal/slot";
 import { useControllableState } from "../lib/primitive-utils";
-import { Slot } from "../lib/slot";
 import { cn } from "../lib/utils";
 
-// ── Keyframes injection (shared with accordion) ───────────────────────────────
+// ── Keyframes injection (lazy client effect, prefers-reduced-motion safe) ─────
 const COLLAPSIBLE_STYLE_ID = "collapsible-animations";
-if (typeof document !== "undefined" && !document.getElementById(COLLAPSIBLE_STYLE_ID)) {
+
+function ensureCollapsibleStyles(): void {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(COLLAPSIBLE_STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = COLLAPSIBLE_STYLE_ID;
   style.textContent = `
@@ -26,6 +29,12 @@ if (typeof document !== "undefined" && !document.getElementById(COLLAPSIBLE_STYL
     }
     [data-radix-collapsible-content][data-state=closed] {
       animation: collapsible-up 0.2s ease-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-radix-collapsible-content][data-state=open],
+      [data-radix-collapsible-content][data-state=closed] {
+        animation: none;
+      }
     }
   `;
   document.head.appendChild(style);
@@ -67,6 +76,10 @@ const Collapsible = React.forwardRef<HTMLDivElement, CollapsibleProps>(
     },
     ref
   ) => {
+    React.useEffect(() => {
+      ensureCollapsibleStyles();
+    }, []);
+
     const [open, setOpen] = useControllableState<boolean>({
       prop: openProp,
       defaultProp: defaultOpen,
@@ -125,6 +138,7 @@ const CollapsibleTrigger = React.forwardRef<
       type={asChild ? undefined : type}
       aria-controls={context?.contentId}
       aria-expanded={open}
+      aria-disabled={asChild && isDisabled ? true : undefined}
       data-state={open ? "open" : "closed"}
       data-disabled={isDisabled ? "" : undefined}
       disabled={asChild ? undefined : isDisabled}
@@ -218,7 +232,10 @@ function CollapsibleCardTrigger({
       {...props}
     >
       {children}
-      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+      <ChevronDown
+        aria-hidden="true"
+        className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
+      />
     </CollapsibleTrigger>
   );
 }

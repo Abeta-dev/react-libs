@@ -3,8 +3,13 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
-import { useIsoLayoutEffect } from "../lib/primitive-utils";
+import { Slot } from "../internal/slot";
 import { cn } from "../lib/utils";
+
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export type ImageLoadingStatus = "idle" | "loading" | "loaded" | "error";
 
@@ -14,6 +19,54 @@ interface AvatarContextValue {
 }
 
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
+
+function useImageLoadingStatus(
+  src: string | Blob | undefined,
+  referrerPolicy: React.HTMLAttributeReferrerPolicy | undefined,
+  crossOrigin: React.ImgHTMLAttributes<HTMLImageElement>["crossOrigin"]
+): ImageLoadingStatus {
+  const [loadingStatus, setLoadingStatus] =
+    React.useState<ImageLoadingStatus>("idle");
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof src !== "string" || src.trim() === "") {
+      setLoadingStatus("error");
+      return;
+    }
+
+    let isMounted = true;
+    const image = new window.Image();
+
+    const updateStatus = (status: ImageLoadingStatus) => () => {
+      if (!isMounted) return;
+      setLoadingStatus(status);
+    };
+
+    setLoadingStatus("loading");
+    image.onload = updateStatus("loaded");
+    image.onerror = updateStatus("error");
+
+    if (referrerPolicy) {
+      image.referrerPolicy = referrerPolicy;
+    }
+    if (typeof crossOrigin === "string") {
+      image.crossOrigin = crossOrigin;
+    }
+    image.src = src;
+
+    if (image.complete && image.naturalWidth > 0) {
+      setLoadingStatus("loaded");
+    }
+
+    return () => {
+      isMounted = false;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [src, referrerPolicy, crossOrigin]);
+
+  return loadingStatus;
+}
 
 // ── Size CVA ──────────────────────────────────────────────────────────────────
 const avatarVariants = cva(
@@ -33,12 +86,15 @@ const avatarVariants = cva(
 );
 
 export interface AvatarProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof avatarVariants> {}
+  extends React.ComponentPropsWithoutRef<"span">,
+    VariantProps<typeof avatarVariants> {
+  /** Render props onto the single child element instead of a `<span>`. */
+  asChild?: boolean | undefined;
+}
 
 // ── Avatar root ────────────────────────────────────────────────────────────────
 const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
-  ({ className, size, ...props }, ref) => {
+  ({ className, size, asChild = false, ...props }, ref) => {
     const [imageLoadingStatus, setImageLoadingStatus] =
       React.useState<ImageLoadingStatus>("idle");
 
@@ -50,10 +106,13 @@ const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
       [imageLoadingStatus]
     );
 
+    const Comp = asChild ? Slot : "span";
+
     return (
       <AvatarContext.Provider value={contextValue}>
-        <span
+        <Comp
           ref={ref}
+          data-slot="avatar"
           className={cn(avatarVariants({ size }), className)}
           {...props}
         />
@@ -63,55 +122,12 @@ const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
 );
 Avatar.displayName = "Avatar";
 
-function useImageLoadingStatus(
-  src: string | Blob | undefined,
-  referrerPolicy?: React.HTMLAttributeReferrerPolicy | undefined,
-  crossOrigin?: React.ImgHTMLAttributes<HTMLImageElement>["crossOrigin"]
-): ImageLoadingStatus {
-  const [loadingStatus, setLoadingStatus] =
-    React.useState<ImageLoadingStatus>("idle");
-
-  useIsoLayoutEffect(() => {
-    if (!src || typeof src !== "string") {
-      setLoadingStatus("error");
-      return undefined;
-    }
-
-    let isMounted = true;
-    const image = new window.Image();
-
-    const updateStatus = (status: ImageLoadingStatus) => () => {
-      if (!isMounted) return;
-      setLoadingStatus(status);
-    };
-
-    setLoadingStatus("loading");
-    image.onload = updateStatus("loaded");
-    image.onerror = updateStatus("error");
-    if (referrerPolicy) {
-      image.referrerPolicy = referrerPolicy;
-    }
-    if (crossOrigin !== undefined) {
-      image.crossOrigin = crossOrigin;
-    }
-    image.src = src;
-
-    if (image.complete && image.naturalWidth > 0) {
-      setLoadingStatus("loaded");
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [src, referrerPolicy, crossOrigin]);
-
-  return loadingStatus;
-}
-
 export interface AvatarImageProps
-  extends React.ImgHTMLAttributes<HTMLImageElement> {
-  /** Callback invoked when the image loading state transitions. */
+  extends React.ComponentPropsWithoutRef<"img"> {
+  /** Callback invoked whenever the image loading status transitions. */
   onLoadingStatusChange?: ((status: ImageLoadingStatus) => void) | undefined;
+  /** Render props onto the single child element instead of an `<img>`. */
+  asChild?: boolean | undefined;
 }
 
 // ── AvatarImage ───────────────────────────────────────────────────────────────
@@ -120,38 +136,69 @@ const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
     {
       className,
       src,
+      alt,
       referrerPolicy,
       crossOrigin,
       onLoadingStatusChange,
-      alt = "",
+      asChild = false,
       ...props
     },
     ref
   ) => {
     const context = React.useContext(AvatarContext);
-    const loadingStatus = useImageLoadingStatus(src, referrerPolicy, crossOrigin);
-    const handleStatusChangeRef = React.useRef(onLoadingStatusChange);
+    const onContextStatusChange = context?.onImageLoadingStatusChange;
+    const imageLoadingStatus = useImageLoadingStatus(
+      src,
+      referrerPolicy,
+      crossOrigin
+    );
 
-    useIsoLayoutEffect(() => {
-      handleStatusChangeRef.current = onLoadingStatusChange;
-    }, [onLoadingStatusChange]);
+    const onLoadingStatusChangeRef = React.useRef(onLoadingStatusChange);
 
-    useIsoLayoutEffect(() => {
-      if (loadingStatus !== "idle") {
-        handleStatusChangeRef.current?.(loadingStatus);
-        context?.onImageLoadingStatusChange(loadingStatus);
+    useIsomorphicLayoutEffect(() => {
+      onLoadingStatusChangeRef.current = onLoadingStatusChange;
+    });
+
+    useIsomorphicLayoutEffect(() => {
+      return () => {
+        onContextStatusChange?.("idle");
+      };
+    }, [onContextStatusChange]);
+
+    useIsomorphicLayoutEffect(() => {
+      if (imageLoadingStatus !== "idle") {
+        onLoadingStatusChangeRef.current?.(imageLoadingStatus);
+        onContextStatusChange?.(imageLoadingStatus);
       }
-    }, [loadingStatus, context]);
+    }, [imageLoadingStatus, onContextStatusChange]);
 
-    if (loadingStatus !== "loaded") {
+    if (imageLoadingStatus !== "loaded") {
       return null;
+    }
+
+    if (asChild) {
+      return (
+        <Slot
+          ref={ref}
+          data-slot="avatar-image"
+          className={cn("aspect-square h-full w-full object-cover", className)}
+          {...({
+            ...(src !== undefined ? { src } : {}),
+            ...(alt !== undefined ? { alt } : {}),
+            ...(referrerPolicy !== undefined ? { referrerPolicy } : {}),
+            ...(crossOrigin !== undefined ? { crossOrigin } : {}),
+            ...props,
+          } as React.ComponentPropsWithoutRef<typeof Slot>)}
+        />
+      );
     }
 
     return (
       <img
         ref={ref}
+        data-slot="avatar-image"
         src={src}
-        alt={alt}
+        alt={alt ?? ""}
         referrerPolicy={referrerPolicy}
         crossOrigin={crossOrigin}
         className={cn("aspect-square h-full w-full object-cover", className)}
@@ -163,37 +210,50 @@ const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
 AvatarImage.displayName = "AvatarImage";
 
 export interface AvatarFallbackProps
-  extends React.HTMLAttributes<HTMLSpanElement> {
-  /** Optional delay in milliseconds before rendering the fallback to avoid flash. */
+  extends React.ComponentPropsWithoutRef<"span"> {
+  /** Delay in milliseconds before rendering the fallback while an image loads. */
   delayMs?: number | undefined;
+  /** Render props onto the single child element instead of a `<span>`. */
+  asChild?: boolean | undefined;
 }
 
 // ── AvatarFallback ────────────────────────────────────────────────────────────
 // Font-size inherits from the Avatar root's size token (text-xs → text-lg)
 const AvatarFallback = React.forwardRef<HTMLSpanElement, AvatarFallbackProps>(
-  ({ className, delayMs, ...props }, ref) => {
+  ({ className, delayMs, asChild = false, ...props }, ref) => {
     const context = React.useContext(AvatarContext);
-    const [canRender, setCanRender] = React.useState(
-      delayMs === undefined || delayMs <= 0
-    );
+    const hasValidDelay =
+      typeof delayMs === "number" && Number.isFinite(delayMs) && delayMs > 0;
+    const [canRender, setCanRender] = React.useState(!hasValidDelay);
 
     React.useEffect(() => {
-      if (delayMs === undefined || delayMs <= 0) {
+      if (!hasValidDelay) {
         setCanRender(true);
-        return undefined;
+        return;
       }
-      setCanRender(false);
-      const timerId = window.setTimeout(() => setCanRender(true), delayMs);
-      return () => window.clearTimeout(timerId);
-    }, [delayMs]);
 
-    if (!canRender || context?.imageLoadingStatus === "loaded") {
+      setCanRender(false);
+      const clampedDelay = Math.min(delayMs, MAX_TIMEOUT_MS);
+      const timerId = window.setTimeout(() => {
+        setCanRender(true);
+      }, clampedDelay);
+
+      return () => {
+        window.clearTimeout(timerId);
+      };
+    }, [delayMs, hasValidDelay]);
+
+    const imageLoadingStatus = context?.imageLoadingStatus ?? "idle";
+    if (!canRender || imageLoadingStatus === "loaded") {
       return null;
     }
 
+    const Comp = asChild ? Slot : "span";
+
     return (
-      <span
+      <Comp
         ref={ref}
+        data-slot="avatar-fallback"
         className={cn(
           "flex h-full w-full items-center justify-center rounded-full",
           "bg-muted font-medium text-muted-foreground select-none",

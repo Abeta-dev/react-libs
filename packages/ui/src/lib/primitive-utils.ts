@@ -17,6 +17,8 @@ export interface UseControllableStateParams<T> {
 
 /**
  * Controlled / uncontrolled state helper matching Radix `useControllableState`.
+ * In controlled mode, `valueRef` strictly reflects the committed `prop` so a
+ * parent rejecting a state change never locks up subsequent `onChange` calls.
  */
 export function useControllableState<T>({
   prop,
@@ -47,9 +49,9 @@ export function useControllableState<T>({
 
       if (!Object.is(nextValue, current)) {
         if (!isControlled) {
+          valueRef.current = nextValue;
           setUncontrolledProp(nextValue);
         }
-        valueRef.current = nextValue;
         onChangeRef.current?.(nextValue);
       }
     },
@@ -59,11 +61,38 @@ export function useControllableState<T>({
   return [value, setValue];
 }
 
+export interface RovingScopeMatch {
+  attr: string;
+  value: string;
+}
+
 export interface RovingFocusOptions {
   selector: string;
   orientation?: "horizontal" | "vertical" | undefined;
   dir?: "ltr" | "rtl" | undefined;
   loop?: boolean | undefined;
+  /**
+   * Whether to skip elements with `aria-disabled="true"`. Defaults to `true`.
+   * Set to `false` for Accordion triggers where an open non-collapsible header
+   * carries `aria-disabled="true"` yet must remain keyboard-reachable.
+   */
+  skipAriaDisabled?: boolean | undefined;
+  /** Restricts matching elements to those whose attribute equals `value` (isolates nested widgets without CSS selector interpolation). */
+  scope?: RovingScopeMatch | undefined;
+}
+
+/**
+ * Returns true if an element or any ancestor is hidden or inert and therefore
+ * must be skipped by roving keyboard focus.
+ */
+export function isElementHiddenOrInert(el: HTMLElement): boolean {
+  return (
+    el.hidden ||
+    el.hasAttribute("hidden") ||
+    el.hasAttribute("inert") ||
+    el.getAttribute("aria-hidden") === "true" ||
+    el.closest("[hidden], [inert]") !== null
+  );
 }
 
 function resolveDelta(
@@ -105,8 +134,8 @@ function computeNextRovingIndex(
 }
 
 /**
- * Computes and focuses the next enabled element inside a roving focus group.
- * Returns the newly focused element, or `null` if the key is not handled.
+ * Computes and focuses the next enabled, visible element inside a roving focus
+ * group. Returns the newly focused element, or `null` if the key is not handled.
  */
 export function moveRovingFocus(
   container: HTMLElement | null,
@@ -118,12 +147,22 @@ export function moveRovingFocus(
   const direction = resolveDelta(key, options.orientation, options.dir);
   if (!direction) return null;
 
+  const skipAriaDisabled = options.skipAriaDisabled !== false;
+  const scope = options.scope;
   const items = Array.from(
     container.querySelectorAll<HTMLElement>(options.selector)
-  ).filter(
-    (el) =>
-      !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true"
-  );
+  ).filter((el) => {
+    if (scope && el.getAttribute(scope.attr) !== scope.value) {
+      return false;
+    }
+    if (el.hasAttribute("disabled") || el.hasAttribute("data-disabled")) {
+      return false;
+    }
+    if (skipAriaDisabled && el.getAttribute("aria-disabled") === "true") {
+      return false;
+    }
+    return !isElementHiddenOrInert(el);
+  });
 
   if (items.length === 0) return null;
 
@@ -143,13 +182,91 @@ export function moveRovingFocus(
 }
 
 /**
- * Listens for native ancestor `<form>` reset events so uncontrolled form
+ * Tracks the DOM-ordered list of enabled, visible item values (`data-roving-value`)
+ * inside a roving focus container so disabling or unmounting the active/first item
+ * immediately promotes the next enabled item to `tabIndex={0}` without traps.
+ */
+export function useEnabledRovingValues(
+  containerRef: React.RefObject<HTMLElement | null>,
+  selector: string,
+  scopeAttr?: string | undefined,
+  scopeValue?: string | undefined
+): {
+  enabledValues: readonly string[];
+  syncEnabledValues: () => void;
+} {
+  const [enabledValues, setEnabledValues] = React.useState<readonly string[]>(
+    []
+  );
+  const [syncTick, setSyncTick] = React.useState(0);
+
+  const syncEnabledValues = React.useCallback(() => {
+    setSyncTick((tick) => tick + 1);
+  }, []);
+
+  useIsoLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const next = Array.from(container.querySelectorAll<HTMLElement>(selector))
+      .filter((el) => {
+        if (
+          scopeAttr !== undefined &&
+          scopeValue !== undefined &&
+          el.getAttribute(scopeAttr) !== scopeValue
+        ) {
+          return false;
+        }
+        return (
+          !el.hasAttribute("disabled") &&
+          !el.hasAttribute("data-disabled") &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          !isElementHiddenOrInert(el)
+        );
+      })
+      .map((el) => el.getAttribute("data-roving-value"))
+      .filter((v): v is string => v !== null);
+
+    setEnabledValues((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every((item, idx) => item === next.at(idx))
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [containerRef, selector, scopeAttr, scopeValue, syncTick]);
+
+  return { enabledValues, syncEnabledValues };
+}
+
+/**
+ * Resolves the `<form>` associated with a control via either an explicit HTML
+ * `form` attribute ID or nearest `<form>` ancestor.
+ */
+export function resolveAssociatedForm(
+  element: HTMLElement | null,
+  formAttr?: string | undefined
+): HTMLFormElement | null {
+  if (formAttr && typeof document !== "undefined") {
+    const target = document.getElementById(formAttr);
+    if (target && target.tagName === "FORM") {
+      return target as HTMLFormElement;
+    }
+  }
+  return element?.closest("form") ?? null;
+}
+
+/**
+ * Listens for native associated `<form>` reset events so uncontrolled form
  * controls restore their initial default value.
  */
 export function useFormReset(
   elementRef: React.RefObject<HTMLElement | null>,
   enabled: boolean,
-  onReset: () => void
+  onReset: () => void,
+  formAttr?: string | undefined
 ): void {
   const onResetRef = React.useRef(onReset);
   useIsoLayoutEffect(() => {
@@ -158,7 +275,7 @@ export function useFormReset(
 
   React.useEffect(() => {
     if (!enabled) return undefined;
-    const form = elementRef.current?.closest("form");
+    const form = resolveAssociatedForm(elementRef.current, formAttr);
     if (!form) return undefined;
     const handleReset = () => {
       onResetRef.current();
@@ -167,25 +284,81 @@ export function useFormReset(
     return () => {
       form.removeEventListener("reset", handleReset);
     };
-  }, [elementRef, enabled]);
+  }, [elementRef, enabled, formAttr]);
 }
 
 /**
- * Tracks whether a custom form button sits inside a `<form>` element
+ * Keeps a visually hidden native `<input type="checkbox|radio">` synchronized
+ * with React state across both initial `defaultChecked` and native `<form>.reset()`
+ * (including when the control is already at `defaultChecked={true}` or controlled).
+ */
+export function useHiddenInputSync(
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  {
+    active,
+    checked,
+    defaultChecked,
+    indeterminate = false,
+    formAttr,
+  }: {
+    active: boolean;
+    checked: boolean;
+    defaultChecked: boolean;
+    indeterminate?: boolean | undefined;
+    formAttr?: string | undefined;
+  }
+): void {
+  const stateRef = React.useRef({ checked, defaultChecked, indeterminate });
+  useIsoLayoutEffect(() => {
+    stateRef.current = { checked, defaultChecked, indeterminate };
+    if (!active) return;
+    const input = inputRef.current;
+    if (!input) return;
+    input.defaultChecked = defaultChecked;
+    input.checked = checked;
+    input.indeterminate = indeterminate;
+  }, [inputRef, active, checked, defaultChecked, indeterminate]);
+
+  React.useEffect(() => {
+    if (!active) return undefined;
+    const input = inputRef.current;
+    if (!input) return undefined;
+    const form = resolveAssociatedForm(input, formAttr);
+    if (!form) return undefined;
+
+    const handleReset = () => {
+      queueMicrotask(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        el.defaultChecked = stateRef.current.defaultChecked;
+        el.checked = stateRef.current.checked;
+        el.indeterminate = stateRef.current.indeterminate;
+      });
+    };
+    form.addEventListener("reset", handleReset);
+    return () => {
+      form.removeEventListener("reset", handleReset);
+    };
+  }, [inputRef, active, formAttr]);
+}
+
+/**
+ * Tracks whether a custom form button sits inside or targets a `<form>` element
  * (client-side only, SSR-hydration-safe).
  */
 export function useHasFormAncestor(
   elementRef: React.RefObject<HTMLElement | null>,
-  explicitName?: string | undefined
+  explicitName?: string | undefined,
+  formAttr?: string | undefined
 ): boolean {
   const [hasForm, setHasForm] = React.useState(false);
 
   React.useEffect(() => {
-    if (explicitName !== undefined) return;
-    setHasForm(Boolean(elementRef.current?.closest("form")));
-  }, [elementRef, explicitName]);
+    if (explicitName !== undefined || formAttr !== undefined) return;
+    setHasForm(Boolean(resolveAssociatedForm(elementRef.current, formAttr)));
+  }, [elementRef, explicitName, formAttr]);
 
-  return explicitName !== undefined || hasForm;
+  return explicitName !== undefined || formAttr !== undefined || hasForm;
 }
 
 export const VISUALLY_HIDDEN_INPUT_STYLE: React.CSSProperties = {

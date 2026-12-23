@@ -3,11 +3,12 @@
 import * as React from "react";
 import { type VariantProps } from "class-variance-authority";
 
+import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
   useControllableState,
+  useEnabledRovingValues,
 } from "../lib/primitive-utils";
-import { useComposedRefs } from "../lib/slot";
 import { cn } from "../lib/utils";
 import { toggleVariants } from "./toggle";
 
@@ -43,6 +44,7 @@ export interface ToggleGroupMultipleProps extends ToggleGroupBaseProps {
 export type ToggleGroupProps = ToggleGroupSingleProps | ToggleGroupMultipleProps;
 
 interface ToggleGroupContextValue extends VariantProps<typeof toggleVariants> {
+  groupId: string;
   type: "single" | "multiple";
   value: string[];
   disabled: boolean;
@@ -51,8 +53,9 @@ interface ToggleGroupContextValue extends VariantProps<typeof toggleVariants> {
   dir?: "ltr" | "rtl" | undefined;
   loop: boolean;
   tabStopValue: string | null;
+  hasSyncedItems: boolean;
   setTabStopValue: (value: string) => void;
-  registerFallbackTabStop: (value: string) => void;
+  syncEnabledValues: () => void;
   onItemToggle: (itemValue: string) => void;
   groupRef: React.RefObject<HTMLDivElement | null>;
 }
@@ -65,6 +68,24 @@ function toggleMultipleItem(prev: string[], itemValue: string): string[] {
   return prev.includes(itemValue)
     ? prev.filter((v) => v !== itemValue)
     : [...prev, itemValue];
+}
+
+function resolveToggleGroupTabStop(
+  enabledValues: readonly string[],
+  focusedTabStop: string | null,
+  values: readonly string[]
+): string | null {
+  if (enabledValues.length === 0) {
+    return focusedTabStop ?? values.at(0) ?? null;
+  }
+  if (focusedTabStop !== null && enabledValues.includes(focusedTabStop)) {
+    return focusedTabStop;
+  }
+  const enabledSelected = values.find((val) => enabledValues.includes(val));
+  if (enabledSelected !== undefined) {
+    return enabledSelected;
+  }
+  return enabledValues.at(0) ?? null;
 }
 
 const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
@@ -85,6 +106,8 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
       onValueChange,
       ...restProps
     } = props;
+
+    const groupId = React.useId();
 
     const normalizedProp = React.useMemo<string[] | undefined>(() => {
       if (valueProp === undefined) return undefined;
@@ -123,18 +146,18 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
       onChange: handleArrayChange,
     });
 
-    const [fallbackTabStop, setFallbackTabStop] = React.useState<string | null>(
-      null
-    );
     const [focusedTabStop, setFocusedTabStop] = React.useState<string | null>(
       null
     );
     const groupRef = React.useRef<HTMLDivElement | null>(null);
-    const composedRef = useComposedRefs(ref, groupRef);
+    const composedRef = useComposedRef(ref, groupRef);
 
-    const registerFallbackTabStop = React.useCallback((itemValue: string) => {
-      setFallbackTabStop((prev) => prev ?? itemValue);
-    }, []);
+    const { enabledValues, syncEnabledValues } = useEnabledRovingValues(
+      groupRef,
+      "[data-abeta-toggle-group-item]",
+      "data-abeta-toggle-group-item",
+      groupId
+    );
 
     const onItemToggle = React.useCallback(
       (itemValue: string) => {
@@ -148,11 +171,16 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
       [type, setValues]
     );
 
-    const tabStopValue =
-      focusedTabStop ?? values.at(0) ?? fallbackTabStop;
+    const hasSyncedItems = enabledValues.length > 0;
+    const tabStopValue = resolveToggleGroupTabStop(
+      enabledValues,
+      focusedTabStop,
+      values
+    );
 
     const contextValue = React.useMemo<ToggleGroupContextValue>(
       () => ({
+        groupId,
         type,
         value: values,
         disabled,
@@ -163,12 +191,14 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
         variant,
         size,
         tabStopValue,
+        hasSyncedItems,
         setTabStopValue: setFocusedTabStop,
-        registerFallbackTabStop,
+        syncEnabledValues,
         onItemToggle,
         groupRef,
       }),
       [
+        groupId,
         type,
         values,
         disabled,
@@ -179,7 +209,8 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
         variant,
         size,
         tabStopValue,
-        registerFallbackTabStop,
+        hasSyncedItems,
+        syncEnabledValues,
         onItemToggle,
       ]
     );
@@ -208,6 +239,55 @@ export interface ToggleGroupItemProps
     VariantProps<typeof toggleVariants> {
   /** A unique value for this toggle item. */
   value: string;
+  /** Render the toggle item merged onto its child element. */
+  asChild?: boolean | undefined;
+}
+
+function resolveToggleItemTabIndex(
+  tabIndexProp: number | undefined,
+  rovingFocus: boolean,
+  isDisabled: boolean,
+  context: ToggleGroupContextValue | null,
+  value: string
+): number | undefined {
+  if (tabIndexProp !== undefined || !rovingFocus || isDisabled) {
+    return tabIndexProp;
+  }
+  if (context?.hasSyncedItems) {
+    return context.tabStopValue === value ? 0 : -1;
+  }
+  return context?.tabStopValue === null || context?.tabStopValue === value
+    ? 0
+    : -1;
+}
+
+function handleToggleItemRovingKeyDown(
+  event: React.KeyboardEvent<HTMLButtonElement>,
+  context: ToggleGroupContextValue | null,
+  rovingFocus: boolean
+): void {
+  if (event.defaultPrevented || !rovingFocus || !context) return;
+  const target = moveRovingFocus(
+    context.groupRef.current,
+    event.currentTarget,
+    event.key,
+    {
+      selector: "[data-abeta-toggle-group-item]",
+      scope: {
+        attr: "data-abeta-toggle-group-item",
+        value: context.groupId,
+      },
+      orientation: context.orientation,
+      dir: context.dir,
+      loop: context.loop,
+    }
+  );
+  if (!target) return;
+  event.preventDefault();
+  const nextVal = target.getAttribute("data-value");
+  if (nextVal !== null) {
+    context.setTabStopValue(nextVal);
+  }
 }
 
 const ToggleGroupItem = React.forwardRef<
@@ -222,6 +302,7 @@ const ToggleGroupItem = React.forwardRef<
       size,
       value,
       disabled,
+      asChild = false,
       onClick,
       onKeyDown,
       onFocus,
@@ -236,33 +317,39 @@ const ToggleGroupItem = React.forwardRef<
     const isDisabled = Boolean(context?.disabled || disabled);
     const rovingFocus = context ? context.rovingFocus : false;
 
+    const syncEnabledValues = context?.syncEnabledValues;
     React.useEffect(() => {
-      if (!isDisabled && context) {
-        context.registerFallbackTabStop(value);
-      }
-    }, [isDisabled, context, value]);
+      syncEnabledValues?.();
+      return () => {
+        syncEnabledValues?.();
+      };
+    }, [syncEnabledValues, value, isDisabled]);
 
-    let computedTabIndex = tabIndexProp;
-    if (computedTabIndex === undefined && rovingFocus && !isDisabled) {
-      computedTabIndex =
-        context?.tabStopValue === null || context?.tabStopValue === value
-          ? 0
-          : -1;
-    }
+    const computedTabIndex = resolveToggleItemTabIndex(
+      tabIndexProp,
+      rovingFocus,
+      isDisabled,
+      context,
+      value
+    );
+
+    const Comp = asChild ? Slot : "button";
 
     return (
-      <button
+      <Comp
         ref={ref}
-        type="button"
+        type={asChild ? undefined : "button"}
         role={isSingle ? "radio" : undefined}
         aria-checked={isSingle ? pressed : undefined}
         aria-pressed={isSingle ? undefined : pressed}
+        aria-disabled={asChild && isDisabled ? true : undefined}
         data-state={pressed ? "on" : "off"}
         data-disabled={isDisabled ? "" : undefined}
         data-orientation={context?.orientation}
-        data-abeta-toggle-group-item=""
+        data-abeta-toggle-group-item={context?.groupId ?? ""}
         data-value={value}
-        disabled={isDisabled}
+        data-roving-value={value}
+        disabled={asChild ? undefined : isDisabled}
         tabIndex={computedTabIndex}
         className={cn(
           toggleVariants({
@@ -271,35 +358,17 @@ const ToggleGroupItem = React.forwardRef<
           }),
           className
         )}
-        onFocus={(event) => {
+        onFocus={(event: React.FocusEvent<HTMLButtonElement>) => {
           onFocus?.(event);
           if (!isDisabled) {
             context?.setTabStopValue(value);
           }
         }}
-        onKeyDown={(event) => {
+        onKeyDown={(event: React.KeyboardEvent<HTMLButtonElement>) => {
           onKeyDown?.(event);
-          if (event.defaultPrevented || !rovingFocus || !context) return;
-          const target = moveRovingFocus(
-            context.groupRef.current,
-            event.currentTarget,
-            event.key,
-            {
-              selector: "[data-abeta-toggle-group-item]",
-              orientation: context.orientation,
-              dir: context.dir,
-              loop: context.loop,
-            }
-          );
-          if (target) {
-            event.preventDefault();
-            const nextVal = target.getAttribute("data-value");
-            if (nextVal !== null) {
-              context.setTabStopValue(nextVal);
-            }
-          }
+          handleToggleItemRovingKeyDown(event, context, rovingFocus);
         }}
-        onClick={(event) => {
+        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
           onClick?.(event);
           if (!event.defaultPrevented && !isDisabled) {
             context?.onItemToggle(value);
@@ -308,7 +377,7 @@ const ToggleGroupItem = React.forwardRef<
         {...props}
       >
         {children}
-      </button>
+      </Comp>
     );
   }
 );

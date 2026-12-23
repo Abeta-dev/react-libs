@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1779,
-    "edges": 2672,
+    "nodes": 1780,
+    "edges": 2674,
     "ragChunks": 133,
     "deprecations": 7,
     "adrs": 7,
@@ -2974,7 +2974,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 930
+      "symbolCount": 931
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -6841,6 +6841,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:Separator",
       "type": "Symbol",
       "name": "Separator",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:SeparatorOrientation",
+      "type": "Symbol",
+      "name": "SeparatorOrientation",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -11584,7 +11593,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 2
+      "symbolCount": 3
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/toggle",
@@ -21470,6 +21479,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SeparatorOrientation",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:ServerClockOffsetSnapshot",
       "relation": "exports_symbol"
     },
@@ -26741,6 +26755,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/separator",
       "target": "urn:abeta:symbol:@abeta.dev/ui:Separator",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/separator",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:SeparatorOrientation",
       "relation": "exports_symbol"
     },
     {

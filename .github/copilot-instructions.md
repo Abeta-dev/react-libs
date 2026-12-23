@@ -76,7 +76,7 @@ import { useToast, toast } from "@abeta.dev/react-libs/hooks/use-toast";
 * **Dynamic IDs**: Always use `const id = React.useId()` to link `<label htmlFor={id}>` with `<input id={id}>` and error messages via `aria-describedby={`${id}-error`}`.
 * **Loading Spinners & Busy States**: When buttons or actions are pending, display a spinner and set `aria-busy="true"`.
 * **Alert Roles**: Ensure form error messages have `role="alert"`.
-* **Native `Slot` Polymorphism**: Interactive primitives should support `asChild` via our zero-dependency native `Slot` (`packages/ui/src/lib/slot.tsx`).
+* **Native `Slot` Polymorphism**: Interactive primitives should support `asChild` via our zero-dependency native `Slot` (`packages/ui/src/internal/slot.tsx`).
 
 ---
 

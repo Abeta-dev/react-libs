@@ -3,8 +3,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { Slot } from "../internal/slot";
 import { useControllableState } from "../lib/primitive-utils";
-import { Slot } from "../lib/slot";
 import { cn } from "../lib/utils";
 
 const toggleVariants = cva(
@@ -72,6 +72,7 @@ const Toggle = React.forwardRef<HTMLButtonElement, ToggleProps>(
         ref={ref}
         type={asChild ? undefined : type}
         aria-pressed={pressed}
+        aria-disabled={asChild && disabled ? true : undefined}
         data-state={pressed ? "on" : "off"}
         data-disabled={disabled ? "" : undefined}
         disabled={asChild ? undefined : disabled}

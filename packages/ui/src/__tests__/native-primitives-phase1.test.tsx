@@ -21,6 +21,7 @@ import {
 import {
   Accordion,
   AccordionItem,
+  AccordionHeader,
   AccordionTrigger,
   AccordionContent,
 } from "../data-display/accordion";
@@ -506,6 +507,178 @@ describe("Phase 1 Zero-Radix Native Primitives — Behavior, Keyboard & Forms", 
       expect(security).toHaveAttribute("aria-selected", "true");
       expect(onManualChange).toHaveBeenCalledWith("security");
       expect(screen.getByText("Security panel")).toBeInTheDocument();
+    });
+  });
+
+  describe("Principal-Audit Edge-Case & WAI-ARIA Regression Matrix", () => {
+    it("never locks up useControllableState when a controlled parent rejects Switch transitions", () => {
+      const onCheckedChange = vi.fn();
+      render(
+        <Switch
+          checked={false}
+          onCheckedChange={onCheckedChange}
+          aria-label="Locked toggle"
+        />
+      );
+      const sw = screen.getByRole("switch", { name: "Locked toggle" });
+
+      fireEvent.click(sw);
+      fireEvent.click(sw);
+      fireEvent.click(sw);
+      expect(onCheckedChange).toHaveBeenCalledTimes(3);
+      expect(onCheckedChange).toHaveBeenNthCalledWith(1, true);
+      expect(onCheckedChange).toHaveBeenNthCalledWith(2, true);
+      expect(onCheckedChange).toHaveBeenNthCalledWith(3, true);
+      expect(sw).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("preserves FormData when resetting an untouched defaultChecked={true} Switch or RadioGroup", async () => {
+      render(
+        <form data-testid="untouched-reset-form">
+          <Switch name="alerts" value="yes" defaultChecked aria-label="Alerts" />
+          <RadioGroup name="tier" defaultValue="pro" aria-label="Tier">
+            <RadioGroupItem value="free" aria-label="Free" />
+            <RadioGroupItem value="pro" aria-label="Pro" />
+          </RadioGroup>
+          <button type="reset">Reset</button>
+        </form>
+      );
+
+      const form = screen.getByTestId("untouched-reset-form") as HTMLFormElement;
+      expect(new FormData(form).get("alerts")).toBe("yes");
+      expect(new FormData(form).get("tier")).toBe("pro");
+
+      fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(new FormData(form).get("alerts")).toBe("yes");
+      expect(new FormData(form).get("tier")).toBe("pro");
+    });
+
+    it("composes Switch asChild onto consumer child element while injecting SwitchThumb and aria-disabled", () => {
+      render(
+        <Switch asChild disabled aria-label="Custom switch">
+          <button type="button" data-testid="custom-switch-host" />
+        </Switch>
+      );
+      const host = screen.getByTestId("custom-switch-host");
+      expect(host.tagName).toBe("BUTTON");
+      expect(host).toHaveAttribute("role", "switch");
+      expect(host).toHaveAttribute("aria-checked", "false");
+      expect(host).toHaveAttribute("aria-disabled", "true");
+      expect(host.querySelector('[data-state="unchecked"]')).not.toBeNull();
+    });
+
+    it("keeps open non-collapsible Accordion headers reachable via ArrowUp/Home and isolates nested Accordions", () => {
+      render(
+        <Accordion type="single" defaultValue="outer-1" collapsible={false}>
+          <AccordionItem value="outer-1">
+            <AccordionTrigger>Outer One</AccordionTrigger>
+            <AccordionContent>
+              <Accordion type="single" defaultValue="inner-1" collapsible>
+                <AccordionItem value="inner-1">
+                  <AccordionHeader asChild>
+                    <h4 data-testid="custom-heading">Inner Heading</h4>
+                  </AccordionHeader>
+                  <AccordionTrigger>Inner One</AccordionTrigger>
+                  <AccordionContent>Inner body</AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="outer-2">
+            <AccordionTrigger>Outer Two</AccordionTrigger>
+            <AccordionContent>Outer body two</AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      );
+
+      expect(screen.getByTestId("custom-heading").tagName).toBe("H4");
+      const outer1 = screen.getByRole("button", { name: "Outer One" });
+      const outer2 = screen.getByRole("button", { name: "Outer Two" });
+
+      expect(outer1).toHaveAttribute("aria-disabled", "true");
+      outer1.focus();
+      // Must jump straight to Outer Two without hijacking into Inner One
+      fireEvent.keyDown(outer1, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(outer2);
+
+      // Must navigate BACK to open non-collapsible Outer One despite aria-disabled="true"
+      fireEvent.keyDown(outer2, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(outer1);
+    });
+
+    it("promotes next enabled RadioGroupItem and ToggleGroupItem to tabIndex={0} when first item disables or unmounts", () => {
+      function DynamicGroup({ disableFirst }: { disableFirst: boolean }) {
+        return (
+          <div>
+            <RadioGroup aria-label="Dynamic radios">
+              <RadioGroupItem value="a" disabled={disableFirst} aria-label="Radio A" />
+              <RadioGroupItem value="b" aria-label="Radio B" />
+            </RadioGroup>
+            <ToggleGroup type="single" aria-label="Dynamic toggles">
+              <ToggleGroupItem value="x" disabled={disableFirst} aria-label="Toggle X">
+                X
+              </ToggleGroupItem>
+              <ToggleGroupItem value="y" aria-label="Toggle Y">
+                Y
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        );
+      }
+
+      const { rerender } = render(<DynamicGroup disableFirst={false} />);
+      expect(screen.getByRole("radio", { name: "Radio A" })).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("radio", { name: "Radio B" })).toHaveAttribute("tabindex", "-1");
+      expect(screen.getByRole("radio", { name: "Toggle X" })).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("radio", { name: "Toggle Y" })).toHaveAttribute("tabindex", "-1");
+
+      rerender(<DynamicGroup disableFirst />);
+      expect(screen.getByRole("radio", { name: "Radio B" })).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("radio", { name: "Toggle Y" })).toHaveAttribute("tabindex", "0");
+    });
+
+    it("deduplicates controlled Tabs pointer clicks, encodes whitespace in IDs, skips hidden tabs, and activates manual tabs with Space/Enter", () => {
+      const onChange = vi.fn();
+      render(
+        <Tabs value="tab one" activationMode="manual" onValueChange={onChange}>
+          <TabsList aria-label="Spaced tabs">
+            <TabsTrigger value="tab one">Tab One</TabsTrigger>
+            <TabsTrigger value="hidden tab" hidden>
+              Hidden Tab
+            </TabsTrigger>
+            <TabsTrigger value="tab two">Tab Two</TabsTrigger>
+          </TabsList>
+          <TabsContent value="tab one">Panel One</TabsContent>
+          <TabsContent value="tab two">Panel Two</TabsContent>
+        </Tabs>
+      );
+
+      const t1 = screen.getByRole("tab", { name: "Tab One" });
+      const t2 = screen.getByRole("tab", { name: "Tab Two" });
+
+      // IDs & aria-controls must contain zero whitespace
+      expect(t1.getAttribute("aria-controls")).not.toMatch(/\s/);
+      expect(t1.id).not.toMatch(/\s/);
+
+      // Full mousedown -> focus -> click sequence on controlled tab must call onValueChange strictly ONCE
+      fireEvent.mouseDown(t2, { button: 0 });
+      fireEvent.focus(t2);
+      fireEvent.click(t2);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith("tab two");
+
+      // ArrowRight from Tab One must skip hidden tab and land on Tab Two
+      t1.focus();
+      fireEvent.keyDown(t1, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(t2);
+
+      // Space activates Tab Two in manual mode
+      fireEvent.keyDown(t2, { key: " " });
+      expect(onChange).toHaveBeenCalledTimes(2);
     });
   });
 

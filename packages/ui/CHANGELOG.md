@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Replaced 14 core HTML/state `@radix-ui/react-*` packages (`slot`, `separator`, `label`, `aspect-ratio`, `progress`, `avatar`, `switch`, `checkbox`, `toggle`, `toggle-group`, `collapsible`, `accordion`, `tabs`, `radio-group`) with zero-dependency, React 18/19-safe, WCAG 2.2 AA native implementations (`packages/ui/src/internal/slot.tsx` + `packages/ui/src/lib/primitive-utils.ts`) preserving full DOM, ARIA, roving-keyboard, controlled/uncontrolled, and native `<form>` submission/reset parity while keeping the remaining 13 overlay/scroll/slider Radix optional peers intact; expanded zero-Radix leaf subpaths from 38 to 58 (newly zero-Radix `./button`, `./copy-button`, `./field`, `./input-group`, `./label`, `./switch`, `./tabs`, plus 13 new standalone zero-Radix leaf micro-bundles: `./accordion`, `./aspect-ratio`, `./avatar`, `./breadcrumb`, `./button-group`, `./checkbox`, `./collapsible`, `./item`, `./progress`, `./radio-group`, `./separator`, `./toggle`, `./toggle-group` — 74 standalone UI micro-bundles total), removed Radix peers from `./form` and `./carousel`, and dropped `@radix-ui/react-slot` from `./combobox`, `./calendar`, and `./date-range-picker`.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added

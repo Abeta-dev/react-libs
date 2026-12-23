@@ -950,7 +950,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 930,
+          "symbolCount": 931,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1533,6 +1533,7 @@
             "SelectValue",
             "SensitiveDataType",
             "Separator",
+            "SeparatorOrientation",
             "SeparatorProps",
             "ServerClockOffsetOptions",
             "ServerClockOffsetSnapshot",
@@ -3506,9 +3507,10 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 2,
+          "symbolCount": 3,
           "symbols": [
             "Separator",
+            "SeparatorOrientation",
             "SeparatorProps"
           ]
         },
