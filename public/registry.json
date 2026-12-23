@@ -791,7 +791,7 @@
       "version": "0.37.0",
       "deprecated": false,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4 and Radix UI.",
-      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with optional Radix/widget peers (zero heavy optional peers in root barrel, 38 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 61 standalone UI micro-bundles.",
+      "role": "Primary accessible React 18/19 + Tailwind CSS v4 + Radix UI design system with tiered hybrid native primitives and 21 optional interactive Radix/widget peers (zero heavy optional peers in root barrel, 43 zero-Radix leaf subpaths), collision-free ./tokens-base.css adapter, dual CSS delivery, per-leaf dist/leaves/<leaf>/ Tailwind v4 @source isolation, CSP-safe sandboxed ./pdf & ./pdf-canvas viewers, flagship ./data-sheet Excel-like grid, ./range-inputs BigInt numeric filter, ./range-slider zero-Radix discrete stop-array slider, ./error-state, ./country-picker, ./percentage-split-editor, ./async-combobox, ./delta-pill, ./sparkline, ./device-frame, ./markdown-inline, ./link-preview-card, ./composer-command-menu, ./section-anchor-bar, ./app-splash-screen, ./info-tip, ./chip, ./native-select, ./countdown-undo-toast, ./mobile-bottom-nav, ./skeleton, ./label, ./textarea, ./utils & ./hooks Facades over @abeta.dev/core, and 61 standalone UI micro-bundles.",
       "directory": "packages/ui",
       "npmUrl": "https://www.npmjs.com/package/@abeta.dev/ui",
       "githubPackagesName": "@abeta-dev/ui",
@@ -811,16 +811,6 @@
         {
           "name": "@radix-ui/react-alert-dialog",
           "range": "^1.1.15",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-aspect-ratio",
-          "range": "^1.1.8",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-avatar",
-          "range": "^1.1.11",
           "optional": true
         },
         {
@@ -854,11 +844,6 @@
           "optional": true
         },
         {
-          "name": "@radix-ui/react-label",
-          "range": "^2.1.8",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-menubar",
           "range": "^1.1.16",
           "optional": true
@@ -871,11 +856,6 @@
         {
           "name": "@radix-ui/react-popover",
           "range": "^1.1.15",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-progress",
-          "range": "^1.1.8",
           "optional": true
         },
         {
@@ -894,18 +874,8 @@
           "optional": true
         },
         {
-          "name": "@radix-ui/react-separator",
-          "range": "^1.1.8",
-          "optional": true
-        },
-        {
           "name": "@radix-ui/react-slider",
           "range": "^1.3.6",
-          "optional": true
-        },
-        {
-          "name": "@radix-ui/react-slot",
-          "range": "^1.2.4",
           "optional": true
         },
         {
@@ -1031,7 +1001,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 897,
+          "symbolCount": 905,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1073,14 +1043,18 @@
             "AppSplashScreen",
             "AppSplashScreenProps",
             "AspectRatio",
+            "AspectRatioProps",
             "AsyncCombobox",
             "AsyncComboboxLabels",
             "AsyncComboboxOption",
             "AsyncComboboxProps",
             "Avatar",
             "AvatarFallback",
+            "AvatarFallbackProps",
             "AvatarGroup",
             "AvatarImage",
+            "AvatarImageProps",
+            "AvatarProps",
             "Badge",
             "BadgeProps",
             "Banner",
@@ -1298,6 +1272,7 @@
             "HoverCardContent",
             "HoverCardTrigger",
             "ISO_COUNTRY_CODES",
+            "ImageLoadingStatus",
             "ImageViewer",
             "ImageViewerProps",
             "ImpersonationBanner",
@@ -1349,6 +1324,7 @@
             "KbdShortcut",
             "KeyedAsyncResourceState",
             "Label",
+            "LabelProps",
             "LanguageOption",
             "LanguageToggle",
             "LanguageToggleProps",
@@ -1589,6 +1565,8 @@
             "SelectValue",
             "SensitiveDataType",
             "Separator",
+            "SeparatorOrientation",
+            "SeparatorProps",
             "ServerClockOffsetOptions",
             "ServerClockOffsetSnapshot",
             "ServerClockOffsetTracker",
@@ -3216,9 +3194,10 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1,
+          "symbolCount": 2,
           "symbols": [
-            "Label"
+            "Label",
+            "LabelProps"
           ]
         },
         {
@@ -3648,11 +3627,6 @@
         {
           "name": "@radix-ui/react-dialog",
           "range": "^1.1.15",
-          "optional": false
-        },
-        {
-          "name": "@radix-ui/react-slot",
-          "range": "^1.2.4",
           "optional": false
         },
         {
