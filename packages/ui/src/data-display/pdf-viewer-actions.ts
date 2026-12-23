@@ -257,7 +257,16 @@ export function configurePdfWorker(
   if (typeof window === "undefined") return;
   if (typeof workerSrc !== "string" || !targetPdfjs?.GlobalWorkerOptions) return;
   if (!isSafePdfWorkerSrc(workerSrc)) return;
-  targetPdfjs.GlobalWorkerOptions.workerSrc = workerSrc.trim();
+  const trimmed = workerSrc.trim();
+  let resolved = trimmed;
+  if (hasSchemePrefix(trimmed)) {
+    try {
+      resolved = new URL(trimmed).href;
+    } catch {
+      return;
+    }
+  }
+  targetPdfjs.GlobalWorkerOptions.workerSrc = resolved;
 }
 
 export function toPdfError(err: unknown): Error {
@@ -296,7 +305,7 @@ function hasAuthorityUserinfo(url: string): boolean {
 
 function isSafeHttpParsed(parsed: URL, raw: string): boolean {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-  if (!/^https?:\/\//i.test(raw)) return false;
+  if (!/^https?:\/\//i.test(raw) || /^https?:\/\/\//i.test(raw)) return false;
   if (!parsed.hostname || parsed.username || parsed.password) return false;
   return !hasAuthorityUserinfo(raw);
 }

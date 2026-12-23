@@ -104,9 +104,9 @@ export interface ServiceWorkerScopeLike {
 }
 
 export interface AttachWebPushHandlersOptions {
-  /** Default icon URL used when payload omits `iconUrl` (default: `<scopePath>icons/icon-192.png`). */
+  /** Optional default icon URL used when payload omits `iconUrl` (omitted when unspecified). */
   defaultIcon?: string;
-  /** Default monochrome badge URL used on Android status bars (default: `<scopePath>icons/badge-72.png`). */
+  /** Optional default monochrome badge URL used on Android status bars (omitted when unspecified). */
   defaultBadge?: string;
   /** Default click path when payload omits `clickPath` (default: derived from `registration.scope`, e.g. `/` or `/admin/`). */
   defaultClickPath?: string;
@@ -249,9 +249,9 @@ function rankWindowClients(
   origin: string,
   scopePath = '/',
 ): SwWindowClientLike[] {
-  if (origin === 'null') return [];
+  if (!origin || origin === 'null') return [];
   const pool = clients.filter(
-    (c) => (!origin || hasExactOrigin(c.url, origin)) && isClientWithinScope(c.url, scopePath),
+    (c) => hasExactOrigin(c.url, origin) && isClientWithinScope(c.url, scopePath),
   );
   return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
@@ -455,7 +455,11 @@ function createNotificationClickHandler(
       ]);
       await deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'clicked');
       for (const client of rankWindowClients(clients, runtime.origin, runtime.scopePath)) {
-        await client.focus();
+        try {
+          await client.focus();
+        } catch {
+          continue;
+        }
         if (typeof client.navigate === 'function' && client.url !== targetUrl) {
           await client.navigate(targetUrl).catch(() => undefined);
         }
@@ -593,14 +597,8 @@ export function attachWebPushHandlers(
     options.defaultClickPath !== undefined
       ? sanitizeClickPath(options.defaultClickPath, origin, scopePath)
       : scopePath;
-  const defaultIcon =
-    options.defaultIcon !== undefined
-      ? sanitizeNotificationAssetUrl(options.defaultIcon)
-      : sanitizeNotificationAssetUrl(`${scopePath}icons/icon-192.png`);
-  const defaultBadge =
-    options.defaultBadge !== undefined
-      ? sanitizeNotificationAssetUrl(options.defaultBadge)
-      : sanitizeNotificationAssetUrl(`${scopePath}icons/badge-72.png`);
+  const defaultIcon = sanitizeNotificationAssetUrl(options.defaultIcon);
+  const defaultBadge = sanitizeNotificationAssetUrl(options.defaultBadge);
 
   const runtime: SwRelayRuntime = {
     origin,

@@ -158,9 +158,7 @@ function sanitizeAssetUrl(raw, fallback) {
 }
 
 function hasExactOrigin(url, origin) {
-  if (origin === 'null') return false;
-  if (!origin) return true;
-  if (!url) return false;
+  if (!origin || origin === 'null' || !url) return false;
   try {
     const parsedOrigin = new URL(url).origin;
     return parsedOrigin !== 'null' && parsedOrigin === origin;
@@ -260,15 +258,18 @@ function readPushDeviceMeta() {
 }
 
 function isUrlWithinScopePath(rawUrl, scopePath) {
-  if (!scopePath || scopePath === '/') return true;
-  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
   try {
-    const parsed =
-      rawUrl.startsWith('/') && !rawUrl.startsWith('//')
-        ? new URL(rawUrl, PUSH_SENTINEL_ORIGIN)
-        : new URL(rawUrl);
-    const scopeWithoutTrailingSlash = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-    return parsed.pathname === scopeWithoutTrailingSlash || parsed.pathname.startsWith(scopePath);
+    const isRelative = trimmed.startsWith('/');
+    const parsed = isRelative ? new URL(trimmed, PUSH_SENTINEL_ORIGIN) : new URL(trimmed);
+    if (isRelative && parsed.origin !== PUSH_SENTINEL_ORIGIN) return false;
+    if (parsed.pathname.startsWith('//')) return false;
+    if (!scopePath || scopePath === '/') return true;
+    const normalizedScope = scopePath.endsWith('/') ? scopePath : `${scopePath}/`;
+    const scopeNoSlash = normalizedScope.slice(0, -1);
+    return parsed.pathname === scopeNoSlash || parsed.pathname.startsWith(normalizedScope);
   } catch {
     return false;
   }
@@ -276,9 +277,9 @@ function isUrlWithinScopePath(rawUrl, scopePath) {
 
 function rankSameOriginWindowClients(windowClients, scopePath = getScopePath()) {
   const rawOrigin = self.location && typeof self.location.origin === 'string' ? self.location.origin : '';
-  if (rawOrigin === 'null') return [];
+  if (!rawOrigin || rawOrigin === 'null') return [];
   const pool = windowClients.filter(
-    (c) => (!rawOrigin || hasExactOrigin(c.url, rawOrigin)) && isUrlWithinScopePath(c.url, scopePath),
+    (c) => hasExactOrigin(c.url, rawOrigin) && isUrlWithinScopePath(c.url, scopePath),
   );
   return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
@@ -399,7 +400,11 @@ self.addEventListener('notificationclick', (event) => {
       ]);
       await deliverOrRelayReceipt(windowClients, meta, eventId, 'clicked', scopePath);
       for (const client of rankSameOriginWindowClients(windowClients, scopePath)) {
-        await client.focus();
+        try {
+          await client.focus();
+        } catch {
+          continue;
+        }
         if (client.navigate && client.url !== targetUrl) {
           await client.navigate(targetUrl).catch(() => undefined);
         }

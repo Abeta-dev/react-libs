@@ -1,26 +1,15 @@
 import { hasPushControlChars } from './idb-meta';
+import { ensureTrailingSlash, extractSafeHttpPathname, PUSH_SENTINEL_ORIGIN } from './scope-url';
 
-const SW_SENTINEL_ORIGIN = 'https://abeta.invalid';
-const SW_FALLBACK_BASE_URL = `${SW_SENTINEL_ORIGIN}/`;
+const SW_FALLBACK_BASE_URL = `${PUSH_SENTINEL_ORIGIN}/`;
 const SW_ACTIVATION_TIMEOUT_MS = 10_000;
 const URL_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const RELATIVE_DOT_SEGMENTS = new Set(['.', '..', '%2e', '%2e%2e', '%2e.', '.%2e']);
 
 function extractDirectoryPrefix(path: string): string | null {
   const lastSlash = path.lastIndexOf('/');
   if (lastSlash < 0) return null;
   return path.slice(0, lastSlash + 1);
-}
-
-function normalizeAbsolutePathScope(dir: string): string {
-  try {
-    const parsed = new URL(dir, SW_SENTINEL_ORIGIN);
-    if (parsed.origin !== SW_SENTINEL_ORIGIN) return '/';
-    const normalized = parsed.pathname;
-    if (!normalized.startsWith('/') || normalized.startsWith('//')) return '/';
-    return normalized.endsWith('/') ? normalized : `${normalized}/`;
-  } catch {
-    return '/';
-  }
 }
 
 function stripQueryAndHash(raw: string): string {
@@ -32,22 +21,27 @@ function stripQueryAndHash(raw: string): string {
   return raw.slice(0, end);
 }
 
-function inferAbsoluteUrlScope(trimmed: string): string {
-  try {
-    const parsed = new URL(trimmed);
-    if (
-      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-      parsed.username ||
-      parsed.password ||
-      parsed.origin === 'null'
-    ) {
-      return '/';
-    }
-    const dir = extractDirectoryPrefix(parsed.pathname);
-    return dir ? normalizeAbsolutePathScope(dir) : '/';
-  } catch {
+function hasRelativeDotSegment(path: string): boolean {
+  return path.split('/').some((segment) => RELATIVE_DOT_SEGMENTS.has(segment.toLowerCase()));
+}
+
+function inferNormalizedPathScope(raw: string): string {
+  const pathname = extractSafeHttpPathname(raw);
+  if (!pathname) return '/';
+  const dir = extractDirectoryPrefix(pathname);
+  return dir ? ensureTrailingSlash(dir) : '/';
+}
+
+function inferRelativeSwScope(cleanPath: string): string {
+  if (cleanPath.includes('//')) {
     return '/';
   }
+  const remainder = cleanPath.startsWith('./') ? cleanPath.slice(2) : cleanPath;
+  if (hasRelativeDotSegment(remainder)) {
+    return '/';
+  }
+  const dir = extractDirectoryPrefix(cleanPath);
+  return dir ?? './';
 }
 
 /**
@@ -57,7 +51,7 @@ function inferAbsoluteUrlScope(trimmed: string): string {
  * - `'/sw.js'` -> `'/'`
  * - `'/admin/sw.js'` -> `'/admin/'`
  * - `'/admin/nested/sw.js?v=1'` -> `'/admin/nested/'`
- * - `'./sw.js'` -> `'./'`
+ * - `'./sw.js'` / `'sw.js'` -> `'./'`
  * - `'https://app.test/admin/sw.js'` -> `'/admin/'`
  */
 export function inferSwScope(serviceWorkerUrl: string): string {
@@ -69,18 +63,17 @@ export function inferSwScope(serviceWorkerUrl: string): string {
     return '/';
   }
   if (URL_SCHEME_RE.test(trimmed)) {
-    return inferAbsoluteUrlScope(trimmed);
+    return inferNormalizedPathScope(trimmed);
   }
 
   const cleanPath = stripQueryAndHash(trimmed);
   if (!cleanPath || cleanPath.startsWith('//')) {
     return '/';
   }
-  const dir = extractDirectoryPrefix(cleanPath);
-  if (!dir) {
-    return '/';
+  if (cleanPath.startsWith('/')) {
+    return inferNormalizedPathScope(cleanPath);
   }
-  return dir.startsWith('/') ? normalizeAbsolutePathScope(dir) : dir;
+  return inferRelativeSwScope(cleanPath);
 }
 
 function getLocationBaseHref(): string {
@@ -104,10 +97,6 @@ function getLocationBaseHref(): string {
   return SW_FALLBACK_BASE_URL;
 }
 
-function ensureTrailingSlash(pathname: string): string {
-  return pathname.endsWith('/') ? pathname : `${pathname}/`;
-}
-
 /**
  * Resolves a Service Worker scope string against `globalThis.location?.href` (when available)
  * and normalizes the resulting URL to a canonical trailing-slash `origin + pathname` string.
@@ -123,21 +112,6 @@ export function normalizeScopeHref(scope: string): string {
     return `${parsed.origin}${ensureTrailingSlash(parsed.pathname)}`;
   } catch {
     return ensureTrailingSlash(trimmed);
-  }
-}
-
-function extractHttpScopePathname(rawScope: string): string | null {
-  try {
-    const parsed = new URL(rawScope);
-    if (
-      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-      parsed.origin === 'null'
-    ) {
-      return null;
-    }
-    return ensureTrailingSlash(parsed.pathname);
-  } catch {
-    return null;
   }
 }
 
@@ -160,10 +134,10 @@ function isExactRegistrationScope(
   // ServiceWorkerContainer APIs are strictly origin-partitioned).
   const trimmedTarget = targetScope.trim();
   if (!URL_SCHEME_RE.test(trimmedTarget)) {
-    const existingPath = extractHttpScopePathname(registration.scope.trim());
-    const targetPath = extractHttpScopePathname(targetScopeHref);
+    const existingPath = extractSafeHttpPathname(registration.scope);
+    const targetPath = extractSafeHttpPathname(targetScopeHref);
     if (existingPath !== null && targetPath !== null) {
-      return existingPath === targetPath;
+      return ensureTrailingSlash(existingPath) === ensureTrailingSlash(targetPath);
     }
   }
   return false;
@@ -208,13 +182,17 @@ export async function findExactScopedRegistration(
   return undefined;
 }
 
+function isWorkerActivated(worker: ServiceWorker | null | undefined): boolean {
+  return Boolean(worker && worker.state !== 'activating');
+}
+
 function waitForRegistrationReady(
   reg: ServiceWorkerRegistration,
 ): Promise<ServiceWorkerRegistration> {
-  if (reg.active) {
+  if (isWorkerActivated(reg.active)) {
     return Promise.resolve(reg);
   }
-  const pendingWorker = reg.installing ?? reg.waiting;
+  const pendingWorker = reg.active ?? reg.installing ?? reg.waiting;
   if (
     !pendingWorker ||
     pendingWorker.state === 'activated' ||
@@ -229,12 +207,16 @@ function waitForRegistrationReady(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      pendingWorker.removeEventListener?.('statechange', onStateChange);
+      try {
+        pendingWorker.removeEventListener?.('statechange', onStateChange);
+      } catch {
+        // Ignore cleanup errors on mocked or detached ServiceWorker instances.
+      }
       resolve(reg);
     };
     const onStateChange = () => {
       if (
-        reg.active ||
+        isWorkerActivated(reg.active) ||
         pendingWorker.state === 'activated' ||
         pendingWorker.state === 'redundant'
       ) {
@@ -242,7 +224,12 @@ function waitForRegistrationReady(
       }
     };
     const timer = setTimeout(finish, SW_ACTIVATION_TIMEOUT_MS);
-    pendingWorker.addEventListener('statechange', onStateChange);
+    try {
+      pendingWorker.addEventListener('statechange', onStateChange);
+    } catch {
+      finish();
+      return;
+    }
     onStateChange();
   });
 }

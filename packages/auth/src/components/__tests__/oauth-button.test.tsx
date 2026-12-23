@@ -281,5 +281,140 @@ describe('OAuthButton & OAuthButtonGroup', () => {
         debugSpy.mockRestore();
       }
     });
+
+    it('silences all dev console logs when process.env is null, undefined, or NODE_ENV is production', async () => {
+      const realProcess = globalThis.process;
+      const scenarios: Array<{ label: string; stubbedProcess: unknown }> = [
+        { label: 'process.env = null', stubbedProcess: { env: null } },
+        { label: 'process.env = undefined', stubbedProcess: { env: undefined } },
+        { label: 'NODE_ENV = production', stubbedProcess: { env: { NODE_ENV: 'production' } } },
+      ];
+
+      for (const { label, stubbedProcess } of scenarios) {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+        const adapter = new MockAuthAdapter({ latencyMs: 5 });
+        const signInSpy = vi.spyOn(adapter, 'signInWithOAuth');
+
+        vi.stubGlobal('process', stubbedProcess);
+        try {
+          const { rerender, unmount } = render(
+            <AuthProvider adapter={adapter}>
+              <OAuthButtonGroup
+                providers={['google']}
+                debounceSec={false}
+                options={{ redirectUrl: 'https://evil-attacker.example/steal' }}
+                allowedOrigins={['https://trustedapp.example']}
+              />
+            </AuthProvider>
+          );
+
+          // 1. Untrusted redirect rejection logs 0 errors
+          await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+          });
+          expect(errorSpy, `${label}: untrusted redirect`).not.toHaveBeenCalled();
+
+          // 2. Successful sign-in logs 0 debug messages
+          rerender(
+            <AuthProvider adapter={adapter}>
+              <OAuthButtonGroup
+                providers={['google']}
+                debounceSec={false}
+                options={{ redirectUrl: 'https://trustedapp.example/callback' }}
+                allowedOrigins={['https://trustedapp.example']}
+              />
+            </AuthProvider>
+          );
+          await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+          });
+          await waitFor(() => {
+            expect(signInSpy).toHaveBeenCalledTimes(1);
+          });
+          await waitFor(() => {
+            expect(screen.getByRole('button', { name: /continue with google/i })).not.toBeDisabled();
+          });
+          expect(debugSpy, `${label}: state generation`).not.toHaveBeenCalled();
+
+          // 3. Rejected sign-in logs 0 catch errors
+          const upstreamError = new Error(`OAuth failed (${label})`);
+          signInSpy.mockRejectedValueOnce(upstreamError);
+          const capturedRejections: unknown[] = [];
+          const onUnhandledRejection = (reason: unknown) => {
+            capturedRejections.push(reason);
+          };
+          realProcess.on('unhandledRejection', onUnhandledRejection);
+          try {
+            await act(async () => {
+              fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+            });
+            await waitFor(() => {
+              expect(capturedRejections).toHaveLength(1);
+            });
+            expect(capturedRejections[0]).toBe(upstreamError);
+            expect(errorSpy, `${label}: catch logging`).not.toHaveBeenCalled();
+          } finally {
+            realProcess.off('unhandledRejection', onUnhandledRejection);
+          }
+
+          unmount();
+        } finally {
+          vi.unstubAllGlobals();
+          errorSpy.mockRestore();
+          debugSpy.mockRestore();
+        }
+      }
+    });
+
+    it('logs console.error in dev mode when signInWithOAuth rejects and rethrows the error', async () => {
+      const realProcess = globalThis.process;
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const adapter = new MockAuthAdapter({ latencyMs: 5 });
+      const upstreamError = new Error('Dev-mode OAuth provider failure');
+      const signInSpy = vi.spyOn(adapter, 'signInWithOAuth').mockRejectedValueOnce(upstreamError);
+
+      vi.stubGlobal('process', { env: { NODE_ENV: 'development' } });
+      const capturedRejections: unknown[] = [];
+      const onUnhandledRejection = (reason: unknown) => {
+        capturedRejections.push(reason);
+      };
+      realProcess.on('unhandledRejection', onUnhandledRejection);
+      try {
+        render(
+          <AuthProvider adapter={adapter}>
+            <OAuthButtonGroup
+              providers={['google']}
+              debounceSec={false}
+              options={{ redirectUrl: 'https://trustedapp.example/callback' }}
+              allowedOrigins={['https://trustedapp.example']}
+            />
+          </AuthProvider>
+        );
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+        });
+        await waitFor(() => {
+          expect(capturedRejections).toHaveLength(1);
+        });
+
+        expect(signInSpy).toHaveBeenCalledTimes(1);
+        expect(capturedRejections[0]).toBe(upstreamError);
+        expect(debugSpy).toHaveBeenCalledWith(
+          '[OAuthButtonGroup] Generated verified state nonce for provider: google'
+        );
+        expect(errorSpy).toHaveBeenCalledWith(
+          '[OAuthButtonGroup] OAuth sign in error:',
+          upstreamError
+        );
+      } finally {
+        realProcess.off('unhandledRejection', onUnhandledRejection);
+        vi.unstubAllGlobals();
+        errorSpy.mockRestore();
+        debugSpy.mockRestore();
+      }
+    });
   });
 });

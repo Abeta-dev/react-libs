@@ -18,6 +18,7 @@ npm install @abeta.dev/core
 | `@abeta.dev/core` | Universal / RSC / Node | None | `cn`, formatters, masking, `safeHttpUrl`, `safeAllowedHostUrl`, `safeImageUrl`, `safeOAuthRedirectUrl`, `escapeHtml`, CWE-1236 `buildCsv` / `buildTsv` / `downloadCsv` / `buildXlsxBlob`, `copyTextSafe`, bounded RFC 4180 `parseCsv`, BigInt `numericInput` (`parseNonNeg`, `formatScaled`, `syncRangeText`, `resolveSiblingBound`), multi-currency `money` (`minorFactor`, `toMinor`, `toMinorStrict`, `fromMinor`, `formatMinorCurrency`, `formatUnitCost` with opt-in `adaptivePrecision`), IANA `timezone` (`toISO`, `isoToDateInput`, `dateInputToEndOfDayISO`, `sameTimezone`, `utcHourLocal`), `createDebouncer` / `createDebouncedCallback`, `normalizeRagTone`, `evaluateExpiryItem`, HTTP helpers, `createOfflineRetryQueue` (FSM, backoff `computeOfflineBackoffMs`, discard tombstones, multi-scope), `createEphemeralBlobRegistry`, `getPlatformInfo`, `printHtmlDocument`, SPA resilience (`isChunkLoadError`, `createChunkRecoveryHandler`, `importWithRetry`, `createVersionCacheEvictor`, `parseCacheEpochHeader`, `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, `createScopedHeaderStore`, `detectInAppWebView`, `buildAndroidIntentBreakoutUrl`, `normalizeDecodedDates` with Map traversal & `invalidDateValue`, `createServerClockOffsetTracker` with `deadbandMs`), `createDualTransportClient`, `DualTransportApiError`, `parseRetryAfterHeader`, `uploadBlobToSlot`, `UploadSlotError`, `parseS3XmlError`, `parseSafeMarkdown`, template engine & composer navigation (`extractTemplateVariables`, `interpolateTemplate`, `findNextPillRange`, `findPreviousPillRange`, `resolvePillNavigationKey`, `findTriggerAtCaret`), `reconcileTimeline`, `createDwellTracker`, ISO-3166 countries (`ISO_COUNTRY_CODES`, `isValidIsoCountryCode`, `getCountryName`, `listIsoCountries`), and `extractFirstSafeUrl` |
 | `@abeta.dev/core/utils` | Universal / RSC / Node | None | Drop-in RSC-safe utility alias matching `@abeta.dev/ui/utils` (includes `createOfflineRetryQueue`, `computeOfflineBackoffMs`, `createEphemeralBlobRegistry`, `parseCacheEpochHeader`, `createLiveCacheInvalidator`, `createApiVersionStore`, `createSignOutStateWiper`, `createScopedHeaderStore`, `createDualTransportClient`, `uploadBlobToSlot`, `parseSafeMarkdown`, `extractTemplateVariables`, `interpolateTemplate`, `reconcileTimeline`, `createDwellTracker`, `ISO_COUNTRY_CODES`, and `extractFirstSafeUrl`) |
 | `@abeta.dev/core/media` | Universal / RSC / Node / Worker | None | Zero-dep EXIF/GPS-stripping canvas image compressor (`readJpegExifOrientation`, `shouldFallbackWebpToPng`, `computeTargetDimensions`, `getExifOrientationTransform`, `compressImageBlob`, `createImageCompressWorkerHandler` with fail-closed SVG/XML rejection & pre-decode image-bomb DoS caps) and compact ThumbHash codec (`rgbaToThumbHash`, `thumbHashToRgba`, `thumbHashToAverageRgba`, `thumbHashToApproximateAspectRatio`, `thumbHashToDataUrl`, `encodeThumbHashBase64`, `decodeThumbHashBase64`) |
+| `@abeta.dev/core/vite` | Universal / RSC / Node | None | Zero-dependency Vite 5/6/7/8 plugin and warning-filter helpers (`abetaVitePlugin`, `createUseClientOnWarn`, `createUseClientOnLog`, `isUseClientDirectiveWarning`) that silence benign React client-boundary `MODULE_LEVEL_DIRECTIVE` bundler warnings across Rollup (`build.rollupOptions.onwarn`) and Vite 8 Rolldown (`build.rolldownOptions.onLog`) while chaining existing handlers |
 | `@abeta.dev/core/hooks` | React Client | `'use client'` | Hydration-safe `useLocalStorage`, `usePWAInstall`, `initPwaInstallCapture`, `usePlatform`, `useOfflineQueue` (opt-in `retainFailed` FSM, scheduled exponential backoff timer, in-flight discard tombstones, `retryItem`/`discardItem`, and `scope`/`clearScope`/`clearAll`), `useFocusTrap` (ref-counted `lockBodyScroll` + hidden/inert filter), `useKeyedAsyncResource`, `useMutationAction`, `useClickBackpressure`, `useDebounce` (`immediateEmpty`), `useDebouncedCallback`, `useIsMobile`, `useLocalFirstStore`, `lazyWithRetry`, `useConnectionQuality` (`SSR_DEFAULT_CONNECTION_QUALITY`), `useTableKeyboardNav` (roving tabindex + optional global `listenOnWindow` shortcuts), `useSignedUrlCache`, `useLinkPreviewExtractor`, `useDwellReadObserver`, `useReverseScrollAnchor` |
 
 ## Usage
@@ -198,4 +199,26 @@ await uploadBlobToSlot(slot, fileBlob, {
     // Report monotonic upload byte progress cleanly
   },
 });
+```
+
+### Vite 5/6/7/8 Bundler Directive Warning Filter
+
+```ts
+import { defineConfig } from "vite";
+import {
+  abetaVitePlugin,
+  createUseClientOnLog,
+  createUseClientOnWarn,
+  isUseClientDirectiveWarning,
+} from "@abeta.dev/core/vite";
+
+// Recommended: drop-in `enforce: "post"` plugin auto-detecting Vite 8 Rolldown vs Vite 5/6/7 Rollup
+export default defineConfig({
+  plugins: [abetaVitePlugin()],
+});
+
+// Or compose manually with an existing bundler handler:
+// - Vite 5/6/7 (Rollup): `build.rollupOptions.onwarn = createUseClientOnWarn(previousOnWarn)`
+// - Vite 8 (Rolldown):   `build.rolldownOptions.onLog = createUseClientOnLog(previousOnLog)`
+// - Custom predicate:    `if (isUseClientDirectiveWarning(log)) return;`
 ```

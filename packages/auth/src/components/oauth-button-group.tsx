@@ -19,8 +19,10 @@ export const OAUTH_STORAGE_KEYS = {
 function isDevRuntime(): boolean {
   return (
     typeof process !== 'undefined' &&
-    typeof process?.env === 'object' &&
-    process.env?.NODE_ENV !== 'production'
+    process !== null &&
+    typeof process.env === 'object' &&
+    process.env !== null &&
+    process.env.NODE_ENV !== 'production'
   );
 }
 

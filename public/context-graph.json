@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1858,
-    "edges": 2973,
+    "nodes": 1871,
+    "edges": 2986,
     "ragChunks": 135,
     "deprecations": 7,
     "adrs": 7,
@@ -2983,16 +2983,133 @@
       "package": "@abeta.dev/core",
       "subpath": "./vite",
       "importPath": "@abeta.dev/core/vite",
-      "runtime": "client",
-      "rscSafe": false,
-      "useClientRequired": true,
-      "symbolCount": 0
+      "runtime": "rsc-universal",
+      "rscSafe": true,
+      "useClientRequired": false,
+      "symbolCount": 14
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:AbetaVitePlugin",
+      "type": "Symbol",
+      "name": "AbetaVitePlugin",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteBuildOptionsLike",
+      "type": "Symbol",
+      "name": "ViteBuildOptionsLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteLogLike",
+      "type": "Symbol",
+      "name": "ViteLogLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteOnLogHandler",
+      "type": "Symbol",
+      "name": "ViteOnLogHandler",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteOnWarnHandler",
+      "type": "Symbol",
+      "name": "ViteOnWarnHandler",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:VitePluginContextLike",
+      "type": "Symbol",
+      "name": "VitePluginContextLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteUserConfigInputLike",
+      "type": "Symbol",
+      "name": "ViteUserConfigInputLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteUserConfigLike",
+      "type": "Symbol",
+      "name": "ViteUserConfigLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteWarningLike",
+      "type": "Symbol",
+      "name": "ViteWarningLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:abetaVitePlugin",
+      "type": "Symbol",
+      "name": "abetaVitePlugin",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createUseClientOnLog",
+      "type": "Symbol",
+      "name": "createUseClientOnLog",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:createUseClientOnWarn",
+      "type": "Symbol",
+      "name": "createUseClientOnWarn",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:isUseClientDirectiveWarning",
+      "type": "Symbol",
+      "name": "isUseClientDirectiveWarning",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
     },
     {
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
-      "description": "Implementation guide for @abeta.dev/core (v0.38.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), and SSR-hydration-safe React 18/19 hooks (./hooks).",
+      "description": "Implementation guide for @abeta.dev/core (v0.38.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).",
       "path": "skills/react-libs-core/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
     },
@@ -20190,7 +20307,72 @@
       "source": "urn:abeta:pkg:@abeta.dev/core",
       "target": "urn:abeta:subpath:@abeta.dev/core/vite",
       "relation": "exports_subpath",
-      "runtime": "client"
+      "runtime": "rsc-universal"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:AbetaVitePlugin",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteBuildOptionsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteLogLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteOnLogHandler",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteOnWarnHandler",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:VitePluginContextLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteUserConfigInputLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteUserConfigLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteWarningLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:abetaVitePlugin",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createUseClientOnLog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:createUseClientOnWarn",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:isUseClientDirectiveWarning",
+      "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:skill:react-libs-core",

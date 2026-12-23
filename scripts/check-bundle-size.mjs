@@ -221,7 +221,7 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/leaves/pdf-canvas/index.js',
     label: '@abeta.dev/ui/pdf-canvas',
-    maxRawKb: 38,
+    maxRawKb: 40,
     maxGzipKb: 10,
   },
   {

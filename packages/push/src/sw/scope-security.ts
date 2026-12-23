@@ -3,9 +3,9 @@ import {
   normalizePushApiOrigin,
   validateSafePushHttpsUrl,
 } from '../idb-meta';
+import { ensureTrailingSlash, extractSafeHttpPathname, PUSH_SENTINEL_ORIGIN } from '../scope-url';
 import { sanitizePushUrl } from '../support';
 
-export const SW_SENTINEL_ORIGIN = 'https://abeta.invalid';
 export const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function validateStrictHttpsPushEndpoint(raw: unknown): string | undefined {
@@ -46,8 +46,8 @@ export function normalizeSafeRelativePath(raw: string): string | undefined {
     return undefined;
   }
   try {
-    const parsed = new URL(raw, SW_SENTINEL_ORIGIN);
-    if (parsed.origin !== SW_SENTINEL_ORIGIN) return undefined;
+    const parsed = new URL(raw, PUSH_SENTINEL_ORIGIN);
+    if (parsed.origin !== PUSH_SENTINEL_ORIGIN) return undefined;
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : undefined;
   } catch {
@@ -65,40 +65,12 @@ export function sanitizeNotificationAssetUrl(raw: string | undefined): string | 
   return validateSafePushHttpsUrl(trimmed);
 }
 
-function extractScopePathname(trimmed: string): string | null {
-  try {
-    if (trimmed.startsWith('/')) {
-      const parsed = new URL(trimmed, SW_SENTINEL_ORIGIN);
-      return parsed.origin === SW_SENTINEL_ORIGIN ? parsed.pathname : null;
-    }
-    const parsed = new URL(trimmed);
-    if (
-      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-      parsed.username ||
-      parsed.password ||
-      parsed.origin === 'null'
-    ) {
-      return null;
-    }
-    return parsed.pathname;
-  } catch {
-    return null;
-  }
-}
-
 export function resolveScopeBasePath(scope?: string): string {
-  if (typeof scope !== 'string' || hasPushControlChars(scope)) {
+  if (typeof scope !== 'string') {
     return '/';
   }
-  const trimmed = scope.trim();
-  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
-    return '/';
-  }
-  const pathname = extractScopePathname(trimmed);
-  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) {
-    return '/';
-  }
-  return pathname.endsWith('/') ? pathname : `${pathname}/`;
+  const pathname = extractSafeHttpPathname(scope);
+  return pathname ? ensureTrailingSlash(pathname) : '/';
 }
 
 function isSameOriginRootUrl(trimmed: string, allowedOrigin: string): boolean {
@@ -143,24 +115,25 @@ export function sanitizeClickPath(
 }
 
 export function isClientWithinScope(url: string | undefined, scopePath: string): boolean {
-  if (scopePath === '/') return true;
-  if (!url) return false;
+  if (!url || typeof url !== 'string' || hasPushControlChars(url)) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
   try {
-    const parsed =
-      url.startsWith('/') && !url.startsWith('//')
-        ? new URL(url, SW_SENTINEL_ORIGIN)
-        : new URL(url);
-    const scopeWithoutTrailingSlash = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-    return parsed.pathname === scopeWithoutTrailingSlash || parsed.pathname.startsWith(scopePath);
+    const isRelative = trimmed.startsWith('/');
+    const parsed = isRelative ? new URL(trimmed, PUSH_SENTINEL_ORIGIN) : new URL(trimmed);
+    if (isRelative && parsed.origin !== PUSH_SENTINEL_ORIGIN) return false;
+    if (parsed.pathname.startsWith('//')) return false;
+    if (!scopePath || scopePath === '/') return true;
+    const normalizedScope = ensureTrailingSlash(scopePath);
+    const scopeNoSlash = normalizedScope.slice(0, -1);
+    return parsed.pathname === scopeNoSlash || parsed.pathname.startsWith(normalizedScope);
   } catch {
     return false;
   }
 }
 
 export function hasExactOrigin(url: string | undefined, origin: string): boolean {
-  if (origin === 'null') return false;
-  if (!origin) return true;
-  if (!url) return false;
+  if (!origin || origin === 'null' || !url) return false;
   try {
     const parsedOrigin = new URL(url).origin;
     return parsedOrigin !== 'null' && parsedOrigin === origin;

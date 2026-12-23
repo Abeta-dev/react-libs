@@ -28,12 +28,14 @@
  *    - `@abeta.dev/talent` never imports the `@abeta.dev/ui` root barrel (leaf subpaths only).
  *    - Pure server / RSC / headless bundles never import `react`, `react-dom`, or `@abeta.dev/ui`.
  * 3. Compiled Browser-Runtime Safety:
- *    - Zero unguarded `process.env` accesses across all compiled `.js` and `.cjs` bundles in the
- *      7 browser packages (`core`, `ui`, `india`, `talent`, `auth`, `analytics`, `push`; excludes Node-only `mcp`).
+ *    - Zero unguarded `process` accesses (bare `process` or non-optional `globalThis/window/self.process.*`)
+ *      across all compiled `.js` and `.cjs` bundles in root `dist/` (when present) and the 7 workspace
+ *      browser packages (`core`, `ui`, `india`, `talent`, `auth`, `analytics`, `push`; excludes Node-only `mcp`).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { findUnguardedProcessAccesses } from './process-safety-checker.mjs';
 
 const ROOT = resolve(process.cwd());
 
@@ -367,12 +369,6 @@ function fail(msg) {
 function stripComments(source) {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^\S\r\n])\/\/[^\r\n]*/gm, '$1');
-}
-
-function stripCommentsPreserveLines(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\r\n]/g, ' '))
     .replace(/(^|[^\S\r\n])\/\/[^\r\n]*/gm, '$1');
 }
 
@@ -971,90 +967,17 @@ const BROWSER_PACKAGE_DIST_DIRS = [
   'packages/push/dist',
 ];
 
-const BARE_PROCESS_ENV_RE = /(?<![.$\w])process(?:\s*\??\.\s*env\b|\s*\[\s*['"]env['"]\s*\])/g;
-const TYPEOF_PROCESS_GUARD_RE = /typeof\s+process\b(?!\s*(?:\??\.|\[))/g;
-const POSITIVE_TYPEOF_GUARD_PATTERNS = [
-  /^typeof\s+process\s*!==?\s*['"]undefined['"]/,
-  /^typeof\s+process\s*===?\s*['"]object['"]/,
-  /^typeof\s+process\s*>\s*['"]u['"]/,
-  /^['"]undefined['"]\s*!==?\s*typeof\s+process\b/,
-];
-const EARLY_EXIT_TYPEOF_GUARD_PATTERNS = [
-  /^typeof\s+process\s*===?\s*['"]undefined['"][^;\r\n}]*(?:return|throw)\b/,
-  /^['"]undefined['"]\s*===?\s*typeof\s+process\b[^;\r\n}]*(?:return|throw)\b/,
-];
-
-function isPositiveTypeofGuard(snippet) {
-  return POSITIVE_TYPEOF_GUARD_PATTERNS.some((pattern) => pattern.test(snippet));
-}
-
-function isEarlyExitTypeofGuard(snippet) {
-  return EARLY_EXIT_TYPEOF_GUARD_PATTERNS.some((pattern) => pattern.test(snippet));
-}
-
-function computeBraceBalance(snippet) {
-  let depth = 0;
-  let minDepth = 0;
-  for (let i = 0; i < snippet.length; i++) {
-    const ch = snippet.charCodeAt(i);
-    if (ch === 123) {
-      depth++;
-    } else if (ch === 125) {
-      depth--;
-      if (depth < minDepth) minDepth = depth;
-    }
-  }
-  return { depth, minDepth };
-}
-
-function isProcessEnvGuarded(stripped, matchIndex) {
-  const windowStart = Math.max(0, matchIndex - 320);
-  const lookback = stripped.slice(windowStart, matchIndex);
-
-  let lastGuardPos = -1;
-  TYPEOF_PROCESS_GUARD_RE.lastIndex = 0;
-  let guardMatch;
-  while ((guardMatch = TYPEOF_PROCESS_GUARD_RE.exec(lookback)) !== null) {
-    lastGuardPos = guardMatch.index;
-  }
-  if (lastGuardPos === -1) return false;
-
-  // Include optional Yoda-style left-hand `"undefined" !== ` immediately preceding `typeof process`
-  const prefixBeforeGuard = lookback.slice(0, lastGuardPos);
-  const yodaMatch = /['"]undefined['"]\s*(?:!==?|===?)\s*$/.exec(prefixBeforeGuard);
-  const guardStart = yodaMatch ? lastGuardPos - yodaMatch[0].length : lastGuardPos;
-  const between = lookback.slice(guardStart);
-  const { depth, minDepth } = computeBraceBalance(between);
-
-  // Reject guards that belong to an already-closed block or function scope.
-  if (minDepth < 0) return false;
-
-  const hasPositiveGuard = isPositiveTypeofGuard(between);
-
-  // 1. Same-expression short-circuit guard: `typeof process !== "undefined" && ... process.env`
-  if (hasPositiveGuard && !between.includes(';') && !between.includes('}')) {
-    return true;
-  }
-
-  // 2. Active enclosing `if (typeof process !== "undefined") { ... process.env ... }` block
-  if (hasPositiveGuard && depth >= 1) {
-    return true;
-  }
-
-  // 3. Same-scope early-exit guard: `if (typeof process === "undefined") return ...; ... process.env`
-  if (isEarlyExitTypeofGuard(between) && depth >= 0) {
-    return true;
-  }
-
-  return false;
-}
-
 function checkBrowserRuntimeProcessSafety() {
-  console.log('\n🔍 Checking Compiled Browser-Runtime Safety (Zero Unguarded process.env)...');
+  console.log('\n🔍 Checking Compiled Browser-Runtime Safety (AST Zero Unguarded process)...');
   let bundlesScanned = 0;
   let violations = 0;
 
-  for (const relDist of BROWSER_PACKAGE_DIST_DIRS) {
+  const distDirsToScan = [...BROWSER_PACKAGE_DIST_DIRS];
+  if (existsSync(join(ROOT, 'dist'))) {
+    distDirsToScan.unshift('dist');
+  }
+
+  for (const relDist of distDirsToScan) {
     const absDist = join(ROOT, relDist);
     if (!existsSync(absDist)) {
       fail(`Expected compiled browser package dist directory missing: ${relDist}`);
@@ -1065,26 +988,20 @@ function checkBrowserRuntimeProcessSafety() {
       if (!filePath.endsWith('.js') && !filePath.endsWith('.cjs')) continue;
       bundlesScanned++;
       const raw = readFileSync(filePath, 'utf8');
-      const stripped = stripCommentsPreserveLines(raw);
-      BARE_PROCESS_ENV_RE.lastIndex = 0;
-      let match;
-      while ((match = BARE_PROCESS_ENV_RE.exec(stripped)) !== null) {
-        if (!isProcessEnvGuarded(stripped, match.index)) {
-          violations++;
-          const relFile = relative(ROOT, filePath).replace(/\\/g, '/');
-          const lineNumber = stripped.slice(0, match.index).split('\n').length;
-          const lineText = (raw.split(/\r?\n/)[lineNumber - 1] ?? '').trim().slice(0, 140);
-          fail(
-            `${relFile}:${lineNumber} contains unguarded "${match[0]}" access (unsafe in Vite/ESM browsers without a typeof process guard): ${lineText}`
-          );
-        }
+      const relFile = relative(ROOT, filePath).replace(/\\/g, '/');
+      const found = findUnguardedProcessAccesses(raw, relFile);
+      for (const issue of found) {
+        violations++;
+        fail(
+          `${relFile}:${issue.line}:${issue.column} contains unguarded "${issue.text}" access (${issue.kind}; unsafe in Vite/ESM browsers without a typeof process guard): ${issue.lineText}`
+        );
       }
     }
   }
 
   if (violations === 0 && !hasError) {
     pass(
-      `Verified ${bundlesScanned} compiled JS/CJS browser bundles across ${BROWSER_PACKAGE_DIST_DIRS.length} packages: 0 unguarded process.env accesses.`
+      `Verified ${bundlesScanned} compiled JS/CJS browser bundles across ${distDirsToScan.length} dist directories via AST checker: 0 unguarded process accesses.`
     );
   }
 }

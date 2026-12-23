@@ -787,11 +787,26 @@
         {
           "subpath": "./vite",
           "importPath": "@abeta.dev/core/vite",
-          "runtime": "client",
-          "useClientRequired": true,
-          "rscSafe": false,
-          "symbolCount": 0,
-          "symbols": []
+          "runtime": "rsc-universal",
+          "useClientRequired": false,
+          "rscSafe": true,
+          "symbolCount": 14,
+          "symbols": [
+            "AbetaVitePlugin",
+            "AbetaVitePluginOptions",
+            "ViteBuildOptionsLike",
+            "ViteLogLike",
+            "ViteOnLogHandler",
+            "ViteOnWarnHandler",
+            "VitePluginContextLike",
+            "ViteUserConfigInputLike",
+            "ViteUserConfigLike",
+            "ViteWarningLike",
+            "abetaVitePlugin",
+            "createUseClientOnLog",
+            "createUseClientOnWarn",
+            "isUseClientDirectiveWarning"
+          ]
         }
       ]
     },

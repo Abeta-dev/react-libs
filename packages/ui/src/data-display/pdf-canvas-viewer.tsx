@@ -155,8 +155,9 @@ export interface PdfCanvasViewerProps {
   /** Whether to show a print button */
   showPrint?: boolean | undefined;
   /**
-   * Consumer-provided local/bundled pdf.js worker URL (e.g. Vite `?url` import).
-   * Zero third-party CDN fallback is ever injected.
+   * Consumer-provided local/bundled pdf.js worker URL (e.g. Vite `?url` import,
+   * loopback `http://localhost` / `http://127.0.0.1` / `http://[::1]` dev URLs, or
+   * credential-free `https:` URLs). Zero third-party CDN fallback is ever injected.
    */
   workerSrc?: string | undefined;
   /**
@@ -165,7 +166,8 @@ export interface PdfCanvasViewerProps {
    * `disableStream: true`, `enableXfa: false`, `useSystemFonts: false`,
    * `withCredentials: false`) and restricts external resource URL options
    * (`cMapUrl`, `standardFontDataUrl`, `wasmUrl`, `iccUrl`, `docBaseUrl`) to safe
-   * relative paths or credential-free `https:` URLs.
+   * relative paths, loopback `http:` dev URLs (`http://localhost`, `http://127.0.0.1`,
+   * `http://[::1]`), or credential-free `https:` URLs.
    *
    * Note: disabling range/stream fetching trades incremental streaming on very large PDFs
    * for single-request sandbox predictability, and `useSystemFonts: false` avoids OS font

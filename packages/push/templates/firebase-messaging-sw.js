@@ -46,17 +46,20 @@ function isLoopbackHost(hostname) {
   return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
 }
 
-function getEffectiveOrigin() {
-  return self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
+function getSelfOrigin() {
+  return self.location &&
+    typeof self.location.origin === 'string' &&
+    self.location.origin.length > 0 &&
+    self.location.origin !== 'null'
     ? self.location.origin
-    : SENTINEL_ORIGIN;
+    : '';
 }
 
-function normalizeRelativePath(trimmed, origin, fallback) {
+function normalizeRelativePath(trimmed, fallback) {
   if (trimmed.startsWith('//')) return fallback;
   try {
-    const parsed = new URL(trimmed, origin);
-    if (parsed.origin !== origin) return fallback;
+    const parsed = new URL(trimmed, SENTINEL_ORIGIN);
+    if (parsed.origin !== SENTINEL_ORIGIN) return fallback;
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : fallback;
   } catch {
@@ -108,17 +111,42 @@ function getScopePath() {
   return resolveScopeBasePath(self.registration?.scope);
 }
 
+function validateSafeHttpsUrl(raw) {
+  const trimmed = cleanRawUrl(raw);
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    const allowedProtocol =
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
+    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
+      return undefined;
+    }
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
 function sanitizeClickPath(rawPath, fallbackPath = getScopePath()) {
   const trimmed = cleanRawUrl(rawPath);
   if (!trimmed) return fallbackPath;
-  const origin = getEffectiveOrigin();
   if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed, origin, fallbackPath);
+    return normalizeRelativePath(trimmed, fallbackPath);
   }
+  const selfOrigin = getSelfOrigin();
+  if (!selfOrigin) return fallbackPath;
   try {
     const parsed = new URL(trimmed);
+    const originUrl = new URL(selfOrigin);
     const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    if (parsed.username || parsed.password || !isHttp || parsed.origin !== origin) {
+    if (
+      parsed.username ||
+      parsed.password ||
+      !isHttp ||
+      parsed.origin === 'null' ||
+      parsed.origin !== originUrl.origin
+    ) {
       return fallbackPath;
     }
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
@@ -131,41 +159,25 @@ function sanitizeClickPath(rawPath, fallbackPath = getScopePath()) {
 function sanitizeIconUrl(rawIcon, fallbackUrl) {
   const trimmed = cleanRawUrl(rawIcon);
   if (!trimmed) return fallbackUrl;
-  const origin = getEffectiveOrigin();
   if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed, origin, fallbackUrl);
+    return normalizeRelativePath(trimmed, fallbackUrl);
   }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return fallbackUrl;
-    if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.origin === origin)) {
-      return parsed.toString();
-    }
-    return fallbackUrl;
-  } catch {
-    return fallbackUrl;
-  }
+  return validateSafeHttpsUrl(trimmed) || fallbackUrl;
 }
 
 function normalizeApiOrigin(raw) {
-  const trimmed = cleanRawUrl(raw);
-  if (!trimmed) return undefined;
+  const safeHref = validateSafeHttpsUrl(raw);
+  if (!safeHref) return undefined;
   try {
-    const parsed = new URL(trimmed);
-    const allowedProtocol =
-      parsed.protocol === 'https:' ||
-      (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
-    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
-      return undefined;
-    }
-    return parsed.origin;
+    const origin = new URL(safeHref).origin;
+    return origin && origin !== 'null' ? origin : undefined;
   } catch {
     return undefined;
   }
 }
 
 function isSameOriginUrl(rawUrl, origin) {
-  if (!origin || origin === 'null' || origin === SENTINEL_ORIGIN || !rawUrl) return false;
+  if (!origin || origin === 'null' || !rawUrl) return false;
   try {
     const parsedOrigin = new URL(rawUrl).origin;
     return parsedOrigin !== 'null' && parsedOrigin === origin;
@@ -248,25 +260,25 @@ function readPushDeviceMeta() {
 }
 
 function isUrlWithinScopePath(rawUrl, scopePath) {
-  if (!scopePath || scopePath === '/') return true;
-  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
   try {
-    const parsed =
-      rawUrl.startsWith('/') && !rawUrl.startsWith('//')
-        ? new URL(rawUrl, SENTINEL_ORIGIN)
-        : new URL(rawUrl);
-    const scopeWithoutTrailingSlash = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-    return parsed.pathname === scopeWithoutTrailingSlash || parsed.pathname.startsWith(scopePath);
+    const isRelative = trimmed.startsWith('/');
+    const parsed = isRelative ? new URL(trimmed, SENTINEL_ORIGIN) : new URL(trimmed);
+    if (isRelative && parsed.origin !== SENTINEL_ORIGIN) return false;
+    if (parsed.pathname.startsWith('//')) return false;
+    if (!scopePath || scopePath === '/') return true;
+    const normalizedScope = scopePath.endsWith('/') ? scopePath : `${scopePath}/`;
+    const scopeNoSlash = normalizedScope.slice(0, -1);
+    return parsed.pathname === scopeNoSlash || parsed.pathname.startsWith(normalizedScope);
   } catch {
     return false;
   }
 }
 
 function rankSameOriginWindowClients(windowClients, scopePath = getScopePath()) {
-  const origin =
-    self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
-      ? self.location.origin
-      : '';
+  const origin = getSelfOrigin();
   if (!origin) return [];
   const pool = windowClients.filter(
     (c) => isSameOriginUrl(c.url, origin) && isUrlWithinScopePath(c.url, scopePath),
@@ -358,10 +370,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification?.close?.();
   const scopePath = getScopePath();
   const targetPath = sanitizeClickPath(event.notification?.data?.clickPath, scopePath);
-  const origin =
-    self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
-      ? self.location.origin
-      : '';
+  const origin = getSelfOrigin();
   const targetUrl = origin ? `${origin}${targetPath}` : targetPath;
   const eventId = event.notification?.data?.eventId;
 
@@ -376,7 +385,11 @@ self.addEventListener('notificationclick', (event) => {
       ]);
       await deliverOrRelayReceipt(windowClients, meta, eventId, 'clicked', scopePath);
       for (const client of rankSameOriginWindowClients(windowClients, scopePath)) {
-        await client.focus();
+        try {
+          await client.focus();
+        } catch {
+          continue;
+        }
         if (typeof client.navigate === 'function' && client.url !== targetUrl) {
           await client.navigate(targetUrl).catch(() => undefined);
         }

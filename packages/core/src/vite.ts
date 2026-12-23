@@ -6,7 +6,7 @@
  * both Rollup (`build.rollupOptions.onwarn`) and Rolldown (`build.rolldownOptions.onLog`).
  */
 
-const CLIENT_DIRECTIVE_PATTERN = /\buse\s+client\b/i;
+const CLIENT_DIRECTIVE_PATTERN = /["']use\x20client["']/;
 
 export interface ViteWarningLike {
   code?: string | undefined;
@@ -15,25 +15,48 @@ export interface ViteWarningLike {
   plugin?: string | undefined;
 }
 
-export interface ViteLogLike {
-  code?: string | undefined;
-  message?: string | undefined;
-  id?: string | undefined;
-  plugin?: string | undefined;
+export type ViteLogLike = ViteWarningLike;
+
+export interface VitePluginContextLike {
+  readonly meta?:
+    | {
+        readonly rolldownVersion?: string | undefined;
+      }
+    | undefined;
 }
 
-export type ViteOnWarnHandler<TWarning extends ViteWarningLike = ViteWarningLike> = (
-  warning: TWarning,
-  defaultHandler: (warning: TWarning) => void,
-) => void;
+export type ViteOnWarnHandler<
+  TWarning extends ViteWarningLike = ViteWarningLike,
+  TDefaultHandler extends (warning: TWarning) => void = (warning: TWarning) => void,
+> = (warning: TWarning, defaultHandler: TDefaultHandler) => void;
 
 export type ViteOnLogHandler<
   TLevel extends string = string,
   TLog extends ViteLogLike = ViteLogLike,
-> = (
-  level: TLevel,
-  log: TLog,
-  defaultHandler: (level: TLevel, log: TLog) => void,
+  TDefaultHandler extends (level: TLevel, log: TLog) => void = (
+    level: TLevel,
+    log: TLog,
+  ) => void,
+> = (level: TLevel, log: TLog, defaultHandler: TDefaultHandler) => void;
+
+interface ViteConfigLogInput {
+  code?: string;
+  message: string;
+  id?: string;
+  plugin?: string;
+}
+
+type ViteConfigLogLevel = "info" | "debug" | "warn";
+
+type ViteInputOnWarn = (
+  warning: ViteConfigLogInput,
+  defaultHandler: (warning: unknown) => void,
+) => void;
+
+type ViteInputOnLog = (
+  level: ViteConfigLogLevel,
+  log: ViteConfigLogInput,
+  defaultHandler: (level: string, log: unknown) => void,
 ) => void;
 
 export interface ViteBuildOptionsLike {
@@ -57,14 +80,21 @@ export interface ViteUserConfigLike {
 }
 
 export interface ViteUserConfigInputLike {
-  build?: {
-    rollupOptions?: {
-      onwarn?: ViteOnWarnHandler;
-    };
-    rolldownOptions?: {
-      onLog?: ViteOnLogHandler;
-    };
-  };
+  build?:
+    | {
+        rollupOptions?:
+          | {
+              onwarn?: ViteInputOnWarn | undefined;
+              onLog?: ViteInputOnLog | undefined;
+            }
+          | undefined;
+        rolldownOptions?:
+          | {
+              onLog?: ViteInputOnLog | undefined;
+            }
+          | undefined;
+      }
+    | undefined;
 }
 
 export interface AbetaVitePluginOptions {
@@ -78,7 +108,11 @@ export interface AbetaVitePluginOptions {
 
 export interface AbetaVitePlugin {
   readonly name: string;
-  config(userConfig?: ViteUserConfigInputLike): ViteUserConfigLike;
+  readonly enforce?: "post";
+  config(
+    this: VitePluginContextLike | void,
+    userConfig?: ViteUserConfigInputLike,
+  ): ViteUserConfigLike;
 }
 
 /**
@@ -91,11 +125,11 @@ export function isUseClientDirectiveWarning(
   if (!entry || typeof entry !== "object") {
     return false;
   }
-  return (
-    entry.code === "MODULE_LEVEL_DIRECTIVE" &&
-    typeof entry.message === "string" &&
-    CLIENT_DIRECTIVE_PATTERN.test(entry.message)
-  );
+  if (entry.code !== "MODULE_LEVEL_DIRECTIVE" || typeof entry.message !== "string") {
+    return false;
+  }
+  const headerLine = entry.message.split("\n", 1)[0] ?? "";
+  return CLIENT_DIRECTIVE_PATTERN.test(headerLine);
 }
 
 /**
@@ -103,21 +137,31 @@ export function isUseClientDirectiveWarning(
  * React client-boundary `MODULE_LEVEL_DIRECTIVE` warnings while delegating all
  * other warnings to `previous` (if provided) or `defaultHandler`.
  */
-export function createUseClientOnWarn(
-  previous?: (
-    warning: ViteWarningLike,
-    defaultHandler: (warning: ViteWarningLike) => void,
-  ) => void,
-): <TWarning extends ViteWarningLike>(
+export function createUseClientOnWarn(): <TWarning extends ViteWarningLike>(
   warning: TWarning,
   defaultHandler: (warning: TWarning) => void,
-) => void {
+) => void;
+export function createUseClientOnWarn<
+  TWarning extends ViteWarningLike,
+  TDefaultHandler extends (warning: TWarning) => void,
+>(
+  previous: ViteOnWarnHandler<TWarning, TDefaultHandler>,
+): ViteOnWarnHandler<TWarning, TDefaultHandler>;
+export function createUseClientOnWarn<
+  TWarning extends ViteWarningLike = ViteWarningLike,
+  TDefaultHandler extends (warning: TWarning) => void = (warning: TWarning) => void,
+>(
+  previous?: ViteOnWarnHandler<TWarning, TDefaultHandler> | undefined,
+): ViteOnWarnHandler<TWarning, TDefaultHandler>;
+export function createUseClientOnWarn(
+  previous?: ViteOnWarnHandler | undefined,
+): ViteOnWarnHandler {
   return (warning, defaultHandler) => {
     if (isUseClientDirectiveWarning(warning)) {
       return;
     }
     if (previous) {
-      previous(warning, defaultHandler as (warning: ViteWarningLike) => void);
+      previous(warning, defaultHandler);
       return;
     }
     defaultHandler(warning);
@@ -129,23 +173,40 @@ export function createUseClientOnWarn(
  * React client-boundary `MODULE_LEVEL_DIRECTIVE` logs while delegating all other
  * log entries to `previous` (if provided) or `defaultHandler`.
  */
-export function createUseClientOnLog(
-  previous?: (
-    level: string,
-    log: ViteLogLike,
-    defaultHandler: (level: string, log: ViteLogLike) => void,
-  ) => void,
-): <TLevel extends string, TLog extends ViteLogLike>(
+export function createUseClientOnLog(): <
+  TLevel extends string,
+  TLog extends ViteLogLike,
+>(
   level: TLevel,
   log: TLog,
   defaultHandler: (level: TLevel, log: TLog) => void,
-) => void {
+) => void;
+export function createUseClientOnLog<
+  TLevel extends string,
+  TLog extends ViteLogLike,
+  TDefaultHandler extends (level: TLevel, log: TLog) => void,
+>(
+  previous: ViteOnLogHandler<TLevel, TLog, TDefaultHandler>,
+): ViteOnLogHandler<TLevel, TLog, TDefaultHandler>;
+export function createUseClientOnLog<
+  TLevel extends string = string,
+  TLog extends ViteLogLike = ViteLogLike,
+  TDefaultHandler extends (level: TLevel, log: TLog) => void = (
+    level: TLevel,
+    log: TLog,
+  ) => void,
+>(
+  previous?: ViteOnLogHandler<TLevel, TLog, TDefaultHandler> | undefined,
+): ViteOnLogHandler<TLevel, TLog, TDefaultHandler>;
+export function createUseClientOnLog(
+  previous?: ViteOnLogHandler | undefined,
+): ViteOnLogHandler {
   return (level, log, defaultHandler) => {
     if (isUseClientDirectiveWarning(log)) {
       return;
     }
     if (previous) {
-      previous(level, log, defaultHandler as (level: string, log: ViteLogLike) => void);
+      previous(level, log, defaultHandler);
       return;
     }
     defaultHandler(level, log);
@@ -153,31 +214,63 @@ export function createUseClientOnLog(
 }
 
 /**
- * Zero-dependency Vite 5/6/7/8 plugin that configures both
- * `build.rollupOptions.onwarn` and `build.rolldownOptions.onLog` to silence
- * benign React client-boundary directive warnings while chaining any existing
- * user-defined handlers.
+ * Zero-dependency Vite 5/6/7/8 plugin that configures
+ * `build.rolldownOptions.onLog` on Vite 8 (Rolldown) or
+ * `build.rollupOptions.onwarn` on Vite 5/6/7 (Rollup) to silence benign React
+ * client-boundary directive warnings while chaining any existing user-defined
+ * or earlier plugin handlers.
  */
 export function abetaVitePlugin(options?: AbetaVitePluginOptions): AbetaVitePlugin {
   const suppressUseClientWarnings = options?.suppressUseClientWarnings ?? true;
 
   return {
     name: "@abeta.dev/core:vite",
-    config(userConfig?: ViteUserConfigInputLike): ViteUserConfigLike {
+    enforce: "post",
+    config(
+      this: VitePluginContextLike | void,
+      userConfig?: ViteUserConfigInputLike,
+    ): ViteUserConfigLike {
       if (!suppressUseClientWarnings) {
         return {};
       }
 
+      const isRolldown =
+        typeof this?.meta?.rolldownVersion === "string" &&
+        this.meta.rolldownVersion.length > 0;
+
+      if (isRolldown) {
+        const previousOnLog =
+          userConfig?.build?.rolldownOptions?.onLog ??
+          userConfig?.build?.rollupOptions?.onLog;
+        const chainedOnLog = createUseClientOnLog(previousOnLog);
+
+        return {
+          build: {
+            rolldownOptions: {
+              onLog: (level, log, defaultHandler) => {
+                chainedOnLog(
+                  level as ViteConfigLogLevel,
+                  log as ViteConfigLogInput,
+                  defaultHandler as (level: string, log: unknown) => void,
+                );
+              },
+            },
+          },
+        };
+      }
+
       const previousOnWarn = userConfig?.build?.rollupOptions?.onwarn;
-      const previousOnLog = userConfig?.build?.rolldownOptions?.onLog;
+      const chainedOnWarn = createUseClientOnWarn(previousOnWarn);
 
       return {
         build: {
           rollupOptions: {
-            onwarn: createUseClientOnWarn(previousOnWarn),
-          },
-          rolldownOptions: {
-            onLog: createUseClientOnLog(previousOnLog),
+            onwarn: (warning, defaultHandler) => {
+              chainedOnWarn(
+                warning as ViteConfigLogInput,
+                defaultHandler as (warning: unknown) => void,
+              );
+            },
           },
         },
       };

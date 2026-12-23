@@ -527,6 +527,8 @@ describe('useSidebar hook', () => {
         'appXsidebar+v2^$state',
         'portal_a_sidebar',
         'portal_b_sidebar',
+        '__Host-sidebar_state',
+        '__Secure-sidebar_state',
       ];
       for (const name of names) {
         document.cookie = `${name}=; path=/; max-age=0`;
@@ -711,6 +713,16 @@ describe('useSidebar hook', () => {
         '/admin\u0000',
         '/admin\u007f',
         '/admin path',
+        '/admin/../',
+        '/admin/..',
+        '/admin/./settings',
+        '//evil.com',
+        '/admin//nested',
+        '/admin?foo=1',
+        '/admin#bar',
+        '/admin\\foo',
+        '/admin\u200b',
+        '/admin\u00e9',
         `/${'a'.repeat(256)}`,
       ];
 
@@ -747,6 +759,241 @@ describe('useSidebar hook', () => {
         unmount();
         spy.restore();
       }
+    });
+
+    it('accepts exact boundary lengths (128-char cookieName and 256-char cookiePath)', () => {
+      const exactName = 'n'.repeat(128);
+      const exactPath = `/${'p'.repeat(255)}`;
+      const spy = spyCookieWrites();
+
+      const { unmount } = render(
+        <SidebarProvider defaultOpen={true} cookieName={exactName} cookiePath={exactPath}>
+          <SidebarTrigger />
+          <Sidebar><span>Boundary Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(spy.writes).toContain(
+        `${exactName}=false; path=${exactPath}; max-age=604800; SameSite=Lax`
+      );
+      unmount();
+      spy.restore();
+    });
+
+    it('appends ; Secure on https: origins and enforces RFC 6265bis __Host- and __Secure- prefix invariants', () => {
+      const originalLocation = window.location;
+      const setMockProtocol = (protocol: 'http:' | 'https:') => {
+        Object.defineProperty(window, 'location', {
+          configurable: true,
+          value: { ...originalLocation, protocol },
+        });
+      };
+
+      try {
+        // 1. HTTPS appends ; Secure and allows default cookie, __Host- with path=/, and __Secure- with any valid path
+        setMockProtocol('https:');
+        clearCookies();
+        let spy = spyCookieWrites();
+        const { unmount: unmountDefaultHttps } = render(
+          <SidebarProvider defaultOpen={true}>
+            <SidebarTrigger />
+            <Sidebar><span>HTTPS Default Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          'sidebar_state=false; path=/; max-age=604800; SameSite=Lax; Secure'
+        );
+        unmountDefaultHttps();
+        spy.restore();
+
+        clearCookies();
+        spy = spyCookieWrites();
+        const { unmount: unmountHostOk } = render(
+          <SidebarProvider defaultOpen={true} cookieName="__Host-sidebar_state" cookiePath="/">
+            <SidebarTrigger />
+            <Sidebar><span>HTTPS Host Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          '__Host-sidebar_state=false; path=/; max-age=604800; SameSite=Lax; Secure'
+        );
+        unmountHostOk();
+        spy.restore();
+
+        clearCookies();
+        spy = spyCookieWrites();
+        const { unmount: unmountSecureOk } = render(
+          <SidebarProvider defaultOpen={true} cookieName="__Secure-sidebar_state" cookiePath="/admin">
+            <SidebarTrigger />
+            <Sidebar><span>HTTPS Secure Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          '__Secure-sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax; Secure'
+        );
+        unmountSecureOk();
+        spy.restore();
+
+        // 2. HTTPS rejects __Host- when cookiePath !== "/" (falls back to sidebar_state to avoid silent drop)
+        clearCookies();
+        spy = spyCookieWrites();
+        const { unmount: unmountHostBadPath } = render(
+          <SidebarProvider defaultOpen={true} cookieName="__Host-sidebar_state" cookiePath="/admin">
+            <SidebarTrigger />
+            <Sidebar><span>HTTPS Host Bad Path</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          'sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax; Secure'
+        );
+        unmountHostBadPath();
+        spy.restore();
+
+        // 3. HTTP rejects both __Host- and __Secure- (falls back to sidebar_state without ; Secure)
+        setMockProtocol('http:');
+        clearCookies();
+        spy = spyCookieWrites();
+        const { unmount: unmountHostHttp } = render(
+          <SidebarProvider defaultOpen={true} cookieName="__Host-sidebar_state" cookiePath="/">
+            <SidebarTrigger />
+            <Sidebar><span>HTTP Host Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          'sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
+        );
+        unmountHostHttp();
+        spy.restore();
+
+        clearCookies();
+        spy = spyCookieWrites();
+        const { unmount: unmountSecureHttp } = render(
+          <SidebarProvider defaultOpen={true} cookieName="__Secure-sidebar_state" cookiePath="/admin">
+            <SidebarTrigger />
+            <Sidebar><span>HTTP Secure Nav</span></Sidebar>
+          </SidebarProvider>
+        );
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+        expect(spy.writes).toContain(
+          'sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax'
+        );
+        unmountSecureHttp();
+        spy.restore();
+      } finally {
+        Object.defineProperty(window, 'location', {
+          configurable: true,
+          value: originalLocation,
+        });
+      }
+    });
+
+    it('renders and toggles safely when sandboxed document.cookie getter/setter throw SecurityError', () => {
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+        set() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      });
+
+      const { container } = render(
+        <SidebarProvider defaultOpen={true}>
+          <SidebarTrigger />
+          <Sidebar><span>Sandboxed Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+      expect(() =>
+        fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }))
+      ).not.toThrow();
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+    });
+
+    it('falls back to defaultOpen when cookie value is unrecognized or corrupted', () => {
+      document.cookie = 'sidebar_state=invalid; path=/';
+
+      const { container: openContainer, unmount } = render(
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar><span>Fallback True</span></Sidebar>
+        </SidebarProvider>
+      );
+      expect(openContainer.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+      unmount();
+
+      const { container: closedContainer } = render(
+        <SidebarProvider defaultOpen={false}>
+          <Sidebar><span>Fallback False</span></Sidebar>
+        </SidebarProvider>
+      );
+      expect(closedContainer.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+    });
+
+    it('resets to defaultOpen when switching cookieName from a set cookie to an unset cookie', () => {
+      document.cookie = 'portal_a_sidebar=false; path=/';
+
+      const { container, rerender } = render(
+        <SidebarProvider defaultOpen={true} cookieName="portal_a_sidebar">
+          <Sidebar><span>Portal Switch</span></Sidebar>
+        </SidebarProvider>
+      );
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+
+      rerender(
+        <SidebarProvider defaultOpen={true} cookieName="portal_b_sidebar">
+          <Sidebar><span>Portal Switch</span></Sidebar>
+        </SidebarProvider>
+      );
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+    });
+
+    it('parses malformed cookie strings with empty and valueless segments cleanly', () => {
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get() {
+          return ' ; broken; =orphan; sidebar_state=false';
+        },
+        set() {
+          // no-op for read test
+        },
+      });
+
+      const { container } = render(
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar><span>Malformed Cookie Nav</span></Sidebar>
+        </SidebarProvider>
+      );
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+    });
+
+    it('writes document.cookie exactly once per toggle under React.StrictMode', () => {
+      const spy = spyCookieWrites();
+
+      const { container } = render(
+        <React.StrictMode>
+          <SidebarProvider defaultOpen={true}>
+            <SidebarTrigger />
+            <Sidebar><span>StrictMode Nav</span></Sidebar>
+          </SidebarProvider>
+        </React.StrictMode>
+      );
+
+      expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
+      expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+      expect(spy.writes).toEqual([
+        'sidebar_state=false; path=/; max-age=604800; SameSite=Lax',
+      ]);
+
+      spy.restore();
     });
   });
 });

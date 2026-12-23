@@ -41,6 +41,7 @@ const PACKAGE_DEFS = [
       { subpath: './utils', file: 'packages/core/src/utils.ts' },
       { subpath: './hooks', file: 'packages/core/src/hooks/index.ts' },
       { subpath: './media', file: 'packages/core/src/media/index.ts' },
+      { subpath: './vite', file: 'packages/core/src/vite.ts' },
     ],
   },
   {
@@ -292,7 +293,7 @@ function inferSubpathRuntime(pkgName, subpath) {
     subpath === './utils' ||
     subpath === './core' ||
     subpath === './analytics' ||
-    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils' || subpath === './media')) ||
+    (pkgName === '@abeta.dev/core' && (subpath === '.' || subpath === './utils' || subpath === './media' || subpath === './vite')) ||
     (pkgName === '@abeta.dev/india' && subpath === '.') ||
     (pkgName === '@abeta.dev/analytics' && subpath === '.') ||
     (pkgName === '@abeta.dev/push' && (subpath === '.' || subpath === './fcm')) ||

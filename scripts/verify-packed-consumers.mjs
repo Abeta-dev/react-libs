@@ -152,9 +152,13 @@ for (const forbidden of ['react', '@abeta.dev/ui', 'lucide-react', 'firebase', '
 const core = await import(corePkgName);
 const coreUtils = await import(\`\${corePkgName}/utils\`);
 const coreMedia = await import(\`\${corePkgName}/media\`);
+const coreVite = await import(\`\${corePkgName}/vite\`);
 const sampleHash = coreMedia.rgbaToThumbHash(8, 8, new Uint8Array(8 * 8 * 4).fill(255));
 const sampleB64 = coreMedia.encodeThumbHashBase64(sampleHash);
 const samplePngUrl = coreMedia.thumbHashToDataUrl(coreMedia.decodeThumbHashBase64(sampleB64));
+const vitePlugin = coreVite.abetaVitePlugin();
+const viteRollupPatch = vitePlugin.config();
+const viteRolldownPatch = vitePlugin.config.call({ meta: { rolldownVersion: '1.4.0' } });
 if (
   core.cn('px-2', 'px-4') !== 'px-4' ||
   coreUtils.safeHttpUrl('javascript:alert(1)') !== null ||
@@ -166,9 +170,15 @@ if (
   !coreUtils.validateTimeRange('09:00', '10:00').isValid ||
   !coreUtils.validatePassword('Pass1234!').isValid ||
   coreMedia.readJpegExifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xd9])) !== 1 ||
-  !samplePngUrl.startsWith('data:image/png;base64,')
+  !samplePngUrl.startsWith('data:image/png;base64,') ||
+  vitePlugin.name !== '@abeta.dev/core:vite' ||
+  vitePlugin.enforce !== 'post' ||
+  typeof viteRollupPatch.build?.rollupOptions?.onwarn !== 'function' ||
+  viteRollupPatch.build?.rolldownOptions !== undefined ||
+  typeof viteRolldownPatch.build?.rolldownOptions?.onLog !== 'function' ||
+  viteRolldownPatch.build?.rollupOptions !== undefined
 ) {
-  throw new Error(\`\${corePkgName} failed pure utility, validator, or media verification.\`);
+  throw new Error(\`\${corePkgName} failed pure utility, validator, media, or vite verification.\`);
 }
 
 // 3. Assert pure ESM import and runtime execution for @abeta.dev/india (Mod-36 checksum + FY 2026-27 paise tax)
@@ -236,7 +246,7 @@ if (!rscCheck.found || !rscCheck.rscSafe) {
 }
 
 // 7. Assert dist/index.js (ESM) and dist/index.cjs (CJS) have NO 'use client' directive
-for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, \`\${corePkgName}/media\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
+for (const pkgName of [corePkgName, \`\${corePkgName}/utils\`, \`\${corePkgName}/media\`, \`\${corePkgName}/vite\`, indiaPkgName, analyticsPkgName, pushPkgName, mcpPkgName]) {
   const esmEntry = fileURLToPath(import.meta.resolve(pkgName));
   const cjsEntry = require.resolve(pkgName);
   for (const [format, entryPath] of [['ESM', esmEntry], ['CJS', cjsEntry]]) {
@@ -329,6 +339,7 @@ const importTargets = [
   \`\${corePkgName}/utils\`,
   \`\${corePkgName}/hooks\`,
   \`\${corePkgName}/media\`,
+  \`\${corePkgName}/vite\`,
   uiPkgName,
   \`\${uiPkgName}/utils\`,
   ...uiClientLeafSubpaths,
@@ -407,6 +418,7 @@ const universalEntrypoints = [
   corePkgName,
   \`\${corePkgName}/utils\`,
   \`\${corePkgName}/media\`,
+  \`\${corePkgName}/vite\`,
   \`\${uiPkgName}/utils\`,
   indiaPkgName,
   \`\${authPkgName}/core\`,
@@ -491,6 +503,13 @@ import {
   type CompressImageOptions,
   type CompressedImageResult,
 } from '@abeta.dev/core/media';
+import {
+  abetaVitePlugin,
+  createUseClientOnLog,
+  createUseClientOnWarn,
+  isUseClientDirectiveWarning,
+  type AbetaVitePlugin,
+} from '@abeta.dev/core/vite';
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
 import { ErrorState as LeafErrorState, type ErrorStateProps as LeafErrorStateProps } from '@abeta.dev/ui/error-state';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
@@ -533,6 +552,10 @@ const thumbRatio = thumbHashToApproximateAspectRatio(thumbBytes);
 const thumbRgba = thumbHashToRgba(thumbBytes);
 const workerHandler = createImageCompressWorkerHandler({ defaultOptions: mediaOpts });
 const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<CompressedImageResult> = compressImageBlob;
+const vitePluginRef: AbetaVitePlugin = abetaVitePlugin();
+const viteOnWarnRef = createUseClientOnWarn();
+const viteOnLogRef = createUseClientOnLog();
+const viteDirectiveCheck: boolean = isUseClientDirectiveWarning({ code: 'MODULE_LEVEL_DIRECTIVE', message: 'test' });
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
 const leafErrProps: LeafErrorStateProps = { title: 'Leaf Oops', description: 'Retry' };
@@ -553,6 +576,10 @@ void thumbRatio;
 void thumbRgba;
 void workerHandler;
 void compressRef;
+void vitePluginRef;
+void viteOnWarnRef;
+void viteOnLogRef;
+void viteDirectiveCheck;
 void refreshErr;
 
 const pushClient = new PushClient({
@@ -1235,6 +1262,16 @@ import { ZeroPeerApp } from './app.mjs';
 export function render() {
   return renderToString(React.createElement(ZeroPeerApp));
 }
+`
+  );
+
+  writeFileSync(
+    join(zeroPeerViteFixture, 'vite.config.mjs'),
+    `import { abetaVitePlugin } from '@abeta.dev/core/vite';
+
+export default {
+  plugins: [abetaVitePlugin()],
+};
 `
   );
 
