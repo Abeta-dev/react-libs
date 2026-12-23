@@ -1049,4 +1049,72 @@ describe("@abeta.dev/core — Adversarial Regression Guards (Epoch, Cross-Tenant
     expect(result.current.queue.map((q) => q.id)).toEqual(["new-2"]);
     expect(onItemFailed).not.toHaveBeenCalled();
   });
+
+  it("supports zero-argument and omitted-storageKey defensive defaults without crashing", async () => {
+    const defaultQueue = createOfflineRetryQueue<{ op: string }>();
+    defaultQueue.clearAll();
+    const enqueued = defaultQueue.enqueue({ op: "ping" }, { id: "def-1" });
+    expect(enqueued.entries).toHaveLength(1);
+    expect(enqueued.entries[0]?.payload).toEqual({ op: "ping" });
+    const flushed = await defaultQueue.flush(async () => "ok");
+    expect(flushed.succeeded).toBe(1);
+    expect(defaultQueue.list()).toHaveLength(0);
+    defaultQueue.clearAll();
+
+    // Runtime null/undefined defensive fallback (e.g. untyped JS callers)
+    const nullishQueue = createOfflineRetryQueue<{ n: number }>(
+      null as unknown as Parameters<typeof createOfflineRetryQueue<{ n: number }>>[0]
+    );
+    nullishQueue.clearAll();
+    nullishQueue.enqueue({ n: 42 }, { id: "nullish-1" });
+    expect(nullishQueue.list()).toHaveLength(1);
+    nullishQueue.clearAll();
+
+    // Blank storageKey falls back to default key rather than writing under an empty key
+    const storage = createMemoryStorage();
+    const blankKeyQueue = createOfflineRetryQueue<{ n: number }>({
+      storageKey: "   ",
+      storage,
+    });
+    blankKeyQueue.enqueue({ n: 7 }, { id: "blank-1" });
+    expect(storage.getItem("   ")).toBeNull();
+    expect(storage.getItem("abeta_offline_retry_queue")).toContain("blank-1");
+
+    // In-memory mode with storage: null works without supplying storageKey
+    const memQueue = createOfflineRetryQueue<{ tag: string }>({ storage: null });
+    const memRes = memQueue.enqueue({ tag: "mem" }, { id: "mem-1" });
+    expect(memRes.persisted).toBe(false);
+    expect(memQueue.list().map((e) => e.id)).toEqual(["mem-1"]);
+
+    // Explicit undefined options + unparameterized <T = unknown> inference
+    const inferredUnknownQueue = createOfflineRetryQueue(undefined);
+    inferredUnknownQueue.clearAll();
+    const inferredRes = inferredUnknownQueue.enqueue("raw-payload", { id: "unk-1" });
+    expect(inferredRes.entries[0]?.payload).toBe("raw-payload");
+    inferredUnknownQueue.clearAll();
+
+    // SSR fallback: undefined or partial-stub globalThis.localStorage (e.g. Node 22/25 without --localstorage-file)
+    // falls back cleanly to in-memory mode with persisted: false and zero spurious onStorageError callbacks.
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    try {
+      for (const ssrStub of [undefined, {} as unknown as Storage]) {
+        Object.defineProperty(globalThis, "localStorage", {
+          configurable: true,
+          writable: true,
+          value: ssrStub,
+        });
+        const onStorageError = vi.fn();
+        const ssrQueue = createOfflineRetryQueue<{ step: number }>({ onStorageError });
+        const res = ssrQueue.enqueue({ step: 1 }, { id: "ssr-1" });
+        expect(res.persisted).toBe(false);
+        expect(res.error).toBeUndefined();
+        expect(onStorageError).not.toHaveBeenCalled();
+        expect(ssrQueue.list().map((e) => e.id)).toEqual(["ssr-1"]);
+      }
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, "localStorage", originalDescriptor);
+      }
+    }
+  });
 });

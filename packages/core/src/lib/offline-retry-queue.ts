@@ -1,19 +1,32 @@
 import {
+  classifyHttpRetryStatus,
+  classifyThrownOfflineError,
+  computeOfflineBackoffMs,
   DEFAULT_MAX_BACKOFF_MS,
   DEFAULT_MAX_TOMBSTONES,
   findEarliestPendingRetryAt,
   isEpochTombstoned,
   isPendingItemEligible,
+  normalizeError,
   normalizeNonNegativeMs,
+  normalizeOfflineOutcome,
   normalizePositiveInt,
   recordBoundedEpoch,
+  resolveQueueStorage,
+  type OfflineRetryDecision,
+  type OfflineRetryOutcome,
+  type StorageLike,
 } from "./offline-queue-helpers";
 
-export interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem?(key: string): void;
-}
+export {
+  classifyHttpRetryStatus,
+  classifyThrownOfflineError,
+  computeOfflineBackoffMs,
+  normalizeOfflineOutcome,
+  type OfflineRetryDecision,
+  type OfflineRetryOutcome,
+  type StorageLike,
+};
 
 export type OfflineRetryStatus = "queued" | "sending" | "failed";
 
@@ -28,21 +41,6 @@ export interface OfflineRetryEntry<T> {
   nextRetryAt?: number | undefined;
   scope?: string | undefined;
 }
-
-/**
- * Explicit outcome returned by a flush processor:
- * - `'ok'` / `true` / `{ status: 'ok' }`: succeeded — remove from queue.
- * - `'drop'` / `{ status: 'drop', reason? }`: non-retryable failure (e.g. HTTP 4xx) — remove immediately, or transition to `status: 'failed'` when `retainFailed: true`.
- * - `'retry'` / `false` / `{ status: 'retry', error? }`: transient failure (e.g. HTTP 5xx / network) — keep and increment `attempts` until `maxAttempts` (then remove, or transition to `status: 'failed'` when `retainFailed: true`).
- */
-export type OfflineRetryOutcome =
-  | "ok"
-  | "retry"
-  | "drop"
-  | boolean
-  | { status: "ok" }
-  | { status: "retry"; error?: string | undefined }
-  | { status: "drop"; reason?: string | undefined };
 
 export interface OfflineRetryPersistResult<T> {
   entries: OfflineRetryEntry<T>[];
@@ -77,10 +75,9 @@ export interface OfflineRetryFlushOptions {
   ignoreBackoff?: boolean | undefined;
 }
 
-export type OfflineRetryDecision = "ok" | "retry" | "drop";
-
-export interface OfflineRetryQueueOptions<T> {
-  storageKey: string;
+export interface OfflineRetryQueueOptions<T = unknown> {
+  /** Storage key used for persistence (default: `"abeta_offline_retry_queue"`). */
+  storageKey?: string | undefined;
   storage?: StorageLike | null | undefined;
   /** Bounded FIFO capacity (default: 100). Oldest entries are dropped when exceeded. */
   maxItems?: number | undefined;
@@ -127,7 +124,7 @@ export interface OfflineRetryQueue<T> {
   ) => Promise<OfflineRetryFlushResult<T>>;
 }
 
-const MAX_BACKOFF_EXPONENT = 53;
+const DEFAULT_STORAGE_KEY = "abeta_offline_retry_queue";
 
 let fallbackEntrySequence = 0;
 
@@ -137,69 +134,6 @@ function defaultGenerateId(timestamp: number): string {
   }
   fallbackEntrySequence += 1;
   return `retry_${timestamp}_${fallbackEntrySequence}`;
-}
-
-/**
- * Standard HTTP status retry classification:
- * - 2xx -> `'ok'`
- * - 408 (Request Timeout), 429 (Too Many Requests), 5xx, 0 (offline/network) -> `'retry'`
- * - Other 4xx client errors (400, 401, 403, 404, 409, 422, etc.) -> `'drop'`
- */
-export function classifyHttpRetryStatus(status: number): OfflineRetryDecision {
-  if (status >= 200 && status < 300) return "ok";
-  if (status === 0 || status === 408 || status === 429 || status >= 500) return "retry";
-  if (status >= 400 && status < 500) return "drop";
-  return "retry";
-}
-
-/**
- * Computes capped exponential backoff in milliseconds:
- * `min(maxBackoffMs, baseBackoffMs * 2^attempts)`, clamped to finite safe integers.
- */
-export function computeOfflineBackoffMs(
-  attempts: number,
-  baseBackoffMs: number,
-  maxBackoffMs: number
-): number {
-  if (!Number.isFinite(baseBackoffMs) || baseBackoffMs <= 0) return 0;
-  const safeAttempts = Number.isFinite(attempts) ? Math.max(0, Math.floor(attempts)) : 0;
-  const safeMax =
-    Number.isFinite(maxBackoffMs) && maxBackoffMs >= 0 ? maxBackoffMs : Number.MAX_SAFE_INTEGER;
-  const raw = baseBackoffMs * Math.pow(2, Math.min(safeAttempts, MAX_BACKOFF_EXPONENT));
-  const finiteRaw = Number.isFinite(raw) ? raw : Number.MAX_SAFE_INTEGER;
-  return Math.min(safeMax, finiteRaw);
-}
-
-function normalizeError(err: unknown): Error {
-  return err instanceof Error ? err : new Error(String(err));
-}
-
-function extractNumericStatus(err: unknown): number | null {
-  if (!err || typeof err !== "object") return null;
-  const status = (err as { status?: unknown }).status;
-  return typeof status === "number" && Number.isFinite(status) ? status : null;
-}
-
-export function normalizeOfflineOutcome(outcome: OfflineRetryOutcome): {
-  status: OfflineRetryDecision;
-  detail?: string | undefined;
-} {
-  if (outcome === true || outcome === "ok") return { status: "ok" };
-  if (outcome === false || outcome === "retry") return { status: "retry" };
-  if (outcome === "drop") return { status: "drop" };
-  if (outcome.status === "ok") return { status: "ok" };
-  if (outcome.status === "drop") return { status: "drop", detail: outcome.reason };
-  return { status: "retry", detail: outcome.error };
-}
-
-export function classifyThrownOfflineError(
-  err: unknown,
-  classifyStatus: (status: number) => OfflineRetryDecision = classifyHttpRetryStatus
-): { status: "retry" | "drop"; detail: string } {
-  const detail = normalizeError(err).message;
-  const httpStatus = extractNumericStatus(err);
-  const decision = httpStatus !== null ? classifyStatus(httpStatus) : "retry";
-  return { status: decision === "drop" ? "drop" : "retry", detail };
 }
 
 function readOwn(rec: object, key: string): unknown {
@@ -307,15 +241,6 @@ function filterByScope<T>(
   scope: string | undefined
 ): OfflineRetryEntry<T>[] {
   return scope === undefined ? entries : entries.filter((e) => e.scope === scope);
-}
-
-function resolveQueueStorage(explicit: StorageLike | null | undefined): StorageLike | null {
-  if (explicit !== undefined) return explicit;
-  try {
-    return typeof globalThis.localStorage !== "undefined" ? globalThis.localStorage : null;
-  } catch {
-    return null;
-  }
 }
 
 function readQueueEntries<T>(state: RetryQueueRuntimeState<T>): OfflineRetryEntry<T>[] {
@@ -665,29 +590,34 @@ async function runSingleQueueFlush<T>(
 }
 
 function createInitialRetryQueueState<T>(
-  options: OfflineRetryQueueOptions<T>
+  options: OfflineRetryQueueOptions<T> = {}
 ): RetryQueueRuntimeState<T> {
-  const now = options.now ?? (() => Date.now());
-  const baseBackoffMs = normalizeNonNegativeMs(options.baseBackoffMs, 0);
+  const opts = options ?? {};
+  const storageKey =
+    typeof opts.storageKey === "string" && opts.storageKey.trim().length > 0
+      ? opts.storageKey
+      : DEFAULT_STORAGE_KEY;
+  const now = opts.now ?? (() => Date.now());
+  const baseBackoffMs = normalizeNonNegativeMs(opts.baseBackoffMs, 0);
   const maxBackoffMs = normalizeNonNegativeMs(
-    options.maxBackoffMs,
+    opts.maxBackoffMs,
     Math.max(DEFAULT_MAX_BACKOFF_MS, baseBackoffMs)
   );
   return {
-    storageKey: options.storageKey,
-    explicitStorage: options.storage,
-    maxItems: normalizePositiveInt(options.maxItems, 100),
-    maxAttempts: normalizePositiveInt(options.maxAttempts ?? options.maxRetries, 5),
-    retainFailed: options.retainFailed ?? false,
+    storageKey,
+    explicitStorage: opts.storage,
+    maxItems: normalizePositiveInt(opts.maxItems, 100),
+    maxAttempts: normalizePositiveInt(opts.maxAttempts ?? opts.maxRetries, 5),
+    retainFailed: opts.retainFailed ?? false,
     baseBackoffMs,
     maxBackoffMs,
-    defaultScope: options.scope,
-    maxTombstones: normalizePositiveInt(options.maxTombstones, DEFAULT_MAX_TOMBSTONES),
-    classifyStatus: options.classifyStatus ?? classifyHttpRetryStatus,
+    defaultScope: opts.scope,
+    maxTombstones: normalizePositiveInt(opts.maxTombstones, DEFAULT_MAX_TOMBSTONES),
+    classifyStatus: opts.classifyStatus ?? classifyHttpRetryStatus,
     now,
-    generateId: options.generateId ?? (() => defaultGenerateId(now())),
-    getDedupeKey: options.getDedupeKey,
-    onStorageError: options.onStorageError,
+    generateId: opts.generateId ?? (() => defaultGenerateId(now())),
+    getDedupeKey: opts.getDedupeKey,
+    onStorageError: opts.onStorageError,
     memoryEntries: [],
     lastWriteFailed: false,
     clearEpoch: 0,
@@ -705,8 +635,8 @@ function createInitialRetryQueueState<T>(
  * inspectable `queued | sending | failed` FSM, exponential backoff (`nextRetryAt`),
  * in-flight discard tombstones, and multi-scope isolation.
  */
-export function createOfflineRetryQueue<T>(
-  options: OfflineRetryQueueOptions<T>
+export function createOfflineRetryQueue<T = unknown>(
+  options: OfflineRetryQueueOptions<T> = {}
 ): OfflineRetryQueue<T> {
   const state = createInitialRetryQueueState(options);
 

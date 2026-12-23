@@ -13,8 +13,8 @@
  *   - Fixture 3: Zero-Radix / zero-optional-peers Vite client (`vite build`) + Vite SSR
  *     (`vite build --ssr`) + strict TypeScript (`tsc --noEmit --skipLibCheck false`) consumer
  *     installing ONLY `@abeta.dev/core`, `@abeta.dev/ui`, `react`, `react-dom`, `lucide-react`
- *     — proving all 18 zero-Radix component leaf subpaths (incl. `@abeta.dev/ui/pdf-canvas`) plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
- *     `@abeta.dev/ui/hooks/use-toast`, and `@abeta.dev/ui/tokens-base.css` build and typecheck
+ *     — proving all 38 zero-Radix subpaths (35 UI component leaves incl. `@abeta.dev/ui/pdf-canvas` & `@abeta.dev/ui/error-state` plus `@abeta.dev/ui/utils`, `@abeta.dev/ui/hooks`,
+ *     `@abeta.dev/ui/hooks/use-toast`), `@abeta.dev/ui/tokens-base.css`, and per-leaf Tailwind v4 `@source` scanning build and typecheck
  *     cleanly with zero `@radix-ui/*`, `sonner`, `date-fns`, `input-otp`,
  *     `react-resizable-panels`, `qrcode`, or heavy optional peers installed.
  *   - Fixture 4: `@abeta.dev/india/react` WITHOUT `qrcode` installed — verifying non-QR imports
@@ -43,6 +43,7 @@ const talentStandaloneFixture = join(scratch, 'fixture-talent-standalone');
 const viteBin = join(root, 'node_modules', '.bin', 'vite');
 const tscBin = join(root, 'node_modules', '.bin', 'tsc');
 const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
+const tailwindBin = join(root, 'node_modules', '.bin', 'tailwindcss');
 
 function run(command, args, cwd = root, options = {}) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe', ...options });
@@ -326,6 +327,7 @@ const importTargets = [
   \`\${uiPkgName}/accessible-tab-bar\`,
   \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
+  \`\${uiPkgName}/error-state\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
   \`\${uiPkgName}/switch\`,
@@ -427,6 +429,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/accessible-tab-bar\`,
   \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
+  \`\${uiPkgName}/error-state\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
   \`\${uiPkgName}/switch\`,
@@ -564,6 +567,7 @@ import {
   type CompressedImageResult,
 } from '@abeta.dev/core/media';
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState, type ErrorStateProps as LeafErrorStateProps } from '@abeta.dev/ui/error-state';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
@@ -591,6 +595,7 @@ const workerHandler = createImageCompressWorkerHandler({ defaultOptions: mediaOp
 const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<CompressedImageResult> = compressImageBlob;
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
+const leafErrProps: LeafErrorStateProps = { title: 'Leaf Oops', description: 'Retry' };
 void passCheck;
 void emailOk;
 void mediaOrient;
@@ -629,6 +634,7 @@ function Inner() {
       <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
       <ErrorState {...errProps} />
+      <LeafErrorState {...leafErrProps} />
       <SkeletonList count={2} />
     </>
   );
@@ -706,7 +712,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 37 zero-Radix subpaths incl. range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 38 zero-Radix subpaths incl. error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -746,6 +752,7 @@ import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
 import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
 import { EmptyState } from '@abeta.dev/ui/empty-state';
 import { ErrorBoundary, ErrorState, PanelErrorBoundary } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState } from '@abeta.dev/ui/error-state';
 import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
 import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
@@ -800,7 +807,7 @@ export function TypecheckedZeroRadixApp() {
         ariaLabel="Tabs"
       />
       <RangeInputs min={100} max={500} scale={100} onChange={() => {}} legend="Budget" />
-      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} onChange={() => {}} />
+      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} minGap={1000} summary={(low, high) => String(low) + '-' + String(high)} onChange={() => {}} />
       <InfoTip content="Info" />
       <ChipGroup legend="Tags">
         <Chip selected onSelectedChange={() => {}}>Active</Chip>
@@ -834,6 +841,7 @@ export function TypecheckedZeroRadixApp() {
       <ErrorBoundary>
         <PanelErrorBoundary panelName="Stats">
           <ErrorState title="Failed" actionLabel="Retry" onAction={() => {}} />
+          <LeafErrorState title="Leaf Failed" actionLabel="Retry" onAction={() => {}} />
         </PanelErrorBoundary>
       </ErrorBoundary>
       <InstallPwaBanner appName="Portal" storage="local" snoozeTtlMs={259200000} variant="compact" />
@@ -852,7 +860,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 37 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 38 zero-Radix leaves (incl. @abeta.dev/ui/error-state, @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -884,6 +892,7 @@ import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
 import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
 import { EmptyState } from '@abeta.dev/ui/empty-state';
 import { ErrorBoundary, ErrorState } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState } from '@abeta.dev/ui/error-state';
 import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
 import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
@@ -970,7 +979,7 @@ export function ZeroPeerApp() {
     }),
     React.createElement(AppSplashScreen, { title: 'Workspace', message: 'Loading...' }),
     React.createElement(EmptyState, { title: 'Empty', headingAs: 'h2', actionLabel: 'Add', onAction: () => {} }),
-    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} })),
+    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} }), React.createElement(LeafErrorState, { title: 'Leaf Err', actionLabel: 'Retry', onAction: () => {} })),
     React.createElement(InstallPwaBanner, { appName: 'Portal', storage: 'local', snoozeTtlMs: 259200000 }),
     React.createElement(NetworkStatusBanner, { connectionQuality: 'slow', dismissible: true }),
     React.createElement(NetworkRetryState, { onRetry: () => {} }),
@@ -1027,6 +1036,55 @@ console.log('✅ Fixture 3 passed: zero-Radix / zero-optional-peers tsc (--skipL
 `
   );
   run('node', ['verify-ssr.mjs'], zeroPeerViteFixture);
+
+  // Verify real Tailwind CSS v4 per-leaf @source isolation against the installed packed @abeta.dev/ui tarball
+  const twEntryCss = join(root, 'node_modules', 'tailwindcss', 'index.css').replace(/\\/g, '/');
+  const packedTokensCss = join(zeroPeerViteFixture, 'node_modules', '@abeta.dev', 'ui', 'dist', 'tokens-base.css').replace(/\\/g, '/');
+  const packedUiDistDir = join(zeroPeerViteFixture, 'node_modules', '@abeta.dev', 'ui', 'dist').replace(/\\/g, '/');
+  const compilePackedTw = (label, sourceDirs) => {
+    const inCss = join(zeroPeerViteFixture, `tw-${label}.in.css`);
+    const outCss = join(zeroPeerViteFixture, `tw-${label}.out.css`);
+    const lines = [
+      `@import "${twEntryCss}" source(none);`,
+      `@import "${packedTokensCss}";`,
+      ...sourceDirs.map((dir) => `@source "${dir}";`),
+    ];
+    writeFileSync(inCss, `${lines.join('\n')}\n`, 'utf8');
+    run(tailwindBin, ['-i', inCss, '-o', outCss, '--minify'], zeroPeerViteFixture);
+    return readFileSync(outCss, 'utf8');
+  };
+  const twBaseline = compilePackedTw('baseline', []);
+  const twPdfLeaf = compilePackedTw('pdf-canvas', [`${packedUiDistDir}/leaves/pdf-canvas`]);
+  const twErrorLeaf = compilePackedTw('error-state', [`${packedUiDistDir}/leaves/error-state`]);
+  const twWholeDist = compilePackedTw('whole', [packedUiDistDir]);
+  if (
+    !twPdfLeaf.includes('max-h-\\[70vh\\]') ||
+    !twPdfLeaf.includes('animate-spin') ||
+    !twPdfLeaf.includes('bg-muted\\/20') ||
+    twPdfLeaf.includes('sidebar-width')
+  ) {
+    throw new Error('Fixture 3 packed Tailwind v4 @source for dist/leaves/pdf-canvas failed utility emission or leaked sidebar-width.');
+  }
+  if (
+    !twErrorLeaf.includes('rounded-2xl') ||
+    !twErrorLeaf.includes('max-w-md') ||
+    twErrorLeaf.includes('sidebar-width')
+  ) {
+    throw new Error('Fixture 3 packed Tailwind v4 @source for dist/leaves/error-state failed utility emission or leaked sidebar-width.');
+  }
+  if (!twWholeDist.includes('sidebar-width')) {
+    throw new Error('Fixture 3 packed Tailwind v4 whole-dist baseline did not contain sidebar-width.');
+  }
+  const packedPdfDelta = twPdfLeaf.length - twBaseline.length;
+  const packedWholeDelta = twWholeDist.length - twBaseline.length;
+  if (packedPdfDelta <= 1024 || packedPdfDelta >= 20 * 1024 || packedWholeDelta <= packedPdfDelta * 5) {
+    throw new Error(
+      `Fixture 3 packed Tailwind v4 @source delta out of bounds: pdfDelta=${packedPdfDelta}B, wholeDelta=${packedWholeDelta}B`
+    );
+  }
+  console.log(
+    `✅ Fixture 3 Tailwind v4 packed tarball @source verified: pdf-canvas delta=+${(packedPdfDelta / 1024).toFixed(2)} KB vs whole-dist=+${(packedWholeDelta / 1024).toFixed(2)} KB (0 sidebar-width leaks).`
+  );
 
   // ── Fixture 4: @abeta.dev/india/react WITHOUT qrcode installed (Node ESM + Vite SSR + esbuild) ──
   mkdirSync(join(indiaNoQrFixture, 'src'), { recursive: true });

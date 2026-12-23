@@ -617,6 +617,7 @@ describe("Compiled Zero-Radix Bundle Invariant for Feedback Leaves", () => {
     "app-splash-screen",
     "empty-state",
     "error-boundary",
+    "error-state",
     "install-pwa-banner",
     "network-status-banner",
   ] as const;
@@ -632,18 +633,20 @@ describe("Compiled Zero-Radix Bundle Invariant for Feedback Leaves", () => {
   const hasCompiledUiDist = existsSync(join(uiDistDir, "index.js"));
 
   it.skipIf(!hasCompiledUiDist)(
-    "compiled dist/{app-splash-screen,empty-state,error-boundary,install-pwa-banner,network-status-banner}.js contain ZERO @radix-ui/ imports",
+    "compiled dist/leaves/{app-splash-screen,empty-state,error-boundary,error-state,install-pwa-banner,network-status-banner}/index.* contain ZERO @radix-ui/ imports",
     () => {
       for (const leaf of feedbackDistLeaves) {
         for (const ext of [".js", ".cjs", ".d.ts", ".d.cts"] as const) {
-          const artifact = join(uiDistDir, `${leaf}${ext}`);
-          expect(existsSync(artifact), `Expected compiled artifact ${leaf}${ext} to exist`).toBe(
-            true
-          );
+          const artifact = join(uiDistDir, "leaves", leaf, `index${ext}`);
+          expect(
+            existsSync(artifact),
+            `Expected compiled artifact dist/leaves/${leaf}/index${ext} to exist`
+          ).toBe(true);
           const content = readFileSync(artifact, "utf8");
-          expect(content, `dist/${leaf}${ext} must contain ZERO @radix-ui/ imports`).not.toMatch(
-            /@radix-ui\//
-          );
+          expect(
+            content,
+            `dist/leaves/${leaf}/index${ext} must contain ZERO @radix-ui/ imports`
+          ).not.toMatch(/@radix-ui\//);
         }
       }
     }
