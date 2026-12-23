@@ -179,8 +179,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
-    maxRawKb: 700,
-    maxGzipKb: 144,
+    maxRawKb: 704,
+    maxGzipKb: 146,
   },
   {
     file: 'packages/ui/dist/tokens-base.css',
@@ -385,6 +385,12 @@ const BUDGETS = [
     label: '@abeta.dev/ui/sonner',
     maxRawKb: 8,
     maxGzipKb: 3,
+  },
+  {
+    file: 'packages/ui/dist/leaves/toaster/index.js',
+    label: '@abeta.dev/ui/toaster',
+    maxRawKb: 32,
+    maxGzipKb: 8.5,
   },
 ];
 

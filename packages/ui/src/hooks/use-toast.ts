@@ -33,11 +33,33 @@ type ToasterToast = ToastHookProps & {
   action?: ToastHookActionElement
 }
 
-let count = 0
+const TOAST_STORE_KEY = Symbol.for("@abeta.dev/ui/toast-store")
+
+interface ToastStore {
+  count: number
+  memoryState: State
+  listeners: Set<() => void>
+  toastTimeouts: Map<string, ReturnType<typeof setTimeout>>
+}
+
+function getToastStore(): ToastStore {
+  let store = Reflect.get(globalThis, TOAST_STORE_KEY) as ToastStore | undefined
+  if (!store) {
+    store = {
+      count: 0,
+      memoryState: { toasts: [] },
+      listeners: new Set(),
+      toastTimeouts: new Map(),
+    }
+    Reflect.set(globalThis, TOAST_STORE_KEY, store)
+  }
+  return store
+}
 
 function genId() {
-  count = (count + 1) % Number.MAX_SAFE_INTEGER
-  return count.toString()
+  const store = getToastStore()
+  store.count = (store.count + 1) % Number.MAX_SAFE_INTEGER
+  return store.count.toString()
 }
 
 type Action =
@@ -62,9 +84,8 @@ interface State {
   toasts: ToasterToast[]
 }
 
-const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
-
 const addToRemoveQueue = (toastId: string) => {
+  const { toastTimeouts } = getToastStore()
   if (toastTimeouts.has(toastId)) {
     return
   }
@@ -135,13 +156,10 @@ export const reducer = (state: State, action: Action): State => {
   }
 }
 
-const listeners = new Set<() => void>()
-
-let memoryState: State = { toasts: [] }
-
 function dispatch(action: Action) {
-  memoryState = reducer(memoryState, action)
-  listeners.forEach((listener) => {
+  const store = getToastStore()
+  store.memoryState = reducer(store.memoryState, action)
+  store.listeners.forEach((listener) => {
     listener()
   })
 }
@@ -178,6 +196,7 @@ function toast({ ...props }: Toast) {
 }
 
 function subscribe(listener: () => void) {
+  const { listeners } = getToastStore()
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -185,7 +204,7 @@ function subscribe(listener: () => void) {
 }
 
 function getSnapshot(): State {
-  return memoryState
+  return getToastStore().memoryState
 }
 
 const SERVER_SNAPSHOT: State = { toasts: [] }

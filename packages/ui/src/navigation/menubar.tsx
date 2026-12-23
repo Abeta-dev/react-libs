@@ -351,7 +351,7 @@ const MenubarSeparator = React.forwardRef<HTMLDivElement, MenubarSeparatorProps>
   ({ className, ...props }, ref) => (
     <MenuPrimitive.Separator
       ref={ref}
-      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      className={menuHelpers.mergeBaseUiClassName("-mx-1 my-1 h-px bg-muted", className)}
       {...props}
     />
   )

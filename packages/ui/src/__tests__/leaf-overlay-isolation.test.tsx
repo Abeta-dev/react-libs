@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as React from "react";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 
 import {
@@ -21,12 +21,14 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../overlays/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../overlays/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../overlays/hover-card";
@@ -35,6 +37,7 @@ import {
   MenubarContent,
   MenubarItem,
   MenubarMenu,
+  MenubarSeparator,
   MenubarTrigger,
 } from "../navigation/menubar";
 import {
@@ -372,6 +375,122 @@ describe("Remaining 8 Base UI Overlay Leaves & Isolated Widget Leaves — SSR, C
         for (const sym of symbols) {
           expect(mod[sym], `Compiled leaf "${leaf}" must export "${sym}"`).toBeDefined();
         }
+      }
+    }
+  );
+
+  it("preserves full BaseUiSeparatorProps (ref, orientation, data-*, render, string & function className) on menu separators", () => {
+    const menubarRef = React.createRef<HTMLDivElement>();
+    const dropdownRef = React.createRef<HTMLDivElement>();
+    const contextRef = React.createRef<HTMLDivElement>();
+
+    render(
+      <div>
+        <MenubarSeparator
+          ref={menubarRef}
+          orientation="vertical"
+          data-testid="menubar-sep"
+          className={(state) => (state.orientation === "vertical" ? "custom-menubar-vert" : "custom-menubar-horiz")}
+        />
+        <DropdownMenuSeparator
+          ref={dropdownRef}
+          orientation="horizontal"
+          data-testid="dropdown-sep"
+          className="custom-dropdown-str"
+        />
+        <DropdownMenuSeparator
+          orientation="vertical"
+          data-testid="dropdown-sep-fn"
+          render={<hr />}
+          className={(state) => (state.orientation === "vertical" ? "custom-dropdown-vert" : "custom-dropdown-horiz")}
+        />
+        <ContextMenuSeparator
+          ref={contextRef}
+          orientation="vertical"
+          data-testid="context-sep"
+          className={(state) => (state.orientation === "vertical" ? "custom-context-vert" : "custom-context-horiz")}
+        />
+      </div>
+    );
+
+    const menubarSep = screen.getByTestId("menubar-sep");
+    expect(menubarRef.current).toBe(menubarSep);
+    expect(menubarSep).toHaveAttribute("aria-orientation", "vertical");
+    expect(menubarSep.className).toContain("custom-menubar-vert");
+    expect(menubarSep.className).toContain("bg-muted");
+
+    const dropdownSep = screen.getByTestId("dropdown-sep");
+    expect(dropdownRef.current).toBe(dropdownSep);
+    expect(dropdownSep.className).toContain("custom-dropdown-str");
+
+    const dropdownSepFn = screen.getByTestId("dropdown-sep-fn");
+    expect(dropdownSepFn.tagName).toBe("HR");
+    expect(dropdownSepFn.className).toContain("custom-dropdown-vert");
+
+    const contextSep = screen.getByTestId("context-sep");
+    expect(contextRef.current).toBe(contextSep);
+    expect(contextSep).toHaveAttribute("aria-orientation", "vertical");
+    expect(contextSep.className).toContain("custom-context-vert");
+    expect(contextSep.className).toContain("bg-border");
+  });
+
+  it.skipIf(!hasCompiledLeaves)(
+    "shares toast store and ToastItemContext across isolated compiled @abeta.dev/ui/toaster, /hooks/use-toast, and /toast leaves",
+    async () => {
+      const toasterMod = (await import(
+        pathToFileURL(join(UI_LEAVES_DIR, "toaster/index.js")).href
+      )) as { Toaster: React.ComponentType };
+      const useToastMod = (await import(
+        pathToFileURL(join(REPO_ROOT, "packages/ui/dist/hooks/use-toast.js")).href
+      )) as {
+        toast: (props: {
+          title?: React.ReactNode;
+          description?: React.ReactNode;
+          action?: React.ReactElement;
+        }) => { id: string; dismiss: () => void };
+      };
+      const toastMod = (await import(
+        pathToFileURL(join(UI_LEAVES_DIR, "toast/index.js")).href
+      )) as {
+        ToastAction: React.ComponentType<{
+          altText: string;
+          onClick?: () => void;
+          children?: React.ReactNode;
+        }>;
+      };
+
+      const onUndo = vi.fn();
+      const CompiledToaster = toasterMod.Toaster;
+      const CompiledToastAction = toastMod.ToastAction;
+      let handle: { id: string; dismiss: () => void } | undefined;
+
+      try {
+        render(<CompiledToaster />);
+        act(() => {
+          handle = useToastMod.toast({
+            title: "Cross-leaf toast",
+            description: "Delivered across isolated leaves",
+            action: (
+              <CompiledToastAction altText="Undo action" onClick={onUndo}>
+                Undo
+              </CompiledToastAction>
+            ),
+          });
+        });
+
+        expect(screen.getByText("Cross-leaf toast")).toBeInTheDocument();
+        expect(screen.getByText("Delivered across isolated leaves")).toBeInTheDocument();
+
+        act(() => {
+          screen.getByRole("button", { name: "Undo" }).click();
+        });
+
+        expect(onUndo).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText("Cross-leaf toast")).not.toBeInTheDocument();
+      } finally {
+        act(() => {
+          handle?.dismiss();
+        });
       }
     }
   );

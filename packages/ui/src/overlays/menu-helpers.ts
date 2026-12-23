@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { cn } from "../lib/utils";
+
 import {
   type AsChildRenderProps,
   type BaseUiCollisionAvoidance,
@@ -37,6 +39,16 @@ export {
   wrapBoolChange,
   wrapValueChange,
 };
+
+export function mergeBaseUiClassName<State>(
+  baseClass: string,
+  className: string | ((state: State) => string | undefined) | undefined
+): string | ((state: State) => string | undefined) {
+  if (typeof className === "function") {
+    return (state: State) => cn(baseClass, className(state));
+  }
+  return cn(baseClass, className);
+}
 
 export type MenuPositionerDefaults = PositionerDefaults;
 

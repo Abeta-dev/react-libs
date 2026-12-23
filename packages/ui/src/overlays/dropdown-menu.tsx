@@ -330,7 +330,7 @@ const DropdownMenuSeparator = React.forwardRef<HTMLDivElement, DropdownMenuSepar
   ({ className, ...props }, ref) => (
     <DropdownMenuPrimitive.Separator
       ref={ref}
-      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      className={menuHelpers.mergeBaseUiClassName("-mx-1 my-1 h-px bg-muted", className)}
       {...props}
     />
   )
