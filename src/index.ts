@@ -121,10 +121,12 @@ export {
   PaginationNext,
   PaginationPrevious,
   DataTablePagination,
-  type PaginationLinkProps,
-  type PaginationPreviousProps,
-  type PaginationNextProps,
-  type StandalonePaginationProps,
+} from "./components/ui/navigation/pagination";
+export type {
+  PaginationLinkProps,
+  PaginationPreviousProps,
+  PaginationNextProps,
+  StandalonePaginationProps,
 } from "./components/ui/navigation/pagination";
 export * from "./components/ui/navigation/persona-dropdown";
 export * from "./components/ui/navigation/sidebar";
