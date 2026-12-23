@@ -236,10 +236,10 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     expect(src.trimStart().startsWith('"use client";')).toBe(true);
 
     for (const ext of [".js", ".cjs", ".d.ts", ".d.cts"]) {
-      const distPath = resolve(__dirname, `../../../dist/range-slider${ext}`);
+      const distPath = resolve(__dirname, `../../../dist/leaves/range-slider/index${ext}`);
       if (existsSync(distPath)) {
         const compiled = readFileSync(distPath, "utf8");
-        expect(compiled, `range-slider${ext} must stay zero-Radix`).not.toContain("@radix-ui/");
+        expect(compiled, `leaves/range-slider/index${ext} must stay zero-Radix`).not.toContain("@radix-ui/");
       }
     }
   });
@@ -387,5 +387,187 @@ describe("RangeSlider (@abeta.dev/ui/range-slider)", () => {
     fireEvent.pointerDown(rtlControl, { clientX: 500, pointerId: 9 });
     expect(onChange).toHaveBeenLastCalledWith([1000, 1000000]);
     fireEvent.pointerUp(rtlControl, { clientX: 500, pointerId: 9 });
+  });
+
+  it("enforces minGap across input changes, pointer track drags, keyboard bounds, and initial value clamping", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onValueCommit = vi.fn();
+    const LINEAR_STOPS = [0, 10, 20, 30, 40, 50] as const;
+
+    render(
+      <RangeSlider
+        label="Experience years"
+        stops={LINEAR_STOPS}
+        defaultValue={[10, 40]}
+        minGap={20}
+        onChange={onChange}
+        onValueCommit={onValueCommit}
+        minAriaLabel="Min years"
+        maxAriaLabel="Max years"
+      />
+    );
+
+    const minSlider = screen.getByRole("slider", { name: "Min years" }) as HTMLInputElement;
+    const maxSlider = screen.getByRole("slider", { name: "Max years" }) as HTMLInputElement;
+
+    // 1. Input change trying to push min to 30 (gap 10 < 20) clamps at 20 (idx 2)
+    fireEvent.change(minSlider, { target: { value: "3" } });
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    expect(minSlider.value).toBe("2");
+
+    // Attempting to move min further right via input change stays clamped at 20 (no spurious onChange)
+    onChange.mockClear();
+    fireEvent.change(minSlider, { target: { value: "5" } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(minSlider.value).toBe("2");
+
+    // 2. Keyboard End on min thumb stops at max - minGap (20), Home returns to 0
+    minSlider.focus();
+    await user.keyboard("{Home}");
+    expect(onChange).toHaveBeenLastCalledWith([0, 40]);
+    await user.keyboard("{End}");
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
+
+    // ArrowRight / ArrowUp / PageUp at min upper bound do not violate minGap
+    onChange.mockClear();
+    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{ArrowUp}");
+    await user.keyboard("{PageUp}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(minSlider.value).toBe("2");
+
+    // 3. Keyboard Home / ArrowLeft / PageDown on max thumb respect min + minGap (40)
+    maxSlider.focus();
+    await user.keyboard("{End}");
+    expect(onChange).toHaveBeenLastCalledWith([20, 50]);
+    await user.keyboard("{Home}");
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    onChange.mockClear();
+    await user.keyboard("{ArrowLeft}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{PageDown}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(maxSlider.value).toBe("4");
+
+    // 4. Pointer track drag clamps min thumb against max - minGap
+    const control = document.querySelector('[data-slot="range-slider-control"]') as HTMLElement;
+    const track = document.querySelector('[data-slot="range-slider-track"]') as HTMLElement;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 6,
+      width: 500,
+      height: 6,
+      toJSON: () => ({}),
+    });
+    // Click at x=0 (idx 0 -> moves min to 0), then drag to x=400 (idx 4 -> clamps min at idx 2 = 20)
+    fireEvent.pointerDown(control, { clientX: 0, pointerId: 11 });
+    expect(onChange).toHaveBeenLastCalledWith([0, 40]);
+    fireEvent.pointerMove(control, { clientX: 400, pointerId: 11 });
+    expect(onChange).toHaveBeenLastCalledWith([20, 40]);
+    fireEvent.pointerUp(control, { clientX: 400, pointerId: 11 });
+    expect(onValueCommit).toHaveBeenLastCalledWith([20, 40]);
+  });
+
+  it("handles minGap edge cases (non-linear stops, decimal precision, too-tight initial values, and unachievable gap)", () => {
+    // Non-linear stops with minGap=5000: [1000, 5000] only has gap 4000 -> widens to [1000, 10000]
+    const { rerender } = render(
+      <RangeSlider stops={PRICE_STOPS} value={[1000, 5000]} minGap={5000} onChange={vi.fn()} />
+    );
+    let sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("data-stop-value", "1000");
+    expect(sliders[1]).toHaveAttribute("data-stop-value", "10000");
+
+    // Tight pair near top end: [40, 50] with minGap=20 pulls low down to 30 -> [30, 50]
+    rerender(<RangeSlider stops={[0, 10, 20, 30, 40, 50]} value={[40, 50]} minGap={20} onChange={vi.fn()} />);
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("data-stop-value", "30");
+    expect(sliders[1]).toHaveAttribute("data-stop-value", "50");
+
+    // Unachievable minGap > total span widens safely to [first, last]
+    rerender(<RangeSlider stops={[0, 10, 20]} value={[10, 10]} minGap={100} onChange={vi.fn()} />);
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("data-stop-value", "0");
+    expect(sliders[1]).toHaveAttribute("data-stop-value", "20");
+
+    // Decimal stops with IEEE-754 rounding (0.3 - 0.1 === 0.19999999999999998) still satisfy minGap=0.2
+    const onDecimalChange = vi.fn();
+    rerender(
+      <RangeSlider
+        stops={[0, 0.1, 0.2, 0.3, 0.4]}
+        value={[0, 0.3]}
+        minGap={0.2}
+        onChange={onDecimalChange}
+      />
+    );
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    fireEvent.change(sliders[0], { target: { value: "1" } }); // 0.1 -> 0.3 - 0.1 = 0.2 >= 0.2
+    expect(onDecimalChange).toHaveBeenLastCalledWith([0.1, 0.3]);
+
+    // Single-stop & negative/NaN minGap safety
+    rerender(<RangeSlider stops={[500]} value={[500, 500]} minGap={100} onChange={vi.fn()} />);
+    rerender(<RangeSlider stops={[0, 10, 20]} value={[10, 10]} minGap={-5} onChange={vi.fn()} />);
+    sliders = screen.getAllByRole("slider") as HTMLInputElement[];
+    expect(sliders[0]).toHaveAttribute("data-stop-value", "10");
+    expect(sliders[1]).toHaveAttribute("data-stop-value", "10");
+  });
+
+  it("renders optional summary as static ReactNode or live (low, high) render function, omits wrapper when absent, and passes axe-core", async () => {
+    const { container, rerender } = render(
+      <RangeSlider label="Budget" stops={PRICE_STOPS} defaultValue={[1000, 50000]} />
+    );
+    // Omitted summary -> zero summary wrapper in DOM
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toBeNull();
+
+    // Static ReactNode summary
+    rerender(
+      <RangeSlider
+        label="Budget"
+        stops={PRICE_STOPS}
+        defaultValue={[1000, 50000]}
+        summary={<span data-testid="static-summary">Excludes GST</span>}
+      />
+    );
+    const staticEl = document.querySelector('[data-slot="range-slider-summary"]');
+    expect(staticEl).not.toBeNull();
+    expect(screen.getByTestId("static-summary")).toHaveTextContent("Excludes GST");
+
+    // Live render-function summary updates when thumbs move
+    rerender(
+      <RangeSlider
+        label="Budget"
+        stops={PRICE_STOPS}
+        defaultValue={[1000, 50000]}
+        minGap={4000}
+        summary={(low, high) => `Selected spread: ${formatCompactCurrency(high - low)} (${low}..${high})`}
+      />
+    );
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toHaveTextContent(
+      "Selected spread: $49k (1000..50000)"
+    );
+    const minSlider = screen.getByRole("slider", { name: "Minimum value" });
+    fireEvent.change(minSlider, { target: { value: "3" } }); // 10000
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toHaveTextContent(
+      "Selected spread: $40k (10000..50000)"
+    );
+
+    const a11y = await axe.run(container);
+    expect(a11y.violations).toEqual([]);
+
+    // Render function returning null cleanly omits the wrapper
+    rerender(
+      <RangeSlider
+        label="Budget"
+        stops={PRICE_STOPS}
+        defaultValue={[1000, 50000]}
+        summary={() => null}
+      />
+    );
+    expect(document.querySelector('[data-slot="range-slider-summary"]')).toBeNull();
   });
 });

@@ -80,6 +80,7 @@ export function getExportedSymbols() {
     'packages/ui/src/data-display/delta-pill.tsx',
     'packages/ui/src/data-display/sparkline.tsx',
     'packages/ui/src/feedback/countdown-undo-toast.tsx',
+    'packages/ui/src/feedback/error-state.tsx',
     'packages/ui/src/layout/device-frame.tsx',
     'packages/ui/src/data-display/markdown-inline.tsx',
     'packages/ui/src/data-display/link-preview-card.tsx',

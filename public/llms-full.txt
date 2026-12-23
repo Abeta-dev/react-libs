@@ -36,7 +36,12 @@ Add `@abeta.dev/ui/theme.css` after `@import "tailwindcss";` in your global CSS 
 @import "tailwindcss";
 @import "@abeta.dev/ui/theme.css";
 
-/* Required in Tailwind v4 so utility classes inside installed packages are compiled */
+/* Per-leaf @source (recommended when importing individual @abeta.dev/ui/<leaf> subpaths to avoid scanning unused barrel/sidebar styles): */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/error-state";
+
+/* Or full-package @source when importing from the @abeta.dev/ui root barrel: */
 @source "../node_modules/@abeta.dev/ui";
 @source "../node_modules/@abeta.dev/india";
 @source "../node_modules/@abeta.dev/talent";
@@ -907,7 +912,7 @@ watchdog.captureError(new Error("Invoice reconciliation mismatch"), { tenantId: 
 
 ## 9. Common Mistakes to Avoid (Checklist for AI Agents)
 
-1. **Tailwind v4 `@source`**: Never forget `@source "../node_modules/@abeta.dev/ui";` (and other installed scoped packages) when using `@import "@abeta.dev/ui/theme.css";`, or utility classes inside package components will not be emitted.
+1. **Tailwind v4 `@source`**: Never forget `@source "../node_modules/@abeta.dev/ui/dist/leaves/<leaf>";` (for leaf-only consumers) or `@source "../node_modules/@abeta.dev/ui";` (for full-barrel apps, plus other installed scoped packages) when using `@import "@abeta.dev/ui/theme.css";` or `@import "@abeta.dev/ui/tokens-base.css";`, or utility classes inside package components will not be emitted.
 2. **RSC Boundaries**: Do not import from `@abeta.dev/ui`, `@abeta.dev/india/react`, `@abeta.dev/talent`, `@abeta.dev/auth/react`, or `@abeta.dev/analytics/react` in a Next.js Server Component without a `'use client'` wrapper. Import pure functions from `@abeta.dev/india`, `@abeta.dev/ui/utils`, `@abeta.dev/auth/core`, and `@abeta.dev/analytics` directly in Server Components.
 3. **JWT Non-Verification**: `decodeJwtPayload`, `isTokenExpired`, and `getTokenSecondsRemaining` parse Base64URL claims without cryptographic signature verification; use them for client-side expiry scheduling/UI only and always verify JWTs on the server.
 4. **Standalone Analytics**: Prefer `@abeta.dev/analytics` and `@abeta.dev/analytics/react` over deprecated `@abeta.dev/react-libs/analytics`.

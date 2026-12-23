@@ -468,6 +468,18 @@ Import the design system theme directly into your global CSS stylesheet (e.g. `s
 @source "../node_modules/@abeta.dev/auth";
 ```
 
+When importing only individual `@abeta.dev/ui/<leaf>` subpaths (instead of the root barrel), point `@source` at each leaf's dedicated `dist/leaves/<leaf>` directory so Tailwind CSS v4 scans only the utility classes used by those leaves without pulling in unused barrel/sidebar styles:
+
+```css
+@import "tailwindcss";
+@import "@abeta.dev/ui/tokens-base.css";
+
+@source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/range-slider";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/error-state";
+```
+
 This registers all semantic design tokens (`--primary`, `--muted`, `--border`, etc.) directly with Tailwind v4's `@theme` directive, giving you instant access to semantic utility classes like `bg-primary`, `text-muted`, and `border-border`.
 
 ### 2. For Standard CSS / Tailwind CSS v3 / Vite Applications

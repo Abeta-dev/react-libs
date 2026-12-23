@@ -326,6 +326,7 @@ const importTargets = [
   \`\${uiPkgName}/accessible-tab-bar\`,
   \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
+  \`\${uiPkgName}/error-state\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
   \`\${uiPkgName}/switch\`,
@@ -427,6 +428,7 @@ const clientEntrypoints = [
   \`\${uiPkgName}/accessible-tab-bar\`,
   \`\${uiPkgName}/app-splash-screen\`,
   \`\${uiPkgName}/error-boundary\`,
+  \`\${uiPkgName}/error-state\`,
   \`\${uiPkgName}/empty-state\`,
   \`\${uiPkgName}/rag-badge\`,
   \`\${uiPkgName}/switch\`,
@@ -564,6 +566,7 @@ import {
   type CompressedImageResult,
 } from '@abeta.dev/core/media';
 import { ErrorState, type ErrorStateProps } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState, type ErrorStateProps as LeafErrorStateProps } from '@abeta.dev/ui/error-state';
 import { SkeletonList } from '@abeta.dev/ui/skeleton';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { PushClient, MockPushAdapter, createBffPushTransport } from '@abeta.dev/push';
@@ -591,6 +594,7 @@ const workerHandler = createImageCompressWorkerHandler({ defaultOptions: mediaOp
 const compressRef: (file: Blob, opts?: CompressImageOptions) => Promise<CompressedImageResult> = compressImageBlob;
 const refreshErr = new AuthRefreshError('expired');
 const errProps: ErrorStateProps = { title: 'Oops', description: 'Retry' };
+const leafErrProps: LeafErrorStateProps = { title: 'Leaf Oops', description: 'Retry' };
 void passCheck;
 void emailOk;
 void mediaOrient;
@@ -629,6 +633,7 @@ function Inner() {
       <LeafImpersonationBanner claim={{ actorId: 'ops_1', subjectId: 'user_1', mode: 'read_only' }} showActor={false} />
       <PdfCanvasViewer file="/invoice.pdf" pdfjsLib={pdfjsLib} workerSrc="/pdf.worker.mjs" />
       <ErrorState {...errProps} />
+      <LeafErrorState {...leafErrProps} />
       <SkeletonList count={2} />
     </>
   );
@@ -706,7 +711,7 @@ export function CrossEntryConsumer() {
     }
   }
 
-  // Strict TypeScript check with --skipLibCheck false covering ALL 37 zero-Radix subpaths incl. range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
+  // Strict TypeScript check with --skipLibCheck false covering ALL 38 zero-Radix subpaths incl. error-state, range-slider, data/input leaves, content/layout leaves, hooks/use-toast, pdf-canvas & feedback leaves
   writeFileSync(
     join(zeroPeerViteFixture, 'tsconfig.json'),
     `${JSON.stringify(
@@ -746,6 +751,7 @@ import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
 import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
 import { EmptyState } from '@abeta.dev/ui/empty-state';
 import { ErrorBoundary, ErrorState, PanelErrorBoundary } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState } from '@abeta.dev/ui/error-state';
 import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
 import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
@@ -800,7 +806,7 @@ export function TypecheckedZeroRadixApp() {
         ariaLabel="Tabs"
       />
       <RangeInputs min={100} max={500} scale={100} onChange={() => {}} legend="Budget" />
-      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} onChange={() => {}} />
+      <RangeSlider label="Budget tier" stops={[0, 1000, 5000, 10000]} value={[1000, 5000]} minGap={1000} summary={(low, high) => String(low) + '-' + String(high)} onChange={() => {}} />
       <InfoTip content="Info" />
       <ChipGroup legend="Tags">
         <Chip selected onSelectedChange={() => {}}>Active</Chip>
@@ -834,6 +840,7 @@ export function TypecheckedZeroRadixApp() {
       <ErrorBoundary>
         <PanelErrorBoundary panelName="Stats">
           <ErrorState title="Failed" actionLabel="Retry" onAction={() => {}} />
+          <LeafErrorState title="Leaf Failed" actionLabel="Retry" onAction={() => {}} />
         </PanelErrorBoundary>
       </ErrorBoundary>
       <InstallPwaBanner appName="Portal" storage="local" snoozeTtlMs={259200000} variant="compact" />
@@ -852,7 +859,7 @@ export function TypecheckedZeroRadixApp() {
   );
 
   run(tscBin, ['-p', 'tsconfig.json', '--noEmit', '--skipLibCheck', 'false'], zeroPeerViteFixture);
-  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 37 zero-Radix leaves (incl. @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
+  console.log('✅ Fixture 3 TypeScript passed: tsc --noEmit --skipLibCheck false succeeded across all 38 zero-Radix leaves (incl. @abeta.dev/ui/error-state, @abeta.dev/ui/range-slider, data/input leaves, content/layout leaves, @abeta.dev/ui/hooks/use-toast, @abeta.dev/ui/pdf-canvas & feedback leaves).');
 
   writeFileSync(
     join(zeroPeerViteFixture, 'index.html'),
@@ -884,6 +891,7 @@ import { AccessibleTabBar } from '@abeta.dev/ui/accessible-tab-bar';
 import { AppSplashScreen } from '@abeta.dev/ui/app-splash-screen';
 import { EmptyState } from '@abeta.dev/ui/empty-state';
 import { ErrorBoundary, ErrorState } from '@abeta.dev/ui/error-boundary';
+import { ErrorState as LeafErrorState } from '@abeta.dev/ui/error-state';
 import { InstallPwaBanner } from '@abeta.dev/ui/install-pwa-banner';
 import { NetworkStatusBanner, NetworkRetryState } from '@abeta.dev/ui/network-status-banner';
 import { RagBadge } from '@abeta.dev/ui/rag-badge';
@@ -970,7 +978,7 @@ export function ZeroPeerApp() {
     }),
     React.createElement(AppSplashScreen, { title: 'Workspace', message: 'Loading...' }),
     React.createElement(EmptyState, { title: 'Empty', headingAs: 'h2', actionLabel: 'Add', onAction: () => {} }),
-    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} })),
+    React.createElement(ErrorBoundary, null, React.createElement(ErrorState, { title: 'Err', actionLabel: 'Retry', onAction: () => {} }), React.createElement(LeafErrorState, { title: 'Leaf Err', actionLabel: 'Retry', onAction: () => {} })),
     React.createElement(InstallPwaBanner, { appName: 'Portal', storage: 'local', snoozeTtlMs: 259200000 }),
     React.createElement(NetworkStatusBanner, { connectionQuality: 'slow', dismissible: true }),
     React.createElement(NetworkRetryState, { onRetry: () => {} }),

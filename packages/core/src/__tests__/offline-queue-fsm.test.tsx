@@ -1049,4 +1049,41 @@ describe("@abeta.dev/core — Adversarial Regression Guards (Epoch, Cross-Tenant
     expect(result.current.queue.map((q) => q.id)).toEqual(["new-2"]);
     expect(onItemFailed).not.toHaveBeenCalled();
   });
+
+  it("supports zero-argument and omitted-storageKey defensive defaults without crashing", async () => {
+    const defaultQueue = createOfflineRetryQueue<{ op: string }>();
+    defaultQueue.clearAll();
+    const enqueued = defaultQueue.enqueue({ op: "ping" }, { id: "def-1" });
+    expect(enqueued.entries).toHaveLength(1);
+    expect(enqueued.entries[0]?.payload).toEqual({ op: "ping" });
+    const flushed = await defaultQueue.flush(async () => "ok");
+    expect(flushed.succeeded).toBe(1);
+    expect(defaultQueue.list()).toHaveLength(0);
+    defaultQueue.clearAll();
+
+    // Runtime null/undefined defensive fallback (e.g. untyped JS callers)
+    const nullishQueue = createOfflineRetryQueue<{ n: number }>(
+      null as unknown as Parameters<typeof createOfflineRetryQueue<{ n: number }>>[0]
+    );
+    nullishQueue.clearAll();
+    nullishQueue.enqueue({ n: 42 }, { id: "nullish-1" });
+    expect(nullishQueue.list()).toHaveLength(1);
+    nullishQueue.clearAll();
+
+    // Blank storageKey falls back to default key rather than writing under an empty key
+    const storage = createMemoryStorage();
+    const blankKeyQueue = createOfflineRetryQueue<{ n: number }>({
+      storageKey: "   ",
+      storage,
+    });
+    blankKeyQueue.enqueue({ n: 7 }, { id: "blank-1" });
+    expect(storage.getItem("   ")).toBeNull();
+    expect(storage.getItem("abeta_offline_retry_queue")).toContain("blank-1");
+
+    // In-memory mode with storage: null works without supplying storageKey
+    const memQueue = createOfflineRetryQueue<{ tag: string }>({ storage: null });
+    const memRes = memQueue.enqueue({ tag: "mem" }, { id: "mem-1" });
+    expect(memRes.persisted).toBe(false);
+    expect(memQueue.list().map((e) => e.id)).toEqual(["mem-1"]);
+  });
 });

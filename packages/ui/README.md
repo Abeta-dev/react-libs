@@ -23,14 +23,14 @@ Ensure React 18 or 19 is installed in your project:
 npm install react@^19.0.0 react-dom@^19.0.0
 ```
 
-> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 37 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./pdf-canvas`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
+> **Optional Radix & widget peers (`v0.32.0`)**: All 27 `@radix-ui/react-*` packages, `sonner`, `date-fns`, `input-otp`, and `react-resizable-panels` are **optional `peerDependencies`**, and `@abeta.dev/core` is a required peer (`>=0.31.0 <1.0.0`) to prevent dual-singleton drift. Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct dependencies. All 38 zero-Radix leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`, `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./error-state`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./pdf-canvas`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea`) install, bundle, and pass `tsc --skipLibCheck false` with **zero** `@radix-ui/*` packages. Consumers importing the root barrel (`.`) keep zero heavy optional peers (`recharts`, `cmdk`, `vaul`, `pdfjs-dist`, `@tanstack/react-table`, etc.) but must install the Radix/widget peers referenced by the barrel. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) as the single source of truth for the full install matrix.
 
 ### Optional Peer Install Matrix (Summary — Authoritative Table in [`COMPATIBILITY.md`](../../COMPATIBILITY.md))
 
 | Leaf Subpath Group | Extra Optional Peers Required |
 | :--- | :--- |
 | `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only; zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
+| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./error-state`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
 | `./pdf-canvas` | None statically (zero `.d.ts` or runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 | `./button`, `./copy-button`, `./input-group` | `@radix-ui/react-slot` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
@@ -50,7 +50,22 @@ Choose **one** of two styling strategies depending on whether your app uses Tail
 
 ### Option 1: Tailwind CSS v4 (Recommended)
 
-Import `@abeta.dev/ui/theme.css` in your global stylesheet (e.g. `app/globals.css` or `src/index.css`) and register `@abeta.dev/ui` with `@source` so Tailwind v4 scans component utility classes:
+Import `@abeta.dev/ui/theme.css` in your global stylesheet (e.g. `app/globals.css` or `src/index.css`) and register `@source` so Tailwind v4 scans component utility classes.
+
+For apps importing only specific UI leaves (recommended for minimal production CSS), point `@source` at each isolated per-leaf directory under `dist/leaves/<leaf>` so Tailwind v4 scans only the components you actually use instead of the full barrel:
+
+```css
+@import "tailwindcss";
+@import "@abeta.dev/ui/theme.css";
+
+/* Per-leaf @source (recommended when importing individual leaves — avoids scanning unused barrel/sidebar classes): */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/error-state";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/range-slider";
+```
+
+If your application imports broadly from the `@abeta.dev/ui` root barrel, register the full package directory:
 
 ```css
 @import "tailwindcss";
@@ -67,7 +82,9 @@ If your host app already defines its own `--color-accent`, `--font-sans`, `--fon
 ```css
 @import "tailwindcss";
 @import "@abeta.dev/ui/tokens-base.css";
-@source "../node_modules/@abeta.dev/ui";
+/* Scan only the leaves you import (or "../node_modules/@abeta.dev/ui" for full barrel apps): */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/chip";
 ```
 
 See runnable fixtures in [`examples/host-tokens-oklch.css`](../../examples/host-tokens-oklch.css) and [`examples/host-tokens-hex.css`](../../examples/host-tokens-hex.css).
@@ -269,7 +286,7 @@ Every JavaScript subpath ships dual **ESM** (`import`) and **CommonJS** (`requir
 | `@abeta.dev/ui/utils` | **RSC & Server-Safe** | None | Pure zero-DOM helpers: `cn`, `formatCurrency`, `formatNumber`, `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatWeight`, `formatQuantity`, `formatFileSize`, `formatPercent`, `formatLocalizedDate`, `formatLocalizedDateTime`, `formatLocalizedNumber`, `formatBytes`, `maskSensitiveValue`. |
 | `@abeta.dev/ui/hooks` | Client (`'use client'`) | None | SSR-hydration-safe React hooks facade over `@abeta.dev/core/hooks`. |
 | `@abeta.dev/ui/hooks/use-toast` | Client (`'use client'`) | None | Standalone imperative toast hook (`useToast`, `toast`, `reducer`) with pure zero-Radix `.d.ts`. |
-| `@abeta.dev/ui/card`, `./app-splash-screen`, `./badge`, `./input`, `./table`, `./data-table`, `./empty-state`, `./error-boundary`, `./install-pwa-banner`, `./network-status-banner`, `./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./range-slider`, `./countdown-undo-toast`, `./country-picker`, `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`, `./device-frame`, `./markdown-inline`, `./link-preview-card`, `./composer-command-menu`, `./section-anchor-bar`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./mobile-bottom-nav`, `./skeleton`, `./textarea` | Client (`'use client'`) | None | Zero-Radix UI leaf subpaths (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only). |
+| `@abeta.dev/ui/card`, `./app-splash-screen`, `./badge`, `./input`, `./table`, `./data-table`, `./empty-state`, `./error-boundary`, `./error-state`, `./install-pwa-banner`, `./network-status-banner`, `./chip`, `./info-tip`, `./native-select`, `./range-inputs`, `./range-slider`, `./countdown-undo-toast`, `./country-picker`, `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`, `./device-frame`, `./markdown-inline`, `./link-preview-card`, `./composer-command-menu`, `./section-anchor-bar`, `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`, `./mobile-bottom-nav`, `./skeleton`, `./textarea` | Client (`'use client'`) | None | Zero-Radix UI leaf subpaths (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only). |
 | `@abeta.dev/ui/button`, `./copy-button`, `./input-group` | Client (`'use client'`) | `@radix-ui/react-slot` | Action primitives backed by Radix Slot. |
 | `@abeta.dev/ui/dialog`, `./sheet`, `./select`, `./switch`, `./tabs`, `./slider`, `./toast`, `./popover`, `./tooltip`, `./field` | Client (`'use client'`) | Matching `@radix-ui/react-*` | Radix-backed overlay, form, and feedback leaves (exact mapping in [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
 | `@abeta.dev/ui/data-sheet`, `./command`, `./combobox`, `./async-select`, `./drawer`, `./calendar`, `./date-range-picker`, `./chart`, `./carousel`, `./form`, `./confetti`, `./pdf`, `./pdf-canvas` | Client (`'use client'`) | Matching widget peer | Heavy domain/widget leaves strictly isolated off the root barrel (exact mapping in [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |

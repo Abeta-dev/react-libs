@@ -27,6 +27,12 @@ const EXTERNAL = [
   /^@radix-ui\/.+/,
 ];
 
+function leafEntries(leaves: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(leaves).map(([name, src]) => [`leaves/${name}/index`, src])
+  );
+}
+
 function entryOutputFiles(entry: Record<string, string>): string[] {
   return Object.keys(entry).flatMap((name) => [`${name}.js`, `${name}.cjs`]);
 }
@@ -40,6 +46,7 @@ const LEAF_BATCH_A: Record<string, string> = {
   "accessible-tab-bar": "src/navigation/accessible-tab-bar.tsx",
   "app-splash-screen": "src/feedback/app-splash-screen.tsx",
   "error-boundary": "src/feedback/error-boundary.tsx",
+  "error-state": "src/feedback/error-state.tsx",
   "empty-state": "src/feedback/empty-state.tsx",
   "rag-badge": "src/data-display/rag-badge.tsx",
   switch: "src/forms/switch.tsx",
@@ -127,9 +134,9 @@ export default defineConfig((options) => {
         cleanDuplicateUseClientInFiles("dist", ["index.js", "index.cjs"]);
       },
     },
-    // 1b. Standalone Client Leaf Micro-Bundles (Batch A)
+    // 1b. Standalone Client Leaf Micro-Bundles (Batch A — isolated per-leaf dirs for Tailwind v4 @source)
     {
-      entry: LEAF_BATCH_A,
+      entry: leafEntries(LEAF_BATCH_A),
       format: ["esm", "cjs"],
       dts: true,
       sourcemap: true,
@@ -141,12 +148,12 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_A));
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_A)));
       },
     },
-    // 1c. Standalone Client Leaf Micro-Bundles (Batch B)
+    // 1c. Standalone Client Leaf Micro-Bundles (Batch B — isolated per-leaf dirs for Tailwind v4 @source)
     {
-      entry: LEAF_BATCH_B,
+      entry: leafEntries(LEAF_BATCH_B),
       format: ["esm", "cjs"],
       dts: true,
       sourcemap: true,
@@ -158,12 +165,12 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_B));
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_B)));
       },
     },
     // 1d. Standalone Client Leaf Micro-Bundles (Batch C — Zero-Radix Data/Input & Content/Layout Leaves)
     {
-      entry: LEAF_BATCH_C,
+      entry: leafEntries(LEAF_BATCH_C),
       format: ["esm", "cjs"],
       dts: true,
       sourcemap: true,
@@ -175,7 +182,7 @@ export default defineConfig((options) => {
       },
       external: EXTERNAL,
       async onSuccess() {
-        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(LEAF_BATCH_C));
+        cleanDuplicateUseClientInFiles("dist", entryOutputFiles(leafEntries(LEAF_BATCH_C)));
       },
     },
     // 2. Lightweight Pure Hooks Subpath Facade (zero Radix/Recharts/Lucide bloat)

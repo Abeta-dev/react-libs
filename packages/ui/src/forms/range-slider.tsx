@@ -43,6 +43,10 @@ export interface RangeSliderProps {
   showValueLabels?: boolean | undefined;
   /** Show discrete stop tick marks along the track (default: `false`). */
   showTicks?: boolean | undefined;
+  /** Minimum numeric distance required between low and high stop values (`high - low >= minGap`, default: `0`). */
+  minGap?: number | undefined;
+  /** Optional summary rendered below the slider track as a static node or `(low, high) => ReactNode`. Omitted when undefined. */
+  summary?: React.ReactNode | ((low: number, high: number) => React.ReactNode) | undefined;
   /** Disables both range thumbs. */
   disabled?: boolean | undefined;
   /** Prevents changes while keeping thumbs focusable (`aria-readonly="true"`). */
@@ -81,10 +85,52 @@ function clampIdx(idx: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, idx));
 }
 
-function resolveIndices(stops: readonly number[], pair: readonly [number, number]): [number, number] {
-  const a = findNearestStopIndex(stops, pair[0]);
-  const b = findNearestStopIndex(stops, pair[1]);
-  return a <= b ? [a, b] : [b, a];
+function normalizeMinGap(raw: number | undefined): number {
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+function meetsMinGap(low: number, high: number, gap: number): boolean {
+  if (gap <= 0) return high >= low;
+  const eps = Number.EPSILON * 8 * Math.max(1, Math.abs(high), Math.abs(low), Math.abs(gap));
+  return high - low + eps >= gap;
+}
+
+function findMaxMinIdxForMax(stops: readonly number[], maxIdx: number, gap: number): number {
+  if (gap <= 0) return maxIdx;
+  const high = stops.at(maxIdx) ?? 0;
+  for (let i = maxIdx; i >= 0; i -= 1) {
+    if (meetsMinGap(stops.at(i) ?? 0, high, gap)) return i;
+  }
+  return 0;
+}
+
+function findMinMaxIdxForMin(stops: readonly number[], minIdx: number, gap: number): number {
+  const lastIdx = stops.length - 1;
+  if (gap <= 0) return minIdx;
+  const low = stops.at(minIdx) ?? 0;
+  for (let j = minIdx; j <= lastIdx; j += 1) {
+    if (meetsMinGap(low, stops.at(j) ?? 0, gap)) return j;
+  }
+  return lastIdx;
+}
+
+function resolveIndices(
+  stops: readonly number[],
+  pair: readonly [number, number],
+  gap = 0
+): [number, number] {
+  const rawA = findNearestStopIndex(stops, pair[0]);
+  const rawB = findNearestStopIndex(stops, pair[1]);
+  const a = Math.min(rawA, rawB);
+  const b = Math.max(rawA, rawB);
+  if (gap <= 0 || stops.length <= 1) return [a, b];
+  if (meetsMinGap(stops.at(a) ?? 0, stops.at(b) ?? 0, gap)) return [a, b];
+  const pushedB = findMinMaxIdxForMin(stops, a, gap);
+  if (meetsMinGap(stops.at(a) ?? 0, stops.at(pushedB) ?? 0, gap)) return [a, pushedB];
+  const lastIdx = stops.length - 1;
+  const pulledA = findMaxMinIdxForMax(stops, lastIdx, gap);
+  if (meetsMinGap(stops.at(pulledA) ?? 0, stops.at(lastIdx) ?? 0, gap)) return [pulledA, lastIdx];
+  return [0, lastIdx];
 }
 
 function isRtl(el: HTMLElement | null): boolean {
@@ -207,6 +253,7 @@ interface SliderStateOptions {
   stops: readonly number[];
   value: readonly [number, number] | undefined;
   defaultValue: readonly [number, number] | undefined;
+  minGap: number;
   disabled: boolean;
   readOnly: boolean;
   onChange: ((next: [number, number]) => void) | undefined;
@@ -278,19 +325,21 @@ function useRangePointerDrag({
 }
 
 function useRangeSliderState(opts: SliderStateOptions) {
-  const { stops, value, defaultValue, disabled, readOnly, onChange, onValueCommit, trackRef, minRef, maxRef } = opts;
+  const { stops, value, defaultValue, minGap, disabled, readOnly, onChange, onValueCommit, trackRef, minRef, maxRef } = opts;
   const maxStopIndex = stops.length - 1;
   const first = stops.at(0) ?? 0;
   const last = stops.at(maxStopIndex) ?? first;
   const isControlled = value !== undefined;
 
   const [internal, setInternal] = React.useState<[number, number]>(() => {
-    const [a, b] = resolveIndices(stops, defaultValue ?? [first, last]);
+    const [a, b] = resolveIndices(stops, defaultValue ?? [first, last], minGap);
     return [stops.at(a) ?? first, stops.at(b) ?? last];
   });
   const [activeThumb, setActiveThumb] = React.useState<"min" | "max">("max");
 
-  const [minIdx, maxIdx] = resolveIndices(stops, isControlled ? value : internal);
+  const [minIdx, maxIdx] = resolveIndices(stops, isControlled ? value : internal, minGap);
+  const minUpperBound = findMaxMinIdxForMax(stops, maxIdx, minGap);
+  const maxLowerBound = findMinMaxIdxForMin(stops, minIdx, minGap);
   const minVal = stops.at(minIdx) ?? first;
   const maxVal = stops.at(maxIdx) ?? last;
 
@@ -319,8 +368,8 @@ function useRangeSliderState(opts: SliderStateOptions) {
   );
 
   const apply = (thumb: "min" | "max", idx: number, commit: boolean) => {
-    if (thumb === "min") emit(clampIdx(idx, 0, maxIdx), maxIdx, commit);
-    else emit(minIdx, clampIdx(idx, minIdx, maxStopIndex), commit);
+    if (thumb === "min") emit(clampIdx(idx, 0, minUpperBound), maxIdx, commit);
+    else emit(minIdx, clampIdx(idx, maxLowerBound, maxStopIndex), commit);
   };
 
   const commitLatest = () => {
@@ -337,8 +386,8 @@ function useRangeSliderState(opts: SliderStateOptions) {
     const next = resolveKeyStep(
       e.key,
       thumb === "min" ? minIdx : maxIdx,
-      thumb === "min" ? 0 : minIdx,
-      thumb === "min" ? maxIdx : maxStopIndex,
+      thumb === "min" ? 0 : maxLowerBound,
+      thumb === "min" ? minUpperBound : maxStopIndex,
       Math.max(1, Math.round(maxStopIndex / 5)),
       isRtl(e.currentTarget)
     );
@@ -365,6 +414,26 @@ function useRangeSliderState(opts: SliderStateOptions) {
   };
 }
 
+function RangeSummary({
+  summary,
+  low,
+  high,
+}: {
+  summary: RangeSliderProps["summary"];
+  low: number;
+  high: number;
+}) {
+  const resolved = typeof summary === "function" ? summary(low, high) : summary;
+  if (resolved === undefined || resolved === null || typeof resolved === "boolean" || resolved === "") {
+    return null;
+  }
+  return (
+    <div data-slot="range-slider-summary" className="text-xs text-muted-foreground">
+      {resolved}
+    </div>
+  );
+}
+
 /**
  * Zero-Radix accessible dual-thumb discrete stop-array range slider backed by native
  * `<input type="range">` controls with non-linear `stops`, `min <= max` clamping, LTR/RTL
@@ -387,6 +456,8 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
     labels,
     showValueLabels = true,
     showTicks = false,
+    minGap = 0,
+    summary,
     disabled = false,
     readOnly = false,
     name,
@@ -399,11 +470,13 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
   const minRef = React.useRef<HTMLInputElement | null>(null);
   const maxRef = React.useRef<HTMLInputElement | null>(null);
   const stops = React.useMemo(() => normalizeStops(rawStops), [rawStops]);
+  const gap = normalizeMinGap(minGap);
 
   const s = useRangeSliderState({
     stops,
     value,
     defaultValue,
+    minGap: gap,
     disabled,
     readOnly,
     onChange,
@@ -530,6 +603,7 @@ export const RangeSlider = React.forwardRef<HTMLDivElement, RangeSliderProps>(fu
           />
         ))}
       </div>
+      <RangeSummary summary={summary} low={s.minVal} high={s.maxVal} />
     </div>
   );
 });

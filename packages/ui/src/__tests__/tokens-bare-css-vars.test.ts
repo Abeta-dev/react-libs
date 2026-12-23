@@ -191,19 +191,28 @@ describe("tokens-base.css compatibility — no undefined bare CSS variables in U
     if (!existsSync(distDir)) return;
 
     const violations: string[] = [];
-    for (const entry of readdirSync(distDir, { withFileTypes: true })) {
-      if (!entry.isFile() || (!entry.name.endsWith(".js") && !entry.name.endsWith(".cjs"))) {
-        continue;
-      }
-      const content = readFileSync(join(distDir, entry.name), "utf8");
-      for (const match of content.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
-        const varName = match[1];
-        if (!varName) continue;
-        if (themeOnlyBareVars.has(varName) || varName === "--spacing-4") {
-          violations.push(`packages/ui/dist/${entry.name}: ${varName}`);
+    const scanDistDir = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanDistDir(full);
+          continue;
+        }
+        if (!entry.isFile() || (!entry.name.endsWith(".js") && !entry.name.endsWith(".cjs"))) {
+          continue;
+        }
+        const rel = relative(REPO_ROOT, full).replace(/\\/g, "/");
+        const content = readFileSync(full, "utf8");
+        for (const match of content.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+          const varName = match[1];
+          if (!varName) continue;
+          if (themeOnlyBareVars.has(varName) || varName === "--spacing-4") {
+            violations.push(`${rel}: ${varName}`);
+          }
         }
       }
-    }
+    };
+    scanDistDir(distDir);
 
     expect(violations).toEqual([]);
   });

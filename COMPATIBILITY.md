@@ -41,7 +41,7 @@
 
 ## 3. `@abeta.dev/ui` Subpath Optional-Peer Install Matrix
 
-Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runtime dependencies of `@abeta.dev/ui` (plus required peer `@abeta.dev/core` and `react`/`react-dom`/`lucide-react` for UI components). Every row below is verified automatically against compiled `packages/ui/dist/*.{js,d.ts}` outputs in CI (`compatibility-matrix.test.ts`).
+Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runtime dependencies of `@abeta.dev/ui` (plus required peer `@abeta.dev/core` and `react`/`react-dom`/`lucide-react` for UI components). Every row below is verified automatically against compiled `packages/ui/dist/` outputs in CI (`compatibility-matrix.test.ts`). Each UI component leaf emits into its own `dist/leaves/<leaf>/` directory so Tailwind CSS v4 consumers can scope `@source "../node_modules/@abeta.dev/ui/dist/leaves/<leaf>";` per leaf without scanning sibling bundles.
 
 ### A. Zero-Radix Subpaths (no `@radix-ui/*` required — JS & `.d.ts` verified with `tsc --skipLibCheck false`)
 
@@ -49,7 +49,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | :--- | :--- |
 | `./utils` | None (RSC/Node-safe; re-exports `@abeta.dev/core/utils`) |
 | `./hooks`, `./hooks/use-toast` | None (`react` only; pure structural types, zero Radix `.d.ts` imports) |
-| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
+| `./accessible-tab-bar`, `./app-splash-screen`, `./async-combobox`, `./badge`, `./card`, `./chip`, `./composer-command-menu`, `./countdown-undo-toast`, `./country-picker`, `./data-table`, `./delta-pill`, `./device-frame`, `./empty-state`, `./error-boundary`, `./error-state`, `./expiry-alert-strip`, `./info-tip`, `./input`, `./install-pwa-banner`, `./link-preview-card`, `./markdown-inline`, `./mobile-bottom-nav`, `./native-select`, `./network-status-banner`, `./percentage-split-editor`, `./rag-badge`, `./range-inputs`, `./range-slider`, `./responsive-dialog`, `./section-anchor-bar`, `./skeleton`, `./sparkline`, `./table`, `./textarea` | None beyond `@abeta.dev/core`, `react`, `react-dom`, `lucide-react` |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./pdf-canvas` | None (zero `.d.ts` or static runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@radix-ui/*` peers) |
 
@@ -69,7 +69,7 @@ Only `class-variance-authority`, `clsx`, and `tailwind-merge` remain direct runt
 | `./toast` | `@radix-ui/react-toast` |
 | `./popover` | `@radix-ui/react-popover` |
 | `./tooltip` | `@radix-ui/react-tooltip` |
-| `./drawer` | `vaul` (`^1.1.2`), `@radix-ui/react-dialog` (referenced in `dist/drawer.d.ts` via `vaul`; required under strict PnP & `skipLibCheck: false`) |
+| `./drawer` | `vaul` (`^1.1.2`), `@radix-ui/react-dialog` (referenced in `dist/leaves/drawer/index.d.ts` via `vaul`; required under strict PnP & `skipLibCheck: false`) |
 | `./command` | `@radix-ui/react-dialog`, `cmdk` (`^1.1.1`) |
 | `./combobox` | `@radix-ui/react-popover`, `@radix-ui/react-slot`, `cmdk` (`^1.1.1`) |
 | `./async-select` | `cmdk` (`^1.1.1`) |

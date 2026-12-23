@@ -69,6 +69,7 @@ const ZERO_RADIX_LEAVES = [
   'device-frame',
   'empty-state',
   'error-boundary',
+  'error-state',
   'expiry-alert-strip',
   'info-tip',
   'input',
@@ -98,6 +99,7 @@ const UI_LEAF_BUNDLES = [
   { file: 'accessible-tab-bar.js', allow: [] },
   { file: 'app-splash-screen.js', allow: [] },
   { file: 'error-boundary.js', allow: [] },
+  { file: 'error-state.js', allow: [] },
   { file: 'empty-state.js', allow: [] },
   { file: 'rag-badge.js', allow: [] },
   { file: 'switch.js', allow: [] },
@@ -266,6 +268,14 @@ function checkSourceImports() {
   }
 }
 
+const UI_TOP_LEVEL_SUBPATHS = new Set(['utils', 'hooks', 'hooks/use-toast']);
+
+function resolveUiDistRelPath(leaf, ext) {
+  return UI_TOP_LEVEL_SUBPATHS.has(leaf)
+    ? `packages/ui/dist/${leaf}${ext}`
+    : `packages/ui/dist/leaves/${leaf}/index${ext}`;
+}
+
 function checkCompiledLeafBundles() {
   console.log('\n🔍 [2/2] Checking Compiled Leaf-Bundle Isolation & Server Purity...');
 
@@ -273,13 +283,18 @@ function checkCompiledLeafBundles() {
   for (const baseDir of ['packages/ui/dist', 'dist']) {
     if (!existsSync(join(ROOT, baseDir))) continue;
     for (const { file, allow } of UI_LEAF_BUNDLES) {
-      const fullPath = join(ROOT, baseDir, file);
+      const stem = file.replace(/\.js$/, '');
+      const relInBase =
+        baseDir === 'packages/ui/dist' && !UI_TOP_LEVEL_SUBPATHS.has(stem)
+          ? `leaves/${stem}/index.js`
+          : file;
+      const fullPath = join(ROOT, baseDir, relInBase);
       if (!existsSync(fullPath)) continue;
       leafChecked++;
       const content = readFileSync(fullPath, 'utf8');
       const leaked = HEAVY_OPTIONAL_PEERS.filter((peer) => !allow.includes(peer) && content.includes(peer));
       if (leaked.length > 0) {
-        fail(`${baseDir}/${file} leaks heavy optional peer(s): ${leaked.join(', ')}`);
+        fail(`${baseDir}/${relInBase} leaks heavy optional peer(s): ${leaked.join(', ')}`);
       }
     }
   }
@@ -287,12 +302,12 @@ function checkCompiledLeafBundles() {
     pass(`Verified ${leafChecked} compiled leaf bundles: 0 heavy optional peer leaks.`);
   }
 
-  // Verify ALL 37 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
+  // Verify ALL 38 zero-Radix @abeta.dev/ui leaf subpaths (JS, CJS, DTS, DCTS) stay strictly free
   // of @radix-ui/*, sonner, date-fns, input-otp, react-resizable-panels, and heavy optional peers.
   let zeroRadixChecked = 0;
   for (const leaf of ZERO_RADIX_LEAVES) {
     for (const ext of ['.js', '.cjs', '.d.ts', '.d.cts']) {
-      const relPath = `packages/ui/dist/${leaf}${ext}`;
+      const relPath = resolveUiDistRelPath(leaf, ext);
       const fullPath = join(ROOT, relPath);
       if (!existsSync(fullPath)) {
         fail(`Expected zero-Radix compiled artifact missing: ${relPath}`);
@@ -353,7 +368,14 @@ function checkCompiledLeafBundles() {
   }
 
   // Verify CSP-safe PDF viewer bundles never embed third-party CDN worker URLs, and pdf-canvas has zero react-pdf
-  for (const relPdf of ['packages/ui/dist/pdf.js', 'packages/ui/dist/pdf.cjs', 'packages/ui/dist/pdf-canvas.js', 'packages/ui/dist/pdf-canvas.cjs', 'dist/pdf.js', 'dist/pdf.cjs']) {
+  for (const relPdf of [
+    'packages/ui/dist/leaves/pdf/index.js',
+    'packages/ui/dist/leaves/pdf/index.cjs',
+    'packages/ui/dist/leaves/pdf-canvas/index.js',
+    'packages/ui/dist/leaves/pdf-canvas/index.cjs',
+    'dist/pdf.js',
+    'dist/pdf.cjs',
+  ]) {
     const fullPdf = join(ROOT, relPdf);
     if (!existsSync(fullPdf)) continue;
     const content = readFileSync(fullPdf, 'utf8');

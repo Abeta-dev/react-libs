@@ -47,3 +47,26 @@ function InteractiveDiscreteRangeSlider() {
 export const DiscreteNonLinearStops: Story = {
   render: () => <InteractiveDiscreteRangeSlider />,
 };
+
+function InteractiveMinGapAndSummarySlider() {
+  const [range, setRange] = React.useState<[number, number]>([10, 40]);
+
+  return (
+    <div className="max-w-sm p-4">
+      <RangeSlider
+        label="Experience window (years)"
+        stops={[0, 5, 10, 15, 20, 25, 30, 40, 50]}
+        value={range}
+        minGap={10}
+        onChange={setRange}
+        formatLabel={(v) => `${v} yrs`}
+        showTicks
+        summary={(low, high) => `Minimum 10-year span enforced — current spread: ${high - low} yrs`}
+      />
+    </div>
+  );
+}
+
+export const WithMinGapAndSummary: Story = {
+  render: () => <InteractiveMinGapAndSummarySlider />,
+};

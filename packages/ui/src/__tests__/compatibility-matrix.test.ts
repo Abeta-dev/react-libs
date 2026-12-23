@@ -153,8 +153,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
   });
 
   it("verifies compiled ./pdf-canvas JS and .d.ts have zero static optional peer or Radix imports", () => {
-    const jsPath = join(UI_PKG_DIR, "dist/pdf-canvas.js");
-    const dtsPath = join(UI_PKG_DIR, "dist/pdf-canvas.d.ts");
+    const jsPath = join(UI_PKG_DIR, "dist/leaves/pdf-canvas/index.js");
+    const dtsPath = join(UI_PKG_DIR, "dist/leaves/pdf-canvas/index.d.ts");
     if (!existsSync(jsPath) || !existsSync(dtsPath)) return;
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -165,7 +165,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     expect([...extractOptionalPeersFromFile(dtsPath, optionalPeers)]).toEqual([]);
   });
 
-  it("exposes ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {
+  it("exposes ./error-state, ./mobile-bottom-nav, ./skeleton, ./textarea as zero-Radix leaves and ./label with only @radix-ui/react-label", () => {
     const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
     const optionalPeers = new Set(
       Object.entries(UI_PKG.peerDependenciesMeta ?? {})
@@ -178,6 +178,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       "./app-splash-screen",
       "./empty-state",
       "./error-boundary",
+      "./error-state",
       "./install-pwa-banner",
       "./mobile-bottom-nav",
       "./network-status-banner",
@@ -192,7 +193,7 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     expect(UI_PKG.exports["./label"], "Missing export ./label in packages/ui/package.json").toBeDefined();
     expect([...(tableMap.get("./label") ?? [])]).toEqual(["@radix-ui/react-label"]);
 
-    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/mobile-bottom-nav.js"));
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/mobile-bottom-nav/index.js"));
     if (hasCompiledDist) {
       for (const sub of zeroRadixLeaves) {
         const target = UI_PKG.exports[sub];
@@ -245,8 +246,8 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
     }
 
     const hasCompiledDist =
-      existsSync(join(UI_PKG_DIR, "dist/country-picker.js")) &&
-      existsSync(join(UI_PKG_DIR, "dist/device-frame.js"));
+      existsSync(join(UI_PKG_DIR, "dist/leaves/country-picker/index.js")) &&
+      existsSync(join(UI_PKG_DIR, "dist/leaves/device-frame/index.js"));
     if (hasCompiledDist) {
       for (const sub of newZeroRadixLeaves) {
         const target = UI_PKG.exports[sub];
@@ -257,6 +258,16 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
         ]);
         expect([...actual], `${sub} must not import any optional/Radix peers`).toEqual([]);
       }
+    }
+  });
+
+  it("isolates every UI component leaf into its own dist/leaves/<leaf>/ directory for per-leaf Tailwind v4 @source scanning", () => {
+    const nonLeafSubpaths = new Set([".", "./utils", "./hooks", "./hooks/use-toast"]);
+    for (const [subpath, target] of Object.entries(UI_PKG.exports)) {
+      if (typeof target === "string" || nonLeafSubpaths.has(subpath)) continue;
+      const leaf = subpath.slice(2);
+      expect(target.import.default).toBe(`./dist/leaves/${leaf}/index.js`);
+      expect(target.import.types).toBe(`./dist/leaves/${leaf}/index.d.ts`);
     }
   });
 });

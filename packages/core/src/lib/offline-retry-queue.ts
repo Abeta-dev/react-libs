@@ -79,8 +79,9 @@ export interface OfflineRetryFlushOptions {
 
 export type OfflineRetryDecision = "ok" | "retry" | "drop";
 
-export interface OfflineRetryQueueOptions<T> {
-  storageKey: string;
+export interface OfflineRetryQueueOptions<T = unknown> {
+  /** Storage key used for persistence (default: `"abeta_offline_retry_queue"`). */
+  storageKey?: string | undefined;
   storage?: StorageLike | null | undefined;
   /** Bounded FIFO capacity (default: 100). Oldest entries are dropped when exceeded. */
   maxItems?: number | undefined;
@@ -128,6 +129,7 @@ export interface OfflineRetryQueue<T> {
 }
 
 const MAX_BACKOFF_EXPONENT = 53;
+const DEFAULT_STORAGE_KEY = "abeta_offline_retry_queue";
 
 let fallbackEntrySequence = 0;
 
@@ -665,29 +667,34 @@ async function runSingleQueueFlush<T>(
 }
 
 function createInitialRetryQueueState<T>(
-  options: OfflineRetryQueueOptions<T>
+  options: OfflineRetryQueueOptions<T> = {}
 ): RetryQueueRuntimeState<T> {
-  const now = options.now ?? (() => Date.now());
-  const baseBackoffMs = normalizeNonNegativeMs(options.baseBackoffMs, 0);
+  const opts = options ?? {};
+  const storageKey =
+    typeof opts.storageKey === "string" && opts.storageKey.trim().length > 0
+      ? opts.storageKey
+      : DEFAULT_STORAGE_KEY;
+  const now = opts.now ?? (() => Date.now());
+  const baseBackoffMs = normalizeNonNegativeMs(opts.baseBackoffMs, 0);
   const maxBackoffMs = normalizeNonNegativeMs(
-    options.maxBackoffMs,
+    opts.maxBackoffMs,
     Math.max(DEFAULT_MAX_BACKOFF_MS, baseBackoffMs)
   );
   return {
-    storageKey: options.storageKey,
-    explicitStorage: options.storage,
-    maxItems: normalizePositiveInt(options.maxItems, 100),
-    maxAttempts: normalizePositiveInt(options.maxAttempts ?? options.maxRetries, 5),
-    retainFailed: options.retainFailed ?? false,
+    storageKey,
+    explicitStorage: opts.storage,
+    maxItems: normalizePositiveInt(opts.maxItems, 100),
+    maxAttempts: normalizePositiveInt(opts.maxAttempts ?? opts.maxRetries, 5),
+    retainFailed: opts.retainFailed ?? false,
     baseBackoffMs,
     maxBackoffMs,
-    defaultScope: options.scope,
-    maxTombstones: normalizePositiveInt(options.maxTombstones, DEFAULT_MAX_TOMBSTONES),
-    classifyStatus: options.classifyStatus ?? classifyHttpRetryStatus,
+    defaultScope: opts.scope,
+    maxTombstones: normalizePositiveInt(opts.maxTombstones, DEFAULT_MAX_TOMBSTONES),
+    classifyStatus: opts.classifyStatus ?? classifyHttpRetryStatus,
     now,
-    generateId: options.generateId ?? (() => defaultGenerateId(now())),
-    getDedupeKey: options.getDedupeKey,
-    onStorageError: options.onStorageError,
+    generateId: opts.generateId ?? (() => defaultGenerateId(now())),
+    getDedupeKey: opts.getDedupeKey,
+    onStorageError: opts.onStorageError,
     memoryEntries: [],
     lastWriteFailed: false,
     clearEpoch: 0,
@@ -705,8 +712,8 @@ function createInitialRetryQueueState<T>(
  * inspectable `queued | sending | failed` FSM, exponential backoff (`nextRetryAt`),
  * in-flight discard tombstones, and multi-scope isolation.
  */
-export function createOfflineRetryQueue<T>(
-  options: OfflineRetryQueueOptions<T>
+export function createOfflineRetryQueue<T = unknown>(
+  options: OfflineRetryQueueOptions<T> = {}
 ): OfflineRetryQueue<T> {
   const state = createInitialRetryQueueState(options);
 
