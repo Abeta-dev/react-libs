@@ -29,9 +29,9 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
-## Unreleased — Zero `@radix-ui/*` Migration (`@base-ui/react` Overlays & Native `Toast`)
+## Upgrading to v0.38.0
 
-100% API-compatible architectural migration eliminating the final 13 `@radix-ui/react-*` packages across `@abeta.dev/ui`, `@abeta.dev/talent`, and starter templates (`0` Radix packages remain):
+100% API-compatible architectural release eliminating the final 13 `@radix-ui/react-*` packages across `@abeta.dev/ui`, `@abeta.dev/talent`, and starter templates (`0` Radix packages remain) and achieving zero runtime and zero `import type` cycles across all production source files:
 
 1. **Single Optional `@base-ui/react` Peer Replaces 12 Radix Packages:**
    - `Dialog`, `Sheet`, `AlertDialog`, `Popover`, `Tooltip`, `HoverCard`, `DropdownMenu`, `ContextMenu`, `Menubar`, `NavigationMenu`, `Select`, `ScrollArea`, and `Slider` now run on a single optional peer `@base-ui/react` (`>=1.0.0 <2.0.0`) instead of 12 separate `@radix-ui/react-*` packages.
@@ -42,6 +42,8 @@ This guide documents architectural evolutions, modular package adoption, and ver
 3. **`@abeta.dev/talent` & `@abeta.dev/ui/drawer`:**
    - `@abeta.dev/talent` replaces `@radix-ui/react-dialog` with `@base-ui/react` (`>=1.0.0 <2.0.0`) in `peerDependencies`.
    - `@abeta.dev/ui/drawer` emits clean `vaul`-only `.d.ts` declarations with zero `@radix-ui/react-dialog` imports.
+4. **`@abeta.dev/core` & `@abeta.dev/analytics` (Zero Import Cycles):**
+   - Extracted internal type-only declarations into `offline-queue-types.ts` and `error-watchdog-types.ts` with 100% identical public type re-exports — zero runtime or public API changes.
 
 ---
 

@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.38.0] - 2026-12-23
+
+### Changed
+- Extracted `createRuntimeErrorWatchdog` shared TypeScript interfaces into internal sibling `src/error-watchdog-types.ts` with 100% identical public type re-exports from `error-watchdog.ts`, eliminating the `import type` cycle among `error-watchdog.ts`, `error-watchdog-scrub.ts`, and `error-watchdog-transport.ts` (`0` runtime and `0` type-only import cycles).
+- Lockstep `0.38.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+
 ## [0.37.0] - 2026-12-23
 
 ### Changed

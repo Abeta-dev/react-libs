@@ -5,6 +5,12 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.0] - 2026-12-23
+
+### Changed
+- Replaced `@radix-ui/react-dialog` with `@base-ui/react` (`>=1.0.0 <2.0.0`) in `peerDependencies` and `devDependencies` (`0` `@radix-ui/*` dependencies remain), aligned with `@abeta.dev/ui@0.38.0`.
+- Lockstep `0.38.0` minor release alignment for `@abeta.dev/*` ecosystem publication.
+
 ## [0.37.0] - 2026-12-23
 
 ### Changed

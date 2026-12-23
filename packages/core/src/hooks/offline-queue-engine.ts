@@ -31,7 +31,7 @@ import type {
   OfflineQueueFailureReason,
   OfflineQueueFlushResult,
   SyncOutcome,
-} from "./use-offline-queue";
+} from "./offline-queue-types";
 
 export interface OfflineQueueStoreContext<T extends BaseQueuedMutation> {
   dbName: string;

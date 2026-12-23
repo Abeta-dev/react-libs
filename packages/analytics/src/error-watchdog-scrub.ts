@@ -1,4 +1,4 @@
-import type { RuntimeErrorEvent } from "./error-watchdog";
+import type { RuntimeErrorEvent } from "./error-watchdog-types";
 
 export interface WatchdogScrubOptions {
   scrubSecrets: boolean;

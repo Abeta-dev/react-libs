@@ -1,4 +1,4 @@
-import type { BaseQueuedMutation, OfflineQueueItemStatus } from "./use-offline-queue";
+import type { BaseQueuedMutation, OfflineQueueItemStatus } from "./offline-queue-types";
 
 export interface HookInFlightEntry {
   timestamp: number;

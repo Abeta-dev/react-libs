@@ -1,4 +1,4 @@
-import type { RuntimeErrorEvent } from "./error-watchdog";
+import type { RuntimeErrorEvent } from "./error-watchdog-types";
 import { safeJsonStringify } from "./error-watchdog-scrub";
 
 const MAX_WATCHDOG_KEEPALIVE_BYTES = 60 * 1024;
