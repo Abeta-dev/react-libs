@@ -980,8 +980,8 @@ describe("isCompressibleRasterMime & compressImageBlob passthroughOnDecodeError"
     const decodeSpy = vi.fn(async () => ({ width: 200, height: 150 }));
     const harness = createMockCanvasHarness({ mode: "offscreen" });
 
-    // HEIC / HEIF / GIF / AVIF / empty MIME pass through without calling decoder
-    for (const mime of ["image/heic", "image/heif", "image/gif", "image/avif", ""]) {
+    // Explicit non-compressible raster types (HEIC / HEIF / GIF / AVIF) pass through without calling decoder
+    for (const mime of ["image/heic", "image/heif", "image/gif", "image/avif"]) {
       const original = new Blob([new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70])], {
         type: mime,
       });
@@ -995,10 +995,39 @@ describe("isCompressibleRasterMime & compressImageBlob passthroughOnDecodeError"
       expect(res.originalBytes).toBe(original.size);
       expect(res.compressedBytes).toBe(original.size);
     }
+    // Untyped GIF (magic bytes GIF89a) also passes through without flattening animation
+    const untypedGif = new Blob(
+      [new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x10, 0x00, 0x10, 0x00])],
+      { type: "" }
+    );
+    const gifRes = await compressImageBlob(untypedGif, {
+      passthroughOnDecodeError: true,
+      decodeBitmap: decodeSpy,
+      createCanvas: harness.createCanvas,
+    });
+    expect(gifRes.reencoded).toBe(false);
+    expect(gifRes.blob).toBe(untypedGif);
     expect(decodeSpy).not.toHaveBeenCalled();
 
-    // Browser-decodable JPEG whose decoder throws passes through cleanly when passthroughOnDecodeError is true
+    // Untyped camera JPEGs ("" and "application/octet-stream") STILL decode, compress & strip EXIF!
+    for (const untypedMime of ["", "application/octet-stream"]) {
+      const untypedJpeg = new Blob([buildJpegWithExifOrientation(6, "MM")], { type: untypedMime });
+      const res = await compressImageBlob(untypedJpeg, {
+        passthroughOnDecodeError: true,
+        userAgent: "Chrome/126.0.0.0",
+        decodeBitmap: decodeSpy,
+        createCanvas: harness.createCanvas,
+      });
+      expect(res.reencoded).toBe(true);
+      expect(res.exifOrientation).toBe(6);
+    }
+    expect(decodeSpy).toHaveBeenCalledTimes(2);
+
+    // Browser-decodable JPEG or untyped blob whose decoder throws passes through cleanly when passthroughOnDecodeError is true
     const corruptJpeg = new Blob([new Uint8Array([0xff, 0xd8, 0x00, 0x01])], { type: "image/jpeg" });
+    const untypedRaw = new Blob([new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70])], {
+      type: "",
+    });
     const failingDecode = vi.fn(async () => {
       throw new DOMException("The source image could not be decoded", "EncodingError");
     });
@@ -1008,9 +1037,16 @@ describe("isCompressibleRasterMime & compressImageBlob passthroughOnDecodeError"
       decodeBitmap: failingDecode,
       createCanvas: harness.createCanvas,
     });
-    expect(failingDecode).toHaveBeenCalledTimes(1);
+    const untypedPassthrough = await compressImageBlob(untypedRaw, {
+      passthroughOnDecodeError: true,
+      decodeBitmap: failingDecode,
+      createCanvas: harness.createCanvas,
+    });
+    expect(failingDecode).toHaveBeenCalledTimes(2);
     expect(passthroughRes.reencoded).toBe(false);
     expect(passthroughRes.blob).toBe(corruptJpeg);
+    expect(untypedPassthrough.reencoded).toBe(false);
+    expect(untypedPassthrough.blob).toBe(untypedRaw);
 
     // Default (passthroughOnDecodeError omitted / false) still rejects on decode error
     await expect(
@@ -1020,28 +1056,45 @@ describe("isCompressibleRasterMime & compressImageBlob passthroughOnDecodeError"
       })
     ).rejects.toThrow("The source image could not be decoded");
 
-    // Security invariants MUST still fail closed even with passthroughOnDecodeError: true
-    await expect(
-      compressImageBlob(new Blob(["<svg></svg>"], { type: "image/svg+xml" }), {
-        passthroughOnDecodeError: true,
-        decodeBitmap: decodeSpy,
-        createCanvas: harness.createCanvas,
-      })
-    ).rejects.toThrow(TypeError);
+    // Adversarial XSS / SVG / XML / HTML payloads MUST fail closed even with passthroughOnDecodeError: true
+    const encodeUtf16 = (text: string, littleEndian: boolean): Uint8Array => {
+      const out = new Uint8Array(2 + text.length * 2);
+      out[0] = littleEndian ? 0xff : 0xfe;
+      out[1] = littleEndian ? 0xfe : 0xff;
+      const view = new DataView(out.buffer);
+      for (let i = 0; i < text.length; i += 1) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), littleEndian);
+      }
+      return out;
+    };
 
-    await expect(
-      compressImageBlob(new Blob(["<svg onload=alert(1)/>"], { type: "image/heic" }), {
-        passthroughOnDecodeError: true,
-        decodeBitmap: decodeSpy,
-        createCanvas: harness.createCanvas,
-      })
-    ).rejects.toThrow(TypeError);
-
-    await expect(
-      compressImageBlob(new Blob(["<html></html>"], { type: "text/html" }), {
-        passthroughOnDecodeError: true,
-      })
-    ).rejects.toThrow(TypeError);
+    const adversarialPayloads: Blob[] = [
+      new Blob(["<svg></svg>"], { type: "image/svg+xml" }),
+      new Blob(["<svg onload=alert(1)/>"], { type: "image/heic" }),
+      new Blob(["<html></html>"], { type: "text/html" }),
+      new Blob(["<html></html>"], { type: "image/html" }),
+      new Blob(["<x/>"], { type: "image/xml" }),
+      new Blob([`${" ".repeat(600)}<svg onload=alert(1)></svg>`], { type: "image/heic" }),
+      new Blob(["<!-- ok --><html><script>alert(1)</script></html>"], { type: "image/heic" }),
+      new Blob(["<body onload=alert(1)>"], { type: "image/heic" }),
+      new Blob(["<iframe src=javascript:alert(1)>"], { type: "" }),
+      new Blob(["<img src=x onerror=alert(1)>"], { type: "application/octet-stream" }),
+      new Blob(["<a href=javascript:alert(1)>x</a>"], { type: "image/heic" }),
+      new Blob([encodeUtf16("  <svg onload=alert(1)>", true)], { type: "image/heic" }),
+      new Blob([encodeUtf16("\n<html/>", false)], { type: "image/heic" }),
+    ];
+    decodeSpy.mockClear();
+    for (const bad of adversarialPayloads) {
+      await expect(
+        compressImageBlob(bad, {
+          passthroughOnDecodeError: true,
+          allowPassthrough: true,
+          decodeBitmap: decodeSpy,
+          createCanvas: harness.createCanvas,
+        })
+      ).rejects.toThrow(TypeError);
+    }
+    expect(decodeSpy).not.toHaveBeenCalled();
 
     await expect(
       compressImageBlob(new Blob([new Uint8Array(2048)], { type: "image/heic" }), {

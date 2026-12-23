@@ -525,6 +525,59 @@ async function handleUnauthorizedAttempt(
   runtime.failClosedAuth(status);
 }
 
+function invokeCallbackSafe(fn: (() => void) | undefined): void {
+  if (!fn) return;
+  try {
+    fn();
+  } catch {
+    // Isolate synchronous callback errors so SSE connection lifecycle stays resilient.
+  }
+}
+
+function notifySseOpen(runtime: SseStreamRuntime): void {
+  const isReconnect = runtime.hasOpenedOnce;
+  runtime.hasOpenedOnce = true;
+  invokeCallbackSafe(runtime.options.onOpen);
+  if (isReconnect && !runtime.stopped) {
+    invokeCallbackSafe(runtime.options.onReconnect);
+  }
+}
+
+async function consumeOpenedSseResponse(
+  runtime: SseStreamRuntime,
+  body: ReadableStream<Uint8Array>,
+  attemptController: AbortController,
+  attempt: number,
+  state: { openedAt: number | null; receivedActivity: boolean; timedOut: boolean },
+): Promise<void> {
+  runtime.authRetriedConsecutively = false;
+  state.openedAt = Date.now();
+  notifySseOpen(runtime);
+  if (runtime.stopped) {
+    void body.cancel().catch(() => undefined);
+    return;
+  }
+  await consumeOpenStream(
+    runtime,
+    body,
+    attemptController,
+    () => {
+      state.receivedActivity = true;
+    },
+    () => {
+      state.timedOut = true;
+      invokeCallbackSafe(runtime.options.onHeartbeatTimeout);
+      attemptController.abort();
+    },
+  );
+  if (!runtime.stopped) {
+    runtime.options.onError?.();
+    runtime.scheduleReconnect(
+      resolveNextAttempt(attempt, state.openedAt, state.receivedActivity, state.timedOut),
+    );
+  }
+}
+
 async function runSseConnect(
   runtime: SseStreamRuntime,
   attempt: number,
@@ -535,9 +588,7 @@ async function runSseConnect(
   const attemptController = new AbortController();
   runtime.activeAttemptController = attemptController;
 
-  let openedAt: number | null = null;
-  let receivedActivity = false;
-  let timedOut = false;
+  const state = { openedAt: null as number | null, receivedActivity: false, timedOut: false };
   let unlinkSignal: () => void = () => undefined;
 
   try {
@@ -568,33 +619,7 @@ async function runSseConnect(
       return;
     }
 
-    runtime.authRetriedConsecutively = false;
-    openedAt = Date.now();
-    const isReconnect = runtime.hasOpenedOnce;
-    runtime.hasOpenedOnce = true;
-    runtime.options.onOpen?.();
-    if (isReconnect) {
-      runtime.options.onReconnect?.();
-    }
-
-    await consumeOpenStream(
-      runtime,
-      res.body,
-      attemptController,
-      () => {
-        receivedActivity = true;
-      },
-      () => {
-        timedOut = true;
-        runtime.options.onHeartbeatTimeout?.();
-        attemptController.abort();
-      },
-    );
-
-    if (!runtime.stopped) {
-      runtime.options.onError?.();
-      runtime.scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedActivity, timedOut));
-    }
+    await consumeOpenedSseResponse(runtime, res.body, attemptController, attempt, state);
   } catch {
     if (runtime.stopped) return;
     if (forceRefresh && pendingAuthStatus !== null) {
@@ -602,7 +627,9 @@ async function runSseConnect(
       return;
     }
     runtime.options.onError?.();
-    runtime.scheduleReconnect(resolveNextAttempt(attempt, openedAt, receivedActivity, timedOut));
+    runtime.scheduleReconnect(
+      resolveNextAttempt(attempt, state.openedAt, state.receivedActivity, state.timedOut),
+    );
   } finally {
     unlinkSignal();
     if (runtime.activeAttemptController === attemptController) {

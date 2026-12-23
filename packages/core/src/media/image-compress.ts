@@ -554,6 +554,18 @@ async function renderAndEncodeBitmap(params: {
   }
 }
 
+function shouldSkipDecodePassthrough(
+  file: Blob,
+  isGif: boolean,
+  passthroughOnDecodeError: boolean
+): boolean {
+  if (!passthroughOnDecodeError) return false;
+  if (isGif) return true;
+  const baseMime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (baseMime === "" || baseMime === "application/octet-stream") return false;
+  return !isCompressibleRasterMime(baseMime);
+}
+
 /**
  * Compresses an image `Blob` on a fresh canvas / `OffscreenCanvas`, rejecting SVG/XML/HTML
  * payloads and pre-decode decompression bombs, stripping all EXIF/GPS metadata, baking EXIF
@@ -569,7 +581,7 @@ export async function compressImageBlob(
   }
 
   const cfg = validateCompressionOptions(file, options);
-  const { exifOrientation, probedDimensions } = await inspectImageBlobHeader(file);
+  const { exifOrientation, probedDimensions, isGif } = await inspectImageBlobHeader(file);
   if (options?.signal?.aborted) {
     throw makeAbortError();
   }
@@ -581,10 +593,7 @@ export async function compressImageBlob(
       cfg.maxInputPixels
     );
   }
-  if (file.size === 0) {
-    return makePassthroughResult(file, exifOrientation);
-  }
-  if (cfg.passthroughOnDecodeError && !isCompressibleRasterMime(file.type)) {
+  if (file.size === 0 || shouldSkipDecodePassthrough(file, isGif, cfg.passthroughOnDecodeError)) {
     return makePassthroughResult(file, exifOrientation);
   }
 

@@ -6,40 +6,73 @@
  * (`abeta_push_meta`) fallback (`apiOrigin` + `vapidPublicKey`) when no tab is open.
  */
 
-/* global self, navigator, URL, indexedDB, fetch, atob */
+/* global self, navigator, URL, indexedDB, fetch, atob, setTimeout, clearTimeout */
 
 const FOREGROUND_MSG_TYPE = 'ABETA_PUSH_FOREGROUND';
 const RECEIPT_MSG_TYPE = 'ABETA_PUSH_RECEIPT';
 const SUBSCRIPTION_ROTATED_MSG_TYPE = 'ABETA_PUSH_SUBSCRIPTION_ROTATED';
 const DEFAULT_CLICK_PATH = '/';
+const DEFAULT_ICON_URL = '/icons/icon-192.png';
+const DEFAULT_BADGE_URL = '/icons/badge-72.png';
+const PUSH_SENTINEL_ORIGIN = 'https://abeta.invalid';
 const META_DB_NAME = 'abeta_push_meta';
 const META_STORE_NAME = 'meta';
 const META_RECORD_KEY = 'device';
+const META_IDB_TIMEOUT_MS = 1_500;
 const RECEIPT_PATH = '/api/v1/push/receipts';
 const DEVICE_SYNC_PATH = '/api/v1/push/devices';
 
 function hasControlChars(value) {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) {
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
       return true;
     }
   }
   return false;
 }
 
+function isLoopbackHost(hostname) {
+  const lower = hostname.toLowerCase();
+  return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
+}
+
+function normalizeRelativePath(trimmed) {
+  if (trimmed.startsWith('//')) return null;
+  try {
+    const parsed = new URL(trimmed, PUSH_SENTINEL_ORIGIN);
+    if (parsed.origin !== PUSH_SENTINEL_ORIGIN) return null;
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
 function sanitizeClickPath(raw) {
-  if (typeof raw !== 'string') return DEFAULT_CLICK_PATH;
+  if (!raw || typeof raw !== 'string' || hasControlChars(raw)) {
+    return DEFAULT_CLICK_PATH;
+  }
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\') || hasControlChars(trimmed)) {
+  if (!trimmed || trimmed.includes('\\')) {
     return DEFAULT_CLICK_PATH;
   }
   if (trimmed.startsWith('/')) {
-    return trimmed.startsWith('//') ? DEFAULT_CLICK_PATH : trimmed;
+    return normalizeRelativePath(trimmed) || DEFAULT_CLICK_PATH;
   }
+  const selfOrigin = self.location?.origin && self.location.origin !== 'null' ? self.location.origin : '';
+  if (!selfOrigin) return DEFAULT_CLICK_PATH;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.origin !== self.location.origin) return DEFAULT_CLICK_PATH;
+    const originUrl = new URL(selfOrigin);
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.origin !== originUrl.origin ||
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+    ) {
+      return DEFAULT_CLICK_PATH;
+    }
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     return normalized.startsWith('/') && !normalized.startsWith('//') ? normalized : DEFAULT_CLICK_PATH;
   } catch {
@@ -47,97 +80,157 @@ function sanitizeClickPath(raw) {
   }
 }
 
-function normalizeApiOrigin(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+function validateSafeHttpsUrl(raw) {
+  if (typeof raw !== 'string' || hasControlChars(raw)) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\')) return undefined;
   try {
-    const parsed = new URL(raw.trim());
-    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
+    const parsed = new URL(trimmed);
+    const allowedProtocol =
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
+    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
       return undefined;
     }
-    return parsed.origin;
+    return parsed.href;
   } catch {
     return undefined;
   }
 }
 
+function normalizeApiOrigin(raw) {
+  const safeHref = validateSafeHttpsUrl(raw);
+  if (!safeHref) return undefined;
+  try {
+    const origin = new URL(safeHref).origin;
+    return origin && origin !== 'null' ? origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeAssetUrl(raw, fallback) {
+  if (typeof raw !== 'string' || hasControlChars(raw)) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\')) return fallback;
+  if (trimmed.startsWith('/')) {
+    return normalizeRelativePath(trimmed) || fallback;
+  }
+  return validateSafeHttpsUrl(trimmed) || fallback;
+}
+
+function hasExactOrigin(url, origin) {
+  if (!origin) return true;
+  if (!url) return false;
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
 function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replaceAll('-', '+').replaceAll('_', '/');
+  const trimmed = base64String.trim();
+  if (!trimmed || !/^[A-Za-z0-9_-]+={0,2}$/.test(trimmed)) {
+    throw new Error('Invalid base64url VAPID key.');
+  }
+  const padding = '='.repeat((4 - (trimmed.length % 4)) % 4);
+  const base64 = (trimmed + padding).replaceAll('-', '+').replaceAll('_', '/');
   const raw = atob(base64);
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+}
+
+function safeCloseDb(db) {
+  if (!db) return;
+  try {
+    db.close();
+  } catch {
+    // Ignore close errors
+  }
+}
+
+function parseMetaRecord(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.deviceId !== 'string' || !raw.deviceId.trim()) {
+    return null;
+  }
+  const vapidKey =
+    typeof raw.vapidPublicKey === 'string' && !hasControlChars(raw.vapidPublicKey)
+      ? raw.vapidPublicKey.trim() || undefined
+      : undefined;
+  return {
+    deviceId: raw.deviceId.trim(),
+    platform: typeof raw.platform === 'string' ? raw.platform : 'web_desktop',
+    vapidPublicKey: vapidKey,
+    apiOrigin: normalizeApiOrigin(raw.apiOrigin),
+  };
 }
 
 function readPushDeviceMeta() {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
+    let settled = false;
     let db = null;
+    let openReq = null;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (openReq) {
+        const pending = openReq;
+        pending.onerror = null;
+        pending.onblocked = null;
+        pending.onsuccess = () => safeCloseDb(pending.result);
+      }
+      safeCloseDb(db);
+      db = null;
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), META_IDB_TIMEOUT_MS);
     try {
-      const openReq = indexedDB.open(META_DB_NAME, 1);
+      openReq = indexedDB.open(META_DB_NAME, 1);
       openReq.onupgradeneeded = () => {
         const upgradeDb = openReq.result;
         if (!upgradeDb.objectStoreNames.contains(META_STORE_NAME)) {
           upgradeDb.createObjectStore(META_STORE_NAME);
         }
       };
-      openReq.onerror = () => resolve(null);
+      openReq.onerror = () => finish(null);
+      openReq.onblocked = () => finish(null);
       openReq.onsuccess = () => {
+        if (settled) {
+          safeCloseDb(openReq.result);
+          return;
+        }
         db = openReq.result;
         try {
           const tx = db.transaction(META_STORE_NAME, 'readonly');
           const req = tx.objectStore(META_STORE_NAME).get(META_RECORD_KEY);
-          req.onsuccess = () => {
-            const raw = req.result;
-            try {
-              db.close();
-            } catch {
-              // Ignore close errors
-            }
-            if (!raw || typeof raw !== 'object' || typeof raw.deviceId !== 'string') {
-              resolve(null);
-              return;
-            }
-            resolve({
-              deviceId: raw.deviceId.trim() || 'sw',
-              platform: typeof raw.platform === 'string' ? raw.platform : 'web_desktop',
-              vapidPublicKey: typeof raw.vapidPublicKey === 'string' ? raw.vapidPublicKey.trim() : undefined,
-              apiOrigin: normalizeApiOrigin(raw.apiOrigin),
-            });
-          };
-          req.onerror = () => {
-            try {
-              db.close();
-            } catch {
-              // Ignore close errors
-            }
-            resolve(null);
-          };
+          req.onsuccess = () => finish(parseMetaRecord(req.result));
+          req.onerror = () => finish(null);
+          tx.onerror = () => finish(null);
+          tx.onabort = () => finish(null);
         } catch {
-          try {
-            db.close();
-          } catch {
-            // Ignore close errors
-          }
-          resolve(null);
+          finish(null);
         }
       };
     } catch {
-      resolve(null);
+      finish(null);
     }
   });
 }
 
-function relayToPrimaryWindowClient(windowClients, message) {
-  const origin = self.location?.origin || '';
-  const sameOrigin = origin
-    ? windowClients.filter((c) => !c.url || c.url.startsWith(origin))
-    : windowClients;
-  const pool = sameOrigin.length > 0 ? sameOrigin : windowClients;
-  const ordered = [...pool].sort((a, b) => {
+function rankSameOriginWindowClients(windowClients) {
+  const origin = self.location?.origin && self.location.origin !== 'null' ? self.location.origin : '';
+  const pool = origin ? windowClients.filter((c) => hasExactOrigin(c.url, origin)) : windowClients;
+  return [...pool].sort((a, b) => {
     const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
     const scoreB = (b.focused ? 2 : 0) + (b.visibilityState === 'visible' ? 1 : 0);
     return scoreB - scoreA;
   });
-  for (const client of ordered) {
+}
+
+function relayToPrimaryWindowClient(windowClients, message) {
+  for (const client of rankSameOriginWindowClients(windowClients)) {
     try {
       client.postMessage(message);
       return true;
@@ -173,16 +266,29 @@ function deliverOrRelayReceipt(windowClients, meta, eventId, status) {
     .catch(() => undefined);
 }
 
-self.addEventListener('push', (event) => {
-  let payload = { title: 'New Notification', body: '' };
-  if (event.data) {
-    try {
-      payload = event.data.json();
-    } catch {
-      payload = { title: 'New Notification', body: event.data.text() };
+function parsePushEventPayload(event) {
+  if (!event.data) return { title: 'New Notification', body: '' };
+  try {
+    const parsed = event.data.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return {
+        ...parsed,
+        title: typeof parsed.title === 'string' && parsed.title ? parsed.title : 'New Notification',
+        body: typeof parsed.body === 'string' ? parsed.body : '',
+      };
     }
+  } catch {
+    // Fallback to plain text payload below
   }
+  try {
+    return { title: 'New Notification', body: event.data.text() || '' };
+  } catch {
+    return { title: 'New Notification', body: '' };
+  }
+}
 
+self.addEventListener('push', (event) => {
+  const payload = parsePushEventPayload(event);
   const clickPath = sanitizeClickPath(payload.clickPath || payload.click_path || DEFAULT_CLICK_PATH);
   const eventId = payload.notificationId || payload.event_id;
 
@@ -192,7 +298,7 @@ self.addEventListener('push', (event) => {
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
         readPushDeviceMeta(),
       ]);
-      for (const client of windowClients) {
+      for (const client of rankSameOriginWindowClients(windowClients)) {
         try {
           client.postMessage({ type: FOREGROUND_MSG_TYPE, payload: { ...payload, clickPath } });
         } catch {
@@ -205,8 +311,8 @@ self.addEventListener('push', (event) => {
       await Promise.all([
         self.registration.showNotification(payload.title || 'New Notification', {
           body: payload.body || '',
-          icon: payload.iconUrl || '/icons/icon-192.png',
-          badge: payload.badgeUrl || '/icons/badge-72.png',
+          icon: sanitizeAssetUrl(payload.iconUrl, DEFAULT_ICON_URL),
+          badge: sanitizeAssetUrl(payload.badgeUrl, DEFAULT_BADGE_URL),
           tag: payload.tag,
           data: { clickPath, eventId },
         }),
@@ -219,7 +325,8 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetPath = sanitizeClickPath(event.notification.data?.clickPath);
-  const targetUrl = `${self.location.origin}${targetPath}`;
+  const origin = self.location?.origin && self.location.origin !== 'null' ? self.location.origin : '';
+  const targetUrl = origin ? `${origin}${targetPath}` : targetPath;
   const eventId = event.notification.data?.eventId;
 
   event.waitUntil(
@@ -229,19 +336,34 @@ self.addEventListener('notificationclick', (event) => {
         readPushDeviceMeta(),
       ]);
       await deliverOrRelayReceipt(windowClients, meta, eventId, 'clicked');
-      for (const client of windowClients) {
-        if (client.url.startsWith(self.location.origin)) {
-          await client.focus();
-          if (client.navigate && client.url !== targetUrl) {
-            await client.navigate(targetUrl).catch(() => undefined);
-          }
-          return;
+      for (const client of rankSameOriginWindowClients(windowClients)) {
+        await client.focus();
+        if (client.navigate && client.url !== targetUrl) {
+          await client.navigate(targetUrl).catch(() => undefined);
         }
+        return;
       }
       await self.clients.openWindow(targetUrl);
     })(),
   );
 });
+
+async function resolveNextSwSubscription(event, meta) {
+  if (event.newSubscription) return event.newSubscription;
+  if (!self.registration?.pushManager) return null;
+  try {
+    const applicationServerKey =
+      event.oldSubscription?.options?.applicationServerKey ||
+      (meta?.vapidPublicKey ? urlBase64ToUint8Array(meta.vapidPublicKey) : undefined);
+    if (!applicationServerKey) return null;
+    return await self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey,
+    });
+  } catch {
+    return null;
+  }
+}
 
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
@@ -250,26 +372,21 @@ self.addEventListener('pushsubscriptionchange', (event) => {
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
         readPushDeviceMeta(),
       ]);
-      let nextSub = event.newSubscription || null;
-      if (!nextSub && self.registration?.pushManager && meta?.vapidPublicKey) {
-        try {
-          nextSub = await self.registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(meta.vapidPublicKey),
-          });
-        } catch {
-          return;
-        }
-      }
+      const nextSub = await resolveNextSwSubscription(event, meta);
       if (!nextSub) return;
 
+      const endpoint = validateSafeHttpsUrl(nextSub.endpoint);
       const json = nextSub.toJSON();
+      const p256dh = typeof json.keys?.p256dh === 'string' ? json.keys.p256dh.trim() : '';
+      const auth = typeof json.keys?.auth === 'string' ? json.keys.auth.trim() : '';
+      if (!endpoint || !p256dh || !auth) return;
+
       const subscription = {
-        endpoint: nextSub.endpoint,
-        keys: {
-          p256dh: json.keys?.p256dh || '',
-          auth: json.keys?.auth || '',
-        },
+        endpoint,
+        ...(typeof nextSub.expirationTime === 'number' || nextSub.expirationTime === null
+          ? { expirationTime: nextSub.expirationTime }
+          : {}),
+        keys: { p256dh, auth },
       };
       const payload = {
         device_id: meta?.deviceId || 'sw',

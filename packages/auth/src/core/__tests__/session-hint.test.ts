@@ -312,4 +312,35 @@ describe("createSessionHint", () => {
     unsubCrossTab();
     expect(removeSpy).toHaveBeenCalledWith("storage", expect.any(Function));
   });
+
+  it("still notifies crossTabOnly subscribers when isLikelySignedIn() reads storage before the cross-tab storage event fires", () => {
+    const hint = createSessionHint();
+    hint.markSignedIn();
+    expect(hint.isLikelySignedIn()).toBe(true);
+
+    const crossTabEvents: Array<{ signedIn: boolean; source: SessionHintChangeMeta["source"] }> = [];
+    const unsub = hint.subscribe(
+      (signedIn, meta) => {
+        crossTabEvents.push({ signedIn, source: meta.source });
+      },
+      { crossTabOnly: true }
+    );
+
+    // Another tab logs out and mutates localStorage BEFORE this tab processes the storage macrotask
+    localStorage.removeItem("abeta:session-hint");
+    // A React render or auth guard reads isLikelySignedIn() synchronously in the meantime
+    expect(hint.isLikelySignedIn()).toBe(false);
+
+    // Now the browser dispatches the cross-tab storage event -> MUST NOT be swallowed!
+    const logoutEvent = new StorageEvent("storage", { key: "abeta:session-hint", newValue: null });
+    Object.defineProperty(logoutEvent, "storageArea", { configurable: true, value: localStorage });
+    window.dispatchEvent(logoutEvent);
+
+    expect(crossTabEvents).toEqual([{ signedIn: false, source: "storage" }]);
+
+    // Duplicate storage event for the already-notified value still dedupes
+    window.dispatchEvent(logoutEvent);
+    expect(crossTabEvents).toEqual([{ signedIn: false, source: "storage" }]);
+    unsub();
+  });
 });

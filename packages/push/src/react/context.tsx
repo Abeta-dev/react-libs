@@ -210,11 +210,66 @@ function handleInboxSsePayload(
   }
 }
 
+const RECONCILE_COOLDOWN_MS = 1_000;
+
 interface InboxStreamConfig {
   enableStream: boolean;
   limit: number;
   channelScope: string | undefined;
   onReconnect: () => void;
+}
+
+function attachEventSourceInboxStream(
+  streamUrl: string,
+  dispatch: (name: string, data: string) => void,
+  notifyReconnect: () => void,
+  setIsStreamConnected: React.Dispatch<React.SetStateAction<boolean>>,
+): (() => void) | undefined {
+  if (typeof EventSource === 'undefined') return undefined;
+  let es: EventSource | null = null;
+  try {
+    es = new EventSource(streamUrl, { withCredentials: true });
+  } catch {
+    return undefined;
+  }
+
+  let hasOpenedOnce = false;
+  const onOpen = () => {
+    setIsStreamConnected(true);
+    if (hasOpenedOnce) {
+      notifyReconnect();
+    } else {
+      hasOpenedOnce = true;
+    }
+  };
+  const onConnected = (e: MessageEvent) => dispatch('connected', String(e.data));
+  const onNotification = (e: MessageEvent) => dispatch('notification', String(e.data));
+  const onInboxRead = (e: MessageEvent) => dispatch('inbox_read', String(e.data));
+
+  es.addEventListener('open', onOpen as EventListener);
+  es.addEventListener('connected', onConnected as EventListener);
+  es.addEventListener('notification', onNotification as EventListener);
+  es.addEventListener('inbox_read', onInboxRead as EventListener);
+  es.onerror = () => setIsStreamConnected(false);
+
+  return () => {
+    es?.removeEventListener('open', onOpen as EventListener);
+    es?.removeEventListener('connected', onConnected as EventListener);
+    es?.removeEventListener('notification', onNotification as EventListener);
+    es?.removeEventListener('inbox_read', onInboxRead as EventListener);
+    es?.close();
+    setIsStreamConnected(false);
+  };
+}
+
+function wrapStreamStop(
+  stop: () => void,
+  setIsStreamConnected: React.Dispatch<React.SetStateAction<boolean>>,
+): () => void {
+  return () => {
+    stop();
+    setIsStreamConnected(false);
+  };
 }
 
 function useInboxStreamEffect(
@@ -231,7 +286,10 @@ function useInboxStreamEffect(
   }, [onReconnect]);
 
   React.useEffect(() => {
-    if (!enableStream) return;
+    if (!enableStream) {
+      setIsStreamConnected(false);
+      return;
+    }
     const dispatch = (name: string, data: string) =>
       handleInboxSsePayload(name, data, limit, {
         setItems,
@@ -240,33 +298,33 @@ function useInboxStreamEffect(
         setIsStreamConnected,
       });
     const notifyReconnect = () => onReconnectRef.current();
-
     const transport = client.transport;
     const getStreamInit = transport.getStreamInit;
     const normalizedScope = channelScope?.trim() || undefined;
+
     if (getStreamInit) {
-      if (normalizedScope) {
-        return startLeaderElectedSseStream({
-          getInit: (opts) => getStreamInit.call(transport, opts),
-          channelScope: normalizedScope,
-          onOpen: () => setIsStreamConnected(true),
-          onReconnect: notifyReconnect,
-          onEvent: (event) => dispatch(event.event, event.data),
-          onError: () => setIsStreamConnected(false),
-        });
-      }
-      return startAuthenticatedSseStream((opts) => getStreamInit.call(transport, opts), {
-        onOpen: () => setIsStreamConnected(true),
-        onReconnect: notifyReconnect,
-        onEvent: dispatch,
-        onError: () => setIsStreamConnected(false),
-      });
+      const stop = normalizedScope
+        ? startLeaderElectedSseStream({
+            getInit: (opts) => getStreamInit.call(transport, opts),
+            channelScope: normalizedScope,
+            onOpen: () => setIsStreamConnected(true),
+            onReconnect: notifyReconnect,
+            onEvent: (event) => dispatch(event.event, event.data),
+            onError: () => setIsStreamConnected(false),
+          })
+        : startAuthenticatedSseStream((opts) => getStreamInit.call(transport, opts), {
+            onOpen: () => setIsStreamConnected(true),
+            onReconnect: notifyReconnect,
+            onEvent: dispatch,
+            onError: () => setIsStreamConnected(false),
+          });
+      return wrapStreamStop(stop, setIsStreamConnected);
     }
 
-    const streamUrl = client.transport.getStreamUrl?.();
+    const streamUrl = transport.getStreamUrl?.();
     if (!streamUrl) return;
     if (normalizedScope && typeof globalThis.fetch === 'function') {
-      return startLeaderElectedSseStream({
+      const stop = startLeaderElectedSseStream({
         url: streamUrl,
         credentials: 'include',
         channelScope: normalizedScope,
@@ -275,44 +333,10 @@ function useInboxStreamEffect(
         onEvent: (event) => dispatch(event.event, event.data),
         onError: () => setIsStreamConnected(false),
       });
+      return wrapStreamStop(stop, setIsStreamConnected);
     }
 
-    if (typeof EventSource === 'undefined') return;
-
-    let es: EventSource | null = null;
-    try {
-      es = new EventSource(streamUrl, { withCredentials: true });
-    } catch {
-      return;
-    }
-
-    let hasOpenedOnce = false;
-    const onOpen = () => {
-      setIsStreamConnected(true);
-      if (hasOpenedOnce) {
-        notifyReconnect();
-      } else {
-        hasOpenedOnce = true;
-      }
-    };
-    const onConnected = (e: MessageEvent) => dispatch('connected', String(e.data));
-    const onNotification = (e: MessageEvent) => dispatch('notification', String(e.data));
-    const onInboxRead = (e: MessageEvent) => dispatch('inbox_read', String(e.data));
-
-    es.addEventListener('open', onOpen as EventListener);
-    es.addEventListener('connected', onConnected as EventListener);
-    es.addEventListener('notification', onNotification as EventListener);
-    es.addEventListener('inbox_read', onInboxRead as EventListener);
-    es.onerror = () => setIsStreamConnected(false);
-
-    return () => {
-      es?.removeEventListener('open', onOpen as EventListener);
-      es?.removeEventListener('connected', onConnected as EventListener);
-      es?.removeEventListener('notification', onNotification as EventListener);
-      es?.removeEventListener('inbox_read', onInboxRead as EventListener);
-      es?.close();
-      setIsStreamConnected(false);
-    };
+    return attachEventSourceInboxStream(streamUrl, dispatch, notifyReconnect, setIsStreamConnected);
   }, [client, enableStream, limit, channelScope, setIsStreamConnected, setItems, setTotal, setUnreadCount]);
 }
 
@@ -334,6 +358,7 @@ export function useNotificationInbox(
     reconcileOnReconnect = true,
     onReconnect,
   } = options;
+  const normalizedScope = channelScope?.trim() || undefined;
 
   const [items, setItems] = React.useState<NotificationInboxItem[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
@@ -343,6 +368,10 @@ export function useNotificationInbox(
   const [error, setError] = React.useState<string | null>(null);
   const mountedRef = React.useRef(true);
   const onReconnectCallbackRef = React.useRef(onReconnect);
+  const requestSeqRef = React.useRef(0);
+  const inFlightReconcileRef = React.useRef<Promise<void> | null>(null);
+  const lastReconcileAtRef = React.useRef(0);
+  const prevScopeRef = React.useRef<string | undefined>(normalizedScope);
 
   React.useEffect(() => {
     onReconnectCallbackRef.current = onReconnect;
@@ -356,53 +385,88 @@ export function useNotificationInbox(
   }, []);
 
   const refresh = React.useCallback(async () => {
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
     setIsLoading(true);
     setError(null);
     try {
       const list = await client.transport.listInbox({ unreadOnly, limit });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
       setItems(list.items);
       setUnreadCount(list.unread_count);
       setTotal(list.total);
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load notifications.');
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && seq === requestSeqRef.current) {
         setIsLoading(false);
       }
     }
   }, [client, limit, unreadOnly]);
 
   const reconcileSilently = React.useCallback(async () => {
-    try {
-      const list = await client.transport.listInbox({ unreadOnly, limit });
-      if (!mountedRef.current) return;
-      setItems(list.items);
-      setUnreadCount(list.unread_count);
-      setTotal(list.total);
-    } catch {
-      // Preserve existing inbox state on transient reconnect reconciliation failure.
+    if (inFlightReconcileRef.current) {
+      return inFlightReconcileRef.current;
     }
+    const now = Date.now();
+    if (now - lastReconcileAtRef.current < RECONCILE_COOLDOWN_MS) {
+      return;
+    }
+    lastReconcileAtRef.current = now;
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
+
+    const task = (async () => {
+      try {
+        const list = await client.transport.listInbox({ unreadOnly, limit });
+        if (!mountedRef.current || seq !== requestSeqRef.current) return;
+        setItems(list.items);
+        setUnreadCount(list.unread_count);
+        setTotal(list.total);
+      } catch {
+        // Preserve existing inbox state on transient reconnect reconciliation failure.
+      }
+    })();
+
+    inFlightReconcileRef.current = task;
+    return task.finally(() => {
+      if (inFlightReconcileRef.current === task) {
+        inFlightReconcileRef.current = null;
+      }
+    });
   }, [client, limit, unreadOnly]);
 
   const handleStreamReconnect = React.useCallback(() => {
-    onReconnectCallbackRef.current?.();
+    try {
+      onReconnectCallbackRef.current?.();
+    } catch {
+      // Isolate user callback errors so reconnect reconciliation still runs.
+    }
     if (reconcileOnReconnect) {
       void reconcileSilently();
     }
   }, [reconcileOnReconnect, reconcileSilently]);
 
   React.useEffect(() => {
+    if (prevScopeRef.current !== normalizedScope) {
+      prevScopeRef.current = normalizedScope;
+      inFlightReconcileRef.current = null;
+      lastReconcileAtRef.current = 0;
+      setItems([]);
+      setUnreadCount(0);
+      setTotal(0);
+      setError(null);
+    }
     void refresh();
-  }, [refresh]);
+  }, [refresh, normalizedScope]);
 
   useInboxStreamEffect(
     client,
     {
       enableStream,
       limit,
-      channelScope,
+      channelScope: normalizedScope,
       onReconnect: handleStreamReconnect,
     },
     {

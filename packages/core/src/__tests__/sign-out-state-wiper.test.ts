@@ -329,8 +329,10 @@ describe("createSignOutStateWiper", () => {
     const clearedByDb: Record<string, string[]> = {};
     const closedDbs: string[] = [];
 
+    const callOrder: string[] = [];
     const makeMockDb = (name: string, existingStores: string[]) => ({
       objectStoreNames: {
+        length: existingStores.length,
         contains: (store: string) => existingStores.includes(store),
       },
       transaction: (storeNames: string | string[], mode?: string) => {
@@ -355,12 +357,14 @@ describe("createSignOutStateWiper", () => {
         return tx;
       },
       close: () => {
+        callOrder.push(`close:${name}`);
         closedDbs.push(name);
       },
     });
 
     const idb: SignOutIDBFactoryLike = {
       deleteDatabase: (name) => {
+        callOrder.push(`delete:${name}`);
         const req: SignOutIDBRequestLike = { onsuccess: null, onerror: null, onblocked: null };
         if (name === "blocked.db") {
           queueMicrotask(() => {
@@ -371,6 +375,7 @@ describe("createSignOutStateWiper", () => {
         return req;
       },
       open: (name) => {
+        callOrder.push(`open:${name}`);
         const storesByDb: Record<string, string[]> = {
           "blocked.db": ["drafts", "outbox", "untouched"],
           "timedout.db": ["sessions"],
@@ -419,6 +424,9 @@ describe("createSignOutStateWiper", () => {
     expect(clearedByDb["timedout.db"]).toEqual(["sessions"]);
     expect(clearedByDb["empty-stores.db"]).toBeUndefined();
     expect(closedDbs.sort()).toEqual(["blocked.db", "empty-stores.db", "timedout.db"]);
+    // W3C IDB connection-queue deadlock guard: open -> clear -> close runs BEFORE deleteDatabase
+    expect(callOrder.indexOf("open:blocked.db")).toBeLessThan(callOrder.indexOf("close:blocked.db"));
+    expect(callOrder.indexOf("close:blocked.db")).toBeLessThan(callOrder.indexOf("delete:blocked.db"));
   });
 
   it("handles clearOpenStoresOnBlocked open/tx errors, timeouts, and late-resolving handles safely without throwing", async () => {
@@ -522,5 +530,119 @@ describe("createSignOutStateWiper", () => {
     // Late open resolution after timeout must close the DB handle so it doesn't leak
     triggerLateOpenSuccess?.();
     expect(lateClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts onupgradeneeded to prevent zombie DB creation (even post-timeout) and preserves blocked status when configured stores do not match a non-empty DB", async () => {
+    vi.useFakeTimers();
+
+    const activeAbortSpy = vi.fn();
+    const lateAbortSpy = vi.fn();
+    let triggerLateUpgrade: (() => void) | null = null;
+
+    const idb: SignOutIDBFactoryLike = {
+      deleteDatabase: (name) => {
+        const req: SignOutIDBRequestLike = { onsuccess: null, onerror: null, onblocked: null };
+        if (name === "nonexistent.db") {
+          queueMicrotask(() => (req.onsuccess as (() => void) | null)?.());
+        } else if (name === "mistyped-stores.db") {
+          queueMicrotask(() => (req.onblocked as (() => void) | null)?.());
+        }
+        return req;
+      },
+      open: (name) => {
+        if (name === "nonexistent.db") {
+          const openReq = {
+            result: {
+              objectStoreNames: { length: 0, contains: () => false },
+              transaction: () => {
+                throw new Error("should not open tx on aborted upgrade");
+              },
+              close: vi.fn(),
+            },
+            transaction: {
+              abort: () => {
+                activeAbortSpy();
+                queueMicrotask(() => (openReq.onerror as (() => void) | null)?.());
+              },
+            },
+            onsuccess: null as ((this: never, event: never) => unknown) | null,
+            onerror: null as ((this: never, event: never) => unknown) | null,
+            onblocked: null as ((this: never, event: never) => unknown) | null,
+            onupgradeneeded: null as ((this: never, event: never) => unknown) | null,
+          };
+          queueMicrotask(() => (openReq.onupgradeneeded as (() => void) | null)?.());
+          return openReq;
+        }
+        if (name === "mistyped-stores.db") {
+          const openReq = {
+            result: {
+              // Non-empty DB with "actual_store", while caller configured mistyped "typo_store"
+              objectStoreNames: { length: 1, contains: (s: string) => s === "actual_store" },
+              transaction: () => {
+                throw new Error("should not open tx when no configured stores match");
+              },
+              close: vi.fn(),
+            },
+            onsuccess: null as ((this: never, event: never) => unknown) | null,
+            onerror: null as ((this: never, event: never) => unknown) | null,
+            onblocked: null as ((this: never, event: never) => unknown) | null,
+            onupgradeneeded: null as ((this: never, event: never) => unknown) | null,
+          };
+          queueMicrotask(() => (openReq.onsuccess as (() => void) | null)?.());
+          return openReq;
+        }
+        // "late-upgrade.db" hangs past timeout, then fires onupgradeneeded late
+        const lateReq = {
+          result: {
+            objectStoreNames: { length: 0, contains: () => false },
+            transaction: () => {
+              throw new Error("should not open tx after timeout");
+            },
+            close: vi.fn(),
+          },
+          transaction: { abort: lateAbortSpy },
+          onsuccess: null as ((this: never, event: never) => unknown) | null,
+          onerror: null as ((this: never, event: never) => unknown) | null,
+          onblocked: null as ((this: never, event: never) => unknown) | null,
+          onupgradeneeded: null as ((this: never, event: never) => unknown) | null,
+        };
+        triggerLateUpgrade = () => (lateReq.onupgradeneeded as (() => void) | null)?.();
+        return lateReq;
+      },
+    };
+
+    const wiper = createSignOutStateWiper({
+      indexedDBDatabases: ["nonexistent.db", "mistyped-stores.db", "late-upgrade.db"],
+      clearOpenStoresOnBlocked: {
+        "nonexistent.db": ["items"],
+        "mistyped-stores.db": ["typo_store"],
+        "late-upgrade.db": ["items"],
+      },
+      indexedDBTimeoutMs: 30,
+      indexedDB: idb,
+      localStorageAdapter: null,
+      sessionStorageAdapter: null,
+      caches: null,
+    });
+
+    const pending = wiper.wipe();
+    // Bounded total budget (30ms, NOT 2x 60ms)
+    await vi.advanceTimersByTimeAsync(35);
+    const report = await pending;
+
+    expect(activeAbortSpy).toHaveBeenCalledTimes(1);
+    expect(report.completed).toBe(false);
+    expect(report.indexedDB).toEqual([
+      { name: "nonexistent.db", status: "deleted" },
+      { name: "mistyped-stores.db", status: "blocked" },
+      { name: "late-upgrade.db", status: "timed_out" },
+    ]);
+    // Non-existent DB upgrade abort is NOT recorded as an error; only late-upgrade.db timed out
+    expect(report.errors).toHaveLength(1);
+    expect(report.errors[0]?.target).toBe("late-upgrade.db");
+
+    // Late onupgradeneeded after timeout MUST still abort the upgrade transaction
+    triggerLateUpgrade?.();
+    expect(lateAbortSpy).toHaveBeenCalledTimes(1);
   });
 });

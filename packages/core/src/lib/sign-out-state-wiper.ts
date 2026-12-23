@@ -42,6 +42,7 @@ export interface SignOutIDBTransactionLike {
 }
 
 export interface SignOutIDBObjectStoreNamesLike {
+  readonly length?: number | undefined;
   contains(name: string): boolean;
 }
 
@@ -56,6 +57,8 @@ export interface SignOutIDBDatabaseLike {
 
 export interface SignOutIDBOpenRequestLike extends SignOutIDBRequestLike {
   readonly result: SignOutIDBDatabaseLike;
+  onupgradeneeded?: ((this: never, event: never) => unknown) | null | undefined;
+  readonly transaction?: { abort(): void } | null | undefined;
 }
 
 export interface SignOutIDBFactoryLike {
@@ -261,11 +264,43 @@ function resolveFallbackStores(
   return stores && stores.length > 0 ? stores : undefined;
 }
 
+type PreClearResult =
+  | { readonly state: "cleared"; readonly clearedStores: string[] }
+  | { readonly state: "not_found" }
+  | { readonly state: "no_match" }
+  | { readonly state: "error"; readonly message: string };
+
+function abortOpenUpgrade(req: SignOutIDBOpenRequestLike | null): void {
+  try {
+    req?.transaction?.abort();
+  } catch {
+    // Ignore abort errors on mock or already-finished upgrade transactions.
+  }
+}
+
+function attachPostSettleOpenGuards(pendingReq: SignOutIDBOpenRequestLike | null): void {
+  if (!pendingReq) return;
+  detachIdbRequest(pendingReq);
+  try {
+    pendingReq.onupgradeneeded = () => abortOpenUpgrade(pendingReq);
+    pendingReq.onsuccess = () => safeCloseDatabase(pendingReq.result);
+  } catch {
+    // Ignore handler reassignment failure on read-only mock requests.
+  }
+}
+
+function isEmptyStoreList(names: SignOutIDBObjectStoreNamesLike): boolean {
+  try {
+    return typeof names.length === "number" && names.length === 0;
+  } catch {
+    return false;
+  }
+}
+
 function clearOpenStoresInDatabase(
   db: SignOutIDBDatabaseLike,
   storeNames: ReadonlyArray<string>,
-  onSuccess: (cleared: string[]) => void,
-  onFailure: (err: unknown) => void,
+  onComplete: (result: PreClearResult) => void,
   setActiveTx: (tx: SignOutIDBTransactionLike | null) => void
 ): void {
   const matching = storeNames.filter((storeName) => {
@@ -276,125 +311,116 @@ function clearOpenStoresInDatabase(
     }
   });
   if (matching.length === 0) {
-    onSuccess([]);
+    onComplete(
+      isEmptyStoreList(db.objectStoreNames)
+        ? { state: "cleared", clearedStores: [] }
+        : { state: "no_match" }
+    );
     return;
   }
   const tx = db.transaction(matching, "readwrite");
   setActiveTx(tx);
-  tx.oncomplete = () => onSuccess(matching);
-  tx.onerror = () => onFailure(tx.error ?? new Error("IndexedDB clear transaction failed"));
-  tx.onabort = () => onFailure(tx.error ?? new Error("IndexedDB clear transaction aborted"));
+  tx.oncomplete = () => onComplete({ state: "cleared", clearedStores: matching });
+  tx.onerror = () =>
+    onComplete({
+      state: "error",
+      message: errorMessage(tx.error ?? new Error("IndexedDB clear transaction failed")),
+    });
+  tx.onabort = () =>
+    onComplete({
+      state: "error",
+      message: errorMessage(tx.error ?? new Error("IndexedDB clear transaction aborted")),
+    });
   for (const storeName of matching) {
     tx.objectStore(storeName).clear();
   }
 }
 
-function clearOpenStoresFallback(
-  idb: SignOutIDBFactoryLike,
+function preClearOpenStores(
+  openFn: (name: string) => SignOutIDBOpenRequestLike,
   name: string,
-  originalStatus: "blocked" | "timed_out",
   storeNames: ReadonlyArray<string>,
-  timeoutMs: number,
-  errors: SignOutWipeError[]
-): Promise<SignOutIndexedDBOutcome> {
-  if (typeof idb.open !== "function") {
-    return Promise.resolve({ name, status: originalStatus });
-  }
-  const openFn = idb.open.bind(idb);
+  timeoutMs: number
+): Promise<PreClearResult> {
   return new Promise((resolve) => {
     let settled = false;
+    let upgradeAborted = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let openReq: SignOutIDBOpenRequestLike | null = null;
     let openedDb: SignOutIDBDatabaseLike | null = null;
     let activeTx: SignOutIDBTransactionLike | null = null;
 
-    const cleanupHandles = () => {
+    const finish = (result: PreClearResult, keepLateGuards: boolean) => {
+      if (settled) return;
+      settled = true;
       if (timer !== null) {
         clearTimeout(timer);
         timer = null;
       }
+      const pendingReq = openReq;
+      openReq = null;
+      if (keepLateGuards) attachPostSettleOpenGuards(pendingReq);
+      else detachIdbRequest(pendingReq);
       detachIdbTransaction(activeTx);
       activeTx = null;
       safeCloseDatabase(openedDb);
       openedDb = null;
-    };
-
-    const finishSuccess = (clearedStores: string[]) => {
-      if (settled) return;
-      settled = true;
-      detachIdbRequest(openReq);
-      openReq = null;
-      cleanupHandles();
-      resolve({ name, status: "cleared_open_stores", clearedStores });
-    };
-
-    const finishFailure = (err: unknown) => {
-      if (settled) return;
-      settled = true;
-      const pendingReq = openReq;
-      openReq = null;
-      if (pendingReq) {
-        detachIdbRequest(pendingReq);
-        try {
-          pendingReq.onsuccess = () => safeCloseDatabase(pendingReq.result);
-        } catch {
-          // Ignore handler reassignment failure on read-only mock requests.
-        }
-      }
-      cleanupHandles();
-      errors.push({ stage: "indexedDB", target: name, message: errorMessage(err) });
-      resolve({ name, status: originalStatus });
+      resolve(result);
     };
 
     timer = setTimeout(
-      () => finishFailure(new Error("IndexedDB fallback store clear timed out")),
+      () => finish({ state: "error", message: "IndexedDB fallback store clear timed out" }, true),
       timeoutMs
     );
 
     try {
       openReq = openFn(name);
-      openReq.onerror = () => finishFailure(openReq?.error ?? new Error("Failed to open IndexedDB"));
-      openReq.onblocked = () => finishFailure(new Error("IndexedDB open fallback was blocked"));
+      openReq.onupgradeneeded = () => {
+        upgradeAborted = true;
+        abortOpenUpgrade(openReq);
+      };
+      openReq.onerror = () =>
+        finish(
+          upgradeAborted
+            ? { state: "not_found" }
+            : { state: "error", message: errorMessage(openReq?.error ?? new Error("Failed to open IndexedDB")) },
+          false
+        );
+      openReq.onblocked = () =>
+        finish({ state: "error", message: "IndexedDB open fallback was blocked" }, true);
       openReq.onsuccess = () => {
         const db = openReq?.result;
-        if (settled) {
+        if (settled || upgradeAborted) {
           safeCloseDatabase(db);
+          if (!settled) finish({ state: "not_found" }, false);
           return;
         }
         if (!db) {
-          finishFailure(new Error("IndexedDB open returned empty database handle"));
+          finish({ state: "error", message: "IndexedDB open returned empty database handle" }, false);
           return;
         }
         openedDb = db;
         try {
-          clearOpenStoresInDatabase(
-            db,
-            storeNames,
-            finishSuccess,
-            finishFailure,
-            (tx) => {
-              activeTx = tx;
-            }
-          );
+          clearOpenStoresInDatabase(db, storeNames, (res) => finish(res, false), (tx) => {
+            activeTx = tx;
+          });
         } catch (err) {
-          finishFailure(err);
+          finish({ state: "error", message: errorMessage(err) }, false);
         }
       };
     } catch (err) {
-      finishFailure(err);
+      finish({ state: "error", message: errorMessage(err) }, true);
     }
   });
 }
 
-async function deleteSingleDatabase(
-  idb: SignOutIDBFactoryLike | null,
+function runDeleteDatabaseRequest(
+  idb: SignOutIDBFactoryLike,
   name: string,
   timeoutMs: number,
-  fallbackStoreMap: ReadonlyMap<string, ReadonlyArray<string>>,
   errors: SignOutWipeError[]
 ): Promise<SignOutIndexedDBOutcome> {
-  if (!idb) return { name, status: "unavailable" };
-  const initialOutcome = await new Promise<SignOutIndexedDBOutcome>((resolve) => {
+  return new Promise<SignOutIndexedDBOutcome>((resolve) => {
     let settled = false;
     let wasBlocked = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -427,21 +453,36 @@ async function deleteSingleDatabase(
       finish("error", err);
     }
   });
+}
 
-  if (initialOutcome.status === "blocked" || initialOutcome.status === "timed_out") {
-    const fallbackStores = resolveFallbackStores(fallbackStoreMap, name);
-    if (fallbackStores) {
-      return clearOpenStoresFallback(
-        idb,
-        name,
-        initialOutcome.status,
-        fallbackStores,
-        timeoutMs,
-        errors
-      );
+async function deleteSingleDatabase(
+  idb: SignOutIDBFactoryLike | null,
+  name: string,
+  timeoutMs: number,
+  fallbackStoreMap: ReadonlyMap<string, ReadonlyArray<string>>,
+  errors: SignOutWipeError[]
+): Promise<SignOutIndexedDBOutcome> {
+  if (!idb) return { name, status: "unavailable" };
+
+  const fallbackStores = resolveFallbackStores(fallbackStoreMap, name);
+  if (!fallbackStores || typeof idb.open !== "function") {
+    return runDeleteDatabaseRequest(idb, name, timeoutMs, errors);
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  const preClear = await preClearOpenStores(idb.open.bind(idb), name, fallbackStores, timeoutMs);
+  const remainingMs = Math.max(0, deadline - Date.now());
+  const deleteOutcome = await runDeleteDatabaseRequest(idb, name, remainingMs, errors);
+
+  if (deleteOutcome.status === "blocked" || deleteOutcome.status === "timed_out") {
+    if (preClear.state === "cleared") {
+      return { name, status: "cleared_open_stores", clearedStores: preClear.clearedStores };
+    }
+    if (preClear.state === "error") {
+      errors.push({ stage: "indexedDB", target: name, message: preClear.message });
     }
   }
-  return initialOutcome;
+  return deleteOutcome;
 }
 
 async function wipeMatchingCaches(
