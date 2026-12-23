@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { TriggerButton } from "../internal/form-control-parts";
 import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
@@ -28,6 +29,8 @@ export interface TabsProps
    * Defaults to `"automatic"`.
    */
   activationMode?: "automatic" | "manual" | undefined;
+  /** Render the tabs root merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 interface TabsContextValue {
@@ -73,6 +76,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       orientation = "horizontal",
       dir,
       activationMode = "automatic",
+      asChild = false,
       ...props
     },
     ref
@@ -107,9 +111,11 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       [baseId, value, handleValueChange, orientation, dir, activationMode]
     );
 
+    const Comp = asChild ? Slot : "div";
+
     return (
       <TabsContext.Provider value={contextValue}>
-        <div
+        <Comp
           ref={ref}
           dir={dir}
           data-orientation={orientation}
@@ -124,10 +130,12 @@ Tabs.displayName = "Tabs";
 export interface TabsListProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Whether keyboard focus loops from the last tab back to the first. Defaults to `true`. */
   loop?: boolean | undefined;
+  /** Render the tablist merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
-  ({ className, loop = true, ...props }, ref) => {
+  ({ className, loop = true, asChild = false, ...props }, ref) => {
     const tabs = React.useContext(TabsContext);
     const listId = React.useId();
     const listRef = React.useRef<HTMLDivElement | null>(null);
@@ -159,10 +167,12 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
       [listId, loop, activeTabStop, hasSyncedItems, syncEnabledValues]
     );
 
+    const Comp = asChild ? Slot : "div";
+
     return (
       <TabsListContext.Provider value={listContext}>
-        <div
-          ref={composedRef}
+        <Comp
+          ref={composedRef as React.Ref<HTMLDivElement>}
           role="tablist"
           aria-orientation={orientation}
           data-orientation={orientation}
@@ -251,6 +261,70 @@ function handleTabTriggerKeyDown(
   }
 }
 
+/**
+ * Tracks single-gesture pointer activation so a mousedown -> focus -> click
+ * sequence invokes `onValueChange` strictly once, while clearing cleanly on
+ * drag-off (`mouseup` / `pointercancel` microtask), `blur`, or unmount.
+ */
+function usePointerActivationGuard(): {
+  markPointerDown: () => void;
+  consumeFocusSkip: () => boolean;
+  consumeClickSkip: () => boolean;
+  reset: () => void;
+} {
+  const skipNextFocusRef = React.useRef(false);
+  const skipNextClickRef = React.useRef(false);
+  const cleanupRef = React.useRef<(() => void) | null>(null);
+
+  const reset = React.useCallback(() => {
+    skipNextFocusRef.current = false;
+    skipNextClickRef.current = false;
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+  }, []);
+
+  React.useEffect(() => reset, [reset]);
+
+  const markPointerDown = React.useCallback(() => {
+    cleanupRef.current?.();
+    skipNextFocusRef.current = true;
+    skipNextClickRef.current = true;
+    if (typeof window === "undefined") return;
+
+    const handlePointerRelease = () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+      queueMicrotask(() => {
+        skipNextFocusRef.current = false;
+        skipNextClickRef.current = false;
+      });
+    };
+
+    window.addEventListener("mouseup", handlePointerRelease, { once: true });
+    window.addEventListener("pointercancel", handlePointerRelease, {
+      once: true,
+    });
+    cleanupRef.current = () => {
+      window.removeEventListener("mouseup", handlePointerRelease);
+      window.removeEventListener("pointercancel", handlePointerRelease);
+    };
+  }, []);
+
+  const consumeFocusSkip = React.useCallback(() => {
+    if (!skipNextFocusRef.current) return false;
+    skipNextFocusRef.current = false;
+    return true;
+  }, []);
+
+  const consumeClickSkip = React.useCallback(() => {
+    const skipped = skipNextClickRef.current;
+    reset();
+    return skipped;
+  }, [reset]);
+
+  return { markPointerDown, consumeFocusSkip, consumeClickSkip, reset };
+}
+
 const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
   (
     {
@@ -264,28 +338,29 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
       onFocus,
       onBlur,
       tabIndex: tabIndexProp,
+      children,
       ...props
     },
     ref
   ) => {
     const tabs = React.useContext(TabsContext);
     const list = React.useContext(TabsListContext);
-    const skipNextFocusRef = React.useRef(false);
-    const skipNextClickRef = React.useRef(false);
+    const pointerGuard = usePointerActivationGuard();
 
     const isSelected = tabs?.value === value;
     const orientation = tabs?.orientation ?? "horizontal";
     const triggerId = tabs ? makeTriggerId(tabs.baseId, value) : undefined;
     const contentId = tabs ? makeContentId(tabs.baseId, value) : undefined;
-    const Comp = asChild ? Slot : "button";
 
     const syncEnabledValues = list?.syncEnabledValues;
+    const hiddenAttr = props.hidden;
+    const ariaDisabledAttr = props["aria-disabled"];
     React.useEffect(() => {
       syncEnabledValues?.();
       return () => {
         syncEnabledValues?.();
       };
-    }, [syncEnabledValues, value, disabled]);
+    }, [syncEnabledValues, value, disabled, hiddenAttr, ariaDisabledAttr]);
 
     const computedTabIndex = resolveTabTriggerTabIndex(
       tabIndexProp,
@@ -296,90 +371,94 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
       value
     );
 
+    const classes = cn(
+      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow",
+      className
+    );
+
+    const handleMouseDown: React.MouseEventHandler<HTMLButtonElement> = (
+      event
+    ) => {
+      onMouseDown?.(event);
+      if (disabled) {
+        event.preventDefault();
+        return;
+      }
+      if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey) {
+        pointerGuard.markPointerDown();
+        if (!isSelected) {
+          tabs?.onValueChange(value);
+        }
+      }
+    };
+
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      const wasPointerActivated = pointerGuard.consumeClickSkip();
+      onClick?.(event);
+      if (
+        !wasPointerActivated &&
+        !event.defaultPrevented &&
+        !disabled &&
+        !isSelected
+      ) {
+        tabs?.onValueChange(value);
+      }
+    };
+
+    const handleFocus: React.FocusEventHandler<HTMLButtonElement> = (event) => {
+      onFocus?.(event);
+      if (pointerGuard.consumeFocusSkip()) {
+        return;
+      }
+      if (!disabled && tabs?.activationMode === "automatic" && !isSelected) {
+        tabs.onValueChange(value);
+      }
+    };
+
+    const handleBlur: React.FocusEventHandler<HTMLButtonElement> = (event) => {
+      pointerGuard.reset();
+      onBlur?.(event);
+    };
+
+    const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (
+      event
+    ) => {
+      onKeyDown?.(event);
+      handleTabTriggerKeyDown(event, {
+        disabled,
+        isSelected,
+        value,
+        orientation,
+        tabs,
+        list,
+      });
+    };
+
     return (
-      <Comp
+      <TriggerButton
         ref={ref}
-        type={asChild ? undefined : "button"}
+        asChild={asChild}
+        disabled={disabled}
         role="tab"
         id={triggerId}
         aria-selected={isSelected}
         aria-controls={contentId}
-        aria-disabled={asChild && disabled ? true : undefined}
         data-state={isSelected ? "active" : "inactive"}
         data-disabled={disabled ? "" : undefined}
         data-orientation={orientation}
         data-roving-value={value}
         data-abeta-tabs-list={list?.listId ?? ""}
-        disabled={asChild ? undefined : disabled}
         tabIndex={computedTabIndex}
-        className={cn(
-          "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow",
-          className
-        )}
-        onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) => {
-          onMouseDown?.(event);
-          if (disabled) {
-            event.preventDefault();
-            return;
-          }
-          if (
-            !event.defaultPrevented &&
-            event.button === 0 &&
-            !event.ctrlKey
-          ) {
-            skipNextFocusRef.current = true;
-            skipNextClickRef.current = true;
-            if (!isSelected) {
-              tabs?.onValueChange(value);
-            }
-          }
-        }}
-        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-          const wasPointerActivated = skipNextClickRef.current;
-          skipNextClickRef.current = false;
-          skipNextFocusRef.current = false;
-          onClick?.(event);
-          if (
-            !wasPointerActivated &&
-            !event.defaultPrevented &&
-            !disabled &&
-            !isSelected
-          ) {
-            tabs?.onValueChange(value);
-          }
-        }}
-        onFocus={(event: React.FocusEvent<HTMLButtonElement>) => {
-          onFocus?.(event);
-          if (skipNextFocusRef.current) {
-            skipNextFocusRef.current = false;
-            return;
-          }
-          if (
-            !disabled &&
-            tabs?.activationMode === "automatic" &&
-            !isSelected
-          ) {
-            tabs.onValueChange(value);
-          }
-        }}
-        onBlur={(event: React.FocusEvent<HTMLButtonElement>) => {
-          skipNextFocusRef.current = false;
-          skipNextClickRef.current = false;
-          onBlur?.(event);
-        }}
-        onKeyDown={(event: React.KeyboardEvent<HTMLButtonElement>) => {
-          onKeyDown?.(event);
-          handleTabTriggerKeyDown(event, {
-            disabled,
-            isSelected,
-            value,
-            orientation,
-            tabs,
-            list,
-          });
-        }}
+        className={classes}
+        onMouseDown={handleMouseDown}
+        onClick={handleClick}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
         {...props}
-      />
+      >
+        {children}
+      </TriggerButton>
     );
   }
 );
@@ -390,10 +469,23 @@ export interface TabsContentProps extends React.HTMLAttributes<HTMLDivElement> {
   value: string;
   /** Keep the tab panel mounted in the DOM when inactive. */
   forceMount?: true | undefined;
+  /** Render the tab panel merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
-  ({ className, value, forceMount, children, tabIndex = 0, ...props }, ref) => {
+  (
+    {
+      className,
+      value,
+      forceMount,
+      asChild = false,
+      children,
+      tabIndex = 0,
+      ...props
+    },
+    ref
+  ) => {
     const tabs = React.useContext(TabsContext);
     const isSelected = tabs?.value === value;
     const orientation = tabs?.orientation ?? "horizontal";
@@ -404,8 +496,10 @@ const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
       return null;
     }
 
+    const Comp = asChild ? Slot : "div";
+
     return (
-      <div
+      <Comp
         ref={ref}
         id={contentId}
         role="tabpanel"
@@ -421,7 +515,7 @@ const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
         {...props}
       >
         {children}
-      </div>
+      </Comp>
     );
   }
 );

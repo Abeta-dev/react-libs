@@ -3,6 +3,7 @@
 import * as React from "react";
 import { type VariantProps } from "class-variance-authority";
 
+import { TriggerButton } from "../internal/form-control-parts";
 import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
@@ -26,6 +27,8 @@ interface ToggleGroupBaseProps
   dir?: "ltr" | "rtl" | undefined;
   /** Whether keyboard navigation loops from last item to first. Defaults to `true`. */
   loop?: boolean | undefined;
+  /** Render the toggle group merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 export interface ToggleGroupSingleProps extends ToggleGroupBaseProps {
@@ -96,6 +99,7 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
       orientation,
       dir,
       loop = true,
+      asChild = false,
       value: valueProp,
       defaultValue,
       onValueChange,
@@ -180,19 +184,22 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, ToggleGroupProps>(
       ]
     );
 
+    const Comp = asChild ? Slot : "div";
+
     return (
-      <div
-        ref={composedRef}
-        role="group"
-        dir={dir}
-        data-orientation={orientation}
-        className={cn("flex items-center justify-center gap-1", className)}
-        {...restProps}
-      >
-        <ToggleGroupContext.Provider value={contextValue}>
+      <ToggleGroupContext.Provider value={contextValue}>
+        <Comp
+          ref={composedRef as React.Ref<HTMLDivElement>}
+          role="group"
+          dir={dir}
+          data-orientation={orientation}
+          data-disabled={disabled ? "" : undefined}
+          className={cn("flex items-center justify-center gap-1", className)}
+          {...restProps}
+        >
           {children}
-        </ToggleGroupContext.Provider>
-      </div>
+        </Comp>
+      </ToggleGroupContext.Provider>
     );
   }
 );
@@ -216,7 +223,7 @@ function resolveToggleItemTabIndex(
   value: string
 ): number | undefined {
   if (tabIndexProp !== undefined || !rovingFocus || isDisabled) {
-    return tabIndexProp;
+    return isDisabled ? -1 : tabIndexProp;
   }
   if (context?.hasSyncedItems) {
     return context.tabStopValue === value ? 0 : -1;
@@ -283,12 +290,14 @@ const ToggleGroupItem = React.forwardRef<
     const rovingFocus = context ? context.rovingFocus : false;
 
     const syncEnabledValues = context?.syncEnabledValues;
+    const hiddenAttr = props.hidden;
+    const ariaDisabledAttr = props["aria-disabled"];
     React.useEffect(() => {
       syncEnabledValues?.();
       return () => {
         syncEnabledValues?.();
       };
-    }, [syncEnabledValues, value, isDisabled]);
+    }, [syncEnabledValues, value, isDisabled, hiddenAttr, ariaDisabledAttr]);
 
     const computedTabIndex = resolveToggleItemTabIndex(
       tabIndexProp,
@@ -298,51 +307,58 @@ const ToggleGroupItem = React.forwardRef<
       value
     );
 
-    const Comp = asChild ? Slot : "button";
+    const classes = cn(
+      toggleVariants({
+        variant: context?.variant || variant,
+        size: context?.size || size,
+      }),
+      className
+    );
+
+    const handleFocus: React.FocusEventHandler<HTMLButtonElement> = (event) => {
+      onFocus?.(event);
+      if (!isDisabled) {
+        context?.setTabStopValue(value);
+      }
+    };
+
+    const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (
+      event
+    ) => {
+      onKeyDown?.(event);
+      handleToggleItemRovingKeyDown(event, context, rovingFocus);
+    };
+
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      onClick?.(event);
+      if (!event.defaultPrevented && !isDisabled) {
+        context?.onItemToggle(value);
+      }
+    };
 
     return (
-      <Comp
+      <TriggerButton
         ref={ref}
-        type={asChild ? undefined : "button"}
+        asChild={asChild}
+        disabled={isDisabled}
         role={isSingle ? "radio" : undefined}
         aria-checked={isSingle ? pressed : undefined}
         aria-pressed={isSingle ? undefined : pressed}
-        aria-disabled={asChild && isDisabled ? true : undefined}
         data-state={pressed ? "on" : "off"}
         data-disabled={isDisabled ? "" : undefined}
         data-orientation={context?.orientation}
         data-abeta-toggle-group-item={context?.groupId ?? ""}
         data-value={value}
         data-roving-value={value}
-        disabled={asChild ? undefined : isDisabled}
         tabIndex={computedTabIndex}
-        className={cn(
-          toggleVariants({
-            variant: context?.variant || variant,
-            size: context?.size || size,
-          }),
-          className
-        )}
-        onFocus={(event: React.FocusEvent<HTMLButtonElement>) => {
-          onFocus?.(event);
-          if (!isDisabled) {
-            context?.setTabStopValue(value);
-          }
-        }}
-        onKeyDown={(event: React.KeyboardEvent<HTMLButtonElement>) => {
-          onKeyDown?.(event);
-          handleToggleItemRovingKeyDown(event, context, rovingFocus);
-        }}
-        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-          onClick?.(event);
-          if (!event.defaultPrevented && !isDisabled) {
-            context?.onItemToggle(value);
-          }
-        }}
+        className={classes}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
+        onClick={handleClick}
         {...props}
       >
         {children}
-      </Comp>
+      </TriggerButton>
     );
   }
 );

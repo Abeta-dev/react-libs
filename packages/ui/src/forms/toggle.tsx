@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
-import { Slot } from "../internal/slot";
+import { TriggerButton } from "../internal/form-control-parts";
 import { useControllableState } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
@@ -52,9 +52,12 @@ const Toggle = React.forwardRef<HTMLButtonElement, ToggleProps>(
       defaultPressed = false,
       onPressedChange,
       asChild = false,
-      disabled,
+      disabled = false,
       type = "button",
       onClick,
+      onKeyDown,
+      tabIndex,
+      children,
       ...props
     },
     ref
@@ -65,26 +68,32 @@ const Toggle = React.forwardRef<HTMLButtonElement, ToggleProps>(
       onChange: onPressedChange,
     });
 
-    const Comp = asChild ? Slot : "button";
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      onClick?.(event);
+      if (!event.defaultPrevented && !disabled) {
+        setPressed(!pressed);
+      }
+    };
+
+    const classes = cn(toggleVariants({ variant, size, className }));
 
     return (
-      <Comp
+      <TriggerButton
         ref={ref}
-        type={asChild ? undefined : type}
+        asChild={asChild}
+        type={type}
+        disabled={disabled}
         aria-pressed={pressed}
-        aria-disabled={asChild && disabled ? true : undefined}
         data-state={pressed ? "on" : "off"}
         data-disabled={disabled ? "" : undefined}
-        disabled={asChild ? undefined : disabled}
-        className={cn(toggleVariants({ variant, size, className }))}
-        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-          onClick?.(event);
-          if (!event.defaultPrevented && !disabled) {
-            setPressed(!pressed);
-          }
-        }}
+        tabIndex={tabIndex}
+        className={classes}
+        onClick={handleClick}
+        onKeyDown={onKeyDown}
         {...props}
-      />
+      >
+        {children}
+      </TriggerButton>
     );
   }
 );

@@ -6,9 +6,10 @@ import { Circle } from "lucide-react";
 import {
   CheckableIndicator,
   HiddenFormInput,
+  TriggerButton,
   useFormButtonControl,
 } from "../internal/form-control-parts";
-import { useComposedRef } from "../internal/slot";
+import { Slot, useComposedRef } from "../internal/slot";
 import {
   moveRovingFocus,
   useControllableState,
@@ -39,6 +40,8 @@ export interface RadioGroupProps
   orientation?: "horizontal" | "vertical" | undefined;
   /** Whether keyboard arrow navigation wraps from last option to first. Defaults to `true`. */
   loop?: boolean | undefined;
+  /** Render the radio group merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 interface RadioGroupContextValue {
@@ -47,6 +50,7 @@ interface RadioGroupContextValue {
   form?: string | undefined;
   required: boolean;
   disabled: boolean;
+  isControlled: boolean;
   value: string | undefined;
   defaultValue: string | undefined;
   onValueChange: (value: string) => void;
@@ -77,11 +81,13 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
       dir,
       orientation,
       loop = true,
+      asChild = false,
       ...props
     },
     ref
   ) => {
     const groupId = React.useId();
+    const isControlled = valueProp !== undefined;
     const [value, setValue] = useControllableState<string | undefined>({
       prop: valueProp,
       defaultProp: defaultValue,
@@ -103,7 +109,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
 
     useFormReset(
       groupRef,
-      valueProp === undefined,
+      !isControlled,
       () => {
         setValue(defaultValue);
       },
@@ -130,6 +136,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
         form,
         required,
         disabled,
+        isControlled,
         value,
         defaultValue,
         onValueChange: handleValueChange,
@@ -147,6 +154,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
         form,
         required,
         disabled,
+        isControlled,
         value,
         defaultValue,
         handleValueChange,
@@ -159,10 +167,12 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
       ]
     );
 
+    const Comp = asChild ? Slot : "div";
+
     return (
       <RadioGroupContext.Provider value={contextValue}>
-        <div
-          ref={composedRef}
+        <Comp
+          ref={composedRef as React.Ref<HTMLDivElement>}
           role="radiogroup"
           aria-required={required || undefined}
           aria-orientation={orientation}
@@ -181,6 +191,8 @@ export interface RadioGroupIndicatorProps
   extends React.HTMLAttributes<HTMLSpanElement> {
   /** Keep the indicator mounted in the DOM when unchecked. */
   forceMount?: true | undefined;
+  /** Render the indicator merged onto its child element. */
+  asChild?: boolean | undefined;
   "data-state"?: "checked" | "unchecked" | undefined;
   "data-disabled"?: "" | undefined;
 }
@@ -188,11 +200,12 @@ export interface RadioGroupIndicatorProps
 const RadioGroupIndicator = React.forwardRef<
   HTMLSpanElement,
   RadioGroupIndicatorProps
->(({ forceMount, "data-state": dataState, ...props }, ref) => (
+>(({ forceMount, asChild = false, "data-state": dataState, ...props }, ref) => (
   <CheckableIndicator
     ref={ref}
     visible={dataState === "checked"}
     forceMount={forceMount}
+    asChild={asChild}
     data-state={dataState}
     {...props}
   />
@@ -205,6 +218,70 @@ export interface RadioGroupItemProps
   value: string;
   /** Overrides required flag for this radio input. */
   required?: boolean | undefined;
+  /** Render the radio item merged onto its child element. */
+  asChild?: boolean | undefined;
+}
+
+function resolveRadioTabIndex(
+  tabIndexProp: number | undefined,
+  isDisabled: boolean,
+  checked: boolean,
+  context: RadioGroupContextValue | null,
+  value: string
+): number | undefined {
+  if (tabIndexProp !== undefined || isDisabled) {
+    return isDisabled ? -1 : tabIndexProp;
+  }
+  if (context?.hasSyncedItems) {
+    return context.activeTabStop === value ? 0 : -1;
+  }
+  return checked || context?.value === undefined ? 0 : -1;
+}
+
+function handleRadioArrowKeyDown(
+  event: React.KeyboardEvent<HTMLButtonElement>,
+  context: RadioGroupContextValue | null,
+  isDisabled: boolean
+): void {
+  if (event.defaultPrevented || isDisabled) return;
+
+  if (event.key === "Enter") {
+    event.preventDefault();
+    return;
+  }
+
+  if (
+    !context ||
+    (event.key !== "ArrowUp" &&
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowLeft" &&
+      event.key !== "ArrowRight")
+  ) {
+    return;
+  }
+
+  const target = moveRovingFocus(
+    context.groupRef.current,
+    event.currentTarget,
+    event.key,
+    {
+      selector: '[role="radio"]',
+      scope: {
+        attr: "data-abeta-radio-group",
+        value: context.groupId,
+      },
+      orientation: context.orientation,
+      dir: context.dir,
+      loop: context.loop,
+    }
+  );
+  if (target) {
+    event.preventDefault();
+    const nextVal = target.getAttribute("data-value");
+    if (nextVal !== null) {
+      context.onValueChange(nextVal);
+    }
+  }
 }
 
 const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
@@ -216,9 +293,11 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
       disabled,
       required,
       form: formProp,
+      asChild = false,
       onClick,
       onKeyDown,
       tabIndex: tabIndexProp,
+      children,
       ...props
     },
     ref
@@ -236,27 +315,74 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
     });
 
     const syncEnabledValues = context?.syncEnabledValues;
+    const ariaDisabledAttr = props["aria-disabled"];
+    const hiddenAttr = props.hidden;
     React.useEffect(() => {
       syncEnabledValues?.();
       return () => {
         syncEnabledValues?.();
       };
-    }, [syncEnabledValues, value, isDisabled]);
+    }, [syncEnabledValues, value, isDisabled, hiddenAttr, ariaDisabledAttr]);
 
-    let computedTabIndex = tabIndexProp;
-    if (computedTabIndex === undefined && !isDisabled) {
-      if (context?.hasSyncedItems) {
-        computedTabIndex = context.activeTabStop === value ? 0 : -1;
-      } else {
-        computedTabIndex = checked || context?.value === undefined ? 0 : -1;
+    const computedTabIndex = resolveRadioTabIndex(
+      tabIndexProp,
+      isDisabled,
+      checked,
+      context,
+      value
+    );
+
+    const indicator = (
+      <RadioGroupIndicator
+        forceMount
+        data-state={dataState}
+        data-disabled={isDisabled ? "" : undefined}
+        className={cn(
+          "flex items-center justify-center",
+          "transition-all duration-150",
+          "scale-0 opacity-0",
+          "data-[state=checked]:scale-100 data-[state=checked]:opacity-100"
+        )}
+      >
+        <Circle aria-hidden="true" className="h-2.5 w-2.5 fill-primary" />
+      </RadioGroupIndicator>
+    );
+
+    const sharedClassName = cn(
+      "aspect-square h-4 w-4 shrink-0 rounded-full border border-primary text-primary ring-offset-background",
+      "transition-colors duration-150",
+      "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      "disabled:cursor-not-allowed disabled:opacity-50",
+      "flex items-center justify-center",
+      className
+    );
+    const mergedStyle: React.CSSProperties = {
+      minHeight: "1rem",
+      minWidth: "1rem",
+      ...style,
+    };
+
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      onClick?.(event);
+      if (!event.defaultPrevented && !isDisabled) {
+        context?.onValueChange(value);
       }
-    }
+    };
+
+    const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (
+      event
+    ) => {
+      onKeyDown?.(event);
+      handleRadioArrowKeyDown(event, context, isDisabled);
+    };
 
     return (
       <>
-        <button
+        <TriggerButton
           ref={composedRef}
-          type="button"
+          asChild={asChild}
+          disabled={isDisabled}
+          fallbackChildren={indicator}
           role="radio"
           aria-checked={checked}
           data-state={dataState}
@@ -266,91 +392,27 @@ const RadioGroupItem = React.forwardRef<HTMLButtonElement, RadioGroupItemProps>(
           data-abeta-radio-group={context?.groupId}
           value={value}
           form={resolvedForm}
-          disabled={isDisabled}
           tabIndex={computedTabIndex}
-          className={cn(
-            "aspect-square h-4 w-4 shrink-0 rounded-full border border-primary text-primary ring-offset-background",
-            "transition-colors duration-150",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            "disabled:cursor-not-allowed disabled:opacity-50",
-            "flex items-center justify-center",
-            className
-          )}
-          style={{ minHeight: "1rem", minWidth: "1rem", ...style }}
-          onClick={(event) => {
-            onClick?.(event);
-            if (!event.defaultPrevented && !isDisabled) {
-              context?.onValueChange(value);
-            }
-          }}
-          onKeyDown={(event) => {
-            onKeyDown?.(event);
-            if (event.defaultPrevented || isDisabled) return;
-
-            if (event.key === "Enter") {
-              event.preventDefault();
-              return;
-            }
-
-            if (
-              context &&
-              (event.key === "ArrowUp" ||
-                event.key === "ArrowDown" ||
-                event.key === "ArrowLeft" ||
-                event.key === "ArrowRight")
-            ) {
-              const target = moveRovingFocus(
-                context.groupRef.current,
-                event.currentTarget,
-                event.key,
-                {
-                  selector: '[role="radio"]',
-                  scope: {
-                    attr: "data-abeta-radio-group",
-                    value: context.groupId,
-                  },
-                  orientation: context.orientation,
-                  dir: context.dir,
-                  loop: context.loop,
-                }
-              );
-              if (target) {
-                event.preventDefault();
-                const nextVal = target.getAttribute("data-value");
-                if (nextVal !== null) {
-                  context.onValueChange(nextVal);
-                }
-              }
-            }
-          }}
+          className={sharedClassName}
+          style={mergedStyle}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
           {...props}
         >
-          <RadioGroupIndicator
-            forceMount
-            data-state={dataState}
-            data-disabled={isDisabled ? "" : undefined}
-            className={cn(
-              "flex items-center justify-center",
-              "transition-all duration-150",
-              "scale-0 opacity-0",
-              "data-[state=checked]:scale-100 data-[state=checked]:opacity-100"
-            )}
-          >
-            <Circle aria-hidden="true" className="h-2.5 w-2.5 fill-primary" />
-          </RadioGroupIndicator>
-        </button>
-        {isFormControl && (
-          <HiddenFormInput
-            type="radio"
-            name={context?.name}
-            form={resolvedForm}
-            value={value}
-            checked={checked}
-            defaultChecked={context?.defaultValue === value}
-            required={isRequired}
-            disabled={isDisabled}
-          />
-        )}
+          {children}
+        </TriggerButton>
+        <HiddenFormInput
+          active={isFormControl}
+          type="radio"
+          name={context?.name}
+          form={resolvedForm}
+          value={value}
+          isControlled={Boolean(context?.isControlled)}
+          checked={checked}
+          defaultChecked={context?.defaultValue === value}
+          required={isRequired}
+          disabled={isDisabled}
+        />
       </>
     );
   }

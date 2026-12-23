@@ -17,6 +17,9 @@ import {
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
+  CollapsibleCard,
+  CollapsibleCardTrigger,
+  CollapsibleCardContent,
 } from "../data-display/collapsible";
 import {
   Accordion,
@@ -679,6 +682,197 @@ describe("Zero-Radix Native Primitives — Behavior, Keyboard & Forms", () => {
       // Space activates Tab Two in manual mode
       fireEvent.keyDown(t2, { key: " " });
       expect(onChange).toHaveBeenCalledTimes(2);
+    });
+
+    it("bubbles native form change events on post-mount toggles and restores indeterminate defaults on imperative form.reset()", async () => {
+      const onReactFormChange = vi.fn();
+      const onNativeFormChange = vi.fn();
+      const { container } = render(
+        <form data-testid="imperative-form" onChange={onReactFormChange}>
+          <Switch name="sync" defaultChecked={false} aria-label="Sync" />
+          <Checkbox
+            name="partial"
+            defaultChecked="indeterminate"
+            aria-label="Partial"
+          />
+        </form>
+      );
+
+      const form = screen.getByTestId("imperative-form") as HTMLFormElement;
+      form.addEventListener("change", onNativeFormChange);
+
+      // Must NOT fire native or React change on initial mount
+      expect(onReactFormChange).not.toHaveBeenCalled();
+      expect(onNativeFormChange).not.toHaveBeenCalled();
+
+      const sw = screen.getByRole("switch", { name: "Sync" });
+      const cb = screen.getByRole("checkbox", { name: "Partial" });
+      const inputs = container.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]'
+      );
+      const cbInput = inputs.item(1);
+
+      fireEvent.click(sw);
+      fireEvent.click(cb);
+      expect(onReactFormChange).toHaveBeenCalledTimes(2);
+      expect(onNativeFormChange).toHaveBeenCalledTimes(2);
+      expect(cbInput?.checked).toBe(true);
+      expect(cbInput?.indeterminate).toBe(false);
+
+      // Imperative form.reset() deterministically restores uncontrolled defaults
+      act(() => {
+        form.reset();
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(cb).toHaveAttribute("aria-checked", "mixed");
+      expect(cbInput?.checked).toBe(false);
+      expect(cbInput?.indeterminate).toBe(true);
+      expect(new FormData(form).get("sync")).toBeNull();
+      form.removeEventListener("change", onNativeFormChange);
+    });
+
+    it("resolves inherited ancestor dir='rtl' in roving focus without an explicit dir prop", () => {
+      render(
+        <div dir="rtl">
+          <Tabs defaultValue="a">
+            <TabsList aria-label="Inherited RTL tabs">
+              <TabsTrigger value="a">First</TabsTrigger>
+              <TabsTrigger value="b">Second</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      );
+
+      const first = screen.getByRole("tab", { name: "First" });
+      const second = screen.getByRole("tab", { name: "Second" });
+      first.focus();
+      // In inherited RTL, ArrowLeft advances to the next tab
+      fireEvent.keyDown(first, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(second);
+    });
+
+    it("intercepts disabled asChild child click handlers, returns null for non-element Switch asChild, and supports dynamic hidden roving promotion", () => {
+      const blockedClick = vi.fn();
+      const { container, rerender } = render(
+        <div>
+          <Switch asChild disabled aria-label="Disabled slotted switch">
+            <a
+              href="#blocked"
+              onClick={blockedClick}
+              data-testid="disabled-link-switch"
+            >
+              Disabled switch link
+            </a>
+          </Switch>
+          <div data-testid="null-aschild-host">
+            <Switch asChild>{null}</Switch>
+          </div>
+          <RadioGroup aria-label="Hideable radios">
+            <RadioGroupItem value="r1" hidden={false} aria-label="Hideable R1" />
+            <RadioGroupItem value="r2" aria-label="Hideable R2" />
+          </RadioGroup>
+        </div>
+      );
+
+      const linkSwitch = screen.getByTestId("disabled-link-switch");
+      expect(linkSwitch).toHaveAttribute("tabindex", "-1");
+      fireEvent.click(linkSwitch);
+      expect(blockedClick).not.toHaveBeenCalled();
+
+      // Non-element asChild renders null (never falls back to <button>)
+      expect(screen.getByTestId("null-aschild-host").innerHTML).toBe("");
+
+      // Dynamically hiding the first radio promotes R2 to tabIndex={0}
+      expect(screen.getByRole("radio", { name: "Hideable R1" })).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("radio", { name: "Hideable R2" })).toHaveAttribute("tabindex", "-1");
+
+      rerender(
+        <div>
+          <Switch asChild disabled aria-label="Disabled slotted switch">
+            <a
+              href="#blocked"
+              onClick={blockedClick}
+              data-testid="disabled-link-switch"
+            >
+              Disabled switch link
+            </a>
+          </Switch>
+          <div data-testid="null-aschild-host">
+            <Switch asChild>{null}</Switch>
+          </div>
+          <RadioGroup aria-label="Hideable radios">
+            <RadioGroupItem value="r1" hidden aria-label="Hideable R1" />
+            <RadioGroupItem value="r2" aria-label="Hideable R2" />
+          </RadioGroup>
+        </div>
+      );
+      expect(screen.getByRole("radio", { name: "Hideable R2" })).toHaveAttribute("tabindex", "0");
+      expect(container.querySelector('[data-value="r1"]')).toHaveAttribute("hidden");
+    });
+
+    it("clears TabsTrigger pointer guard after drag-off mouseup, emits content CSS size vars, and supports CollapsibleCardTrigger asChild + ToggleGroup data-disabled", async () => {
+      const onTabChange = vi.fn();
+      const { container } = render(
+        <div>
+          <Tabs value="one" onValueChange={onTabChange}>
+            <TabsList aria-label="Drag-off tabs">
+              <TabsTrigger value="one">One</TabsTrigger>
+              <TabsTrigger value="two">Two</TabsTrigger>
+            </TabsList>
+            <TabsContent value="one">One body</TabsContent>
+          </Tabs>
+          <ToggleGroup type="single" disabled data-testid="disabled-tg">
+            <ToggleGroupItem value="a">A</ToggleGroupItem>
+          </ToggleGroup>
+          <CollapsibleCard defaultOpen>
+            <CollapsibleCardTrigger asChild>
+              <button type="button" data-testid="slotted-card-trigger">
+                Advanced
+              </button>
+            </CollapsibleCardTrigger>
+            <CollapsibleCardContent data-testid="measured-collapsible">
+              Body
+            </CollapsibleCardContent>
+          </CollapsibleCard>
+          <Accordion type="single" defaultValue="m1" collapsible>
+            <AccordionItem value="m1">
+              <AccordionTrigger>Measured</AccordionTrigger>
+              <AccordionContent data-testid="measured-accordion">
+                Measured body
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </div>
+      );
+
+      const tabTwo = screen.getByRole("tab", { name: "Two" });
+      // Drag-off: mouseDown on tabTwo, mouseUp on window (no click, no blur)
+      fireEvent.mouseDown(tabTwo, { button: 0 });
+      fireEvent.mouseUp(window);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(onTabChange).toHaveBeenCalledTimes(1);
+
+      // Next synthetic click must NOT be swallowed by stale skipNextClickRef
+      fireEvent.click(tabTwo);
+      expect(onTabChange).toHaveBeenCalledTimes(2);
+
+      expect(screen.getByTestId("disabled-tg")).toHaveAttribute("data-disabled", "");
+      expect(screen.getByTestId("slotted-card-trigger")).toHaveTextContent("Advanced");
+      expect(
+        screen
+          .getByTestId("measured-collapsible")
+          .style.getPropertyValue("--radix-collapsible-content-height")
+      ).not.toBe("");
+      expect(
+        screen
+          .getByTestId("measured-accordion")
+          .style.getPropertyValue("--radix-accordion-content-height")
+      ).not.toBe("");
+      expect(container.querySelector('[data-testid="slotted-card-trigger"] svg')).not.toBeNull();
     });
   });
 

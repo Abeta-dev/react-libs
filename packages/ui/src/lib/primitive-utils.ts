@@ -9,6 +9,57 @@ import * as React from "react";
 export const useIsoLayoutEffect: typeof React.useEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
+/**
+ * Lazily injects a singleton `<style>` tag on the client once per document.
+ */
+export function ensureClientStyleTag(id: string, cssText: string): void {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(id)) return;
+  const style = document.createElement("style");
+  style.id = id;
+  style.textContent = cssText;
+  document.head.appendChild(style);
+}
+
+/**
+ * Measures content `scrollHeight`/`scrollWidth` on open transitions and emits
+ * Radix-compatible `--radix-<prefix>-content-{height,width}` CSS custom properties.
+ */
+export function useMeasuredContentStyle(
+  contentRef: React.RefObject<HTMLElement | null>,
+  open: boolean,
+  prefix: "accordion" | "collapsible",
+  userStyle?: React.CSSProperties | undefined
+): React.CSSProperties {
+  const [size, setSize] = React.useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  useIsoLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const nextHeight = el.scrollHeight;
+    const nextWidth = el.scrollWidth;
+    setSize((prev) =>
+      prev.height === nextHeight && prev.width === nextWidth
+        ? prev
+        : { width: nextWidth, height: nextHeight }
+    );
+  }, [contentRef, open]);
+
+  return React.useMemo<React.CSSProperties>(
+    () => ({
+      [`--radix-${prefix}-content-height`]:
+        size.height > 0 ? `${size.height}px` : "auto",
+      [`--radix-${prefix}-content-width`]:
+        size.width > 0 ? `${size.width}px` : "auto",
+      ...userStyle,
+    }),
+    [prefix, size.height, size.width, userStyle]
+  );
+}
+
 export interface UseControllableStateParams<T> {
   prop?: T | undefined;
   defaultProp: T;
@@ -95,10 +146,38 @@ export function isElementHiddenOrInert(el: HTMLElement): boolean {
   );
 }
 
+/**
+ * Resolves effective writing direction (`"ltr"` | `"rtl"`) from an explicit
+ * `dir` prop, nearest `[dir]` ancestor (including `<html dir="rtl">`), or
+ * computed CSS `direction`.
+ */
+export function resolveEffectiveDir(
+  element: HTMLElement,
+  explicitDir?: "ltr" | "rtl" | undefined
+): "ltr" | "rtl" {
+  if (explicitDir === "rtl" || explicitDir === "ltr") {
+    return explicitDir;
+  }
+  const ancestorDir = element
+    .closest("[dir]")
+    ?.getAttribute("dir")
+    ?.toLowerCase();
+  if (ancestorDir === "rtl" || ancestorDir === "ltr") {
+    return ancestorDir;
+  }
+  if (
+    typeof window !== "undefined" &&
+    typeof window.getComputedStyle === "function"
+  ) {
+    return window.getComputedStyle(element).direction === "rtl" ? "rtl" : "ltr";
+  }
+  return "ltr";
+}
+
 function resolveDelta(
   key: string,
   orientation: "horizontal" | "vertical" | undefined,
-  dir: "ltr" | "rtl" | undefined
+  dir: "ltr" | "rtl"
 ): "first" | "last" | "prev" | "next" | null {
   if (key === "Home") return "first";
   if (key === "End") return "last";
@@ -144,7 +223,8 @@ export function moveRovingFocus(
   options: RovingFocusOptions
 ): HTMLElement | null {
   if (!container) return null;
-  const direction = resolveDelta(key, options.orientation, options.dir);
+  const effectiveDir = resolveEffectiveDir(container, options.dir);
+  const direction = resolveDelta(key, options.orientation, effectiveDir);
   if (!direction) return null;
 
   const skipAriaDisabled = options.skipAriaDisabled !== false;
@@ -183,8 +263,8 @@ export function moveRovingFocus(
 
 /**
  * Tracks the DOM-ordered list of enabled, visible item values (`data-roving-value`)
- * inside a roving focus container so disabling or unmounting the active/first item
- * immediately promotes the next enabled item to `tabIndex={0}` without traps.
+ * inside a roving focus container so disabling, hiding, or unmounting the
+ * active/first item immediately promotes the next enabled item to `tabIndex={0}`.
  */
 export function useEnabledRovingValues(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -287,37 +367,110 @@ export function useFormReset(
   }, [elementRef, enabled, formAttr]);
 }
 
+export interface UseHiddenInputSyncParams {
+  active: boolean;
+  isControlled: boolean;
+  checked: boolean;
+  defaultChecked: boolean;
+  indeterminate?: boolean | undefined;
+  defaultIndeterminate?: boolean | undefined;
+  formAttr?: string | undefined;
+}
+
 /**
  * Keeps a visually hidden native `<input type="checkbox|radio">` synchronized
- * with React state across both initial `defaultChecked` and native `<form>.reset()`
- * (including when the control is already at `defaultChecked={true}` or controlled).
+ * with React state across initial `defaultChecked`, post-mount native `change`
+ * bubbling, and imperative/button `<form>.reset()` without race conditions.
  */
+function setNativeInputChecked(
+  input: HTMLInputElement,
+  checked: boolean
+): void {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "checked"
+  );
+  if (descriptor?.set) {
+    descriptor.set.call(input, checked);
+  } else {
+    input.checked = checked;
+  }
+}
+
 export function useHiddenInputSync(
   inputRef: React.RefObject<HTMLInputElement | null>,
   {
     active,
+    isControlled,
     checked,
     defaultChecked,
     indeterminate = false,
+    defaultIndeterminate = false,
     formAttr,
-  }: {
-    active: boolean;
-    checked: boolean;
-    defaultChecked: boolean;
-    indeterminate?: boolean | undefined;
-    formAttr?: string | undefined;
-  }
+  }: UseHiddenInputSyncParams
 ): void {
-  const stateRef = React.useRef({ checked, defaultChecked, indeterminate });
+  const stateRef = React.useRef({
+    isControlled,
+    checked,
+    defaultChecked,
+    indeterminate,
+    defaultIndeterminate,
+  });
+  const hasMountedRef = React.useRef(false);
+  const prevStateRef = React.useRef({ checked, indeterminate });
+  const suppressChangeRef = React.useRef(false);
+
   useIsoLayoutEffect(() => {
-    stateRef.current = { checked, defaultChecked, indeterminate };
+    stateRef.current = {
+      isControlled,
+      checked,
+      defaultChecked,
+      indeterminate,
+      defaultIndeterminate,
+    };
     if (!active) return;
     const input = inputRef.current;
     if (!input) return;
+
     input.defaultChecked = defaultChecked;
-    input.checked = checked;
-    input.indeterminate = indeterminate;
-  }, [inputRef, active, checked, defaultChecked, indeterminate]);
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      prevStateRef.current = { checked, indeterminate };
+      input.checked = checked;
+      input.indeterminate = indeterminate;
+      return;
+    }
+
+    const checkedChanged = prevStateRef.current.checked !== checked;
+    const indeterminateChanged =
+      prevStateRef.current.indeterminate !== indeterminate;
+    prevStateRef.current = { checked, indeterminate };
+
+    if ((checkedChanged || indeterminateChanged) && !suppressChangeRef.current) {
+      // Use native prototype setter so React's _valueTracker detects the
+      // transition and fires synthetic <form onChange>, plus dispatch native
+      // bubbling `change` for DOM addEventListener("change") listeners.
+      setNativeInputChecked(input, checked);
+      input.indeterminate = indeterminate;
+      if (checkedChanged) {
+        input.dispatchEvent(new Event("click", { bubbles: true }));
+      }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      input.checked = checked;
+      input.indeterminate = indeterminate;
+    }
+    suppressChangeRef.current = false;
+  }, [
+    inputRef,
+    active,
+    isControlled,
+    checked,
+    defaultChecked,
+    indeterminate,
+    defaultIndeterminate,
+  ]);
 
   React.useEffect(() => {
     if (!active) return undefined;
@@ -327,12 +480,22 @@ export function useHiddenInputSync(
     if (!form) return undefined;
 
     const handleReset = () => {
+      suppressChangeRef.current = true;
       queueMicrotask(() => {
         const el = inputRef.current;
         if (!el) return;
-        el.defaultChecked = stateRef.current.defaultChecked;
-        el.checked = stateRef.current.checked;
-        el.indeterminate = stateRef.current.indeterminate;
+        const snapshot = stateRef.current;
+        el.defaultChecked = snapshot.defaultChecked;
+        if (snapshot.isControlled) {
+          el.checked = snapshot.checked;
+          el.indeterminate = snapshot.indeterminate;
+        } else {
+          // Deterministically restore uncontrolled defaults even if React
+          // has not yet committed the reset re-render.
+          el.checked = snapshot.defaultChecked;
+          el.indeterminate = snapshot.defaultIndeterminate;
+        }
+        suppressChangeRef.current = false;
       });
     };
     form.addEventListener("reset", handleReset);

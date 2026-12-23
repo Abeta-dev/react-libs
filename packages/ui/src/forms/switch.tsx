@@ -4,9 +4,9 @@ import * as React from "react";
 
 import {
   HiddenFormInput,
+  TriggerButton,
   useFormButtonControl,
 } from "../internal/form-control-parts";
-import { Slot } from "../internal/slot";
 import { useControllableState } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
@@ -48,24 +48,25 @@ const SwitchThumb = React.forwardRef<HTMLSpanElement, SwitchThumbProps>(
 SwitchThumb.displayName = "SwitchThumb";
 
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  (
-    {
+  (props, ref) => {
+    const {
       className,
+      asChild = false,
       checked: checkedProp,
       defaultChecked = false,
       onCheckedChange,
-      disabled,
+      disabled = false,
       required,
       name,
       form,
       value = "on",
-      asChild = false,
       onClick,
+      onKeyDown,
+      tabIndex,
       children,
-      ...props
-    },
-    ref
-  ) => {
+      ...restProps
+    } = props;
+    const isControlled = checkedProp !== undefined;
     const [checked, setChecked] = useControllableState<boolean>({
       prop: checkedProp,
       defaultProp: defaultChecked,
@@ -75,7 +76,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     const { composedRef, isFormControl } = useFormButtonControl(ref, {
       name,
       form,
-      isUncontrolled: checkedProp === undefined,
+      isUncontrolled: !isControlled,
       onReset: () => setChecked(defaultChecked),
     });
 
@@ -99,67 +100,40 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       className
     );
 
-    let triggerElement: React.ReactElement;
-    if (asChild && React.isValidElement<{ children?: React.ReactNode }>(children)) {
-      triggerElement = (
-        <Slot
-          ref={composedRef as React.Ref<HTMLElement>}
-          role="switch"
-          aria-checked={checked}
-          aria-required={required}
-          aria-disabled={disabled || undefined}
-          data-state={state}
-          data-disabled={disabled ? "" : undefined}
-          className={sharedClassName}
-          onClick={
-            handleClick as unknown as React.MouseEventHandler<HTMLElement>
-          }
-          {...(props as React.ComponentPropsWithoutRef<typeof Slot>)}
-        >
-          {React.cloneElement(
-            children,
-            undefined,
-            children.props.children ?? thumb
-          )}
-        </Slot>
-      );
-    } else {
-      triggerElement = (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-required={required}
-          data-state={state}
-          data-disabled={disabled ? "" : undefined}
+    return (
+      <>
+        <TriggerButton
+          ref={composedRef}
+          asChild={asChild}
           disabled={disabled}
+          fallbackChildren={thumb}
+          role="switch"
+          aria-checked={checked}
+          aria-required={required}
+          tabIndex={tabIndex}
+          data-state={state}
+          data-disabled={disabled ? "" : undefined}
           value={value}
           form={form}
           className={sharedClassName}
           onClick={handleClick}
-          {...props}
-          ref={composedRef}
+          onKeyDown={onKeyDown}
+          {...restProps}
         >
-          {children ?? thumb}
-        </button>
-      );
-    }
-
-    return (
-      <>
-        {triggerElement}
-        {isFormControl && (
-          <HiddenFormInput
-            type="checkbox"
-            name={name}
-            form={form}
-            value={value}
-            checked={checked}
-            defaultChecked={defaultChecked}
-            required={required}
-            disabled={disabled}
-          />
-        )}
+          {children}
+        </TriggerButton>
+        <HiddenFormInput
+          active={isFormControl}
+          type="checkbox"
+          checked={checked}
+          defaultChecked={defaultChecked}
+          isControlled={isControlled}
+          name={name}
+          form={form}
+          value={value}
+          required={required}
+          disabled={disabled}
+        />
       </>
     );
   }

@@ -3,36 +3,30 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 
+import { TriggerButton } from "../internal/form-control-parts";
 import { Slot, useComposedRef } from "../internal/slot";
 import {
+  ensureClientStyleTag,
   moveRovingFocus,
   toggleSelectionValue,
+  useMeasuredContentStyle,
   useSingleOrMultipleState,
 } from "../lib/primitive-utils";
 import { cn } from "../lib/utils";
 
-// Inject accordion animation keyframes lazily on client with reduced-motion support
 const RADIX_STYLE_ID = "radix-ui-animations";
-
-function ensureAccordionStyles(): void {
-  if (typeof document === "undefined") return;
-  if (document.getElementById(RADIX_STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = RADIX_STYLE_ID;
-  style.textContent = `
-    @keyframes accordion-down { from { height: 0 } to { height: var(--radix-accordion-content-height, auto) } }
-    @keyframes accordion-up   { from { height: var(--radix-accordion-content-height, auto) } to { height: 0 } }
-    [data-radix-accordion-content][data-state=open]   { animation: accordion-down 0.2s ease-out }
-    [data-radix-accordion-content][data-state=closed]  { animation: accordion-up 0.2s ease-out }
-    @media (prefers-reduced-motion: reduce) {
-      [data-radix-accordion-content][data-state=open],
-      [data-radix-accordion-content][data-state=closed] {
-        animation: none;
-      }
+const ACCORDION_STYLES = `
+  @keyframes accordion-down { from { height: 0 } to { height: var(--radix-accordion-content-height, auto) } }
+  @keyframes accordion-up   { from { height: var(--radix-accordion-content-height, auto) } to { height: 0 } }
+  [data-radix-accordion-content][data-state=open]   { animation: accordion-down 0.2s ease-out }
+  [data-radix-accordion-content][data-state=closed]  { animation: accordion-up 0.2s ease-out }
+  @media (prefers-reduced-motion: reduce) {
+    [data-radix-accordion-content][data-state=open],
+    [data-radix-accordion-content][data-state=closed] {
+      animation: none;
     }
-  `;
-  document.head.appendChild(style);
-}
+  }
+`;
 
 interface AccordionBaseProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "dir"> {
@@ -42,6 +36,8 @@ interface AccordionBaseProps
   dir?: "ltr" | "rtl" | undefined;
   /** Orientation of the accordion headers. Defaults to `"vertical"`. */
   orientation?: "horizontal" | "vertical" | undefined;
+  /** Render the accordion root merged onto its child element. */
+  asChild?: boolean | undefined;
 }
 
 export interface AccordionSingleProps extends AccordionBaseProps {
@@ -94,6 +90,7 @@ const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
       disabled = false,
       dir,
       orientation = "vertical",
+      asChild = false,
       value: valueProp,
       defaultValue,
       onValueChange,
@@ -102,7 +99,7 @@ const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
     } = props;
 
     React.useEffect(() => {
-      ensureAccordionStyles();
+      ensureClientStyleTag(RADIX_STYLE_ID, ACCORDION_STYLES);
     }, []);
 
     const rootId = React.useId();
@@ -163,17 +160,20 @@ const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
       ]
     );
 
+    const Comp = asChild ? Slot : "div";
+
     return (
       <AccordionContext.Provider value={contextValue}>
-        <div
-          ref={composedRef}
+        <Comp
+          ref={composedRef as React.Ref<HTMLDivElement>}
           dir={dir}
           data-orientation={orientation}
+          data-disabled={disabled ? "" : undefined}
           data-accordion-root=""
           {...divProps}
         >
           {children}
-        </div>
+        </Comp>
       </AccordionContext.Provider>
     );
   }
@@ -217,7 +217,6 @@ const AccordionItem = React.forwardRef<HTMLDivElement, AccordionItemProps>(
           data-state={open ? "open" : "closed"}
           data-orientation={accordion?.orientation ?? "vertical"}
           data-disabled={isDisabled ? "" : undefined}
-          // Soft border using opacity-muted value; remove on last child via parent context
           className={cn("border-b border-border/70 last:border-b-0", className)}
           {...props}
         />
@@ -274,6 +273,7 @@ const AccordionTrigger = React.forwardRef<
       onClick,
       onKeyDown,
       disabled,
+      tabIndex,
       ...props
     },
     ref
@@ -285,65 +285,70 @@ const AccordionTrigger = React.forwardRef<
     const isNonCollapsibleOpen =
       open && accordion?.type === "single" && !accordion.collapsible;
     const orientation = accordion?.orientation ?? "vertical";
-    const Comp = asChild ? Slot : "button";
+
+    const classes = cn(
+      "flex flex-1 items-center justify-between py-4 text-sm font-medium text-left",
+      "rounded-sm transition-colors duration-150",
+      "hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      "[&[data-state=open]>svg]:rotate-180",
+      className
+    );
+
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      onClick?.(event);
+      if (!event.defaultPrevented && !isDisabled && item) {
+        accordion?.onItemToggle(item.value);
+      }
+    };
+
+    const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (
+      event
+    ) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented || !accordion) return;
+      const target = moveRovingFocus(
+        accordion.rootRef.current,
+        event.currentTarget,
+        event.key,
+        {
+          selector: "[data-abeta-accordion-trigger]",
+          scope: {
+            attr: "data-abeta-accordion-trigger",
+            value: accordion.rootId,
+          },
+          orientation: accordion.orientation,
+          dir: accordion.dir,
+          loop: true,
+          // Open non-collapsible headers carry aria-disabled="true" per WAI-ARIA APG
+          // yet must remain reachable via ArrowUp/ArrowDown/Home/End navigation.
+          skipAriaDisabled: false,
+        }
+      );
+      if (target) {
+        event.preventDefault();
+      }
+    };
 
     return (
       <AccordionHeader className="flex">
-        <Comp
+        <TriggerButton
           ref={ref}
-          type={asChild ? undefined : "button"}
+          asChild={asChild}
+          disabled={isDisabled}
+          ariaDisabled={
+            isNonCollapsibleOpen || (asChild && isDisabled) ? true : undefined
+          }
           id={item?.triggerId}
           aria-controls={item?.contentId}
           aria-expanded={open}
-          aria-disabled={
-            isNonCollapsibleOpen || (asChild && isDisabled) ? true : undefined
-          }
+          tabIndex={tabIndex}
           data-state={open ? "open" : "closed"}
           data-orientation={orientation}
           data-disabled={isDisabled ? "" : undefined}
           data-abeta-accordion-trigger={accordion?.rootId ?? ""}
-          disabled={asChild ? undefined : isDisabled}
-          className={cn(
-            // Layout
-            "flex flex-1 items-center justify-between py-4 text-sm font-medium text-left",
-            // Hover: background highlight instead of underline (more convention-friendly)
-            "rounded-sm transition-colors duration-150",
-            "hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-            // Chevron rotates 180° when open
-            "[&[data-state=open]>svg]:rotate-180",
-            className
-          )}
-          onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-            onClick?.(event);
-            if (!event.defaultPrevented && !isDisabled && item) {
-              accordion?.onItemToggle(item.value);
-            }
-          }}
-          onKeyDown={(event: React.KeyboardEvent<HTMLButtonElement>) => {
-            onKeyDown?.(event);
-            if (event.defaultPrevented || !accordion) return;
-            const target = moveRovingFocus(
-              accordion.rootRef.current,
-              event.currentTarget,
-              event.key,
-              {
-                selector: "[data-abeta-accordion-trigger]",
-                scope: {
-                  attr: "data-abeta-accordion-trigger",
-                  value: accordion.rootId,
-                },
-                orientation: accordion.orientation,
-                dir: accordion.dir,
-                loop: true,
-                // Open non-collapsible headers carry aria-disabled="true" per WAI-ARIA APG
-                // yet must remain reachable via ArrowUp/ArrowDown/Home/End navigation.
-                skipAriaDisabled: false,
-              }
-            );
-            if (target) {
-              event.preventDefault();
-            }
-          }}
+          className={classes}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
           {...props}
         >
           {asChild ? (
@@ -357,7 +362,7 @@ const AccordionTrigger = React.forwardRef<
               />
             </>
           )}
-        </Comp>
+        </TriggerButton>
       </AccordionHeader>
     );
   }
@@ -375,19 +380,54 @@ export interface AccordionContentProps
 const AccordionContent = React.forwardRef<
   HTMLDivElement,
   AccordionContentProps
->(({ className, children, forceMount, asChild = false, ...props }, ref) => {
-  const accordion = React.useContext(AccordionContext);
-  const item = React.useContext(AccordionItemContext);
-  const open = Boolean(item?.open);
+>(
+  (
+    { className, children, forceMount, asChild = false, style, ...props },
+    ref
+  ) => {
+    const accordion = React.useContext(AccordionContext);
+    const item = React.useContext(AccordionItemContext);
+    const open = Boolean(item?.open);
+    const contentRef = React.useRef<HTMLDivElement | null>(null);
+    const composedRef = useComposedRef(ref, contentRef);
+    const measuredStyle = useMeasuredContentStyle(
+      contentRef,
+      open,
+      "accordion",
+      style
+    );
 
-  if (!open && !forceMount) {
-    return null;
-  }
+    if (!open && !forceMount) {
+      return null;
+    }
 
-  if (asChild) {
+    if (asChild) {
+      return (
+        <Slot
+          ref={composedRef as React.Ref<HTMLElement>}
+          id={item?.contentId}
+          role="region"
+          aria-labelledby={item?.triggerId}
+          data-state={open ? "open" : "closed"}
+          data-orientation={accordion?.orientation ?? "vertical"}
+          data-disabled={item?.disabled ? "" : undefined}
+          data-radix-accordion-content=""
+          hidden={!open}
+          style={measuredStyle}
+          className={cn(
+            "overflow-hidden text-sm text-muted-foreground",
+            className
+          )}
+          {...props}
+        >
+          {children}
+        </Slot>
+      );
+    }
+
     return (
-      <Slot
-        ref={ref}
+      <div
+        ref={composedRef}
         id={item?.contentId}
         role="region"
         aria-labelledby={item?.triggerId}
@@ -396,37 +436,17 @@ const AccordionContent = React.forwardRef<
         data-disabled={item?.disabled ? "" : undefined}
         data-radix-accordion-content=""
         hidden={!open}
-        className={cn(
-          "overflow-hidden text-sm text-muted-foreground",
-          className
-        )}
+        style={measuredStyle}
+        className="overflow-hidden text-sm text-muted-foreground"
         {...props}
       >
-        {children}
-      </Slot>
+        <div className={cn("pb-4 pt-0 leading-relaxed", className)}>
+          {children}
+        </div>
+      </div>
     );
   }
-
-  return (
-    <div
-      ref={ref}
-      id={item?.contentId}
-      role="region"
-      aria-labelledby={item?.triggerId}
-      data-state={open ? "open" : "closed"}
-      data-orientation={accordion?.orientation ?? "vertical"}
-      data-disabled={item?.disabled ? "" : undefined}
-      data-radix-accordion-content=""
-      hidden={!open}
-      className="overflow-hidden text-sm text-muted-foreground"
-      {...props}
-    >
-      <div className={cn("pb-4 pt-0 leading-relaxed", className)}>
-        {children}
-      </div>
-    </div>
-  );
-});
+);
 AccordionContent.displayName = "AccordionContent";
 
 export {
