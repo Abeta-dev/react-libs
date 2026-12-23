@@ -68,6 +68,10 @@ const tscBin = join(root, 'node_modules', '.bin', 'tsc');
 const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
 const tailwindBin = join(root, 'node_modules', '.bin', 'tailwindcss');
 
+const FIXTURE6_FORBIDDEN_WARN_RE =
+  /MODULE_LEVEL_DIRECTIVE|Module level directives cause errors when bundled|module level directive|rollupOptions|rolldownOptions/i;
+const FIXTURE6_FORBIDDEN_DEPS = ['next', '@radix-ui', 'firebase', 'qrcode', 'react-pdf'];
+
 function runCapture(command, args, cwd = root, options = {}) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe', ...options });
   const stdout = result.stdout ?? '';
@@ -109,7 +113,27 @@ function linkWorkspaceDep(fixtureDir, pkgName) {
   }
   const destPath = join(fixtureDir, 'node_modules', ...pkgName.split('/'));
   mkdirSync(dirname(destPath), { recursive: true });
-  symlinkSync(srcPath, destPath, 'dir');
+  symlinkSync(srcPath, destPath, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+function isForbiddenFixture6Dep(depName) {
+  return FIXTURE6_FORBIDDEN_DEPS.some(
+    (forbidden) => depName === forbidden || depName.startsWith(`${forbidden}/`)
+  );
+}
+
+function assertTarballNoForbiddenDeps(fixtureDir, pkgName) {
+  const pkgJsonPath = join(fixtureDir, 'node_modules', ...pkgName.split('/'), 'package.json');
+  const pkgJson = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    for (const depName of Object.keys(pkgJson[field] || {})) {
+      if (isForbiddenFixture6Dep(depName)) {
+        throw new Error(
+          `Fixture 6 invariant violated: unpacked tarball "${pkgName}" declares forbidden "${depName}" in ${field}.`
+        );
+      }
+    }
+  }
 }
 
 function installFixture6Deps(fixtureDir, localTarballs) {
@@ -156,11 +180,12 @@ function installFixture6Deps(fixtureDir, localTarballs) {
 
   for (const [pkgName, tarballPath] of Object.entries(localTarballs)) {
     unpackTarball(tarballPath, join(fixtureDir, 'node_modules', ...pkgName.split('/')));
+    assertTarballNoForbiddenDeps(fixtureDir, pkgName);
   }
   for (const dep of [...transitivePackedDeps, ...runtimeWorkspaceDeps, ...devWorkspaceDeps]) {
     linkWorkspaceDep(fixtureDir, dep);
   }
-  for (const forbidden of ['next', '@radix-ui', 'firebase', 'qrcode', 'react-pdf']) {
+  for (const forbidden of FIXTURE6_FORBIDDEN_DEPS) {
     if (existsSync(join(fixtureDir, 'node_modules', ...forbidden.split('/')))) {
       throw new Error(`Fixture 6 invariant violated: "${forbidden}" must NOT be installed.`);
     }
@@ -198,7 +223,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { abetaVitePlugin } from '@abeta.dev/core/vite';
 
 const baseLogger = createLogger();
-const FORBIDDEN_WARN_RE = /MODULE_LEVEL_DIRECTIVE|rollupOptions|rolldownOptions/i;
+const FORBIDDEN_WARN_RE = ${FIXTURE6_FORBIDDEN_WARN_RE.toString()};
 
 const strictLogger = {
   ...baseLogger,
@@ -251,8 +276,8 @@ function writeFixture6StylesAndHtml(fixtureDir) {
 @source "../node_modules/@abeta.dev/ui/dist/leaves/data-sheet";
 @source "../node_modules/@abeta.dev/ui/dist/leaves/pdf-canvas";
 @source "../node_modules/@abeta.dev/ui/dist/leaves/sidebar";
-@source "../node_modules/@abeta.dev/auth";
-@source "../node_modules/@abeta.dev/push";
+@source "../node_modules/@abeta.dev/auth/dist";
+@source "../node_modules/@abeta.dev/push/dist";
 `
   );
 }
@@ -289,7 +314,15 @@ import { ConsoleAdapter } from '@abeta.dev/analytics';
 import { AnalyticsProvider, PageViewTracker } from '@abeta.dev/analytics/react';
 import { SidebarProvider, Sidebar, SidebarContent, SidebarInset, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@abeta.dev/ui/sidebar';
 import { DataSheet, createSheetColumns } from '@abeta.dev/ui/data-sheet';
-import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
+import { PdfCanvasViewer, type PdfJsLike } from '@abeta.dev/ui/pdf-canvas';
+
+const ssrSafePdfjsLib: PdfJsLike = {
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: new Promise(() => {}),
+    destroy: () => Promise.resolve(),
+  }),
+};
 
 interface AuditRow {
   id: string;
@@ -360,6 +393,7 @@ export default function InternalShell() {
                 <DataSheet columns={AUDIT_COLUMNS} data={AUDIT_ROWS} caption="SSO audit ledger" />
                 <PdfCanvasViewer
                   file="/admin/docs/handbook.pdf"
+                  pdfjsLib={ssrSafePdfjsLib}
                   workerSrc="http://localhost:5173/assets/pdf.worker.min.mjs"
                 />
               </SidebarInset>
@@ -478,8 +512,14 @@ function verifyFixture6BuildArtifacts(fixtureDir) {
     );
   }
   const indexHtml = readFileSync(join(fixtureDir, 'dist', 'index.html'), 'utf8');
-  if (!indexHtml.includes('/admin/assets/')) {
-    throw new Error(`Fixture 6 dist/index.html missing base "/admin/" asset prefix: ${indexHtml.slice(0, 300)}`);
+  if (
+    !/<script[^>]+src="\/admin\/assets\/[^"]+\.js"/i.test(indexHtml) ||
+    !/<link[^>]+href="\/admin\/assets\/[^"]+\.css"/i.test(indexHtml) ||
+    /\b(?:src|href)="\/assets\//i.test(indexHtml)
+  ) {
+    throw new Error(
+      `Fixture 6 dist/index.html failed strict base "/admin/" asset rewrite check: ${indexHtml.slice(0, 400)}`
+    );
   }
 
   const nodeSpecifierRe = /['"`]node:[a-z][a-z0-9_/-]*['"`]/i;
@@ -506,13 +546,25 @@ function verifyFixture6BuildArtifacts(fixtureDir) {
   if (!combinedCss.includes('--abeta-surface') || !combinedCss.includes('--abeta-accent-hover')) {
     throw new Error('Fixture 6 emitted CSS is missing --abeta-* tokens from @abeta.dev/ui/tokens-base.css.');
   }
-  for (const expectedUtility of ['.flex', '--sidebar-width', 'max-h-\\[70vh\\]', 'min-h-11', 'gap-2\\.5']) {
+  const expectedUtilities = [
+    ['@abeta.dev/push/dist', 'max-w-\\[calc\\(100vw-2rem\\)\\]'],
+    ['@abeta.dev/auth/dist', 'gap-2\\.5'],
+    ['@abeta.dev/auth/dist', 'min-h-\\[44px\\]'],
+    ['@abeta.dev/ui/dist/leaves/data-sheet', 'sm\\:shadow-\\[1px_0_0_0\\]'],
+    ['@abeta.dev/ui/dist/leaves/sidebar', '--sidebar-width'],
+    ['@abeta.dev/ui/dist/leaves/pdf-canvas', 'max-h-\\[70vh\\]'],
+    ['@abeta.dev/ui/dist/leaves/button', 'border-button-outline'],
+    ['@abeta.dev/ui/dist/leaves/card', 'text-card-foreground'],
+  ];
+  for (const [sourcePkg, expectedUtility] of expectedUtilities) {
     if (!combinedCss.includes(expectedUtility)) {
-      throw new Error(`Fixture 6 emitted CSS is missing scanned Tailwind v4 utility "${expectedUtility}".`);
+      throw new Error(
+        `Fixture 6 emitted CSS is missing scanned Tailwind v4 utility "${expectedUtility}" from ${sourcePkg}.`
+      );
     }
   }
   console.log(
-    `✅ Fixture 6 Checks 3 & 4 passed: ${jsFiles.length} code-split JS chunks verified (${jsFiles.join(', ')}; 0 unguarded process, 0 node: leaks) + ${cssFiles.length} CSS file(s) with --abeta-* tokens & Tailwind v4 @source utilities.`
+    `✅ Fixture 6 Checks 3 & 4 passed: ${jsFiles.length} code-split JS chunks verified (${jsFiles.join(', ')}; 0 unguarded process, 0 node: leaks) + ${cssFiles.length} CSS file(s) with --abeta-* tokens & all ${expectedUtilities.length} per-package Tailwind v4 @source utilities.`
   );
 }
 
@@ -522,9 +574,22 @@ function verifyFixture6Ssr(fixtureDir) {
     ['build', '--ssr', 'src/entry-server.tsx', '--outDir', 'dist-ssr'],
     fixtureDir
   );
-  if (/MODULE_LEVEL_DIRECTIVE/.test(ssrBuild.combined) || /rollupOptions|rolldownOptions/i.test(ssrBuild.combined)) {
+  if (FIXTURE6_FORBIDDEN_WARN_RE.test(ssrBuild.combined)) {
     throw new Error(`Fixture 6 SSR build emitted forbidden warning:\n${ssrBuild.combined}`);
   }
+  const expectedSsrMarkers = [
+    'Abeta Admin Gateway',
+    'Internal SSO Console',
+    'sidebar-wrapper',
+    'PDF document viewer',
+    'SSO audit ledger',
+    'AUD-1',
+    'ops@example.test',
+    'Third-party authentication options',
+    'Google',
+    'LinkedIn',
+    'Notifications',
+  ];
   writeFileSync(
     join(fixtureDir, 'verify-ssr.mjs'),
     `import { existsSync } from 'node:fs';
@@ -533,17 +598,18 @@ const ssrEntry = existsSync('./dist-ssr/entry-server.mjs')
   : './dist-ssr/entry-server.js';
 const { render } = await import(ssrEntry);
 const html = render();
-if (
-  typeof html !== 'string' ||
-  html.length === 0 ||
-  !html.includes('Abeta Admin Gateway') ||
-  !html.includes('Internal SSO Console') ||
-  !html.includes('sidebar-wrapper') ||
-  !html.includes('PDF document viewer')
-) {
+if (typeof html !== 'string' || html.length === 0) {
   throw new Error(\`Unexpected Fixture 6 Vite SSR output: \${String(html).slice(0, 400)}\`);
 }
-console.log(\`✅ Fixture 6 Check 5 passed: Vite SSR build + renderToString succeeded (\${html.length} chars, zero DOM global crashes).\`);
+if (html.includes('PDF engine not configured')) {
+  throw new Error('Fixture 6 Vite SSR rendered fallback "PDF engine not configured" instead of PdfCanvasDocument.');
+}
+const expectedMarkers = ${JSON.stringify(expectedSsrMarkers)};
+const missingMarkers = expectedMarkers.filter((marker) => !html.includes(marker));
+if (missingMarkers.length > 0) {
+  throw new Error(\`Fixture 6 Vite SSR output missing markers [\${missingMarkers.join(', ')}]: \${html.slice(0, 400)}\`);
+}
+console.log(\`✅ Fixture 6 Check 5 passed: Vite SSR build + renderToString succeeded (\${html.length} chars, all \${expectedMarkers.length} SSR markers verified, zero DOM global crashes).\`);
 `
   );
   const ssrOut = run('node', ['verify-ssr.mjs'], fixtureDir, { timeout: 15_000 });
@@ -564,10 +630,7 @@ function runFixture6ViteTailwindSubpathSso(fixtureDir, localTarballs) {
   console.log('✅ Fixture 6 Check 1 passed: tsc --noEmit --skipLibCheck false succeeded (incl. strict Plugin = abetaVitePlugin()).');
 
   const clientBuild = runCapture(viteBin, ['build'], fixtureDir);
-  if (
-    /MODULE_LEVEL_DIRECTIVE/.test(clientBuild.combined) ||
-    /rollupOptions|rolldownOptions/i.test(clientBuild.combined)
-  ) {
+  if (FIXTURE6_FORBIDDEN_WARN_RE.test(clientBuild.combined)) {
     throw new Error(`Fixture 6 client build emitted forbidden warning:\n${clientBuild.combined}`);
   }
   console.log('✅ Fixture 6 Check 2 passed: Vite 8 client build (base: "/admin/" + @tailwindcss/vite + abetaVitePlugin() first) exited 0 with 0 directive/conflict warnings.');

@@ -135,6 +135,7 @@
     "check:leaf-imports": "node scripts/check-leaf-imports.mjs",
     "check:deprecations": "node scripts/check-deprecations.mjs",
     "check:examples": "node scripts/check-examples.mjs",
+    "check:examples:build": "node scripts/check-examples.mjs --verify-build",
     "generate:ai-artifacts": "node scripts/generate-ai-artifacts.mjs",
     "check:ai-artifacts": "node scripts/generate-ai-artifacts.mjs --check",
     "check:ssr": "vitest run src/__tests__/ssr-smoke.test.tsx",

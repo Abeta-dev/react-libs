@@ -27,7 +27,7 @@
   body {
     margin: 0;
     font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background-color: var(--color-background);
+    color: var(--color-foreground);
   }
 }

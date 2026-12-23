@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useId, useState } from "react";
 import { lazyWithRetry } from "@abeta.dev/core/hooks";
 import { Badge } from "@abeta.dev/ui/badge";
 import { Button } from "@abeta.dev/ui/button";
@@ -20,16 +20,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@abeta.dev/ui/dialog";
+import { chunkRecovery } from "./chunk-recovery";
 
 const InternalWorkspacePanel = lazyWithRetry(
-  () => import("./InternalWorkspacePanel")
+  () => import("./InternalWorkspacePanel"),
+  { recoveryHandler: chunkRecovery }
 );
 
 function DeploymentNotesDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="outline" debounceSec={false}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          debounceSec={false}
+          className="min-h-11 sm:min-h-9"
+        >
           Deployment &amp; CSS Notes
         </Button>
       </DialogTrigger>
@@ -63,7 +71,13 @@ function DeploymentNotesDialog() {
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" size="sm" variant="secondary" debounceSec={false}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              debounceSec={false}
+              className="min-h-11 sm:min-h-9"
+            >
               Got it
             </Button>
           </DialogClose>
@@ -73,8 +87,44 @@ function DeploymentNotesDialog() {
   );
 }
 
+function LandingHighlights() {
+  return (
+    <CardContent className="grid gap-4 sm:grid-cols-3">
+      <div className="rounded-lg border border-border bg-muted/40 p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          Zero-Warning Vite Build
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          <code>abetaVitePlugin()</code> runs with{" "}
+          <code>enforce: &quot;post&quot;</code> across Vite 6/7 Rollup and Vite
+          8 Rolldown.
+        </p>
+      </div>
+      <div className="rounded-lg border border-border bg-muted/40 p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          Per-Leaf Tailwind v4 CSS
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          CSS-file-relative <code>@source</code> lines scan only imported{" "}
+          <code>dist/leaves/*</code> bundles.
+        </p>
+      </div>
+      <div className="rounded-lg border border-border bg-muted/40 p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          Stale-Chunk Recovery
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          <code>createChunkRecoveryHandler()</code> handles{" "}
+          <code>vite:preloadError</code> cleanly across rolling deploys.
+        </p>
+      </div>
+    </CardContent>
+  );
+}
+
 export function App() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const workspaceSectionId = useId();
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-10">
@@ -96,49 +146,25 @@ export function App() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Public Landing Shell</CardTitle>
+          <CardTitle>
+            <h2>Public Landing Shell</h2>
+          </CardTitle>
           <CardDescription>
             Only <code>button</code>, <code>card</code>, <code>badge</code>, and{" "}
             <code>dialog</code> ship in the initial bundle. FinTech GST/UPI QR
             and Talent assessment screens load on demand.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-border bg-muted/40 p-4">
-            <h2 className="text-sm font-semibold text-foreground">
-              Zero-Warning Vite Build
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <code>abetaVitePlugin()</code> runs with{" "}
-              <code>enforce: &quot;post&quot;</code> across Vite 6/7 Rollup and
-              Vite 8 Rolldown.
-            </p>
-          </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-4">
-            <h2 className="text-sm font-semibold text-foreground">
-              Per-Leaf Tailwind v4 CSS
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              CSS-file-relative <code>@source</code> lines scan only imported{" "}
-              <code>dist/leaves/*</code> bundles.
-            </p>
-          </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-4">
-            <h2 className="text-sm font-semibold text-foreground">
-              Stale-Chunk Recovery
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <code>createChunkRecoveryHandler()</code> handles{" "}
-              <code>vite:preloadError</code> cleanly across rolling deploys.
-            </p>
-          </div>
-        </CardContent>
+        <LandingHighlights />
         <CardFooter className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               size="sm"
               debounceSec={false}
+              className="min-h-11 sm:min-h-9"
+              aria-expanded={workspaceOpen}
+              aria-controls={workspaceSectionId}
               onClick={() => setWorkspaceOpen((open) => !open)}
             >
               {workspaceOpen
@@ -153,21 +179,23 @@ export function App() {
         </CardFooter>
       </Card>
 
-      {workspaceOpen ? (
-        <Suspense
-          fallback={
-            <Card role="status" aria-live="polite">
-              <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                Loading internal workspace chunk...
-              </CardContent>
-            </Card>
-          }
-        >
-          <InternalWorkspacePanel
-            onCloseWorkspace={() => setWorkspaceOpen(false)}
-          />
-        </Suspense>
-      ) : null}
+      <div id={workspaceSectionId} hidden={!workspaceOpen}>
+        {workspaceOpen ? (
+          <Suspense
+            fallback={
+              <Card role="status" aria-live="polite">
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  Loading internal workspace chunk...
+                </CardContent>
+              </Card>
+            }
+          >
+            <InternalWorkspacePanel
+              onCloseWorkspace={() => setWorkspaceOpen(false)}
+            />
+          </Suspense>
+        ) : null}
+      </div>
     </main>
   );
 }

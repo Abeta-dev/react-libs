@@ -824,7 +824,7 @@ export function evaluateAccess(accessToken: string) {
 
 ### Entrypoints
 
-- **`@abeta.dev/analytics`** *(RSC & Node-safe, zero React runtime)*: `initAnalytics`, `getAnalytics`, `resetAnalytics`, `trackEvent`, `identifyUser`, `logoutAnalytics`, `setAnalyticsMetadata`, `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, and adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`).
+- **`@abeta.dev/analytics`** *(RSC & Node-safe, zero React runtime)*: `initAnalytics`, `getAnalyticsEngine`, `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, and adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`).
 - **`@abeta.dev/analytics/react`** *(`'use client'`)*: `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`.
 
 ### Recipe 1: Behavioral Analytics Engine & React Bindings
@@ -835,11 +835,15 @@ export function evaluateAccess(accessToken: string) {
 import { initAnalytics, HttpAdapter, ConsoleAdapter } from "@abeta.dev/analytics";
 import { AnalyticsProvider, PageViewTracker, TrackArea, useAnalytics } from "@abeta.dev/analytics/react";
 
+const isDev =
+  Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+  (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
+
 const engine = initAnalytics({
   appId: "vendor_portal",
   adapters: [
     new HttpAdapter({ endpoint: "/api/telemetry" }),
-    ...(process.env.NODE_ENV === "development" ? [new ConsoleAdapter()] : []),
+    ...(isDev ? [new ConsoleAdapter()] : []),
   ],
   batchSize: 10,
   flushIntervalMs: 5000,
@@ -1017,4 +1021,4 @@ const columns = createSheetColumns<Invoice>([
 
 - **`@abeta.dev/core/vite`**: Zero-dependency Vite 5/6/7/8 plugin (`abetaVitePlugin()`, `enforce: "post"`, plus `createUseClientOnWarn`, `createUseClientOnLog`, `isUseClientDirectiveWarning`) that detects Vite 8 Rolldown (`this.meta?.rolldownVersion`) vs Vite 5–7 Rollup and configures `build.rolldownOptions.onLog` or `build.rollupOptions.onwarn` (chaining existing handlers with zero conflict warnings) to silence benign React client-boundary `MODULE_LEVEL_DIRECTIVE` notices.
 - **AST Browser-Runtime `process` Safety Gate (`scripts/process-safety-checker.mjs`)**: Verified in `npm run check:leaf-imports` across root `dist/` and all 7 browser packages (`core`, `ui`, `india`, `talent`, `auth`, `analytics`, `push`) to guarantee `0` unguarded `process` accesses in Vite / native browser ESM runtimes.
-- **Dual-App & Subpath Isolation**: `VapidPushAdapter` and `FcmPushAdapter` auto-infer `scope` from `serviceWorkerUrl` (`/admin/sw.js` → `/admin/`) with exact-scope lookup, scope-derived default `clickPath`/icon/badge, and subpath-bounded Window-client isolation in `attachWebPushHandlers` / `templates/sw.js`; `SidebarProvider` accepts RFC 6265 validated `cookieName` and `cookiePath`; `PushClient` accepts `deviceIdStorageKey` and `broadcastChannelName`; `isSafePdfWorkerSrc()` permits loopback `http://localhost` / `127.0.0.1` / `[::1]` Vite dev worker URLs (`new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()`). Full guide: [`docs/recipes/vite-and-dual-app-architecture.md`](https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/vite-and-dual-app-architecture.md).
+- **Dual-App & Subpath Isolation**: `VapidPushAdapter` and `FcmPushAdapter` auto-infer `scope` from `serviceWorkerUrl` (`/admin/sw.js` → `/admin/`) with exact-scope lookup, scope-derived default `clickPath` and subpath-bounded Window-client isolation in `attachWebPushHandlers` and the copyable `templates/sw.js` / `templates/firebase-messaging-sw.js` templates (with the copyable templates also deriving default `${scope}icons/icon-192.png` and `${scope}icons/badge-72.png` assets, whereas `attachWebPushHandlers` omits `icon`/`badge` unless `defaultIcon`/`defaultBadge` are explicitly passed); `SidebarProvider` accepts RFC 6265 validated `cookieName` and `cookiePath`; `PushClient` accepts `deviceIdStorageKey` and `broadcastChannelName`; `isSafePdfWorkerSrc()` permits loopback `http://localhost` / `127.0.0.1` / `[::1]` Vite dev worker URLs (`new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()`). Full guide: [`docs/recipes/vite-and-dual-app-architecture.md`](https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/vite-and-dual-app-architecture.md).

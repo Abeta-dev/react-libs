@@ -108,8 +108,10 @@ export function InternalShell({
         adapter: new VapidPushAdapter({ serviceWorkerUrl: "/app/sw.js" }),
         transport: createBffPushTransport({
           baseUrl: process.env.NEXT_PUBLIC_BFF_URL ?? "/api",
-          getHeaders: async () => {
-            const token = await authClient.getAccessToken();
+          getHeaders: async (opts) => {
+            const token = opts?.forceRefresh
+              ? await authClient.refresh()
+              : await authClient.getAccessToken();
             return token ? { Authorization: `Bearer ${token}` } : {};
           },
         }),
@@ -171,7 +173,7 @@ When two apps share the same origin (`https://app.example.com`), browser cookies
 2. **Subpath Service Worker (`/admin/sw.js`)**:
    Place `node_modules/@abeta.dev/push/templates/sw.js` in `apps/admin/public/sw.js` (served at `/admin/sw.js`) and initialize `new VapidPushAdapter({ serviceWorkerUrl: `${import.meta.env.BASE_URL}sw.js` })`.
    - `VapidPushAdapter` and `FcmPushAdapter` automatically infer `scope: "/admin/"` and use exact-scope lookup (`findExactScopedRegistration`), so a root `"/"` Service Worker on the public Next.js site never shadows `/admin/`.
-   - Both `attachWebPushHandlers` (`@abeta.dev/push/sw`) and `templates/sw.js` derive default `clickPath` (`"/admin/"`), icon/badge paths, and **subpath-bounded Window-client isolation** — foreground `postMessage`, receipt/rotation relay, and `notificationclick` tab-focus only target tabs under `/admin/` and never hijack a public `/` tab.
+   - Both `attachWebPushHandlers` (`@abeta.dev/push/sw`) and the copyable `templates/sw.js` / `templates/firebase-messaging-sw.js` templates derive default `clickPath` (`"/admin/"`) from `self.registration.scope` and enforce **subpath-bounded Window-client isolation** — foreground `postMessage`, receipt/rotation relay, and `notificationclick` tab-focus only target tabs under `/admin/` and never hijack a public `/` tab. The copyable `templates/sw.js` and `templates/firebase-messaging-sw.js` templates also derive default `${scope}icons/icon-192.png` and `${scope}icons/badge-72.png` assets from `self.registration.scope`, whereas `attachWebPushHandlers` omits `icon`/`badge` unless `defaultIcon`/`defaultBadge` are explicitly passed.
 3. **Scoped Sidebar Cookie (`SidebarProvider`)**:
    Pass `cookieName="admin_sidebar_state"` and `cookiePath="/admin"` so sidebar state is strictly partitioned from public cookies (RFC 6265 validated; `; SameSite=Lax` always set; `; Secure` automatically added over HTTPS).
 4. **Scoped Push Storage, BroadcastChannel & SSE Leader Election**:
@@ -181,8 +183,10 @@ When two apps share the same origin (`https://app.example.com`), browser cookies
      adapter: new VapidPushAdapter({ serviceWorkerUrl: `${import.meta.env.BASE_URL}sw.js` }),
      transport: createBffPushTransport({
        baseUrl: import.meta.env.VITE_BFF_URL ?? "/api/admin",
-       getHeaders: async () => {
-         const token = await authClient.getAccessToken();
+       getHeaders: async (opts) => {
+         const token = opts?.forceRefresh
+           ? await authClient.refresh()
+           : await authClient.getAccessToken();
          return token ? { Authorization: `Bearer ${token}` } : {};
        },
      }),
@@ -269,7 +273,7 @@ export function AppRouter({ isInternalRoute }: { isInternalRoute: boolean }) {
   }
 
   return (
-    <Suspense fallback={<LoadingState title="Loading workspace..." />}>
+    <Suspense fallback={<LoadingState label="Loading workspace..." />}>
       <InternalWorkspaceApp />
     </Suspense>
   );
@@ -428,7 +432,7 @@ export function ContractDocumentViewer({ url }: { url: string }) {
    ```
 3. **Automatic subpath protections inside `templates/sw.js` and `attachWebPushHandlers` (`@abeta.dev/push/sw`)**:
    - **Auto-inferred scope:** `VapidPushAdapter` and `FcmPushAdapter` register `/admin/sw.js` with `{ scope: "/admin/" }` and look up existing registrations by exact scope (ignoring any parent `"/"` registration).
-   - **Scope-derived defaults:** Default `clickPath` resolves from `self.registration.scope` (`"/admin/"`), and default notification `icon` / `badge` assets resolve to `"/admin/icons/icon-192.png"` and `"/admin/icons/badge-72.png"`.
+   - **Scope-derived defaults:** Both `attachWebPushHandlers` (`@abeta.dev/push/sw`) and the copyable `templates/sw.js` / `templates/firebase-messaging-sw.js` templates resolve default `clickPath` from `self.registration.scope` (`"/admin/"`). The copyable `templates/sw.js` and `templates/firebase-messaging-sw.js` templates also derive default notification `icon` (`"/admin/icons/icon-192.png"`, i.e. `${scope}icons/icon-192.png`) and `badge` (`"/admin/icons/badge-72.png"`, i.e. `${scope}icons/badge-72.png`) assets from `self.registration.scope`, whereas `attachWebPushHandlers` omits `icon` / `badge` unless `defaultIcon` / `defaultBadge` are explicitly passed.
    - **Subpath-bounded Window-client isolation:** Foreground `ABETA_PUSH_FOREGROUND` broadcasts, `ABETA_PUSH_RECEIPT` / `ABETA_PUSH_SUBSCRIPTION_ROTATED` relays, and `notificationclick` tab focusing filter Window clients to both exact origin **and** `self.registration.scope` pathname (`/admin` or `/admin/*`), so internal notifications never focus or message public `/` tabs.
 
 ---

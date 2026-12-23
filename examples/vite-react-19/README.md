@@ -4,7 +4,7 @@ Runnable Vite + React 19 SPA demonstrating the modular `@abeta.dev/*` ecosystem 
 
 - **Vite 6 / 7 / 8 plugin wiring**: `abetaVitePlugin()` from `@abeta.dev/core/vite` (`enforce: "post"`) paired with `@tailwindcss/vite` and `@vitejs/plugin-react` — silences benign `'use client'` `MODULE_LEVEL_DIRECTIVE` warnings across Rollup (Vite 6/7) and Rolldown (Vite 8) with zero `rollupOptions`/`rolldownOptions` conflicts.
 - **Per-leaf Tailwind CSS v4 scanning**: `@import "tailwindcss";`, `@import "@abeta.dev/ui/theme.css";`, and CSS-file-relative `@source "../node_modules/@abeta.dev/ui/dist/leaves/*";` directives in `src/index.css`.
-- **Route & feature code-splitting + stale-chunk recovery**: `createChunkRecoveryHandler().attachWindowListeners()` in `src/main.tsx` and `lazyWithRetry` from `@abeta.dev/core/hooks` in `src/App.tsx` keep heavy `@abeta.dev/india` (`qrcode`) and `@abeta.dev/talent` views off the public landing chunk.
+- **Route & feature code-splitting + stale-chunk recovery**: a shared `createChunkRecoveryHandler()` instance in `src/chunk-recovery.ts` (attached with HMR cleanup in `src/main.tsx` and passed to `lazyWithRetry` from `@abeta.dev/core/hooks` in `src/App.tsx`) keeps heavy `@abeta.dev/india`, `@abeta.dev/india/upi-qr` (`qrcode`), and `@abeta.dev/talent` views off the public landing chunk.
 - **Modular UI leaves**: `@abeta.dev/ui/{button,card,badge,dialog}` with `@base-ui/react` and zero `@radix-ui/*` packages.
 
 ## Quick Start

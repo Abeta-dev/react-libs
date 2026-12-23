@@ -28,19 +28,30 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(process.cwd());
 const EXAMPLES_DIR = join(ROOT, 'examples');
 const PACKAGES_DIR = join(ROOT, 'packages');
 const NPM_BIN = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const TSC_BIN = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+const VITE_BIN = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
+const TRANSITIVE_PACKED_DEPS = ['class-variance-authority', 'clsx', 'tailwind-merge'];
 
 const DIRECTIVE_WARNING_RE =
-  /MODULE_LEVEL_DIRECTIVE|Module level directives cause errors when bundled/i;
+  /MODULE_LEVEL_DIRECTIVE|Module level directives cause errors when bundled|module level directive/i;
 const ROLLDOWN_CONFLICT_RE = /\brollupOptions\b|\brolldownOptions\b/i;
+const EXPECTED_VITE_EXAMPLE_CSS_MARKERS = [
+  ['@abeta.dev/ui/theme.css', '--primary'],
+  ['@abeta.dev/ui/theme.css', 'hover-elevate'],
+  ['@abeta.dev/ui/dist/leaves/dialog', 'backdrop-blur'],
+  ['@abeta.dev/india/dist', 'text-\\[11px\\]'],
+  ['@abeta.dev/talent/dist', 'print\\:shadow-none'],
+];
 
 let hasError = false;
 
@@ -305,31 +316,71 @@ function packWorkspaceTarballs(pkgNames, workspaceMap, tarballsDir) {
     if (!filename) {
       throw new Error(`npm pack returned no tarball filename for ${pkgName}`);
     }
-    tarballMap[pkgName] = `file:${join(tarballsDir, filename)}`;
+    tarballMap[pkgName] = join(tarballsDir, filename);
   }
   return tarballMap;
 }
 
-function prepareTempExample(exDir, tempExampleDir, tarballMap) {
+function unpackTarball(tarballPath, destDir) {
+  mkdirSync(destDir, { recursive: true });
+  const res = runCommandSync('tar', ['-xzf', tarballPath, '--strip-components=1', '-C', destDir], ROOT);
+  if (res.error || res.status !== 0) {
+    throw new Error(`tar extraction failed for ${tarballPath}: ${res.error?.message || res.combined}`);
+  }
+}
+
+function linkWorkspaceDep(tempExampleDir, pkgName) {
+  const srcPath = join(ROOT, 'node_modules', ...pkgName.split('/'));
+  if (!existsSync(srcPath)) {
+    throw new Error(`Required workspace dependency "${pkgName}" missing at ${srcPath}. Run "npm ci" first.`);
+  }
+  const destPath = join(tempExampleDir, 'node_modules', ...pkgName.split('/'));
+  if (existsSync(destPath)) return;
+  mkdirSync(dirname(destPath), { recursive: true });
+  symlinkSync(srcPath, destPath, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+function installOfflineExampleDeps(tempExampleDir, exPkg, tarballPaths) {
+  for (const [pkgName, tarballPath] of Object.entries(tarballPaths)) {
+    unpackTarball(tarballPath, join(tempExampleDir, 'node_modules', ...pkgName.split('/')));
+  }
+
+  const declaredThirdPartyDeps = [
+    ...Object.keys(exPkg.dependencies || {}),
+    ...Object.keys(exPkg.devDependencies || {}),
+  ].filter((dep) => !(dep in tarballPaths));
+
+  const workspaceLinks = new Set([...TRANSITIVE_PACKED_DEPS, ...declaredThirdPartyDeps]);
+  for (const dep of workspaceLinks) {
+    linkWorkspaceDep(tempExampleDir, dep);
+  }
+}
+
+function prepareTempExample(exDir, tempExampleDir, tarballPaths) {
   cpSync(exDir, tempExampleDir, {
     recursive: true,
     filter: (src) => {
-      const normalized = src.split(sep);
-      return !normalized.includes('node_modules') && !normalized.includes('dist');
+      const rel = relative(exDir, src);
+      if (!rel) return true;
+      const relParts = rel.split(sep);
+      return !relParts.includes('node_modules') && !relParts.includes('dist');
     },
   });
 
+  const tarballFileMap = Object.fromEntries(
+    Object.entries(tarballPaths).map(([pkgName, tarballPath]) => [pkgName, `file:${tarballPath}`])
+  );
   const pkgJsonPath = join(tempExampleDir, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
   for (const field of ['dependencies', 'devDependencies']) {
     if (!pkg[field]) continue;
     for (const [dep] of Object.entries(pkg[field])) {
-      if (tarballMap[dep]) {
-        pkg[field][dep] = tarballMap[dep];
+      if (tarballFileMap[dep]) {
+        pkg[field][dep] = tarballFileMap[dep];
       }
     }
   }
-  pkg.overrides = { ...(pkg.overrides || {}), ...tarballMap };
+  pkg.overrides = { ...(pkg.overrides || {}), ...tarballFileMap };
   writeFileSync(pkgJsonPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 }
 
@@ -367,9 +418,18 @@ function verifyBuildDiagnostics(viteResult, tempExampleDir) {
     return;
   }
 
-  if (directiveWarnings.length === 0 && conflictWarnings.length === 0) {
+  const combinedCss = cssAssets.map((f) => readFileSync(join(assetsDir, f), 'utf8')).join('\n');
+  const missingCssMarkers = EXPECTED_VITE_EXAMPLE_CSS_MARKERS.filter(
+    ([, marker]) => !combinedCss.includes(marker)
+  );
+  if (missingCssMarkers.length > 0) {
+    const formatted = missingCssMarkers.map(([src, marker]) => `${marker} (${src})`).join(', ');
+    fail(`examples/vite-react-19 emitted CSS is missing required tokens/utilities: ${formatted}.`);
+  }
+
+  if (directiveWarnings.length === 0 && conflictWarnings.length === 0 && missingCssMarkers.length === 0) {
     pass(
-      `examples/vite-react-19: packed-tarball tsc --noEmit + vite build succeeded (0 directive warnings, 0 rolldown/rollup conflicts, ${jsAssets.length} JS chunks, ${cssAssets.length} CSS asset).`
+      `examples/vite-react-19: offline packed-tarball tsc --noEmit + vite build succeeded (0 directive warnings, 0 rolldown/rollup conflicts, ${jsAssets.length} JS chunks, ${cssAssets.length} CSS asset with all ${EXPECTED_VITE_EXAMPLE_CSS_MARKERS.length} verified tokens/utilities).`
     );
   }
 }
@@ -381,32 +441,25 @@ function verifyViteExampleBuild(workspaceMap) {
   const tempRoot = realpathSync(mkdtempSync(join(tmpdir(), 'abeta-check-examples-')));
 
   try {
+    if (!existsSync(TSC_BIN) || !existsSync(VITE_BIN)) {
+      throw new Error(`Missing workspace binaries (${TSC_BIN} / ${VITE_BIN}). Run "npm ci" first.`);
+    }
+
     const tarballsDir = join(tempRoot, 'tarballs');
     const tempExampleDir = join(tempRoot, 'vite-react-19');
     mkdirSync(tarballsDir);
 
-    const tarballMap = packWorkspaceTarballs(requiredWorkspacePkgs, workspaceMap, tarballsDir);
-    prepareTempExample(exDir, tempExampleDir, tarballMap);
+    const tarballPaths = packWorkspaceTarballs(requiredWorkspacePkgs, workspaceMap, tarballsDir);
+    prepareTempExample(exDir, tempExampleDir, tarballPaths);
+    installOfflineExampleDeps(tempExampleDir, exPkg, tarballPaths);
 
-    const installRes = runCommandSync(
-      NPM_BIN,
-      ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'],
-      tempExampleDir
-    );
-    if (installRes.error || installRes.status !== 0) {
-      fail(`examples/vite-react-19 npm install failed:\n${installRes.error?.message || installRes.combined}`);
-      return;
-    }
-
-    const tscEntry = join(tempExampleDir, 'node_modules', 'typescript', 'bin', 'tsc');
-    const tscRes = runCommandSync(process.execPath, [tscEntry, '--noEmit'], tempExampleDir);
+    const tscRes = runCommandSync(TSC_BIN, ['--noEmit'], tempExampleDir);
     if (tscRes.error || tscRes.status !== 0) {
       fail(`examples/vite-react-19 tsc --noEmit failed:\n${tscRes.error?.message || tscRes.combined}`);
       return;
     }
 
-    const viteEntry = join(tempExampleDir, 'node_modules', 'vite', 'bin', 'vite.js');
-    const viteRes = runCommandSync(process.execPath, [viteEntry, 'build'], tempExampleDir);
+    const viteRes = runCommandSync(VITE_BIN, ['build'], tempExampleDir);
     verifyBuildDiagnostics(viteRes, tempExampleDir);
   } catch (err) {
     fail(`examples/vite-react-19 build verification error: ${err instanceof Error ? err.message : String(err)}`);

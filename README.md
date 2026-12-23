@@ -763,22 +763,26 @@ The library includes a client behavioral analytics engine with automated DOM tra
 > For a complete, production-ready recipe showing how to configure `AnalyticsProvider`, route tracking with `<PageViewTracker />`, click scoping with `<TrackArea />`, and multi-brand theming, see [Enterprise Integration Recipe](docs/recipes/full-app-integration.md).
 
 ```tsx
-import { initAnalytics, ConsoleAdapter, trackEvent } from "@abeta.dev/react-libs/analytics";
-import { AnalyticsProvider, useAnalytics } from "@abeta.dev/react-libs/analytics/react";
+import { initAnalytics, ConsoleAdapter } from "@abeta.dev/analytics";
+import { AnalyticsProvider, useAnalytics } from "@abeta.dev/analytics/react";
+
+const isDev =
+  Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+  (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
 // Initialize analytics globally (pure engine — RSC/Server-safe)
-initAnalytics({
+const analytics = initAnalytics({
   autoTrackDom: true,
   batchSize: 10,
   flushIntervalMs: 5000,
   adapters: [new ConsoleAdapter()],
   globalMetadata: {
-    environment: process.env.NODE_ENV,
+    environment: isDev ? "development" : "production",
   },
 });
 
 // Explicit event tracking
-trackEvent("order_submitted", { orderId: "12345", total: 4999 });
+analytics.track("order_submitted", { orderId: "12345", total: 4999 });
 ```
 
 For browser runtime resilience, `@abeta.dev/analytics` also exports `createRuntimeErrorWatchdog(config)` for burst-throttled capture of `window.onerror`, `unhandledrejection`, `recordApiError`, and optional `> 1500ms` main-thread freeze detection flushed via `sendBeacon` / `fetch`.

@@ -31,7 +31,7 @@
   "stats": {
     "packages": 9,
     "nodes": 1871,
-    "edges": 2986,
+    "edges": 2987,
     "ragChunks": 136,
     "deprecations": 7,
     "adrs": 7,
@@ -17441,10 +17441,11 @@
     {
       "id": "urn:abeta:example:vite-react-19",
       "type": "StarterExample",
-      "title": "Vite + React 19 Zero-Tailwind Starter (@abeta.dev/ui/style.css)",
+      "title": "Vite + React 19 Starter (@abeta.dev/*, Tailwind CSS v4 + Vite 6/7/8)",
       "path": "examples/vite-react-19",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/examples/vite-react-19",
       "packages": [
+        "@abeta.dev/core",
         "@abeta.dev/ui",
         "@abeta.dev/india",
         "@abeta.dev/talent"
@@ -32559,6 +32560,11 @@
       "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:example:vite-react-19",
       "relation": "provides_example"
+    },
+    {
+      "source": "urn:abeta:example:vite-react-19",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "demonstrates_package"
     },
     {
       "source": "urn:abeta:example:vite-react-19",

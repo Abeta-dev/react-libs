@@ -11,19 +11,18 @@ This production recipe demonstrates how to integrate the Abeta React ecosystem i
 ### Table of Contents
 
 1. [Architectural Overview](#1-architectural-overview)
-2. [Step 1: Root Configuration & Global Bootstrap](#step-2-root-configuration--global-bootstrap)
+2. [Step 1: Root Configuration & Global Bootstrap](#2-root-configuration--global-bootstrap)
    - [CSS Layering & Tailwind v4 Integration](#css-layering--tailwind-v4-integration)
    - [Behavioral Analytics Initialization](#behavioral-analytics-initialization)
    - [Mounting Global Feedback Toasters](#mounting-global-feedback-toasters)
-3. [Step 2: Theming & Multi-Brand Token Scoping](#step-3-theming--multi-brand-token-scoping)
+3. [Step 2: Theming & Multi-Brand Token Scoping](#3-theming--multi-brand-token-scoping)
    - [Root Tokens & Dark Mode (.dark Class)](#root-tokens--dark-mode-dark-class)
    - [Multi-Tenant / Multi-Brand Container Scoping (.theme-orange)](#multi-tenant--multi-brand-container-scoping-theme-orange)
-4. [Step 3: Behavioral Analytics & DOM Delegation](#step-4-behavioral-analytics--dom-delegation)
+4. [Step 3: Behavioral Analytics & DOM Delegation](#4-behavioral-analytics--dom-delegation)
    - [Route Transition Tracking with `<PageViewTracker />`](#route-transition-tracking-with-pageviewtracker-)
    - [Scoped Interactive Click Clusters with `<TrackArea />`](#scoped-interactive-click-clusters-with-trackarea-)
    - [Typed Domain Event Dispatching with `useAnalytics()`](#typed-domain-event-dispatching-with-useanalytics)
-5. [Step 4: Composite Feature Example (`InvoiceListPage`)](#step-5-composite-feature-example-invoicelistpage)
-   - [Architecture: Server Cache vs Client UI State](#architecture-server-cache-vs-client-ui-state)
+5. [Step 4: Composite Feature Example (`InvoiceListPage`)](#5-composite-feature-example-invoicelistpage)
    - [Complete Production TypeScript Implementation](#complete-production-typescript-implementation)
 6. [Production Verification & Checklist](#6-production-verification--checklist)
 

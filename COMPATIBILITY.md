@@ -11,8 +11,8 @@
 | :--- | :--- | :--- |
 | **Node.js** | `>= 20.0.0` | Node 24 |
 | **React / React DOM** | `^18.2.0 \|\| ^19.0.0` | React 19 (React 18 supported by peer range & API surface; not yet executed in CI matrix) |
-| **Vite & Bundlers** | Vite 5 / 6 / 7 (Rollup) & Vite 8 (Rolldown) via `@abeta.dev/core/vite` (`abetaVitePlugin()`) + `@tailwindcss/vite`; Next.js App Router (Webpack / Turbopack); zero framework-specific runtime deps | Vite 8.4 (Rolldown) + `@tailwindcss/vite` 4.2 + packed Vite client/SSR fixtures |
-| **Tailwind CSS** | `^4.0.0` (`@abeta.dev/ui/theme.css`, `./tokens-base.css`, `@tailwindcss/vite`) or none (`./style.css`) | Tailwind CSS 4.2 / 4.3 |
+| **Vite & Bundlers** | Vite 5 / 6 / 7 (Rollup) & Vite 8 (Rolldown) via `@abeta.dev/core/vite` (`abetaVitePlugin()`) + `@tailwindcss/vite`; Next.js App Router (Webpack / Turbopack); zero framework-specific runtime deps | Vite 8.4 (Rolldown) + `@tailwindcss/vite` 4.3.5 + packed Vite client/SSR fixtures |
+| **Tailwind CSS** | `^4.0.0` (`@abeta.dev/ui/theme.css`, `./tokens-base.css`, `@tailwindcss/vite`) or none (`./style.css`) | Tailwind CSS 4.3.5 |
 | **TypeScript** | `>= 5.0.0` (`exactOptionalPropertyTypes: true` & `skipLibCheck: false` safe) | TypeScript 5.9 |
 | **Package Managers** | npm 7+, pnpm 8+, Yarn 4 (note peer note below for `--legacy-peer-deps`, npm 6, and strict Yarn PnP) | npm 11 |
 
