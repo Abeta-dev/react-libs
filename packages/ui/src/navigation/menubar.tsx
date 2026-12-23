@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Menubar as BaseMenubar } from "@base-ui/react/menubar";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import type { SeparatorProps as BaseUiSeparatorProps } from "@base-ui/react/separator";
 import { Check, ChevronRight, Circle, Minus } from "lucide-react";
 
 import { cn } from "../lib/utils";
@@ -344,16 +345,17 @@ const MenubarLabel = React.forwardRef<HTMLDivElement, MenubarLabelProps>(
 );
 MenubarLabel.displayName = "MenubarLabel";
 
-const MenubarSeparator = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof MenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <MenuPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
-    {...props}
-  />
-));
+export type MenubarSeparatorProps = Omit<BaseUiSeparatorProps, "ref">;
+
+const MenubarSeparator = React.forwardRef<HTMLDivElement, MenubarSeparatorProps>(
+  ({ className, ...props }, ref) => (
+    <MenuPrimitive.Separator
+      ref={ref}
+      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      {...props}
+    />
+  )
+);
 MenubarSeparator.displayName = "MenubarSeparator";
 
 const MenubarShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (

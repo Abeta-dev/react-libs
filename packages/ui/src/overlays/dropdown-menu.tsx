@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
+import type { SeparatorProps as BaseUiSeparatorProps } from "@base-ui/react/separator";
 import { Check, ChevronRight, Circle, Minus } from "lucide-react";
 
 import { cn } from "../lib/utils";
@@ -323,16 +324,17 @@ const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLabelProp
 );
 DropdownMenuLabel.displayName = "DropdownMenuLabel";
 
-const DropdownMenuSeparator = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
-    {...props}
-  />
-));
+export type DropdownMenuSeparatorProps = Omit<BaseUiSeparatorProps, "ref">;
+
+const DropdownMenuSeparator = React.forwardRef<HTMLDivElement, DropdownMenuSeparatorProps>(
+  ({ className, ...props }, ref) => (
+    <DropdownMenuPrimitive.Separator
+      ref={ref}
+      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      {...props}
+    />
+  )
+);
 DropdownMenuSeparator.displayName = "DropdownMenuSeparator";
 
 const DropdownMenuShortcut = ({

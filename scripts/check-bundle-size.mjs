@@ -320,6 +320,72 @@ const BUDGETS = [
     maxRawKb: 14,
     maxGzipKb: 4.5,
   },
+  {
+    file: 'packages/ui/dist/leaves/alert-dialog/index.js',
+    label: '@abeta.dev/ui/alert-dialog',
+    maxRawKb: 28,
+    maxGzipKb: 7,
+  },
+  {
+    file: 'packages/ui/dist/leaves/context-menu/index.js',
+    label: '@abeta.dev/ui/context-menu',
+    maxRawKb: 38,
+    maxGzipKb: 9,
+  },
+  {
+    file: 'packages/ui/dist/leaves/dropdown-menu/index.js',
+    label: '@abeta.dev/ui/dropdown-menu',
+    maxRawKb: 38,
+    maxGzipKb: 9,
+  },
+  {
+    file: 'packages/ui/dist/leaves/hover-card/index.js',
+    label: '@abeta.dev/ui/hover-card',
+    maxRawKb: 24,
+    maxGzipKb: 6.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/menubar/index.js',
+    label: '@abeta.dev/ui/menubar',
+    maxRawKb: 38,
+    maxGzipKb: 9,
+  },
+  {
+    file: 'packages/ui/dist/leaves/navigation-menu/index.js',
+    label: '@abeta.dev/ui/navigation-menu',
+    maxRawKb: 24,
+    maxGzipKb: 6.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/scroll-area/index.js',
+    label: '@abeta.dev/ui/scroll-area',
+    maxRawKb: 8,
+    maxGzipKb: 3,
+  },
+  {
+    file: 'packages/ui/dist/leaves/sidebar/index.js',
+    label: '@abeta.dev/ui/sidebar',
+    maxRawKb: 76,
+    maxGzipKb: 17,
+  },
+  {
+    file: 'packages/ui/dist/leaves/input-otp/index.js',
+    label: '@abeta.dev/ui/input-otp',
+    maxRawKb: 6,
+    maxGzipKb: 2.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/resizable/index.js',
+    label: '@abeta.dev/ui/resizable',
+    maxRawKb: 6,
+    maxGzipKb: 2.5,
+  },
+  {
+    file: 'packages/ui/dist/leaves/sonner/index.js',
+    label: '@abeta.dev/ui/sonner',
+    maxRawKb: 8,
+    maxGzipKb: 3,
+  },
 ];
 
 function formatKb(bytes) {

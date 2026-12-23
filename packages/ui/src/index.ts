@@ -3,31 +3,22 @@
  * Accessible, high-performance React 19 UI component primitives built with
  * Tailwind CSS v4, zero-dependency native primitives, and Base UI (`@base-ui/react`).
  *
- * Zero-Radix & Zero-Heavy-Optional-Peer Architecture:
+ * Zero-Radix, Zero-Heavy-Optional-Peer & 100% Leaf Export Parity Architecture:
  * Zero `@radix-ui/*` packages remain in `@abeta.dev/ui`. Floating overlays,
- * menus, select, scroll-area, and slider use a single optional `@base-ui/react`
- * peer alongside optional widget peers (`sonner`, `date-fns`, `input-otp`,
- * `react-resizable-panels`). 15 core HTML/state primitives (`Slot`, `Separator`,
- * `Label`, `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`,
+ * menus, select, scroll-area, sidebar, and slider use a single optional
+ * `@base-ui/react` peer across 21 Base UI-only leaf subpaths (incl.
+ * `./alert-dialog`, `./context-menu`, `./dropdown-menu`, `./hover-card`,
+ * `./menubar`, `./navigation-menu`, `./scroll-area`, `./sidebar`), while
+ * `./input-otp`, `./resizable`, and `./sonner` isolate their single optional
+ * widget peers so NO consumer ever has to import the `@abeta.dev/ui` root
+ * barrel. 15 core HTML/state primitives (`Slot`, `Separator`, `Label`,
+ * `AspectRatio`, `Progress`, `Avatar`, `Switch`, `Checkbox`, `Toggle`,
  * `ToggleGroup`, `Collapsible`, `Accordion`, `Tabs`, `RadioGroup`, and `Toast`)
- * are native zero-dependency implementations, so consumers importing any of the
- * 59 zero-dependency leaf subpaths (`./utils`, `./hooks`, `./hooks/use-toast`,
- * `./accordion`, `./app-splash-screen`, `./aspect-ratio`, `./avatar`, `./badge`,
- * `./breadcrumb`, `./button`, `./button-group`, `./card`, `./checkbox`, `./chip`,
- * `./collapsible`, `./copy-button`, `./data-table`, `./empty-state`,
- * `./error-boundary`, `./error-state`, `./field`, `./info-tip`, `./input`,
- * `./input-group`, `./install-pwa-banner`, `./item`, `./label`,
- * `./native-select`, `./network-status-banner`, `./pdf-canvas`, `./progress`,
- * `./radio-group`, `./range-inputs`, `./range-slider`, `./countdown-undo-toast`,
- * `./rag-badge`, `./expiry-alert-strip`, `./accessible-tab-bar`, `./responsive-dialog`,
- * `./separator`, `./mobile-bottom-nav`, `./skeleton`, `./switch`, `./table`, `./tabs`,
- * `./textarea`, `./toast`, `./toggle`, `./toggle-group`, `./country-picker`,
- * `./percentage-split-editor`, `./async-combobox`, `./delta-pill`, `./sparkline`,
- * `./device-frame`, `./markdown-inline`, `./link-preview-card`,
- * `./composer-command-menu`, `./section-anchor-bar`)
- * require zero `@radix-ui/*` and zero `@base-ui/react` packages. Heavy optional-peer
- * widgets remain isolated exclusively on their dedicated leaf subpaths (never
- * re-exported from the root barrel):
+ * are native zero-dependency implementations, powering 99 zero-dependency leaf
+ * subpaths across 132 standalone per-leaf micro-bundles in `dist/leaves/<leaf>/`
+ * that require zero `@radix-ui/*` and zero `@base-ui/react` packages. Heavy
+ * optional-peer widgets remain isolated exclusively on their dedicated leaf
+ * subpaths (never re-exported from the root barrel):
  * - `@abeta.dev/ui/command`, `@abeta.dev/ui/combobox`, `@abeta.dev/ui/async-select` (`cmdk`)
  * - `@abeta.dev/ui/drawer` (`vaul`)
  * - `@abeta.dev/ui/calendar`, `@abeta.dev/ui/date-range-picker` (`react-day-picker`)

@@ -356,4 +356,111 @@ describe("COMPATIBILITY.md compiled-dist optional peer parity", () => {
       expect(typesVersionsMap[leaf]).toEqual([`./dist/leaves/${leaf}/index.d.ts`]);
     }
   });
+
+  it("exposes all 8 remaining Base UI overlay leaves with ONLY @base-ui/react optional peer (zero sonner/input-otp/resizable bleed)", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const remainingBaseUiOverlays = [
+      "./alert-dialog",
+      "./context-menu",
+      "./dropdown-menu",
+      "./hover-card",
+      "./menubar",
+      "./navigation-menu",
+      "./scroll-area",
+      "./sidebar",
+    ] as const;
+
+    for (const sub of remainingBaseUiOverlays) {
+      expect(UI_PKG.exports[sub], `Missing export ${sub} in packages/ui/package.json`).toBeDefined();
+      expect([...(tableMap.get(sub) ?? [])]).toEqual(["@base-ui/react"]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/dropdown-menu/index.js"));
+    if (hasCompiledDist) {
+      for (const sub of remainingBaseUiOverlays) {
+        const target = UI_PKG.exports[sub];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.types), optionalPeers),
+        ]);
+        expect([...actual], `${sub} must depend ONLY on @base-ui/react`).toEqual(["@base-ui/react"]);
+      }
+    }
+  });
+
+  it("isolates ./input-otp, ./resizable, and ./sonner strictly to their single respective optional peer", () => {
+    const compatMd = readFileSync(join(REPO_ROOT, "COMPATIBILITY.md"), "utf8");
+    const optionalPeers = new Set(
+      Object.entries(UI_PKG.peerDependenciesMeta ?? {})
+        .filter(([, meta]) => meta.optional === true)
+        .map(([name]) => name)
+    );
+    const tableMap = parseCompatibilitySubpathTable(compatMd, optionalPeers);
+
+    const isolatedWidgets = [
+      { subpath: "./input-otp", expectedPeer: "input-otp" },
+      { subpath: "./resizable", expectedPeer: "react-resizable-panels" },
+      { subpath: "./sonner", expectedPeer: "sonner" },
+    ] as const;
+
+    for (const { subpath, expectedPeer } of isolatedWidgets) {
+      expect(UI_PKG.exports[subpath], `Missing export ${subpath}`).toBeDefined();
+      expect([...(tableMap.get(subpath) ?? [])]).toEqual([expectedPeer]);
+    }
+
+    const hasCompiledDist = existsSync(join(UI_PKG_DIR, "dist/leaves/sonner/index.js"));
+    if (hasCompiledDist) {
+      for (const { subpath, expectedPeer } of isolatedWidgets) {
+        const target = UI_PKG.exports[subpath];
+        if (!target || typeof target === "string") continue;
+        const actual = new Set([
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.import.types), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.default), optionalPeers),
+          ...extractOptionalPeersFromFile(join(UI_PKG_DIR, target.require.types), optionalPeers),
+        ]);
+        expect([...actual], `${subpath} must isolate ONLY "${expectedPeer}"`).toEqual([expectedPeer]);
+      }
+    }
+  });
+
+  it("achieves 100% root-to-leaf export parity so no non-deprecated @abeta.dev/ui component requires importing the root barrel", () => {
+    const uiIndex = readFileSync(join(UI_PKG_DIR, "src/index.ts"), "utf8");
+    const foldedOrDeprecated = new Set([
+      "./navigation/sidebar-context", // re-exported by ./sidebar
+      "./navigation/sidebar-menu", // re-exported by ./sidebar
+      "./feedback/skeleton-list", // re-exported by ./skeleton
+      "./feedback/impersonation-banner", // @deprecated -> @abeta.dev/auth/impersonation-banner
+    ]);
+
+    const missingSubpaths: string[] = [];
+    const rootExportRe = /export\s+(?:\*|\{[^}]+\})\s+from\s+['"](\.[^'"]+)['"]/gs;
+    let match: RegExpExecArray | null;
+    while ((match = rootExportRe.exec(uiIndex)) !== null) {
+      const relMod = match[1] ?? "";
+      if (foldedOrDeprecated.has(relMod)) continue;
+      if (relMod === "./hooks/use-toast") {
+        if (!UI_PKG.exports["./hooks/use-toast"]) missingSubpaths.push("./hooks/use-toast");
+        continue;
+      }
+      const base = relMod.split("/").pop() ?? "";
+      const kebab = base.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+      const expectedSubpath = `./${kebab}`;
+      if (!UI_PKG.exports[expectedSubpath]) {
+        missingSubpaths.push(`${relMod} -> ${expectedSubpath}`);
+      }
+    }
+
+    expect(missingSubpaths, "All non-deprecated root exports must have standalone leaf subpaths").toEqual([]);
+  });
 });

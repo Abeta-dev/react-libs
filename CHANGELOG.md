@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/ui` (100% Leaf Export Parity — 132 Standalone Per-Leaf Micro-Bundles / 99 Zero-Dep Leaves):** Exposed 58 standalone per-leaf subpath exports under isolated `dist/leaves/<leaf>/` directories (zero relative sibling JS imports for scoped Tailwind CSS v4 `@source`) so no consumer ever has to import the `@abeta.dev/ui` root barrel: all 8 remaining Base UI overlays (`./alert-dialog`, `./context-menu`, `./dropdown-menu`, `./hover-card`, `./menubar`, `./navigation-menu`, `./scroll-area`, `./sidebar` exporting `SidebarProvider`, `useSidebar`, `Sidebar`, and `SidebarMenu*`), 7 Base UI composites (`./confirm-dialog`, `./create-entity-panel`, `./diagnostic-quiz`, `./filter-select`, `./language-toggle`, `./persona-dropdown`, `./role-empty-state`), 3 isolated single-peer widget leaves (`./input-otp`, `./resizable`, `./sonner` with drop-in `SonnerToaster`/`Sonner` aliases), and 40 zero-dependency UI leaves (`./active-filter-badge`, `./alert`, `./amount-summary-card`, `./banner`, `./bilingual-tooltip`, `./detail-grid`, `./empty`, `./file-upload`, `./image-viewer`, `./info-list`, `./kbd`, `./kpi-card`, `./line-items-card`, `./loading-state`, `./metric-ticker`, `./multi-select`, `./onboarding-notice`, `./onboarding-panel`, `./page-header`, `./pagination`, `./payment-ledger`, `./progress-ring`, `./quota-card`, `./reaction-bar`, `./search-field`, `./skill-tag-cloud`, `./spinner`, `./status-badge`, `./stepper`, `./timeline`, `./toaster`, `./typography`, `./workspace-banner`, `./checkpoint-runner`, `./match-score-gauge`, `./pipeline-kanban`, `./proof-of-work-card`, `./proof-of-work-certificate`, `./radar-sweep`, `./salary-range-display`). Enforced 100% root-to-leaf parity and per-leaf optional-peer isolation in `check:leaf-imports`, `compatibility-matrix.test.ts`, `leaf-overlay-isolation.test.tsx`, and packed consumer Fixtures 2, 3, and 5.
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

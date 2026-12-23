@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
+import type { SeparatorProps as BaseUiSeparatorProps } from "@base-ui/react/separator";
 import { Check, ChevronRight, Circle, Minus } from "lucide-react";
 
 import { cn } from "../lib/utils";
@@ -318,16 +319,17 @@ const ContextMenuLabel = React.forwardRef<HTMLDivElement, ContextMenuLabelProps>
 );
 ContextMenuLabel.displayName = "ContextMenuLabel";
 
-const ContextMenuSeparator = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <ContextMenuPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-border", className)}
-    {...props}
-  />
-));
+export type ContextMenuSeparatorProps = Omit<BaseUiSeparatorProps, "ref">;
+
+const ContextMenuSeparator = React.forwardRef<HTMLDivElement, ContextMenuSeparatorProps>(
+  ({ className, ...props }, ref) => (
+    <ContextMenuPrimitive.Separator
+      ref={ref}
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      {...props}
+    />
+  )
+);
 ContextMenuSeparator.displayName = "ContextMenuSeparator";
 
 const ContextMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (
