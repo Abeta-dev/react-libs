@@ -39,7 +39,7 @@ export default defineConfig({
 });
 ```
 
-Apply the three built-in `v0.40.0` same-origin isolation primitives inside your `/admin/` app:
+Apply the three built-in `v0.41.0` same-origin isolation primitives inside your `/admin/` app:
 
 - **Hydration-safe scoped Sidebar cookie**: `<SidebarProvider cookieName="admin_sidebar_state" cookiePath="/admin">` (RFC 6265 / RFC 6265bis validated; fail-closed on invalid config; auto `; Secure` over HTTPS; syncs cookie in `useEffect` for zero React 19 hydration mismatches).
 - **Subpath Web Push SW & scope-partitioned IDB**: copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js`, pass `serviceWorkerUrl: `${import.meta.env.BASE_URL}sw.js`` (`VapidPushAdapter` / `FcmPushAdapter` auto-infer & freeze `scope: "/admin/"`, partition IndexedDB under `device:/admin/`, persist subpath `apiBaseUrl`, and isolate notifications/tabs strictly to `/admin/*`; on a root `/` public SW, set `excludeScopePaths: ["/admin/"]` or `self.ABETA_PUSH_EXCLUDE_SCOPES = ["/admin/"]` and optionally `self.ABETA_PUSH_INCLUDE_UNCONTROLLED = false`).

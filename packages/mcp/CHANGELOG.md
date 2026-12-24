@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.41.0] - 2026-12-24
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.41.0`, indexing GA4 Consent Mode v2 & `loadGtagScript`, zero-dependency `FirebaseAnalyticsAdapter`, structural `AnalyticsEngineLike`, `@abeta.dev/push/sw` `parsePushPayload` (`go-app-kit` FCM HTTP v1 WebPush envelope parity), and `@abeta.dev/core` dwell/caret/country hardening.
+
 ## [0.40.0] - 2026-12-24
 
 ### Changed

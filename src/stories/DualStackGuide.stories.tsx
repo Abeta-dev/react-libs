@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 /**
  * Interactive visual reference for Next.js (Public/SEO/RSC) & Vite 5–8 (Internal/SSO/Subpath SPA)
- * dual-stack consumption of the @abeta.dev/* ecosystem (v0.40.0).
+ * dual-stack consumption of the @abeta.dev/* ecosystem (v0.41.0).
  */
 const meta = {
   title: 'Foundations & Docs/Vite & Next.js Dual-Stack Guide',
@@ -13,7 +13,7 @@ const meta = {
       description: {
         component:
           'How to run **Next.js App Router (Public/SEO/RSC)** and **Vite 5/6/7/8 (Internal/SSO SPA)** ' +
-          'from one universal `@abeta.dev/*` library (`v0.40.0`) with zero `next/*` runtime coupling, ' +
+          'from one universal `@abeta.dev/*` library (`v0.41.0`) with zero `next/*` runtime coupling, ' +
           'zero `-vite`/`-next` forks, 132 standalone per-leaf UI micro-bundles, `@abeta.dev/core/vite`, ' +
           'dual-portal cookie & subpath Service Worker isolation, and minimal JS/CSS budgets.',
       },
@@ -102,7 +102,7 @@ function DualStackGuideDoc() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill accent>v0.40.0</Pill>
+            <Pill accent>v0.41.0</Pill>
             <Pill>Next.js App Router (Public / SEO / RSC)</Pill>
             <Pill>Vite 5 / 6 / 7 / 8 (Internal / SSO SPA)</Pill>
             <Pill>@abeta.dev/core/vite</Pill>
@@ -181,7 +181,7 @@ function DualStackGuideDoc() {
 
         {/* How to Consume for Maximum Benefit */}
         <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground space-y-5">
-          <SectionHeading>How to Consume v0.40.0 for Maximum Benefit</SectionHeading>
+          <SectionHeading>How to Consume v0.41.0 for Maximum Benefit</SectionHeading>
 
           <CodeBlock label="1. Vite 5 / 6 / 7 / 8 — Zero-Warning Build Plugin (@abeta.dev/core/vite)">
 {`// vite.config.ts (works identically on Vite 5–7 Rollup and Vite 8 Rolldown + configEnvironment SSR)
