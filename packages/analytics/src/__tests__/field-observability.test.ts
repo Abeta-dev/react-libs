@@ -14,6 +14,8 @@ import {
   initAnalytics,
   getAnalyticsEngine,
   AnalyticsEngine,
+  GoogleAnalyticsAdapter,
+  FirebaseAnalyticsAdapter,
   type AnalyticsAdapter,
   type AnalyticsEvent,
   type TaxonomyEventName,
@@ -250,6 +252,103 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
         expect(events.map((e) => e.eventName)).toEqual(["post_reconsent"]);
       } finally {
         restoreProperty(document, "visibilityState", visDesc);
+      }
+    });
+
+    it("propagates AnalyticsEngine.setConsent(granted) to adapter.setConsent (GA4, Firebase, and isolated throwing/async adapters)", async () => {
+      const gtagSpy = vi.fn();
+      (window as unknown as { gtag?: unknown }).gtag = gtagSpy;
+      const setAnalyticsCollectionEnabled = vi.fn();
+      const onError = vi.fn();
+
+      const gaAdapter = new GoogleAnalyticsAdapter({ measurementId: "G-SYNC123" });
+      const fbAdapter = new FirebaseAnalyticsAdapter({
+        analytics: { id: "fb-1" },
+        analyticsSdk: {
+          logEvent: vi.fn(),
+          setAnalyticsCollectionEnabled,
+        },
+      });
+      const throwingAdapter: AnalyticsAdapter = {
+        name: "throwing_consent",
+        track: vi.fn(),
+        setConsent: vi.fn(() => {
+          throw new Error("sync consent boom");
+        }),
+      };
+      const asyncRejectAdapter: AnalyticsAdapter = {
+        name: "async_consent",
+        track: vi.fn(),
+        setConsent: vi.fn().mockRejectedValue(new Error("async consent boom")),
+      };
+
+      try {
+        const engine = initAnalytics({
+          adapters: [gaAdapter, fbAdapter, throwingAdapter, asyncRejectAdapter],
+          consentRequired: true,
+          autoTrackDom: false,
+          autoTrackPages: false,
+          onError,
+        });
+
+        // Pre-consent: zero adapter consent calls before explicit setConsent
+        expect(gtagSpy).not.toHaveBeenCalled();
+        expect(setAnalyticsCollectionEnabled).not.toHaveBeenCalled();
+
+        engine.setConsent(true);
+        expect(gtagSpy).toHaveBeenCalledWith("consent", "update", {
+          analytics_storage: "granted",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+        });
+        expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith({ id: "fb-1" }, true);
+        expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "sync consent boom" }));
+
+        await vi.waitFor(() => {
+          expect(onError).toHaveBeenCalledWith(
+            expect.objectContaining({ message: "async consent boom" })
+          );
+        });
+
+        engine.setConsent(false);
+        expect(gtagSpy).toHaveBeenLastCalledWith("consent", "update", {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+        });
+        expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith({ id: "fb-1" }, false);
+
+        // Dynamically added adapter after explicit consent syncs immediately (async firebase/analytics import pattern)
+        const lateSetCollection = vi.fn();
+        const lateFbAdapter = new FirebaseAnalyticsAdapter({
+          analytics: { id: "fb-late" },
+          analyticsSdk: { logEvent: vi.fn(), setAnalyticsCollectionEnabled: lateSetCollection },
+        });
+        engine.addAdapter(lateFbAdapter);
+        expect(lateSetCollection).toHaveBeenCalledWith({ id: "fb-late" }, false);
+
+        engine.setConsent(true);
+        const grantedLateSetCollection = vi.fn();
+        engine.addAdapter(
+          new FirebaseAnalyticsAdapter({
+            analytics: { id: "fb-late-granted" },
+            analyticsSdk: {
+              logEvent: vi.fn(),
+              setAnalyticsCollectionEnabled: grantedLateSetCollection,
+            },
+          })
+        );
+        expect(grantedLateSetCollection).toHaveBeenCalledWith({ id: "fb-late-granted" }, true);
+
+        // Destroyed engine must not initialize or notify adapters on subsequent setConsent calls
+        engine.destroy();
+        grantedLateSetCollection.mockClear();
+        engine.setConsent(false);
+        expect(grantedLateSetCollection).not.toHaveBeenCalled();
+      } finally {
+        delete (window as unknown as { gtag?: unknown }).gtag;
       }
     });
   });

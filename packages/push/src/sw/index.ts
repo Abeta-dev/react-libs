@@ -1,3 +1,4 @@
+import { parsePushPayload, type ParsePushPayloadOptions } from './payload-parser';
 import { hasPushControlChars, validateStrictHttpsPushEndpoint } from '../scope-url';
 import { urlBase64ToUint8Array } from '../support';
 import type { NotificationAction, PushPayload } from '../types';
@@ -35,7 +36,9 @@ export {
   DEFAULT_FOREGROUND_MESSAGE_TYPE,
   DEFAULT_RECEIPT_MESSAGE_TYPE,
   DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+  parsePushPayload,
 };
+export type { ParsePushPayloadOptions };
 export type {
   AttachWebPushHandlersOptions,
   ServiceWorkerScopeLike,
@@ -50,29 +53,6 @@ export type {
   SwWindowClientLike,
 } from './sw-relay';
 
-function parsePushPayload(event: SwPushEventLike): PushPayload {
-  if (!event.data) {
-    return { title: 'Notification', body: '' };
-  }
-  try {
-    const raw = event.data.json() as Partial<PushPayload>;
-    if (raw && typeof raw === 'object' && typeof raw.title === 'string') {
-      return {
-        ...raw,
-        title: raw.title,
-        body: typeof raw.body === 'string' ? raw.body : '',
-      };
-    }
-  } catch {
-    // Fallback to plain text payload below
-  }
-  try {
-    return { title: 'Notification', body: event.data.text() };
-  } catch {
-    return { title: 'Notification', body: '' };
-  }
-}
-
 function buildPushNotificationOptions(
   payload: PushPayload,
   clickPath: string,
@@ -80,14 +60,16 @@ function buildPushNotificationOptions(
   actionMap: Record<string, string>,
   swActions: Array<{ action: string; title: string }>,
   runtime: SwRelayRuntime,
-): NotificationOptions & { actions?: Array<{ action: string; title: string }> } {
+): NotificationOptions & { actions?: Array<{ action: string; title: string }>; image?: string } {
   const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
   const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;
+  const image = sanitizeNotificationAssetUrl(payload.imageUrl);
 
   return {
     body: payload.body,
     ...(icon ? { icon } : {}),
     ...(badge ? { badge } : {}),
+    ...(image ? { image } : {}),
     ...(payload.tag ? { tag: payload.tag } : {}),
     data: {
       clickPath,
@@ -148,7 +130,10 @@ function createPushHandler(
 ) {
   return (rawEvent: unknown) => {
     const event = rawEvent as SwPushEventLike;
-    const payload = parsePushPayload(event);
+    const payload = parsePushPayload(event, {
+      origin: runtime.origin,
+      scopePath: runtime.scopePath,
+    });
     const clickPath = sanitizeClickPath(
       payload.clickPath ?? payload.click_path,
       runtime.origin,

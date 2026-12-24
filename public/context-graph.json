@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1908,
-    "edges": 3035,
+    "nodes": 1919,
+    "edges": 3048,
     "ragChunks": 162,
     "deprecations": 7,
     "adrs": 7,
@@ -14843,7 +14843,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 64
+      "symbolCount": 75
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsAdapter",
@@ -14858,6 +14858,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsEngine",
       "type": "Symbol",
       "name": "AnalyticsEngine",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsEngineLike",
+      "type": "Symbol",
+      "name": "AnalyticsEngineLike",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -14981,9 +14990,45 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:FirebaseAnalyticsAdapter",
+      "type": "Symbol",
+      "name": "FirebaseAnalyticsAdapter",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:FirebaseAnalyticsLike",
+      "type": "Symbol",
+      "name": "FirebaseAnalyticsLike",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:GoogleAnalyticsAdapter",
       "type": "Symbol",
       "name": "GoogleAnalyticsAdapter",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:GoogleConsentState",
+      "type": "Symbol",
+      "name": "GoogleConsentState",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:GoogleConsentStatus",
+      "type": "Symbol",
+      "name": "GoogleConsentStatus",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -15251,6 +15296,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:isValidGtagMeasurementId",
+      "type": "Symbol",
+      "name": "isValidGtagMeasurementId",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:loadGtagScript",
+      "type": "Symbol",
+      "name": "loadGtagScript",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:observeWebVitals",
       "type": "Symbol",
       "name": "observeWebVitals",
@@ -15287,6 +15350,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:sanitizeGa4EventName",
+      "type": "Symbol",
+      "name": "sanitizeGa4EventName",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:sanitizeGa4Params",
+      "type": "Symbol",
+      "name": "sanitizeGa4Params",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "type": "Subpath",
       "package": "@abeta.dev/analytics",
@@ -15295,7 +15376,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 12
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsContextValue",
@@ -15998,7 +16079,7 @@
       "runtime": "service-worker",
       "rscSafe": false,
       "useClientRequired": false,
-      "symbolCount": 15
+      "symbolCount": 17
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_FOREGROUND_MESSAGE_TYPE",
@@ -16121,6 +16202,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:attachWebPushHandlers",
       "type": "Symbol",
       "name": "attachWebPushHandlers",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:parsePushPayload",
+      "type": "Symbol",
+      "name": "parsePushPayload",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push/sw",
       "runtime": "service-worker",
@@ -17082,7 +17172,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 25
+      "symbolCount": 26
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsAdapter",
@@ -17097,6 +17187,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsEngine",
       "type": "Symbol",
       "name": "AnalyticsEngine",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsEngineLike",
+      "type": "Symbol",
+      "name": "AnalyticsEngineLike",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/analytics",
       "runtime": "rsc-universal",
@@ -17255,7 +17354,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 11
+      "symbolCount": 12
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsContextValue",
@@ -31359,6 +31458,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsEngineLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsEvent",
       "relation": "exports_symbol"
     },
@@ -31424,7 +31528,27 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:FirebaseAnalyticsAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:FirebaseAnalyticsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:GoogleAnalyticsAdapter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:GoogleConsentState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:GoogleConsentStatus",
       "relation": "exports_symbol"
     },
     {
@@ -31574,6 +31698,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:isValidGtagMeasurementId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:loadGtagScript",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:observeWebVitals",
       "relation": "exports_symbol"
     },
@@ -31593,6 +31727,16 @@
       "relation": "exports_symbol"
     },
     {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:sanitizeGa4EventName",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:sanitizeGa4Params",
+      "relation": "exports_symbol"
+    },
+    {
       "source": "urn:abeta:pkg:@abeta.dev/analytics",
       "target": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "relation": "exports_subpath",
@@ -31601,6 +31745,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsContextValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsEngineLike",
       "relation": "exports_symbol"
     },
     {
@@ -32044,6 +32193,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/sw",
       "target": "urn:abeta:symbol:@abeta.dev/push:attachWebPushHandlers",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:parsePushPayload",
       "relation": "exports_symbol"
     },
     {
@@ -32683,6 +32837,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsEngineLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsEvent",
       "relation": "exports_symbol"
     },
@@ -32770,6 +32929,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsContextValue",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics/react",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsEngineLike",
       "relation": "exports_symbol"
     },
     {

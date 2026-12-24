@@ -1,6 +1,6 @@
 # @abeta.dev/analytics
 
-Zero-bloat behavioral analytics engine for Node.js, React Server Components, and React 18/19 clients — with pluggable adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`), automatic PII sanitization, offline batching queue, session tracking, and declarative React wrappers.
+Zero-bloat behavioral analytics engine for Node.js, React Server Components, and React 18/19 clients — with pluggable adapters (`ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `FirebaseAnalyticsAdapter`, `MixpanelAdapter`), Consent Mode v2 & `loadGtagScript`, automatic PII sanitization, offline batching queue, session tracking, and declarative React wrappers.
 
 ## Installation
 
@@ -14,8 +14,8 @@ npm install @abeta.dev/analytics
 
 | Import Path | Runtime | Exports |
 | :--- | :--- | :--- |
-| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
-| `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`, `useThrottledRoutePing` |
+| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `AnalyticsEngineLike`, `initAnalytics`, `getAnalyticsEngine`, `createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `isValidGtagMeasurementId`, `loadGtagScript`, `FirebaseAnalyticsAdapter`, `sanitizeGa4EventName`, `sanitizeGa4Params`, `MixpanelAdapter`, types |
+| `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `AnalyticsEngineLike`, `useAnalytics`, `TrackArea`, `PageViewTracker`, `useThrottledRoutePing` |
 
 ## Headless / Server / Node Usage
 
@@ -91,7 +91,7 @@ watchdog.recordApiRequest({ url: "/api/v1/items", method: "GET" });
 
 ## Field Observability Primitives
 
-- **Consent Gate:** `createConsentController({ storageKey, respectDoNotTrack })` (honoring DNT & Global Privacy Control) and `consentRequired` / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, `engine.subscribeConsent(...)`, and reactive `useAnalytics().consentGranted` / `hasConsent()` / `setConsent(true)`). Zero storage writes, DOM mutations, adapter `onInit`, or queue flushes occur before opt-in, and revoking consent clears buffered queues immediately.
+- **Consent Gate & Adapter Sync:** `createConsentController({ storageKey, respectDoNotTrack })` (honoring DNT & Global Privacy Control) and `consentRequired` / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, `engine.subscribeConsent(...)`, and reactive `useAnalytics().consentGranted` / `hasConsent()` / `setConsent(true)`). Zero storage writes, DOM mutations, adapter `onInit`, or queue flushes occur before opt-in, revoking consent clears buffered queues immediately, and `engine.setConsent(granted)` automatically invokes `adapter.setConsent?.(granted)` (e.g. GA4 Consent Mode v2 on `GoogleAnalyticsAdapter` and `setAnalyticsCollectionEnabled` on zero-dependency `FirebaseAnalyticsAdapter`). Use consent-gated, SSR-safe `loadGtagScript("G-...", { consentGranted })` to inject and deduplicate `gtag.js`.
 - **Typed Event Taxonomy:** `defineAnalyticsTaxonomy({ ... })` (validates canonical `snake_case` `<= 40` chars, returns frozen catalog) + `TaxonomyEventName<T>` + best-effort `createTypedTracker(sink)`.
 - **Zero-Dependency Core Web Vitals:** `WEB_VITAL_THRESHOLDS`, `rateWebVital(name, value)`, `observeWebVitals(onMetric)` (native `PerformanceObserver`, SSR-safe), and `createWebVitalsAnalyticsReporter(sink)` (compatible with both `observeWebVitals` and Next.js `useReportWebVitals`).
 - **Error Boundary Bridge:** `createErrorBoundaryReporter(sink, { area, scrubSecrets })` reuses secret/PII scrubbing across both `track` and `captureError` sinks without throwing.

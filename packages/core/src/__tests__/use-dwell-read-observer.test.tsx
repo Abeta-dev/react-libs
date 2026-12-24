@@ -303,4 +303,66 @@ describe("useDwellReadObserver (@abeta.dev/core/hooks)", () => {
     }
     expect(performance.now() - started).toBeLessThan(100);
   });
+
+  it("recovers focus state on visibilitychange after background-tab mount and on pageshow after bfcache pagehide without requiring a separate focus event", () => {
+    // Mount in background tab (hidden + unfocused)
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true,
+    });
+    const hasFocusSpy = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+
+    const onRead = vi.fn();
+    const { result } = renderHook(() => useDwellReadObserver({ onRead, dwellMs: 400 }));
+    const obs = MockIntersectionObserver.instances[0]!;
+    const el = document.createElement("div");
+
+    act(() => {
+      result.current.observe("bg-msg", el);
+      obs.emit(el, true, 1);
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(onRead).not.toHaveBeenCalled();
+
+    // User switches to tab: visibilitychange fires while hasFocus() is now true, WITHOUT a separate window focus event
+    hasFocusSpy.mockReturnValue(true);
+    act(() => {
+      setVisibilityState("visible");
+      vi.advanceTimersByTime(400);
+    });
+    expect(onRead).toHaveBeenCalledTimes(1);
+    expect(onRead).toHaveBeenCalledWith("bg-msg");
+
+    // Simulate bfcache lifecycle: pagehide marks unfocused, then pageshow restores visibility without window focus
+    const el2 = document.createElement("div");
+    act(() => {
+      result.current.observe("bfcache-msg", el2);
+      obs.emit(el2, true, 1);
+      window.dispatchEvent(new Event("pagehide"));
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(onRead).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new Event("pageshow"));
+      vi.advanceTimersByTime(400);
+    });
+    expect(onRead).toHaveBeenCalledTimes(2);
+    expect(onRead).toHaveBeenLastCalledWith("bfcache-msg");
+
+    // Fail-closed when document.hasFocus() throws in restricted frames
+    hasFocusSpy.mockImplementation(() => {
+      throw new Error("SecurityError: hasFocus blocked");
+    });
+    const el3 = document.createElement("div");
+    expect(() => {
+      act(() => {
+        result.current.observe("restricted-msg", el3);
+        obs.emit(el3, true, 1);
+        setVisibilityState("visible");
+        vi.advanceTimersByTime(1_000);
+      });
+    }).not.toThrow();
+    expect(onRead).toHaveBeenCalledTimes(2);
+  });
 });

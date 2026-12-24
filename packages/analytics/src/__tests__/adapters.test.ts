@@ -3,9 +3,23 @@ import {
   HttpAdapter,
   MixpanelAdapter,
   GoogleAnalyticsAdapter,
+  FirebaseAnalyticsAdapter,
   ConsoleAdapter,
+  isValidGtagMeasurementId,
+  loadGtagScript,
+  sanitizeGa4EventName,
+  sanitizeGa4Params,
 } from "../adapters";
 import type { AnalyticsEvent } from "../types";
+
+type GtagTestWindow = Window & {
+  gtag?: (command: string, ...args: unknown[]) => void;
+  dataLayer?: unknown[];
+};
+
+function gtagWin(): GtagTestWindow {
+  return window as unknown as GtagTestWindow;
+}
 
 function mockEvent(overrides: Partial<AnalyticsEvent> = {}): AnalyticsEvent {
   return {
@@ -43,6 +57,7 @@ describe("Analytics Adapters", () => {
     delete (window as unknown as { mixpanel?: unknown }).mixpanel;
     delete (window as unknown as { gtag?: unknown }).gtag;
     delete (window as unknown as { dataLayer?: unknown }).dataLayer;
+    document.querySelectorAll('script[src*="googletagmanager.com/gtag/js"]').forEach((el) => el.remove());
   });
 
   describe("HttpAdapter", () => {
@@ -257,7 +272,7 @@ describe("Analytics Adapters", () => {
   describe("GoogleAnalyticsAdapter", () => {
     it("delegates to window.gtag for event tracking", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-XYZ123" });
       adapter.track(mockEvent());
@@ -273,15 +288,17 @@ describe("Analytics Adapters", () => {
       );
 
       adapter.identify("usr-9", { role: "admin" });
-      expect(gtag).toHaveBeenCalledWith("set", {
-        user_id: "usr-9",
-        user_properties: { role: "admin" },
-      });
+      expect(gtag).toHaveBeenCalledWith("set", { user_id: "usr-9" });
+      expect(gtag).toHaveBeenCalledWith("set", "user_properties", { role: "admin" });
+
+      adapter.reset();
+      expect(gtag).toHaveBeenCalledWith("set", { user_id: null });
+      expect(gtag).toHaveBeenCalledWith("set", "user_properties", { role: null });
     });
 
     it("formats page_view payload correctly", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-PAGEVIEW" });
       adapter.track(
@@ -309,7 +326,7 @@ describe("Analytics Adapters", () => {
 
     it("falls back to component.id when component name is missing and handles undefined component", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.track(
@@ -345,23 +362,250 @@ describe("Analytics Adapters", () => {
       );
     });
 
-    it("falls back to window.dataLayer when window.gtag is not defined", () => {
-      const dataLayer: unknown[][] = [];
-      window.dataLayer = dataLayer;
+    it("falls back to window.dataLayer pushing native Arguments objects (gtag.js spec) when window.gtag is undefined", () => {
+      const dataLayer: unknown[] = [];
+      gtagWin().dataLayer = dataLayer;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-DATA-LAYER" });
       adapter.track(mockEvent());
 
       expect(dataLayer).toHaveLength(1);
-      expect(dataLayer[0]?.[0]).toBe("event");
-      expect(dataLayer[0]?.[1]).toBe("button_click");
+      expect(Array.isArray(dataLayer[0])).toBe(false);
+      expect(Object.prototype.toString.call(dataLayer[0])).toBe("[object Arguments]");
+      const firstArgs = Array.from(dataLayer[0] as IArguments);
+      expect(firstArgs[0]).toBe("event");
+      expect(firstArgs[1]).toBe("button_click");
 
-      adapter.identify("usr_dl");
-      expect(dataLayer[1]?.[0]).toBe("set");
+      adapter.identify("usr_dl", { tier: "pro" });
+      expect(Object.prototype.toString.call(dataLayer[1])).toBe("[object Arguments]");
+      expect(Array.from(dataLayer[1] as IArguments)).toEqual(["set", { user_id: "usr_dl" }]);
+      expect(Object.prototype.toString.call(dataLayer[2])).toBe("[object Arguments]");
+      expect(Array.from(dataLayer[2] as IArguments)).toEqual([
+        "set",
+        "user_properties",
+        { tier: "pro" },
+      ]);
 
       adapter.reset();
-      expect(dataLayer[2]?.[0]).toBe("set");
-      expect(dataLayer[2]?.[1]).toEqual({ user_id: null });
+      expect(Array.from(dataLayer[3] as IArguments)).toEqual(["set", { user_id: null }]);
+      expect(Array.from(dataLayer[4] as IArguments)).toEqual([
+        "set",
+        "user_properties",
+        { tier: null },
+      ]);
+
+      // Subsequent reset does not re-emit cleared user_properties
+      adapter.reset();
+      expect(dataLayer).toHaveLength(6);
+      expect(Array.from(dataLayer[5] as IArguments)).toEqual(["set", { user_id: null }]);
+    });
+
+    it("supports Consent Mode v2 updates and optional consentMode/includeAdConsent flags", () => {
+      const gtag = vi.fn();
+      gtagWin().gtag = gtag;
+
+      const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-CONSENT1" });
+      adapter.setConsent(true);
+      expect(gtag).toHaveBeenCalledWith("consent", "update", {
+        analytics_storage: "granted",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      });
+
+      adapter.setConsent(false);
+      expect(gtag).toHaveBeenCalledWith("consent", "update", {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      });
+
+      // includeAdConsent toggles ad signals together with analytics_storage
+      const adAdapter = new GoogleAnalyticsAdapter({
+        measurementId: "G-CONSENT2",
+        includeAdConsent: true,
+      });
+      adAdapter.setConsent(true);
+      expect(gtag).toHaveBeenLastCalledWith("consent", "update", {
+        analytics_storage: "granted",
+        ad_storage: "granted",
+        ad_user_data: "granted",
+        ad_personalization: "granted",
+      });
+
+      // consentMode: false suppresses Consent Mode v2 updates
+      gtag.mockClear();
+      const disabledAdapter = new GoogleAnalyticsAdapter({ consentMode: false });
+      disabledAdapter.setConsent(true);
+      disabledAdapter.setConsent(false);
+      expect(gtag).not.toHaveBeenCalled();
+    });
+
+    it("strips forbidden prototype keys in identify(userId, traits) and track(event) and prevents send_to spoofing", () => {
+      const gtag = vi.fn();
+      gtagWin().gtag = gtag;
+
+      const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-PRIMARY1" });
+      const hostileTraits = JSON.parse(
+        '{"__proto__":"evil","constructor":"evil","plan":"growth","old_prop":null}'
+      ) as Record<string, unknown>;
+      adapter.identify("usr_safe", { old_prop: "v1" });
+      adapter.identify("usr_safe", hostileTraits);
+
+      expect(gtag).toHaveBeenCalledWith("set", { user_id: "usr_safe" });
+      expect(gtag).toHaveBeenCalledWith("set", "user_properties", {
+        plan: "growth",
+        old_prop: null,
+      });
+
+      // Reset should only clear remaining active tracked keys (old_prop was already nulled)
+      adapter.reset();
+      expect(gtag).toHaveBeenLastCalledWith("set", "user_properties", { plan: null });
+
+      const hostileMeta = JSON.parse(
+        '{"__proto__":"evil","constructor":"evil","send_to":"G-ATTACKER","ok":1}'
+      ) as Record<string, unknown>;
+      adapter.track(mockEvent({ metadata: hostileMeta }));
+      const trackCallPayload = gtag.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+      expect(trackCallPayload.send_to).toBe("G-PRIMARY1");
+      expect(trackCallPayload.ok).toBe(1);
+      expect(Object.hasOwn(trackCallPayload, "__proto__")).toBe(false);
+      expect(Object.hasOwn(trackCallPayload, "constructor")).toBe(false);
+
+      // Without measurementId, send_to is omitted rather than undefined
+      const bareAdapter = new GoogleAnalyticsAdapter();
+      bareAdapter.track(mockEvent({ eventName: "page_view" }));
+      const pageViewPayload = gtag.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+      expect("send_to" in pageViewPayload).toBe(false);
+    });
+
+    it("validates Google measurement IDs and loads/deduplicates gtag.js with consent gate", async () => {
+      expect(isValidGtagMeasurementId("G-ABC123XYZ")).toBe(true);
+      expect(isValidGtagMeasurementId("GT-9988AA")).toBe(true);
+      expect(isValidGtagMeasurementId("AW-123456789")).toBe(true);
+      expect(isValidGtagMeasurementId("UA-12345-1")).toBe(false);
+      expect(isValidGtagMeasurementId("G-abc123")).toBe(false);
+      expect(isValidGtagMeasurementId("G-ABC&evil=1")).toBe(false);
+      expect(isValidGtagMeasurementId("")).toBe(false);
+
+      await expect(loadGtagScript("bad-id")).rejects.toThrow(RangeError);
+      await expect(loadGtagScript("G-ABC<script>")).rejects.toThrow(RangeError);
+
+      // Consent denied -> zero script tags and zero dataLayer mutation
+      expect(await loadGtagScript("G-DENIED1", { consentGranted: false })).toBe(false);
+      expect(document.querySelectorAll('script[src*="googletagmanager.com/gtag/js"]')).toHaveLength(0);
+      expect(gtagWin().dataLayer).toBeUndefined();
+
+      // Consent granted -> injects single script, sets nonce, pushes native Arguments entries
+      const firstLoad = loadGtagScript("G-LOAD123", {
+        consentGranted: true,
+        nonce: "csp-nonce-42",
+        config: { debug_mode: true },
+      });
+      const concurrentLoad = loadGtagScript("G-LOAD123", { consentGranted: true });
+
+      const scripts = document.querySelectorAll('script[src*="googletagmanager.com/gtag/js"]');
+      expect(scripts).toHaveLength(1);
+      const scriptEl = scripts[0] as HTMLScriptElement;
+      expect(scriptEl.src).toBe("https://www.googletagmanager.com/gtag/js?id=G-LOAD123");
+      expect(scriptEl.async).toBe(true);
+      expect(scriptEl.nonce).toBe("csp-nonce-42");
+
+      // DataLayer received consent default, js, and config as genuine Arguments objects
+      expect(Array.isArray(gtagWin().dataLayer)).toBe(true);
+      expect(gtagWin().dataLayer).toHaveLength(3);
+      for (const entry of gtagWin().dataLayer ?? []) {
+        expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
+      }
+      expect(Array.from(gtagWin().dataLayer?.[0] as IArguments)[0]).toBe("consent");
+      expect(Array.from(gtagWin().dataLayer?.[1] as IArguments)[0]).toBe("js");
+      expect(Array.from(gtagWin().dataLayer?.[2] as IArguments)).toEqual([
+        "config",
+        "G-LOAD123",
+        { send_page_view: false, debug_mode: true },
+      ]);
+
+      scriptEl.dispatchEvent(new Event("load"));
+      expect(await firstLoad).toBe(true);
+      expect(await concurrentLoad).toBe(true);
+
+      // Subsequent call reuses existing script without appending another
+      expect(await loadGtagScript("G-LOAD123")).toBe(true);
+      expect(document.querySelectorAll('script[src*="googletagmanager.com/gtag/js"]')).toHaveLength(1);
+
+      // Failed script load resolves false and cleans up element so retry is possible
+      const failPromise = loadGtagScript("AW-99999");
+      const awScript = document.querySelector(
+        'script[src="https://www.googletagmanager.com/gtag/js?id=AW-99999"]'
+      ) as HTMLScriptElement;
+      expect(awScript).not.toBeNull();
+      awScript.dispatchEvent(new Event("error"));
+      expect(await failPromise).toBe(false);
+      expect(
+        document.querySelector('script[src="https://www.googletagmanager.com/gtag/js?id=AW-99999"]')
+      ).toBeNull();
+
+      // Full Consent Mode v2 options + dynamic window.dataLayer reassignment safety
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+      const cmv2Promise = loadGtagScript("GT-CMV2TEST", {
+        consentGranted: true,
+        includeAdConsent: true,
+        waitForUpdateMs: 500,
+        adsDataRedaction: true,
+        urlPassthrough: true,
+        sendPageView: true,
+        config: { send_page_view: false, debug_mode: true },
+      });
+      const cmv2Script = document.querySelector(
+        'script[src="https://www.googletagmanager.com/gtag/js?id=GT-CMV2TEST"]'
+      ) as HTMLScriptElement;
+      expect(cmv2Script).not.toBeNull();
+      const entries = (gtagWin().dataLayer ?? []).map((e) => Array.from(e as IArguments));
+      expect(entries[0]).toEqual([
+        "consent",
+        "default",
+        {
+          analytics_storage: "granted",
+          ad_storage: "granted",
+          ad_user_data: "granted",
+          ad_personalization: "granted",
+          wait_for_update: 500,
+        },
+      ]);
+      expect(entries[1]).toEqual(["set", "ads_data_redaction", true]);
+      expect(entries[2]).toEqual(["set", "url_passthrough", true]);
+      expect(entries[4]).toEqual([
+        "config",
+        "GT-CMV2TEST",
+        { debug_mode: true, send_page_view: true },
+      ]);
+      // Reassigning window.dataLayer does not leave window.gtag pointing to a stale array
+      const freshLayer: unknown[] = [];
+      gtagWin().dataLayer = freshLayer;
+      gtagWin().gtag?.("event", "after_reset", { ok: true });
+      expect(freshLayer).toHaveLength(1);
+      cmv2Script.dispatchEvent(new Event("load"));
+      expect(await cmv2Promise).toBe(true);
+
+      // Missing document.head & document.documentElement returns false with zero window.gtag/dataLayer mutation
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+      const headDesc = Object.getOwnPropertyDescriptor(document, "head");
+      const docElDesc = Object.getOwnPropertyDescriptor(document, "documentElement");
+      Object.defineProperty(document, "head", { configurable: true, get: () => null });
+      Object.defineProperty(document, "documentElement", { configurable: true, get: () => null });
+      try {
+        expect(await loadGtagScript("G-NODOM123")).toBe(false);
+        expect(gtagWin().gtag).toBeUndefined();
+        expect(gtagWin().dataLayer).toBeUndefined();
+      } finally {
+        if (headDesc) Object.defineProperty(document, "head", headDesc);
+        else Reflect.deleteProperty(document, "head");
+        if (docElDesc) Object.defineProperty(document, "documentElement", docElDesc);
+        else Reflect.deleteProperty(document, "documentElement");
+      }
     });
 
     it("gracefully does nothing when neither gtag nor dataLayer is available", () => {
@@ -373,7 +617,7 @@ describe("Analytics Adapters", () => {
 
     it("tracks multiple events through trackBatch", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.trackBatch([mockEvent(), mockEvent()]);
@@ -382,11 +626,174 @@ describe("Analytics Adapters", () => {
 
     it("resets user identity by setting user_id to null", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.reset();
       expect(gtag).toHaveBeenCalledWith("set", { user_id: null });
+    });
+  });
+
+  describe("FirebaseAnalyticsAdapter", () => {
+    it("sanitizes GA4 event names and params safely", () => {
+      expect(sanitizeGa4EventName("button_click")).toBe("button_click");
+      expect(sanitizeGa4EventName("Checkout-Submitted! #1")).toBe("Checkout_Submitted_1");
+      expect(sanitizeGa4EventName("123_launch")).toBe("e_123_launch");
+      expect(sanitizeGa4EventName("firebase_custom")).toBe("custom_firebase_custom");
+      expect(sanitizeGa4EventName("ga_session")).toBe("custom_ga_session");
+      expect(sanitizeGa4EventName("___")).toBe("custom_event");
+      expect(sanitizeGa4EventName("a".repeat(60))).toHaveLength(40);
+
+      const circular: Record<string, unknown> = { ok: true };
+      circular.self = circular;
+      const toJsonUndefined = { toJSON: () => undefined };
+      const throwingObj = Object.defineProperty({}, "boom", {
+        enumerable: true,
+        get() {
+          throw new Error("hostile getter");
+        },
+      });
+      const hostile = JSON.parse('{"__proto__":"bad","constructor":"bad","valid":"yes"}') as Record<
+        string,
+        unknown
+      >;
+      expect(sanitizeGa4Params(null as unknown as Record<string, unknown>)).toEqual({});
+      expect(sanitizeGa4Params([] as unknown as Record<string, unknown>)).toEqual({});
+      const sanitized = sanitizeGa4Params({
+        ...hostile,
+        "1count": 5,
+        nanVal: Number.NaN,
+        undefVal: undefined,
+        nullVal: null,
+        big: 9007199254740993n,
+        circ: circular,
+        undefJson: toJsonUndefined,
+        throwing: throwingObj,
+        longText: "x".repeat(150),
+        page_location: "https://example.com/" + "a".repeat(200),
+      });
+      expect(sanitized.valid).toBe("yes");
+      expect(sanitized.p_1count).toBe(5);
+      expect(sanitized.big).toBe("9007199254740993");
+      expect(typeof sanitized.circ).toBe("string");
+      expect("undefJson" in sanitized).toBe(false);
+      expect("throwing" in sanitized).toBe(false);
+      expect((sanitized.longText as string).length).toBe(100);
+      expect((sanitized.page_location as string).length).toBe(220);
+      expect("nanVal" in sanitized).toBe(false);
+      expect("undefVal" in sanitized).toBe(false);
+      expect("nullVal" in sanitized).toBe(false);
+      expect(Object.hasOwn(sanitized, "__proto__")).toBe(false);
+    });
+
+    it("maps page_view, track, trackBatch, identify, reset, and setConsent via injected firebase/analytics SDK", () => {
+      const analyticsInstance = { app: "storefront-web" };
+      const logEvent = vi.fn();
+      const setUserId = vi.fn();
+      const setUserProperties = vi.fn();
+      const setAnalyticsCollectionEnabled = vi.fn();
+
+      const adapter = new FirebaseAnalyticsAdapter({
+        analytics: analyticsInstance,
+        analyticsSdk: {
+          logEvent,
+          setUserId,
+          setUserProperties,
+          setAnalyticsCollectionEnabled,
+        },
+      });
+
+      adapter.track(
+        mockEvent({
+          eventName: "page_view",
+          page: {
+            url: "https://shop.example.com/deals",
+            path: "/deals",
+            title: "Deals",
+            referrer: "",
+          },
+        })
+      );
+      expect(logEvent).toHaveBeenCalledWith(
+        analyticsInstance,
+        "page_view",
+        expect.objectContaining({
+          page_location: "https://shop.example.com/deals",
+          page_path: "/deals",
+          page_title: "Deals",
+          page_id: "pg-1",
+          session_id: "sess-1",
+        })
+      );
+
+      adapter.track(mockEvent({ eventName: "Deal-Card Clicked!" }));
+      expect(logEvent).toHaveBeenLastCalledWith(
+        analyticsInstance,
+        "Deal_Card_Clicked",
+        expect.objectContaining({
+          event_category: "button",
+          event_label: "Submit",
+          component_id: "cmp-1",
+          key: "value",
+        })
+      );
+
+      adapter.trackBatch([mockEvent({ eventId: "b1" }), mockEvent({ eventId: "b2" })]);
+      expect(logEvent).toHaveBeenCalledTimes(4);
+
+      adapter.identify("usr_42", {
+        plan: "enterprise",
+        "123_tier": 3,
+        long_prop_name_exceeding_24_chars: "v".repeat(50),
+      });
+      expect(setUserId).toHaveBeenCalledWith(analyticsInstance, "usr_42");
+      expect(setUserProperties).toHaveBeenCalledWith(analyticsInstance, {
+        plan: "enterprise",
+        p_123_tier: "3",
+        long_prop_name_exceeding: "v".repeat(36),
+      });
+
+      adapter.reset();
+      expect(setUserId).toHaveBeenLastCalledWith(analyticsInstance, null);
+      expect(setUserProperties).toHaveBeenLastCalledWith(analyticsInstance, {
+        plan: null,
+        p_123_tier: null,
+        long_prop_name_exceeding: null,
+      });
+
+      adapter.setConsent(true);
+      expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(analyticsInstance, true);
+      adapter.setConsent(false);
+      expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(analyticsInstance, false);
+
+      // Tracks >25 cumulative user properties across multiple identify calls and drops explicitly nulled keys
+      setUserProperties.mockClear();
+      const firstBatch: Record<string, string> = {};
+      for (let i = 1; i <= 20; i += 1) firstBatch[`k_${i}`] = `v_${i}`;
+      const secondBatch: Record<string, string | null> = {};
+      for (let i = 21; i <= 30; i += 1) secondBatch[`k_${i}`] = `v_${i}`;
+      secondBatch.k_1 = null;
+      adapter.identify("usr_many", firstBatch);
+      adapter.identify("usr_many", secondBatch);
+      adapter.reset();
+      const clearedCall = setUserProperties.mock.calls.at(-1)?.[1] as Record<string, null>;
+      expect(Object.keys(clearedCall)).toHaveLength(29);
+      expect("k_1" in clearedCall).toBe(false);
+      expect(clearedCall.k_30).toBeNull();
+    });
+
+    it("handles minimal FirebaseAnalyticsLike SDK with only logEvent gracefully", () => {
+      const logEvent = vi.fn();
+      const adapter = new FirebaseAnalyticsAdapter({
+        analytics: {},
+        analyticsSdk: { logEvent },
+      });
+
+      expect(() => adapter.identify("u1", { role: "member" })).not.toThrow();
+      expect(() => adapter.reset()).not.toThrow();
+      expect(() => adapter.setConsent(true)).not.toThrow();
+      adapter.track(mockEvent());
+      expect(logEvent).toHaveBeenCalledTimes(1);
     });
   });
 

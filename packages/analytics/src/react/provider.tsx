@@ -1,10 +1,17 @@
 import * as React from "react";
-import { getAnalyticsEngine, initAnalytics, AnalyticsEngine } from "../engine";
+import { getAnalyticsEngine, initAnalytics } from "../engine";
 import { safeJsonStringify } from "../error-watchdog-scrub";
-import type { AnalyticsConfig, AnalyticsEvent, PageContext } from "../types";
+import type {
+  AnalyticsConfig,
+  AnalyticsEngineLike,
+  AnalyticsEvent,
+  PageContext,
+} from "../types";
+
+export type { AnalyticsEngineLike };
 
 export interface AnalyticsContextValue {
-  engine: AnalyticsEngine | null;
+  engine: AnalyticsEngineLike | null;
   track: (eventName: string, metadata?: Record<string, unknown>) => AnalyticsEvent | undefined;
   trackPageView: (
     page?: Partial<PageContext>,
@@ -31,15 +38,15 @@ const NOOP_ANALYTICS_CONTEXT: AnalyticsContextValue = Object.freeze({
   setConsent: () => undefined,
 });
 
-const FALLBACK_CONTEXT_CACHE = new WeakMap<AnalyticsEngine, AnalyticsContextValue>();
+const FALLBACK_CONTEXT_CACHE = new WeakMap<AnalyticsEngineLike, AnalyticsContextValue>();
 
 const AnalyticsContext = React.createContext<AnalyticsContextValue | null>(null);
 
 export interface AnalyticsProviderProps {
   children: React.ReactNode;
-  config?: AnalyticsConfig;
-  engine?: AnalyticsEngine;
-  onError?: (err: unknown) => void;
+  config?: AnalyticsConfig | undefined;
+  engine?: AnalyticsEngineLike | undefined;
+  onError?: ((err: unknown) => void) | undefined;
 }
 
 /* eslint-disable security/detect-object-injection */
@@ -101,14 +108,14 @@ export function AnalyticsProvider({
   onError,
 }: AnalyticsProviderProps) {
   // Never call initAnalytics() or read global singletons during SSR/render; initialize client-only in useEffect.
-  const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngine | null>(
+  const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngineLike | null>(
     () => externalEngine ?? null
   );
   const [consentGranted, setConsentGranted] = React.useState<boolean>(
     () => externalEngine?.hasConsent() ?? false
   );
 
-  const activeEngineRef = React.useRef<AnalyticsEngine | null>(externalEngine ?? null);
+  const activeEngineRef = React.useRef<AnalyticsEngineLike | null>(externalEngine ?? null);
   const onErrorRef = React.useRef(onError || config?.onError);
 
   React.useEffect(() => {

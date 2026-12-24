@@ -74,13 +74,18 @@ function markIdRead(readIds: Set<string>, id: string): void {
 
 function readInitialFocusState(): boolean {
   if (typeof document === "undefined") return false;
-  return typeof document.hasFocus === "function" ? document.hasFocus() : true;
+  if (typeof document.hasFocus !== "function") return true;
+  try {
+    return document.hasFocus();
+  } catch {
+    return false;
+  }
 }
 
 function isEnvironmentReadable(windowFocused: boolean): boolean {
   if (!windowFocused || typeof document === "undefined") return false;
   if (document.visibilityState !== "visible") return false;
-  return typeof document.hasFocus === "function" ? document.hasFocus() : true;
+  return readInitialFocusState();
 }
 
 type DwellTimerMap = Map<string, ReturnType<typeof globalThis.setTimeout>>;
@@ -230,7 +235,9 @@ function useDwellObserverLifecycle(
     registry.observer = observer;
     reobserveAllUnread(registry);
 
-    const onVisibility = () => gate.syncEnvironment();
+    const onVisibility = () => {
+      gate.setWindowFocused(readInitialFocusState());
+    };
     const onFocus = () => gate.setWindowFocused(true);
     const onBlur = () => gate.setWindowFocused(false);
 

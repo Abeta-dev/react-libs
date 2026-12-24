@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { FcmPushAdapter } from '../fcm/index';
 import { validateSafePushHttpsUrl } from '../idb-meta';
 import { validateStrictHttpsPushEndpoint } from '../scope-url';
-import { attachWebPushHandlers, DEFAULT_FOREGROUND_MESSAGE_TYPE, type ServiceWorkerScopeLike } from '../sw/index';
+import {
+  attachWebPushHandlers,
+  DEFAULT_FOREGROUND_MESSAGE_TYPE,
+  parsePushPayload,
+  type ServiceWorkerScopeLike,
+} from '../sw/index';
 import { sanitizeNotificationAssetUrl } from '../sw/scope-security';
 import type { PushPayload } from '../types';
 
@@ -986,5 +991,306 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
       imageUrl: 'https://cdn.example.com/banners/hero.png?w=600',
     });
     off();
+  });
+
+  it('parsePushPayload and attachWebPushHandlers normalize both flat W3C JSON and FCM HTTP v1 envelopes without falling back to raw JSON text', async () => {
+    const fcmEnvelope = {
+      notification: {
+        title: 'Deal Approved',
+        body: 'Your featured offer is live',
+        icon: '/icons/offer-192.png',
+        badge: '/icons/offer-72.png',
+        image: 'https://cdn.example.com/deals/hero.webp',
+        tag: 'deal-42',
+      },
+      data: {
+        clickPath: '/deals/42',
+        notificationId: 'ntf_fcm_42',
+        category: 'deals',
+        receiptToken: 'rcpt_tok_42',
+        badgeCount: '5',
+      },
+      fcmOptions: {
+        link: 'https://app.example.com/deals/42-fallback',
+      },
+    };
+
+    const parsedFcm = parsePushPayload(
+      {
+        data: {
+          json: () => fcmEnvelope,
+          text: () => JSON.stringify(fcmEnvelope),
+        },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', scopePath: '/' },
+    );
+
+    expect(parsedFcm).toMatchObject({
+      title: 'Deal Approved',
+      body: 'Your featured offer is live',
+      iconUrl: '/icons/offer-192.png',
+      badgeUrl: '/icons/offer-72.png',
+      imageUrl: 'https://cdn.example.com/deals/hero.webp',
+      tag: 'deal-42',
+      clickPath: '/deals/42',
+      notificationId: 'ntf_fcm_42',
+      category: 'deals',
+      receiptToken: 'rcpt_tok_42',
+      badgeCount: 5,
+    });
+
+    // fcmOptions.link is used when data.clickPath is absent and validated against origin/scope
+    const linkOnlyEnvelope = {
+      notification: { title: 'Link Fallback', body: 'Open via fcmOptions' },
+      data: { notificationId: 'ntf_link_1', badgeCount: '0' },
+      fcmOptions: { link: 'https://app.example.com/inbox/9?tab=new' },
+    };
+    const parsedLinkOnly = parsePushPayload(
+      {
+        data: { json: () => linkOnlyEnvelope, text: () => JSON.stringify(linkOnlyEnvelope) },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', scopePath: '/' },
+    );
+    expect(parsedLinkOnly.clickPath).toBe('/inbox/9?tab=new');
+    expect(parsedLinkOnly.badgeCount).toBe(0);
+
+    // Unsafe asset URLs & open redirects inside FCM envelopes are stripped fail-closed
+    const unsafeFcmEnvelope = {
+      notification: {
+        title: 'Unsafe FCM Envelope',
+        body: 'Sanitize me',
+        icon: '/icons/evil.svg',
+        badge: 'javascript:alert(1)',
+        image: 'http://cdn.example.com/unsafe.png',
+      },
+      data: {
+        clickPath: 'https://evil.example/phish',
+        badgeCount: 'not-a-number',
+      },
+      fcmOptions: { link: '//evil.example/hijack' },
+    };
+    const parsedUnsafe = parsePushPayload(
+      {
+        data: { json: () => unsafeFcmEnvelope, text: () => JSON.stringify(unsafeFcmEnvelope) },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', scopePath: '/' },
+    );
+    expect(parsedUnsafe.title).toBe('Unsafe FCM Envelope');
+    expect(parsedUnsafe.body).toBe('Sanitize me');
+    expect(parsedUnsafe).not.toHaveProperty('iconUrl');
+    expect(parsedUnsafe).not.toHaveProperty('badgeUrl');
+    expect(parsedUnsafe).not.toHaveProperty('imageUrl');
+    expect(parsedUnsafe).not.toHaveProperty('clickPath');
+    expect(parsedUnsafe).not.toHaveProperty('badgeCount');
+
+    // Data-only FCM envelope and plain-text non-JSON fallback both work cleanly
+    const dataOnly = parsePushPayload({
+      data: {
+        json: () => ({ data: { title: 'Silent Data', body: 'Updated', clickPath: '/sync' } }),
+        text: () => '{"data":{}}',
+      },
+      waitUntil: () => undefined,
+    });
+    expect(dataOnly).toMatchObject({ title: 'Silent Data', body: 'Updated', clickPath: '/sync' });
+
+    const plainText = parsePushPayload({
+      data: {
+        json: () => {
+          throw new SyntaxError('not json');
+        },
+        text: () => 'Plain text alert',
+      },
+      waitUntil: () => undefined,
+    });
+    expect(plainText).toEqual({ title: 'Notification', body: 'Plain text alert' });
+
+    // End-to-end attachWebPushHandlers + templates/sw.js with FCM HTTP v1 envelope
+    const listeners = new Map<string, (e: unknown) => void>();
+    const showNotification = vi.fn(async () => undefined);
+    const posted: Array<{ type?: string; payload?: Record<string, unknown> }> = [];
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.example.com' },
+      registration: { scope: 'https://app.example.com/', showNotification },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.example.com/deals',
+            focused: true,
+            visibilityState: 'visible',
+            focus: vi.fn(async () => ({}) as never),
+            postMessage: (msg: unknown) =>
+              posted.push(msg as { type?: string; payload?: Record<string, unknown> }),
+          },
+        ]),
+        openWindow: vi.fn(async () => null),
+      },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+    };
+    const detach = attachWebPushHandlers(swSelf, { indexedDB: null });
+    const waits: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: { json: () => fcmEnvelope, text: () => JSON.stringify(fcmEnvelope) },
+      waitUntil: (p: Promise<unknown>) => waits.push(p),
+    });
+    await Promise.all(waits);
+    detach();
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'Deal Approved',
+      expect.objectContaining({
+        body: 'Your featured offer is live',
+        icon: '/icons/offer-192.png',
+        badge: '/icons/offer-72.png',
+        image: 'https://cdn.example.com/deals/hero.webp',
+        tag: 'deal-42',
+        data: expect.objectContaining({
+          clickPath: '/deals/42',
+          eventId: 'ntf_fcm_42',
+          category: 'deals',
+        }),
+      }),
+    );
+    const fgMsg = posted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(fgMsg?.payload).toMatchObject({
+      title: 'Deal Approved',
+      body: 'Your featured offer is live',
+      clickPath: '/deals/42',
+      badgeCount: 5,
+      receiptToken: 'rcpt_tok_42',
+    });
+
+    // Verify templates/sw.js parity with FCM HTTP v1 envelope
+    const tplHarness = createSwTemplateHarness('https://app.example.com/');
+    const tplOpts = (await tplHarness.dispatchPush(fcmEnvelope)) as Record<string, unknown>;
+    expect(tplHarness.showNotification.mock.calls.at(-1)?.[0]).toBe('Deal Approved');
+    expect(tplOpts).toMatchObject({
+      body: 'Your featured offer is live',
+      icon: '/icons/offer-192.png',
+      badge: '/icons/offer-72.png',
+      image: 'https://cdn.example.com/deals/hero.webp',
+      tag: 'deal-42',
+      data: expect.objectContaining({
+        clickPath: '/deals/42',
+        eventId: 'ntf_fcm_42',
+        category: 'deals',
+      }),
+    });
+
+    // Cross-repo parity with go-app-kit#89 webpush.notification + webpush.fcm_options.link + data.v="1"
+    const goAppKitWebPushEnvelope = {
+      notification: { title: 'Generic Title', body: 'Generic Body', image: '' },
+      webpush: {
+        notification: {
+          title: 'Order Dispatched',
+          body: 'Your order is on the way.',
+          icon: 'https://cdn.example.com/icon-192.png',
+          badge: '/icons/badge-72.png',
+          image: 'https://cdn.example.com/order-hero.png',
+          tag: '  ord-1  ',
+        },
+        fcm_options: { link: '/orders/ord-1' },
+      },
+      data: {
+        v: '1',
+        notificationId: ' n-fcm-1 ',
+        category: 'system',
+        priority: 'HIGH',
+        receiptToken: 'rcpt-1',
+        badgeCount: '5',
+      },
+    };
+    const parsedGoAppKit = parsePushPayload(
+      {
+        data: { json: () => goAppKitWebPushEnvelope, text: () => JSON.stringify(goAppKitWebPushEnvelope) },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', scopePath: '/' },
+    );
+    expect(parsedGoAppKit).toMatchObject({
+      v: 1,
+      title: 'Order Dispatched',
+      body: 'Your order is on the way.',
+      iconUrl: 'https://cdn.example.com/icon-192.png',
+      badgeUrl: '/icons/badge-72.png',
+      imageUrl: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      clickPath: '/orders/ord-1',
+      notificationId: 'n-fcm-1',
+      category: 'system',
+      priority: 'HIGH',
+      receiptToken: 'rcpt-1',
+      badgeCount: 5,
+    });
+
+    // Parity in templates/sw.js and templates/firebase-messaging-sw.js
+    const tplGoOpts = (await tplHarness.dispatchPush(goAppKitWebPushEnvelope)) as Record<string, unknown>;
+    expect(tplHarness.showNotification.mock.calls.at(-1)?.[0]).toBe('Order Dispatched');
+    expect(tplGoOpts).toMatchObject({
+      body: 'Your order is on the way.',
+      icon: 'https://cdn.example.com/icon-192.png',
+      badge: '/icons/badge-72.png',
+      image: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      data: expect.objectContaining({ clickPath: '/orders/ord-1', eventId: 'n-fcm-1' }),
+    });
+    const fcmHarness = createFcmTemplateHarness('https://app.example.com/');
+    const fcmGoOpts = (await fcmHarness.dispatchBackground(goAppKitWebPushEnvelope)) as Record<
+      string,
+      unknown
+    >;
+    expect(fcmGoOpts).toMatchObject({
+      body: 'Your order is on the way.',
+      icon: 'https://cdn.example.com/icon-192.png',
+      badge: '/icons/badge-72.png',
+      image: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      data: expect.objectContaining({ clickPath: '/orders/ord-1', eventId: 'n-fcm-1' }),
+    });
+
+    // Standalone parsePushPayload fail-closed sanitization of actions, defaultClickPath, blank titles, and body-only flat JSON
+    const hostileStandalone = parsePushPayload(
+      {
+        data: {
+          json: () => ({
+            notification: { title: '   ', body: 'Fallback title check' },
+            data: {
+              title: 'Recovered Title',
+              actions: JSON.stringify([
+                { action: '__proto__', title: 'Pollute', clickPath: '/evil' },
+                { action: 'open', title: 'Open', clickPath: 'javascript:alert(1)' },
+                { action: 'view', title: 'View', clickPath: '/orders/7' },
+                { action: 'extra', title: 'Capped', clickPath: '/orders/8' },
+              ]),
+            },
+          }),
+          text: () => '',
+        },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', defaultClickPath: 'javascript:alert(1)', scopePath: '/' },
+    );
+    expect(hostileStandalone.title).toBe('Recovered Title');
+    expect(hostileStandalone).not.toHaveProperty('clickPath');
+    expect(hostileStandalone.actions).toEqual([
+      { action: 'open', title: 'Open' },
+      { action: 'view', title: 'View', clickPath: '/orders/7' },
+    ]);
+
+    const bodyOnlyFlat = parsePushPayload({
+      data: {
+        json: () => ({ body: 'Body-only alert', notificationId: 'n-body-1' }),
+        text: () => '{"body":"Body-only alert","notificationId":"n-body-1"}',
+      },
+      waitUntil: () => undefined,
+    });
+    expect(bodyOnlyFlat).toMatchObject({
+      title: 'Notification',
+      body: 'Body-only alert',
+      notificationId: 'n-body-1',
+    });
   });
 });

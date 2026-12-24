@@ -724,16 +724,299 @@ function deliverOrRelayReceipt(windowClients, meta, eventId, status, scopePath =
     .catch(() => undefined);
 }
 
-function parsePushEventPayload(event) {
+function isPlainRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readOwnProp(record, key) {
+  if (
+    !record ||
+    FORBIDDEN_ACTION_KEYS.has(key) ||
+    !Object.prototype.hasOwnProperty.call(record, key)
+  ) {
+    return undefined;
+  }
+  return Object.getOwnPropertyDescriptor(record, key)?.value;
+}
+
+function readStringProp(record, key) {
+  const val = readOwnProp(record, key);
+  return typeof val === 'string' ? val : undefined;
+}
+
+const VALID_PRIORITIES = new Set(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']);
+
+function readNonEmptyStringProp(record, key, trimResult = false) {
+  const val = readStringProp(record, key);
+  if (val === undefined) return undefined;
+  const trimmed = val.trim();
+  if (trimmed.length === 0) return undefined;
+  return trimResult ? trimmed : val;
+}
+
+function pickFirstSafeAsset(candidates) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const safe = sanitizeSingleAssetUrl(candidate);
+    if (safe) return safe;
+  }
+  return undefined;
+}
+
+function pickFirstSafeClick(candidates, scopePath) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const safe = sanitizeClickPath(candidate, '', scopePath);
+    if (safe) return safe;
+  }
+  return undefined;
+}
+
+function parseSingleBadgeCount(candidate) {
+  if (typeof candidate === 'number') {
+    return Number.isFinite(candidate) && candidate >= 0 ? Math.floor(candidate) : undefined;
+  }
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    if (!DIGITS_ONLY_RE.test(trimmed)) return undefined;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function parseBadgeCount(candidates) {
+  for (const candidate of candidates) {
+    const parsed = parseSingleBadgeCount(candidate);
+    if (parsed !== undefined) return parsed;
+  }
+  return undefined;
+}
+
+function parseStringDataRecord(data) {
+  if (!data) return undefined;
+  const entries = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (!FORBIDDEN_ACTION_KEYS.has(key) && typeof value === 'string') {
+      entries.push([key, value]);
+    }
+  }
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+function parsePositiveInt(candidates) {
+  for (const candidate of candidates) {
+    const parsed = parseSingleBadgeCount(candidate);
+    if (parsed !== undefined && parsed >= 1) return parsed;
+  }
+  return undefined;
+}
+
+function parsePriorityValue(candidates) {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && VALID_PRIORITIES.has(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+function parseActionsValue(sources, dataActions) {
+  for (const candidate of sources) {
+    if (Array.isArray(candidate)) return candidate;
+  }
+  if (typeof dataActions === 'string' && dataActions.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(dataActions);
+      return Array.isArray(parsed) ? parsed : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+const RECOGNIZED_DATA_KEYS = [
+  'title',
+  'body',
+  'notificationId',
+  'event_id',
+  'clickPath',
+  'click_path',
+];
+
+function hasRecognizedFields(record) {
+  return record !== undefined && RECOGNIZED_DATA_KEYS.some((k) => typeof readOwnProp(record, k) === 'string');
+}
+
+function pickFirstString(sources, nonEmpty, trimResult = false) {
+  for (const [record, key] of sources) {
+    const val = nonEmpty
+      ? readNonEmptyStringProp(record, key, trimResult)
+      : readStringProp(record, key);
+    if (val !== undefined) return val;
+  }
+  return undefined;
+}
+
+function resolveFcmOptions(record) {
+  if (!record) return undefined;
+  const camel = readOwnProp(record, 'fcmOptions');
+  if (isPlainRecord(camel)) return camel;
+  const snake = readOwnProp(record, 'fcm_options');
+  return isPlainRecord(snake) ? snake : undefined;
+}
+
+function extractEnvelopeSections(parsed) {
+  const rawWebpush = readOwnProp(parsed, 'webpush');
+  const webpush = isPlainRecord(rawWebpush) ? rawWebpush : undefined;
+  const rawWpNotif = readOwnProp(webpush, 'notification');
+  const webpushNotification = isPlainRecord(rawWpNotif) ? rawWpNotif : undefined;
+  const webpushFcmOptions = resolveFcmOptions(webpush);
+  const rawNotification = readOwnProp(parsed, 'notification');
+  const notification = isPlainRecord(rawNotification) ? rawNotification : undefined;
+  const rawData = readOwnProp(parsed, 'data');
+  const data = isPlainRecord(rawData) ? rawData : undefined;
+  const fcmOptions = resolveFcmOptions(parsed);
+  if (
+    !hasRecognizedFields(parsed) &&
+    !webpushNotification &&
+    !webpushFcmOptions &&
+    !notification &&
+    !fcmOptions &&
+    !hasRecognizedFields(data)
+  ) {
+    return null;
+  }
+  return { raw: parsed, webpushNotification, notification, data, webpushFcmOptions, fcmOptions };
+}
+
+function assignDefinedProps(target, entries) {
+  for (const [key, value] of Object.entries(entries)) {
+    if (value !== undefined) {
+      Object.defineProperty(target, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+  return target;
+}
+
+function extractSwEnvelopeMetadata(sections) {
+  const { raw, webpushNotification, notification, data } = sections;
+  return {
+    v: parsePositiveInt([readOwnProp(raw, 'v'), readOwnProp(data, 'v')]),
+    notificationId: pickFirstString([[raw, 'notificationId'], [data, 'notificationId']], true, true),
+    event_id: pickFirstString([[raw, 'event_id'], [data, 'event_id']], true, true),
+    category: pickFirstString([[raw, 'category'], [data, 'category']], true, true),
+    priority: parsePriorityValue([readOwnProp(raw, 'priority'), readOwnProp(data, 'priority')]),
+    tag: pickFirstString(
+      [[raw, 'tag'], [webpushNotification, 'tag'], [notification, 'tag'], [data, 'tag']],
+      true,
+      true,
+    ),
+    receiptToken: pickFirstString(
+      [[raw, 'receiptToken'], [raw, 'receipt_token'], [data, 'receiptToken'], [data, 'receipt_token']],
+      true,
+      true,
+    ),
+    sentAt: pickFirstString(
+      [[raw, 'sentAt'], [raw, 'sent_at'], [data, 'sentAt'], [data, 'sent_at']],
+      true,
+      true,
+    ),
+    badgeCount: parseBadgeCount([
+      readOwnProp(raw, 'badgeCount'),
+      readOwnProp(raw, 'badge_count'),
+      readOwnProp(data, 'badgeCount'),
+      readOwnProp(data, 'badge_count'),
+    ]),
+    actions: parseActionsValue(
+      [
+        readOwnProp(raw, 'actions'),
+        readOwnProp(webpushNotification, 'actions'),
+        readOwnProp(notification, 'actions'),
+      ],
+      readOwnProp(data, 'actions'),
+    ),
+    data: parseStringDataRecord(data),
+  };
+}
+
+function extractSwEnvelopeMedia(sections, scopePath) {
+  const { raw, webpushNotification, notification, data, webpushFcmOptions, fcmOptions } = sections;
+  return {
+    iconUrl: pickFirstSafeAsset([
+      readOwnProp(raw, 'iconUrl'),
+      readOwnProp(webpushNotification, 'icon'),
+      readOwnProp(notification, 'icon'),
+      readOwnProp(data, 'iconUrl'),
+      readOwnProp(data, 'icon_url'),
+      readOwnProp(data, 'icon'),
+    ]),
+    badgeUrl: pickFirstSafeAsset([
+      readOwnProp(raw, 'badgeUrl'),
+      readOwnProp(webpushNotification, 'badge'),
+      readOwnProp(notification, 'badge'),
+      readOwnProp(data, 'badgeUrl'),
+      readOwnProp(data, 'badge_url'),
+      readOwnProp(data, 'badge'),
+    ]),
+    imageUrl: pickFirstSafeAsset([
+      readOwnProp(raw, 'imageUrl'),
+      readOwnProp(webpushNotification, 'image'),
+      readOwnProp(notification, 'image'),
+      readOwnProp(data, 'imageUrl'),
+      readOwnProp(data, 'image_url'),
+      readOwnProp(data, 'image'),
+    ]),
+    clickPath: pickFirstSafeClick(
+      [
+        readOwnProp(raw, 'clickPath'),
+        readOwnProp(raw, 'click_path'),
+        readOwnProp(data, 'clickPath'),
+        readOwnProp(data, 'click_path'),
+        readOwnProp(webpushFcmOptions, 'link'),
+        readOwnProp(fcmOptions, 'link'),
+        readOwnProp(webpushNotification, 'click_action'),
+        readOwnProp(notification, 'click_action'),
+      ],
+      scopePath,
+    ),
+  };
+}
+
+function normalizeSwEnvelope(sections, scopePath) {
+  const { raw, webpushNotification, notification, data } = sections;
+  const title =
+    pickFirstString(
+      [[raw, 'title'], [webpushNotification, 'title'], [notification, 'title'], [data, 'title']],
+      true,
+    ) || 'New Notification';
+  const body =
+    pickFirstString(
+      [[raw, 'body'], [webpushNotification, 'body'], [notification, 'body'], [data, 'body']],
+      false,
+    ) ?? '';
+
+  const payload = { title, body };
+  assignDefinedProps(payload, extractSwEnvelopeMetadata(sections));
+  assignDefinedProps(payload, extractSwEnvelopeMedia(sections, scopePath));
+  return payload;
+}
+
+function parsePushEventPayload(event, scopePath = getScopePath()) {
   if (!event.data) return { title: 'New Notification', body: '' };
   try {
     const parsed = event.data.json();
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return {
-        ...parsed,
-        title: typeof parsed.title === 'string' && parsed.title ? parsed.title : 'New Notification',
-        body: typeof parsed.body === 'string' ? parsed.body : '',
-      };
+    if (isPlainRecord(parsed)) {
+      const sections = extractEnvelopeSections(parsed);
+      if (sections) {
+        return normalizeSwEnvelope(sections, scopePath);
+      }
     }
   } catch {
     // Fallback to plain text payload below
@@ -818,7 +1101,7 @@ self.addEventListener('push', (event) => {
   const scopePath = getScopePath();
   const defaultIconUrl = `${scopePath}icons/icon-192.png`;
   const defaultBadgeUrl = `${scopePath}icons/badge-72.png`;
-  const payload = parsePushEventPayload(event);
+  const payload = parsePushEventPayload(event, scopePath);
   const clickPath = sanitizeClickPath(
     payload.clickPath || payload.click_path,
     scopePath,
@@ -833,6 +1116,7 @@ self.addEventListener('push', (event) => {
   const foregroundPayload = buildForegroundPayload(payload, clickPath, swActions, actionMap);
   const icon = sanitizeAssetUrl(payload.iconUrl, defaultIconUrl);
   const badge = sanitizeAssetUrl(payload.badgeUrl, defaultBadgeUrl);
+  const image = sanitizeSingleAssetUrl(payload.imageUrl);
 
   event.waitUntil(
     (async () => {
@@ -859,7 +1143,8 @@ self.addEventListener('push', (event) => {
           body: payload.body || '',
           ...(icon ? { icon } : {}),
           ...(badge ? { badge } : {}),
-          tag: payload.tag,
+          ...(image ? { image } : {}),
+          ...(payload.tag ? { tag: payload.tag } : {}),
           data: {
             clickPath,
             actionMap,

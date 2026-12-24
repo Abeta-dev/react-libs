@@ -231,4 +231,48 @@ describe("createDwellTracker", () => {
     expect(syncTracker.isPending("sync-item")).toBe(false);
     expect(syncTracker.hasDwelled("sync-item")).toBe(true);
   });
+
+  it("refreshes focus on pageshow after pagehide and fails closed when document.hasFocus throws", () => {
+    const hasFocusSpy = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    const onDwell = vi.fn();
+    const tracker = createDwellTracker({ onDwell, minDwellMs: 200 });
+    const detach = tracker.attachWindowListeners(window, document);
+
+    tracker.observe("bf-1", 1);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(tracker.isPending("bf-1")).toBe(false);
+
+    window.dispatchEvent(new Event("pageshow"));
+    expect(tracker.isPending("bf-1")).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(onDwell).toHaveBeenCalledWith("bf-1");
+
+    hasFocusSpy.mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    tracker.observe("bf-2", 1);
+    window.dispatchEvent(new Event("pageshow"));
+    expect(tracker.isPending("bf-2")).toBe(false);
+    detach();
+    tracker.dispose();
+
+    // Window-only listener attachment (targetDocument = null) still recovers from pagehide -> pageshow
+    hasFocusSpy.mockReturnValue(true);
+    const onDwellNoDoc = vi.fn();
+    const winOnlyTracker = createDwellTracker({ onDwell: onDwellNoDoc, minDwellMs: 150 });
+    const detachWinOnly = winOnlyTracker.attachWindowListeners(window, null);
+    winOnlyTracker.observe("win-only-1", 1);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(winOnlyTracker.isPending("win-only-1")).toBe(false);
+    window.dispatchEvent(new Event("pageshow"));
+    expect(winOnlyTracker.isPending("win-only-1")).toBe(true);
+    vi.advanceTimersByTime(150);
+    expect(onDwellNoDoc).toHaveBeenCalledWith("win-only-1");
+    detachWinOnly();
+    winOnlyTracker.dispose();
+  });
 });

@@ -141,13 +141,53 @@ describe("countries — ISO-3166-1 alpha-2 & Intl.DisplayNames helper", () => {
     expect(extended).toHaveLength(250);
     expect(extended.find((c) => c.code === "XK")).toEqual({ code: "XK", name: "Kosovo" });
 
-    // Deterministic fallback when Intl.DisplayNames is unavailable
+    // Guarantees "Kosovo" fallback even when Intl.DisplayNames is unavailable
     Object.defineProperty(Intl, "DisplayNames", {
       value: undefined,
       configurable: true,
       writable: true,
     });
-    expect(getCountryName("xk", "en", { includeKosovo: true })).toBe("XK");
-    expect(listIsoCountries("en", { includeKosovo: true })).toHaveLength(250);
+    expect(getCountryName("xk", "en", { includeKosovo: true })).toBe("Kosovo");
+    const fallbackExtended = listIsoCountries("en", { includeKosovo: true });
+    expect(fallbackExtended).toHaveLength(250);
+    expect(fallbackExtended.find((c) => c.code === "XK")).toEqual({
+      code: "XK",
+      name: "Kosovo",
+    });
+
+    // Guarantees "Kosovo" fallback under minimal-ICU returning raw "XK" or undefined
+    class MinimalIcuDisplayNames {
+      of(code: string): string | undefined {
+        if (code === "XK") return "XK";
+        if (code === "US") return "United States";
+        return undefined;
+      }
+    }
+    Object.defineProperty(Intl, "DisplayNames", {
+      value: MinimalIcuDisplayNames,
+      configurable: true,
+      writable: true,
+    });
+    expect(getCountryName("XK", "en", { includeKosovo: true })).toBe("Kosovo");
+    expect(getCountryName("XK", "   ", { includeKosovo: true })).toBe("Kosovo");
+    expect(getCountryName("XK", "bad_locale!!!", { includeKosovo: true })).toBe("Kosovo");
+    expect(getCountryName("US", "en", { includeKosovo: true })).toBe("United States");
+    expect(
+      listIsoCountries("en", { includeKosovo: true }).find((c) => c.code === "XK")
+    ).toEqual({ code: "XK", name: "Kosovo" });
+
+    // Invalid locales do not crash or evict valid cached formatters
+    Object.defineProperty(Intl, "DisplayNames", {
+      value: originalDisplayNames,
+      configurable: true,
+      writable: true,
+    });
+    expect(getCountryName("DE", "fr")).toBe("Allemagne");
+    for (let i = 0; i < 40; i += 1) {
+      expect(getCountryName("XK", `bad_locale_${i}!!!`, { includeKosovo: true })).toBe("Kosovo");
+      expect(getCountryName("XK", "   \t\n ", { includeKosovo: true })).toBe("Kosovo");
+    }
+    expect(getCountryName("DE", "fr")).toBe("Allemagne");
+    expect(getCountryName("XK", "sr", { includeKosovo: true })).toBe("Косово");
   });
 });

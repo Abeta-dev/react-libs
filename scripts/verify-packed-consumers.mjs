@@ -487,6 +487,14 @@ function writeFixture6Typecheck(fixtureDir) {
     join(fixtureDir, 'src', 'typecheck.ts'),
     `import type { Plugin } from 'vite';
 import * as pdfjsLib from 'pdfjs-dist';
+import {
+  AnalyticsEngine,
+  GoogleAnalyticsAdapter,
+  FirebaseAnalyticsAdapter,
+  loadGtagScript,
+} from '@abeta.dev/analytics';
+import type { AnalyticsEngineLike, AnalyticsProviderProps } from '@abeta.dev/analytics/react';
+import { parsePushPayload } from '@abeta.dev/push/sw';
 import { abetaVitePlugin } from '@abeta.dev/core/vite';
 import type { PdfCanvasViewerProps } from '@abeta.dev/ui/pdf-canvas';
 
@@ -496,6 +504,21 @@ export const pdfViewerTypecheck: PdfCanvasViewerProps = {
   pdfjsLib,
   workerSrc: 'http://localhost:5173/assets/pdf.worker.min.mjs',
 };
+export const analyticsEngineTypecheck: AnalyticsProviderProps['engine'] = new AnalyticsEngine({
+  appId: 'typecheck-admin',
+  adapters: [
+    new GoogleAnalyticsAdapter({ measurementId: 'G-TYPECHECK1' }),
+    new FirebaseAnalyticsAdapter({ analytics: {}, analyticsSdk: { logEvent: () => {} } }),
+  ],
+});
+export const analyticsEngineLikeTypecheck: AnalyticsEngineLike = analyticsEngineTypecheck;
+export const gtagLoaderTypecheck: Promise<boolean> = loadGtagScript('G-TYPECHECK1', {
+  consentGranted: false,
+});
+export const pushParserTypecheck = parsePushPayload({
+  data: null,
+  waitUntil: () => undefined,
+});
 `
   );
 }

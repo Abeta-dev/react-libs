@@ -6,9 +6,11 @@ import {
 import { DomTracker } from "./dom-tracker";
 import { AnalyticsQueue } from "./queue";
 import { generateUUID, SessionManager } from "./session";
+import { catchIfThenable } from "./thenable";
 import type {
   AnalyticsAdapter,
   AnalyticsConfig,
+  AnalyticsEngineLike,
   AnalyticsEvent,
   ComponentContext,
   PageContext,
@@ -99,7 +101,7 @@ function scrubAnalyticsUrl(rawUrl: string): string {
   }
 }
 
-export class AnalyticsEngine {
+export class AnalyticsEngine implements AnalyticsEngineLike {
   private config: AnalyticsConfig;
   private consentController: ConsentController;
   private sessionManager: SessionManager;
@@ -110,6 +112,7 @@ export class AnalyticsEngine {
   private originalReplaceState?: (typeof history.replaceState) | undefined;
   private popStateListener?: (() => void) | undefined;
   private initializedAdapters = new WeakSet<AnalyticsAdapter>();
+  private explicitConsentDecision: boolean | null = null;
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
@@ -262,21 +265,41 @@ export class AnalyticsEngine {
     );
   }
 
+  private notifyAdapterConsent(adapter: AnalyticsAdapter, granted: boolean): void {
+    try {
+      const res = adapter.setConsent?.(granted);
+      catchIfThenable(res, (err) => this.config.onError?.(err));
+    } catch (err) {
+      this.config.onError?.(err);
+    }
+  }
+
+  private notifyAdaptersConsent(granted: boolean): void {
+    if (!this.config.adapters) return;
+    for (const adapter of [...this.config.adapters]) {
+      this.notifyAdapterConsent(adapter, granted);
+    }
+  }
+
   public hasConsent(): boolean {
     return this.consentController.hasConsent();
   }
 
   public setConsent(granted: boolean): void {
     this.consentController.setConsent(granted);
+    this.explicitConsentDecision = granted;
+    if (!this.isInitialized) return;
     if (granted) {
       this.initializePendingAdapters();
-      if (this.isInitialized && this.config.autoTrackDom !== false) {
+      if (this.config.autoTrackDom !== false) {
         this.domTracker?.start();
       }
+      this.notifyAdaptersConsent(true);
       return;
     }
     this.domTracker?.stop();
     this.queue.clear();
+    this.notifyAdaptersConsent(false);
   }
 
   public subscribeConsent(listener: ConsentListener): () => void {
@@ -423,8 +446,12 @@ export class AnalyticsEngine {
       this.config.adapters = [];
     }
     this.config.adapters.push(adapter);
+    if (!this.isInitialized) return;
     if (this.hasConsent()) {
       this.initializePendingAdapters();
+    }
+    if (this.explicitConsentDecision !== null) {
+      this.notifyAdapterConsent(adapter, this.explicitConsentDecision);
     }
   }
 

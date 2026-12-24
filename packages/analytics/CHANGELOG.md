@@ -2,6 +2,18 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [Unreleased]
+
+### Added
+- Added zero-dependency `FirebaseAnalyticsAdapter` (`FirebaseAnalyticsLike`, `FirebaseAnalyticsAdapterOptions`, `sanitizeGa4EventName`, `sanitizeGa4Params`) mirroring `FcmPushAdapter`'s injected-SDK pattern with GA4 name/parameter/user-property sanitization and `setConsent(granted)` -> `setAnalyticsCollectionEnabled(analytics, granted)`.
+- Added Google Consent Mode v2 support (`setConsent(granted)` with optional `consentMode` and `includeAdConsent` options) on `GoogleAnalyticsAdapter`, plus consent-gated, SSR-safe `loadGtagScript` and `isValidGtagMeasurementId` (`G-*`, `GT-*`, `AW-*` validation and `<script>` deduplication).
+- Added optional `setConsent?(granted: boolean)` on `AnalyticsAdapter` and wired `AnalyticsEngine.setConsent(granted)` to keep all registered adapters synchronized with `ConsentController`.
+- Exported structural `AnalyticsEngineLike` interface from both `@abeta.dev/analytics` and `@abeta.dev/analytics/react` (implemented by `AnalyticsEngine`) and typed `AnalyticsProviderProps.engine` / `AnalyticsContextValue.engine` against it to eliminate cross-entrypoint private-field nominal `.d.ts` mismatches.
+
+### Fixed
+- Fixed `GoogleAnalyticsAdapter` `window.dataLayer` fallback to push native JS `Arguments` objects per the `gtag.js` specification instead of plain JS arrays ignored by `gtag.js`.
+- Fixed `GoogleAnalyticsAdapter.identify(userId, traits)` to call `gtag("set", { user_id })` and `gtag("set", "user_properties", traits)`, and `reset()` to clear `user_id: null` plus tracked user property keys to `null`.
+
 ## [0.40.0] - 2026-12-24
 
 ### Added

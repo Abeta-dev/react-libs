@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/analytics` (GA4 Consent Mode v2, `loadGtagScript`, `FirebaseAnalyticsAdapter` & Engine Consent Propagation):**
+  - Added zero-dependency `FirebaseAnalyticsAdapter` (`FirebaseAnalyticsLike`, `FirebaseAnalyticsAdapterOptions`, `sanitizeGa4EventName`, `sanitizeGa4Params`) mirroring `FcmPushAdapter`'s injected-SDK pattern so non-Firebase consumers ship zero Firebase bytes, with GA4 event/parameter/user-property sanitization and `setConsent(granted)` -> `setAnalyticsCollectionEnabled(analytics, granted)`.
+  - Added Consent Mode v2 support (`setConsent(granted)` emitting `gtag("consent", "update", ...)`, optional `consentMode` and `includeAdConsent` options) on `GoogleAnalyticsAdapter` plus zero-dependency, consent-gated, SSR-safe `loadGtagScript` and `isValidGtagMeasurementId` (`G-*`, `GT-*`, `AW-*` validation and `<script>` deduplication).
+  - Added optional `setConsent?(granted: boolean)` on `AnalyticsAdapter` and wired `AnalyticsEngine.setConsent(granted)` to propagate consent transitions to all registered adapters with isolated error handling.
+  - Added structural `AnalyticsEngineLike` interface (exported from both `@abeta.dev/analytics` and `@abeta.dev/analytics/react`, implemented by `AnalyticsEngine`) and typed `AnalyticsProviderProps.engine` / `AnalyticsContextValue.engine` against it so passing `new AnalyticsEngine(...)` across separate `.d.ts` entrypoints never requires a type cast.
+- **`@abeta.dev/push/sw` (`parsePushPayload`):** Exported `parsePushPayload` (`ParsePushPayloadOptions`) supporting both flat W3C WebPush JSON and FCM HTTP v1 WebPush JSON envelopes with fail-closed `sanitizeNotificationAssetUrl` and `sanitizeClickPath` validation.
+
+### Fixed
+- **`@abeta.dev/analytics` (`GoogleAnalyticsAdapter`):** Fixed `window.dataLayer` fallback to push native JS `arguments` objects (matching the `gtag.js` specification instead of plain JS arrays silently ignored by `gtag.js`), fixed `identify(userId, traits)` to call `gtag("set", { user_id })` and `gtag("set", "user_properties", traits)`, and fixed `reset()` to clear tracked user property keys to `null` alongside `user_id: null`.
+- **`@abeta.dev/push/sw` (`parsePushPayload`, `attachWebPushHandlers`, `templates/sw.js`, `templates/firebase-messaging-sw.js`):** Normalized FCM HTTP v1 WebPush JSON envelopes (`notification.*`, `data.*`, `fcmOptions.link`, stringified `badgeCount`, and sanitized `image`) cleanly into `PushPayload` instead of falling back to raw JSON strings in `event.data.text()`.
+- **`@abeta.dev/core` (`useDwellReadObserver`, `createDwellTracker`, `findTriggerAtCaret`, `countries`):**
+  - Refreshed focus state via fail-closed `try/catch`-wrapped `document.hasFocus()` on `visibilitychange` and `pageshow` in `useDwellReadObserver` and `createDwellTracker` so background-tab mounts and bfcache restores (`pagehide` -> `pageshow`) never permanently suppress read receipts.
+  - Replaced ASCII-only whitespace checks in `findTriggerAtCaret` with Unicode whitespace matching (`/\s/`) covering NBSP (`\u00A0`), EM space (`\u2003`), ideographic space (`\u3000`), and narrow NBSP (`\u202F`) while preserving URL and email rejection.
+  - Hardened `getCountryName` and `listIsoCountries` (`packages/core/src/lib/countries.ts`) to guarantee `"Kosovo"` fallback for `"XK"` under minimal-ICU, missing `Intl.DisplayNames`, or invalid/whitespace locales without crashing or evicting valid cached locale formatters.
+
 ## [0.40.0] - 2026-12-24
 
 ### Added
