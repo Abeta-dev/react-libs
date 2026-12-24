@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Enabled `packages/talent` test discovery and V8 coverage tracking in `vitest.config.ts` and added comprehensive Vitest + React Testing Library + `axe-core` tests covering `MatchScoreGauge`, `SalaryRangeDisplay`, `ProofOfWorkCard`, `ProofOfWorkCertificate`, `RadarSweep`, `PipelineKanban`, `DiagnosticQuiz`, and `CheckpointRunner`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed

@@ -121,8 +121,8 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 ### 5. `@abeta.dev/analytics` (`packages/analytics`)
 * **Role**: Zero-bloat behavioral analytics, offline event batching, DOM tracking, runtime error/freeze watchdog, and pluggable vendor adapters.
 * **Subpaths**:
-  * `.` (`@abeta.dev/analytics`) — **RSC & Node-Safe (Zero React Runtime)**: `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and `AnalyticsAdapter` types.
-  * `./react` (`@abeta.dev/analytics/react`) — **Client Components** (`'use client'`): `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`, `useThrottledRoutePing`.
+  * `.` (`@abeta.dev/analytics`) — **RSC & Node-Safe (Zero React Runtime)**: `AnalyticsEngine`, `AnalyticsQueue`, `SessionManager`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, `AnalyticsAdapter` types, plus *(unreleased / next minor)* field observability primitives (`createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`).
+  * `./react` (`@abeta.dev/analytics/react`) — **Client Components** (`'use client'`): `AnalyticsProvider`, `useAnalytics` (with reactive `consentGranted` / `hasConsent` / `setConsent` in unreleased / next minor), `TrackArea`, `PageViewTracker`, `useThrottledRoutePing`.
 
 ### 6. `@abeta.dev/push` (`packages/push`)
 * **Role**: Zero-dependency W3C Web Push (RFC 8291/8292 VAPID default), isolated optional Firebase Cloud Messaging (FCM Web), Service Worker lifecycle helpers, and durable SSE Notification Inbox React UI wired 1:1 to `Abeta-dev/sdui-bff@v0.6.0` + `Abeta-dev/go-app-kit@v0.11.0`.
@@ -160,6 +160,7 @@ This repository is organized as a high-performance **npm workspace monorepo** co
 * **`examples/nextjs-app-router`**: Minimal Next.js App Router + Tailwind CSS v4 starter demonstrating `@abeta.dev/ui/theme.css`, RSC `@abeta.dev/india`, and client `@abeta.dev/ui` + `@abeta.dev/india/react`.
 * **`examples/vite-react-19`**: Runnable Vite 6/7/8 + React 19 starter demonstrating `@abeta.dev/core/vite` (`abetaVitePlugin()`), Tailwind CSS v4 (`@tailwindcss/vite` + per-leaf `@source`), `lazyWithRetry` + `createChunkRecoveryHandler`, `@abeta.dev/ui` leaves, `@abeta.dev/india/react`, and `@abeta.dev/talent` (plus zero-Tailwind `@abeta.dev/ui/style.css` option).
 * **`docs/recipes/vite-and-dual-app-architecture.md`**: Production guide covering Vite 5/6/7/8 (`@abeta.dev/core/vite` + `@tailwindcss/vite`), loopback dev PDF workers, subpath `/admin/sw.js` push workers, and all 3 public + internal app topologies (single Next.js, dual-app Next.js + Vite static SPA behind SSO, and single Vite SPA / hybrid).
+* **`docs/recipes/frontend-observability-and-nextjs-architecture.md`**: Production guide covering consent-gated analytics, typed event taxonomies, zero-dependency Core Web Vitals, scrubbed error boundary reporting, W3C `traceparent` correlation with `go-libs`/`cloud-native-observability`, and Next.js App Router feature modules *(unreleased / next minor)*.
 
 ---
 

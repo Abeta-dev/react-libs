@@ -2,6 +2,15 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [Unreleased]
+
+### Added
+- Added SSR-safe consent gate (`createConsentController`, `ConsentState`, `ConsentListener`, `ConsentController`, honoring DNT & Global Privacy Control), opt-in `consentRequired` / `initialConsent` / `respectDoNotTrack` config options on `AnalyticsEngine` with zero pre-consent storage/DOM/adapter/queue side effects, `AnalyticsQueue.clear()` on consent revocation, `hasConsent()` / `setConsent()` / `subscribeConsent()` on `AnalyticsEngine`, reactive `consentGranted` on `useAnalytics()`, and a referentially stable frozen no-op fallback outside `AnalyticsProvider` and during SSR.
+- Added canonical event taxonomy and typed non-throwing tracker (`defineAnalyticsTaxonomy`, `TaxonomyEventName`, `createTypedTracker`) rejecting non-plain objects, prototype keys, and duplicate values, with cross-realm thenable error isolation.
+- Added zero-dependency Core Web Vitals observers and reporter (`WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`) with prerender `activationStart`, background-tab `firstHiddenTime`, `takeRecords()`, CLS=0 emission, and top-10 INP retention.
+- Added scrubbed error boundary telemetry bridge (`createErrorBoundaryReporter`) accepting `unknown` errors and supporting both `track` and `captureError` sinks.
+- Added universal W3C Trace Context correlation helpers (`createTraceparent`, `parseTraceparent`, `ParsedTraceparent`, `createObservabilityHeaders`) with forward-compatible version parsing and strict US-ASCII `x-request-id` sanitization.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed

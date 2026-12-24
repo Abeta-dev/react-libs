@@ -1,3 +1,8 @@
+import {
+  createConsentController,
+  type ConsentController,
+  type ConsentListener,
+} from "./consent";
 import { DomTracker } from "./dom-tracker";
 import { AnalyticsQueue } from "./queue";
 import { generateUUID, SessionManager } from "./session";
@@ -96,6 +101,7 @@ function scrubAnalyticsUrl(rawUrl: string): string {
 
 export class AnalyticsEngine {
   private config: AnalyticsConfig;
+  private consentController: ConsentController;
   private sessionManager: SessionManager;
   private queue: AnalyticsQueue;
   private domTracker?: DomTracker | undefined;
@@ -103,15 +109,24 @@ export class AnalyticsEngine {
   private originalPushState?: (typeof history.pushState) | undefined;
   private originalReplaceState?: (typeof history.replaceState) | undefined;
   private popStateListener?: (() => void) | undefined;
+  private initializedAdapters = new WeakSet<AnalyticsAdapter>();
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
     this.config = config;
+    const consentRequired = config.consentRequired === true;
+    this.consentController = createConsentController({
+      initialConsent: consentRequired
+        ? (config.initialConsent ?? false)
+        : (config.initialConsent ?? true),
+      respectDoNotTrack: config.respectDoNotTrack,
+    });
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 
     this.sessionManager = new SessionManager(
       config.storagePrefix,
-      config.sessionTimeoutMs
+      config.sessionTimeoutMs,
+      () => this.hasConsent()
     );
 
     this.queue = new AnalyticsQueue({
@@ -121,6 +136,7 @@ export class AnalyticsEngine {
       maxOfflineQueue: config.maxOfflineQueue,
       maxMemoryQueue: config.maxMemoryQueue,
       storagePrefix: config.storagePrefix,
+      canFlush: () => this.hasConsent(),
       onError: config.onError,
     });
 
@@ -132,28 +148,36 @@ export class AnalyticsEngine {
         maskPatterns: config.maskPatterns,
         captureElementText: config.captureElementText,
       });
-      this.domTracker.start();
+      if (this.hasConsent()) {
+        this.domTracker.start();
+      }
     }
 
     if (config.autoTrackPages !== false) {
       this.setupPageTracking();
     }
 
-    // Call adapter onInit hooks
-    if (config.adapters) {
-      config.adapters.forEach((adapter) => {
-        try {
-          const res = adapter.onInit?.(config);
-          if (res instanceof Promise) {
-            res.catch((err) => config.onError?.(err));
-          }
-        } catch (err) {
-          config.onError?.(err);
-        }
-      });
+    if (this.hasConsent()) {
+      this.initializePendingAdapters();
     }
 
     this.isInitialized = true;
+  }
+
+  private initializePendingAdapters(): void {
+    if (!this.config.adapters) return;
+    for (const adapter of this.config.adapters) {
+      if (this.initializedAdapters.has(adapter)) continue;
+      this.initializedAdapters.add(adapter);
+      try {
+        const res = adapter.onInit?.(this.config);
+        if (res instanceof Promise) {
+          res.catch((err) => this.config.onError?.(err));
+        }
+      } catch (err) {
+        this.config.onError?.(err);
+      }
+    }
   }
 
   private getCurrentPageContext(): PageContext {
@@ -210,6 +234,8 @@ export class AnalyticsEngine {
     component: ComponentContext,
     interactionMetadata: Record<string, unknown>
   ): void {
+    if (!this.hasConsent()) return;
+
     const interactionCount = this.sessionManager.incrementComponentInteraction(
       component.id
     );
@@ -226,28 +252,65 @@ export class AnalyticsEngine {
     );
   }
 
-  public track(
+  public hasConsent(): boolean {
+    return this.consentController.hasConsent();
+  }
+
+  public setConsent(granted: boolean): void {
+    this.consentController.setConsent(granted);
+    if (granted) {
+      this.initializePendingAdapters();
+      if (this.isInitialized && this.config.autoTrackDom !== false) {
+        this.domTracker?.start();
+      }
+      return;
+    }
+    this.domTracker?.stop();
+    this.queue.clear();
+  }
+
+  public subscribeConsent(listener: ConsentListener): () => void {
+    return this.consentController.subscribe(listener);
+  }
+
+  private createEvent(
     eventName: string,
-    metadata: Record<string, unknown> = {},
+    page: PageContext,
+    metadata: Record<string, unknown>,
     component?: ComponentContext
   ): AnalyticsEvent {
-    const event: AnalyticsEvent = {
+    const consented = this.hasConsent();
+    return {
       eventId: generateUUID(),
       eventName,
       timestamp: new Date().toISOString(),
-      sessionId: this.sessionManager.getSessionId(),
-      pageId: this.sessionManager.getActivePageId(),
-      anonymousId: this.sessionManager.getAnonymousId(),
-      userId: this.sessionManager.getUserId(),
+      sessionId: consented ? this.sessionManager.getSessionId() : "",
+      pageId: consented ? this.sessionManager.getActivePageId() : "",
+      anonymousId: consented ? this.sessionManager.getAnonymousId() : "",
+      userId: consented ? this.sessionManager.getUserId() : undefined,
       component,
-      page: this.getCurrentPageContext(),
+      page,
       metadata: {
         ...this.globalMetadata,
         ...metadata,
       },
     };
+  }
 
-    this.queue.enqueue(event);
+  public track(
+    eventName: string,
+    metadata: Record<string, unknown> = {},
+    component?: ComponentContext
+  ): AnalyticsEvent {
+    const event = this.createEvent(
+      eventName,
+      this.getCurrentPageContext(),
+      metadata,
+      component
+    );
+    if (this.hasConsent()) {
+      this.queue.enqueue(event);
+    }
     return event;
   }
 
@@ -266,26 +329,16 @@ export class AnalyticsEngine {
       referrer: scrubAnalyticsUrl(mergedPage.referrer),
     };
 
-    const event: AnalyticsEvent = {
-      eventId: generateUUID(),
-      eventName: "page_view",
-      timestamp: new Date().toISOString(),
-      sessionId: this.sessionManager.getSessionId(),
-      pageId: this.sessionManager.getActivePageId(),
-      anonymousId: this.sessionManager.getAnonymousId(),
-      userId: this.sessionManager.getUserId(),
-      page,
-      metadata: {
-        ...this.globalMetadata,
-        ...metadata,
-      },
-    };
-
-    this.queue.enqueue(event);
+    const event = this.createEvent("page_view", page, metadata);
+    if (this.hasConsent()) {
+      this.queue.enqueue(event);
+    }
     return event;
   }
 
   public identify(userId: string, traits?: Record<string, unknown>): void {
+    if (!this.hasConsent()) return;
+
     this.sessionManager.setUserId(userId);
 
     // Track identify event
@@ -310,6 +363,11 @@ export class AnalyticsEngine {
   }
 
   public logout(): void {
+    if (!this.hasConsent()) {
+      this.sessionManager.clearUserId();
+      return;
+    }
+
     this.track("user_logout");
     this.queue.flush().catch((err) => this.config.onError?.(err));
 
@@ -355,17 +413,13 @@ export class AnalyticsEngine {
       this.config.adapters = [];
     }
     this.config.adapters.push(adapter);
-    try {
-      const res = adapter.onInit?.(this.config);
-      if (res instanceof Promise) {
-        res.catch((err) => this.config.onError?.(err));
-      }
-    } catch (err) {
-      this.config.onError?.(err);
+    if (this.hasConsent()) {
+      this.initializePendingAdapters();
     }
   }
 
   public async flush(): Promise<void> {
+    if (!this.hasConsent()) return;
     await this.queue.flush();
   }
 

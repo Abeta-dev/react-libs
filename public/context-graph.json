@@ -30,12 +30,12 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1880,
-    "edges": 3005,
-    "ragChunks": 154,
+    "nodes": 1906,
+    "edges": 3031,
+    "ragChunks": 162,
     "deprecations": 7,
     "adrs": 7,
-    "recipes": 3,
+    "recipes": 4,
     "groundingDocs": 4
   },
   "nodes": [
@@ -14825,7 +14825,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 33
+      "symbolCount": 64
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsAdapter",
@@ -14864,6 +14864,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsTrackSink",
+      "type": "Symbol",
+      "name": "AnalyticsTrackSink",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:ApiErrorInput",
       "type": "Symbol",
       "name": "ApiErrorInput",
@@ -14891,6 +14900,33 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ConsentController",
+      "type": "Symbol",
+      "name": "ConsentController",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ConsentListener",
+      "type": "Symbol",
+      "name": "ConsentListener",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ConsentState",
+      "type": "Symbol",
+      "name": "ConsentState",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:ConsoleAdapter",
       "type": "Symbol",
       "name": "ConsoleAdapter",
@@ -14903,6 +14939,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:DomTracker",
       "type": "Symbol",
       "name": "DomTracker",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ErrorBoundaryInfoLike",
+      "type": "Symbol",
+      "name": "ErrorBoundaryInfoLike",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ErrorReporterSink",
+      "type": "Symbol",
+      "name": "ErrorReporterSink",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -14963,6 +15017,15 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:ParsedTraceparent",
+      "type": "Symbol",
+      "name": "ParsedTraceparent",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorEvent",
       "type": "Symbol",
       "name": "RuntimeErrorEvent",
@@ -14999,9 +15062,144 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:TaxonomyEventName",
+      "type": "Symbol",
+      "name": "TaxonomyEventName",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:TypedEventPayloadMap",
+      "type": "Symbol",
+      "name": "TypedEventPayloadMap",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:TypedTracker",
+      "type": "Symbol",
+      "name": "TypedTracker",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:WEB_VITAL_THRESHOLDS",
+      "type": "Symbol",
+      "name": "WEB_VITAL_THRESHOLDS",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalInput",
+      "type": "Symbol",
+      "name": "WebVitalInput",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalMetric",
+      "type": "Symbol",
+      "name": "WebVitalMetric",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalName",
+      "type": "Symbol",
+      "name": "WebVitalName",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalRating",
+      "type": "Symbol",
+      "name": "WebVitalRating",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createConsentController",
+      "type": "Symbol",
+      "name": "createConsentController",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createErrorBoundaryReporter",
+      "type": "Symbol",
+      "name": "createErrorBoundaryReporter",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createObservabilityHeaders",
+      "type": "Symbol",
+      "name": "createObservabilityHeaders",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/analytics:createRuntimeErrorWatchdog",
       "type": "Symbol",
       "name": "createRuntimeErrorWatchdog",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createTraceparent",
+      "type": "Symbol",
+      "name": "createTraceparent",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createTypedTracker",
+      "type": "Symbol",
+      "name": "createTypedTracker",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:createWebVitalsAnalyticsReporter",
+      "type": "Symbol",
+      "name": "createWebVitalsAnalyticsReporter",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:defineAnalyticsTaxonomy",
+      "type": "Symbol",
+      "name": "defineAnalyticsTaxonomy",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -15029,6 +15227,33 @@
       "id": "urn:abeta:symbol:@abeta.dev/analytics:initAnalytics",
       "type": "Symbol",
       "name": "initAnalytics",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:observeWebVitals",
+      "type": "Symbol",
+      "name": "observeWebVitals",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:parseTraceparent",
+      "type": "Symbol",
+      "name": "parseTraceparent",
+      "package": "@abeta.dev/analytics",
+      "importPath": "@abeta.dev/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/analytics:rateWebVital",
+      "type": "Symbol",
+      "name": "rateWebVital",
       "package": "@abeta.dev/analytics",
       "importPath": "@abeta.dev/analytics",
       "runtime": "rsc-universal",
@@ -17481,6 +17706,14 @@
       "title": "ADR 0007: TypeScript `exactOptionalPropertyTypes` Compatibility Status",
       "path": "docs/adr/0007-exact-optional-property-types-compatibility.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/adr/0007-exact-optional-property-types-compatibility.md"
+    },
+    {
+      "id": "urn:abeta:recipe:frontend-observability-and-nextjs-architecture",
+      "type": "Recipe",
+      "slug": "frontend-observability-and-nextjs-architecture",
+      "title": "Frontend Observability & Next.js App Router Architecture Recipe",
+      "path": "docs/recipes/frontend-observability-and-nextjs-architecture.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/frontend-observability-and-nextjs-architecture.md"
     },
     {
       "id": "urn:abeta:recipe:full-app-integration",
@@ -31098,6 +31331,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:AnalyticsTrackSink",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:ApiErrorInput",
       "relation": "exports_symbol"
     },
@@ -31113,12 +31351,37 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ConsentController",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ConsentListener",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ConsentState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:ConsoleAdapter",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:DomTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ErrorBoundaryInfoLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ErrorReporterSink",
       "relation": "exports_symbol"
     },
     {
@@ -31153,6 +31416,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:ParsedTraceparent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:RuntimeErrorEvent",
       "relation": "exports_symbol"
     },
@@ -31173,7 +31441,82 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:TaxonomyEventName",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:TypedEventPayloadMap",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:TypedTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:WEB_VITAL_THRESHOLDS",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalInput",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalMetric",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalName",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:WebVitalRating",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createConsentController",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createErrorBoundaryReporter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createObservabilityHeaders",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:createRuntimeErrorWatchdog",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createTraceparent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createTypedTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:createWebVitalsAnalyticsReporter",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:defineAnalyticsTaxonomy",
       "relation": "exports_symbol"
     },
     {
@@ -31189,6 +31532,21 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/analytics:initAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:observeWebVitals",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:parseTraceparent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/analytics:rateWebVital",
       "relation": "exports_symbol"
     },
     {
@@ -32665,6 +33023,11 @@
       "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:adr:0007",
       "relation": "governed_by_adr"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:recipe:frontend-observability-and-nextjs-architecture",
+      "relation": "provides_recipe"
     },
     {
       "source": "urn:abeta:ecosystem:react-libs",
