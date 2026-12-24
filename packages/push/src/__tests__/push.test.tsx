@@ -1916,6 +1916,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     expect(posted).toEqual([
       {
         type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+        scopePath: '/',
         device_id: 'web_dev_77',
         platform: 'web_android',
         transport: 'web_vapid',
@@ -4269,5 +4270,625 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       await Promise.all(psB);
       expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/orders/9');
     }
+  });
+
+  it('partitions abeta_push_meta IndexedDB by scopePath with legacy root fallback only and preserves subpath apiBaseUrl', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    // 1. Legacy 'device' record falls back ONLY when scopePath === '/', NEVER for '/admin/'
+    storeMap.set('device', {
+      deviceId: 'legacy_root_dev',
+      platform: 'web_desktop',
+      apiOrigin: 'https://legacy.example.com',
+    });
+    expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe('legacy_root_dev');
+    expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+
+    // 2. Scope-partitioned writes never clobber sibling scopes and preserve subpath apiBaseUrl
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'pub_dev_1',
+        platform: 'web_desktop',
+        vapidPublicKey: 'PUB_KEY',
+        apiOrigin: 'https://app.example.com',
+      },
+      fakeIdb,
+      '/',
+    );
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'admin_dev_2',
+        platform: 'web_android',
+        vapidPublicKey: 'ADMIN_KEY',
+        apiBaseUrl: 'https://app.example.com/api/admin/',
+      },
+      fakeIdb,
+      '/admin',
+    );
+    expect(storeMap.has('device:/')).toBe(true);
+    expect(storeMap.has('device:/admin/')).toBe(true);
+
+    const rootMeta = await readPushDeviceMeta(fakeIdb, '/');
+    const adminMeta = await readPushDeviceMeta(fakeIdb, '/admin/');
+    expect(rootMeta?.deviceId).toBe('pub_dev_1');
+    expect(adminMeta).toEqual({
+      deviceId: 'admin_dev_2',
+      platform: 'web_android',
+      vapidPublicKey: 'ADMIN_KEY',
+      apiOrigin: 'https://app.example.com',
+      apiBaseUrl: 'https://app.example.com/api/admin',
+    });
+
+    // 3. Clearing '/admin/' leaves '/' and legacy 'device' intact; clearing '/' leaves '/admin/' intact
+    await clearPushDeviceMeta(fakeIdb, '/admin/');
+    expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+    expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe('pub_dev_1');
+
+    await persistPushDeviceMeta(
+      { deviceId: 'admin_dev_3', platform: 'web_desktop', apiBaseUrl: 'https://app.example.com/api/admin' },
+      fakeIdb,
+      '/admin/',
+    );
+    await clearPushDeviceMeta(fakeIdb, '/');
+    expect(await readPushDeviceMeta(fakeIdb, '/')).toBeNull();
+    expect(storeMap.has('device')).toBe(false);
+    expect((await readPushDeviceMeta(fakeIdb, '/admin/'))?.deviceId).toBe('admin_dev_3');
+
+    // 4. Dual PushClient instances ('/' and '/admin/') persist and clear independently with subpath BFF baseUrl
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+    try {
+      const { transport: pubTransport } = createMemoryTransport();
+      pubTransport.getStreamUrl = () => 'https://app.example.com/api/v1/notifications/stream';
+      const { transport: adminTransport } = createMemoryTransport();
+      adminTransport.getStreamUrl = () => 'https://app.example.com/api/admin/api/v1/notifications/stream';
+
+      const pubClient = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/' }),
+        transport: pubTransport,
+        deviceIdStorageKey: 'pub_push_dev_id',
+      });
+      const adminClient = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/admin' }),
+        transport: adminTransport,
+        deviceIdStorageKey: 'admin_push_dev_id',
+      });
+
+      await waitFor(async () => {
+        const mPub = await readPushDeviceMeta(fakeIdb, '/');
+        const mAdmin = await readPushDeviceMeta(fakeIdb, '/admin/');
+        expect(mPub?.deviceId).toBe(pubClient.getSnapshot().deviceId);
+        expect(mAdmin?.deviceId).toBe(adminClient.getSnapshot().deviceId);
+        expect(mAdmin?.apiBaseUrl).toBe('https://app.example.com/api/admin');
+      });
+
+      await adminClient.unsubscribe();
+      expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+      expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe(pubClient.getSnapshot().deviceId);
+
+      pubClient.destroy();
+      adminClient.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('prevents cross-app SW message spoofing, rejects "sw" sentinel device_id, and supports excludeScopePaths across attachWebPushHandlers and templates', async () => {
+    // 1. PushClient & VapidPushAdapter isolate relayed messages by scopePath and event.source.scriptURL
+    const swListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport: adminTransport, receipts: adminReceipts } = createMemoryTransport();
+      const adminRegSpy = vi.spyOn(adminTransport, 'registerDevice');
+      const adminAdapter = new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js' });
+      const adminFg: string[] = [];
+      const offAdminFg = adminAdapter.onForegroundMessage((p) => adminFg.push(p.title));
+      const adminClient = new PushClient({
+        adapter: adminAdapter,
+        transport: adminTransport,
+        deviceIdStorageKey: 'admin_relay_dev',
+      });
+
+      const rootFg: string[] = [];
+      const rootAdapter = new VapidPushAdapter({ serviceWorkerUrl: '/sw.js' });
+      const offRootFg = rootAdapter.onForegroundMessage((p) => rootFg.push(p.title));
+
+      for (const fn of swListeners) {
+        // Root /sw.js posting scopePath '/' -> MUST be ignored by /admin/ client & adapter
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/',
+            payload: { title: 'Public Promo', body: '' },
+          },
+        } as unknown as MessageEvent);
+        // Root /sw.js attempting to spoof scopePath '/admin/' -> MUST be rejected via event.source.scriptURL!
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/sw.js` },
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            device_id: 'pub_dev',
+            subscription: {
+              endpoint: 'https://fcm.googleapis.com/fcm/send/spoofed',
+              keys: { p256dh: 'p', auth: 'a' },
+            },
+          },
+        } as unknown as MessageEvent);
+        // Unscoped message (no scopePath, no source) -> MUST fail closed for /admin/ client!
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_unscoped', status: 'delivered' },
+          },
+        } as unknown as MessageEvent);
+        // Authentic /admin/sw.js message with legacy 'sw' sentinel device_id -> accepted by /admin/, sentinel replaced with real client deviceId, ignored by root '/'!
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'Admin Incident', body: '' },
+          },
+        } as unknown as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            receipt: { event_id: 'evt_admin_sentinel', device_id: 'sw', status: 'clicked' },
+          },
+        } as unknown as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            device_id: 'sw',
+            platform: 'web_desktop',
+            subscription: {
+              endpoint: 'https://fcm.googleapis.com/fcm/send/admin-rot-real',
+              keys: { p256dh: 'ap', auth: 'aa' },
+            },
+          },
+        } as unknown as MessageEvent);
+      }
+
+      await waitFor(() => {
+        expect(adminReceipts).toEqual([{ event_id: 'evt_admin_sentinel', status: 'clicked' }]);
+        expect(adminRegSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(adminRegSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          device_id: adminClient.getSnapshot().deviceId,
+          subscription: expect.objectContaining({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/admin-rot-real',
+          }),
+        }),
+      );
+      expect(adminRegSpy.mock.calls[0]?.[0].device_id).not.toBe('sw');
+      expect(adminFg).toEqual(['Admin Incident']);
+      expect(rootFg).toEqual(['Public Promo']);
+
+      offAdminFg();
+      offRootFg();
+      adminClient.destroy();
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Root SW with excludeScopePaths: ['/admin/'] never steals focus from or posts into /admin/* tabs,
+    //    AND omits 'sw' sentinel + skips unauthenticated PUT /devices when IDB metadata is missing
+    const swListenersMap = new Map<string, (e: unknown) => void>();
+    const adminPosted: unknown[] = [];
+    const adminFocus = vi.fn(async () => ({}) as never);
+    const pubPosted: unknown[] = [];
+    const pubFocus = vi.fn(async () => ({}) as never);
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+    let clientsList = [
+      {
+        url: 'https://app.test/admin/dashboard',
+        focused: true,
+        visibilityState: 'visible',
+        focus: adminFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: (m: unknown) => adminPosted.push(m),
+      },
+      {
+        url: 'https://app.test/administrator',
+        focused: false,
+        visibilityState: 'visible',
+        focus: pubFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: (m: unknown) => pubPosted.push(m),
+      },
+    ];
+    const detachRoot = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => clientsList),
+          openWindow: vi.fn(async () => null),
+        },
+        addEventListener: (type, fn) => swListenersMap.set(type, fn),
+        removeEventListener: (type) => swListenersMap.delete(type),
+      },
+      {
+        excludeScopePaths: ['/admin'],
+        apiBaseUrl: 'https://app.test/api/public',
+        indexedDB: null,
+        fetchFn: fetchMock,
+      },
+    );
+
+    const ps1: Promise<unknown>[] = [];
+    swListenersMap.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_no_idb', title: 'Pub', body: 'Hello' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    swListenersMap.get('notificationclick')?.({
+      notification: { data: { clickPath: '/pricing', eventId: 'evt_no_idb' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    await Promise.all(ps1);
+
+    expect(adminPosted).toEqual([]);
+    expect(adminFocus).not.toHaveBeenCalled();
+    expect(pubFocus).toHaveBeenCalledTimes(1);
+    // Relayed receipt omits bogus 'sw' device_id when IDB metadata is absent
+    const relayedReceipt = pubPosted.find(
+      (m) => (m as { type?: string }).type === DEFAULT_RECEIPT_MESSAGE_TYPE,
+    ) as { scopePath?: string; receipt?: { device_id?: string } } | undefined;
+    expect(relayedReceipt?.scopePath).toBe('/');
+    expect(relayedReceipt?.receipt?.device_id).toBeUndefined();
+
+    // No open clients + missing deviceId -> skips direct PUT /devices (never corrupts backend with 'sw')
+    clientsList = [];
+    const ps2: Promise<unknown>[] = [];
+    swListenersMap.get('pushsubscriptionchange')?.({
+      newSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/no-dev-id',
+        toJSON: () => ({ keys: { p256dh: 'p1', auth: 'a1' } }),
+      },
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    await Promise.all(ps2);
+    expect(fetchMock).not.toHaveBeenCalled();
+    detachRoot();
+  });
+
+  it('enforces scopePath confinement, parallel click receipts, subpath apiBaseUrl fallback, trailing-slash scope normalization, strict isWorkerActivated, and templates/sw.js actions', async () => {
+    // 1. Trailing-slash scope normalization ('/admin' -> '/admin/') and strict isWorkerActivated (waits on 'installed', not just 'activating')
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    try {
+      const listeners = new Set<() => void>();
+      const installedActiveWorker = {
+        state: 'installed',
+        addEventListener: vi.fn((_t: string, fn: () => void) => listeners.add(fn)),
+        removeEventListener: vi.fn((_t: string, fn: () => void) => listeners.delete(fn)),
+      };
+      const reg = {
+        scope: 'https://app.test/admin/',
+        active: installedActiveWorker,
+        installing: null,
+        waiting: null,
+      } as unknown as ServiceWorkerRegistration;
+      const getRegistration = vi.fn(async () => undefined);
+      const register = vi.fn(async () => reg);
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: { getRegistration, register },
+      });
+
+      const adapter = new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js', scope: '/admin' });
+      expect(adapter.scope).toBe('/admin/');
+
+      let settled = false;
+      const regPromise = ensureScopedSwRegistration('/admin/sw.js', '/admin').finally(() => {
+        settled = true;
+      });
+      await waitFor(() => expect(installedActiveWorker.addEventListener).toHaveBeenCalled());
+      expect(getRegistration).toHaveBeenCalledWith('/admin/');
+      expect(register).toHaveBeenCalledWith('/admin/sw.js', { scope: '/admin/' });
+      expect(settled).toBe(false);
+
+      installedActiveWorker.state = 'activated';
+      for (const fn of listeners) fn();
+      expect(await regPromise).toBe(reg);
+    } finally {
+      if (originalSwDesc) Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Scope confinement under /admin/sw.js + concurrent focus/openWindow with slow receipt fetch + subpath apiBaseUrl
+    const storeMap = new Map<string, unknown>([
+      [
+        'device:/admin/',
+        {
+          deviceId: 'admin_dev_99',
+          platform: 'web_desktop',
+          apiBaseUrl: 'https://app.test/api/admin',
+        },
+      ],
+    ]);
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    let releaseReceiptFetch: (() => void) | null = null;
+    const receiptUrls: string[] = [];
+    const slowFetch = vi.fn<typeof fetch>(async (url) => {
+      receiptUrls.push(String(url));
+      await new Promise<void>((resolve) => {
+        releaseReceiptFetch = resolve;
+      });
+      return new Response('', { status: 200 });
+    });
+
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const openWindow = vi.fn(async () => null);
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => []),
+          openWindow,
+        },
+        addEventListener: (type, fn) => swListeners.set(type, fn),
+        removeEventListener: (type) => swListeners.delete(type),
+      },
+      { indexedDB: fakeIdb, fetchFn: slowFetch },
+    );
+
+    // Out-of-scope clickPaths ('/#profile', '/invoices', '/administrator', '/admin/../invoices', 'https://app.test/pricing')
+    // MUST stay confined to '/admin/' AND openWindow MUST run concurrently BEFORE slow receipt fetch resolves!
+    const clickWaitPs: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/#profile', eventId: 'evt_parallel_1' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickWaitPs.push(p),
+    });
+    await waitFor(() => {
+      expect(openWindow).toHaveBeenCalledWith('https://app.test/admin/');
+      expect(releaseReceiptFetch).not.toBeNull();
+    });
+    releaseReceiptFetch!();
+    await Promise.all(clickWaitPs);
+    expect(receiptUrls).toEqual(['https://app.test/api/admin/api/v1/push/receipts']);
+
+    for (const outOfScope of ['/invoices', '/administrator/x', '/admin/../invoices', 'https://app.test/pricing']) {
+      const pList: Promise<unknown>[] = [];
+      swListeners.get('notificationclick')?.({
+        notification: { data: { clickPath: outOfScope }, close: vi.fn() },
+        waitUntil: (p: Promise<unknown>) => pList.push(p),
+      });
+      await Promise.all(pList);
+      expect(openWindow).toHaveBeenLastCalledWith('https://app.test/admin/');
+    }
+    detach();
+
+    // 3. templates/sw.js parity: payload.actions + event.action, scope confinement, excludeScopePaths, & subpath apiBaseUrl
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplShowNotif = vi.fn(async () => undefined);
+    const tplOpenWindow = vi.fn(async () => null);
+    const tplFetch = vi.fn(async () => new Response('', { status: 200 }));
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: tplShowNotif,
+        },
+        clients: {
+          matchAll: async () => [],
+          openWindow: tplOpenWindow,
+        },
+      },
+      navigator: {},
+      URL,
+      indexedDB: fakeIdb,
+      fetch: tplFetch,
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+
+    const tplPushPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_act_1',
+          title: 'Invoice Ready',
+          body: 'Approve now',
+          clickPath: '/invoices', // outside /admin/ -> confined to /admin/
+          actions: [
+            { action: 'approve', title: 'Approve', clickPath: '/admin/invoices/77' },
+            { action: 'escape', title: 'Escape', clickPath: '/public-escape' },
+            { action: 'third_ignored', title: 'Ignored', clickPath: '/admin/3' },
+          ],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => tplPushPs.push(p),
+    });
+    await Promise.all(tplPushPs);
+
+    expect(tplShowNotif).toHaveBeenCalledWith(
+      'Invoice Ready',
+      expect.objectContaining({
+        actions: [
+          { action: 'approve', title: 'Approve' },
+          { action: 'escape', title: 'Escape' },
+        ],
+        data: expect.objectContaining({
+          clickPath: '/admin/',
+          actionMap: {
+            approve: '/admin/invoices/77',
+            escape: '/admin/',
+          },
+        }),
+      }),
+    );
+    expect(tplFetch).toHaveBeenCalledWith(
+      'https://app.test/api/admin/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+
+    const shownData = (tplShowNotif.mock.calls[0]?.[1] as { data: Record<string, unknown> }).data;
+    const tplClickPs: Promise<unknown>[] = [];
+    tplListeners.get('notificationclick')?.({
+      action: 'approve',
+      notification: { data: shownData, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplClickPs.push(p),
+    });
+    await Promise.all(tplClickPs);
+    expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/invoices/77');
+
+    // 4. templates/firebase-messaging-sw.js also enforces scope confinement + ABETA_PUSH_EXCLUDE_SCOPES + subpath apiBaseUrl
+    const fcmSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    );
+    let fcmBg: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmShow = vi.fn(async () => undefined);
+    const fcmOpen = vi.fn(async () => null);
+    const fcmFetch = vi.fn(async () => new Response('', { status: 200 }));
+    const fcmAdminFocus = vi.fn(async () => undefined);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        ABETA_PUSH_EXCLUDE_SCOPES: ['/admin/'],
+        addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/',
+          showNotification: fcmShow,
+        },
+        clients: {
+          matchAll: async () => [
+            {
+              url: 'https://app.test/admin/dashboard',
+              focused: true,
+              visibilityState: 'visible',
+              focus: fcmAdminFocus,
+              postMessage: vi.fn(),
+            },
+          ],
+          openWindow: fcmOpen,
+        },
+      },
+      URL,
+      indexedDB: undefined,
+      fetch: fcmFetch,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBg = fn;
+          },
+        }),
+      },
+    });
+    const fcmRootClickPs: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/pricing' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmRootClickPs.push(p),
+    });
+    await Promise.all(fcmRootClickPs);
+    expect(fcmAdminFocus).not.toHaveBeenCalled();
+    expect(fcmOpen).toHaveBeenCalledWith('https://app.test/pricing');
+    expect(fcmBg).not.toBeNull();
   });
 });

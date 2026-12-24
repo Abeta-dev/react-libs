@@ -1,10 +1,18 @@
-import { clearPushDeviceMeta, persistPushDeviceMeta } from './idb-meta';
+import {
+  clearPushDeviceMeta,
+  normalizePushApiOrigin,
+  normalizePushMetaScopePath,
+  persistPushDeviceMeta,
+} from './idb-meta';
 import {
   getOrCreateDeviceId,
+  isMatchingServiceWorkerScope,
   isPushPlatform,
   isReceiptStatus,
   isTrustedServiceWorkerMessageOrigin,
   parseRelayedSubscription,
+  resolveAuthenticDeviceId,
+  resolveInitialApiBaseUrl,
   resolveInitialApiOrigin,
   resolveLocale,
   resolvePreLogoutTimeoutMs,
@@ -47,7 +55,9 @@ export class PushClient implements PushClientLike {
 
   private readonly appVersion: string | undefined;
   private readonly consentVersion: string | undefined;
+  private readonly scopePath: string;
   private readonly apiOrigin: string | undefined;
+  private readonly apiBaseUrl: string | undefined;
   private readonly onError: ((error: Error) => void) | undefined;
   private readonly listeners = new Set<() => void>();
   private readonly foregroundListeners = new Set<(payload: PushPayload) => void>();
@@ -68,10 +78,16 @@ export class PushClient implements PushClientLike {
     this.transport = options.transport;
     this.appVersion = options.appVersion;
     this.consentVersion = options.consentVersion;
-    this.apiOrigin = resolveInitialApiOrigin(
+    this.scopePath = normalizePushMetaScopePath(options.scope ?? options.adapter.scope);
+    const streamUrl = options.transport.getStreamUrl?.();
+    this.apiBaseUrl = resolveInitialApiBaseUrl(
+      options.apiBaseUrl,
       options.apiOrigin,
-      options.transport.getStreamUrl?.(),
+      streamUrl,
     );
+    this.apiOrigin =
+      resolveInitialApiOrigin(options.apiOrigin, streamUrl) ??
+      (this.apiBaseUrl ? normalizePushApiOrigin(this.apiBaseUrl) : undefined);
     this.onError = options.onError;
 
     const support = getWebPushSupport();
@@ -134,7 +150,13 @@ export class PushClient implements PushClientLike {
       return null;
     }
     const handler = (event: MessageEvent) => {
-      if (this.destroyed || !isTrustedServiceWorkerMessageOrigin(event)) return;
+      if (
+        this.destroyed ||
+        !isTrustedServiceWorkerMessageOrigin(event) ||
+        !isMatchingServiceWorkerScope(event, this.scopePath, this.adapter.serviceWorkerUrl)
+      ) {
+        return;
+      }
       this.handleSwRelayMessage(event.data);
     };
     navigator.serviceWorker.addEventListener('message', handler);
@@ -155,10 +177,8 @@ export class PushClient implements PushClientLike {
   }): void {
     const eventId = typeof receipt.event_id === 'string' ? receipt.event_id.trim() : '';
     if (!eventId || !isReceiptStatus(receipt.status)) return;
-    const deviceId =
-      typeof receipt.device_id === 'string' && receipt.device_id.trim()
-        ? receipt.device_id.trim()
-        : this.snapshot.deviceId;
+    const deviceId = resolveAuthenticDeviceId(receipt.device_id, this.snapshot.deviceId);
+    if (!deviceId) return;
     const timestamp =
       typeof receipt.timestamp_epoch_ms === 'number' &&
       Number.isFinite(receipt.timestamp_epoch_ms)
@@ -181,10 +201,8 @@ export class PushClient implements PushClientLike {
   }): void {
     const subscription = parseRelayedSubscription(msg.subscription);
     if (!subscription) return;
-    const deviceId =
-      typeof msg.device_id === 'string' && msg.device_id.trim()
-        ? msg.device_id.trim()
-        : this.snapshot.deviceId;
+    const deviceId = resolveAuthenticDeviceId(msg.device_id, this.snapshot.deviceId);
+    if (!deviceId) return;
     const platform = isPushPlatform(msg.platform)
       ? msg.platform
       : this.snapshot.support.platform;
@@ -236,12 +254,17 @@ export class PushClient implements PushClientLike {
   ): void {
     if (typeof window !== 'undefined') {
       const key = vapidPublicKey ?? this.snapshot.config?.vapid_public_key;
-      void persistPushDeviceMeta({
-        deviceId: this.snapshot.deviceId,
-        platform,
-        ...(key ? { vapidPublicKey: key } : {}),
-        ...(this.apiOrigin ? { apiOrigin: this.apiOrigin } : {}),
-      });
+      void persistPushDeviceMeta(
+        {
+          deviceId: this.snapshot.deviceId,
+          platform,
+          ...(key ? { vapidPublicKey: key } : {}),
+          ...(this.apiOrigin ? { apiOrigin: this.apiOrigin } : {}),
+          ...(this.apiBaseUrl ? { apiBaseUrl: this.apiBaseUrl } : {}),
+        },
+        undefined,
+        this.scopePath,
+      );
     }
   }
 
@@ -432,7 +455,7 @@ export class PushClient implements PushClientLike {
         // Always revoke backend registration even if local browser adapter fails so logout stops delivery
         await this.transport.revokeDevice(this.snapshot.deviceId).catch(() => undefined);
         if (typeof window !== 'undefined') {
-          await clearPushDeviceMeta();
+          await clearPushDeviceMeta(undefined, this.scopePath);
         }
         if (adapterErr !== undefined) {
           throw adapterErr;
@@ -499,12 +522,12 @@ export class PushClient implements PushClientLike {
     if (remainingMs) {
       await runWithBoundedTimeout(() => this.adapter.unsubscribe(), remainingMs());
       if (typeof window !== 'undefined') {
-        await runWithBoundedTimeout(() => clearPushDeviceMeta(), remainingMs());
+        await runWithBoundedTimeout(() => clearPushDeviceMeta(undefined, this.scopePath), remainingMs());
       }
     } else {
       await this.adapter.unsubscribe().catch(() => undefined);
       if (typeof window !== 'undefined') {
-        await clearPushDeviceMeta();
+        await clearPushDeviceMeta(undefined, this.scopePath);
       }
     }
     const nextStatus = this.derivePostUnsubscribeStatus();

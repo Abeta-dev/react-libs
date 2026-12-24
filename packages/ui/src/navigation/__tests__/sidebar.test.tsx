@@ -698,7 +698,7 @@ describe('useSidebar hook', () => {
       expect(container.querySelector('[data-state="expanded"]')).toBeInTheDocument();
     });
 
-    it('falls back safely to sidebar_state and path=/ for malicious or invalid cookieName and cookiePath values', () => {
+    it('emits a dev warning and skips cookie writes for malicious or invalid cookieName and cookiePath values without widening scope', () => {
       const invalidNames = [
         'bad; path=/evil',
         'has space',
@@ -729,16 +729,18 @@ describe('useSidebar hook', () => {
       for (const badName of invalidNames) {
         clearCookies();
         const spy = spyCookieWrites();
-        const { unmount } = render(
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { container, unmount } = render(
           <SidebarProvider defaultOpen={true} cookieName={badName}>
             <SidebarTrigger />
             <Sidebar><span>Nav</span></Sidebar>
           </SidebarProvider>
         );
         fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
-        expect(spy.writes, `expected fallback cookieName for ${JSON.stringify(badName)}`).toContain(
-          'sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
-        );
+        expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+        expect(spy.writes, `expected skipped cookie write for bad cookieName ${JSON.stringify(badName)}`).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[SidebarProvider]'));
+        warnSpy.mockRestore();
         unmount();
         spy.restore();
       }
@@ -746,16 +748,18 @@ describe('useSidebar hook', () => {
       for (const badPath of invalidPaths) {
         clearCookies();
         const spy = spyCookieWrites();
-        const { unmount } = render(
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { container, unmount } = render(
           <SidebarProvider defaultOpen={true} cookieName="admin_sidebar_state" cookiePath={badPath}>
             <SidebarTrigger />
             <Sidebar><span>Nav</span></Sidebar>
           </SidebarProvider>
         );
         fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
-        expect(spy.writes, `expected fallback cookiePath for ${JSON.stringify(badPath)}`).toContain(
-          'admin_sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
-        );
+        expect(container.querySelector('[data-state="collapsed"]')).toBeInTheDocument();
+        expect(spy.writes, `expected skipped cookie write for bad cookiePath ${JSON.stringify(badPath)}`).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[SidebarProvider]'));
+        warnSpy.mockRestore();
         unmount();
         spy.restore();
       }
@@ -838,9 +842,10 @@ describe('useSidebar hook', () => {
         unmountSecureOk();
         spy.restore();
 
-        // 2. HTTPS rejects __Host- when cookiePath !== "/" (falls back to sidebar_state to avoid silent drop)
+        // 2. HTTPS rejects __Host- when cookiePath !== "/" (warns & skips cookie write rather than widening or falling back)
         clearCookies();
         spy = spyCookieWrites();
+        let warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const { unmount: unmountHostBadPath } = render(
           <SidebarProvider defaultOpen={true} cookieName="__Host-sidebar_state" cookiePath="/admin">
             <SidebarTrigger />
@@ -848,16 +853,17 @@ describe('useSidebar hook', () => {
           </SidebarProvider>
         );
         fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
-        expect(spy.writes).toContain(
-          'sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax; Secure'
-        );
+        expect(spy.writes).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('__Host-'));
+        warnSpy.mockRestore();
         unmountHostBadPath();
         spy.restore();
 
-        // 3. HTTP rejects both __Host- and __Secure- (falls back to sidebar_state without ; Secure)
+        // 3. HTTP rejects both __Host- and __Secure- (warns & skips cookie write rather than downgrading to sidebar_state)
         setMockProtocol('http:');
         clearCookies();
         spy = spyCookieWrites();
+        warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const { unmount: unmountHostHttp } = render(
           <SidebarProvider defaultOpen={true} cookieName="__Host-sidebar_state" cookiePath="/">
             <SidebarTrigger />
@@ -865,14 +871,15 @@ describe('useSidebar hook', () => {
           </SidebarProvider>
         );
         fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
-        expect(spy.writes).toContain(
-          'sidebar_state=false; path=/; max-age=604800; SameSite=Lax'
-        );
+        expect(spy.writes).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('__Host-'));
+        warnSpy.mockRestore();
         unmountHostHttp();
         spy.restore();
 
         clearCookies();
         spy = spyCookieWrites();
+        warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const { unmount: unmountSecureHttp } = render(
           <SidebarProvider defaultOpen={true} cookieName="__Secure-sidebar_state" cookiePath="/admin">
             <SidebarTrigger />
@@ -880,9 +887,9 @@ describe('useSidebar hook', () => {
           </SidebarProvider>
         );
         fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }));
-        expect(spy.writes).toContain(
-          'sidebar_state=false; path=/admin; max-age=604800; SameSite=Lax'
-        );
+        expect(spy.writes).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('__Secure-'));
+        warnSpy.mockRestore();
         unmountSecureHttp();
         spy.restore();
       } finally {
@@ -994,6 +1001,52 @@ describe('useSidebar hook', () => {
       ]);
 
       spy.restore();
+    });
+
+    it('shares Symbol.for contexts across separate module instances (leaf vs root barrel parity)', async () => {
+      // Simulate loading sidebar-context, tooltip, and base-ui-dismiss from separate bundles via vi.resetModules()
+      const dismissModA = await import('../../internal/base-ui-dismiss');
+      const tooltipModA = await import('../../overlays/tooltip');
+      const sidebarModA = await import('../sidebar-context');
+
+      vi.resetModules();
+
+      const dismissModB = await import('../../internal/base-ui-dismiss');
+      const tooltipModB = await import('../../overlays/tooltip');
+      const sidebarModB = await import('../sidebar-context');
+
+      // 1. OverlayDismissGuardsContext is identical across separate module graphs
+      expect(dismissModA.OverlayDismissGuardsContext).toBe(dismissModB.OverlayDismissGuardsContext);
+
+      // 2. SidebarProvider from bundle A provides context cleanly to useSidebar from bundle B
+      let observedState: string | null = null;
+      function CrossBundleSidebarConsumer() {
+        const ctx = sidebarModB.useSidebar();
+        observedState = ctx.state;
+        return <span data-testid="cross-sidebar-state">{ctx.state}</span>;
+      }
+
+      const { unmount } = render(
+        <sidebarModA.SidebarProvider defaultOpen={false}>
+          <CrossBundleSidebarConsumer />
+        </sidebarModA.SidebarProvider>
+      );
+      expect(observedState).toBe('collapsed');
+      expect(screen.getByTestId('cross-sidebar-state')).toHaveTextContent('collapsed');
+      unmount();
+
+      // 3. TooltipProvider from bundle A shares context with Tooltip/TooltipTrigger from bundle B
+      expect(Reflect.get(globalThis, Symbol.for('@abeta.dev/ui/tooltip-provider-compat-context'))).toBeDefined();
+      expect(Reflect.get(globalThis, Symbol.for('@abeta.dev/ui/tooltip-delay-context'))).toBeDefined();
+      render(
+        <tooltipModA.TooltipProvider delayDuration={0} disableHoverableContent>
+          <tooltipModB.Tooltip open>
+            <tooltipModB.TooltipTrigger>Cross Bundle Trigger</tooltipModB.TooltipTrigger>
+            <tooltipModB.TooltipContent>Cross Bundle Tip</tooltipModB.TooltipContent>
+          </tooltipModB.Tooltip>
+        </tooltipModA.TooltipProvider>
+      );
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Cross Bundle Tip');
     });
   });
 });

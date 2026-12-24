@@ -1,6 +1,14 @@
-import { hasPushControlChars } from './idb-meta';
-
 export const PUSH_SENTINEL_ORIGIN = 'https://abeta.invalid';
+
+export function hasPushControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function ensureTrailingSlash(path: string): string {
   return path.endsWith('/') ? path : `${path}/`;

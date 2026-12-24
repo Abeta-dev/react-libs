@@ -205,12 +205,23 @@ export function getSandboxedPdfOptions(
 const WORKER_SENTINEL_ORIGIN = "https://abeta.invalid";
 
 function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
+  const h = hostname.toLowerCase();
+  if (h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1") return true;
   return (
-    normalized === "localhost" ||
-    normalized === "127.0.0.1" ||
-    normalized === "[::1]" ||
-    normalized === "::1"
+    h.endsWith(".localhost") &&
+    h.length > 10 &&
+    h
+      .slice(0, -10)
+      .split(".")
+      .every((s) => /^[a-z0-9-]+$/.test(s) && !s.startsWith("-") && !s.endsWith("-"))
+  );
+}
+
+function isLocalHttpDevOrigin(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.location?.protocol === "http:" &&
+    isLoopbackHostname(window.location.hostname)
   );
 }
 
@@ -235,7 +246,9 @@ export function isSafePdfWorkerSrc(workerSrc: string): boolean {
     if (!isSafeHttpParsed(parsed, trimmed)) return false;
     return (
       parsed.protocol === "https:" ||
-      (parsed.protocol === "http:" && isLoopbackHostname(parsed.hostname))
+      (parsed.protocol === "http:" &&
+        isLocalHttpDevOrigin() &&
+        isLoopbackHostname(parsed.hostname))
     );
   } catch {
     return false;
@@ -245,10 +258,11 @@ export function isSafePdfWorkerSrc(workerSrc: string): boolean {
 /**
  * Explicitly configures a validated consumer-owned worker URL — including relative paths
  * (e.g. Vite `?url` local bundles), credential-free `https:` URLs, or loopback `http:` dev
- * URLs (`http://localhost`, `http://127.0.0.1`, `http://[::1]`, such as Vite's
- * `new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()`) — on a pdf.js
- * host without ever mutating global state with third-party CDN defaults or unsafe schemes
- * (`javascript:`, `data:`, `blob:`, non-loopback `http:`, `//`).
+ * URLs (`http://localhost`, `http://*.localhost` RFC 6761, `http://127.0.0.1`, `http://[::1]`,
+ * strictly when the current page itself is served over a local `http:` loopback dev origin) —
+ * on a pdf.js host without ever mutating global state with third-party CDN defaults or unsafe
+ * schemes (`javascript:`, `data:`, `blob:`, non-loopback `http:`, `//`). On `https:` production
+ * pages, all `http:` worker and resource URLs are rejected fail-closed.
  */
 export function configurePdfWorker(
   workerSrc: string | undefined,

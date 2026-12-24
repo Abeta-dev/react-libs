@@ -943,13 +943,15 @@ describe('PdfViewer Component', () => {
     });
   });
 
-  it('allows Vite dev loopback http:// worker URLs while strictly rejecting non-loopback http://, spoofed hosts, userinfo, and unsafe schemes', () => {
-    // Positive Vite dev loopback URLs (localhost, 127.0.0.1, [::1], case-insensitive)
+  it('allows Vite dev loopback http:// worker URLs (incl. *.localhost RFC 6761) on local http: dev origins while rejecting them on https: production origins and rejecting spoofed hosts, userinfo, and unsafe schemes', () => {
+    // Positive Vite dev loopback URLs on jsdom's default http://localhost:3000 dev origin
     const validLoopbackUrls = [
       'http://localhost:5173/node_modules/.vite/deps/pdf.worker.min.mjs',
       'http://localhost:5173/assets/pdf.worker.min.mjs?v=abc123',
       'http://localhost/pdf.worker.min.mjs',
       'HTTP://LOCALHOST:5173/assets/pdf.worker.min.mjs',
+      'http://admin.localhost:5173/assets/pdf.worker.min.mjs',
+      'http://sub.app.localhost:5173/pdf.worker.min.mjs',
       'http://127.0.0.1:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
       'http://127.0.0.1/pdf.worker.min.mjs',
       'http://[::1]:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
@@ -972,7 +974,10 @@ describe('PdfViewer Component', () => {
       'http://localhost.evil.com/w.js',
       'http://127.0.0.1.evil.com/w.js',
       'http://evil-localhost:5173/w.js',
-      'http://sub.localhost:5173/w.js',
+      'http://.localhost:5173/w.js',
+      'http://sub..localhost:5173/w.js',
+      'http://-bad.localhost:5173/w.js',
+      'http://bad-.localhost:5173/w.js',
       'http://localhost./w.js',
       'http://user:pass@localhost:5173/w.js',
       'http://@localhost:5173/w.js',
@@ -1014,6 +1019,11 @@ describe('PdfViewer Component', () => {
       'http://localhost:5173/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
     );
 
+    configurePdfWorker('http://admin.localhost:5173/assets/pdf.worker.min.mjs', host);
+    expect(host.GlobalWorkerOptions.workerSrc).toBe(
+      'http://admin.localhost:5173/assets/pdf.worker.min.mjs'
+    );
+
     configurePdfWorker('HTTP://LOCALHOST:5173/assets/pdf.worker.min.mjs', host);
     expect(host.GlobalWorkerOptions.workerSrc).toBe(
       'http://localhost:5173/assets/pdf.worker.min.mjs'
@@ -1033,7 +1043,7 @@ describe('PdfViewer Component', () => {
     configurePdfWorker('http://[::1]:5173/pdf.worker.min.mjs', host);
     expect(host.GlobalWorkerOptions.workerSrc).toBe('http://[::1]:5173/pdf.worker.min.mjs');
 
-    // Sandboxed resource URL options also accept loopback dev URLs while stripping non-loopback http://
+    // Sandboxed resource URL options also accept loopback dev URLs on local http: dev origins while stripping non-loopback http://
     expect(
       getSandboxedPdfOptions(true, {
         cMapUrl: 'http://localhost:5173/cmaps/',
@@ -1043,6 +1053,54 @@ describe('PdfViewer Component', () => {
       cMapUrl: 'http://localhost:5173/cmaps/',
       ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
     });
+
+    // Production https: pages and non-loopback http: pages MUST reject ALL http:// loopback worker & cMap URLs!
+    const originalLocation = window.location;
+    try {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, protocol: 'https:', hostname: 'app.example.com' },
+      });
+      for (const loopbackUrl of [
+        'http://localhost:5173/pdf.worker.min.mjs',
+        'http://admin.localhost:5173/pdf.worker.min.mjs',
+        'http://127.0.0.1:5173/pdf.worker.min.mjs',
+        'http://[::1]:5173/pdf.worker.min.mjs',
+      ]) {
+        expect(isSafePdfWorkerSrc(loopbackUrl), `expected https: page to reject ${loopbackUrl}`).toBe(false);
+      }
+      expect(isSafePdfWorkerSrc('https://cdn.example.com/pdf.worker.min.mjs')).toBe(true);
+      expect(isSafePdfWorkerSrc('/assets/pdf.worker.min.mjs')).toBe(true);
+      expect(
+        getSandboxedPdfOptions(true, {
+          cMapUrl: 'http://localhost:5173/cmaps/',
+          standardFontDataUrl: 'https://cdn.example.com/fonts/',
+        })
+      ).toEqual({
+        standardFontDataUrl: 'https://cdn.example.com/fonts/',
+        ...SANDBOXED_PDF_DOCUMENT_OPTIONS,
+      });
+
+      // Non-loopback http: host also rejects http://localhost worker URLs
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, protocol: 'http:', hostname: 'staging.example.com' },
+      });
+      expect(isSafePdfWorkerSrc('http://localhost:5173/pdf.worker.min.mjs')).toBe(false);
+
+      // Local http://admin.localhost:5173 dev origin allows RFC 6761 *.localhost & loopback workers
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, protocol: 'http:', hostname: 'admin.localhost' },
+      });
+      expect(isSafePdfWorkerSrc('http://admin.localhost:5173/pdf.worker.min.mjs')).toBe(true);
+      expect(isSafePdfWorkerSrc('http://localhost:5173/pdf.worker.min.mjs')).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 
   it('does not mutate GlobalWorkerOptions.workerSrc for unsafe workerSrc and configures valid loopback dev workerSrc on PdfViewer with pdfjsLib', async () => {

@@ -24,7 +24,9 @@ Open the local Vite URL (default [http://localhost:5173](http://localhost:5173))
 
 ## Vite 6 / 7 / 8 Compatibility
 
-This template pins `vite@^8.0.0` with `@vitejs/plugin-react@^6.0.1` and `@tailwindcss/vite@^4.3.5`. On Vite 6 or 7, use `@vitejs/plugin-react@^4` or `^5` — `abetaVitePlugin()` automatically selects `build.rollupOptions.onwarn` on Rollup (Vite 5/6/7) and `build.rolldownOptions.onLog` on Rolldown (Vite 8).
+This template pins `vite@^8.0.0` with `@vitejs/plugin-react@^6.0.1` and `@tailwindcss/vite@^4.3.5`. On Vite 6 or 7, use `@vitejs/plugin-react@^4` or `^5` — `abetaVitePlugin()` automatically configures `build.rollupOptions.onwarn` (and chains `build.rollupOptions.onLog` when present) on Rollup (Vite 5/6/7) and `build.rolldownOptions.onLog` on Rolldown (Vite 8), across both root `config` and per-environment `configEnvironment` (SSR / multi-environment builds).
+
+When consuming domain packages such as `@abeta.dev/india` or `@abeta.dev/talent`, keep `@source` entries for both the domain package (`../node_modules/@abeta.dev/india/dist`, `../node_modules/@abeta.dev/talent/dist`) and any transitive `@abeta.dev/ui` leaves they compose (or `@source "../node_modules/@abeta.dev/ui";` when using many leaves).
 
 ## Subpath SSO SPA Deployments & Dual-App Pairing
 

@@ -9,6 +9,7 @@ import {
   useIsomorphicLayoutEffect,
   wrapBoolChange,
 } from "./base-ui-compat";
+import { getSharedContext } from "./shared-context";
 
 export interface OverlayDismissCompatProps {
   /** Radix-compatible Escape key dismissal guard (call `event.preventDefault()` to keep open). */
@@ -31,7 +32,12 @@ interface OverlayDismissGuards {
 
 type OverlayDismissGuardsRef = React.MutableRefObject<OverlayDismissGuards>;
 
-export const OverlayDismissGuardsContext = /*#__PURE__*/ React.createContext<OverlayDismissGuardsRef | null>(
+const OVERLAY_DISMISS_GUARDS_CONTEXT_KEY = Symbol.for(
+  "@abeta.dev/ui/overlay-dismiss-guards-context"
+);
+
+export const OverlayDismissGuardsContext = /*#__PURE__*/ getSharedContext<OverlayDismissGuardsRef | null>(
+  OVERLAY_DISMISS_GUARDS_CONTEXT_KEY,
   null
 );
 

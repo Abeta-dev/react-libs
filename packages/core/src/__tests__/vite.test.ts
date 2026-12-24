@@ -12,6 +12,7 @@ import {
   type AbetaVitePlugin,
   type AbetaVitePluginOptions,
   type ViteBuildOptionsLike,
+  type ViteEnvironmentOptionsLike,
   type ViteLogLike,
   type VitePluginContextLike,
   type ViteUserConfigLike,
@@ -251,9 +252,183 @@ describe("@abeta.dev/core/vite", () => {
       expect(plugin.enforce).toBe("post");
       expect(plugin.config({ build: {} })).toEqual({});
       expect(plugin.config.call({ meta: { rolldownVersion: "1.4.0" } }, { build: {} })).toEqual({});
+      expect(plugin.configEnvironment("ssr", { build: {} })).toEqual({});
+      expect(
+        plugin.configEnvironment.call({ meta: { rolldownVersion: "1.4.0" } }, "ssr", { build: {} }),
+      ).toEqual({});
     });
 
-    it("is strictly assignable to Vite 8 Plugin, onwarn, and onLog types", () => {
+    it("chains Rollup 4 build.rollupOptions.onLog alongside onwarn on Vite 5/6/7 when rollupOptions.onLog is set", () => {
+      const existingOnWarn = vi.fn(
+        (warning: ViteWarningLike, defaultHandler: (w: ViteWarningLike) => void) => {
+          defaultHandler(warning);
+        },
+      );
+      const existingRollupOnLog = vi.fn(
+        (level: string, log: ViteLogLike, defaultHandler: (l: string, entry: ViteLogLike) => void) => {
+          defaultHandler(level, log);
+        },
+      );
+
+      const vite7Ctx: VitePluginContextLike = {
+        meta: { rollupVersion: "4.34.0", viteVersion: "7.0.0" },
+      };
+      const plugin = abetaVitePlugin();
+
+      // Without rollupOptions.onLog -> only onwarn is returned
+      const withoutOnLog = plugin.config.call(vite7Ctx, {
+        build: { rollupOptions: { onwarn: existingOnWarn } },
+      });
+      expect(withoutOnLog.build?.rollupOptions?.onwarn).toBeTypeOf("function");
+      expect(withoutOnLog.build?.rollupOptions?.onLog).toBeUndefined();
+      expect(withoutOnLog.build?.rolldownOptions).toBeUndefined();
+
+      // With rollupOptions.onLog -> BOTH onwarn and onLog are chained so Rollup 4 onLog cannot leak directive warnings
+      const withOnLog = plugin.config.call(vite7Ctx, {
+        build: {
+          rollupOptions: {
+            onwarn: existingOnWarn,
+            onLog: existingRollupOnLog,
+          },
+        },
+      });
+      expect(withOnLog.build?.rollupOptions?.onwarn).toBeTypeOf("function");
+      expect(withOnLog.build?.rollupOptions?.onLog).toBeTypeOf("function");
+      expect(withOnLog.build?.rolldownOptions).toBeUndefined();
+
+      const defaultLog = vi.fn();
+      withOnLog.build?.rollupOptions?.onLog?.("warn", DOUBLE_QUOTED_CLIENT_WARNING, defaultLog);
+      expect(existingRollupOnLog).not.toHaveBeenCalled();
+      expect(defaultLog).not.toHaveBeenCalled();
+
+      withOnLog.build?.rollupOptions?.onLog?.("warn", USE_SERVER_WARNING, defaultLog);
+      expect(existingRollupOnLog).toHaveBeenCalledTimes(1);
+      expect(defaultLog).toHaveBeenCalledWith("warn", USE_SERVER_WARNING);
+    });
+
+    it("implements configEnvironment for Vite 6/7/8 SSR and multi-environment builds without double-wrapping", () => {
+      const plugin = abetaVitePlugin();
+      const ssrOnWarn = vi.fn(
+        (warning: ViteWarningLike, defaultHandler: (w: ViteWarningLike) => void) => {
+          defaultHandler(warning);
+        },
+      );
+      const ssrOnLog = vi.fn(
+        (level: string, log: ViteLogLike, defaultHandler: (l: string, entry: ViteLogLike) => void) => {
+          defaultHandler(level, log);
+        },
+      );
+
+      // Vite 7 Rollup SSR environment with both onwarn and onLog
+      const vite7Ctx: VitePluginContextLike = {
+        meta: { rollupVersion: "4.34.0", viteVersion: "7.0.0" },
+      };
+      const vite7EnvPatch: ViteEnvironmentOptionsLike = plugin.configEnvironment.call(
+        vite7Ctx,
+        "ssr",
+        {
+          build: {
+            rollupOptions: { onwarn: ssrOnWarn, onLog: ssrOnLog },
+          },
+        },
+      );
+      expect(vite7EnvPatch.build?.rollupOptions?.onwarn).toBeTypeOf("function");
+      expect(vite7EnvPatch.build?.rollupOptions?.onLog).toBeTypeOf("function");
+      expect(vite7EnvPatch.build?.rolldownOptions).toBeUndefined();
+
+      const defaultWarn = vi.fn();
+      const defaultLog = vi.fn();
+      vite7EnvPatch.build?.rollupOptions?.onwarn?.(DOUBLE_QUOTED_CLIENT_WARNING, defaultWarn);
+      vite7EnvPatch.build?.rollupOptions?.onLog?.("warn", SINGLE_QUOTED_CLIENT_WARNING, defaultLog);
+      expect(ssrOnWarn).not.toHaveBeenCalled();
+      expect(ssrOnLog).not.toHaveBeenCalled();
+      expect(defaultWarn).not.toHaveBeenCalled();
+      expect(defaultLog).not.toHaveBeenCalled();
+
+      vite7EnvPatch.build?.rollupOptions?.onwarn?.(UNRELATED_WARNING, defaultWarn);
+      vite7EnvPatch.build?.rollupOptions?.onLog?.("warn", USE_SERVER_WARNING, defaultLog);
+      expect(ssrOnWarn).toHaveBeenCalledTimes(1);
+      expect(ssrOnLog).toHaveBeenCalledTimes(1);
+      expect(defaultWarn).toHaveBeenCalledWith(UNRELATED_WARNING);
+      expect(defaultLog).toHaveBeenCalledWith("warn", USE_SERVER_WARNING);
+
+      // Vite 8 Rolldown SSR environment + zero double-wrapping when root config already wrapped onLog
+      const vite8Ctx: VitePluginContextLike = {
+        meta: { rolldownVersion: "1.4.0", rollupVersion: "4.34.0", viteVersion: "8.0.0" },
+      };
+      const rootPatch = plugin.config.call(vite8Ctx, {
+        build: { rolldownOptions: { onLog: ssrOnLog } },
+      });
+      const inheritedEnvPatch = plugin.configEnvironment.call(vite8Ctx, "ssr", {
+        build: {
+          rolldownOptions: {
+            onLog: rootPatch.build?.rolldownOptions?.onLog as unknown as (
+              level: "info" | "debug" | "warn",
+              log: { code?: string; message: string; id?: string; plugin?: string },
+              defaultHandler: (level: string, log: unknown) => void,
+            ) => void,
+          },
+        },
+      });
+      expect(inheritedEnvPatch.build?.rolldownOptions?.onLog).toBe(
+        rootPatch.build?.rolldownOptions?.onLog,
+      );
+      expect(inheritedEnvPatch.build?.rollupOptions).toBeUndefined();
+    });
+
+    it("is strictly assignable to Vite 7 ConfigPluginContext (no rolldownVersion) and Vite 8 Plugin, onwarn, and onLog types", () => {
+      // Exact Vite 7 Plugin & ConfigPluginContext structural shapes (meta has rollupVersion + viteVersion ONLY, no rolldownVersion)
+      type Vite7RollupLog = {
+        code?: string | undefined;
+        message: string;
+        id?: string | undefined;
+        plugin?: string | undefined;
+      };
+      type Vite7LogLevel = "warn" | "info" | "debug";
+      type Vite7RollupOptions = {
+        onwarn?: (
+          warning: Vite7RollupLog,
+          defaultHandler: (log: Vite7RollupLog | string | (() => Vite7RollupLog | string)) => void,
+        ) => void;
+        onLog?: (
+          level: Vite7LogLevel,
+          log: Vite7RollupLog,
+          defaultHandler: (level: Vite7LogLevel | "error", log: Vite7RollupLog | string) => void,
+        ) => void;
+      };
+      type Vite7ConfigPluginContext = {
+        meta: {
+          rollupVersion: string;
+          viteVersion: string;
+        };
+      };
+      type Vite7UserConfig = {
+        build?: {
+          rollupOptions?: Vite7RollupOptions;
+        };
+      };
+      type Vite7EnvironmentOptions = {
+        build?: {
+          rollupOptions?: Vite7RollupOptions;
+        };
+      };
+      type Vite7Plugin = {
+        name: string;
+        enforce?: "pre" | "post";
+        config?: (
+          this: Vite7ConfigPluginContext,
+          config: Vite7UserConfig,
+          env: { command: "build" | "serve"; mode: string },
+        ) => Omit<Vite7UserConfig, "plugins"> | null | void;
+        configEnvironment?: (
+          this: Vite7ConfigPluginContext,
+          name: string,
+          config: Vite7EnvironmentOptions,
+          env: { command: "build" | "serve"; mode: string; isSsrTargetWebworker?: boolean },
+        ) => Vite7EnvironmentOptions | null | void;
+      };
+
+      const vite7Plugin: Vite7Plugin = abetaVitePlugin();
       const _p: Plugin = abetaVitePlugin();
       type RollupOnWarn = NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rollupOptions"]>["onwarn"]>;
       type RolldownOnLog = NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rolldownOptions"]>["onLog"]>;
@@ -277,6 +452,7 @@ describe("@abeta.dev/core/vite", () => {
         },
       });
 
+      expect(vite7Plugin.name).toBe("@abeta.dev/core:vite");
       expect(_p.enforce).toBe("post");
       expect(wrappedOnWarn).toBeTypeOf("function");
       expect(wrappedOnLog).toBeTypeOf("function");
@@ -395,6 +571,64 @@ describe("@abeta.dev/core/vite", () => {
         expect(
           capturedLoggerWarnings.some((msg) =>
             msg.includes("Consumer diagnostic warning should propagate cleanly"),
+          ),
+        ).toBe(true);
+
+        // Also verify Vite 8 SSR build with per-environment onLog override silences client directive warnings cleanly
+        const ssrLoggerWarnings: string[] = [];
+        const ssrEnvLogs: Array<{ level: string; code?: string | undefined; message: string }> = [];
+        const ssrCustomLogger = {
+          ...baseLogger,
+          warn(msg: string) {
+            ssrLoggerWarnings.push(msg);
+          },
+          warnOnce(msg: string) {
+            ssrLoggerWarnings.push(msg);
+          },
+        };
+
+        await viteBuild({
+          root: tempRoot,
+          configFile: false,
+          logLevel: "warn",
+          customLogger: ssrCustomLogger,
+          plugins: [abetaVitePlugin()],
+          environments: {
+            ssr: {
+              build: {
+                rolldownOptions: {
+                  onLog(level, log, defaultHandler) {
+                    ssrEnvLogs.push({ level, code: log.code, message: log.message });
+                    defaultHandler(level, log);
+                  },
+                },
+              },
+            },
+          },
+          build: {
+            ssr: entryFile,
+            write: false,
+            minify: false,
+          },
+        });
+
+        expect(
+          ssrLoggerWarnings.filter((msg) => /rollupOptions|rolldownOptions/i.test(msg)),
+        ).toEqual([]);
+        expect(
+          ssrLoggerWarnings.filter((msg) => /["']use\x20client["']/.test(msg)),
+        ).toEqual([]);
+        expect(
+          ssrEnvLogs.filter(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" &&
+              /["']use\x20client["']/.test(entry.message.split("\n", 1)[0] ?? ""),
+          ),
+        ).toEqual([]);
+        expect(
+          ssrEnvLogs.some(
+            (entry) =>
+              entry.code === "MODULE_LEVEL_DIRECTIVE" && entry.message.includes("use server"),
           ),
         ).toBe(true);
       } finally {

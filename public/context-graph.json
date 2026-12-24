@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1874,
-    "edges": 2996,
+    "nodes": 1877,
+    "edges": 2999,
     "ragChunks": 153,
     "deprecations": 7,
     "adrs": 7,
@@ -2987,7 +2987,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 14
+      "symbolCount": 16
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:AbetaVitePlugin",
@@ -3002,6 +3002,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:ViteBuildOptionsLike",
       "type": "Symbol",
       "name": "ViteBuildOptionsLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:ViteEnvironmentOptionsLike",
+      "type": "Symbol",
+      "name": "ViteEnvironmentOptionsLike",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/vite",
       "runtime": "rsc-universal",
@@ -3038,6 +3047,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:VitePluginContextLike",
       "type": "Symbol",
       "name": "VitePluginContextLike",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core/vite",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:VitePluginHookContext",
+      "type": "Symbol",
+      "name": "VitePluginHookContext",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core/vite",
       "runtime": "rsc-universal",
@@ -15710,7 +15728,7 @@
       "runtime": "service-worker",
       "rscSafe": false,
       "useClientRequired": false,
-      "symbolCount": 14
+      "symbolCount": 15
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/push:DEFAULT_FOREGROUND_MESSAGE_TYPE",
@@ -15797,6 +15815,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
       "type": "Symbol",
       "name": "SwRegistrationLike",
+      "package": "@abeta.dev/push",
+      "importPath": "@abeta.dev/push/sw",
+      "runtime": "service-worker",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/push:SwRelayedReceipt",
+      "type": "Symbol",
+      "name": "SwRelayedReceipt",
       "package": "@abeta.dev/push",
       "importPath": "@abeta.dev/push/sw",
       "runtime": "service-worker",
@@ -20348,6 +20375,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:ViteEnvironmentOptionsLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
       "target": "urn:abeta:symbol:@abeta.dev/core:ViteLogLike",
       "relation": "exports_symbol"
     },
@@ -20364,6 +20396,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/vite",
       "target": "urn:abeta:symbol:@abeta.dev/core:VitePluginContextLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/vite",
+      "target": "urn:abeta:symbol:@abeta.dev/core:VitePluginHookContext",
       "relation": "exports_symbol"
     },
     {
@@ -31534,6 +31571,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/push/sw",
       "target": "urn:abeta:symbol:@abeta.dev/push:SwRegistrationLike",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/push/sw",
+      "target": "urn:abeta:symbol:@abeta.dev/push:SwRelayedReceipt",
       "relation": "exports_symbol"
     },
     {

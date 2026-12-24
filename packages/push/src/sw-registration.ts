@@ -98,6 +98,49 @@ function getLocationBaseHref(): string {
 }
 
 /**
+ * Normalizes a Service Worker `scope` option so subpath scopes always carry a trailing
+ * slash (e.g. `'/admin'` -> `'/admin/'`), preventing W3C `SecurityError` when registering
+ * a subpath worker such as `'/admin/sw.js'` whose maximum scope is `'/admin/'`.
+ */
+export function normalizeRegistrationScope(scope: string): string {
+  if (typeof scope !== 'string' || hasPushControlChars(scope)) {
+    return '/';
+  }
+  const trimmed = scope.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
+    return '/';
+  }
+  if (URL_SCHEME_RE.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      if (!isHttp || parsed.username || parsed.password || parsed.origin === 'null') {
+        return '/';
+      }
+      return `${parsed.origin}${ensureTrailingSlash(parsed.pathname)}`;
+    } catch {
+      return '/';
+    }
+  }
+  const cleanPath = stripQueryAndHash(trimmed);
+  if (!cleanPath || cleanPath.startsWith('//')) {
+    return '/';
+  }
+  if (cleanPath.startsWith('/')) {
+    const pathname = extractSafeHttpPathname(cleanPath);
+    return pathname ? ensureTrailingSlash(pathname) : '/';
+  }
+  if (cleanPath.includes('//')) {
+    return '/';
+  }
+  const remainder = cleanPath.startsWith('./') ? cleanPath.slice(2) : cleanPath;
+  if (remainder && hasRelativeDotSegment(remainder)) {
+    return '/';
+  }
+  return ensureTrailingSlash(cleanPath);
+}
+
+/**
  * Resolves a Service Worker scope string against `globalThis.location?.href` (when available)
  * and normalizes the resulting URL to a canonical trailing-slash `origin + pathname` string.
  */
@@ -161,11 +204,12 @@ export async function findExactScopedRegistration(
   }
 
   const swContainer = navigator.serviceWorker;
-  const targetScopeHref = normalizeScopeHref(scope);
+  const normalizedScope = normalizeRegistrationScope(scope);
+  const targetScopeHref = normalizeScopeHref(normalizedScope);
 
   if (typeof swContainer.getRegistration === 'function') {
-    const existing = await swContainer.getRegistration(scope);
-    if (existing && isExactRegistrationScope(existing, scope, targetScopeHref, true)) {
+    const existing = await swContainer.getRegistration(normalizedScope);
+    if (existing && isExactRegistrationScope(existing, normalizedScope, targetScopeHref, true)) {
       return existing;
     }
   }
@@ -173,7 +217,7 @@ export async function findExactScopedRegistration(
   if (typeof swContainer.getRegistrations === 'function') {
     const registrations = await swContainer.getRegistrations();
     for (const reg of registrations) {
-      if (reg && isExactRegistrationScope(reg, scope, targetScopeHref, false)) {
+      if (reg && isExactRegistrationScope(reg, normalizedScope, targetScopeHref, false)) {
         return reg;
       }
     }
@@ -183,7 +227,7 @@ export async function findExactScopedRegistration(
 }
 
 function isWorkerActivated(worker: ServiceWorker | null | undefined): boolean {
-  return Boolean(worker && worker.state !== 'activating');
+  return Boolean(worker && worker.state === 'activated');
 }
 
 function waitForRegistrationReady(
@@ -255,12 +299,15 @@ export async function ensureScopedSwRegistration(
     throw new Error('Service Worker API is unavailable in this environment.');
   }
 
-  const existing = await findExactScopedRegistration(scope);
+  const normalizedScope = normalizeRegistrationScope(scope);
+  const existing = await findExactScopedRegistration(normalizedScope);
   if (existing) {
     return waitForRegistrationReady(existing);
   }
 
-  const registered = await navigator.serviceWorker.register(serviceWorkerUrl, { scope });
+  const registered = await navigator.serviceWorker.register(serviceWorkerUrl, {
+    scope: normalizedScope,
+  });
   if (registered) {
     return waitForRegistrationReady(registered);
   }

@@ -2,6 +2,7 @@ import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
   inferSwScope,
+  normalizeRegistrationScope,
   requestNotificationPermissionOrThrow,
 } from '../sw-registration';
 import type { PushAdapter, PushAdapterSubscription, PushPayload, PushTransport } from '../types';
@@ -41,19 +42,20 @@ export interface FcmPushAdapterOptions {
  */
 export class FcmPushAdapter implements PushAdapter {
   readonly transport: PushTransport = 'fcm_web';
+  readonly serviceWorkerUrl: string;
+  readonly scope: string;
   private readonly messaging: unknown;
   private readonly sdk: FirebaseMessagingLike;
   private readonly fallbackVapidKey: string | undefined;
-  private readonly swUrl: string;
-  private readonly scope: string;
   private cachedToken: string | null = null;
 
   constructor(options: FcmPushAdapterOptions) {
     this.messaging = options.messaging;
     this.sdk = options.messagingSdk;
     this.fallbackVapidKey = options.vapidKey;
-    this.swUrl = options.serviceWorkerUrl ?? '/firebase-messaging-sw.js';
-    this.scope = options.scope?.trim() || inferSwScope(this.swUrl);
+    this.serviceWorkerUrl = options.serviceWorkerUrl ?? '/firebase-messaging-sw.js';
+    const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
+    this.scope = normalizeRegistrationScope(rawScope);
   }
 
   private async ensureSwRegistration(): Promise<ServiceWorkerRegistration | undefined> {
@@ -64,7 +66,7 @@ export class FcmPushAdapter implements PushAdapter {
     ) {
       return undefined;
     }
-    return ensureScopedSwRegistration(this.swUrl, this.scope);
+    return ensureScopedSwRegistration(this.serviceWorkerUrl, this.scope);
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
