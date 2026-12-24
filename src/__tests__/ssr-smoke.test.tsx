@@ -579,6 +579,7 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
             { accessorKey: "amount", header: "Amount" },
           ]}
           data={[{ name: "SSR Plan", amount: 42 }]}
+          getRowTone={() => "accent"}
           caption="SSR Sheet"
         />
       ),
@@ -605,6 +606,17 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
       ),
     },
     {
+      name: "ChipGroup (legendNode + srOnlyLegend)",
+      element: (
+        <ChipGroup
+          srOnlyLegend="SSR Custom Chips"
+          legendNode={<div className="mb-2 text-sm font-medium">Custom Heading</div>}
+        >
+          <Chip selected onSelectedChange={() => {}}>Alpha</Chip>
+        </ChipGroup>
+      ),
+    },
+    {
       name: "NativeSelect",
       element: (
         <NativeSelect
@@ -620,6 +632,7 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
           open={true}
           message="SSR Archived"
           durationMs={5000}
+          labels={{ progressLabel: "   " }}
           onUndo={() => {}}
         />
       ),

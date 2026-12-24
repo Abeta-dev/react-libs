@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1906,
-    "edges": 3031,
+    "nodes": 1908,
+    "edges": 3035,
     "ragChunks": 162,
     "deprecations": 7,
     "adrs": 7,
@@ -99,7 +99,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 306
+      "symbolCount": 310
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/core:ApiVersionListener",
@@ -384,6 +384,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/core:DwellTracker",
       "type": "Symbol",
       "name": "DwellTracker",
+      "package": "@abeta.dev/core",
+      "importPath": "@abeta.dev/core",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/core:EXTENDED_ISO_COUNTRY_CODES",
+      "type": "Symbol",
+      "name": "EXTENDED_ISO_COUNTRY_CODES",
       "package": "@abeta.dev/core",
       "importPath": "@abeta.dev/core",
       "runtime": "rsc-universal",
@@ -2324,7 +2333,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 301
+      "symbolCount": 305
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/core/hooks",
@@ -3175,7 +3184,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1021
+      "symbolCount": 1025
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -4711,6 +4720,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:DwellTracker",
       "type": "Symbol",
       "name": "DwellTracker",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:EXTENDED_ISO_COUNTRY_CODES",
+      "type": "Symbol",
+      "name": "EXTENDED_ISO_COUNTRY_CODES",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -9720,7 +9738,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 301
+      "symbolCount": 305
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/pdf",
@@ -17971,6 +17989,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/core",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EXTENDED_ISO_COUNTRY_CODES",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core",
       "target": "urn:abeta:symbol:@abeta.dev/core:EphemeralBlobEvictionReason",
       "relation": "exports_symbol"
     },
@@ -19203,6 +19226,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/core/utils",
       "target": "urn:abeta:symbol:@abeta.dev/core:DwellTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/core/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/core:EXTENDED_ISO_COUNTRY_CODES",
       "relation": "exports_symbol"
     },
     {
@@ -21567,6 +21595,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DwellTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EXTENDED_ISO_COUNTRY_CODES",
       "relation": "exports_symbol"
     },
     {
@@ -24508,6 +24541,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
       "target": "urn:abeta:symbol:@abeta.dev/ui:DwellTracker",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/utils",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:EXTENDED_ISO_COUNTRY_CODES",
       "relation": "exports_symbol"
     },
     {
@@ -30341,7 +30379,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "requires_peer",
-      "range": ">=0.32.0 <1.0.0"
+      "range": ">=0.39.0 <1.0.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",

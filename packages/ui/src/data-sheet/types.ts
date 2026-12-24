@@ -79,7 +79,7 @@ export type SheetSortValue = string | number | null | undefined;
 export type DataSheetError = string | React.ReactNode;
 
 /** Semantic row tone. Always paired with a non-color cue (border style + screen-reader text). */
-export type DataSheetRowTone = "neutral" | "success" | "warning" | "danger" | "info";
+export type DataSheetRowTone = "neutral" | "success" | "warning" | "danger" | "info" | "accent";
 
 const DEFAULT_ROW_TONE_LABELS: ReadonlyMap<DataSheetRowTone, string> = new Map<
   DataSheetRowTone,
@@ -89,6 +89,7 @@ const DEFAULT_ROW_TONE_LABELS: ReadonlyMap<DataSheetRowTone, string> = new Map<
   ["warning", "Warning"],
   ["danger", "Error"],
   ["info", "Information"],
+  ["accent", "Highlighted"],
 ]);
 
 export type ResolvedDataSheetLabels = {

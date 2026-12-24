@@ -64,11 +64,25 @@ export function getColumnAlignClass(align: DataSheetColumnMeta["align"]): string
   return "text-left";
 }
 
+export const PINNED_CELL_CLASS =
+  "sm:sticky sm:start-(--sheet-pin) sm:shadow-[1px_0_0_0] sm:shadow-border";
+
 export function resolveColumnWidth<TData>(
   col: Column<TData, unknown>,
   columnWidths: ReadonlyMap<string, number> | null
 ): number {
   return columnWidths?.get(col.id) ?? col.getSize();
+}
+
+export function getPinnedCellStyle<TData>(
+  col: Column<TData, unknown>,
+  columnWidths: ReadonlyMap<string, number> | null,
+  pinnedLeft: number | undefined
+): React.CSSProperties {
+  const width = resolveColumnWidth(col, columnWidths);
+  return (
+    pinnedLeft !== undefined ? { width, "--sheet-pin": `${pinnedLeft}px` } : { width }
+  ) as React.CSSProperties;
 }
 
 export interface SheetTotalsFooterProps<TData> {
@@ -108,16 +122,12 @@ export function SheetTotalsFooter<TData>({
             <td
               key={col.id}
               aria-colindex={idx + 1}
-              style={{
-                width: resolveColumnWidth(col, columnWidths),
-                insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-              }}
+              style={getPinnedCellStyle(col, columnWidths, pinnedLeft)}
               className={cn(
                 "border-r border-border/50 last:border-r-0 tabular-nums",
                 cellPadClass,
                 getColumnAlignClass(meta?.align),
-                pinnedLeft !== undefined &&
-                  "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border"
+                pinnedLeft !== undefined && cn(PINNED_CELL_CLASS, "sm:z-20 sm:bg-muted/95")
               )}
             >
               {content}
@@ -235,15 +245,11 @@ export function SheetSkeletonRows<TData>({
                 key={col.id}
                 role="gridcell"
                 aria-colindex={colIdx + 1}
-                style={{
-                  width: resolveColumnWidth(col, columnWidths),
-                  insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-                }}
+                style={getPinnedCellStyle(col, columnWidths, pinnedLeft)}
                 className={cn(
                   "border-r border-border/40 last:border-r-0 align-middle",
                   cellPadClass,
-                  pinnedLeft !== undefined &&
-                    "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0] sm:shadow-border"
+                  pinnedLeft !== undefined && cn(PINNED_CELL_CLASS, "sm:z-10 sm:bg-background")
                 )}
               >
                 <div

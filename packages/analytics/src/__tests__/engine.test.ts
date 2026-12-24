@@ -623,6 +623,159 @@ describe("AnalyticsEngine", () => {
       expect(newPageId).not.toBe(initialPageId);
       expect(trackedEvents.some((e) => e.eventName === "page_view")).toBe(true);
     });
+
+    it("delivers pre-queued events to late addAdapter(), does not mutate frozen config.adapters, and stays safe when document/location are missing", async () => {
+      const lateEvents: AnalyticsEvent[] = [];
+      const lateAdapter: AnalyticsAdapter = {
+        name: "late_adapter",
+        track: (ev) => {
+          lateEvents.push(ev);
+        },
+        trackBatch: (evs) => {
+          lateEvents.push(...evs);
+        },
+      };
+
+      const originalDocument = (globalThis as unknown as { document?: unknown }).document;
+      const originalLocation = mockWindow.location;
+      (globalThis as unknown as { document?: unknown }).document = undefined;
+      (mockWindow as unknown as { location?: unknown }).location = undefined;
+      try {
+        const engine = initAnalytics({
+          batchSize: 1,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        });
+        // Events tracked BEFORE addAdapter() must NOT be silently dropped by eager flush
+        const ev = engine.track("pre_adapter_event", { ok: true });
+        expect(ev.page.title).toBe("");
+        expect(ev.page.referrer).toBe("");
+        expect(ev.page.url).toBe("");
+        expect(ev.page.path).toBe("");
+        await engine.flush();
+        expect(engine.getQueue().getPendingCount()).toBe(1);
+
+        engine.addAdapter(lateAdapter);
+        await engine.flush();
+        expect(lateEvents).toHaveLength(1);
+        expect(lateEvents[0]?.eventName).toBe("pre_adapter_event");
+
+        // Passing a frozen adapters array must not throw or be mutated on addAdapter()
+        const frozenAdapters = Object.freeze([mockAdapter]);
+        const engine2 = initAnalytics({
+          adapters: frozenAdapters as unknown as AnalyticsAdapter[],
+          batchSize: 10,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        });
+        expect(() => engine2.addAdapter(lateAdapter)).not.toThrow();
+        expect(frozenAdapters).toHaveLength(1);
+      } finally {
+        (globalThis as unknown as { document?: unknown }).document = originalDocument;
+        mockWindow.location = originalLocation;
+      }
+    });
+
+    it("isolates live engine/queue adapters when onInit mutates its config snapshot", async () => {
+      const delivered: AnalyticsEvent[] = [];
+      const rogueAdapter: AnalyticsAdapter = {
+        name: "rogue_init",
+        onInit: (cfg) => {
+          cfg.adapters?.splice(0, cfg.adapters.length);
+          cfg.adapters?.push({ name: "injected", track: vi.fn() });
+        },
+        track: (ev) => {
+          delivered.push(ev);
+        },
+        trackBatch: (evs) => {
+          delivered.push(...evs);
+        },
+      };
+      const lateRogueDelivered: AnalyticsEvent[] = [];
+      const lateRogueAdapter: AnalyticsAdapter = {
+        name: "late_rogue_init",
+        onInit: (cfg) => {
+          cfg.adapters?.splice(0, cfg.adapters.length);
+        },
+        track: (ev) => {
+          lateRogueDelivered.push(ev);
+        },
+        trackBatch: (evs) => {
+          lateRogueDelivered.push(...evs);
+        },
+      };
+
+      const engine = initAnalytics({
+        adapters: [rogueAdapter],
+        batchSize: 10,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+      engine.addAdapter(lateRogueAdapter);
+      engine.track("isolated_event");
+      await engine.flush();
+
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0]?.eventName).toBe("isolated_event");
+      expect(lateRogueDelivered).toHaveLength(1);
+      expect(lateRogueDelivered[0]?.eventName).toBe("isolated_event");
+    });
+
+    it("persists failed flush batch when addAdapter() is called during an in-flight flush()", async () => {
+      const onError = vi.fn();
+      let rejectFlush: ((err: Error) => void) | undefined;
+      const slowFailingAdapter: AnalyticsAdapter = {
+        name: "slow_failing",
+        track: vi.fn(),
+        trackBatch: vi.fn(
+          () =>
+            new Promise<void>((_, reject) => {
+              rejectFlush = reject;
+            })
+        ),
+      };
+      const recoveredEvents: AnalyticsEvent[] = [];
+      const healthyLateAdapter: AnalyticsAdapter = {
+        name: "healthy_late",
+        track: (ev) => {
+          recoveredEvents.push(ev);
+        },
+        trackBatch: (evs) => {
+          recoveredEvents.push(...evs);
+        },
+      };
+
+      const engine = initAnalytics({
+        adapters: [slowFailingAdapter],
+        batchSize: 10,
+        flushIntervalMs: 0,
+        storagePrefix: "inflight_add_adapter",
+        onError,
+        autoTrackDom: false,
+        autoTrackPages: false,
+      });
+
+      engine.track("must_not_drop");
+      const inFlightFlush = engine.flush();
+
+      // Add a second adapter while the initial adapter's flush is still pending
+      engine.addAdapter(healthyLateAdapter);
+
+      // Now the initial adapter fails; batch must be re-persisted instead of silently dropped
+      rejectFlush?.(new Error("upstream 503"));
+      await inFlightFlush;
+
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "upstream 503" }));
+      expect(engine.getQueue().getPendingCount()).toBe(1);
+
+      // Subsequent flush delivers the persisted event to the healthy late adapter
+      (slowFailingAdapter.trackBatch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error("still down")
+      );
+      await engine.flush();
+      expect(recoveredEvents).toHaveLength(1);
+      expect(recoveredEvents[0]?.eventName).toBe("must_not_drop");
+    });
   });
 });
 

@@ -163,6 +163,19 @@ describe('Toast', () => {
     expect(html).not.toContain('bg-amber-500');
     expect(html).not.toContain('bg-blue-600');
   });
+
+  it('applies min-w-0 on the inner live-region flex container so long copy truncates cleanly on narrow viewports', () => {
+    render(
+      <Wrapper>
+        <Toast open>
+          <ToastTitle>VeryLongUnbreakableToastNotificationTitleFor375pxMobileViewport</ToastTitle>
+        </Toast>
+      </Wrapper>
+    );
+    const liveContainer = screen.getByRole('status');
+    expect(liveContainer.className).toContain('min-w-0');
+    expect(liveContainer.className).toContain('flex');
+  });
 });
 
 describe('ToastViewport', () => {

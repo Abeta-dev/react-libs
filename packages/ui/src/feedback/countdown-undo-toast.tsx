@@ -228,7 +228,7 @@ function CountdownAnnouncement({
   message,
   description,
   isUndoing,
-  isHoverOrFocusPaused,
+  uiPaused,
   undoLabel,
   pausedLabel,
   timeText,
@@ -236,26 +236,29 @@ function CountdownAnnouncement({
   message: React.ReactNode;
   description: React.ReactNode | undefined;
   isUndoing: boolean;
-  isHoverOrFocusPaused: boolean;
+  uiPaused: boolean;
   undoLabel: string;
-  pausedLabel: string;
+  pausedLabel?: string | undefined;
   timeText: string;
 }) {
+  const paused = (pausedLabel ?? "Paused").trim();
   let srStatus: string | null = null;
-  if (isUndoing) srStatus = undoLabel;
-  else if (isHoverOrFocusPaused) srStatus = pausedLabel;
+  if (isUndoing) srStatus = undoLabel || null;
+  else if (uiPaused && paused) srStatus = paused;
 
   return (
     <div className="min-w-0 flex-1 space-y-0.5">
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
         <div
           role="status"
           aria-live="polite"
           data-slot="countdown-undo-announcement"
           className="min-w-0 flex-1 space-y-0.5"
         >
-          <span className="block truncate">{message}</span>
-          {description ? <p className="text-xs font-normal text-muted-foreground">{description}</p> : null}
+          <span className="block min-w-0 truncate">{message}</span>
+          {description ? (
+            <p className="min-w-0 break-words text-xs font-normal text-muted-foreground">{description}</p>
+          ) : null}
           {srStatus ? <span className="sr-only">{srStatus}</span> : null}
         </div>
         <span
@@ -263,20 +266,20 @@ function CountdownAnnouncement({
           data-slot="countdown-undo-timer"
           className="shrink-0 tabular-nums text-xs font-normal text-muted-foreground"
         >
-          {isHoverOrFocusPaused && !isUndoing ? `${timeText} · ${pausedLabel}` : timeText}
+          {uiPaused && !isUndoing && paused ? `${timeText} · ${paused}` : timeText}
         </span>
       </div>
     </div>
   );
 }
 
-function CountdownProgressBar({ label, remainingMs, durationMs }: { label: string; remainingMs: number; durationMs: number }) {
-  const safeMax = Math.max(durationMs, 1);
-  const clamped = Math.max(0, Math.min(safeMax, remainingMs));
+function CountdownProgressBar({ label, rem, max }: { label?: string | undefined; rem: number; max: number }) {
+  const safeMax = Math.max(max, 1);
+  const clamped = Math.max(0, Math.min(safeMax, rem));
   return (
     <div
       role="progressbar"
-      aria-label={label}
+      aria-label={label?.trim() || "Time remaining to undo"}
       aria-valuemin={0}
       aria-valuemax={safeMax}
       aria-valuenow={Math.round(clamped)}
@@ -295,14 +298,14 @@ function CountdownToastActions({
   undoLabel,
   dismissLabel,
   isUndoing,
-  onUndoClick,
-  onDismissClick,
+  onUndo,
+  onDismiss,
 }: {
   undoLabel: string;
   dismissLabel: string;
   isUndoing: boolean;
-  onUndoClick: () => void;
-  onDismissClick: (() => void) | undefined;
+  onUndo: () => void;
+  onDismiss: (() => void) | undefined;
 }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
@@ -310,22 +313,22 @@ function CountdownToastActions({
         type="button"
         disabled={isUndoing}
         aria-busy={isUndoing ? true : undefined}
-        onClick={onUndoClick}
+        onClick={onUndo}
         data-slot="countdown-undo-action"
         className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
       >
         {isUndoing ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
         )}
         <span>{undoLabel}</span>
       </button>
-      {onDismissClick ? (
+      {onDismiss ? (
         <button
           type="button"
           disabled={isUndoing}
-          onClick={onDismissClick}
+          onClick={onDismiss}
           aria-label={dismissLabel}
           data-slot="countdown-undo-dismiss"
           className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
@@ -360,10 +363,13 @@ export function CountdownUndoToast({
   className,
 }: CountdownUndoToastProps) {
   const safeDuration = Number.isFinite(durationMs) ? Math.max(100, Math.floor(durationMs)) : 5000;
-  const safeTick = Number.isFinite(tickIntervalMs) ? Math.max(16, Math.floor(tickIntervalMs)) : 50;
+  const safeTick = Number.isFinite(tickIntervalMs)
+    ? Math.min(2_147_483_647, Math.max(16, Math.floor(tickIntervalMs)))
+    : 50;
   const validExpiresAtMs =
     typeof expiresAtMs === "number" && Number.isFinite(expiresAtMs) ? expiresAtMs : undefined;
 
+  const toastRef = React.useRef<HTMLDivElement | null>(null);
   const [hovered, setHovered] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
 
@@ -372,11 +378,15 @@ export function CountdownUndoToast({
   }, [open, pauseOnHover]);
 
   React.useEffect(() => {
-    if (!open || !pauseOnFocus) setFocused(false);
-  }, [open, pauseOnFocus]);
+    setFocused(
+      open && pauseOnFocus && typeof document !== "undefined"
+        ? Boolean(toastRef.current?.contains(document.activeElement))
+        : false
+    );
+  }, [open, pauseOnFocus, isUndoing]);
 
-  const isHoverOrFocusPaused = (pauseOnHover && hovered) || (pauseOnFocus && focused);
-  const isPaused = isUndoing || isHoverOrFocusPaused;
+  const uiPaused = (pauseOnHover && hovered) || (pauseOnFocus && focused);
+  const isPaused = isUndoing || uiPaused;
 
   const { remainingMs, windowMaxMs, cancel } = useCountdownTimer(
     open,
@@ -385,10 +395,7 @@ export function CountdownUndoToast({
     safeDuration,
     validExpiresAtMs,
     safeTick,
-    () => {
-      onCommit?.();
-      onExpire?.();
-    }
+    () => { onCommit?.(); onExpire?.(); }
   );
 
   useEscapeDismiss(open, isUndoing, onDismiss, cancel);
@@ -396,13 +403,14 @@ export function CountdownUndoToast({
   if (!open) return null;
 
   const remainingSec = Math.max(0, Math.ceil(remainingMs / 1000));
-  const baseUndo = labels?.undo ?? "Undo";
-  const undoLabel = isUndoing ? (labels?.undoing ?? baseUndo) : baseUndo;
-  const pausedLabel = labels?.paused ?? "Paused";
+  const baseUndo = labels?.undo?.trim() || "Undo";
+  const undoLabel = isUndoing ? labels?.undoing?.trim() || baseUndo : baseUndo;
+  const dismissLabel = labels?.dismiss?.trim() || "Dismiss";
   const timeText = labels?.secondsRemaining ? labels.secondsRemaining(remainingSec) : `${remainingSec}s`;
 
   return (
     <div
+      ref={toastRef}
       data-slot="countdown-undo-toast"
       data-paused={isPaused ? "true" : "false"}
       data-undoing={isUndoing ? "true" : "false"}
@@ -417,28 +425,28 @@ export function CountdownUndoToast({
         className
       )}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
         <CountdownAnnouncement
           message={message}
           description={description}
           isUndoing={isUndoing}
-          isHoverOrFocusPaused={isHoverOrFocusPaused}
+          uiPaused={uiPaused}
           undoLabel={undoLabel}
-          pausedLabel={pausedLabel}
+          pausedLabel={labels?.paused}
           timeText={timeText}
         />
         <CountdownToastActions
           undoLabel={undoLabel}
-          dismissLabel={labels?.dismiss ?? "Dismiss"}
+          dismissLabel={dismissLabel}
           isUndoing={isUndoing}
-          onUndoClick={() => { if (!isUndoing && cancel()) onUndo(); }}
-          onDismissClick={onDismiss ? () => { if (!isUndoing) { cancel(); onDismiss(); } } : undefined}
+          onUndo={() => { if (!isUndoing && cancel()) onUndo(); }}
+          onDismiss={onDismiss ? () => { if (!isUndoing) { cancel(); onDismiss(); } } : undefined}
         />
       </div>
       <CountdownProgressBar
-        label={labels?.progressLabel ?? "Time remaining to undo"}
-        remainingMs={remainingMs}
-        durationMs={Math.max(safeDuration, windowMaxMs, remainingMs, 1)}
+        label={labels?.progressLabel}
+        rem={remainingMs}
+        max={Math.max(safeDuration, windowMaxMs, remainingMs, 1)}
       />
     </div>
   );

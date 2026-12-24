@@ -10,11 +10,17 @@ import {
   applyScopedName,
   clearOwnedLease,
   closeChannelSafe,
+  createSseFallbackStorageBus,
+  extractAuthenticatedSseOptions,
   generateTabId,
+  isTabBusEnvelope,
+  isValidSseEvent,
+  openBroadcastChannelSafe,
   postChannelSafe,
+  publishStorageBusMessage,
   readLeaseRecord,
-  resolveBroadcastChannelCtor,
   resolveElectionChannelName,
+  resolveHeartbeatIntervalMs,
   resolvePositiveDuration,
   resolveStorage,
   safeInvokeCallback,
@@ -22,6 +28,7 @@ import {
   writeLeaseRecord,
   type BroadcastChannelCtor,
   type StorageLike,
+  type TabBusEnvelope,
 } from './tab-leader-utils';
 
 export type { BroadcastChannelCtor, StorageLike };
@@ -33,6 +40,10 @@ type LeaderChannelMessage =
   | { type: 'LEADER_CLAIM'; leaderId: string; expiresAt: number }
   | { type: 'LEADER_HEARTBEAT'; leaderId: string; expiresAt: number }
   | { type: 'LEADER_RESIGN'; leaderId: string };
+
+interface BusListenerEntry {
+  readonly fn: (msg: unknown) => void;
+}
 
 type SseFanoutMessage =
   | {
@@ -66,8 +77,8 @@ export interface TabLeaderSharedOptions {
   channelScope?: string | undefined;
   /** Invoked whenever this tab gains (`true`) or loses (`false`) leadership. */
   onLeaderChange?: ((isLeader: boolean) => void) | undefined;
-  /** Optional injectable `BroadcastChannel` constructor (defaults to `globalThis.BroadcastChannel` in browser). */
-  broadcastChannelCtor?: BroadcastChannelCtor | undefined;
+  /** Optional injectable `BroadcastChannel` constructor (defaults to `globalThis.BroadcastChannel` in browser; pass `null` to force `localStorage` fallback). */
+  broadcastChannelCtor?: BroadcastChannelCtor | null | undefined;
   /** Optional injectable `Storage` implementation (defaults to `window.localStorage` in browser). */
   storage?: StorageLike | undefined;
   /** Optional clock provider in ms (defaults to `Date.now`). */
@@ -90,12 +101,27 @@ export interface TabLeaderElectionHandle {
   readonly tabId: string;
   /** Returns `true` while this tab holds the leader lease. */
   isLeader: () => boolean;
-  /** `true` when operating in SSR inert mode or single-tab fallback mode. */
+  /** `true` when operating in SSR inert mode, `localStorage`-only fallback mode, or single-tab fallback mode. */
   readonly isFallbackMode: boolean;
+  /**
+   * Broadcasts a typed JSON-serializable application message to sibling tabs on the same
+   * scoped channel (structured-cloneable on `BroadcastChannel`; serialized via `JSON.stringify`
+   * when falling back to `localStorage` `storage` events). Cleanly separated from internal
+   * `LEADER_*` frames.
+   */
+  post: <TMsg = unknown>(msg: TMsg) => void;
+  /**
+   * Subscribes to application messages broadcast by sibling tabs via `post()`.
+   * Never receives internal `LEADER_*` frames or messages posted by this tab.
+   * Returns an idempotent unsubscribe function; all listeners are cleared on `stop()`/`destroy()`/`close()`.
+   */
+  onMessage: <TMsg = unknown>(listener: (msg: TMsg) => void) => () => void;
   /** Releases leadership (if held), notifies peers, and cleans up all timers/channels/listeners. */
   stop: () => void;
   /** Alias for `stop()`. */
   destroy: () => void;
+  /** Alias for `stop()`. */
+  close: () => void;
 }
 
 /**
@@ -145,12 +171,17 @@ function createSingleTabFallbackHandle(
     }
   };
 
+  const noop = () => undefined;
+
   return {
     tabId,
     isLeader: () => leader,
     isFallbackMode: true,
+    post: noop,
+    onMessage: () => noop,
     stop,
     destroy: stop,
+    close: stop,
   };
 }
 
@@ -158,13 +189,73 @@ interface ElectionRuntime {
   readonly tabId: string;
   readonly storage: StorageLike;
   readonly storageKey: string;
+  readonly busStorageKey: string;
   readonly leaseMs: number;
   readonly now: () => number;
   readonly onLeaderChange: ((isLeader: boolean) => void) | undefined;
+  readonly messageListeners: Set<BusListenerEntry>;
   channel: BroadcastChannel | null;
+  busSeq: number;
   leader: boolean;
   stopped: boolean;
   heartbeatTimer: ReturnType<typeof setInterval> | null;
+}
+
+function dispatchBusPayload(rt: ElectionRuntime, payload: unknown): void {
+  if (rt.stopped || rt.messageListeners.size === 0) return;
+  for (const entry of Array.from(rt.messageListeners)) {
+    if (rt.stopped) break;
+    if (!rt.messageListeners.has(entry)) continue;
+    try {
+      entry.fn(payload);
+    } catch {
+      // Isolate user message listener exceptions so sibling listeners and leader election stay healthy.
+    }
+  }
+}
+
+function dispatchStorageBusRaw(rt: ElectionRuntime, rawValue: string): void {
+  try {
+    const parsed: unknown = JSON.parse(rawValue);
+    if (!isTabBusEnvelope(parsed) || parsed.senderId === rt.tabId) return;
+    dispatchBusPayload(rt, parsed.payload);
+  } catch {
+    // Ignore malformed external storage payloads
+  }
+}
+
+function postBusMessage(rt: ElectionRuntime, msg: unknown): void {
+  if (rt.stopped) return;
+  if (rt.channel) {
+    postChannelSafe(rt.channel, {
+      __abetaTabBus: 1,
+      type: 'TAB_BUS_MESSAGE',
+      senderId: rt.tabId,
+      payload: msg,
+    } satisfies TabBusEnvelope);
+    return;
+  }
+  rt.busSeq += 1;
+  publishStorageBusMessage(rt.storage, rt.busStorageKey, {
+    __abetaTabBus: 1,
+    type: 'TAB_BUS_MESSAGE',
+    senderId: rt.tabId,
+    seq: rt.busSeq,
+    ts: rt.now(),
+    payload: msg,
+  } satisfies TabBusEnvelope);
+}
+
+function subscribeBusMessage<TMsg>(
+  rt: ElectionRuntime,
+  listener: (msg: TMsg) => void,
+): () => void {
+  if (rt.stopped) return () => undefined;
+  const entry: BusListenerEntry = { fn: listener as (msg: unknown) => void };
+  rt.messageListeners.add(entry);
+  return () => {
+    rt.messageListeners.delete(entry);
+  };
 }
 
 function setElectionLeader(rt: ElectionRuntime, next: boolean): void {
@@ -220,21 +311,12 @@ function tryAcquireOrRenewLease(rt: ElectionRuntime): void {
   } satisfies LeaderChannelMessage);
 }
 
-function resolvePeerLeaderMessage(
-  rt: ElectionRuntime,
-  type: 'LEADER_CLAIM' | 'LEADER_HEARTBEAT',
-  peerId: string,
-): void {
+function resolvePeerLeaderMessage(rt: ElectionRuntime, peerId: string): void {
   if (!rt.leader) return;
   const timestamp = rt.now();
   const current = readLeaseRecord(rt.storage, rt.storageKey);
   const otherOwnsLiveLease = current?.leaderId === peerId && current.expiresAt > timestamp;
 
-  if (type === 'LEADER_CLAIM') {
-    if (otherOwnsLiveLease || peerId < rt.tabId) setElectionLeader(rt, false);
-    else renewOwnLease(rt, timestamp);
-    return;
-  }
   if (otherOwnsLiveLease || peerId < rt.tabId) {
     setElectionLeader(rt, false);
   } else {
@@ -255,6 +337,12 @@ function resignElectionIfLeader(rt: ElectionRuntime): void {
 function attachElectionListeners(rt: ElectionRuntime): () => void {
   const handleChannelMessage = (event: MessageEvent) => {
     if (rt.stopped) return;
+    if (isTabBusEnvelope(event.data)) {
+      if (event.data.senderId !== rt.tabId) {
+        dispatchBusPayload(rt, event.data.payload);
+      }
+      return;
+    }
     const msg = event.data as Partial<LeaderChannelMessage> | null;
     if (!msg || typeof msg.type !== 'string' || typeof msg.leaderId !== 'string') return;
     if (msg.leaderId === rt.tabId) return;
@@ -264,7 +352,7 @@ function attachElectionListeners(rt: ElectionRuntime): () => void {
       return;
     }
     if (msg.type === 'LEADER_CLAIM' || msg.type === 'LEADER_HEARTBEAT') {
-      resolvePeerLeaderMessage(rt, msg.type, msg.leaderId);
+      resolvePeerLeaderMessage(rt, msg.leaderId);
     }
   };
 
@@ -274,6 +362,13 @@ function attachElectionListeners(rt: ElectionRuntime): () => void {
 
   const onStorageEvent = (event: StorageEvent) => {
     if (rt.stopped) return;
+    if (event.storageArea && event.storageArea !== rt.storage) return;
+    if (event.key === rt.busStorageKey) {
+      if (!rt.channel && typeof event.newValue === 'string') {
+        dispatchStorageBusRaw(rt, event.newValue);
+      }
+      return;
+    }
     if (event.key !== null && event.key !== rt.storageKey) return;
     if (rt.leader) {
       const current = readLeaseRecord(rt.storage, rt.storageKey);
@@ -306,9 +401,43 @@ function attachElectionListeners(rt: ElectionRuntime): () => void {
   };
 }
 
+function createElectionRuntime(
+  options: TabLeaderElectionOptions,
+  tabId: string,
+  storage: StorageLike,
+): { rt: ElectionRuntime; heartbeatMs: number } {
+  const encodedScope = sanitizeChannelScope(options.channelScope);
+  const scopedChannelName = applyScopedName(options.channelName, encodedScope, 'scope');
+  const scopedStorageKey = options.storageKey
+    ? applyScopedName(options.storageKey, encodedScope, 'scope')
+    : `${LEASE_STORAGE_PREFIX}${scopedChannelName}`;
+  const leaseMs = resolvePositiveDuration(options.leaseMs, DEFAULT_LEASE_MS, 50);
+
+  return {
+    heartbeatMs: resolveHeartbeatIntervalMs(leaseMs, options.heartbeatMs),
+    rt: {
+      tabId,
+      storage,
+      storageKey: scopedStorageKey,
+      busStorageKey: `${scopedStorageKey}:bus`,
+      leaseMs,
+      now: options.now ?? Date.now,
+      onLeaderChange: options.onLeaderChange,
+      messageListeners: new Set<BusListenerEntry>(),
+      channel: openBroadcastChannelSafe(options.broadcastChannelCtor, scopedChannelName),
+      busSeq: 0,
+      leader: false,
+      stopped: false,
+      heartbeatTimer: null,
+    },
+  };
+}
+
 /**
- * SSR-safe cross-tab leader election powered by `BroadcastChannel` and a `localStorage`
- * heartbeat lease, with clean single-tab fallback when browser multi-tab primitives are unavailable.
+ * SSR-safe cross-tab leader election and typed cross-tab message bus powered by
+ * `BroadcastChannel` and a `localStorage` heartbeat lease, with automatic
+ * `localStorage` `storage`-event cross-tab fallback when `BroadcastChannel` is
+ * unavailable and clean single-tab fallback when `localStorage` is also unavailable.
  */
 export function createTabLeaderElection(
   options: TabLeaderElectionOptions,
@@ -316,51 +445,15 @@ export function createTabLeaderElection(
   const tabId = options.tabId ?? generateTabId();
   const isServerSsr =
     typeof window === 'undefined' && !options.broadcastChannelCtor && !options.storage;
-  if (isServerSsr) {
-    return createSingleTabFallbackHandle(tabId, true, options.onLeaderChange);
-  }
+  if (isServerSsr) return createSingleTabFallbackHandle(tabId, true, options.onLeaderChange);
 
-  const ChannelCtor = resolveBroadcastChannelCtor(options.broadcastChannelCtor);
   const storage = resolveStorage(options.storage, tabId);
-  if (!ChannelCtor || !storage) {
-    return createSingleTabFallbackHandle(tabId, false, options.onLeaderChange);
-  }
+  if (!storage) return createSingleTabFallbackHandle(tabId, false, options.onLeaderChange);
 
-  const encodedScope = sanitizeChannelScope(options.channelScope);
-  const scopedChannelName = applyScopedName(options.channelName, encodedScope, 'scope');
-  const scopedStorageKey = options.storageKey
-    ? applyScopedName(options.storageKey, encodedScope, 'scope')
-    : `${LEASE_STORAGE_PREFIX}${scopedChannelName}`;
-
-  let channel: BroadcastChannel | null = null;
-  try {
-    channel = new ChannelCtor(scopedChannelName);
-  } catch {
-    return createSingleTabFallbackHandle(tabId, false, options.onLeaderChange);
-  }
-
-  const leaseMs = resolvePositiveDuration(options.leaseMs, DEFAULT_LEASE_MS, 50);
-  const maxHeartbeatMs = Math.max(10, Math.floor(leaseMs / 2));
-  const defaultHeartbeatMs = Math.max(20, Math.floor(leaseMs / 3));
-  const heartbeatMs = Math.min(
-    maxHeartbeatMs,
-    resolvePositiveDuration(options.heartbeatMs, defaultHeartbeatMs, 10),
-  );
-
-  const rt: ElectionRuntime = {
-    tabId,
-    storage,
-    storageKey: scopedStorageKey,
-    leaseMs,
-    now: options.now ?? Date.now,
-    onLeaderChange: options.onLeaderChange,
-    channel,
-    leader: false,
-    stopped: false,
-    heartbeatTimer: null,
-  };
-
+  const { rt, heartbeatMs } = createElectionRuntime(options, tabId, storage);
+  const isFallbackMode = rt.channel === null;
   const detachWindowListeners = attachElectionListeners(rt);
+
   tryAcquireOrRenewLease(rt);
   rt.heartbeatTimer = setInterval(() => tryAcquireOrRenewLease(rt), heartbeatMs);
 
@@ -372,6 +465,7 @@ export function createTabLeaderElection(
       rt.heartbeatTimer = null;
     }
     detachWindowListeners();
+    rt.messageListeners.clear();
     resignElectionIfLeader(rt);
     closeChannelSafe(rt.channel);
     rt.channel = null;
@@ -380,44 +474,12 @@ export function createTabLeaderElection(
   return {
     tabId,
     isLeader: () => rt.leader,
-    isFallbackMode: false,
+    isFallbackMode,
+    post: <TMsg = unknown>(msg: TMsg) => postBusMessage(rt, msg),
+    onMessage: <TMsg = unknown>(listener: (msg: TMsg) => void) => subscribeBusMessage(rt, listener),
     stop,
     destroy: stop,
-  };
-}
-
-function isValidSseEvent(candidate: unknown): candidate is SseEvent {
-  if (!candidate || typeof candidate !== 'object') return false;
-  const obj = candidate as Partial<SseEvent>;
-  return (
-    typeof obj.event === 'string' &&
-    typeof obj.data === 'string' &&
-    (obj.id === null || typeof obj.id === 'string')
-  );
-}
-
-function extractAuthenticatedSseOptions(
-  options: LeaderElectedSseOptions,
-): AuthenticatedSseOptions {
-  return {
-    url: options.url,
-    getInit: options.getInit,
-    headers: options.headers,
-    credentials: options.credentials,
-    fetchFn: options.fetchFn,
-    lastEventId: options.lastEventId,
-    retryOnUnauthorized: options.retryOnUnauthorized,
-    heartbeatTimeoutMs: options.heartbeatTimeoutMs,
-    minRetryMs: options.minRetryMs,
-    maxRetryMs: options.maxRetryMs,
-    maxBackoffMs: options.maxBackoffMs,
-    maxBufferLength: options.maxBufferLength,
-    onOpen: options.onOpen,
-    onEvent: options.onEvent,
-    onError: options.onError,
-    onAuthError: options.onAuthError,
-    onRetryChange: options.onRetryChange,
-    onHeartbeatTimeout: options.onHeartbeatTimeout,
+    close: stop,
   };
 }
 
@@ -465,6 +527,15 @@ interface FanoutStreamState {
   lastEventId: string | null;
   activeStream: SseStreamStopFn | null;
   fanoutChannel: BroadcastChannel | null;
+  postFallbackMessage: ((message: SseFanoutMessage) => void) | null;
+}
+
+function sendFanoutMessage(state: FanoutStreamState, message: SseFanoutMessage): void {
+  if (state.fanoutChannel) {
+    postChannelSafe(state.fanoutChannel, message);
+    return;
+  }
+  state.postFallbackMessage?.(message);
 }
 
 function stopLeaderSocket(state: FanoutStreamState): void {
@@ -478,7 +549,7 @@ function stopLeaderSocket(state: FanoutStreamState): void {
 function startLeaderSocket(state: FanoutStreamState): void {
   if (state.stopped || state.activeStream) return;
   const sseOptions = extractAuthenticatedSseOptions(state.options);
-  const broadcast = (message: SseFanoutMessage) => postChannelSafe(state.fanoutChannel, message);
+  const broadcast = (message: SseFanoutMessage) => sendFanoutMessage(state, message);
 
   state.activeStream = startAuthenticatedSseStream({
     ...sseOptions,
@@ -521,42 +592,69 @@ function startLeaderSocket(state: FanoutStreamState): void {
   });
 }
 
-function openFanoutChannel(
-  options: LeaderElectedSseOptions,
-  channelName: string,
-  isServerSsr: boolean,
-): BroadcastChannel | null {
-  const ChannelCtor = resolveBroadcastChannelCtor(options.broadcastChannelCtor);
-  if (isServerSsr || !ChannelCtor) return null;
-  try {
-    return new ChannelCtor(channelName);
-  } catch {
-    return null;
-  }
+function createFanoutStreamContext(options: LeaderElectedSseOptions): {
+  state: FanoutStreamState;
+  scopedFanoutChannel: string;
+  electionChannelName: string;
+  electionStorageKey: string | undefined;
+  isServerSsr: boolean;
+} {
+  const baseChannel = options.channelName ?? DEFAULT_SSE_CHANNEL;
+  const encodedScope = sanitizeChannelScope(options.channelScope);
+  const scopedFanoutChannel = applyScopedName(baseChannel, encodedScope, 'scope');
+  const isServerSsr =
+    typeof window === 'undefined' && !options.broadcastChannelCtor && !options.storage;
+  const state: FanoutStreamState = {
+    options,
+    tabId: options.tabId ?? generateTabId(),
+    stopped: false,
+    isLeader: false,
+    streamOpen: false,
+    hasOpenedOnce: false,
+    lastEventId: options.lastEventId ?? null,
+    activeStream: null,
+    fanoutChannel: openBroadcastChannelSafe(
+      options.broadcastChannelCtor,
+      scopedFanoutChannel,
+      isServerSsr,
+    ),
+    postFallbackMessage: null,
+  };
+  return {
+    state,
+    scopedFanoutChannel,
+    electionChannelName: resolveElectionChannelName(
+      baseChannel,
+      options.electionChannelName,
+      encodedScope,
+    ),
+    electionStorageKey: options.storageKey
+      ? applyScopedName(options.storageKey, encodedScope, 'scope')
+      : undefined,
+    isServerSsr,
+  };
 }
 
-function attachFanoutChannelHandler(
+function handleIncomingFanoutMessage(
+  raw: unknown,
   state: FanoutStreamState,
   options: LeaderElectedSseOptions,
 ): void {
-  if (!state.fanoutChannel) return;
-  state.fanoutChannel.onmessage = (event: MessageEvent) => {
-    if (state.stopped) return;
-    const msg = event.data as Partial<SseFanoutMessage> | null;
-    if (!msg || typeof msg.type !== 'string' || msg.senderId === state.tabId) return;
-    if (msg.type === 'SSE_STATUS_QUERY') {
-      if (state.isLeader && state.streamOpen) {
-        postChannelSafe(state.fanoutChannel, {
-          type: 'SSE_OPEN',
-          senderId: state.tabId,
-          lastEventId: state.activeStream?.getLastEventId() ?? state.lastEventId,
-        } satisfies SseFanoutMessage);
-      }
-      return;
+  if (state.stopped) return;
+  const msg = raw as Partial<SseFanoutMessage> | null;
+  if (!msg || typeof msg.type !== 'string' || msg.senderId === state.tabId) return;
+  if (msg.type === 'SSE_STATUS_QUERY') {
+    if (state.isLeader && state.streamOpen) {
+      sendFanoutMessage(state, {
+        type: 'SSE_OPEN',
+        senderId: state.tabId,
+        lastEventId: state.activeStream?.getLastEventId() ?? state.lastEventId,
+      });
     }
-    if (state.isLeader) return;
-    dispatchFollowerFanoutMessage(msg, state, options);
-  };
+    return;
+  }
+  if (state.isLeader) return;
+  dispatchFollowerFanoutMessage(msg, state, options);
 }
 
 /**
@@ -568,39 +666,32 @@ function attachFanoutChannelHandler(
 export function startLeaderElectedSseStream(
   options: LeaderElectedSseOptions,
 ): LeaderElectedSseStreamStopFn {
-  const baseChannel = options.channelName ?? DEFAULT_SSE_CHANNEL;
-  const encodedScope = sanitizeChannelScope(options.channelScope);
-  const scopedFanoutChannel = applyScopedName(baseChannel, encodedScope, 'scope');
-  const electionChannelName = resolveElectionChannelName(
-    baseChannel,
-    options.electionChannelName,
-    encodedScope,
-  );
-  const electionStorageKey = options.storageKey
-    ? applyScopedName(options.storageKey, encodedScope, 'scope')
-    : undefined;
-  const isServerSsr =
-    typeof window === 'undefined' && !options.broadcastChannelCtor && !options.storage;
-  const tabId = options.tabId ?? generateTabId();
+  const { state, scopedFanoutChannel, electionChannelName, electionStorageKey, isServerSsr } =
+    createFanoutStreamContext(options);
+  if (state.fanoutChannel) {
+    state.fanoutChannel.onmessage = (event: MessageEvent) => {
+      handleIncomingFanoutMessage(event.data, state, options);
+    };
+  }
 
-  const state: FanoutStreamState = {
-    options,
-    tabId,
-    stopped: false,
-    isLeader: false,
-    streamOpen: false,
-    hasOpenedOnce: false,
-    lastEventId: options.lastEventId ?? null,
-    activeStream: null,
-    fanoutChannel: openFanoutChannel(options, scopedFanoutChannel, isServerSsr),
-  };
-  attachFanoutChannelHandler(state, options);
+  let fallbackBus: { post: (message: unknown) => void; close: () => void } | null = null;
+  if (!state.fanoutChannel && !isServerSsr) {
+    fallbackBus = createSseFallbackStorageBus({
+      storage: resolveStorage(options.storage, state.tabId),
+      scopedFanoutChannel,
+      now: options.now ?? Date.now,
+      onMessage: (msg) => handleIncomingFanoutMessage(msg, state, options),
+    });
+    if (fallbackBus) {
+      state.postFallbackMessage = (message) => fallbackBus?.post(message);
+    }
+  }
 
   const electionHandle = createTabLeaderElection({
     channelName: electionChannelName,
     leaseMs: options.leaseMs,
     heartbeatMs: options.heartbeatMs,
-    tabId,
+    tabId: state.tabId,
     storageKey: electionStorageKey,
     broadcastChannelCtor: options.broadcastChannelCtor,
     storage: options.storage,
@@ -614,17 +705,17 @@ export function startLeaderElectedSseStream(
     },
   });
 
-  if (state.fanoutChannel && !electionHandle.isLeader() && !isServerSsr) {
-    postChannelSafe(state.fanoutChannel, {
-      type: 'SSE_STATUS_QUERY',
-      senderId: state.tabId,
-    } satisfies SseFanoutMessage);
+  if (!electionHandle.isLeader() && !isServerSsr) {
+    sendFanoutMessage(state, { type: 'SSE_STATUS_QUERY', senderId: state.tabId });
   }
 
   const stop = () => {
     if (state.stopped) return;
     state.stopped = true;
     stopLeaderSocket(state);
+    fallbackBus?.close();
+    fallbackBus = null;
+    state.postFallbackMessage = null;
     electionHandle.stop();
     closeChannelSafe(state.fanoutChannel);
     state.fanoutChannel = null;

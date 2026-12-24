@@ -567,11 +567,13 @@ describe("DataSheet & Editable Cell Kit", () => {
       </div>
     );
 
-    // aria-multiselectable on role="grid" and CSS logical insetInlineStart on pinned cell
+    // aria-multiselectable on role="grid" and CSS logical --sheet-pin / sm:start-(--sheet-pin) on pinned cell
     const grid = screen.getByRole("grid");
     expect(grid).toHaveAttribute("aria-multiselectable", "true");
     const pinnedCell = container.querySelector('td[data-pinned="left"]') as HTMLTableCellElement;
-    expect(pinnedCell.style.insetInlineStart).toBe("0px");
+    expect(pinnedCell.style.getPropertyValue("--sheet-pin")).toBe("0px");
+    expect(pinnedCell.style.insetInlineStart).toBe("");
+    expect(pinnedCell.className).toContain("sm:start-(--sheet-pin)");
 
     // RTL ArrowLeft moves from col 0 -> col 1, ArrowRight moves back to col 0
     const cell00 = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLTableCellElement;

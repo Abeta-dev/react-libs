@@ -2,6 +2,14 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Added typed `post<TMsg>` and `onMessage<TMsg>` cross-tab message bus methods (and `close()` alias) on `createTabLeaderElection` (`TabLeaderElectionHandle`), isolated from internal `LEADER_*` frames, with automatic `localStorage` `storage`-event cross-tab fallback (including `startLeaderElectedSseStream` fan-out) when `BroadcastChannel` is unavailable and clean listener cleanup on `stop()`/`destroy()`/`close()`.
+
+### Fixed
+- Added strictly case-insensitive `Content-Type` `text/event-stream` validation in `startAuthenticatedSseStream` (rejecting non-SSE `200` fallback responses cleanly while remaining backward compatible when the header is omitted) and expanded tests covering `credentials` modes (`"same-origin"`, `"include"`, `"omit"`).
+
 ## [0.39.1] - 2026-12-24
 
 ### Added & Fixed

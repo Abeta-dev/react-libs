@@ -12,10 +12,15 @@
  * CSV and XLSX exports use the built-in zero-dependency writers.
  */
 
-import { buildCsv, sanitizeSpreadsheetValue } from "../../packages/ui/src/lib/spreadsheet";
+import {
+  buildCsv,
+  sanitizeSpreadsheetValue,
+  type SanitizeSpreadsheetOptions,
+} from "../../packages/ui/src/lib/spreadsheet";
 import { buildXlsxBlob } from "../../packages/ui/src/lib/xlsx-writer";
 
 export { sanitizeSpreadsheetValue };
+export type { SanitizeSpreadsheetOptions };
 
 export type ExportFormat = "csv" | "xlsx" | "pdf";
 

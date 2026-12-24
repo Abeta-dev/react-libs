@@ -245,8 +245,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/leaves/data-sheet/index.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 136,
-    maxGzipKb: 29,
+    maxRawKb: 138,
+    maxGzipKb: 30,
   },
   {
     file: 'packages/ui/dist/leaves/info-tip/index.js',

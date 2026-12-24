@@ -1266,4 +1266,421 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
     leader5.stop();
     follower5.stop();
   });
+
+  it('supports typed post/onMessage cross-tab bus isolated from internal LEADER_* frames and cleans up on destroy/close', () => {
+    const { BroadcastChannelCtor } = createMockBroadcastChannelRegistry();
+    const storage = createMemoryStorage();
+
+    interface SyncMsg {
+      kind: 'INVALIDATE' | 'PING';
+      version: number;
+    }
+
+    const receivedA: SyncMsg[] = [];
+    const receivedB: SyncMsg[] = [];
+    const receivedB2: SyncMsg[] = [];
+
+    const tabA = createTabLeaderElection({
+      channelName: 'typed-bus-ch',
+      tabId: 'tab-a',
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+    });
+    const tabB = createTabLeaderElection({
+      channelName: 'typed-bus-ch',
+      tabId: 'tab-b',
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage,
+    });
+
+    const unsubA = tabA.onMessage<SyncMsg>((m) => receivedA.push(m));
+    const unsubB = tabB.onMessage<SyncMsg>((m) => receivedB.push(m));
+    // Throwing listener must not break sibling listeners
+    tabB.onMessage(() => {
+      throw new Error('listener failure');
+    });
+    tabB.onMessage<SyncMsg>((m) => receivedB2.push(m));
+
+    // App messages flow cross-tab only (sender does not echo to itself)
+    tabA.post<SyncMsg>({ kind: 'INVALIDATE', version: 42 });
+    expect(receivedA).toEqual([]);
+    expect(receivedB).toEqual([{ kind: 'INVALIDATE', version: 42 }]);
+    expect(receivedB2).toEqual([{ kind: 'INVALIDATE', version: 42 }]);
+
+    // Posting an object shaped like internal LEADER_RESIGN cannot spoof leader election
+    expect(tabA.isLeader()).toBe(true);
+    expect(tabB.isLeader()).toBe(false);
+    tabB.post({ type: 'LEADER_RESIGN', leaderId: 'tab-a' });
+    expect(tabA.isLeader()).toBe(true);
+    expect(tabB.isLeader()).toBe(false);
+    expect(receivedA).toEqual([{ type: 'LEADER_RESIGN', leaderId: 'tab-a' } as unknown as SyncMsg]);
+
+    // Unsubscribing stops delivery to that listener while keeping others active
+    unsubB();
+    unsubB(); // idempotent
+    tabA.post<SyncMsg>({ kind: 'PING', version: 2 });
+    expect(receivedB).toHaveLength(1);
+    expect(receivedB2).toHaveLength(2);
+
+    // Internal LEADER_RESIGN on close() must NOT be delivered to app onMessage listeners
+    unsubA();
+    tabA.close();
+    expect(tabB.isLeader()).toBe(true);
+    expect(receivedB2).toHaveLength(2);
+
+    // After destroy/close, post & onMessage are inert
+    tabB.destroy();
+    const afterStop = vi.fn();
+    const unsubAfter = tabB.onMessage(afterStop);
+    tabB.post({ kind: 'PING', version: 99 });
+    unsubAfter();
+    expect(afterStop).not.toHaveBeenCalled();
+  });
+
+  it('automatically falls back to localStorage storage-event leader election and message bus when BroadcastChannel is unavailable', async () => {
+    vi.useFakeTimers();
+    const originalBroadcastChannel = globalThis.BroadcastChannel;
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    // Storage adapter that mirrors real cross-tab browser `storage` events on window
+    const map = new Map<string, string>();
+    const dispatchStorage = (key: string, oldValue: string | null, newValue: string | null) => {
+      window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue }));
+    };
+    const crossTabStorage = {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        const prev = map.get(key) ?? null;
+        map.set(key, value);
+        dispatchStorage(key, prev, value);
+      },
+      removeItem: (key: string) => {
+        const prev = map.get(key) ?? null;
+        map.delete(key);
+        dispatchStorage(key, prev, null);
+      },
+    };
+
+    try {
+      const tab1Msgs: Array<{ event: string }> = [];
+      const tab2Msgs: Array<{ event: string }> = [];
+
+      const tab1 = createTabLeaderElection({
+        channelName: 'ls-fallback-bus',
+        tabId: 'ls-1',
+        storage: crossTabStorage,
+      });
+      const tab2 = createTabLeaderElection({
+        channelName: 'ls-fallback-bus',
+        tabId: 'ls-2',
+        storage: crossTabStorage,
+      });
+
+      expect(tab1.isFallbackMode).toBe(true);
+      expect(tab2.isFallbackMode).toBe(true);
+      expect(tab1.isLeader()).toBe(true);
+      expect(tab2.isLeader()).toBe(false);
+
+      tab1.onMessage<{ event: string }>((m) => tab1Msgs.push(m));
+      tab2.onMessage<{ event: string }>((m) => tab2Msgs.push(m));
+
+      // Consecutive identical payloads AND undefined payloads both deliver cleanly
+      tab1.post({ event: 'refresh' });
+      tab1.post({ event: 'refresh' });
+      expect(tab1Msgs).toEqual([]);
+      expect(tab2Msgs).toEqual([{ event: 'refresh' }, { event: 'refresh' }]);
+      const undefinedSeen: unknown[] = [];
+      const unsubUndef = tab2.onMessage((m) => undefinedSeen.push(m));
+      tab1.post(undefined);
+      expect(undefinedSeen).toEqual([undefined]);
+      unsubUndef();
+
+      // StorageEvent originating from a different storageArea is ignored
+      const foreignStorage = {
+        getItem: () => null,
+        setItem: () => undefined,
+        removeItem: () => undefined,
+        clear: () => undefined,
+        key: () => null,
+        length: 0,
+      } as Storage;
+      const foreignEvt = new StorageEvent('storage', {
+        key: 'abeta_tab_leader:ls-fallback-bus:bus',
+        newValue: JSON.stringify({
+          __abetaTabBus: 1,
+          type: 'TAB_BUS_MESSAGE',
+          senderId: 'ls-1',
+          payload: { event: 'foreign-should-ignore' },
+        }),
+      });
+      Object.defineProperty(foreignEvt, 'storageArea', { value: foreignStorage });
+      window.dispatchEvent(foreignEvt);
+      // tab2Msgs has 2 refresh messages + 1 undefined message; foreignStorage event must be ignored
+      expect(tab2Msgs).toHaveLength(3);
+      expect(tab2Msgs[2]).toBeUndefined();
+
+      // Bus key is cleaned up immediately after posting
+      expect(map.has('abeta_tab_leader:ls-fallback-bus:bus')).toBe(false);
+
+      // Leader close() resigns via storage removal -> Tab 2 promotes immediately via storage event
+      tab1.close();
+      expect(tab1.isLeader()).toBe(false);
+      expect(tab2.isLeader()).toBe(true);
+
+      // Also verify startLeaderElectedSseStream fans out over localStorage fallback
+      const encoder = new TextEncoder();
+      const controllers: Array<ReadableStreamDefaultController<Uint8Array>> = [];
+      const fetchFn = vi.fn<typeof fetch>(async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controllers.push(controller);
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        });
+      });
+
+      const sseLeaderEvents: SseEvent[] = [];
+      const sseFollowerEvents: SseEvent[] = [];
+      const sse1 = startLeaderElectedSseStream({
+        url: 'https://bff.example/stream',
+        channelName: 'ls-sse-fanout',
+        tabId: 'sse-1',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => sseLeaderEvents.push(e),
+      });
+      const sse2 = startLeaderElectedSseStream({
+        url: 'https://bff.example/stream',
+        channelName: 'ls-sse-fanout',
+        tabId: 'sse-2',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => sseFollowerEvents.push(e),
+      });
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      controllers[0]!.enqueue(encoder.encode('id: ls-e1\ndata: via-storage\n\n'));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sseLeaderEvents).toEqual([{ event: 'message', data: 'via-storage', id: 'ls-e1' }]);
+      expect(sseFollowerEvents).toEqual([{ event: 'message', data: 'via-storage', id: 'ls-e1' }]);
+
+      // Distinct channelName streams sharing electionChannelName must NOT cross-bleed or accept spoofed app bus frames
+      const ordersEvents: SseEvent[] = [];
+      const alertsEvents: SseEvent[] = [];
+      const sharedElectionBusMsgs: unknown[] = [];
+      const sharedElectionWatcher = createTabLeaderElection({
+        channelName: 'shared-elec',
+        tabId: 'elec-watcher',
+        storage: crossTabStorage,
+      });
+      sharedElectionWatcher.onMessage((m) => sharedElectionBusMsgs.push(m));
+
+      const ordersStream = startLeaderElectedSseStream({
+        url: 'https://bff.example/orders',
+        channelName: 'orders-stream',
+        electionChannelName: 'shared-elec',
+        tabId: 'ord-follower',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => ordersEvents.push(e),
+      });
+      const alertsStream = startLeaderElectedSseStream({
+        url: 'https://bff.example/alerts',
+        channelName: 'alerts-stream',
+        electionChannelName: 'shared-elec',
+        tabId: 'alt-follower',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => alertsEvents.push(e),
+      });
+      // App posting a forged SSE_EVENT frame on the shared election bus must NOT spoof SSE subscribers
+      sharedElectionWatcher.post({
+        type: 'SSE_EVENT',
+        senderId: 'spoof-tab',
+        event: { event: 'message', data: 'forged', id: 'f-1' },
+      });
+      // Posting a valid SSE envelope for orders-stream must NOT bleed into alerts-stream or election bus
+      crossTabStorage.setItem(
+        'abeta_tab_leader:sse_fanout:orders-stream',
+        JSON.stringify({
+          __abetaSseFanout: 1,
+          channel: 'orders-stream',
+          seq: 1,
+          ts: Date.now(),
+          message: {
+            type: 'SSE_EVENT',
+            senderId: 'ord-leader',
+            event: { event: 'order', data: 'ord-123', id: 'o-1' },
+          },
+        }),
+      );
+      expect(ordersEvents).toEqual([{ event: 'order', data: 'ord-123', id: 'o-1' }]);
+      expect(alertsEvents).toEqual([]);
+      expect(sharedElectionBusMsgs).toEqual([]);
+
+      ordersStream.stop();
+      alertsStream.stop();
+      sharedElectionWatcher.stop();
+      sse1.stop();
+      sse2.stop();
+      tab2.destroy();
+
+      // Every registered window storage listener is cleaned up on destroy/close
+      const addedStorage = addSpy.mock.calls.filter(([type]) => type === 'storage').length;
+      const removedStorage = removeSpy.mock.calls.filter(([type]) => type === 'storage').length;
+      expect(addedStorage).toBeGreaterThan(0);
+      expect(removedStorage).toBe(addedStorage);
+    } finally {
+      Object.defineProperty(globalThis, 'BroadcastChannel', {
+        configurable: true,
+        writable: true,
+        value: originalBroadcastChannel,
+      });
+    }
+  });
+
+  it('validates Content-Type text/event-stream case-insensitively and forwards credentials modes cleanly in startAuthenticatedSseStream', async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+
+    // 1. Accepts mixed/upper-case Content-Type with leading/trailing whitespace and charset parameters
+    const seenCredentials: Array<RequestCredentials | undefined> = [];
+    const events: SseEvent[] = [];
+    const onOpen = vi.fn();
+    const onError = vi.fn();
+
+    const makeValidFetch = (contentType: string) =>
+      vi.fn<typeof fetch>(async (_url, init) => {
+        seenCredentials.push(init?.credentials);
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode('id: ct-1\ndata: ok\n\n'));
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': contentType },
+        });
+      });
+
+    for (const [mode, contentType] of [
+      ['same-origin', 'TEXT/EVENT-STREAM; charset=utf-8'],
+      ['include', '  Text/Event-Stream ; charset=UTF-8 '],
+      ['omit', 'text/event-stream'],
+    ] as const) {
+      const fetchFn = makeValidFetch(contentType);
+      const stop = startAuthenticatedSseStream({
+        url: 'https://bff.example/stream',
+        credentials: mode,
+        fetchFn,
+        onOpen,
+        onError,
+        onEvent: (e) => events.push(e),
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      stop();
+    }
+
+    expect(seenCredentials).toEqual(['same-origin', 'include', 'omit']);
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    expect(onError).not.toHaveBeenCalled();
+    expect(events).toHaveLength(3);
+
+    // 2. Rejects HTTP 200 responses with non-SSE Content-Type (HTML login fallback, JSON, spoofed prefix, malformed trailer)
+    for (const badType of [
+      'text/html; charset=utf-8',
+      'application/json',
+      'text/event-stream-evil',
+      'text/event-stream evil-garbage',
+    ]) {
+      const badOpen = vi.fn();
+      const badError = vi.fn();
+      const badFetch = vi.fn<typeof fetch>(async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode('<html>Login</html>'));
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'Content-Type': badType } });
+      });
+      const stopBad = startAuthenticatedSseStream({
+        url: 'https://bff.example/stream',
+        fetchFn: badFetch,
+        onOpen: badOpen,
+        onError: badError,
+        onEvent: vi.fn(),
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(badOpen).not.toHaveBeenCalled();
+      expect(badError).toHaveBeenCalledWith(200);
+      stopBad();
+    }
+
+    // 2b. Handles mock headers.get('content-type') returning undefined without throwing
+    const undefHeaderOpen = vi.fn();
+    const undefHeaderFetch = vi.fn<typeof fetch>(async () => {
+      const stream = new ReadableStream<Uint8Array>({ start() {} });
+      return {
+        ok: true,
+        status: 200,
+        body: stream,
+        headers: { get: () => undefined as unknown as string | null } as unknown as Headers,
+      } as unknown as Response;
+    });
+    const stopUndefHeader = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      fetchFn: undefHeaderFetch,
+      onOpen: undefHeaderOpen,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(undefHeaderOpen).toHaveBeenCalledTimes(1);
+    stopUndefHeader();
+
+    // 3. getInit credentials override and startLeaderElectedSseStream credentials forwarding
+    const overrideCreds: Array<RequestCredentials | undefined> = [];
+    const overrideFetch = vi.fn<typeof fetch>(async (_url, init) => {
+      overrideCreds.push(init?.credentials);
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    });
+    const stopOverride = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      credentials: 'include',
+      getInit: () => ({ credentials: 'same-origin' }),
+      fetchFn: overrideFetch,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    stopOverride();
+
+    const { BroadcastChannelCtor } = createMockBroadcastChannelRegistry();
+    const stopLeaderCreds = startLeaderElectedSseStream({
+      url: 'https://bff.example/stream',
+      channelName: 'creds-leader-ch',
+      credentials: 'omit',
+      fetchFn: overrideFetch,
+      broadcastChannelCtor: BroadcastChannelCtor,
+      storage: createMemoryStorage(),
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    stopLeaderCreds();
+
+    expect(overrideCreds).toEqual(['same-origin', 'omit']);
+  });
 });

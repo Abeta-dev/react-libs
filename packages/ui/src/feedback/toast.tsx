@@ -498,7 +498,7 @@ const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
               role={liveRole}
               aria-live={ariaLive}
               aria-atomic={ariaAtomic}
-              className="flex w-full items-center justify-between gap-2"
+              className="flex w-full min-w-0 items-center justify-between gap-2"
             >
               {children}
             </div>
