@@ -1147,4 +1147,53 @@ describe('PdfViewer Component', () => {
     );
     unmountLoopback();
   });
+
+  it('shows accessible loading state instead of flashing not-configured error when isLoadingEngine={true}', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { rerender } = render(
+      <PdfCanvasViewer file="https://example.com/async.pdf" isLoadingEngine />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('PDF engine not configured')).not.toBeInTheDocument();
+
+    // When engine loading stops without pdfjsLib, falls back cleanly to not-configured alert
+    rerender(<PdfCanvasViewer file="https://example.com/async.pdf" isLoadingEngine={false} />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('PDF engine not configured')).toBeInTheDocument();
+
+    // Once dynamic pdfjsLib resolves, renders the PDF document cleanly
+    const resolvedPdfjs: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: vi.fn(() => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: vi.fn(async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+            render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+          })),
+          destroy: vi.fn(),
+        }),
+        destroy: vi.fn(),
+      })),
+    };
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/async.pdf"
+        pdfjsLib={resolvedPdfjs}
+        isLoadingEngine={false}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+
+    // PdfViewer also respects isLoadingEngine={true} while dynamic engine is pending
+    const { unmount } = render(<PdfViewer file="test.pdf" isLoadingEngine />);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
+    expect(screen.queryByTestId('pdf-document')).not.toBeInTheDocument();
+    unmount();
+  });
 });

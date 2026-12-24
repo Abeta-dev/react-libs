@@ -49,6 +49,7 @@ function UnsafePdfUrlGuard({
 export function PdfViewer({
   workerSrc,
   pdfjsLib,
+  isLoadingEngine = false,
   rendererAdapter,
   ...props
 }: PdfViewerProps) {
@@ -72,6 +73,9 @@ export function PdfViewer({
       }
       if (pdfjsLib) {
         return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
+      }
+      if (isLoadingEngine) {
+        return <PdfLoadingState label={engineProps.labels.loading} />;
       }
       if (typeof engineProps.file === "string" && !isSafePdfUrl(engineProps.file)) {
         return (
@@ -109,7 +113,7 @@ export function PdfViewer({
         </Document>
       );
     },
-    [pdfjsLib, rendererAdapter, isWorkerReady]
+    [pdfjsLib, isLoadingEngine, rendererAdapter, isWorkerReady]
   );
 
   return (

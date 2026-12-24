@@ -677,4 +677,56 @@ describe("DataSheet & Editable Cell Kit", () => {
       expect(btn).toHaveAttribute("tabindex", "-1");
     }
   });
+
+  it("supports independent enableCopy, enableExport, and enableDensityToggle toolbar controls with full backward compatibility", () => {
+    const columns: ColumnDef<RowItem, unknown>[] = [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "sku", header: "SKU" },
+    ];
+
+    // 1. Default: Copy TSV, Export CSV, and Density toggle are all visible
+    const { rerender } = render(
+      <DataSheet columns={columns} data={SAMPLE_ROWS} getRowId={(r) => r.id} />
+    );
+    expect(screen.getByRole("button", { name: "Copy TSV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Toggle row density" })).toBeInTheDocument();
+
+    // 2. Legacy enableExport={false} (enableCopy omitted) hides BOTH Copy TSV and Export CSV
+    rerender(
+      <DataSheet columns={columns} data={SAMPLE_ROWS} getRowId={(r) => r.id} enableExport={false} />
+    );
+    expect(screen.queryByRole("button", { name: "Copy TSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Toggle row density" })).toBeInTheDocument();
+
+    // 3. enableExport={false} + enableCopy={true}: shows Copy TSV only
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableExport={false}
+        enableCopy={true}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Copy TSV" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+
+    // 4. enableExport={true} + enableCopy={false} + enableDensityToggle={false}
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableExport={true}
+        enableCopy={false}
+        enableDensityToggle={false}
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Copy TSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Toggle row density" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
+  });
 });

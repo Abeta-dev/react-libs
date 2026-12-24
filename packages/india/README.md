@@ -92,7 +92,7 @@ Raw regex patterns (`REGEX_GSTIN`, `REGEX_PAN`, `REGEX_PHONE_IN`, `REGEX_IFSC`, 
 | `rupeesToPaise` | `(rupees: number) => number` | Integer-safe `Math.round(rupees * 100)` returning `0` for non-finite inputs |
 | `paiseToRupees` | `(paise: number) => number` | Exact `Math.trunc(paise) / 100` returning `0` for non-finite inputs |
 | `formatPaiseInr` | `(paise: number \| bigint, options?: { showZeroDecimals?: boolean }) => string` | Exact Indian `3-2-2` grouping (`₹12,34,567.89`, `-₹500`) in pure integer/`bigint` arithmetic with zero precision loss beyond `Number.MAX_SAFE_INTEGER` |
-| `formatInrCompact` | `(rupees: number, options?: { locale?: "en-IN" \| "hi-IN"; decimals?: number }) => string` | Compact `Cr` / `L` / `K` (or Hindi `करोड़` / `लाख` / `हज़ार`) INR formatting |
+| `formatInrCompact` | `(rupees: number, options?: { locale?: "en-IN" \| "hi-IN"; decimals?: number; space?: boolean }) => string` | Compact `Cr` / `L` / `K` (or Hindi `करोड़` / `लाख` / `हज़ार`) INR formatting (default `space: true`; `space: false` emits `"₹35K"`) |
 | `CASH_80G_LIMIT_PAISE` | `200_000` (`number`) | Statutory `₹2,000` cash donation cap under s.80G(5D) / ITA 2025 s.133 |
 | `isCashDonationOver80GCap` | `(mode: string, amountPaise: number) => boolean` | Returns `true` for cash donations strictly exceeding `₹2,000` (`200_000` paise) |
 | `resolveIncomeTaxActLabel` | `(asOfDate, section1961, section2025) => string` | Returns `section2025` referencing `section1961` on/after `2026-04-01` IST, else `section1961` |

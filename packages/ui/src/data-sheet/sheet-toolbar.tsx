@@ -18,6 +18,7 @@ export interface SheetToolbarProps<TData> {
   globalFilter: string;
   onGlobalFilterChange: (next: string) => void;
   enableSearch: boolean;
+  enableDensityToggle?: boolean | undefined;
   density: SheetDensity;
   onDensityChange: (next: SheetDensity) => void;
   enableColumnVisibility: boolean;
@@ -25,6 +26,7 @@ export interface SheetToolbarProps<TData> {
   hasLayoutOverrides: boolean;
   onResetLayout: () => void;
   enableExport: boolean;
+  enableCopy?: boolean | undefined;
   onCopyTsv: () => void;
   onExportCsv: () => void;
   copiedFeedback: boolean;
@@ -211,6 +213,8 @@ function ToolbarLeadingSection({
 }
 
 function ToolbarExportActions({
+  showCopy,
+  showExport,
   exportScope,
   copiedFeedback,
   copyLabel,
@@ -219,6 +223,8 @@ function ToolbarExportActions({
   onExportCsv,
   btnClass,
 }: {
+  showCopy: boolean;
+  showExport: boolean;
   exportScope: "all" | "selected";
   copiedFeedback: boolean;
   copyLabel: string;
@@ -229,28 +235,32 @@ function ToolbarExportActions({
 }) {
   return (
     <>
-      <button
-        type="button"
-        onClick={onCopyTsv}
-        data-export-scope={exportScope}
-        className={btnClass}
-      >
-        {copiedFeedback ? (
-          <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-        )}
-        <span>{copyLabel}</span>
-      </button>
-      <button
-        type="button"
-        onClick={onExportCsv}
-        data-export-scope={exportScope}
-        className={btnClass}
-      >
-        <Download aria-hidden="true" className="h-3.5 w-3.5" />
-        <span>{exportLabel}</span>
-      </button>
+      {showCopy ? (
+        <button
+          type="button"
+          onClick={onCopyTsv}
+          data-export-scope={exportScope}
+          className={btnClass}
+        >
+          {copiedFeedback ? (
+            <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
+          ) : (
+            <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+          )}
+          <span>{copyLabel}</span>
+        </button>
+      ) : null}
+      {showExport ? (
+        <button
+          type="button"
+          onClick={onExportCsv}
+          data-export-scope={exportScope}
+          className={btnClass}
+        >
+          <Download aria-hidden="true" className="h-3.5 w-3.5" />
+          <span>{exportLabel}</span>
+        </button>
+      ) : null}
     </>
   );
 }
@@ -263,6 +273,7 @@ export function SheetToolbar<TData>({
   globalFilter,
   onGlobalFilterChange,
   enableSearch,
+  enableDensityToggle = true,
   density,
   onDensityChange,
   enableColumnVisibility,
@@ -270,6 +281,7 @@ export function SheetToolbar<TData>({
   hasLayoutOverrides,
   onResetLayout,
   enableExport,
+  enableCopy,
   onCopyTsv,
   onExportCsv,
   copiedFeedback,
@@ -279,6 +291,7 @@ export function SheetToolbar<TData>({
   toolbarEnd,
   labels,
 }: SheetToolbarProps<TData>) {
+  const showCopy = enableCopy ?? enableExport;
   const nextDensity: SheetDensity = density === "compact" ? "comfortable" : "compact";
   const densityLabel = density === "compact" ? labels.densityCompact : labels.densityComfortable;
   const exportScope = selectedCount > 0 ? "selected" : "all";
@@ -286,7 +299,7 @@ export function SheetToolbar<TData>({
   const exportLabel =
     selectedCount > 0 ? labels.exportCsvSelected(selectedCount) : labels.exportCsv;
   const btnClass =
-    "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div
@@ -304,16 +317,18 @@ export function SheetToolbar<TData>({
       />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => onDensityChange(nextDensity)}
-          aria-label={labels.densityToggleAriaLabel}
-          data-density={density}
-          className={btnClass}
-        >
-          <Rows3 aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>{densityLabel}</span>
-        </button>
+        {enableDensityToggle ? (
+          <button
+            type="button"
+            onClick={() => onDensityChange(nextDensity)}
+            aria-label={labels.densityToggleAriaLabel}
+            data-density={density}
+            className={btnClass}
+          >
+            <Rows3 aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>{densityLabel}</span>
+          </button>
+        ) : null}
 
         {enableColumnVisibility && toggleableColumns.length > 0 ? (
           <ColumnVisibilityMenu
@@ -325,8 +340,10 @@ export function SheetToolbar<TData>({
           />
         ) : null}
 
-        {enableExport ? (
+        {showCopy || enableExport ? (
           <ToolbarExportActions
+            showCopy={showCopy}
+            showExport={enableExport}
             exportScope={exportScope}
             copiedFeedback={copiedFeedback}
             copyLabel={copyLabel}

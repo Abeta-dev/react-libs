@@ -81,16 +81,205 @@ function formatDefaultRemainingTime(remainingMs: number): string {
   return mins > 0 ? `${hours}h ${mins}m left` : `${hours}h left`;
 }
 
-function getPlacementClass(placement: ImpersonationBannerPlacement): string {
+const TEXT_SIZE_TOKENS = new Set([
+  'text-xs',
+  'text-sm',
+  'text-base',
+  'text-lg',
+  'text-xl',
+  'text-2xl',
+  'text-3xl',
+  'text-4xl',
+  'text-5xl',
+  'text-6xl',
+  'text-7xl',
+  'text-8xl',
+  'text-9xl',
+]);
+
+const TEXT_NON_COLOR_TOKENS = new Set([
+  'text-left',
+  'text-center',
+  'text-right',
+  'text-justify',
+  'text-start',
+  'text-end',
+  'text-wrap',
+  'text-nowrap',
+  'text-balance',
+  'text-pretty',
+  'text-ellipsis',
+  'text-clip',
+]);
+
+const BG_NON_COLOR_EXACT = new Set([
+  'bg-auto',
+  'bg-cover',
+  'bg-contain',
+  'bg-fixed',
+  'bg-local',
+  'bg-scroll',
+  'bg-no-repeat',
+  'bg-repeat',
+  'bg-repeat-x',
+  'bg-repeat-y',
+  'bg-repeat-round',
+  'bg-repeat-space',
+  'bg-bottom',
+  'bg-center',
+  'bg-left',
+  'bg-left-bottom',
+  'bg-left-top',
+  'bg-right',
+  'bg-right-bottom',
+  'bg-right-top',
+  'bg-top',
+]);
+
+const BG_NON_COLOR_PREFIXES = ['bg-clip-', 'bg-origin-', 'bg-blend-'];
+
+const BORDER_NON_COLOR_EXACT = new Set([
+  'border',
+  'border-0',
+  'border-2',
+  'border-4',
+  'border-8',
+  'border-x',
+  'border-y',
+  'border-t',
+  'border-r',
+  'border-b',
+  'border-l',
+  'border-s',
+  'border-e',
+  'border-solid',
+  'border-dashed',
+  'border-dotted',
+  'border-double',
+  'border-hidden',
+  'border-none',
+  'border-collapse',
+  'border-separate',
+]);
+
+const ROUNDED_ALL_EXACT = new Set([
+  'rounded',
+  'rounded-none',
+  'rounded-xs',
+  'rounded-sm',
+  'rounded-md',
+  'rounded-lg',
+  'rounded-xl',
+  'rounded-2xl',
+  'rounded-3xl',
+  'rounded-4xl',
+  'rounded-full',
+]);
+
+interface CallerClassOverrides {
+  hasBg: boolean;
+  hasTextColor: boolean;
+  hasTextSize: boolean;
+  hasBorderColor: boolean;
+  hasRounded: boolean;
+}
+
+function stripImportantModifier(token: string): string {
+  let cleaned = token;
+  if (cleaned.startsWith('!')) cleaned = cleaned.slice(1);
+  if (cleaned.endsWith('!')) cleaned = cleaned.slice(0, -1);
+  return cleaned;
+}
+
+function isTextSizeToken(token: string): boolean {
+  const base = token.split('/')[0] ?? token;
+  return TEXT_SIZE_TOKENS.has(base) || token.startsWith('text-[length:') || /^text-\[\d/.test(token);
+}
+
+function isTextColorToken(token: string): boolean {
+  return (
+    token.startsWith('text-') &&
+    !TEXT_NON_COLOR_TOKENS.has(token) &&
+    !isTextSizeToken(token)
+  );
+}
+
+function isBgColorToken(token: string): boolean {
+  return (
+    token.startsWith('bg-') &&
+    !BG_NON_COLOR_EXACT.has(token) &&
+    !BG_NON_COLOR_PREFIXES.some((prefix) => token.startsWith(prefix))
+  );
+}
+
+function isBorderColorToken(token: string): boolean {
+  if (
+    !token.startsWith('border-') ||
+    BORDER_NON_COLOR_EXACT.has(token) ||
+    token.startsWith('border-spacing')
+  ) {
+    return false;
+  }
+  return !/^border-(?:[xytrblse]-)?(?:0|2|4|8|\[length:|\[\d)/.test(token);
+}
+
+function isRoundedAllToken(token: string): boolean {
+  return ROUNDED_ALL_EXACT.has(token) || token.startsWith('rounded-[');
+}
+
+function detectCallerClassOverrides(className: string | undefined): CallerClassOverrides {
+  const overrides: CallerClassOverrides = {
+    hasBg: false,
+    hasTextColor: false,
+    hasTextSize: false,
+    hasBorderColor: false,
+    hasRounded: false,
+  };
+  if (!className) return overrides;
+
+  for (const raw of className.split(/\s+/)) {
+    if (!raw || raw.includes(':')) continue;
+    const token = stripImportantModifier(raw);
+    if (!token) continue;
+    if (isBgColorToken(token)) overrides.hasBg = true;
+    else if (isTextSizeToken(token)) overrides.hasTextSize = true;
+    else if (isTextColorToken(token)) overrides.hasTextColor = true;
+    else if (isBorderColorToken(token)) overrides.hasBorderColor = true;
+    else if (isRoundedAllToken(token)) overrides.hasRounded = true;
+  }
+  return overrides;
+}
+
+function getPlacementClass(placement: ImpersonationBannerPlacement, omitRounded: boolean): string {
   switch (placement) {
     case 'top':
       return 'sticky top-0 z-50 border-b';
     case 'bottom':
-      return 'fixed inset-x-4 bottom-4 z-50 rounded-xl border shadow-lg sm:inset-x-auto sm:left-1/2 sm:max-w-3xl sm:-translate-x-1/2';
+      return clsx(
+        'fixed inset-x-4 bottom-4 z-50 border shadow-lg sm:inset-x-auto sm:left-1/2 sm:max-w-3xl sm:-translate-x-1/2',
+        !omitRounded && 'rounded-xl'
+      );
     case 'inline':
     default:
       return 'border-b';
   }
+}
+
+function buildBannerClassName(
+  placement: ImpersonationBannerPlacement,
+  isFullAccess: boolean,
+  className: string | undefined
+): string {
+  const overrides = detectCallerClassOverrides(className);
+  return clsx(
+    'flex flex-col gap-2 px-4 py-2',
+    !overrides.hasTextSize && 'text-sm',
+    !overrides.hasTextColor && 'text-foreground',
+    getPlacementClass(placement, overrides.hasRounded),
+    !overrides.hasBorderColor && (isFullAccess ? 'border-destructive/40' : 'border-warning/40'),
+    !overrides.hasBg && (isFullAccess ? 'bg-destructive/10' : 'bg-warning/15'),
+    className
+  );
 }
 
 function useImpersonationClock(
@@ -100,7 +289,10 @@ function useImpersonationClock(
 ): { isExpired: boolean; remainingMs: number | undefined } {
   const [clientNowMs, setClientNowMs] = React.useState<number | undefined>(undefined);
   const onExpiredRef = React.useRef(onExpired);
-  const expiredNotifiedForRef = React.useRef<number | null>(null);
+  const expiredNotifiedForRef = React.useRef<{ notified: boolean; value: number | undefined }>({
+    notified: false,
+    value: undefined,
+  });
   const expiresAt = claim.expiresAt;
 
   React.useEffect(() => {
@@ -160,8 +352,12 @@ function useImpersonationClock(
     if (!isExpired || expiresAt === undefined) {
       return;
     }
-    if (expiredNotifiedForRef.current !== expiresAt) {
-      expiredNotifiedForRef.current = expiresAt;
+    const normalizedExpiry = Number.isFinite(expiresAt) ? expiresAt : Number.NaN;
+    if (
+      !expiredNotifiedForRef.current.notified ||
+      !Object.is(expiredNotifiedForRef.current.value, normalizedExpiry)
+    ) {
+      expiredNotifiedForRef.current = { notified: true, value: normalizedExpiry };
       onExpiredRef.current?.();
     }
   }, [isExpired, expiresAt]);
@@ -274,7 +470,7 @@ function ImpersonationExitButton({
       disabled={busy}
       aria-busy={busy ? 'true' : undefined}
       className={clsx(
-        'inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
         isFullAccess
           ? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
           : 'border-border bg-card text-foreground hover:bg-muted'
@@ -372,14 +568,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
         data-placement={placement}
         role="region"
         aria-label={copy.resolvedAriaLabel}
-        className={clsx(
-          'flex flex-col gap-2 px-4 py-2 text-sm text-foreground',
-          getPlacementClass(placement),
-          isFullAccess
-            ? 'border-destructive/40 bg-destructive/10'
-            : 'border-warning/40 bg-warning/15',
-          className
-        )}
+        className={buildBannerClassName(placement, isFullAccess, className)}
         {...rest}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">

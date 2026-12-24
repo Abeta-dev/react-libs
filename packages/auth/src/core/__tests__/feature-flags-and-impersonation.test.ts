@@ -255,4 +255,67 @@ describe("RFC 8693 impersonation claim utilities", () => {
       blocked: "IMPERSONATION_BLOCKED",
     });
   });
+
+  it("does not multiply pre-2001 ms timestamps (>= 1e10) by 1000 and fails closed on non-finite or <= 0 expiries", () => {
+    const nowMs = Date.parse("2026-12-24T00:00:00Z");
+
+    // Pre-2001 ms timestamps (e.g. 1980-01-01 = 315_532_800_000) must stay ms and evaluate as expired
+    const exp1980Ms = Date.parse("1980-01-01T00:00:00Z");
+    expect(exp1980Ms).toBe(315_532_800_000);
+    const parsed1980 = parseImpersonationClaim({
+      sub: "usr_1980",
+      act: { sub: "ops_1980", expires_at: "1980-01-01T00:00:00Z" },
+    });
+    expect(parsed1980?.expiresAt).toBe(exp1980Ms);
+    expect(isImpersonationExpired(parsed1980, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(parsed1980, nowMs)).toBe(0);
+
+    // Direct numeric ms >= 1e10 (April 1970 onward) is preserved as ms, never multiplied into year 11969
+    const directPre2001: ImpersonationClaim = {
+      actorId: "ops_1",
+      subjectId: "usr_1",
+      mode: "read_only",
+      expiresAt: exp1980Ms,
+    };
+    expect(isImpersonationExpired(directPre2001, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(directPre2001, nowMs)).toBe(0);
+
+    const cutoffBoundaryMs: ImpersonationClaim = {
+      actorId: "ops_1",
+      subjectId: "usr_1",
+      mode: "read_only",
+      expiresAt: 10_000_000_000,
+    };
+    expect(isImpersonationExpired(cutoffBoundaryMs, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(cutoffBoundaryMs, nowMs)).toBe(0);
+
+    // Unix seconds < 1e10 (valid through year 2286) still convert to ms
+    const futureSecondsClaim = parseImpersonationClaim({
+      sub: "usr_2286",
+      act: { sub: "ops_2286", exp: 9_999_999_999 },
+    });
+    expect(futureSecondsClaim?.expiresAt).toBe(9_999_999_999_000);
+    expect(isImpersonationExpired(futureSecondsClaim, nowMs)).toBe(false);
+
+    // Non-finite (NaN / Infinity) and <= 0 timestamps fail closed even against negative nowMs
+    for (const badExpiry of [0, -1, -50_000, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const claim: ImpersonationClaim = {
+        actorId: "ops_bad",
+        subjectId: "usr_bad",
+        mode: "read_only",
+        expiresAt: badExpiry,
+      };
+      expect(isImpersonationExpired(claim, nowMs)).toBe(true);
+      expect(isImpersonationExpired(claim, -100_000)).toBe(true);
+      expect(getImpersonationRemainingMs(claim, nowMs)).toBe(0);
+      expect(getImpersonationRemainingMs(claim, -100_000)).toBe(0);
+    }
+
+    const zeroExpClaim = parseImpersonationClaim({
+      sub: "usr_zero",
+      act: { sub: "ops_zero", exp: 0 },
+    });
+    expect(zeroExpClaim?.expiresAt).toBe(0);
+    expect(isImpersonationExpired(zeroExpClaim, nowMs)).toBe(true);
+  });
 });

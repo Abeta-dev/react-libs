@@ -8,6 +8,13 @@ import { InfoTip } from "../overlays/info-tip";
 import { Chip, ChipGroup } from "../forms/chip";
 import { NativeSelect } from "../forms/native-select";
 import { CountdownUndoToast } from "../feedback/countdown-undo-toast";
+import { Button } from "../forms/button";
+import { Badge } from "../data-display/badge";
+import { Switch } from "../forms/switch";
+import { Input } from "../forms/input";
+import { Textarea } from "../forms/textarea";
+import { AccessibleTabBar } from "../navigation/accessible-tab-bar";
+import { RangeSlider } from "../forms/range-slider";
 
 describe("Secondary UI Leaf Primitives", () => {
   afterEach(() => {
@@ -150,6 +157,119 @@ describe("Secondary UI Leaf Primitives", () => {
       fireEvent.blur(hoverBtn, { relatedTarget: null });
       fireEvent.click(pinnedTip);
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    });
+
+    it("supports portal rendering with vertical flip, capture-phase Escape stopPropagation, and zero focus theft/re-open loop", () => {
+      const parentEscHandler = vi.fn();
+      document.addEventListener("keydown", parentEscHandler);
+
+      try {
+        const origInnerHeight = window.innerHeight;
+        const origInnerWidth = window.innerWidth;
+        Object.defineProperty(window, "innerHeight", { configurable: true, value: 600 });
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
+
+        const { container, unmount } = render(
+          <div>
+            <button type="button">Outside trigger</button>
+            <div data-testid="scroll-sheet" className="overflow-y-auto h-20">
+              <InfoTip
+                portal
+                placement="top"
+                ariaLabel="Portaled help"
+                content="Never clipped by overflow-y-auto sheet."
+              />
+            </div>
+          </div>
+        );
+
+        const trigger = screen.getByRole("button", { name: "Portaled help" });
+        const scrollSheet = screen.getByTestId("scroll-sheet");
+        const focusSpy = vi.spyOn(trigger, "focus");
+
+        // Trigger near top edge (top: 8, bottom: 40) -> placement="top" must flip to "bottom"
+        vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
+          x: 200,
+          y: 8,
+          top: 8,
+          bottom: 40,
+          left: 200,
+          right: 232,
+          width: 32,
+          height: 32,
+          toJSON: () => ({}),
+        });
+        const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+        const rectSpy = vi
+          .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+          .mockImplementation(function (this: HTMLElement) {
+            if (this.getAttribute("data-slot") === "info-tip-content") {
+              return {
+                x: 0,
+                y: 0,
+                top: 0,
+                bottom: 48,
+                left: 0,
+                right: 180,
+                width: 180,
+                height: 48,
+                toJSON: () => ({}),
+              };
+            }
+            return origGetRect.call(this);
+          });
+
+        // Click opens pinned tooltip inside document.body (outside scrollSheet!)
+        fireEvent.click(trigger);
+        const tooltip = screen.getByRole("tooltip");
+        expect(tooltip).toHaveAttribute("data-portal", "true");
+        expect(tooltip).toHaveAttribute("data-placement", "bottom");
+        expect(tooltip.className).toContain("fixed");
+        expect(scrollSheet.contains(tooltip)).toBe(false);
+        expect(document.body.contains(tooltip)).toBe(true);
+
+        // Clicking inside portaled tooltip does NOT dismiss it
+        fireEvent.pointerDown(tooltip);
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+        // Capture-phase Escape closes InfoTip AND calls stopPropagation so parent Dialog/Sheet stays open
+        // Also: trigger was NOT focused -> trigger.focus() must NOT be called (zero focus theft!)
+        focusSpy.mockClear();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        expect(parentEscHandler).not.toHaveBeenCalled();
+        expect(focusSpy).not.toHaveBeenCalled();
+
+        // When trigger IS already focused and tooltip opens on focus, Escape closes WITHOUT calling focus() again
+        // (avoids focus-visible re-open loop!)
+        act(() => {
+          trigger.focus();
+        });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        focusSpy.mockClear();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        expect(focusSpy).not.toHaveBeenCalled();
+        expect(parentEscHandler).not.toHaveBeenCalled();
+
+        // Hover from trigger to portaled tooltip stays open, leaving to outside closes
+        fireEvent.mouseEnter(trigger.parentElement!);
+        const hoveredTip = screen.getByRole("tooltip");
+        fireEvent.mouseLeave(trigger.parentElement!, { relatedTarget: hoveredTip });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        fireEvent.mouseLeave(hoveredTip, {
+          relatedTarget: screen.getByRole("button", { name: "Outside trigger" }),
+        });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+        rectSpy.mockRestore();
+        Object.defineProperty(window, "innerHeight", { configurable: true, value: origInnerHeight });
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: origInnerWidth });
+        expect(container).toBeTruthy();
+        unmount();
+      } finally {
+        document.removeEventListener("keydown", parentEscHandler);
+      }
     });
   });
 
@@ -614,6 +734,64 @@ describe("Secondary UI Leaf Primitives", () => {
       } finally {
         consoleErrorSpy.mockRestore();
       }
+    });
+  });
+
+  describe("WCAG 2.2 Forced-Colors focus outlines across interactive leaves", () => {
+    it("uses focus-visible:outline-2 focus-visible:outline-transparent instead of bare outline-none on core interactive leaves", () => {
+      const { container } = render(
+        <div>
+          <Button>Save</Button>
+          <Badge tabIndex={0}>Beta</Badge>
+          <Chip selected onSelectedChange={() => {}}>
+            Filter
+          </Chip>
+          <Chip onSelectedChange={() => {}} onRemove={() => {}} removeLabel="Remove tag">
+            Tag
+          </Chip>
+          <Switch aria-label="Dark mode" />
+          <InfoTip content="Help" ariaLabel="Forced colors tip" />
+          <Input aria-label="Email" />
+          <Input aria-label="Price" unitPrefix="₹" />
+          <Textarea aria-label="Notes" />
+          <AccessibleTabBar
+            ariaLabel="Views"
+            value="a"
+            onValueChange={() => {}}
+            tabs={[{ value: "a", label: "Tab A" }]}
+          />
+          <RangeSlider aria-label="Budget" stops={[0, 100, 500]} defaultValue={[0, 500]} />
+        </div>
+      );
+
+      const focusables = [
+        screen.getByRole("button", { name: "Save" }),
+        screen.getByText("Beta"),
+        screen.getByRole("button", { name: "Filter" }),
+        screen.getByRole("button", { name: "Tag" }),
+        screen.getByRole("button", { name: "Remove tag" }),
+        screen.getByRole("switch", { name: "Dark mode" }),
+        screen.getByRole("button", { name: "Forced colors tip" }),
+        screen.getByRole("textbox", { name: "Email" }),
+        screen.getByRole("textbox", { name: "Price" }),
+        screen.getByRole("textbox", { name: "Notes" }),
+        screen.getByRole("tab", { name: "Tab A" }),
+        ...screen.getAllByRole("slider"),
+      ];
+
+      for (const el of focusables) {
+        const cls = el.className;
+        expect(cls).toContain("focus-visible:outline-2");
+        expect(cls).toContain("focus-visible:outline-transparent");
+        expect(cls).not.toMatch(/(?:^|\s)(?:focus-visible:|focus:)?outline-none(?:\s|$)/);
+      }
+
+      const minThumb = container.querySelector('[data-slot="range-slider-thumb-min"]');
+      const maxThumb = container.querySelector('[data-slot="range-slider-thumb-max"]');
+      expect(minThumb?.className).toContain("peer-focus-visible/min:outline-2");
+      expect(minThumb?.className).toContain("peer-focus-visible/min:outline-transparent");
+      expect(maxThumb?.className).toContain("peer-focus-visible/max:outline-2");
+      expect(maxThumb?.className).toContain("peer-focus-visible/max:outline-transparent");
     });
   });
 });

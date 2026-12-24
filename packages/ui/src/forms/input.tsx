@@ -11,12 +11,21 @@ export interface InputProps extends React.ComponentProps<"input"> {
   unitSuffix?: React.ReactNode | undefined
 }
 
+function isRenderableAdornment(value: React.ReactNode): boolean {
+  return (
+    value !== undefined &&
+    value !== null &&
+    typeof value !== "boolean" &&
+    value !== ""
+  )
+}
+
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, unitPrefix, unitSuffix, "aria-describedby": ariaDescribedBy, ...props }, ref) => {
     const prefixId = React.useId()
     const suffixId = React.useId()
-    const hasPrefix = unitPrefix !== undefined && unitPrefix !== null
-    const hasSuffix = unitSuffix !== undefined && unitSuffix !== null
+    const hasPrefix = isRenderableAdornment(unitPrefix)
+    const hasSuffix = isRenderableAdornment(unitSuffix)
     const hasAdornment = hasPrefix || hasSuffix
 
     if (!hasAdornment) {
@@ -24,7 +33,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={type}
           className={cn(
-            "flex h-11 sm:h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+            "flex h-11 sm:h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
             "read-only:bg-muted/40 read-only:cursor-default read-only:focus-visible:ring-0 read-only:select-none",
             className
           )}
@@ -47,7 +56,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <div
         data-slot="input-adorned-wrapper"
         className={cn(
-          "flex h-11 sm:h-9 w-full items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:outline-none focus-within:ring-1 focus-within:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:focus-within:ring-destructive",
+          "flex h-11 sm:h-9 w-full items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:focus-within:ring-destructive",
           className
         )}
       >
@@ -63,7 +72,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={type}
           className={cn(
-            "flex h-full min-w-0 flex-1 bg-transparent py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
+            "flex h-full min-w-0 flex-1 bg-transparent py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-transparent disabled:cursor-not-allowed md:text-sm",
             "read-only:bg-muted/40 read-only:cursor-default read-only:select-none",
             hasPrefix ? "pl-1" : "pl-3",
             hasSuffix ? "pr-1" : "pr-3"

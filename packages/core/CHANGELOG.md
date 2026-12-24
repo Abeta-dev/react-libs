@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Added optional `allowSubdomains?: boolean` and `allowNonDefaultPort?: boolean` options (default `true` for backward compatibility) to `SafeOAuthRedirectUrlOptions` / `safeOAuthRedirectUrl` for strict exact-host and default-port pinning.
+- Updated `useTableKeyboardNav` to honor `initialIndex: -1` (and `setActiveIndex(-1)` / controlled `activeIndex: -1`) as an unengaged state until the first navigation key while keeping row `0` keyboard-tabbable, and added optional `onSelect` support for `Enter` when `activeIndex >= 0` in global `window` shortcut mode without hijacking interactive elements.
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed

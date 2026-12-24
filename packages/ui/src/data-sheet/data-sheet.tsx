@@ -530,6 +530,16 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
   };
 }
 
+function hasTopErrorState(loading: boolean, error: DataSheetProps<unknown>["error"]): boolean {
+  return (
+    !loading &&
+    error !== undefined &&
+    error !== null &&
+    error !== false &&
+    (typeof error !== "string" || error.trim().length > 0)
+  );
+}
+
 /**
  * Interactive Excel-like data sheet powered by optional `@tanstack/react-table` v8.
  *
@@ -545,6 +555,8 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
     readOnly = false,
     enableSearch = true,
     enableExport = true,
+    enableCopy,
+    enableDensityToggle = true,
     enableColumnVisibility = true,
     enableColumnResizing = true,
     fillWidth = false,
@@ -570,12 +582,7 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
   const toggleableColumns = ctrl.table
     .getAllLeafColumns()
     .filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
-  const hasTopError =
-    !loading &&
-    error !== undefined &&
-    error !== null &&
-    error !== false &&
-    (typeof error !== "string" || error.trim().length > 0);
+  const showFooterIdle = !loading && !hasTopErrorState(loading, error);
 
   return (
     <div
@@ -590,6 +597,7 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
         globalFilter={ctrl.globalFilter}
         onGlobalFilterChange={ctrl.setGlobalFilter}
         enableSearch={enableSearch}
+        enableDensityToggle={enableDensityToggle}
         density={ctrl.sheetState.density}
         onDensityChange={ctrl.sheetState.setDensity}
         enableColumnVisibility={enableColumnVisibility}
@@ -597,6 +605,7 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
         hasLayoutOverrides={ctrl.sheetState.hasOverrides}
         onResetLayout={ctrl.sheetState.resetLayout}
         enableExport={enableExport}
+        enableCopy={enableCopy ?? enableExport}
         onCopyTsv={ctrl.io.handleCopyAllTsv}
         onExportCsv={ctrl.io.handleExportCsv}
         copiedFeedback={ctrl.copiedFeedback}
@@ -637,8 +646,8 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
       {loadMore ? (
         <SheetLoadMoreFooter
           busy={ctrl.loadState.busy}
-          hasMore={hasMore && !loading && !hasTopError}
-          showAllLoaded={ctrl.loadState.hasAppended && !hasMore && !loading && !hasTopError}
+          hasMore={hasMore && showFooterIdle}
+          showAllLoaded={ctrl.loadState.hasAppended && !hasMore && showFooterIdle}
           errorMessage={ctrl.loadState.errorMessage}
           announcement={ctrl.loadState.announcement}
           onLoadMore={ctrl.loadState.trigger}

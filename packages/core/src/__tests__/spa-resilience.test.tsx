@@ -1988,4 +1988,90 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     // Because parent kept activeIndex at 0, BOTH ArrowDown presses must request index 1 (never phantom index 2)
     expect(requestedIndices).toEqual([1, 1]);
   });
+
+  it("useTableKeyboardNav supports initialIndex=-1 unengaged state and global window Enter onSelect without hijacking buttons/links", () => {
+    const selected: number[] = [];
+
+    function UnengagedWindowNav({ rows }: { rows: string[] }) {
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        initialIndex: -1,
+        listenOnWindow: true,
+        onSelect: (idx) => selected.push(idx),
+      });
+
+      return (
+        <div>
+          <span data-testid="active-idx">{nav.activeIndex}</span>
+          <button type="button" onClick={() => nav.setActiveIndex(-1)}>
+            Clear
+          </button>
+          <a href="#settings">Settings</a>
+          <div role="list">
+            {rows.map((label, idx) => (
+              <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Start empty (0 rows) and hydrate asynchronously -> remains unengaged (-1)
+    const { rerender } = render(<UnengagedWindowNav rows={[]} />);
+    expect(screen.getByTestId("active-idx")).toHaveTextContent("-1");
+
+    rerender(<UnengagedWindowNav rows={["Row 0", "Row 1", "Row 2"]} />);
+    expect(screen.getByTestId("active-idx")).toHaveTextContent("-1");
+
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).not.toHaveAttribute("data-active-row");
+    expect(items[0]).toHaveAttribute("tabindex", "0");
+    expect(items[1]).toHaveAttribute("tabindex", "-1");
+
+    // Enter while activeIndex === -1 does NOT call onSelect
+    const enterUnengaged = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(enterUnengaged);
+    });
+    expect(enterUnengaged.defaultPrevented).toBe(false);
+    expect(selected).toEqual([]);
+
+    // First 'j' engages index 0
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("active-idx")).toHaveTextContent("0");
+    expect(items[0]).toHaveAttribute("data-active-row", "true");
+
+    // Enter on window fires onSelect(0) once
+    (document.activeElement as HTMLElement | null)?.blur();
+    const enterWindow = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(enterWindow);
+    });
+    expect(enterWindow.defaultPrevented).toBe(true);
+    expect(selected).toEqual([0]);
+
+    // Move to index 1 and press Enter directly on the focused row -> fires ONCE (no window double-fire)
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("active-idx")).toHaveTextContent("1");
+    fireEvent.keyDown(items[1]!, { key: "Enter" });
+    expect(selected).toEqual([0, 1]);
+
+    // Enter while focused on an interactive <button> or <a> does NOT hijack it
+    const clearBtn = screen.getByRole("button", { name: "Clear" });
+    clearBtn.focus();
+    fireEvent.keyDown(clearBtn, { key: "Enter" });
+    const link = screen.getByRole("link", { name: "Settings" });
+    link.focus();
+    fireEvent.keyDown(link, { key: "Enter" });
+    expect(selected).toEqual([0, 1]);
+
+    // Explicit setActiveIndex(-1) disengages cleanly
+    fireEvent.click(clearBtn);
+    expect(screen.getByTestId("active-idx")).toHaveTextContent("-1");
+    clearBtn.blur();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(selected).toEqual([0, 1]);
+  });
 });

@@ -179,6 +179,13 @@ export interface PdfCanvasViewerProps {
   documentOptions?: Record<string, unknown> | undefined;
   /** Direct `pdfjs-dist` (v4/v5/v6) module adapter (requires zero `react-pdf`) */
   pdfjsLib?: PdfJsLike | undefined;
+  /**
+   * Indicates that the consumer is asynchronously loading the PDF engine module
+   * (e.g. via dynamic `import("pdfjs-dist")`). While `true` and no `pdfjsLib` or
+   * `rendererAdapter` has resolved yet, renders the accessible loading state instead of
+   * flashing the "PDF engine not configured" error state. Default: `false`.
+   */
+  isLoadingEngine?: boolean | undefined;
   /** Custom PDF renderer strategy adapter */
   rendererAdapter?: PdfRendererAdapter | undefined;
   /** Localized labels for all visible and ARIA strings. */
@@ -428,21 +435,29 @@ export function PdfViewerFrame({
  * Zero-`react-pdf`, CSP-safe sandboxed PDF viewer powered directly by an injected
  * `pdfjs-dist` (v4/v5/v6) module or custom `rendererAdapter`.
  */
-export function PdfCanvasViewer({ pdfjsLib, rendererAdapter, ...props }: PdfCanvasViewerProps) {
+export function PdfCanvasViewer({
+  pdfjsLib,
+  isLoadingEngine = false,
+  rendererAdapter,
+  ...props
+}: PdfCanvasViewerProps) {
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {
       if (rendererAdapter) return rendererAdapter(engineProps);
-      if (!pdfjsLib) {
-        return (
-          <PdfErrorState
-            title={engineProps.labels.notConfiguredTitle}
-            message={engineProps.labels.notConfiguredMessage}
-          />
-        );
+      if (pdfjsLib) {
+        return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
       }
-      return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
+      if (isLoadingEngine) {
+        return <PdfLoadingState label={engineProps.labels.loading} />;
+      }
+      return (
+        <PdfErrorState
+          title={engineProps.labels.notConfiguredTitle}
+          message={engineProps.labels.notConfiguredMessage}
+        />
+      );
     },
-    [pdfjsLib, rendererAdapter]
+    [pdfjsLib, isLoadingEngine, rendererAdapter]
   );
 
   return <PdfViewerFrame {...props} renderEngine={renderEngine} />;

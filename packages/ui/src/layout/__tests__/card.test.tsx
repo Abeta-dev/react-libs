@@ -77,4 +77,31 @@ describe('Card component suite', () => {
     expect(cardRef.current).toBeInstanceOf(HTMLDivElement);
     expect(standardRef.current).toBeInstanceOf(HTMLDivElement);
   });
+
+  it('supports semantic HTML landmark elements via the optional as prop', () => {
+    const sectionRef = React.createRef<HTMLElement>();
+    const landmarks = ['div', 'section', 'article', 'aside', 'main', 'header', 'footer'] as const;
+
+    render(
+      <div>
+        {landmarks.map((tag) => (
+          <Card key={tag} as={tag} data-testid={`card-${tag}`}>
+            Landmark {tag}
+          </Card>
+        ))}
+        <Card as="section" ref={sectionRef} aria-label="Billing summary">
+          Section body
+        </Card>
+        <StandardCard as="article" title="Article Card" data-testid="standard-article">
+          Article body
+        </StandardCard>
+      </div>
+    );
+
+    for (const tag of landmarks) {
+      expect(screen.getByTestId(`card-${tag}`).tagName).toBe(tag.toUpperCase());
+    }
+    expect(sectionRef.current?.tagName).toBe('SECTION');
+    expect(screen.getByTestId('standard-article').tagName).toBe('ARTICLE');
+  });
 });

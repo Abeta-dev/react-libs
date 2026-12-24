@@ -299,6 +299,18 @@ export interface SafeOAuthRedirectUrlOptions {
    * when the loopback host is also present in `allowedHosts`. Default: `false` (strict `https:` only).
    */
   allowLocalhostHttp?: boolean | undefined;
+  /**
+   * Allow dot-delimited subdomains of multi-label entries in `allowedHosts`
+   * (e.g. `eu.auth.provider.org` when `auth.provider.org` is allowlisted).
+   * Default: `true` for backward compatibility; pass `false` for strict exact-host pinning.
+   */
+  allowSubdomains?: boolean | undefined;
+  /**
+   * Allow explicit non-default ports (e.g. `:8443` on `https:` or `:3000` on `http:`).
+   * Default: `true` for backward compatibility; pass `false` to reject non-default ports
+   * (default `:443` on `https:` and `:80` on `http:` are normalized away by `URL` and remain allowed).
+   */
+  allowNonDefaultPort?: boolean | undefined;
 }
 
 /**
@@ -307,7 +319,8 @@ export interface SafeOAuthRedirectUrlOptions {
  * Enforces `https:` (or `http:` exclusively for loopback hosts when `allowLocalhostHttp: true`
  * and the loopback host is allowlisted), rejects control characters, userinfo credentials,
  * and backslashes anywhere in the input, and verifies `URL.hostname` matches `allowedHosts`
- * (exact host or dot-delimited subdomain of a valid multi-label allowlist domain).
+ * (exact host, or dot-delimited subdomain of a valid multi-label domain unless `allowSubdomains: false`)
+ * with optional default-port pinning via `allowNonDefaultPort: false`.
  *
  * @returns Canonical URL string (`parsed.href`) or `null` if invalid or not allowlisted.
  */
@@ -347,7 +360,14 @@ export function safeOAuthRedirectUrl(
     if (!isHttps && !isAllowedLocalhostHttp) {
       return null;
     }
-    return matchesAllowedHost(hostname, allowedHosts, true) ? parsed.href : null;
+
+    const allowNonDefaultPort = options?.allowNonDefaultPort ?? true;
+    if (!allowNonDefaultPort && parsed.port !== "") {
+      return null;
+    }
+
+    const allowSubdomains = options?.allowSubdomains ?? true;
+    return matchesAllowedHost(hostname, allowedHosts, allowSubdomains) ? parsed.href : null;
   } catch {
     return null;
   }

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/auth` (`parseImpersonationClaim`, `isImpersonationExpired`, `getImpersonationRemainingMs`, `ImpersonationBanner`):** Fixed `toEpochMs` seconds/milliseconds heuristic cutoff from `< 1e12` to `< 1e10` (covering Unix seconds through year 2286) so pre-2001 millisecond timestamps (`>= 1e10`, e.g. `Date.parse("1980-01-01T00:00:00Z")`) are never multiplied by `1000` into future years and non-finite / `<= 0` timestamps always fail closed as expired; guarded `useImpersonationClock`'s `onExpired` notification ref with `Object.is` + `Number.isFinite` so NaN `expiresAt` fires at most once; and added conflict-avoiding surface/text/border/radius class merging on `ImpersonationBanner` so caller `className` overrides win cleanly without Tailwind `!` modifiers.
+- **`@abeta.dev/core` (`safeOAuthRedirectUrl`, `useTableKeyboardNav`):** Added opt-in `allowSubdomains?: boolean` and `allowNonDefaultPort?: boolean` options (both defaulting to `true` for 100% backward compatibility) to `SafeOAuthRedirectUrlOptions` for strict exact-host and default-port OAuth redirect pinning; and updated `useTableKeyboardNav` to honor `initialIndex: -1` (unengaged state until first navigation key while keeping row `0` keyboard-tabbable) and support optional `onSelect` on Enter when `activeIndex >= 0` in global `window` shortcut mode without hijacking interactive controls.
+- **`@abeta.dev/ui` (`InfoTip`, `Card`, `Input`, `DataSheet`, `PdfCanvasViewer`, Forced-Colors Focus Outlines):**
+  - Added optional `portal?: boolean` (default `false`) to `InfoTip` rendering into `document.body` with fixed viewport positioning, automatic vertical/horizontal flipping, and `scroll`/`resize` tracking so scrolling `<Sheet>`/`overflow-y-auto` containers never clip tooltips; upgraded Escape dismissal to capture-phase with `stopPropagation()` so parent `<Dialog>`/`<Sheet>` overlays stay open; guarded `relatedTarget` containment with `instanceof Node`; and avoided unconditional trigger `.focus()` on Escape (WCAG 1.4.13 Dismissible).
+  - Added optional semantic landmark `as?: "div" | "section" | "article" | "aside" | "main" | "header" | "footer"` (default `"div"`) to `Card` (`CardElement`, `CardProps`, `CardComponent`) and `StandardCard`.
+  - Normalized empty string `""` and boolean `unitPrefix`/`unitSuffix` values in `Input` so `<Input unitPrefix="" />` renders a bare `<input>` without an empty adornment wrapper.
+  - Added independent optional `enableCopy?: boolean` (defaulting to `enableExport`) and `enableDensityToggle?: boolean` (defaulting to `true`) toolbar toggles on `DataSheet` and `SheetToolbar`.
+  - Added optional `isLoadingEngine?: boolean` (default `false`) on `PdfCanvasViewer` and `PdfViewer` so consumers dynamically importing `pdfjs-dist` display `PdfLoadingState` instead of flashing the "PDF engine not configured" error state.
+  - Replaced bare `focus-visible:outline-none` / `focus:outline-none` / `outline-none` with `focus-visible:outline-2 focus-visible:outline-transparent` across core interactive leaves (`Button`, `Badge`, `Chip`, `Switch`, `InfoTip`, `Input`, `Textarea`, `AccessibleTabBar`, `RangeSlider`, and `ImpersonationBanner` exit button) to preserve visible system focus rings in Windows High Contrast / Forced Colors mode with zero visual change in Light/Dark themes.
+- **`@abeta.dev/india` (`formatInrCompact`):** Added optional `space?: boolean` (default `true` for 100% backward compatibility) to `FormatInrCompactOptions` so callers can format compact currency without a separator space (e.g. `formatInrCompact(35_000, { space: false })` → `"₹35K"`).
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed & Hardened

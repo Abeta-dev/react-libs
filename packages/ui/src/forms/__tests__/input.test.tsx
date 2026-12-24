@@ -49,4 +49,41 @@ describe('Input Component Interaction Suite', () => {
         expect(styledInput.className).toContain('bg-red-500');
         expect(styledInput.className).toContain('max-w-sm');
     });
+
+    it('renders a bare <input> without an empty adornment wrapper when unitPrefix/unitSuffix are empty string or false', () => {
+        const { container } = render(
+            <div>
+                <Input data-testid="empty-prefix" unitPrefix="" />
+                <Input data-testid="empty-suffix" unitSuffix="" />
+                <Input data-testid="false-adornments" unitPrefix={false} unitSuffix={false} />
+            </div>
+        );
+
+        expect(container.querySelector('[data-slot="input-adorned-wrapper"]')).toBeNull();
+        expect(container.querySelector('[data-slot="input-prefix"]')).toBeNull();
+        expect(container.querySelector('[data-slot="input-suffix"]')).toBeNull();
+
+        for (const testId of ['empty-prefix', 'empty-suffix', 'false-adornments']) {
+            const el = screen.getByTestId(testId);
+            expect(el.tagName).toBe('INPUT');
+            expect(el).not.toHaveAttribute('aria-describedby');
+            expect(el.className).toContain('focus-visible:outline-2');
+            expect(el.className).toContain('focus-visible:outline-transparent');
+            expect(el.className).not.toContain('focus-visible:outline-none');
+        }
+    });
+
+    it('renders the adorned wrapper and aria-describedby when unitPrefix or unitSuffix is non-empty', () => {
+        const { container } = render(
+            <Input data-testid="adorned-input" unitPrefix="₹" unitSuffix="INR" />
+        );
+
+        expect(container.querySelector('[data-slot="input-adorned-wrapper"]')).toBeInTheDocument();
+        expect(container.querySelector('[data-slot="input-prefix"]')).toHaveTextContent('₹');
+        expect(container.querySelector('[data-slot="input-suffix"]')).toHaveTextContent('INR');
+        const input = screen.getByTestId('adorned-input');
+        expect(input).toHaveAttribute('aria-describedby');
+        expect(input.className).toContain('focus-visible:outline-2');
+        expect(input.className).toContain('focus-visible:outline-transparent');
+    });
 });

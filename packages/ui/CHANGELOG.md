@@ -5,6 +5,16 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`InfoTip` (`@abeta.dev/ui/info-tip`):** Added optional `portal?: boolean` (default `false`) with fixed viewport positioning, automatic edge flipping, and `scroll`/`resize` tracking to avoid clipping inside scrolling `<Sheet>` / `overflow-y-auto` ancestors; upgraded `Escape` dismissal to capture-phase with `stopPropagation()` so parent overlays stay open; guarded `relatedTarget` containment with `instanceof Node`; and avoided unconditional trigger `.focus()` on `Escape`.
+- **`Card` (`@abeta.dev/ui/card`):** Added optional semantic landmark `as?: "div" | "section" | "article" | "aside" | "main" | "header" | "footer"` (default `"div"`) on `Card` (`CardElement`, `CardProps`, `CardComponent`) and `StandardCard`.
+- **`Input` (`@abeta.dev/ui/input`):** Normalized empty string `""` and boolean `unitPrefix`/`unitSuffix` values so empty adornments render a bare `<input>` without an empty wrapper.
+- **`DataSheet` (`@abeta.dev/ui/data-sheet`):** Added independent optional `enableCopy?: boolean` (defaults to `enableExport`) and `enableDensityToggle?: boolean` (defaults to `true`) toolbar toggles on `DataSheet` and `SheetToolbar`.
+- **`PdfCanvasViewer` & `PdfViewer` (`@abeta.dev/ui/pdf-canvas`, `@abeta.dev/ui/pdf`):** Added optional `isLoadingEngine?: boolean` (default `false`) so dynamic `pdfjs-dist` imports render `PdfLoadingState` instead of flashing the not-configured error state.
+- **WCAG 2.2 Forced-Colors Focus Outlines:** Replaced bare `focus-visible:outline-none` / `focus:outline-none` / `outline-none` with `focus-visible:outline-2 focus-visible:outline-transparent` across `Button`, `Badge`, `Chip`, `Switch`, `InfoTip`, `Input`, `Textarea`, `AccessibleTabBar`, and `RangeSlider`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed

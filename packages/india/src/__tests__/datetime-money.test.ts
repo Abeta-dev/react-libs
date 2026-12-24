@@ -145,6 +145,16 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatInrCompact(99_999.99, { decimals: 2 })).toBe("₹1 L");
       expect(formatInrCompact(9_999_999, { decimals: 2 })).toBe("₹1 Cr");
       expect(formatInrCompact(-0.001, { decimals: 2 })).toBe("₹0");
+      // Optional { space: false } compact output without breaking default { space: true }
+      expect(formatInrCompact(35_000)).toBe("₹35 K");
+      expect(formatInrCompact(35_000, { space: true })).toBe("₹35 K");
+      expect(formatInrCompact(35_000, { space: false })).toBe("₹35K");
+      expect(formatInrCompact(450_000, { space: false })).toBe("₹4.5L");
+      expect(formatInrCompact(12_500_000, { space: false })).toBe("₹1.25Cr");
+      expect(formatInrCompact(-35_000, { space: false })).toBe("-₹35K");
+      expect(formatInrCompact(750, { space: false })).toBe("₹750");
+      expect(formatInrCompact(12_500_000, { locale: "hi-IN", space: false })).toBe("₹1.25करोड़");
+      expect(formatInrCompact(999.999, { decimals: 2, space: false })).toBe("₹1K");
     });
   });
 

@@ -5,6 +5,13 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Fixed `toEpochMs` seconds cutoff (`< 1e10`, covering Unix seconds through year 2286) in `impersonation.ts` so pre-2001 millisecond timestamps (`>= 1e10`, e.g. `Date.parse("1980-01-01T00:00:00Z")`) are never multiplied by `1000`, and enforced fail-closed expiry on non-finite or `<= 0` timestamps.
+- Guarded `useImpersonationClock`'s `onExpired` notification ref with `Object.is` + `Number.isFinite` so `NaN` `expiresAt` never re-fires `onExpired` on subsequent renders.
+- Added zero-dependency conflict-avoiding surface, text, border, and radius class merging on `ImpersonationBanner` so caller `className` overrides (e.g. `bg-danger text-white rounded-full`) win cleanly without Tailwind `!` modifiers, and switched the exit button to forced-colors-safe `focus-visible:outline-2 focus-visible:outline-transparent`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed
