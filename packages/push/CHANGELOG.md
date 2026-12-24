@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.39.1] - 2026-12-24
+
+### Added & Fixed
+- Added scope-partitioned IndexedDB metadata (`device:${scopePath}` with root-only legacy `'device'` fallback) and subpath BFF `apiBaseUrl` persistence/fallback (`https://app.example.com/api/admin` or `/api/admin`) with fail-closed validation whenever explicit `apiBaseUrl`/`apiOrigin` is invalid, blocked by `allowedApiOrigins`, or relative.
+- Added root-SW subpath exclusion (`excludeScopePaths` / `self.ABETA_PUSH_EXCLUDE_SCOPES`) and `includeUncontrolled` / `self.ABETA_PUSH_INCLUDE_UNCONTROLLED` controls across `attachWebPushHandlers`, `templates/sw.js`, and `templates/firebase-messaging-sw.js`.
+- Hardened `isMatchingServiceWorkerScope`, `hasExactOrigin`, `isSameOriginUrl`, and template `isUrlWithinScopePath` to fail closed on non-SW `event.source`, opaque/empty origins, `blob:`/credentialed URLs, and cross-scope spoofs; rejected sentinel `'sw'` device IDs; added 4s `AbortSignal.timeout` on background `PUT /api/v1/push/devices`; parallelized click focus/openWindow with receipt delivery; added `payload.actions` + `event.action` parity in `templates/sw.js`; froze relative `./sw.js` and `./` scopes in `VapidPushAdapter` & `FcmPushAdapter` against SPA `history.pushState` drift; serialized `PushClient` IDB persist/clear operations (`metaOpChain` + `metaEpoch`); consolidated shared push URL/scope helpers into `scope-url.ts` and extracted `sw/sw-relay.ts`.
+
 ## [0.39.0] - 2026-12-24
 
 ### Added

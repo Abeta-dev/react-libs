@@ -1,6 +1,6 @@
 # Vite 5/6/7/8 & Dual-App (Public + Internal) Architecture Recipe
 
-> **Applies to:** `@abeta.dev/*` ecosystem (`v0.39.0`+) — React 18 / 19, Vite 5 / 6 / 7 / 8, Next.js App Router (`>= 15.5.31`), Tailwind CSS v4 (or zero-Tailwind CSS)
+> **Applies to:** `@abeta.dev/*` ecosystem (`v0.39.1`+) — React 18 / 19, Vite 5 / 6 / 7 / 8, Next.js App Router (`>= 15.5.31`), Tailwind CSS v4 (or zero-Tailwind CSS)
 
 This guide explains why the `@abeta.dev/*` packages run identically across **Vite** and **Next.js** without framework-specific forks, compares the **three production topologies** for serving public and internal pages from one shared design system, and gives a copy-pasteable **Vite 5/6/7/8 + Vercel / Nginx / CSP setup checklist**.
 

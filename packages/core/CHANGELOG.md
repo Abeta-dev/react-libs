@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.39.1] - 2026-12-24
+
+### Fixed
+- Widened `AbetaVitePlugin`, `ViteUserConfigInputLike`, `ViteEnvironmentOptionsLike`, and `VitePluginHookContext` structural typing in `@abeta.dev/core/vite` so `abetaVitePlugin()` passes strict `exactOptionalPropertyTypes` and `defineConfig` typing cleanly across Vite 5, 6, 7, and 8.
+- Added Rollup `build.rollupOptions.onLog` chaining alongside `onwarn` and Vite 6–8 `configEnvironment` per-environment SSR/multi-environment hook support.
+
 ## [0.39.0] - 2026-12-24
 
 ### Added

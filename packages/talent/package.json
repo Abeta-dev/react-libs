@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/talent",
-  "version": "0.39.0",
+  "version": "0.39.1",
   "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
   "keywords": [
     "react",

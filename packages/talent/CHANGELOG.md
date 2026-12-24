@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.1] - 2026-12-24
+
+### Changed
+- Verified lockstep `0.39.1` compatibility across Vite 5/6/7/8 + Next.js App Router consumers and updated starter examples to `^0.39.1`.
+
 ## [0.39.0] - 2026-12-24
 
 ### Changed

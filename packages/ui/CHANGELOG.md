@@ -5,6 +5,12 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.1] - 2026-12-24
+
+### Fixed
+- Eliminated React 19 hydration mismatches in `SidebarProvider` (`@abeta.dev/ui/sidebar`) by initializing strictly from `defaultOpen` and syncing `document.cookie` post-hydration in `useEffect`; added RFC 6265bis (`__Host-`, `__Secure-`) prefix validation with null-safe dev warning, fail-closed invalid-config skip, and `exactOptionalPropertyTypes: true`-compatible `| undefined` on `defaultOpen`/`open`/`onOpenChange`.
+- Adopted `Symbol.for(...)` shared contexts (`getSharedContext`) across `SidebarProvider`, `ToastProvider`, and `TooltipProvider` to prevent split contexts across bundler boundaries, hardened `isLocalHttpDevOrigin()` hostname type check in `pdf-viewer-actions.ts`, and refined `base-ui-dismiss.ts`.
+
 ## [0.39.0] - 2026-12-24
 
 ### Added

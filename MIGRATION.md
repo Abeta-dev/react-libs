@@ -29,6 +29,23 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.39.1
+
+100% backward-compatible security, hydration, and Vite 7/8 hardening patch release on top of `v0.39.0`:
+
+1. **Vite 5 / 6 / 7 / 8 Type & Multi-Environment Hardening (`@abeta.dev/core/vite`):**
+   - `abetaVitePlugin()` widens `AbetaVitePlugin` / `ViteUserConfigInputLike` / `ViteEnvironmentOptionsLike` / `VitePluginHookContext` for clean strict `exactOptionalPropertyTypes` and `defineConfig` typing across Vite 5, 6, 7, and 8, chains Rollup `onLog` alongside `onwarn`, and hooks `configEnvironment` for Vite 6–8 SSR / multi-environment builds.
+2. **Dual-App Same-Origin Push Isolation & Fail-Closed Security (`@abeta.dev/push` & `@abeta.dev/push/sw`):**
+   - IndexedDB push metadata keys are automatically partitioned per scope (`device:${scopePath}` with root-only legacy `'device'` fallback) and preserve subpath BFF `apiBaseUrl` (`https://app.example.com/api/admin` or `/api/admin`) with fail-closed behavior on invalid or disallowed explicit `apiBaseUrl`/`apiOrigin`.
+   - Root `/` Service Workers sharing an origin with a subpath app can set `excludeScopePaths: ["/admin/"]` in `attachWebPushHandlers(...)` (or `self.ABETA_PUSH_EXCLUDE_SCOPES = ["/admin/"]` / `self.ABETA_PUSH_INCLUDE_UNCONTROLLED = false` in `templates/sw.js` & `templates/firebase-messaging-sw.js`) so public notifications never touch `/admin/*` tabs.
+   - `VapidPushAdapter` & `FcmPushAdapter` freeze relative `'./sw.js'` / `'./'` URLs and scopes at construction time against SPA `history.pushState` drift, `PushClient` serializes IndexedDB persist/clear operations to prevent post-logout metadata resurrection, and SW message/origin checks fail closed on non-SW `event.source`, `blob:`/userinfo URLs, and sentinel `'sw'` device IDs.
+3. **Zero-Mismatch React 19 Hydration & Strict `SidebarProvider` Types (`@abeta.dev/ui`):**
+   - `SidebarProvider` always initializes from `defaultOpen` during SSR/hydration and syncs `document.cookie` inside `useEffect` (pass server-read cookie state into `defaultOpen` in Next.js SSR layouts to avoid post-hydration shift), enforces RFC 6265bis (`__Host-`, `__Secure-`) prefix invariants fail-closed, adds `| undefined` on `defaultOpen`/`open`/`onOpenChange` for `exactOptionalPropertyTypes: true`, and uses `Symbol.for(...)` shared contexts across `SidebarContext`, `ToastContext`, and `TooltipProvider`.
+4. **Vercel Multi-Zones & Reverse-Proxy Guidance:**
+   - See the updated [Vite 5/6/7/8 & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md) for `skipTrailingSlashRedirect: true` alongside `/admin` → `/admin/` redirects, Vite `dist/` root Multi-Zones rewrites, and same-origin HttpOnly + CSRF cookie sharing.
+
+---
+
 ## Upgrading to v0.39.0
 
 100% additive and backward-compatible minor release delivering **100% `@abeta.dev/ui` leaf export parity (`132` standalone per-leaf micro-bundles / `99` zero-dep leaves)** and **first-class Vite 5/6/7/8 + Next.js App Router dual-stack support** from one universal set of packages (zero `next/*` runtime dependencies, zero `-vite`/`-next` forks):

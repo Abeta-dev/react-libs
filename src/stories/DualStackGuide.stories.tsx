@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 /**
  * Interactive visual reference for Next.js (Public/SEO/RSC) & Vite 5–8 (Internal/SSO/Subpath SPA)
- * dual-stack consumption of the @abeta.dev/* ecosystem (v0.39.0).
+ * dual-stack consumption of the @abeta.dev/* ecosystem (v0.39.1).
  */
 const meta = {
   title: 'Foundations & Docs/Vite & Next.js Dual-Stack Guide',
@@ -13,7 +13,7 @@ const meta = {
       description: {
         component:
           'How to run **Next.js App Router (Public/SEO/RSC)** and **Vite 5/6/7/8 (Internal/SSO SPA)** ' +
-          'from one universal `@abeta.dev/*` library (`v0.39.0`) with zero `next/*` runtime coupling, ' +
+          'from one universal `@abeta.dev/*` library (`v0.39.1`) with zero `next/*` runtime coupling, ' +
           'zero `-vite`/`-next` forks, 132 standalone per-leaf UI micro-bundles, `@abeta.dev/core/vite`, ' +
           'dual-portal cookie & subpath Service Worker isolation, and minimal JS/CSS budgets.',
       },
@@ -102,7 +102,7 @@ function DualStackGuideDoc() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill accent>v0.39.0</Pill>
+            <Pill accent>v0.39.1</Pill>
             <Pill>Next.js App Router (Public / SEO / RSC)</Pill>
             <Pill>Vite 5 / 6 / 7 / 8 (Internal / SSO SPA)</Pill>
             <Pill>@abeta.dev/core/vite</Pill>
@@ -181,10 +181,10 @@ function DualStackGuideDoc() {
 
         {/* How to Consume for Maximum Benefit */}
         <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground space-y-5">
-          <SectionHeading>How to Consume v0.39.0 for Maximum Benefit</SectionHeading>
+          <SectionHeading>How to Consume v0.39.1 for Maximum Benefit</SectionHeading>
 
           <CodeBlock label="1. Vite 5 / 6 / 7 / 8 — Zero-Warning Build Plugin (@abeta.dev/core/vite)">
-{`// vite.config.ts (works identically on Vite 5–7 Rollup and Vite 8 Rolldown)
+{`// vite.config.ts (works identically on Vite 5–7 Rollup and Vite 8 Rolldown + configEnvironment SSR)
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -219,7 +219,9 @@ import { PushClient, VapidPushAdapter, createBffPushTransport } from "@abeta.dev
 import { PushProvider, NotificationBellInbox } from "@abeta.dev/push/react";
 import { SidebarProvider } from "@abeta.dev/ui/sidebar";
 
-// a) Subpath SW auto-infers scope "/admin/" & prevents root "/" SW shadowing or cross-portal tab hijacking:
+// a) Subpath SW auto-infers scope "/admin/", partitions IndexedDB by device:/admin/,
+//    persists subpath apiBaseUrl ("/api/admin"), and prevents cross-scope SW spoofing:
+//    (On a root "/" public SW, pass excludeScopePaths: ["/admin/"] or self.ABETA_PUSH_EXCLUDE_SCOPES = ["/admin/"])
 const pushClient = new PushClient({
   adapter: new VapidPushAdapter({ serviceWorkerUrl: \`\${import.meta.env.BASE_URL}sw.js\` }),
   transport: createBffPushTransport({ baseUrl: "/api/admin" }),
@@ -228,7 +230,7 @@ const pushClient = new PushClient({
   consentVersion: "v1.0",
 });
 
-// b) Scoped Sidebar cookie (RFC 6265 validated + automatic ; Secure over HTTPS):
+// b) Hydration-safe scoped Sidebar cookie (RFC 6265/6265bis validated + automatic ; Secure over HTTPS):
 export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <PushProvider client={pushClient}>
