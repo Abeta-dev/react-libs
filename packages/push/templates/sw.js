@@ -247,6 +247,86 @@ function normalizeApiBaseUrl(raw) {
 }
 
 const SVG_ASSET_EXT_RE = /\.svgz?$/i;
+const ASSET_FORMAT_CHAR_RE = /\p{Cf}/u;
+const MAX_ASSET_DECODE_PASSES = 4;
+
+function isHexDigit(code) {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 70) ||
+    (code >= 97 && code <= 102)
+  );
+}
+
+function isPercentByteAt(value, idx) {
+  return (
+    idx + 2 < value.length &&
+    value.charCodeAt(idx) === 37 &&
+    isHexDigit(value.charCodeAt(idx + 1)) &&
+    isHexDigit(value.charCodeAt(idx + 2))
+  );
+}
+
+function hasUnsafeAssetChars(value) {
+  return hasControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value) || value.includes('\\');
+}
+
+function stripMatrixParams(segment) {
+  const semiIdx = segment.indexOf(';');
+  return (semiIdx === -1 ? segment : segment.slice(0, semiIdx)).trim();
+}
+
+function tryDecodeUri(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+function decodeLeadingPercentSeq(run, start) {
+  for (let len = Math.min(12, run.length - start); len >= 3; len -= 3) {
+    const decoded = tryDecodeUri(run.slice(start, start + len));
+    if (decoded !== null) {
+      return [decoded, len];
+    }
+  }
+  return [run.slice(start, start + 3), 3];
+}
+
+function decodePercentRun(run) {
+  const direct = tryDecodeUri(run);
+  if (direct !== null) return direct;
+  let out = '';
+  let i = 0;
+  while (i < run.length) {
+    const [chunk, step] = decodeLeadingPercentSeq(run, i);
+    out += chunk;
+    i += step;
+  }
+  return out;
+}
+
+function decodeValidPercentRuns(value) {
+  if (!value.includes('%')) return value;
+  let out = '';
+  let last = 0;
+  let i = 0;
+  while (i < value.length) {
+    if (!isPercentByteAt(value, i)) {
+      i += 1;
+      continue;
+    }
+    let end = i + 3;
+    while (isPercentByteAt(value, end)) {
+      end += 3;
+    }
+    out += value.slice(last, i) + decodePercentRun(value.slice(i, end));
+    last = end;
+    i = end;
+  }
+  return last === 0 ? value : out + value.slice(last);
+}
 
 function extractRawAssetPathname(raw, isRelative) {
   let start = 0;
@@ -264,39 +344,44 @@ function extractRawAssetPathname(raw, isRelative) {
 }
 
 function isDisallowedAssetPathname(pathname) {
-  if (
-    !pathname.startsWith('/') ||
-    pathname.startsWith('//') ||
-    hasControlChars(pathname) ||
-    pathname.includes('\\') ||
-    pathname.split('/').includes('..')
-  ) {
+  if (!pathname.startsWith('/') || pathname.includes('//') || hasUnsafeAssetChars(pathname)) {
     return true;
   }
-  const stripped = stripTrailingSlashes(pathname.trim()).trim();
-  return stripped.length === 0 || SVG_ASSET_EXT_RE.test(stripped);
+  let lastBase = '';
+  let lastFull = '';
+  for (const segment of pathname.split('/')) {
+    const trimmed = segment.trim();
+    if (!trimmed || trimmed === '.') continue;
+    const base = stripMatrixParams(trimmed);
+    if (base === '..') return true;
+    if (base && base !== '.') {
+      lastBase = base;
+    }
+    lastFull = trimmed;
+  }
+  return !lastBase || SVG_ASSET_EXT_RE.test(lastBase) || SVG_ASSET_EXT_RE.test(lastFull);
 }
 
 function isSafeRasterAssetPathname(pathname) {
   if (isDisallowedAssetPathname(pathname)) return false;
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return false;
+  const decoded = tryDecodeUri(pathname);
+  if (decoded === null) return false;
+  let current = decoded;
+  let converged = false;
+  for (let pass = 0; pass < MAX_ASSET_DECODE_PASSES; pass += 1) {
+    if (isDisallowedAssetPathname(current)) return false;
+    const next = decodeValidPercentRuns(current);
+    if (next === current) {
+      converged = true;
+      break;
+    }
+    current = next;
   }
-  if (isDisallowedAssetPathname(decoded)) return false;
-  try {
-    const doubleDecoded = decodeURIComponent(decoded);
-    if (doubleDecoded !== decoded && isDisallowedAssetPathname(doubleDecoded)) return false;
-  } catch {
-    // Ignore literal '%' after first decode (e.g. '/icons/50%25-off.png').
-  }
-  return true;
+  return converged && !isDisallowedAssetPathname(current);
 }
 
 function sanitizeAssetUrl(raw, fallback) {
-  if (typeof raw !== 'string' || !raw || hasControlChars(raw) || raw.includes('\\') || /\s/.test(raw)) {
+  if (typeof raw !== 'string' || !raw || hasUnsafeAssetChars(raw) || /\s/.test(raw)) {
     return fallback;
   }
   const isRelative = raw.startsWith('/');
