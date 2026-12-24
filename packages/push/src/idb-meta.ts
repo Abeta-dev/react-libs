@@ -7,10 +7,12 @@ import {
   PUSH_SENTINEL_DEVICE_ID,
   PUSH_SENTINEL_ORIGIN,
   PUSH_URL_SCHEME_RE,
+  stripTrailingSlashes,
+  validateSafePushHttpsUrl,
 } from './scope-url';
 import type { PushPlatform } from './types';
 
-export { hasPushControlChars };
+export { hasPushControlChars, validateSafePushHttpsUrl };
 
 export interface PushDeviceMeta {
   deviceId: string;
@@ -33,40 +35,10 @@ const LEGACY_RECORD_KEY = 'device';
 const RECORD_KEY_PREFIX = 'device:';
 const IDB_META_TIMEOUT_MS = 1_500;
 
-function isLoopbackHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
-}
-
 function normalizeOptionalNonEmpty(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end -= 1;
-  }
-  return value.slice(0, end);
-}
-
-export function validateSafePushHttpsUrl(raw: unknown): string | undefined {
-  const trimmed = normalizeOptionalNonEmpty(raw);
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    const allowedProtocol =
-      parsed.protocol === 'https:' ||
-      (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
-    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
-      return undefined;
-    }
-    return parsed.href;
-  } catch {
-    return undefined;
-  }
 }
 
 export function normalizePushApiOrigin(raw: unknown): string | undefined {

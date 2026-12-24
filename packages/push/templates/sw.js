@@ -193,16 +193,86 @@ function sanitizeClickPath(raw, fallbackPath = getScopePath(), scopePath = getSc
   }
 }
 
+const HTTP_HIERARCHICAL_PREFIX_RE = /^https?:\/\//i;
+const IPV6_HOST_RE = /^\[[0-9a-f:.]+\]$/;
+const HOST_LABEL_RE = /^[a-z0-9-]+$/i;
+const DIGITS_ONLY_RE = /^\d+$/;
+
+function findAuthorityEnd(value, start) {
+  for (let i = start; i < value.length; i += 1) {
+    const ch = value.charCodeAt(i);
+    if (ch === 47 || ch === 63 || ch === 35) {
+      return i;
+    }
+  }
+  return value.length;
+}
+
+function hasValidRawPort(portText) {
+  if (!portText || !DIGITS_ONLY_RE.test(portText)) return false;
+  const portNum = Number(portText);
+  return Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535;
+}
+
+function hasValidRawAuthority(authority) {
+  if (!authority || authority.includes('@')) return false;
+  if (authority.startsWith('[')) {
+    const closeBracket = authority.indexOf(']');
+    if (closeBracket === -1) return false;
+    const rest = authority.slice(closeBracket + 1);
+    if (!rest) return true;
+    return rest.startsWith(':') && hasValidRawPort(rest.slice(1));
+  }
+  const colonIdx = authority.indexOf(':');
+  if (colonIdx === -1) return true;
+  if (colonIdx === 0 || authority.indexOf(':', colonIdx + 1) !== -1) return false;
+  return hasValidRawPort(authority.slice(colonIdx + 1));
+}
+
+function isValidHostname(hostname) {
+  if (!hostname || hostname.length > 253) return false;
+  if (hostname.startsWith('[')) {
+    return IPV6_HOST_RE.test(hostname);
+  }
+  if (hostname.startsWith('.') || hostname.endsWith('.') || hostname.includes('..')) {
+    return false;
+  }
+  for (const label of hostname.split('.')) {
+    if (
+      !label ||
+      label.length > 63 ||
+      label.startsWith('-') ||
+      label.endsWith('-') ||
+      !HOST_LABEL_RE.test(label)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function validateSafeHttpsUrl(raw) {
   if (typeof raw !== 'string' || hasControlChars(raw)) return undefined;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.includes('\\')) return undefined;
+  const schemeMatch = HTTP_HIERARCHICAL_PREFIX_RE.exec(trimmed);
+  if (!schemeMatch) return undefined;
+  const start = schemeMatch[0].length;
+  const authority = trimmed.slice(start, findAuthorityEnd(trimmed, start));
+  if (!hasValidRawAuthority(authority)) return undefined;
   try {
     const parsed = new URL(trimmed);
     const allowedProtocol =
       parsed.protocol === 'https:' ||
       (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
-    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
+    if (
+      !allowedProtocol ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port === '0' ||
+      parsed.origin === 'null' ||
+      !isValidHostname(parsed.hostname)
+    ) {
       return undefined;
     }
     return parsed.href;
@@ -246,14 +316,203 @@ function normalizeApiBaseUrl(raw) {
   }
 }
 
-function sanitizeAssetUrl(raw, fallback) {
-  if (typeof raw !== 'string' || hasControlChars(raw)) return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return fallback;
-  if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed) || fallback;
+const SVG_ASSET_EXT_RE = /\.svgz?[\s.]*$/i;
+const ASSET_FORMAT_CHAR_RE = /[\p{Cf}\u2028\u2029]/u;
+const ASSET_SEGMENT_DELIM_RE = /[;?#]/;
+const MAX_ASSET_DECODE_PASSES = 4;
+
+function isHexDigit(code) {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 70) ||
+    (code >= 97 && code <= 102)
+  );
+}
+
+function isPercentByteAt(value, idx) {
+  return (
+    idx + 2 < value.length &&
+    value.charCodeAt(idx) === 37 &&
+    isHexDigit(value.charCodeAt(idx + 1)) &&
+    isHexDigit(value.charCodeAt(idx + 2))
+  );
+}
+
+function hasUnsafeAssetQueryOrFragmentChars(value) {
+  return hasControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value);
+}
+
+function hasUnsafeAssetChars(value) {
+  return hasUnsafeAssetQueryOrFragmentChars(value) || value.includes('\\');
+}
+
+function stripMatrixParams(segment) {
+  const delimIdx = segment.search(ASSET_SEGMENT_DELIM_RE);
+  return (delimIdx === -1 ? segment : segment.slice(0, delimIdx)).trim();
+}
+
+function tryDecodeUri(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
   }
-  return validateSafeHttpsUrl(trimmed) || fallback;
+}
+
+function decodeLeadingPercentSeq(run, start) {
+  for (let len = Math.min(12, run.length - start); len >= 3; len -= 3) {
+    const decoded = tryDecodeUri(run.slice(start, start + len));
+    if (decoded !== null) {
+      return [decoded, len];
+    }
+  }
+  return [run.slice(start, start + 3), 3];
+}
+
+function decodePercentRun(run) {
+  const direct = tryDecodeUri(run);
+  if (direct !== null) return direct;
+  let out = '';
+  let i = 0;
+  while (i < run.length) {
+    const [chunk, step] = decodeLeadingPercentSeq(run, i);
+    out += chunk;
+    i += step;
+  }
+  return out;
+}
+
+function decodeValidPercentRuns(value) {
+  if (!value.includes('%')) return value;
+  let out = '';
+  let last = 0;
+  let i = 0;
+  while (i < value.length) {
+    if (!isPercentByteAt(value, i)) {
+      i += 1;
+      continue;
+    }
+    let end = i + 3;
+    while (isPercentByteAt(value, end)) {
+      end += 3;
+    }
+    out += value.slice(last, i) + decodePercentRun(value.slice(i, end));
+    last = end;
+    i = end;
+  }
+  return last === 0 ? value : out + value.slice(last);
+}
+
+function extractRawAssetPathname(raw, isRelative) {
+  let start = 0;
+  if (!isRelative) {
+    const match = HTTP_HIERARCHICAL_PREFIX_RE.exec(raw);
+    if (!match) return null;
+    start = match[0].length;
+  }
+  const qIdx = raw.indexOf('?', start);
+  const hIdx = raw.indexOf('#', start);
+  const end = Math.min(qIdx === -1 ? raw.length : qIdx, hIdx === -1 ? raw.length : hIdx);
+  if (isRelative) return raw.slice(0, end);
+  const slashIdx = raw.indexOf('/', start);
+  const authorityEnd = slashIdx === -1 || slashIdx >= end ? end : slashIdx;
+  if (raw.slice(start, authorityEnd).includes('@')) return null;
+  return slashIdx === -1 || slashIdx >= end ? '/' : raw.slice(slashIdx, end);
+}
+
+function isDisallowedAssetPathname(pathname) {
+  if (!pathname.startsWith('/') || pathname.includes('//') || hasUnsafeAssetChars(pathname)) {
+    return true;
+  }
+  let lastBase = '';
+  let lastFull = '';
+  for (const segment of pathname.split('/')) {
+    const trimmed = segment.trim();
+    if (!trimmed || trimmed === '.') continue;
+    const base = stripMatrixParams(trimmed);
+    if (base === '..') return true;
+    if (!base || base === '.') {
+      if (SVG_ASSET_EXT_RE.test(trimmed)) return true;
+      continue;
+    }
+    lastBase = base;
+    lastFull = trimmed;
+  }
+  return !lastBase || SVG_ASSET_EXT_RE.test(lastBase) || SVG_ASSET_EXT_RE.test(lastFull);
+}
+
+function checkDecodedAssetPart(value, isDisallowed) {
+  if (isDisallowed(value)) return false;
+  const decoded = tryDecodeUri(value);
+  if (decoded === null) return false;
+  let current = decoded;
+  let converged = false;
+  for (let pass = 0; pass < MAX_ASSET_DECODE_PASSES; pass += 1) {
+    if (isDisallowed(current)) return false;
+    const next = decodeValidPercentRuns(current);
+    if (next === current) {
+      converged = true;
+      break;
+    }
+    current = next;
+  }
+  return converged && !isDisallowed(current);
+}
+
+function isDisallowedRawSegmentCandidate(candidate) {
+  const trimmed = candidate.trim();
+  if (!trimmed) return false;
+  const base = stripMatrixParams(trimmed);
+  return base === '..' || SVG_ASSET_EXT_RE.test(base) || SVG_ASSET_EXT_RE.test(trimmed);
+}
+
+function hasSafeRawAssetSegments(pathname) {
+  for (const rawSegment of pathname.split('/')) {
+    if (!rawSegment) continue;
+    if (!checkDecodedAssetPart(rawSegment, isDisallowedRawSegmentCandidate)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isSafeRasterAssetPathname(pathname) {
+  return (
+    checkDecodedAssetPart(pathname, isDisallowedAssetPathname) &&
+    hasSafeRawAssetSegments(pathname)
+  );
+}
+
+function isSafeAssetQueryOrFragment(part) {
+  return !part || checkDecodedAssetPart(part, hasUnsafeAssetQueryOrFragmentChars);
+}
+
+function sanitizeSingleAssetUrl(raw) {
+  if (typeof raw !== 'string' || !raw || hasUnsafeAssetChars(raw) || /\s/.test(raw)) {
+    return undefined;
+  }
+  const isRelative = raw.startsWith('/');
+  const rawPathname = extractRawAssetPathname(raw, isRelative);
+  if (!rawPathname || !isSafeRasterAssetPathname(rawPathname)) return undefined;
+  const candidate = isRelative ? normalizeRelativePath(raw) : validateSafeHttpsUrl(raw);
+  if (!candidate) return undefined;
+  try {
+    const parsed = isRelative ? new URL(candidate, PUSH_SENTINEL_ORIGIN) : new URL(candidate);
+    if (
+      !isSafeRasterAssetPathname(parsed.pathname) ||
+      !isSafeAssetQueryOrFragment(parsed.search) ||
+      !isSafeAssetQueryOrFragment(parsed.hash)
+    ) {
+      return undefined;
+    }
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeAssetUrl(raw, fallback) {
+  return sanitizeSingleAssetUrl(raw) ?? sanitizeSingleAssetUrl(fallback);
 }
 
 function hasExactOrigin(url, origin) {
@@ -522,6 +781,39 @@ function buildNotificationActions(rawActions, defaultClickPath, scopePath) {
   return { actionMap, swActions };
 }
 
+function buildForegroundActions(swActions, actionMap, fallbackClickPath) {
+  return swActions.map((act) => {
+    const desc = Object.getOwnPropertyDescriptor(actionMap, act.action);
+    const safeClickPath = typeof desc?.value === 'string' ? desc.value : fallbackClickPath;
+    return {
+      action: act.action,
+      title: act.title,
+      clickPath: safeClickPath,
+    };
+  });
+}
+
+function buildForegroundPayload(payload, clickPath, swActions, actionMap) {
+  const rest = { ...payload };
+  delete rest.iconUrl;
+  delete rest.badgeUrl;
+  delete rest.imageUrl;
+  delete rest.click_path;
+  delete rest.actions;
+  const iconUrl = sanitizeSingleAssetUrl(payload.iconUrl);
+  const badgeUrl = sanitizeSingleAssetUrl(payload.badgeUrl);
+  const imageUrl = sanitizeSingleAssetUrl(payload.imageUrl);
+  const actions = buildForegroundActions(swActions, actionMap, clickPath);
+  return {
+    ...rest,
+    clickPath,
+    ...(iconUrl ? { iconUrl } : {}),
+    ...(badgeUrl ? { badgeUrl } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(actions.length > 0 ? { actions } : {}),
+  };
+}
+
 self.addEventListener('push', (event) => {
   const scopePath = getScopePath();
   const defaultIconUrl = `${scopePath}icons/icon-192.png`;
@@ -538,6 +830,9 @@ self.addEventListener('push', (event) => {
     clickPath,
     scopePath,
   );
+  const foregroundPayload = buildForegroundPayload(payload, clickPath, swActions, actionMap);
+  const icon = sanitizeAssetUrl(payload.iconUrl, defaultIconUrl);
+  const badge = sanitizeAssetUrl(payload.badgeUrl, defaultBadgeUrl);
 
   event.waitUntil(
     (async () => {
@@ -550,7 +845,7 @@ self.addEventListener('push', (event) => {
           client.postMessage({
             type: FOREGROUND_MSG_TYPE,
             scopePath,
-            payload: { ...payload, clickPath },
+            payload: foregroundPayload,
           });
         } catch {
           // Ignore closed window client
@@ -562,8 +857,8 @@ self.addEventListener('push', (event) => {
       await Promise.all([
         self.registration.showNotification(payload.title || 'New Notification', {
           body: payload.body || '',
-          icon: sanitizeAssetUrl(payload.iconUrl, defaultIconUrl),
-          badge: sanitizeAssetUrl(payload.badgeUrl, defaultBadgeUrl),
+          ...(icon ? { icon } : {}),
+          ...(badge ? { badge } : {}),
           tag: payload.tag,
           data: {
             clickPath,

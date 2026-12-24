@@ -1,4 +1,9 @@
 import {
+  resolveScopeBasePath,
+  sanitizeClickPath,
+  sanitizeNotificationAssetUrl,
+} from '../sw/scope-security';
+import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
   freezeRelativeSwScope,
@@ -17,7 +22,7 @@ export interface FirebaseMessagingLike {
   onMessage?: (
     messaging: unknown,
     next: (payload: {
-      notification?: { title?: string; body?: string; icon?: string; image?: string };
+      notification?: { title?: string; body?: string; icon?: string; badge?: string; image?: string };
       data?: Record<string, string>;
       fcmOptions?: { link?: string };
     }) => void,
@@ -45,6 +50,7 @@ export class FcmPushAdapter implements PushAdapter {
   readonly transport: PushTransport = 'fcm_web';
   readonly serviceWorkerUrl: string;
   readonly scope: string;
+  private readonly scopePath: string;
   private readonly messaging: unknown;
   private readonly sdk: FirebaseMessagingLike;
   private readonly fallbackVapidKey: string | undefined;
@@ -59,6 +65,7 @@ export class FcmPushAdapter implements PushAdapter {
     );
     const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
     this.scope = freezeRelativeSwScope(rawScope);
+    this.scopePath = resolveScopeBasePath(this.scope);
   }
 
   private async ensureSwRegistration(): Promise<ServiceWorkerRegistration | undefined> {
@@ -150,11 +157,28 @@ export class FcmPushAdapter implements PushAdapter {
       return () => undefined;
     }
     return this.sdk.onMessage(this.messaging, (raw) => {
-      const clickPath = raw.data?.['clickPath'] ?? raw.data?.['click_path'] ?? raw.fcmOptions?.link;
+      const origin =
+        typeof globalThis !== 'undefined' &&
+        typeof globalThis.location?.origin === 'string' &&
+        globalThis.location.origin !== 'null'
+          ? globalThis.location.origin
+          : '';
+      const rawClickPath =
+        raw.data?.['clickPath'] ?? raw.data?.['click_path'] ?? raw.fcmOptions?.link;
+      const clickPath = rawClickPath
+        ? sanitizeClickPath(rawClickPath, origin, '', this.scopePath) || undefined
+        : undefined;
       const notificationId = raw.data?.['notificationId'] ?? raw.data?.['event_id'];
       const category = raw.data?.['category'];
-      const iconUrl = raw.notification?.icon;
-      const imageUrl = raw.notification?.image;
+      const iconUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.icon) ??
+        sanitizeNotificationAssetUrl(raw.data?.['iconUrl']);
+      const badgeUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.badge) ??
+        sanitizeNotificationAssetUrl(raw.data?.['badgeUrl']);
+      const imageUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.image) ??
+        sanitizeNotificationAssetUrl(raw.data?.['imageUrl']);
       listener({
         title: raw.notification?.title ?? raw.data?.['title'] ?? 'New Notification',
         body: raw.notification?.body ?? raw.data?.['body'] ?? '',
@@ -162,6 +186,7 @@ export class FcmPushAdapter implements PushAdapter {
         ...(category ? { category } : {}),
         ...(clickPath ? { clickPath } : {}),
         ...(iconUrl ? { iconUrl } : {}),
+        ...(badgeUrl ? { badgeUrl } : {}),
         ...(imageUrl ? { imageUrl } : {}),
         ...(raw.data ? { data: raw.data } : {}),
       });
