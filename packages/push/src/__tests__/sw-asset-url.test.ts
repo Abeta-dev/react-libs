@@ -997,9 +997,9 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     const fcmEnvelope = {
       notification: {
         title: 'Deal Approved',
-        body: 'Your PinDeal offer is live',
-        icon: '/icons/pindeal-192.png',
-        badge: '/icons/pindeal-72.png',
+        body: 'Your featured offer is live',
+        icon: '/icons/offer-192.png',
+        badge: '/icons/offer-72.png',
         image: 'https://cdn.example.com/deals/hero.webp',
         tag: 'deal-42',
       },
@@ -1028,9 +1028,9 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
 
     expect(parsedFcm).toMatchObject({
       title: 'Deal Approved',
-      body: 'Your PinDeal offer is live',
-      iconUrl: '/icons/pindeal-192.png',
-      badgeUrl: '/icons/pindeal-72.png',
+      body: 'Your featured offer is live',
+      iconUrl: '/icons/offer-192.png',
+      badgeUrl: '/icons/offer-72.png',
       imageUrl: 'https://cdn.example.com/deals/hero.webp',
       tag: 'deal-42',
       clickPath: '/deals/42',
@@ -1142,9 +1142,9 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     expect(showNotification).toHaveBeenCalledWith(
       'Deal Approved',
       expect.objectContaining({
-        body: 'Your PinDeal offer is live',
-        icon: '/icons/pindeal-192.png',
-        badge: '/icons/pindeal-72.png',
+        body: 'Your featured offer is live',
+        icon: '/icons/offer-192.png',
+        badge: '/icons/offer-72.png',
         image: 'https://cdn.example.com/deals/hero.webp',
         tag: 'deal-42',
         data: expect.objectContaining({
@@ -1157,7 +1157,7 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     const fgMsg = posted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
     expect(fgMsg?.payload).toMatchObject({
       title: 'Deal Approved',
-      body: 'Your PinDeal offer is live',
+      body: 'Your featured offer is live',
       clickPath: '/deals/42',
       badgeCount: 5,
       receiptToken: 'rcpt_tok_42',
@@ -1168,9 +1168,9 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     const tplOpts = (await tplHarness.dispatchPush(fcmEnvelope)) as Record<string, unknown>;
     expect(tplHarness.showNotification.mock.calls.at(-1)?.[0]).toBe('Deal Approved');
     expect(tplOpts).toMatchObject({
-      body: 'Your PinDeal offer is live',
-      icon: '/icons/pindeal-192.png',
-      badge: '/icons/pindeal-72.png',
+      body: 'Your featured offer is live',
+      icon: '/icons/offer-192.png',
+      badge: '/icons/offer-72.png',
       image: 'https://cdn.example.com/deals/hero.webp',
       tag: 'deal-42',
       data: expect.objectContaining({

@@ -307,7 +307,7 @@ describe("template-variables — variable engine, pill nav, and trigger scanners
       // Unicode whitespace inside the query halts backward scanning
       expect(findTriggerAtCaret("/cmd\u00A0more", 9)).toBeNull();
       // Bare host/path URLs and email addresses remain rejected
-      expect(findTriggerAtCaret("pindeal.co/brands", 17)).toBeNull();
+      expect(findTriggerAtCaret("example.co/brands", 17)).toBeNull();
       expect(findTriggerAtCaret("a@b.com", 7)).toBeNull();
     });
   });

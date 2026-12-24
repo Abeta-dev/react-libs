@@ -589,7 +589,7 @@ describe("Analytics Adapters", () => {
     });
 
     it("maps page_view, track, trackBatch, identify, reset, and setConsent via injected firebase/analytics SDK", () => {
-      const analyticsInstance = { app: "pindeal-web" };
+      const analyticsInstance = { app: "storefront-web" };
       const logEvent = vi.fn();
       const setUserId = vi.fn();
       const setUserProperties = vi.fn();
@@ -609,7 +609,7 @@ describe("Analytics Adapters", () => {
         mockEvent({
           eventName: "page_view",
           page: {
-            url: "https://pindeal.co/deals",
+            url: "https://shop.example.com/deals",
             path: "/deals",
             title: "Deals",
             referrer: "",
@@ -620,7 +620,7 @@ describe("Analytics Adapters", () => {
         analyticsInstance,
         "page_view",
         expect.objectContaining({
-          page_location: "https://pindeal.co/deals",
+          page_location: "https://shop.example.com/deals",
           page_path: "/deals",
           page_title: "Deals",
           page_id: "pg-1",
