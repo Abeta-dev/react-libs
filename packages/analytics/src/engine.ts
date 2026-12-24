@@ -6,9 +6,11 @@ import {
 import { DomTracker } from "./dom-tracker";
 import { AnalyticsQueue } from "./queue";
 import { generateUUID, SessionManager } from "./session";
+import { catchIfThenable } from "./thenable";
 import type {
   AnalyticsAdapter,
   AnalyticsConfig,
+  AnalyticsEngineLike,
   AnalyticsEvent,
   ComponentContext,
   PageContext,
@@ -99,7 +101,7 @@ function scrubAnalyticsUrl(rawUrl: string): string {
   }
 }
 
-export class AnalyticsEngine {
+export class AnalyticsEngine implements AnalyticsEngineLike {
   private config: AnalyticsConfig;
   private consentController: ConsentController;
   private sessionManager: SessionManager;
@@ -262,6 +264,18 @@ export class AnalyticsEngine {
     );
   }
 
+  private notifyAdaptersConsent(granted: boolean): void {
+    if (!this.config.adapters) return;
+    for (const adapter of [...this.config.adapters]) {
+      try {
+        const res = adapter.setConsent?.(granted);
+        catchIfThenable(res, (err) => this.config.onError?.(err));
+      } catch (err) {
+        this.config.onError?.(err);
+      }
+    }
+  }
+
   public hasConsent(): boolean {
     return this.consentController.hasConsent();
   }
@@ -273,10 +287,12 @@ export class AnalyticsEngine {
       if (this.isInitialized && this.config.autoTrackDom !== false) {
         this.domTracker?.start();
       }
+      this.notifyAdaptersConsent(true);
       return;
     }
     this.domTracker?.stop();
     this.queue.clear();
+    this.notifyAdaptersConsent(false);
   }
 
   public subscribeConsent(listener: ConsentListener): () => void {

@@ -712,7 +712,10 @@ messaging.onBackgroundMessage((payload) => {
   const title = payload?.notification?.title || payload?.data?.title || 'New Notification';
   const body = payload?.notification?.body || payload?.data?.body || '';
   const clickPath = sanitizeClickPath(
-    payload?.data?.clickPath || payload?.data?.click_path,
+    payload?.data?.clickPath ||
+      payload?.data?.click_path ||
+      payload?.fcmOptions?.link ||
+      payload?.fcm_options?.link,
     scopePath,
     scopePath,
   );
@@ -724,12 +727,17 @@ messaging.onBackgroundMessage((payload) => {
     payload?.notification?.badge || payload?.data?.badgeUrl,
     `${scopePath}icons/badge-72.png`,
   );
+  const image = sanitizeSingleAssetUrl(payload?.notification?.image || payload?.data?.imageUrl);
   const eventId = payload?.data?.notificationId || payload?.data?.event_id;
 
   const showPromise = self.registration.showNotification(title, {
     body,
     ...(icon ? { icon } : {}),
     ...(badge ? { badge } : {}),
+    ...(image ? { image } : {}),
+    ...(payload?.notification?.tag || payload?.data?.tag
+      ? { tag: payload?.notification?.tag || payload?.data?.tag }
+      : {}),
     data: { clickPath, ...(eventId ? { eventId } : {}) },
   });
 

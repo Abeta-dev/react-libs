@@ -104,12 +104,19 @@ function defaultIsDocumentVisible(): boolean {
   return globalThis.document.visibilityState !== "hidden";
 }
 
+function readDocumentFocus(doc: Document | null | undefined): boolean {
+  if (!doc) return true;
+  if (typeof doc.hasFocus !== "function") return true;
+  try {
+    return doc.hasFocus();
+  } catch {
+    return false;
+  }
+}
+
 function defaultIsWindowFocused(): boolean {
   if (typeof globalThis.document === "undefined") return true;
-  if (typeof globalThis.document.hasFocus === "function") {
-    return globalThis.document.hasFocus();
-  }
-  return true;
+  return readDocumentFocus(globalThis.document);
 }
 
 function resolveDefaultWindow(targetWindow: Window | null | undefined): Window | null {
@@ -203,6 +210,11 @@ function attachEnvironmentListeners(
       state.visibleOverride = null;
     } else if (doc) {
       state.visibleOverride = doc.visibilityState !== "hidden";
+    }
+    if (state.hasCustomFocusedProbe) {
+      state.focusedOverride = null;
+    } else if (doc) {
+      state.focusedOverride = readDocumentFocus(doc);
     }
     reconcileDwellEnvironment(state);
   };

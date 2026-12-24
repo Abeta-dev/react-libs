@@ -13,7 +13,7 @@ Use this skill when integrating Web Push (VAPID or optional FCM), Service Worker
 | :--- | :--- | :--- | :--- |
 | `@abeta.dev/push` | Universal / RSC / Browser | None | Zero React, zero `firebase`, zero `@abeta.dev/ui` |
 | `@abeta.dev/push/fcm` | Browser (Optional) | None | Optional `firebase` peer injected via `messagingSdk`; restores existing FCM subscription across reloads when notification permission is granted |
-| `@abeta.dev/push/sw` | `ServiceWorkerGlobalScope` | None | Zero React, zero DOM |
+| `@abeta.dev/push/sw` | `ServiceWorkerGlobalScope` | None | Zero React, zero DOM; `attachWebPushHandlers` & `parsePushPayload` normalize both flat W3C WebPush JSON and FCM HTTP v1 envelopes |
 | `@abeta.dev/push/react` | React Client Components | `'use client'` | WCAG 2.2 AA semantic Tailwind CSS v4 tokens |
 
 ## 2. Canonical Integration Flow

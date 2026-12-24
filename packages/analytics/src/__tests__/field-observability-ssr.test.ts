@@ -11,10 +11,13 @@ import {
   parseTraceparent,
   createObservabilityHeaders,
   AnalyticsEngine,
+  GoogleAnalyticsAdapter,
+  FirebaseAnalyticsAdapter,
+  loadGtagScript,
 } from "../index";
 
 describe("Field observability universal Node / RSC safety (no window/DOM)", () => {
-  it("runs all field observability primitives cleanly in pure Node without window or DOM", () => {
+  it("runs all field observability primitives cleanly in pure Node without window or DOM", async () => {
     expect(typeof window).toBe("undefined");
 
     const consent = createConsentController({
@@ -57,5 +60,23 @@ describe("Field observability universal Node / RSC safety (no window/DOM)", () =
     const engine = new AnalyticsEngine({ consentRequired: true, autoTrackDom: false, autoTrackPages: false });
     expect(engine.hasConsent()).toBe(false);
     engine.destroy();
+
+    // GA4 & Firebase adapters + loadGtagScript are 100% SSR/Node-safe
+    expect(await loadGtagScript("G-SSR12345")).toBe(false);
+    const ga = new GoogleAnalyticsAdapter({ measurementId: "G-SSR12345" });
+    expect(() => ga.setConsent(true)).not.toThrow();
+    expect(() => ga.identify("ssr-u1", { role: "reader" })).not.toThrow();
+    expect(() => ga.reset()).not.toThrow();
+
+    const fbLogs: unknown[] = [];
+    const fb = new FirebaseAnalyticsAdapter({
+      analytics: {},
+      analyticsSdk: {
+        logEvent: (_a, name, params) => fbLogs.push({ name, params }),
+        setAnalyticsCollectionEnabled: () => {},
+      },
+    });
+    fb.setConsent(true);
+    expect(fbLogs).toHaveLength(0);
   });
 });

@@ -57,6 +57,7 @@ export const EXTENDED_ISO_COUNTRY_CODES: readonly string[] = Object.freeze(
 
 const ISO_COUNTRY_CODE_SET: ReadonlySet<string> = new Set(ISO_COUNTRY_CODES);
 const EXTENDED_ISO_COUNTRY_CODE_SET: ReadonlySet<string> = new Set(EXTENDED_ISO_COUNTRY_CODES);
+const FALLBACK_EXTENDED_COUNTRY_NAMES: ReadonlyMap<string, string> = new Map([["XK", "Kosovo"]]);
 
 const MAX_FORMATTER_CACHE = 32;
 let cachedDisplayNamesCtor: unknown = null;
@@ -68,10 +69,21 @@ function normalizeCountryCode(code: string | null | undefined): string {
   return typeof code === "string" ? code.trim().toUpperCase() : "";
 }
 
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
 function normalizeLocale(locale: unknown): string {
   if (typeof locale !== "string") return "en";
   const trimmed = locale.trim();
-  return trimmed.length > 0 && trimmed.length <= 64 ? trimmed : "en";
+  if (trimmed.length === 0 || trimmed.length > 64 || hasControlChar(trimmed)) {
+    return "en";
+  }
+  return trimmed;
 }
 
 function readLruCache<V>(cache: Map<string, V>, key: string): { hit: true; value: V } | { hit: false } {
@@ -91,6 +103,38 @@ function writeLruCache<V>(cache: Map<string, V>, key: string, value: V): void {
   cache.set(key, value);
 }
 
+function getCachedIntlFormatter<T>(
+  cache: Map<string, T | null>,
+  locale: string,
+  create: (tag: string) => T
+): T | null {
+  const key = normalizeLocale(locale);
+  const cached = readLruCache(cache, key);
+  if (cached.hit) return cached.value;
+
+  try {
+    const instance = create(key);
+    writeLruCache(cache, key, instance);
+    return instance;
+  } catch {
+    // Do not pollute the LRU cache with invalid locale tags; share the "en" fallback.
+    if (key === "en") {
+      writeLruCache(cache, "en", null);
+      return null;
+    }
+    const cachedEn = readLruCache(cache, "en");
+    if (cachedEn.hit) return cachedEn.value;
+    let fallback: T | null = null;
+    try {
+      fallback = create("en");
+    } catch {
+      fallback = null;
+    }
+    writeLruCache(cache, "en", fallback);
+    return fallback;
+  }
+}
+
 function getDisplayNames(locale: string): Intl.DisplayNames | null {
   if (typeof Intl === "undefined" || typeof Intl.DisplayNames !== "function") {
     return null;
@@ -99,25 +143,11 @@ function getDisplayNames(locale: string): Intl.DisplayNames | null {
     displayNamesCache.clear();
     cachedDisplayNamesCtor = Intl.DisplayNames;
   }
-  const key = normalizeLocale(locale);
-  const cached = readLruCache(displayNamesCache, key);
-  if (cached.hit) return cached.value;
-
-  let instance: Intl.DisplayNames | null = null;
-  try {
-    instance = new Intl.DisplayNames([key], { type: "region" });
-  } catch {
-    if (key !== "en") {
-      try {
-        instance = new Intl.DisplayNames(["en"], { type: "region" });
-      } catch {
-        instance = null;
-      }
-    }
-  }
-
-  writeLruCache(displayNamesCache, key, instance);
-  return instance;
+  return getCachedIntlFormatter(
+    displayNamesCache,
+    locale,
+    (tag) => new Intl.DisplayNames([tag], { type: "region" })
+  );
 }
 
 function getCollator(locale: string): Intl.Collator | null {
@@ -128,18 +158,26 @@ function getCollator(locale: string): Intl.Collator | null {
     collatorCache.clear();
     cachedCollatorCtor = Intl.Collator;
   }
-  const key = normalizeLocale(locale);
-  const cached = readLruCache(collatorCache, key);
-  if (cached.hit) return cached.value;
+  return getCachedIntlFormatter(
+    collatorCache,
+    locale,
+    (tag) => new Intl.Collator(tag, { sensitivity: "base" })
+  );
+}
 
-  let instance: Intl.Collator | null = null;
+function resolveCountryDisplayName(code: string, formatter: Intl.DisplayNames | null): string {
+  const fallbackName = FALLBACK_EXTENDED_COUNTRY_NAMES.get(code) ?? code;
+  if (!formatter) return fallbackName;
   try {
-    instance = new Intl.Collator(key, { sensitivity: "base" });
+    const resolved = formatter.of(code);
+    const trimmed = typeof resolved === "string" ? resolved.trim() : "";
+    if (!trimmed || trimmed.toUpperCase() === code) {
+      return fallbackName;
+    }
+    return trimmed;
   } catch {
-    instance = null;
+    return fallbackName;
   }
-  writeLruCache(collatorCache, key, instance);
-  return instance;
 }
 
 function createCountryComparator(locale: string): (a: IsoCountry, b: IsoCountry) => number {
@@ -169,7 +207,8 @@ export function isValidIsoCountryCode(
  * Resolves the localized display name for an ISO-3166-1 alpha-2 country code using
  * `Intl.DisplayNames`. Falls back deterministically to the uppercase code when
  * `Intl.DisplayNames` is unavailable or `code` is not a recognized ISO-3166-1 alpha-2 code.
- * Pass `{ includeKosovo: true }` to resolve `"XK"` (`"Kosovo"`).
+ * Pass `{ includeKosovo: true }` to resolve `"XK"` (`"Kosovo"` guaranteed even under minimal-ICU
+ * or missing `Intl.DisplayNames`).
  */
 export function getCountryName(
   code: string,
@@ -182,14 +221,7 @@ export function getCountryName(
     options?.includeKosovo === true ? EXTENDED_ISO_COUNTRY_CODE_SET : ISO_COUNTRY_CODE_SET;
   if (!allowed.has(normalized)) return normalized;
 
-  const formatter = getDisplayNames(locale);
-  if (!formatter) return normalized;
-  try {
-    const resolved = formatter.of(normalized);
-    return resolved && resolved.trim().length > 0 ? resolved : normalized;
-  } catch {
-    return normalized;
-  }
+  return resolveCountryDisplayName(normalized, getDisplayNames(locale));
 }
 
 /**
@@ -203,15 +235,10 @@ export function listIsoCountries(
   const formatter = getDisplayNames(locale);
   const codes =
     options?.includeKosovo === true ? EXTENDED_ISO_COUNTRY_CODES : ISO_COUNTRY_CODES;
-  const countries: IsoCountry[] = codes.map((code) => {
-    if (!formatter) return { code, name: code };
-    try {
-      const resolved = formatter.of(code);
-      return { code, name: resolved && resolved.trim().length > 0 ? resolved : code };
-    } catch {
-      return { code, name: code };
-    }
-  });
+  const countries: IsoCountry[] = codes.map((code) => ({
+    code,
+    name: resolveCountryDisplayName(code, formatter),
+  }));
   countries.sort(createCountryComparator(locale));
   return countries;
 }

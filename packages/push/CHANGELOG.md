@@ -2,6 +2,14 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Exported `parsePushPayload` (`ParsePushPayloadOptions`) from `@abeta.dev/push/sw`.
+
+### Fixed
+- Fixed `parsePushPayload` in `@abeta.dev/push/sw` (and synced `templates/sw.js` & `templates/firebase-messaging-sw.js`) to support both flat W3C WebPush JSON and FCM HTTP v1 WebPush JSON envelopes (`notification.*`, `data.*`, `fcmOptions.link`, numeric/string `badgeCount`, and validated `image`), sanitizing all asset URLs and click paths via `sanitizeNotificationAssetUrl` and `sanitizeClickPath` instead of falling back to raw JSON strings in `event.data.text()`.
+
 ## [0.40.0] - 2026-12-24
 
 ### Added

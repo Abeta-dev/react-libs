@@ -2,6 +2,13 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Refreshed focus state via fail-closed `try/catch`-wrapped `document.hasFocus()` on `visibilitychange` and `pageshow` in `useDwellReadObserver` and `createDwellTracker` so background-tab mounts and bfcache restores (`pagehide` -> `pageshow`) never permanently suppress read receipts.
+- Replaced ASCII-only whitespace detection in `findTriggerAtCaret` with Unicode whitespace matching (`/\s/`, covering NBSP `\u00A0`, EM space `\u2003`, ideographic space `\u3000`, and narrow NBSP `\u202F`) while preserving URL and email rejection.
+- Hardened `getCountryName` and `listIsoCountries` (`countries.ts`) to guarantee `"Kosovo"` fallback for `"XK"` under minimal-ICU, unavailable `Intl.DisplayNames`, or invalid/whitespace locales while caching `Intl.DisplayNames` / `Intl.Collator` safely without crashing or evicting valid locales on bad locale tags.
+
 ## [0.40.0] - 2026-12-24
 
 ### Added

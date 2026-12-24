@@ -278,5 +278,37 @@ describe("template-variables — variable engine, pill nav, and trigger scanners
         end: 3,
       });
     });
+
+    it("recognizes Unicode whitespace boundaries (NBSP, EM space, ideographic space) while rejecting URLs and emails", () => {
+      expect(findTriggerAtCaret("Hello\u00A0/brands", 13)).toEqual({
+        trigger: "/",
+        query: "brands",
+        start: 6,
+        end: 13,
+      });
+      expect(findTriggerAtCaret("Ping\u2003@alice", 11)).toEqual({
+        trigger: "@",
+        query: "alice",
+        start: 5,
+        end: 11,
+      });
+      expect(findTriggerAtCaret("検索\u3000/deal", 8)).toEqual({
+        trigger: "/",
+        query: "deal",
+        start: 3,
+        end: 8,
+      });
+      expect(findTriggerAtCaret("narrow\u202F@ops", 11)).toEqual({
+        trigger: "@",
+        query: "ops",
+        start: 7,
+        end: 11,
+      });
+      // Unicode whitespace inside the query halts backward scanning
+      expect(findTriggerAtCaret("/cmd\u00A0more", 9)).toBeNull();
+      // Bare host/path URLs and email addresses remain rejected
+      expect(findTriggerAtCaret("pindeal.co/brands", 17)).toBeNull();
+      expect(findTriggerAtCaret("a@b.com", 7)).toBeNull();
+    });
   });
 });

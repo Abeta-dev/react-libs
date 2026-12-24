@@ -2,8 +2,8 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
-import { AnalyticsProvider, useAnalytics } from "../react";
-import { getAnalyticsEngine } from "../engine";
+import { AnalyticsProvider, useAnalytics, type AnalyticsEngineLike } from "../react";
+import { AnalyticsEngine, getAnalyticsEngine } from "../engine";
 import type { AnalyticsAdapter, AnalyticsEvent } from "../types";
 
 describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", () => {
@@ -114,5 +114,43 @@ describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", 
     expect(html).toContain("Standalone SSR");
     expect(capturedConsent).toBe(false);
     expect(capturedFrozen).toBe(true);
+  });
+
+  it("accepts both AnalyticsEngine instances and structural AnalyticsEngineLike implementations without casts", () => {
+    const events: AnalyticsEvent[] = [];
+    const realEngine = new AnalyticsEngine({
+      appId: "structural-check",
+      adapters: [
+        {
+          name: "capture",
+          track: (e) => events.push(e),
+          trackBatch: (b) => events.push(...b),
+        },
+      ],
+      batchSize: 1,
+      autoTrackDom: false,
+      autoTrackPages: false,
+    });
+
+    const structuralRef: AnalyticsEngineLike = realEngine;
+
+    function Consumer() {
+      const { engine, track } = useAnalytics();
+      return (
+        <button type="button" onClick={() => track("from_external_engine", { hasEngine: Boolean(engine) })}>
+          Track External
+        </button>
+      );
+    }
+
+    render(
+      <AnalyticsProvider engine={structuralRef}>
+        <Consumer />
+      </AnalyticsProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Track External" }));
+    expect(events.some((e) => e.eventName === "from_external_engine")).toBe(true);
+    realEngine.destroy();
   });
 });

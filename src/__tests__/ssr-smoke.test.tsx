@@ -120,6 +120,16 @@ import {
   useDwellReadObserver as coreUseDwellReadObserver,
   useReverseScrollAnchor as coreUseReverseScrollAnchor,
 } from "../../packages/core/src/hooks/index";
+import {
+  findTriggerAtCaret as coreFindTriggerAtCaret,
+  getCountryName as coreGetCountryName,
+} from "../../packages/core/src/index";
+import {
+  GoogleAnalyticsAdapter as ScopedGoogleAnalyticsAdapter,
+  FirebaseAnalyticsAdapter as ScopedFirebaseAnalyticsAdapter,
+  loadGtagScript as scopedLoadGtagScript,
+} from "../../packages/analytics/src/index";
+import { parsePushPayload as swParsePushPayload } from "../../packages/push/src/sw/index";
 import { Toaster as CoreSonnerToaster } from "../../packages/ui/src/feedback/sonner";
 import { RangeInputs } from "../../packages/ui/src/forms/range-inputs";
 import { RangeSlider } from "../../packages/ui/src/forms/range-slider";
@@ -1281,6 +1291,46 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
       }
       dom.window.close();
     }
+  });
+
+  it("verifies universal Node SSR safety for GA4/Firebase analytics adapters, FCM SW payload parser, Unicode triggers, and Kosovo country fallback", async () => {
+    expect(await scopedLoadGtagScript("G-SSRSMOKE1")).toBe(false);
+    const ga = new ScopedGoogleAnalyticsAdapter({ measurementId: "G-SSRSMOKE1" });
+    expect(() => ga.setConsent(true)).not.toThrow();
+    expect(() => ga.identify("u-ssr", { role: "guest" })).not.toThrow();
+    expect(() => ga.reset()).not.toThrow();
+
+    const fb = new ScopedFirebaseAnalyticsAdapter({
+      analytics: {},
+      analyticsSdk: { logEvent: () => {}, setAnalyticsCollectionEnabled: () => {} },
+    });
+    expect(() => fb.setConsent(true)).not.toThrow();
+
+    const fcmPayload = swParsePushPayload({
+      data: {
+        json: () => ({
+          notification: { title: "SSR Push", body: "Hello", icon: "/icons/192.png" },
+          data: { clickPath: "/deals/1", badgeCount: "2" },
+        }),
+        text: () => "",
+      },
+      waitUntil: () => undefined,
+    });
+    expect(fcmPayload).toMatchObject({
+      title: "SSR Push",
+      body: "Hello",
+      iconUrl: "/icons/192.png",
+      clickPath: "/deals/1",
+      badgeCount: 2,
+    });
+
+    expect(coreFindTriggerAtCaret("Hi\u00A0/deal", 8)).toEqual({
+      trigger: "/",
+      query: "deal",
+      start: 3,
+      end: 8,
+    });
+    expect(coreGetCountryName("XK", "   ", { includeKosovo: true })).toBe("Kosovo");
   });
 });
 

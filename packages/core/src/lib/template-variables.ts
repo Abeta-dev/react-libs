@@ -159,8 +159,10 @@ function isForbiddenTemplateKey(key: string): boolean {
   return key.split(".").some((segment) => FORBIDDEN_TEMPLATE_KEYS.has(segment));
 }
 
-function isWhitespaceCode(code: number): boolean {
-  return code === 32 || code === 9 || code === 10 || code === 13 || code === 12 || code === 11;
+const WHITESPACE_CHAR_RE = /\s/;
+
+function isWhitespaceChar(ch: string): boolean {
+  return WHITESPACE_CHAR_RE.test(ch);
 }
 
 function isAtFenceIndent(src: string, idx: number): boolean {
@@ -667,7 +669,7 @@ function buildTriggerMatch(
   ignoreCodeSpans: boolean,
   maxScanLength: number
 ): TriggerMatch | null {
-  if (requireBoundary && pos > 0 && !isWhitespaceCode(text.charCodeAt(pos - 1))) {
+  if (requireBoundary && pos > 0 && !isWhitespaceChar(text.charAt(pos - 1))) {
     return null;
   }
   if (!hasValidTriggerQuery(text, trigger, pos + 1, safeCaret)) {
@@ -710,8 +712,8 @@ export function findTriggerAtCaret(
 
   const lowerBound = Math.max(0, safeCaret - maxLen - 1);
   for (let pos = safeCaret - 1; pos >= lowerBound; pos -= 1) {
-    if (isWhitespaceCode(text.charCodeAt(pos))) return null;
     const ch = text.charAt(pos);
+    if (isWhitespaceChar(ch)) return null;
     if (triggerSet.has(ch)) {
       return buildTriggerMatch(
         text,

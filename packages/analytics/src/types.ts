@@ -1,3 +1,5 @@
+import type { ConsentListener } from "./consent";
+
 export interface ComponentContext {
   id: string;
   name: string;
@@ -33,6 +35,7 @@ export interface AnalyticsAdapter {
   trackBatch?(events: AnalyticsEvent[]): Promise<void> | void;
   identify?(userId: string, traits?: Record<string, unknown>): Promise<void> | void;
   reset?(): Promise<void> | void;
+  setConsent?(granted: boolean): Promise<void> | void;
 }
 
 export interface AnalyticsConfig {
@@ -62,4 +65,32 @@ export interface AnalyticsConfig {
   /** Respect browser Do Not Track (`navigator.doNotTrack === "1"`) when resolving initial consent (default: `false`). */
   respectDoNotTrack?: boolean | undefined;
   onError?: ((error: unknown) => void) | undefined;
+}
+
+/**
+ * Structural public contract for `AnalyticsEngine` (zero `private` fields) so instances
+ * created from `@abeta.dev/analytics` remain assignable to `<AnalyticsProvider engine={...}>`
+ * and `useAnalytics()` imported from `@abeta.dev/analytics/react` across separate `.d.ts` entrypoints.
+ */
+export interface AnalyticsEngineLike {
+  hasConsent(): boolean;
+  setConsent(granted: boolean): void;
+  subscribeConsent(listener: ConsentListener): () => void;
+  track(
+    eventName: string,
+    metadata?: Record<string, unknown>,
+    component?: ComponentContext
+  ): AnalyticsEvent;
+  trackPageView(
+    customPage?: Partial<PageContext>,
+    metadata?: Record<string, unknown>
+  ): AnalyticsEvent;
+  identify(userId: string, traits?: Record<string, unknown>): void;
+  logout(): void;
+  reset(): void;
+  setGlobalMetadata(metadata: Record<string, unknown>): void;
+  clearGlobalMetadata(keys?: string[]): void;
+  addAdapter(adapter: AnalyticsAdapter): void;
+  flush(): Promise<void>;
+  destroy(): void;
 }
