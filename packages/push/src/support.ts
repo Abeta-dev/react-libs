@@ -1,5 +1,4 @@
-import { hasPushControlChars } from './idb-meta';
-import { PUSH_SENTINEL_ORIGIN } from './scope-url';
+import { hasPushControlChars, PUSH_SENTINEL_ORIGIN } from './scope-url';
 import type { PushPermissionState, PushPlatform, PushSupportInfo } from './types';
 
 export interface WebPushEnvironment {

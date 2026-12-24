@@ -1,27 +1,18 @@
 import {
-  hasPushControlChars,
   normalizePushApiOrigin,
   validateSafePushHttpsUrl,
 } from '../idb-meta';
-import { ensureTrailingSlash, extractSafeHttpPathname, PUSH_SENTINEL_ORIGIN } from '../scope-url';
+import {
+  ensureTrailingSlash,
+  extractSafeHttpPathname,
+  hasPushControlChars,
+  PUSH_SENTINEL_ORIGIN,
+  validateStrictHttpsPushEndpoint,
+} from '../scope-url';
 import { sanitizePushUrl } from '../support';
 
+export { validateStrictHttpsPushEndpoint };
 export const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-export function validateStrictHttpsPushEndpoint(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.origin === 'null') {
-      return undefined;
-    }
-    return parsed.href;
-  } catch {
-    return undefined;
-  }
-}
 
 export function buildAllowedApiOrigins(raw: ReadonlyArray<string> | undefined): ReadonlySet<string> | null {
   if (raw === undefined) return null;
@@ -39,6 +30,22 @@ export function isOriginPermitted(
 ): boolean {
   if (!origin) return false;
   return allowedApiOrigins === null || allowedApiOrigins.has(origin);
+}
+
+export function isApiBaseUrlPermitted(
+  apiBaseUrl: string | undefined,
+  selfOrigin: string,
+  allowedApiOrigins: ReadonlySet<string> | null,
+): boolean {
+  if (!apiBaseUrl || hasPushControlChars(apiBaseUrl) || apiBaseUrl.includes('\\')) return false;
+  if (apiBaseUrl.startsWith('/')) {
+    if (apiBaseUrl.startsWith('//')) return false;
+    if (allowedApiOrigins === null) return true;
+    const normalizedSelf = normalizePushApiOrigin(selfOrigin);
+    return isOriginPermitted(normalizedSelf, allowedApiOrigins);
+  }
+  const parsedOrigin = normalizePushApiOrigin(apiBaseUrl);
+  return isOriginPermitted(parsedOrigin, allowedApiOrigins);
 }
 
 export function normalizeSafeRelativePath(raw: string): string | undefined {
@@ -73,6 +80,18 @@ export function resolveScopeBasePath(scope?: string): string {
   return pathname ? ensureTrailingSlash(pathname) : '/';
 }
 
+export function buildExcludedScopePaths(raw?: ReadonlyArray<string>): readonly string[] {
+  if (!raw || raw.length === 0) return [];
+  const excluded = new Set<string>();
+  for (const entry of raw) {
+    const normalized = resolveScopeBasePath(entry);
+    if (normalized !== '/') {
+      excluded.add(normalized);
+    }
+  }
+  return [...excluded];
+}
+
 function isSameOriginRootUrl(trimmed: string, allowedOrigin: string): boolean {
   if (!allowedOrigin || allowedOrigin === 'null') return false;
   try {
@@ -92,10 +111,28 @@ function isSameOriginRootUrl(trimmed: string, allowedOrigin: string): boolean {
   }
 }
 
+function isPathnameWithinPrefix(pathname: string, prefixPath: string): boolean {
+  const normalizedPrefix = ensureTrailingSlash(prefixPath);
+  const prefixNoSlash = normalizedPrefix.slice(0, -1);
+  return pathname === prefixNoSlash || pathname.startsWith(normalizedPrefix);
+}
+
+function confineToScopePath(
+  candidate: string,
+  fallbackPath: string,
+  scopePath?: string,
+): string {
+  if (!scopePath || scopePath === '/') {
+    return candidate;
+  }
+  return isClientWithinScope(candidate, scopePath) ? candidate : fallbackPath;
+}
+
 export function sanitizeClickPath(
   rawUrl: string | undefined | null,
   allowedOrigin: string,
   fallbackPath: string,
+  scopePath?: string,
 ): string {
   if (!rawUrl || typeof rawUrl !== 'string' || hasPushControlChars(rawUrl)) {
     return fallbackPath;
@@ -105,38 +142,56 @@ export function sanitizeClickPath(
     return fallbackPath;
   }
   if (trimmed.startsWith('/')) {
-    return normalizeSafeRelativePath(trimmed) ?? fallbackPath;
+    const normalized = normalizeSafeRelativePath(trimmed);
+    return normalized ? confineToScopePath(normalized, fallbackPath, scopePath) : fallbackPath;
   }
   const sanitized = sanitizePushUrl(trimmed, allowedOrigin);
   if (sanitized !== '/') {
-    return sanitized;
+    return confineToScopePath(sanitized, fallbackPath, scopePath);
   }
-  return isSameOriginRootUrl(trimmed, allowedOrigin) ? '/' : fallbackPath;
+  if (isSameOriginRootUrl(trimmed, allowedOrigin)) {
+    return confineToScopePath('/', fallbackPath, scopePath);
+  }
+  return fallbackPath;
 }
 
-export function isClientWithinScope(url: string | undefined, scopePath: string): boolean {
-  if (!url || typeof url !== 'string' || hasPushControlChars(url)) return false;
-  const trimmed = url.trim();
-  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
-  try {
-    const isRelative = trimmed.startsWith('/');
-    const parsed = isRelative ? new URL(trimmed, PUSH_SENTINEL_ORIGIN) : new URL(trimmed);
-    if (isRelative && parsed.origin !== PUSH_SENTINEL_ORIGIN) return false;
-    if (parsed.pathname.startsWith('//')) return false;
-    if (!scopePath || scopePath === '/') return true;
-    const normalizedScope = ensureTrailingSlash(scopePath);
-    const scopeNoSlash = normalizedScope.slice(0, -1);
-    return parsed.pathname === scopeNoSlash || parsed.pathname.startsWith(normalizedScope);
-  } catch {
+function isPathnameExcluded(
+  pathname: string,
+  excludeScopePaths?: ReadonlyArray<string>,
+): boolean {
+  if (!excludeScopePaths || excludeScopePaths.length === 0) return false;
+  return excludeScopePaths.some(
+    (excluded) => excluded && excluded !== '/' && isPathnameWithinPrefix(pathname, excluded),
+  );
+}
+
+export function isClientWithinScope(
+  url: string | undefined,
+  scopePath: string,
+  excludeScopePaths?: ReadonlyArray<string>,
+): boolean {
+  const pathname = typeof url === 'string' ? extractSafeHttpPathname(url) : null;
+  if (!pathname) return false;
+  if (scopePath && scopePath !== '/' && !isPathnameWithinPrefix(pathname, scopePath)) {
     return false;
   }
+  return !isPathnameExcluded(pathname, excludeScopePaths);
 }
 
 export function hasExactOrigin(url: string | undefined, origin: string): boolean {
-  if (!origin || origin === 'null' || !url) return false;
+  if (!origin || origin === 'null' || !url || hasPushControlChars(url)) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('\\')) return false;
   try {
-    const parsedOrigin = new URL(url).origin;
-    return parsedOrigin !== 'null' && parsedOrigin === origin;
+    const parsed = new URL(trimmed);
+    const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return (
+      isHttp &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.origin !== 'null' &&
+      parsed.origin === origin
+    );
   } catch {
     return false;
   }

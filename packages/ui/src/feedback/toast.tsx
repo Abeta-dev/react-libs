@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "../lib/utils";
+import { getSharedContext } from "../internal/shared-context";
 import { Slot, useComposedRef, useIsomorphicLayoutEffect } from "../internal/slot";
 
 type SwipeDirection = "right" | "left" | "up" | "down";
@@ -32,15 +33,6 @@ const DEFAULT_PROVIDER_CONTEXT: ToastProviderContextValue = {
 
 const TOAST_PROVIDER_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/toast-provider-context");
 const TOAST_ITEM_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/toast-item-context");
-
-function getSharedContext<T>(key: symbol, defaultValue: T): React.Context<T> {
-  let ctx = Reflect.get(globalThis, key) as React.Context<T> | undefined;
-  if (!ctx) {
-    ctx = React.createContext<T>(defaultValue);
-    Reflect.set(globalThis, key, ctx);
-  }
-  return ctx;
-}
 
 const ToastProviderContext = getSharedContext<ToastProviderContextValue>(
   TOAST_PROVIDER_CONTEXT_KEY,

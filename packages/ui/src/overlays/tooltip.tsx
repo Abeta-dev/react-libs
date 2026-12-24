@@ -12,13 +12,25 @@ import {
   resolveOpenDivRender,
   wrapBoolChange,
 } from "../internal/base-ui-compat";
+import { getSharedContext } from "../internal/shared-context";
 
 interface TooltipProviderCompatContextValue {
   disableHoverableContent?: boolean | undefined;
 }
 
-const TooltipProviderCompatContext = React.createContext<TooltipProviderCompatContextValue>({});
-const TooltipDelayContext = React.createContext<number | undefined>(undefined);
+const TOOLTIP_PROVIDER_COMPAT_CONTEXT_KEY = Symbol.for(
+  "@abeta.dev/ui/tooltip-provider-compat-context"
+);
+const TOOLTIP_DELAY_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/tooltip-delay-context");
+
+const TooltipProviderCompatContext = getSharedContext<TooltipProviderCompatContextValue>(
+  TOOLTIP_PROVIDER_COMPAT_CONTEXT_KEY,
+  {}
+);
+const TooltipDelayContext = getSharedContext<number | undefined>(
+  TOOLTIP_DELAY_CONTEXT_KEY,
+  undefined
+);
 
 export interface TooltipProviderProps {
   children?: React.ReactNode;

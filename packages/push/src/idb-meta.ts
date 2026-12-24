@@ -1,4 +1,16 @@
+import {
+  ensureTrailingSlash,
+  extractSafeHttpPathname,
+  getSafeLocationBaseHref,
+  hasPushControlChars,
+  isPushPlatform,
+  PUSH_SENTINEL_DEVICE_ID,
+  PUSH_SENTINEL_ORIGIN,
+  PUSH_URL_SCHEME_RE,
+} from './scope-url';
 import type { PushPlatform } from './types';
+
+export { hasPushControlChars };
 
 export interface PushDeviceMeta {
   deviceId: string;
@@ -7,22 +19,19 @@ export interface PushDeviceMeta {
   vapidPublicKey?: string | undefined;
   /** Non-secret API origin (e.g. `"https://api.example.com"`) for background SW receipt/sync fallback. */
   apiOrigin?: string | undefined;
+  /**
+   * Non-secret BFF API base URL preserving any subpath prefix (e.g.
+   * `"https://app.example.com/api/admin"` or `"/api/admin"`). Takes precedence over
+   * bare `apiOrigin` when resolving default background SW endpoints.
+   */
+  apiBaseUrl?: string | undefined;
 }
 
 const DB_NAME = 'abeta_push_meta';
 const STORE_NAME = 'meta';
-const RECORD_KEY = 'device';
+const LEGACY_RECORD_KEY = 'device';
+const RECORD_KEY_PREFIX = 'device:';
 const IDB_META_TIMEOUT_MS = 1_500;
-
-export function hasPushControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 function isLoopbackHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -33,6 +42,14 @@ function normalizeOptionalNonEmpty(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
 }
 
 export function validateSafePushHttpsUrl(raw: unknown): string | undefined {
@@ -61,6 +78,62 @@ export function normalizePushApiOrigin(raw: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function normalizePushApiBaseUrl(raw: unknown): string | undefined {
+  const trimmed = normalizeOptionalNonEmpty(raw);
+  if (!trimmed || trimmed.includes('\\') || trimmed.includes('?') || trimmed.includes('#')) {
+    return undefined;
+  }
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//')) return undefined;
+    const pathname = extractSafeHttpPathname(trimmed);
+    if (!pathname) return undefined;
+    const clean = stripTrailingSlashes(pathname);
+    return clean.length > 0 ? clean : undefined;
+  }
+  const safeHref = validateSafePushHttpsUrl(trimmed);
+  if (!safeHref) return undefined;
+  try {
+    const parsed = new URL(safeHref);
+    if (parsed.search || parsed.hash || parsed.pathname.startsWith('//')) return undefined;
+    const cleanPath = stripTrailingSlashes(parsed.pathname);
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Normalizes a Service Worker scope (e.g. `'/admin'`, `'/admin/'`, `'https://app.test/admin/'`,
+ * `'./admin/'`, or `undefined`) into a canonical trailing-slash pathname (`'/'` or `'/admin/'`)
+ * used to partition IndexedDB metadata keys per app scope.
+ */
+export function normalizePushMetaScopePath(scopePath?: string): string {
+  if (typeof scopePath !== 'string' || hasPushControlChars(scopePath)) {
+    return '/';
+  }
+  const trimmed = scopePath.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
+    return '/';
+  }
+  if (trimmed.startsWith('/') || PUSH_URL_SCHEME_RE.test(trimmed)) {
+    const pathname = extractSafeHttpPathname(trimmed);
+    return pathname ? ensureTrailingSlash(pathname) : '/';
+  }
+  try {
+    const parsed = new URL(trimmed, getSafeLocationBaseHref() ?? `${PUSH_SENTINEL_ORIGIN}/`);
+    if (parsed.pathname.startsWith('/') && !parsed.pathname.startsWith('//')) {
+      return ensureTrailingSlash(parsed.pathname);
+    }
+  } catch {
+    // Fall back to root scope.
+  }
+  return '/';
+}
+
+export function getPushMetaRecordKey(scopePath?: string): string {
+  return `${RECORD_KEY_PREFIX}${normalizePushMetaScopePath(scopePath)}`;
 }
 
 function safeClosePushDb(db: IDBDatabase | null | undefined): void {
@@ -156,36 +229,59 @@ function runBoundedIdbTx<T>(
   });
 }
 
-function isValidPlatform(raw: unknown): raw is PushPlatform {
-  return (
-    raw === 'web_desktop' ||
-    raw === 'web_android' ||
-    raw === 'web_ios_pwa' ||
-    raw === 'android' ||
-    raw === 'ios' ||
-    raw === 'desktop'
-  );
+function parseStoredDeviceMeta(raw: unknown): PushDeviceMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as {
+    deviceId?: unknown;
+    platform?: unknown;
+    vapidPublicKey?: unknown;
+    apiOrigin?: unknown;
+    apiBaseUrl?: unknown;
+  };
+  const deviceId = normalizeOptionalNonEmpty(rec.deviceId);
+  if (!deviceId || deviceId === PUSH_SENTINEL_DEVICE_ID || !isPushPlatform(rec.platform)) {
+    return null;
+  }
+  const vapidPublicKey = normalizeOptionalNonEmpty(rec.vapidPublicKey);
+  const apiBaseUrl = normalizePushApiBaseUrl(rec.apiBaseUrl);
+  const apiOrigin =
+    normalizePushApiOrigin(rec.apiOrigin) ??
+    (apiBaseUrl ? normalizePushApiOrigin(apiBaseUrl) : undefined);
+  return {
+    deviceId,
+    platform: rec.platform,
+    ...(vapidPublicKey ? { vapidPublicKey } : {}),
+    ...(apiOrigin ? { apiOrigin } : {}),
+    ...(apiBaseUrl ? { apiBaseUrl } : {}),
+  };
 }
 
 /**
  * Persists the client's real `deviceId`, `platform`, and optional non-secret
- * `vapidPublicKey` / `apiOrigin` in IndexedDB so the Service Worker
- * (`push`, `notificationclick`, `pushsubscriptionchange`) can report authentic
- * device identity and fall back when no Window client is open.
+ * `vapidPublicKey` / `apiOrigin` / `apiBaseUrl` in IndexedDB partitioned by
+ * normalized `scopePath` (`device:${scopePath}`) so same-origin apps (e.g. `/`
+ * and `/admin/`) never overwrite or wipe each other's metadata.
  */
 export async function persistPushDeviceMeta(
   meta: PushDeviceMeta,
   explicitIdb?: IDBFactory | null,
+  scopePath?: string,
 ): Promise<void> {
   const idb = resolveIndexedDB(explicitIdb);
-  if (!idb || !meta.deviceId.trim()) return;
+  const deviceId = normalizeOptionalNonEmpty(meta.deviceId);
+  if (!idb || !deviceId || deviceId === PUSH_SENTINEL_DEVICE_ID) return;
+  const recordKey = getPushMetaRecordKey(scopePath);
   const vapidPublicKey = normalizeOptionalNonEmpty(meta.vapidPublicKey);
-  const apiOrigin = normalizePushApiOrigin(meta.apiOrigin);
+  const apiBaseUrl = normalizePushApiBaseUrl(meta.apiBaseUrl);
+  const apiOrigin =
+    normalizePushApiOrigin(meta.apiOrigin) ??
+    (apiBaseUrl ? normalizePushApiOrigin(apiBaseUrl) : undefined);
   const payload: PushDeviceMeta = {
-    deviceId: meta.deviceId.trim(),
+    deviceId,
     platform: meta.platform,
     ...(vapidPublicKey ? { vapidPublicKey } : {}),
     ...(apiOrigin ? { apiOrigin } : {}),
+    ...(apiBaseUrl ? { apiBaseUrl } : {}),
   };
   const deadline = Date.now() + IDB_META_TIMEOUT_MS;
   let db: IDBDatabase | null = null;
@@ -194,7 +290,7 @@ export async function persistPushDeviceMeta(
     const activeDb = db;
     await runBoundedIdbTx<void>(Math.max(0, deadline - Date.now()), (resolve, reject) => {
       const tx = activeDb.transaction(STORE_NAME, 'readwrite');
-      const req = tx.objectStore(STORE_NAME).put(payload, RECORD_KEY);
+      const req = tx.objectStore(STORE_NAME).put(payload, recordKey);
       req.onerror = () => reject(req.error ?? new Error('Failed to write push metadata.'));
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Push metadata transaction failed.'));
@@ -209,14 +305,18 @@ export async function persistPushDeviceMeta(
 
 /**
  * Reads the persisted `deviceId`, `platform`, and optional non-secret `vapidPublicKey` /
- * `apiOrigin` from IndexedDB inside a Window or Service Worker context.
+ * `apiOrigin` / `apiBaseUrl` from IndexedDB for `scopePath` (`device:${scopePath}`),
+ * falling back to the legacy `'device'` key ONLY when `scopePath === '/'`.
  * Returns `null` when unavailable or unpopulated.
  */
 export async function readPushDeviceMeta(
   explicitIdb?: IDBFactory | null,
+  scopePath?: string,
 ): Promise<PushDeviceMeta | null> {
   const idb = resolveIndexedDB(explicitIdb);
   if (!idb) return null;
+  const normalizedScope = normalizePushMetaScopePath(scopePath);
+  const primaryKey = `${RECORD_KEY_PREFIX}${normalizedScope}`;
   const deadline = Date.now() + IDB_META_TIMEOUT_MS;
   let db: IDBDatabase | null = null;
   try {
@@ -226,31 +326,24 @@ export async function readPushDeviceMeta(
       Math.max(0, deadline - Date.now()),
       (resolve, reject) => {
         const tx = activeDb.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
-        req.onsuccess = () => resolve(req.result);
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(primaryKey);
+        req.onsuccess = () => {
+          if (req.result !== undefined || normalizedScope !== '/') {
+            resolve(req.result);
+            return;
+          }
+          const legacyReq = store.get(LEGACY_RECORD_KEY);
+          legacyReq.onsuccess = () => resolve(legacyReq.result);
+          legacyReq.onerror = () =>
+            reject(legacyReq.error ?? new Error('Failed to read legacy push metadata.'));
+        };
         req.onerror = () => reject(req.error ?? new Error('Failed to read push metadata.'));
         tx.onerror = () => reject(tx.error ?? new Error('Push metadata read transaction failed.'));
         tx.onabort = () => reject(tx.error ?? new Error('Push metadata read transaction aborted.'));
       },
     );
-    if (!raw || typeof raw !== 'object') return null;
-    const rec = raw as {
-      deviceId?: unknown;
-      platform?: unknown;
-      vapidPublicKey?: unknown;
-      apiOrigin?: unknown;
-    };
-    if (typeof rec.deviceId !== 'string' || !rec.deviceId.trim() || !isValidPlatform(rec.platform)) {
-      return null;
-    }
-    const vapidPublicKey = normalizeOptionalNonEmpty(rec.vapidPublicKey);
-    const apiOrigin = normalizePushApiOrigin(rec.apiOrigin);
-    return {
-      deviceId: rec.deviceId.trim(),
-      platform: rec.platform,
-      ...(vapidPublicKey ? { vapidPublicKey } : {}),
-      ...(apiOrigin ? { apiOrigin } : {}),
-    };
+    return parseStoredDeviceMeta(raw);
   } catch {
     return null;
   } finally {
@@ -259,12 +352,18 @@ export async function readPushDeviceMeta(
 }
 
 /**
- * Clears the persisted push device metadata record from IndexedDB (e.g. during logout).
- * Never throws in SSR, private mode, or restricted storage contexts.
+ * Clears the persisted push device metadata record for `scopePath` (`device:${scopePath}`)
+ * from IndexedDB (and the legacy `'device'` record ONLY when `scopePath === '/'`).
+ * Never touches sibling scopes and never throws in SSR, private mode, or restricted contexts.
  */
-export async function clearPushDeviceMeta(explicitIdb?: IDBFactory | null): Promise<void> {
+export async function clearPushDeviceMeta(
+  explicitIdb?: IDBFactory | null,
+  scopePath?: string,
+): Promise<void> {
   const idb = resolveIndexedDB(explicitIdb);
   if (!idb) return;
+  const normalizedScope = normalizePushMetaScopePath(scopePath);
+  const primaryKey = `${RECORD_KEY_PREFIX}${normalizedScope}`;
   const deadline = Date.now() + IDB_META_TIMEOUT_MS;
   let db: IDBDatabase | null = null;
   try {
@@ -273,8 +372,14 @@ export async function clearPushDeviceMeta(explicitIdb?: IDBFactory | null): Prom
     const activeDb = db;
     await runBoundedIdbTx<void>(Math.max(0, deadline - Date.now()), (resolve, reject) => {
       const tx = activeDb.transaction(STORE_NAME, 'readwrite');
-      const req = tx.objectStore(STORE_NAME).delete(RECORD_KEY);
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.delete(primaryKey);
       req.onerror = () => reject(req.error ?? new Error('Failed to clear push metadata.'));
+      if (normalizedScope === '/') {
+        const legacyReq = store.delete(LEGACY_RECORD_KEY);
+        legacyReq.onerror = () =>
+          reject(legacyReq.error ?? new Error('Failed to clear legacy push metadata.'));
+      }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Push metadata clear transaction failed.'));
       tx.onabort = () => reject(tx.error ?? new Error('Push metadata clear transaction aborted.'));

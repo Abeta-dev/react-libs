@@ -1,9 +1,17 @@
-import { isTrustedServiceWorkerMessageOrigin } from './client-helpers';
+import {
+  isMatchingServiceWorkerScope,
+  isTrustedServiceWorkerMessageOrigin,
+  resolveExpectedSwScriptPath,
+} from './client-helpers';
+import { normalizePushMetaScopePath } from './idb-meta';
 import { urlBase64ToUint8Array } from './support';
 import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
+  freezeRelativeSwScope,
+  freezeRelativeSwUrl,
   inferSwScope,
+  normalizeRegistrationScope,
   requestNotificationPermissionOrThrow,
 } from './sw-registration';
 import type {
@@ -44,20 +52,28 @@ function toSubscriptionJSON(sub: PushSubscription): WebPushSubscriptionJSON {
  */
 export class VapidPushAdapter implements PushAdapter {
   readonly transport: PushTransport = 'web_vapid';
-  private readonly swUrl: string;
-  private readonly scope: string;
+  readonly serviceWorkerUrl: string;
+  readonly scope: string;
+  private readonly messageScopePath: string;
+  private readonly messageSwScriptUrl: string;
   private readonly fallbackVapidKey: string | undefined;
   private readonly messageType: string;
 
   constructor(options: VapidPushAdapterOptions = {}) {
-    this.swUrl = options.serviceWorkerUrl ?? '/sw.js';
-    this.scope = options.scope?.trim() || inferSwScope(this.swUrl);
+    // Freeze relative SW script URL & scope at construction time so './sw.js' / './'
+    // stay anchored to the initial app subpath after SPA history.pushState() navigation.
+    this.serviceWorkerUrl = freezeRelativeSwUrl(options.serviceWorkerUrl ?? '/sw.js');
+    const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
+    this.scope = freezeRelativeSwScope(rawScope);
+    this.messageScopePath = normalizePushMetaScopePath(this.scope);
+    this.messageSwScriptUrl =
+      resolveExpectedSwScriptPath(this.serviceWorkerUrl) ?? this.serviceWorkerUrl;
     this.fallbackVapidKey = options.vapidPublicKey;
     this.messageType = options.foregroundMessageType ?? 'ABETA_PUSH_FOREGROUND';
   }
 
   private async ensureRegistration(): Promise<ServiceWorkerRegistration> {
-    return ensureScopedSwRegistration(this.swUrl, this.scope);
+    return ensureScopedSwRegistration(this.serviceWorkerUrl, this.scope);
   }
 
   async getExistingSubscription(): Promise<PushAdapterSubscription | null> {
@@ -111,7 +127,12 @@ export class VapidPushAdapter implements PushAdapter {
       return () => undefined;
     }
     const handler = (event: MessageEvent) => {
-      if (!isTrustedServiceWorkerMessageOrigin(event)) return;
+      if (
+        !isTrustedServiceWorkerMessageOrigin(event) ||
+        !isMatchingServiceWorkerScope(event, this.messageScopePath, this.messageSwScriptUrl)
+      ) {
+        return;
+      }
       const data = event.data as { type?: string; payload?: PushPayload } | null;
       if (data && data.type === this.messageType && data.payload && typeof data.payload === 'object') {
         listener(data.payload);
@@ -129,6 +150,7 @@ export interface MockPushAdapterOptions {
   initialSubscribed?: boolean;
   endpoint?: string;
   shouldDeny?: boolean;
+  scope?: string | undefined;
 }
 
 /**
@@ -136,6 +158,7 @@ export interface MockPushAdapterOptions {
  */
 export class MockPushAdapter implements PushAdapter {
   readonly transport: PushTransport;
+  readonly scope: string | undefined;
   private current: PushAdapterSubscription | null = null;
   private readonly listeners = new Set<(payload: PushPayload) => void>();
   private readonly endpoint: string;
@@ -143,6 +166,7 @@ export class MockPushAdapter implements PushAdapter {
 
   constructor(options: MockPushAdapterOptions = {}) {
     this.transport = options.transport ?? 'web_vapid';
+    this.scope = options.scope ? normalizeRegistrationScope(options.scope) : undefined;
     this.endpoint = options.endpoint ?? 'https://fcm.googleapis.com/fcm/send/abeta-mock-subscription';
     this.shouldDeny = Boolean(options.shouldDeny);
     if (options.initialSubscribed) {

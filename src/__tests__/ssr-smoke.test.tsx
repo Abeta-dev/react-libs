@@ -1081,11 +1081,22 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
           value={[1000, 5000]}
           onChange={() => {}}
         />
+        <SidebarProvider defaultOpen={true} cookieName="ssr_hydration_sidebar">
+          <Sidebar>
+            <SidebarContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>Hydrated Sidebar Item</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarContent>
+          </Sidebar>
+        </SidebarProvider>
       </div>
     );
   }
 
-  it("hydrates useLocalStorage, usePWAInstall, usePlatform, useOfflineQueue, and SonnerToaster with zero React 19 hydration mismatches", async () => {
+  it("hydrates useLocalStorage, usePWAInstall, usePlatform, useOfflineQueue, SonnerToaster, and SidebarProvider (with pre-populated cookie) with zero React 19 hydration mismatches", async () => {
     // 1. Render on true Node server (typeof window === 'undefined')
     expect(typeof window).toBe("undefined");
     const ssrHtml = renderToString(<HydrationHarness />);
@@ -1094,12 +1105,14 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     expect(ssrHtml).toContain('data-online="true"');
     expect(ssrHtml).toContain('data-conn-quality="good"');
     expect(ssrHtml).toContain('data-nav-index="0"');
+    expect(ssrHtml).toContain('data-state="expanded"');
 
-    // 2. Construct JSDOM client with maximally divergent browser state
+    // 2. Construct JSDOM client with maximally divergent browser state (incl. pre-populated sidebar cookie=false!)
     const dom = new JSDOM(`<!doctype html><html><body class="dark"><div id="app">${ssrHtml}</div></body></html>`, {
       url: "https://app.example.com/",
     });
     dom.window.document.documentElement.classList.add("dark");
+    dom.window.document.cookie = "ssr_hydration_sidebar=false; path=/";
     dom.window.localStorage.setItem("ssr-hydration-key", JSON.stringify("client-persisted"));
     Object.defineProperty(dom.window, "innerWidth", { value: 390, configurable: true });
     Object.defineProperty(dom.window, "matchMedia", {
@@ -1192,6 +1205,7 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
       expect(el.getAttribute("data-online")).toBe("false");
       expect(el.getAttribute("data-conn-quality")).toBe("offline");
       expect(el.getAttribute("data-nav-index")).toBe("0");
+      expect(container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state")).toBe("collapsed");
 
       await React.act(async () => {
         root?.unmount();

@@ -28,9 +28,11 @@ import { FcmPushAdapter } from '../fcm/index';
 import {
   ensureScopedSwRegistration,
   inferSwScope,
+  normalizeRegistrationScope,
   normalizeScopeHref,
   requestNotificationPermissionOrThrow,
 } from '../sw-registration';
+import { normalizePushApiBaseUrl } from '../idb-meta';
 import {
   DEFAULT_FOREGROUND_MESSAGE_TYPE,
   DEFAULT_RECEIPT_MESSAGE_TYPE,
@@ -38,7 +40,12 @@ import {
   attachWebPushHandlers,
   type ServiceWorkerScopeLike,
 } from '../sw/index';
-import { hasExactOrigin, isClientWithinScope } from '../sw/scope-security';
+import {
+  hasExactOrigin,
+  isApiBaseUrlPermitted,
+  isClientWithinScope,
+} from '../sw/scope-security';
+import { isMatchingServiceWorkerScope } from '../client-helpers';
 import {
   MAX_SSE_BUFFER_LENGTH,
   startAuthenticatedSseStream,
@@ -1916,6 +1923,7 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     expect(posted).toEqual([
       {
         type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+        scopePath: '/',
         device_id: 'web_dev_77',
         platform: 'web_android',
         transport: 'web_vapid',
@@ -4269,5 +4277,1294 @@ describe('@abeta.dev/push/react accessible UI components', () => {
       await Promise.all(psB);
       expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/orders/9');
     }
+  });
+
+  it('partitions abeta_push_meta IndexedDB by scopePath with legacy root fallback only and preserves subpath apiBaseUrl', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    // 1. Legacy 'device' record falls back ONLY when scopePath === '/', NEVER for '/admin/'
+    storeMap.set('device', {
+      deviceId: 'legacy_root_dev',
+      platform: 'web_desktop',
+      apiOrigin: 'https://legacy.example.com',
+    });
+    expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe('legacy_root_dev');
+    expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+
+    // 2. Scope-partitioned writes never clobber sibling scopes and preserve subpath apiBaseUrl
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'pub_dev_1',
+        platform: 'web_desktop',
+        vapidPublicKey: 'PUB_KEY',
+        apiOrigin: 'https://app.example.com',
+      },
+      fakeIdb,
+      '/',
+    );
+    await persistPushDeviceMeta(
+      {
+        deviceId: 'admin_dev_2',
+        platform: 'web_android',
+        vapidPublicKey: 'ADMIN_KEY',
+        apiBaseUrl: 'https://app.example.com/api/admin/',
+      },
+      fakeIdb,
+      '/admin',
+    );
+    expect(storeMap.has('device:/')).toBe(true);
+    expect(storeMap.has('device:/admin/')).toBe(true);
+
+    const rootMeta = await readPushDeviceMeta(fakeIdb, '/');
+    const adminMeta = await readPushDeviceMeta(fakeIdb, '/admin/');
+    expect(rootMeta?.deviceId).toBe('pub_dev_1');
+    expect(adminMeta).toEqual({
+      deviceId: 'admin_dev_2',
+      platform: 'web_android',
+      vapidPublicKey: 'ADMIN_KEY',
+      apiOrigin: 'https://app.example.com',
+      apiBaseUrl: 'https://app.example.com/api/admin',
+    });
+
+    // 3. Clearing '/admin/' leaves '/' and legacy 'device' intact; clearing '/' leaves '/admin/' intact
+    await clearPushDeviceMeta(fakeIdb, '/admin/');
+    expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+    expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe('pub_dev_1');
+
+    await persistPushDeviceMeta(
+      { deviceId: 'admin_dev_3', platform: 'web_desktop', apiBaseUrl: 'https://app.example.com/api/admin' },
+      fakeIdb,
+      '/admin/',
+    );
+    await clearPushDeviceMeta(fakeIdb, '/');
+    expect(await readPushDeviceMeta(fakeIdb, '/')).toBeNull();
+    expect(storeMap.has('device')).toBe(false);
+    expect((await readPushDeviceMeta(fakeIdb, '/admin/'))?.deviceId).toBe('admin_dev_3');
+
+    // 4. Dual PushClient instances ('/' and '/admin/') persist and clear independently with subpath BFF baseUrl
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+    try {
+      const { transport: pubTransport } = createMemoryTransport();
+      pubTransport.getStreamUrl = () => 'https://app.example.com/api/v1/notifications/stream';
+      const { transport: adminTransport } = createMemoryTransport();
+      adminTransport.getStreamUrl = () => 'https://app.example.com/api/admin/api/v1/notifications/stream';
+
+      const pubClient = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/' }),
+        transport: pubTransport,
+        deviceIdStorageKey: 'pub_push_dev_id',
+      });
+      const adminClient = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/admin' }),
+        transport: adminTransport,
+        deviceIdStorageKey: 'admin_push_dev_id',
+      });
+
+      await waitFor(async () => {
+        const mPub = await readPushDeviceMeta(fakeIdb, '/');
+        const mAdmin = await readPushDeviceMeta(fakeIdb, '/admin/');
+        expect(mPub?.deviceId).toBe(pubClient.getSnapshot().deviceId);
+        expect(mAdmin?.deviceId).toBe(adminClient.getSnapshot().deviceId);
+        expect(mAdmin?.apiBaseUrl).toBe('https://app.example.com/api/admin');
+      });
+
+      await adminClient.unsubscribe();
+      expect(await readPushDeviceMeta(fakeIdb, '/admin/')).toBeNull();
+      expect((await readPushDeviceMeta(fakeIdb, '/'))?.deviceId).toBe(pubClient.getSnapshot().deviceId);
+
+      pubClient.destroy();
+      adminClient.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('prevents cross-app SW message spoofing, rejects "sw" sentinel device_id, and supports excludeScopePaths across attachWebPushHandlers and templates', async () => {
+    // 1. PushClient & VapidPushAdapter isolate relayed messages by scopePath and event.source.scriptURL
+    const swListeners = new Set<(e: MessageEvent) => void>();
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swListeners.delete(fn),
+      },
+    });
+    try {
+      const { transport: adminTransport, receipts: adminReceipts } = createMemoryTransport();
+      const adminRegSpy = vi.spyOn(adminTransport, 'registerDevice');
+      const adminReceiptSpy = vi.spyOn(adminTransport, 'recordReceipt');
+      const adminAdapter = new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js' });
+      const adminFg: string[] = [];
+      const offAdminFg = adminAdapter.onForegroundMessage((p) => adminFg.push(p.title));
+      const adminClient = new PushClient({
+        adapter: adminAdapter,
+        transport: adminTransport,
+        deviceIdStorageKey: 'admin_relay_dev',
+      });
+
+      const rootFg: string[] = [];
+      const rootAdapter = new VapidPushAdapter({ serviceWorkerUrl: '/sw.js' });
+      const offRootFg = rootAdapter.onForegroundMessage((p) => rootFg.push(p.title));
+
+      for (const fn of swListeners) {
+        // Root /sw.js posting scopePath '/' -> MUST be ignored by /admin/ client & adapter
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/',
+            payload: { title: 'Public Promo', body: '' },
+          },
+        } as unknown as MessageEvent);
+        // Root /sw.js attempting to spoof scopePath '/admin/' -> MUST be rejected via event.source.scriptURL!
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/sw.js` },
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            device_id: 'pub_dev',
+            subscription: {
+              endpoint: 'https://fcm.googleapis.com/fcm/send/spoofed',
+              keys: { p256dh: 'p', auth: 'a' },
+            },
+          },
+        } as unknown as MessageEvent);
+        // Unscoped message (no scopePath, no source) -> MUST fail closed for /admin/ client!
+        fn({
+          origin: window.location.origin,
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            receipt: { event_id: 'evt_unscoped', status: 'delivered' },
+          },
+        } as unknown as MessageEvent);
+        // Authentic /admin/sw.js message with legacy 'sw' sentinel device_id -> accepted by /admin/, sentinel replaced with real client deviceId, ignored by root '/'!
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'Admin Incident', body: '' },
+          },
+        } as unknown as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            receipt: { event_id: 'evt_admin_sentinel', device_id: 'sw', status: 'clicked' },
+          },
+        } as unknown as MessageEvent);
+        fn({
+          origin: window.location.origin,
+          source: { scriptURL: `${window.location.origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            device_id: 'sw',
+            platform: 'web_desktop',
+            subscription: {
+              endpoint: 'https://fcm.googleapis.com/fcm/send/admin-rot-real',
+              keys: { p256dh: 'ap', auth: 'aa' },
+            },
+          },
+        } as unknown as MessageEvent);
+      }
+
+      await waitFor(() => {
+        expect(adminReceipts).toEqual([{ event_id: 'evt_admin_sentinel', status: 'clicked' }]);
+        expect(adminRegSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(adminReceiptSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event_id: 'evt_admin_sentinel',
+          device_id: adminClient.getSnapshot().deviceId,
+          status: 'clicked',
+        }),
+      );
+      expect(adminReceiptSpy.mock.calls[0]?.[0].device_id).not.toBe('sw');
+      expect(adminRegSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          device_id: adminClient.getSnapshot().deviceId,
+          subscription: expect.objectContaining({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/admin-rot-real',
+          }),
+        }),
+      );
+      expect(adminRegSpy.mock.calls[0]?.[0].device_id).not.toBe('sw');
+      expect(adminFg).toEqual(['Admin Incident']);
+      expect(rootFg).toEqual(['Public Promo']);
+
+      offAdminFg();
+      offRootFg();
+      adminClient.destroy();
+    } finally {
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Root SW with excludeScopePaths: ['/admin/'] never steals focus from or posts into /admin/* tabs,
+    //    AND omits 'sw' sentinel + skips unauthenticated PUT /devices when IDB metadata is missing
+    const swListenersMap = new Map<string, (e: unknown) => void>();
+    const adminPosted: unknown[] = [];
+    const adminFocus = vi.fn(async () => ({}) as never);
+    const pubPosted: unknown[] = [];
+    const pubFocus = vi.fn(async () => ({}) as never);
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+    let clientsList = [
+      {
+        url: 'https://app.test/admin/dashboard',
+        focused: true,
+        visibilityState: 'visible',
+        focus: adminFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: (m: unknown) => adminPosted.push(m),
+      },
+      {
+        url: 'https://app.test/administrator',
+        focused: false,
+        visibilityState: 'visible',
+        focus: pubFocus,
+        navigate: vi.fn(async () => null),
+        postMessage: (m: unknown) => pubPosted.push(m),
+      },
+    ];
+    const detachRoot = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => clientsList),
+          openWindow: vi.fn(async () => null),
+        },
+        addEventListener: (type, fn) => swListenersMap.set(type, fn),
+        removeEventListener: (type) => swListenersMap.delete(type),
+      },
+      {
+        excludeScopePaths: ['/admin'],
+        apiBaseUrl: 'https://app.test/api/public',
+        indexedDB: null,
+        fetchFn: fetchMock,
+      },
+    );
+
+    const ps1: Promise<unknown>[] = [];
+    swListenersMap.get('push')?.({
+      data: {
+        json: () => ({ notificationId: 'evt_no_idb', title: 'Pub', body: 'Hello' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    swListenersMap.get('notificationclick')?.({
+      notification: { data: { clickPath: '/pricing', eventId: 'evt_no_idb' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => ps1.push(p),
+    });
+    await Promise.all(ps1);
+
+    expect(adminPosted).toEqual([]);
+    expect(adminFocus).not.toHaveBeenCalled();
+    expect(pubFocus).toHaveBeenCalledTimes(1);
+    // Relayed receipt omits bogus 'sw' device_id when IDB metadata is absent
+    const relayedReceipt = pubPosted.find(
+      (m) => (m as { type?: string }).type === DEFAULT_RECEIPT_MESSAGE_TYPE,
+    ) as { scopePath?: string; receipt?: { device_id?: string } } | undefined;
+    expect(relayedReceipt?.scopePath).toBe('/');
+    expect(relayedReceipt?.receipt?.device_id).toBeUndefined();
+
+    // No open clients + missing deviceId -> skips direct PUT /devices (never corrupts backend with 'sw')
+    clientsList = [];
+    const ps2: Promise<unknown>[] = [];
+    swListenersMap.get('pushsubscriptionchange')?.({
+      newSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/no-dev-id',
+        toJSON: () => ({ keys: { p256dh: 'p1', auth: 'a1' } }),
+      },
+      waitUntil: (p: Promise<unknown>) => ps2.push(p),
+    });
+    await Promise.all(ps2);
+    expect(fetchMock).not.toHaveBeenCalled();
+    detachRoot();
+  });
+
+  it('enforces scopePath confinement, parallel click receipts, subpath apiBaseUrl fallback, trailing-slash scope normalization, strict isWorkerActivated, and templates/sw.js actions', async () => {
+    // 1. Trailing-slash scope normalization ('/admin' -> '/admin/') and strict isWorkerActivated (waits on 'installed', not just 'activating')
+    const originalSwDesc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    try {
+      const listeners = new Set<() => void>();
+      const installedActiveWorker = {
+        state: 'installed',
+        addEventListener: vi.fn((_t: string, fn: () => void) => listeners.add(fn)),
+        removeEventListener: vi.fn((_t: string, fn: () => void) => listeners.delete(fn)),
+      };
+      const reg = {
+        scope: 'https://app.test/admin/',
+        active: installedActiveWorker,
+        installing: null,
+        waiting: null,
+      } as unknown as ServiceWorkerRegistration;
+      const getRegistration = vi.fn(async () => undefined);
+      const register = vi.fn(async () => reg);
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: { getRegistration, register },
+      });
+
+      const adapter = new VapidPushAdapter({ serviceWorkerUrl: '/admin/sw.js', scope: '/admin' });
+      expect(adapter.scope).toBe('/admin/');
+
+      let settled = false;
+      const regPromise = ensureScopedSwRegistration('/admin/sw.js', '/admin').finally(() => {
+        settled = true;
+      });
+      await waitFor(() => expect(installedActiveWorker.addEventListener).toHaveBeenCalled());
+      expect(getRegistration).toHaveBeenCalledWith('/admin/');
+      expect(register).toHaveBeenCalledWith('/admin/sw.js', { scope: '/admin/' });
+      expect(settled).toBe(false);
+
+      installedActiveWorker.state = 'activated';
+      for (const fn of listeners) fn();
+      expect(await regPromise).toBe(reg);
+    } finally {
+      if (originalSwDesc) Object.defineProperty(navigator, 'serviceWorker', originalSwDesc);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+
+    // 2. Scope confinement under /admin/sw.js + concurrent focus/openWindow with slow receipt fetch + subpath apiBaseUrl
+    const storeMap = new Map<string, unknown>([
+      [
+        'device:/admin/',
+        {
+          deviceId: 'admin_dev_99',
+          platform: 'web_desktop',
+          apiBaseUrl: 'https://app.test/api/admin',
+        },
+      ],
+    ]);
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    let releaseReceiptFetch: (() => void) | null = null;
+    const receiptUrls: string[] = [];
+    const slowFetch = vi.fn<typeof fetch>(async (url) => {
+      receiptUrls.push(String(url));
+      await new Promise<void>((resolve) => {
+        releaseReceiptFetch = resolve;
+      });
+      return new Response('', { status: 200 });
+    });
+
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const openWindow = vi.fn(async () => null);
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => []),
+          openWindow,
+        },
+        addEventListener: (type, fn) => swListeners.set(type, fn),
+        removeEventListener: (type) => swListeners.delete(type),
+      },
+      { indexedDB: fakeIdb, fetchFn: slowFetch },
+    );
+
+    // Out-of-scope clickPaths ('/#profile', '/invoices', '/administrator', '/admin/../invoices', 'https://app.test/pricing')
+    // MUST stay confined to '/admin/' AND openWindow MUST run concurrently BEFORE slow receipt fetch resolves!
+    const clickWaitPs: Promise<unknown>[] = [];
+    swListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/#profile', eventId: 'evt_parallel_1' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => clickWaitPs.push(p),
+    });
+    await waitFor(() => {
+      expect(openWindow).toHaveBeenCalledWith('https://app.test/admin/');
+      expect(releaseReceiptFetch).not.toBeNull();
+    });
+    releaseReceiptFetch!();
+    await Promise.all(clickWaitPs);
+    expect(receiptUrls).toEqual(['https://app.test/api/admin/api/v1/push/receipts']);
+
+    for (const outOfScope of ['/invoices', '/administrator/x', '/admin/../invoices', 'https://app.test/pricing']) {
+      const pList: Promise<unknown>[] = [];
+      swListeners.get('notificationclick')?.({
+        notification: { data: { clickPath: outOfScope }, close: vi.fn() },
+        waitUntil: (p: Promise<unknown>) => pList.push(p),
+      });
+      await Promise.all(pList);
+      expect(openWindow).toHaveBeenLastCalledWith('https://app.test/admin/');
+    }
+    detach();
+
+    // 3. templates/sw.js parity: payload.actions + event.action, scope confinement, excludeScopePaths, & subpath apiBaseUrl
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplShowNotif = vi.fn(async () => undefined);
+    const tplOpenWindow = vi.fn(async () => null);
+    const tplFetch = vi.fn(async () => new Response('', { status: 200 }));
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: tplShowNotif,
+        },
+        clients: {
+          matchAll: async () => [],
+          openWindow: tplOpenWindow,
+        },
+      },
+      navigator: {},
+      URL,
+      indexedDB: fakeIdb,
+      fetch: tplFetch,
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+
+    const tplPushPs: Promise<unknown>[] = [];
+    tplListeners.get('push')?.({
+      data: {
+        json: () => ({
+          notificationId: 'evt_act_1',
+          title: 'Invoice Ready',
+          body: 'Approve now',
+          clickPath: '/invoices', // outside /admin/ -> confined to /admin/
+          actions: [
+            { action: 'approve', title: 'Approve', clickPath: '/admin/invoices/77' },
+            { action: 'escape', title: 'Escape', clickPath: '/public-escape' },
+            { action: 'third_ignored', title: 'Ignored', clickPath: '/admin/3' },
+          ],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => tplPushPs.push(p),
+    });
+    await Promise.all(tplPushPs);
+
+    expect(tplShowNotif).toHaveBeenCalledWith(
+      'Invoice Ready',
+      expect.objectContaining({
+        actions: [
+          { action: 'approve', title: 'Approve' },
+          { action: 'escape', title: 'Escape' },
+        ],
+        data: expect.objectContaining({
+          clickPath: '/admin/',
+          actionMap: {
+            approve: '/admin/invoices/77',
+            escape: '/admin/',
+          },
+        }),
+      }),
+    );
+    expect(tplFetch).toHaveBeenCalledWith(
+      'https://app.test/api/admin/api/v1/push/receipts',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
+
+    const shownData = (tplShowNotif.mock.calls[0]?.[1] as { data: Record<string, unknown> }).data;
+    const tplClickPs: Promise<unknown>[] = [];
+    tplListeners.get('notificationclick')?.({
+      action: 'approve',
+      notification: { data: shownData, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplClickPs.push(p),
+    });
+    await Promise.all(tplClickPs);
+    expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/invoices/77');
+
+    // 4. templates/firebase-messaging-sw.js also enforces scope confinement + ABETA_PUSH_EXCLUDE_SCOPES + subpath apiBaseUrl
+    const fcmSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    );
+    let fcmBg: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmShow = vi.fn(async () => undefined);
+    const fcmOpen = vi.fn(async () => null);
+    const fcmFetch = vi.fn(async () => new Response('', { status: 200 }));
+    const fcmAdminFocus = vi.fn(async () => undefined);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        ABETA_PUSH_EXCLUDE_SCOPES: ['/admin/'],
+        addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/',
+          showNotification: fcmShow,
+        },
+        clients: {
+          matchAll: async () => [
+            {
+              url: 'https://app.test/admin/dashboard',
+              focused: true,
+              visibilityState: 'visible',
+              focus: fcmAdminFocus,
+              postMessage: vi.fn(),
+            },
+          ],
+          openWindow: fcmOpen,
+        },
+      },
+      URL,
+      indexedDB: undefined,
+      fetch: fcmFetch,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBg = fn;
+          },
+        }),
+      },
+    });
+    const fcmRootClickPs: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/pricing' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmRootClickPs.push(p),
+    });
+    await Promise.all(fcmRootClickPs);
+    expect(fcmAdminFocus).not.toHaveBeenCalled();
+    expect(fcmOpen).toHaveBeenCalledWith('https://app.test/pricing');
+    expect(fcmBg).not.toBeNull();
+  });
+
+  it('preserves foreground and relay SW matching for relative serviceWorkerUrl across SPA navigation', async () => {
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const prevPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const swMessageListeners = new Set<(e: MessageEvent) => void>();
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.delete(fn),
+      },
+    });
+
+    try {
+      const origin = window.location.origin;
+      window.history.pushState({}, '', '/admin/');
+
+      // Direct relative expectedSwUrl matching against current location
+      expect(
+        isMatchingServiceWorkerScope(
+          {
+            origin,
+            source: { scriptURL: `${origin}/admin/custom-sw.js` },
+            data: { scopePath: '/' },
+          } as unknown as MessageEvent,
+          '/',
+          './custom-sw.js',
+        ),
+      ).toBe(true);
+      expect(
+        isMatchingServiceWorkerScope(
+          {
+            origin,
+            source: { scriptURL: `${origin}/other/custom-sw.js` },
+            data: { scopePath: '/' },
+          } as unknown as MessageEvent,
+          '/',
+          './custom-sw.js',
+        ),
+      ).toBe(false);
+
+      const relativeAdapter = new VapidPushAdapter({ serviceWorkerUrl: './sw.js' });
+      const customScopeAdapter = new VapidPushAdapter({
+        serviceWorkerUrl: './custom-sw.js',
+        scope: '/',
+      });
+      const { transport, receipts } = createMemoryTransport();
+      const client = new PushClient({ adapter: relativeAdapter, transport });
+
+      const adminFg: string[] = [];
+      const customFg: string[] = [];
+      const offAdmin = relativeAdapter.onForegroundMessage((p) => adminFg.push(p.title));
+      const offCustom = customScopeAdapter.onForegroundMessage((p) => customFg.push(p.title));
+
+      // Navigate deeper via client-side SPA history.pushState before messages arrive
+      window.history.pushState({}, '', '/admin/orders/42');
+
+      const events: MessageEvent[] = [
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'After SPA Nav', body: 'ok' },
+          },
+        } as unknown as MessageEvent,
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            receipt: {
+              event_id: 'evt_spa_rel_1',
+              status: 'delivered',
+              timestamp_epoch_ms: 1_700_000_000_000,
+            },
+          },
+        } as unknown as MessageEvent,
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/custom-sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/',
+            payload: { title: 'Custom Scope Frozen', body: 'ok' },
+          },
+        } as unknown as MessageEvent,
+        // Cross-scope spoofs from root /sw.js must be dropped by relativeAdapter & client
+        {
+          origin,
+          source: { scriptURL: `${origin}/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'Spoofed Root', body: 'no' },
+          },
+        } as unknown as MessageEvent,
+      ];
+
+      for (const evt of events) {
+        for (const fn of swMessageListeners) fn(evt);
+      }
+
+      await waitFor(() => {
+        expect(receipts).toEqual([{ event_id: 'evt_spa_rel_1', status: 'delivered' }]);
+      });
+      expect(adminFg).toEqual(['After SPA Nav']);
+      expect(customFg).toEqual(['Custom Scope Frozen']);
+
+      offAdmin();
+      offCustom();
+      client.destroy();
+    } finally {
+      window.history.pushState({}, '', prevPath || '/');
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('tolerates non-array and malformed payload.actions in attachWebPushHandlers and templates/sw.js', async () => {
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const showNotif = vi.fn(async () => undefined);
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: showNotif,
+        },
+        clients: {
+          matchAll: vi.fn(async () => []),
+          openWindow: vi.fn(async () => null),
+        },
+        addEventListener: (type, fn) => swListeners.set(type, fn),
+        removeEventListener: (type) => swListeners.delete(type),
+      },
+      { indexedDB: null },
+    );
+
+    const malformedPayloads = [
+      { title: 'Str Actions', body: 'b', actions: 'not-an-array' },
+      { title: 'Num Actions', body: 'b', actions: 42 },
+      { title: 'Obj Actions', body: 'b', actions: { bad: true } },
+      {
+        title: 'Mixed Actions',
+        body: 'b',
+        actions: [
+          null,
+          123,
+          { action: '   ', title: 'Blank Key' },
+          { action: 'no-title' },
+          { action: '__proto__', title: 'Proto', clickPath: '/admin/proto' },
+          { action: 'ok1', title: 'OK 1', clickPath: '/admin/1' },
+          { action: 'ok2', title: 'OK 2', clickPath: '/admin/2' },
+          { action: 'ok3', title: 'OK 3', clickPath: '/admin/3' },
+        ],
+      },
+    ];
+
+    const ps: Promise<unknown>[] = [];
+    for (const payload of malformedPayloads) {
+      swListeners.get('push')?.({
+        data: { json: () => payload, text: () => '' },
+        waitUntil: (p: Promise<unknown>) => ps.push(p),
+      });
+    }
+    await Promise.all(ps);
+
+    expect(showNotif).toHaveBeenCalledTimes(4);
+    for (let i = 0; i < 3; i += 1) {
+      const opts = showNotif.mock.calls[i]?.[1] as { actions?: unknown } | undefined;
+      expect(opts?.actions).toBeUndefined();
+    }
+    const mixedOpts = showNotif.mock.calls[3]?.[1] as {
+      actions?: Array<{ action: string; title: string }>;
+      data?: { actionMap?: Record<string, string> };
+    };
+    expect(mixedOpts.actions).toEqual([
+      { action: 'ok1', title: 'OK 1' },
+      { action: 'ok2', title: 'OK 2' },
+    ]);
+    expect(mixedOpts.data?.actionMap).toEqual({ ok1: '/admin/1', ok2: '/admin/2' });
+    expect(Object.prototype.hasOwnProperty.call(mixedOpts.data?.actionMap ?? {}, '__proto__')).toBe(
+      false,
+    );
+    detach();
+
+    // Parity check in templates/sw.js
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplShowNotif = vi.fn(async () => undefined);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: tplShowNotif,
+        },
+        clients: {
+          matchAll: async () => [],
+          openWindow: vi.fn(async () => null),
+        },
+      },
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+
+    const tplPs: Promise<unknown>[] = [];
+    for (const payload of [malformedPayloads[0], malformedPayloads[3]]) {
+      tplListeners.get('push')?.({
+        data: { json: () => payload, text: () => '' },
+        waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+      });
+    }
+    await Promise.all(tplPs);
+
+    const tplStrOpts = tplShowNotif.mock.calls[0]?.[1] as { actions?: unknown };
+    expect(tplStrOpts.actions).toBeUndefined();
+    const tplMixedOpts = tplShowNotif.mock.calls[1]?.[1] as {
+      actions?: Array<{ action: string; title: string }>;
+      data?: { actionMap?: Record<string, string> };
+    };
+    expect(tplMixedOpts.actions).toEqual([
+      { action: 'ok1', title: 'OK 1' },
+      { action: 'ok2', title: 'OK 2' },
+    ]);
+    expect(tplMixedOpts.data?.actionMap).toEqual({ ok1: '/admin/1', ok2: '/admin/2' });
+    expect(
+      Object.prototype.hasOwnProperty.call(tplMixedOpts.data?.actionMap ?? {}, '__proto__'),
+    ).toBe(false);
+  });
+
+  it('gives explicit PushClient apiBaseUrl origin precedence over transport streamUrl origin', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+
+    try {
+      const { transport } = createMemoryTransport();
+      transport.getStreamUrl = () => 'https://stream-host.example/api/v1/notifications/stream';
+
+      const clientWithBase = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/admin/' }),
+        transport,
+        apiBaseUrl: 'https://custom-bff.example/api/admin',
+      });
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb, '/admin/');
+        expect(meta?.apiBaseUrl).toBe('https://custom-bff.example/api/admin');
+        expect(meta?.apiOrigin).toBe('https://custom-bff.example');
+      });
+      clientWithBase.destroy();
+
+      const clientWithOrigin = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/ops/' }),
+        transport,
+        apiOrigin: 'https://explicit-origin.example',
+        apiBaseUrl: 'https://custom-bff.example/api/ops',
+      });
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb, '/ops/');
+        expect(meta?.apiBaseUrl).toBe('https://custom-bff.example/api/ops');
+        expect(meta?.apiOrigin).toBe('https://explicit-origin.example');
+      });
+      clientWithOrigin.destroy();
+
+      // Explicit invalid apiBaseUrl / apiOrigin MUST fail closed (never fall back to streamUrl origin)
+      const clientInvalidBase = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/invalid-base/' }),
+        transport,
+        apiBaseUrl: 'http://insecure.evil/api',
+      });
+      const clientInvalidOrigin = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/invalid-origin/' }),
+        transport,
+        apiOrigin: 'http://insecure.evil',
+      });
+      // Explicit relative apiBaseUrl uses window.location.origin, NEVER an unrelated streamUrl origin
+      const clientRelativeBase = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/rel-base/' }),
+        transport,
+        apiBaseUrl: '/api/admin',
+      });
+      await waitFor(async () => {
+        const mInvalidBase = await readPushDeviceMeta(fakeIdb, '/invalid-base/');
+        const mInvalidOrigin = await readPushDeviceMeta(fakeIdb, '/invalid-origin/');
+        const mRelBase = await readPushDeviceMeta(fakeIdb, '/rel-base/');
+        expect(mInvalidBase?.apiBaseUrl).toBeUndefined();
+        expect(mInvalidBase?.apiOrigin).toBeUndefined();
+        expect(mInvalidOrigin?.apiBaseUrl).toBeUndefined();
+        expect(mInvalidOrigin?.apiOrigin).toBeUndefined();
+        expect(mRelBase?.apiBaseUrl).toBe('/api/admin');
+        expect(mRelBase?.apiOrigin).toBe(window.location.origin);
+      });
+      clientInvalidBase.destroy();
+      clientInvalidOrigin.destroy();
+      clientRelativeBase.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('hardens SW source/blob/userinfo checks, explicit SW option fail-closed, adapter relative scope freeze, IDB clear ordering, and template includeUncontrolled', async () => {
+    const origin = window.location.origin;
+
+    // 1. isMatchingServiceWorkerScope fails closed on blob:, userinfo, and non-SW event.source (e.g. Window/MessagePort)
+    expect(
+      isMatchingServiceWorkerScope(
+        {
+          origin,
+          source: { scriptURL: `blob:${origin}/fake-worker` },
+          data: { scopePath: '/' },
+        } as unknown as MessageEvent,
+        '/',
+      ),
+    ).toBe(false);
+    expect(
+      isMatchingServiceWorkerScope(
+        {
+          origin,
+          source: { scriptURL: `http://user:pass@localhost:3000/sw.js` },
+          data: { scopePath: '/' },
+        } as unknown as MessageEvent,
+        '/',
+      ),
+    ).toBe(false);
+    expect(
+      isMatchingServiceWorkerScope(
+        {
+          origin,
+          source: { postMessage: () => undefined },
+          data: { scopePath: '/admin/' },
+        } as unknown as MessageEvent,
+        '/admin/',
+      ),
+    ).toBe(false);
+    expect(
+      isMatchingServiceWorkerScope(
+        {
+          origin,
+          source: { postMessage: () => undefined },
+          data: { scopePath: '/' },
+        } as unknown as MessageEvent,
+        '/',
+      ),
+    ).toBe(false);
+
+    // 2. hasExactOrigin, isApiBaseUrlPermitted, normalizeRegistrationScope, normalizePushApiBaseUrl edge cases
+    expect(hasExactOrigin('blob:https://app.test/123', 'https://app.test')).toBe(false);
+    expect(hasExactOrigin('https://user:pass@app.test/admin/', 'https://app.test')).toBe(false);
+    expect(isApiBaseUrlPermitted('//evil.example/api', 'https://app.test', null)).toBe(false);
+    expect(normalizeRegistrationScope('.')).toBe('./');
+    expect(normalizeRegistrationScope('https://app.test//evil')).toBe('/');
+    expect(normalizePushApiBaseUrl('https://app.test//evil')).toBeUndefined();
+
+    // 3. attachWebPushHandlers fails closed when explicit apiBaseUrl/apiOrigin is invalid or blocked,
+    //    never falling back to persisted IDB apiOrigin/apiBaseUrl, and passes AbortSignal on PUT /devices
+    const storeMap = new Map<string, unknown>([
+      [
+        'device:/admin/',
+        {
+          deviceId: 'admin_dev_idb',
+          platform: 'web_desktop',
+          apiOrigin: 'https://api.example.com',
+          apiBaseUrl: 'https://api.example.com/v1',
+        },
+      ],
+    ]);
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const blockedFetch = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+    const blockedListeners = new Map<string, (e: unknown) => void>();
+    const detachBlocked = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: { scope: 'https://app.test/admin/', showNotification: vi.fn(async () => undefined) },
+        clients: { matchAll: vi.fn(async () => []), openWindow: vi.fn(async () => null) },
+        addEventListener: (type, fn) => blockedListeners.set(type, fn),
+        removeEventListener: (type) => blockedListeners.delete(type),
+      },
+      {
+        apiBaseUrl: 'https://blocked.example.com/api',
+        allowedApiOrigins: ['https://api.example.com'],
+        indexedDB: fakeIdb,
+        fetchFn: blockedFetch,
+      },
+    );
+    const blockedPs: Promise<unknown>[] = [];
+    blockedListeners.get('push')?.({
+      data: { json: () => ({ notificationId: 'evt_fail_closed', title: 'T', body: 'B' }), text: () => '' },
+      waitUntil: (p: Promise<unknown>) => blockedPs.push(p),
+    });
+    await Promise.all(blockedPs);
+    expect(blockedFetch).not.toHaveBeenCalled();
+    detachBlocked();
+
+    // Valid background PUT /devices includes AbortSignal when AbortSignal.timeout is available
+    const okFetch = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
+    const okListeners = new Map<string, (e: unknown) => void>();
+    const detachOk = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: { scope: 'https://app.test/admin/', showNotification: vi.fn(async () => undefined) },
+        clients: { matchAll: vi.fn(async () => []), openWindow: vi.fn(async () => null) },
+        addEventListener: (type, fn) => okListeners.set(type, fn),
+        removeEventListener: (type) => okListeners.delete(type),
+      },
+      { indexedDB: fakeIdb, fetchFn: okFetch },
+    );
+    const okPs: Promise<unknown>[] = [];
+    okListeners.get('pushsubscriptionchange')?.({
+      newSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/sig-test',
+        toJSON: () => ({ keys: { p256dh: 'p1', auth: 'a1' } }),
+      },
+      waitUntil: (p: Promise<unknown>) => okPs.push(p),
+    });
+    await Promise.all(okPs);
+    expect(okFetch).toHaveBeenCalledWith(
+      'https://api.example.com/v1/api/v1/push/devices',
+      expect.objectContaining({
+        method: 'PUT',
+        keepalive: true,
+        ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? { signal: expect.any(AbortSignal) }
+          : {}),
+      }),
+    );
+    detachOk();
+
+    // 4. VapidPushAdapter & FcmPushAdapter freeze relative './sw.js' / './' scope across SPA history.pushState
+    const prevPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    try {
+      window.history.pushState({}, '', '/admin/');
+      const vapidRel = new VapidPushAdapter({ serviceWorkerUrl: './sw.js' });
+      const fcmRel = new FcmPushAdapter({
+        messaging: {},
+        messagingSdk: { getToken: vi.fn(async () => 'tok') },
+        serviceWorkerUrl: './firebase-messaging-sw.js',
+      });
+      expect(vapidRel.scope).toBe('/admin/');
+      expect(vapidRel.serviceWorkerUrl).toBe('/admin/sw.js');
+      expect(fcmRel.scope).toBe('/admin/');
+      expect(fcmRel.serviceWorkerUrl).toBe('/admin/firebase-messaging-sw.js');
+
+      window.history.pushState({}, '', '/admin/orders/42');
+      expect(vapidRel.scope).toBe('/admin/');
+      expect(fcmRel.scope).toBe('/admin/');
+    } finally {
+      window.history.pushState({}, '', prevPath || '/');
+    }
+
+    // 5. Serialized PushClient IDB metadata queue prevents delayed constructor persist from resurrecting cleared metadata
+    const delayedStore = new Map<string, unknown>();
+    const pendingOpens: Array<() => void> = [];
+    const delayedIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                delayedStore.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: delayedStore.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                delayedStore.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        pendingOpens.push(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: delayedIdb });
+    try {
+      const { transport } = createMemoryTransport();
+      const raceClient = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/race/' }),
+        transport,
+      });
+      // Immediately start unsubscribe while constructor's IDB open is still pending
+      const unsubPromise = raceClient.unsubscribe();
+      while (pendingOpens.length > 0) {
+        pendingOpens.shift()?.();
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      await unsubPromise;
+      expect(delayedStore.has('device:/race/')).toBe(false);
+      raceClient.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+
+    // 6. Both SW templates respect ABETA_PUSH_INCLUDE_UNCONTROLLED = false and reject blob:/userinfo clients
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplMatchAll = vi.fn(async () => [
+      { url: 'blob:https://app.test/123', focused: true, focus: vi.fn(), postMessage: vi.fn() },
+      { url: 'https://user:pass@app.test/admin/', focused: true, focus: vi.fn(), postMessage: vi.fn() },
+    ]);
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplOpenWindow = vi.fn(async () => null);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        ABETA_PUSH_INCLUDE_UNCONTROLLED: false,
+        addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+        registration: { scope: 'https://app.test/admin/', showNotification: vi.fn(async () => undefined) },
+        clients: { matchAll: tplMatchAll, openWindow: tplOpenWindow },
+      },
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+    const tplPs: Promise<unknown>[] = [];
+    tplListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/home' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+    });
+    await Promise.all(tplPs);
+    expect(tplMatchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: false });
+    expect(tplOpenWindow).toHaveBeenCalledWith('https://app.test/admin/home');
+
+    const fcmSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    );
+    const fcmMatchAll = vi.fn(async () => [
+      { url: 'blob:https://app.test/123', focused: true, focus: vi.fn(), postMessage: vi.fn() },
+    ]);
+    const fcmListeners = new Map<string, (e: unknown) => void>();
+    const fcmOpenWindow = vi.fn(async () => null);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(fcmSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        ABETA_PUSH_INCLUDE_UNCONTROLLED: false,
+        addEventListener: (type: string, fn: (e: unknown) => void) => fcmListeners.set(type, fn),
+        registration: { scope: 'https://app.test/admin/', showNotification: vi.fn(async () => undefined) },
+        clients: { matchAll: fcmMatchAll, openWindow: fcmOpenWindow },
+      },
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({ onBackgroundMessage: () => undefined }),
+      },
+    });
+    const fcmPs: Promise<unknown>[] = [];
+    fcmListeners.get('notificationclick')?.({
+      notification: { data: { clickPath: '/admin/home' }, close: vi.fn() },
+      waitUntil: (p: Promise<unknown>) => fcmPs.push(p),
+    });
+    await Promise.all(fcmPs);
+    expect(fcmMatchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: false });
+    expect(fcmOpenWindow).toHaveBeenCalledWith('https://app.test/admin/home');
   });
 });

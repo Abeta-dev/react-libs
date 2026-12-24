@@ -1,151 +1,54 @@
-import {
-  hasPushControlChars,
-  normalizePushApiOrigin,
-  readPushDeviceMeta,
-  validateSafePushHttpsUrl,
-} from '../idb-meta';
+import { hasPushControlChars, validateStrictHttpsPushEndpoint } from '../scope-url';
 import { urlBase64ToUint8Array } from '../support';
-import type { PushPayload, PushPlatform, PushReceiptInput, PushReceiptStatus } from '../types';
+import type { PushPayload } from '../types';
 import {
   buildAllowedApiOrigins,
+  buildExcludedScopePaths,
   FORBIDDEN_ACTION_KEYS,
-  hasExactOrigin,
-  isClientWithinScope,
-  isOriginPermitted,
-  normalizeSafeRelativePath,
   resolveScopeBasePath,
   sanitizeClickPath,
   sanitizeNotificationAssetUrl,
-  validateStrictHttpsPushEndpoint,
 } from './scope-security';
+import {
+  buildSwNotificationActions,
+  DEFAULT_DEVICE_SYNC_PATH,
+  DEFAULT_FOREGROUND_MESSAGE_TYPE,
+  DEFAULT_RECEIPT_MESSAGE_TYPE,
+  DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+  deliverOrRelayReceipt,
+  rankWindowClients,
+  relayToPrimaryWindowClient,
+  resolveDeviceIdentity,
+  resolveSwEndpoint,
+  syncRotatedSubscription,
+  type AttachWebPushHandlersOptions,
+  type ResolvedSwIdentity,
+  type ServiceWorkerScopeLike,
+  type SwNotificationClickEventLike,
+  type SwPushEventLike,
+  type SwPushSubscriptionChangeEventLike,
+  type SwRelayRuntime,
+  type SwSubscriptionRotatedMessage,
+} from './sw-relay';
 
-export const DEFAULT_FOREGROUND_MESSAGE_TYPE = 'ABETA_PUSH_FOREGROUND';
-export const DEFAULT_RECEIPT_MESSAGE_TYPE = 'ABETA_PUSH_RECEIPT';
-export const DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE = 'ABETA_PUSH_SUBSCRIPTION_ROTATED';
-
-const DEFAULT_RECEIPT_PATH = '/api/v1/push/receipts';
-const DEFAULT_DEVICE_SYNC_PATH = '/api/v1/push/devices';
-
-export interface SwPushReceiptMessage {
-  type: string;
-  receipt: PushReceiptInput;
-}
-
-export interface SwSubscriptionRotatedMessage {
-  type: string;
-  device_id: string;
-  platform: PushPlatform;
-  transport: 'web_vapid';
-  subscription: {
-    endpoint: string;
-    expirationTime?: number | null;
-    keys: {
-      p256dh: string;
-      auth: string;
-    };
-  };
-}
-
-export interface SwWindowClientLike {
-  url: string;
-  focused?: boolean;
-  visibilityState?: string;
-  focus(): Promise<SwWindowClientLike>;
-  navigate?(url: string): Promise<SwWindowClientLike | null>;
-  postMessage(message: unknown): void;
-}
-
-export interface SwClientsLike {
-  matchAll(options?: { type?: string; includeUncontrolled?: boolean }): Promise<SwWindowClientLike[]>;
-  openWindow(url: string): Promise<SwWindowClientLike | null>;
-}
-
-export interface SwRegistrationLike {
-  scope?: string | undefined;
-  showNotification(title: string, options?: NotificationOptions): Promise<void>;
-  pushManager?: {
-    subscribe(options: { userVisibleOnly: boolean; applicationServerKey?: BufferSource }): Promise<PushSubscription>;
-  };
-}
-
-export interface SwPushEventLike {
-  data?: {
-    json(): unknown;
-    text(): string;
-  } | null;
-  waitUntil(promise: Promise<unknown>): void;
-}
-
-export interface SwNotificationClickEventLike {
-  action?: string;
-  notification: {
-    data?: Record<string, unknown>;
-    close(): void;
-  };
-  waitUntil(promise: Promise<unknown>): void;
-}
-
-export interface SwPushSubscriptionChangeEventLike {
-  oldSubscription?:
-    | (PushSubscription & {
-        options?: { applicationServerKey?: BufferSource | null } | undefined;
-      })
-    | null;
-  newSubscription?: PushSubscription | null;
-  waitUntil(promise: Promise<unknown>): void;
-}
-
-export interface ServiceWorkerScopeLike {
-  location?: { origin: string };
-  registration: SwRegistrationLike;
-  clients: SwClientsLike;
-  addEventListener(type: string, listener: (event: unknown) => void): void;
-  removeEventListener?(type: string, listener: (event: unknown) => void): void;
-}
-
-export interface AttachWebPushHandlersOptions {
-  /** Optional default icon URL used when payload omits `iconUrl` (omitted when unspecified). */
-  defaultIcon?: string;
-  /** Optional default monochrome badge URL used on Android status bars (omitted when unspecified). */
-  defaultBadge?: string;
-  /** Default click path when payload omits `clickPath` (default: derived from `registration.scope`, e.g. `/` or `/admin/`). */
-  defaultClickPath?: string;
-  /** Optional `POST /api/v1/push/receipts` URL for non-blocking `keepalive` delivery/click receipts. */
-  receiptEndpoint?: string;
-  /** Optional `PUT /api/v1/push/devices` URL for `pushsubscriptionchange` silent rotation. */
-  deviceSyncEndpoint?: string;
-  /** Optional VAPID public key used when re-subscribing during `pushsubscriptionchange`. */
-  vapidPublicKey?: string;
-  /** Optional non-secret API origin fallback when IndexedDB has no persisted `apiOrigin`. */
-  apiOrigin?: string;
-  /**
-   * Optional allowlist of normalized HTTPS (or loopback HTTP) origins permitted for direct
-   * background Service Worker `fetch` calls. When provided, any `apiOrigin`, `receiptEndpoint`,
-   * or `deviceSyncEndpoint` outside this allowlist fails closed.
-   */
-  allowedApiOrigins?: ReadonlyArray<string> | undefined;
-  /** Fallback device ID used only when IndexedDB has no persisted `deviceId`. */
-  deviceId?: string;
-  /** Fallback platform used only when IndexedDB has no persisted `platform`. */
-  platform?: PushPlatform;
-  /** Optional injectable `IDBFactory` for deterministic unit testing of SW device metadata persistence. */
-  indexedDB?: IDBFactory | null;
-  /** Message type sent via `client.postMessage` for foreground tabs (default: `'ABETA_PUSH_FOREGROUND'`). */
-  foregroundMessageType?: string;
-  /** Message type sent via `client.postMessage` to relay receipts to open Window clients (default: `'ABETA_PUSH_RECEIPT'`). */
-  receiptMessageType?: string;
-  /** Message type sent via `client.postMessage` to relay rotated subscriptions to open Window clients (default: `'ABETA_PUSH_SUBSCRIPTION_ROTATED'`). */
-  subscriptionRotatedMessageType?: string;
-  /**
-   * When `true` (default), relay receipts and rotated subscriptions via `client.postMessage(...)`
-   * to an open Window client so authenticated tabs can send Bearer-authenticated requests,
-   * falling back to direct `fetch` using `apiOrigin` + `vapidPublicKey` from IndexedDB only
-   * when no Window client is open. Set `false` to always issue direct SW `fetch` calls.
-   */
-  preferWindowRelay?: boolean;
-  /** Optional custom `fetch` implementation (defaults to `globalThis.fetch`). */
-  fetchFn?: typeof fetch;
-}
+export {
+  DEFAULT_FOREGROUND_MESSAGE_TYPE,
+  DEFAULT_RECEIPT_MESSAGE_TYPE,
+  DEFAULT_SUBSCRIPTION_ROTATED_MESSAGE_TYPE,
+};
+export type {
+  AttachWebPushHandlersOptions,
+  ServiceWorkerScopeLike,
+  SwClientsLike,
+  SwNotificationClickEventLike,
+  SwPushEventLike,
+  SwPushReceiptMessage,
+  SwPushSubscriptionChangeEventLike,
+  SwRegistrationLike,
+  SwRelayedReceipt,
+  SwSubscriptionRotatedMessage,
+  SwWindowClientLike,
+} from './sw-relay';
 
 function parsePushPayload(event: SwPushEventLike): PushPayload {
   if (!event.data) {
@@ -170,177 +73,33 @@ function parsePushPayload(event: SwPushEventLike): PushPayload {
   }
 }
 
-interface ResolvedSwIdentity {
-  deviceId: string;
-  platform: PushPlatform;
-  vapidPublicKey: string | undefined;
-  apiOrigin: string | undefined;
-}
-
-async function resolveDeviceIdentity(
-  options: AttachWebPushHandlersOptions,
-  runtime: SwRelayRuntime,
-): Promise<ResolvedSwIdentity> {
-  const persisted = await readPushDeviceMeta(options.indexedDB);
-  const candidateOrigin = normalizePushApiOrigin(options.apiOrigin) ?? persisted?.apiOrigin;
-  const apiOrigin = isOriginPermitted(candidateOrigin, runtime.allowedApiOrigins)
-    ? candidateOrigin
-    : undefined;
-  return {
-    deviceId: persisted?.deviceId || options.deviceId || 'sw',
-    platform: persisted?.platform || options.platform || 'web_desktop',
-    vapidPublicKey: options.vapidPublicKey?.trim() || persisted?.vapidPublicKey,
-    apiOrigin,
-  };
-}
-
-function resolveExplicitRelativeEndpoint(
-  trimmed: string,
-  apiOrigin: string | undefined,
-  runtime: SwRelayRuntime,
-): string | undefined {
-  const safePath = normalizeSafeRelativePath(trimmed);
-  if (!safePath) return undefined;
-  if (apiOrigin) {
-    return isOriginPermitted(apiOrigin, runtime.allowedApiOrigins)
-      ? `${apiOrigin}${safePath}`
-      : undefined;
-  }
-  if (runtime.allowedApiOrigins !== null) {
-    const selfOrigin = normalizePushApiOrigin(runtime.origin);
-    return isOriginPermitted(selfOrigin, runtime.allowedApiOrigins) ? safePath : undefined;
-  }
-  return safePath;
-}
-
-function resolveExplicitAbsoluteEndpoint(
-  trimmed: string,
-  runtime: SwRelayRuntime,
-): string | undefined {
-  const safeAbsolute = validateSafePushHttpsUrl(trimmed);
-  if (!safeAbsolute) return undefined;
-  const parsedOrigin = normalizePushApiOrigin(safeAbsolute);
-  return isOriginPermitted(parsedOrigin, runtime.allowedApiOrigins) ? safeAbsolute : undefined;
-}
-
-function resolveSwEndpoint(
-  explicitEndpoint: string | undefined,
-  apiOrigin: string | undefined,
-  defaultPath: string,
-  runtime: SwRelayRuntime,
-): string | undefined {
-  if (explicitEndpoint !== undefined) {
-    if (typeof explicitEndpoint !== 'string' || hasPushControlChars(explicitEndpoint)) {
-      return undefined;
-    }
-    const trimmed = explicitEndpoint.trim();
-    if (!trimmed || trimmed.includes('\\')) return undefined;
-    return trimmed.startsWith('/')
-      ? resolveExplicitRelativeEndpoint(trimmed, apiOrigin, runtime)
-      : resolveExplicitAbsoluteEndpoint(trimmed, runtime);
-  }
-  return apiOrigin && isOriginPermitted(apiOrigin, runtime.allowedApiOrigins)
-    ? `${apiOrigin}${defaultPath}`
-    : undefined;
-}
-
-function rankWindowClients(
-  clients: SwWindowClientLike[],
-  origin: string,
-  scopePath = '/',
-): SwWindowClientLike[] {
-  if (!origin || origin === 'null') return [];
-  const pool = clients.filter(
-    (c) => hasExactOrigin(c.url, origin) && isClientWithinScope(c.url, scopePath),
-  );
-  return [...pool].sort((a, b) => {
-    const scoreA = (a.focused ? 2 : 0) + (a.visibilityState === 'visible' ? 1 : 0);
-    const scoreB = (b.focused ? 2 : 0) + (b.visibilityState === 'visible' ? 1 : 0);
-    return scoreB - scoreA;
-  });
-}
-
-function relayToPrimaryWindowClient(
-  clients: SwWindowClientLike[],
-  origin: string,
-  scopePath: string,
-  message: unknown,
-): boolean {
-  for (const client of rankWindowClients(clients, origin, scopePath)) {
-    try {
-      client.postMessage(message);
-      return true;
-    } catch {
-      // Try next open window client when a client has just closed.
-    }
-  }
-  return false;
-}
-
-function sendKeepaliveReceipt(
-  endpoint: string | undefined,
-  fetchImpl: typeof fetch | undefined,
-  receipt: PushReceiptInput,
-): Promise<void> {
-  if (!endpoint || !receipt.event_id || typeof fetchImpl !== 'function') {
-    return Promise.resolve();
-  }
-  return fetchImpl(endpoint, {
-    method: 'POST',
-    keepalive: true,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(receipt),
-  })
-    .then(() => undefined)
-    .catch(() => undefined);
-}
-
-interface SwRelayRuntime {
-  origin: string;
-  scopePath: string;
-  defaultClickPath: string;
-  defaultIcon: string | undefined;
-  defaultBadge: string | undefined;
-  foregroundMessageType: string;
-  receiptMessageType: string;
-  subscriptionRotatedMessageType: string;
-  preferWindowRelay: boolean;
-  allowedApiOrigins: ReadonlySet<string> | null;
-  fetchImpl: typeof fetch | undefined;
-}
-
-function deliverOrRelayReceipt(
-  clients: SwWindowClientLike[],
-  identity: ResolvedSwIdentity,
-  options: AttachWebPushHandlersOptions,
-  runtime: SwRelayRuntime,
+function buildPushNotificationOptions(
+  payload: PushPayload,
+  clickPath: string,
   eventId: string | undefined,
-  status: PushReceiptStatus,
-): Promise<void> {
-  if (!eventId) return Promise.resolve();
-  const receipt: PushReceiptInput = {
-    event_id: eventId,
-    device_id: identity.deviceId,
-    status,
-    timestamp_epoch_ms: Date.now(),
-  };
-  if (runtime.preferWindowRelay) {
-    const message: SwPushReceiptMessage = {
-      type: runtime.receiptMessageType,
-      receipt,
-    };
-    if (relayToPrimaryWindowClient(clients, runtime.origin, runtime.scopePath, message)) {
-      return Promise.resolve();
-    }
-  }
-  const endpoint = resolveSwEndpoint(
-    options.receiptEndpoint,
-    identity.apiOrigin,
-    DEFAULT_RECEIPT_PATH,
+  runtime: SwRelayRuntime,
+): NotificationOptions & { actions?: Array<{ action: string; title: string }> } {
+  const { actionMap, swActions } = buildSwNotificationActions(
+    payload.actions,
+    clickPath,
     runtime,
   );
-  return sendKeepaliveReceipt(endpoint, runtime.fetchImpl, receipt);
+  const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
+  const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;
+
+  return {
+    body: payload.body,
+    ...(icon ? { icon } : {}),
+    ...(badge ? { badge } : {}),
+    ...(payload.tag ? { tag: payload.tag } : {}),
+    data: {
+      clickPath,
+      actionMap,
+      ...(eventId ? { eventId } : {}),
+      ...(payload.category ? { category: payload.category } : {}),
+    },
+    ...(swActions.length > 0 ? { actions: swActions } : {}),
+  };
 }
 
 function createPushHandler(
@@ -355,18 +114,28 @@ function createPushHandler(
       payload.clickPath ?? payload.click_path,
       runtime.origin,
       runtime.defaultClickPath,
+      runtime.scopePath,
     );
     const eventId = payload.notificationId ?? payload.event_id;
 
     const work = (async () => {
       const [clients, identity] = await Promise.all([
-        swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        swSelf.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: runtime.includeUncontrolled,
+        }),
         resolveDeviceIdentity(options, runtime),
       ]);
-      for (const client of rankWindowClients(clients, runtime.origin, runtime.scopePath)) {
+      for (const client of rankWindowClients(
+        clients,
+        runtime.origin,
+        runtime.scopePath,
+        runtime.excludeScopePaths,
+      )) {
         try {
           client.postMessage({
             type: runtime.foregroundMessageType,
+            scopePath: runtime.scopePath,
             payload: { ...payload, clickPath },
           });
         } catch {
@@ -374,46 +143,17 @@ function createPushHandler(
         }
       }
 
-      const navWithBadge = (globalThis as { navigator?: { setAppBadge?: (n?: number) => Promise<void> } }).navigator;
-      if (typeof payload.badgeCount === 'number' && typeof navWithBadge?.setAppBadge === 'function') {
+      const navWithBadge = (
+        globalThis as { navigator?: { setAppBadge?: (n?: number) => Promise<void> } }
+      ).navigator;
+      if (
+        typeof payload.badgeCount === 'number' &&
+        typeof navWithBadge?.setAppBadge === 'function'
+      ) {
         await navWithBadge.setAppBadge(payload.badgeCount).catch(() => undefined);
       }
 
-      const actionMap: Record<string, string> = {};
-      const swActions = (payload.actions ?? []).slice(0, 2).map((act) => {
-        const safePath = sanitizeClickPath(
-          act.clickPath ?? act.click_path ?? clickPath,
-          runtime.origin,
-          runtime.defaultClickPath,
-        );
-        if (typeof act.action === 'string' && act.action && !FORBIDDEN_ACTION_KEYS.has(act.action)) {
-          Object.defineProperty(actionMap, act.action, {
-            value: safePath,
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
-        }
-        return { action: act.action, title: act.title };
-      });
-
-      const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
-      const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;
-
-      const notifOptions: NotificationOptions & { actions?: Array<{ action: string; title: string }> } = {
-        body: payload.body,
-        ...(icon ? { icon } : {}),
-        ...(badge ? { badge } : {}),
-        ...(payload.tag ? { tag: payload.tag } : {}),
-        data: {
-          clickPath,
-          actionMap,
-          ...(eventId ? { eventId } : {}),
-          ...(payload.category ? { category: payload.category } : {}),
-        },
-        ...(swActions.length > 0 ? { actions: swActions } : {}),
-      };
-
+      const notifOptions = buildPushNotificationOptions(payload, clickPath, eventId, runtime);
       await Promise.all([
         swSelf.registration.showNotification(payload.title, notifOptions),
         deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'delivered'),
@@ -444,28 +184,48 @@ function createNotificationClickHandler(
         ? actionDesc.value
         : (data['clickPath'] as string | undefined);
     const safeOrigin = runtime.origin && runtime.origin !== 'null' ? runtime.origin : '';
-    const targetPath = sanitizeClickPath(selectedRaw, safeOrigin, runtime.defaultClickPath);
+    const targetPath = sanitizeClickPath(
+      selectedRaw,
+      safeOrigin,
+      runtime.defaultClickPath,
+      runtime.scopePath,
+    );
     const targetUrl = safeOrigin ? `${safeOrigin}${targetPath}` : targetPath;
     const eventId = data['eventId'] as string | undefined;
 
     const work = (async () => {
-      const [clients, identity] = await Promise.all([
-        swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true }),
-        resolveDeviceIdentity(options, runtime),
-      ]);
-      await deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'clicked');
-      for (const client of rankWindowClients(clients, runtime.origin, runtime.scopePath)) {
-        try {
-          await client.focus();
-        } catch {
-          continue;
+      const clients = await swSelf.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: runtime.includeUncontrolled,
+      });
+
+      const focusOrOpen = async () => {
+        for (const client of rankWindowClients(
+          clients,
+          runtime.origin,
+          runtime.scopePath,
+          runtime.excludeScopePaths,
+        )) {
+          try {
+            await client.focus();
+          } catch {
+            continue;
+          }
+          if (typeof client.navigate === 'function' && client.url !== targetUrl) {
+            await client.navigate(targetUrl).catch(() => undefined);
+          }
+          return;
         }
-        if (typeof client.navigate === 'function' && client.url !== targetUrl) {
-          await client.navigate(targetUrl).catch(() => undefined);
-        }
-        return;
-      }
-      await swSelf.clients.openWindow(targetUrl);
+        await swSelf.clients.openWindow(targetUrl);
+      };
+
+      const receiptWork = async () => {
+        if (!eventId) return;
+        const identity = await resolveDeviceIdentity(options, runtime);
+        await deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'clicked');
+      };
+
+      await Promise.all([focusOrOpen(), receiptWork()]);
     })();
 
     event.waitUntil(work);
@@ -526,7 +286,10 @@ function createSubscriptionChangeHandler(
     const event = rawEvent as SwPushSubscriptionChangeEventLike;
     const work = (async () => {
       const [clients, identity] = await Promise.all([
-        swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        swSelf.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: runtime.includeUncontrolled,
+        }),
         resolveDeviceIdentity(options, runtime),
       ]);
       const nextSub = await resolveNextPushSubscription(swSelf, event, identity);
@@ -538,37 +301,32 @@ function createSubscriptionChangeHandler(
       if (runtime.preferWindowRelay) {
         const message: SwSubscriptionRotatedMessage = {
           type: runtime.subscriptionRotatedMessageType,
-          device_id: identity.deviceId,
+          scopePath: runtime.scopePath,
+          ...(identity.deviceId ? { device_id: identity.deviceId } : {}),
           platform: identity.platform,
           transport: 'web_vapid',
           subscription,
         };
-        if (relayToPrimaryWindowClient(clients, runtime.origin, runtime.scopePath, message)) {
+        if (relayToPrimaryWindowClient(clients, runtime, message)) {
           return;
         }
       }
 
+      // Never issue a direct background PUT /devices without an authentic persisted deviceId
       const syncEndpoint = resolveSwEndpoint(
         options.deviceSyncEndpoint,
+        identity.apiBaseUrl,
         identity.apiOrigin,
         DEFAULT_DEVICE_SYNC_PATH,
         runtime,
       );
-      if (!syncEndpoint || typeof runtime.fetchImpl !== 'function') {
-        return;
-      }
-      await runtime.fetchImpl(syncEndpoint, {
-        method: 'PUT',
-        keepalive: true,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          device_id: identity.deviceId,
-          platform: identity.platform,
-          transport: 'web_vapid',
-          subscription,
-        }),
-      }).catch(() => undefined);
+      await syncRotatedSubscription(
+        syncEndpoint,
+        runtime.fetchImpl,
+        identity.deviceId,
+        identity.platform,
+        subscription,
+      );
     })();
 
     event.waitUntil(work);
@@ -577,13 +335,15 @@ function createSubscriptionChangeHandler(
 
 /**
  * Attaches hardened `push`, `notificationclick`, and `pushsubscriptionchange` listeners
- * inside a browser Service Worker (`ServiceWorkerGlobalScope`), reading persisted
- * `deviceId`, `platform`, `vapidPublicKey`, and `apiOrigin` metadata from IndexedDB.
+ * inside a browser Service Worker (`ServiceWorkerGlobalScope`), reading scope-partitioned
+ * `deviceId`, `platform`, `vapidPublicKey`, `apiOrigin`, and `apiBaseUrl` metadata from
+ * IndexedDB.
  *
  * When open Window clients exist, relays `ABETA_PUSH_RECEIPT` and
- * `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages via `client.postMessage(...)` so authenticated
- * foreground tabs can flush requests with Bearer headers, falling back to direct `fetch`
- * using `apiOrigin` + `vapidPublicKey` from IndexedDB when no Window client is open.
+ * `ABETA_PUSH_SUBSCRIPTION_ROTATED` messages (tagged with `scopePath`) via
+ * `client.postMessage(...)` so authenticated foreground tabs can flush requests with Bearer
+ * headers, falling back to direct `fetch` using `apiBaseUrl` / `apiOrigin` + `vapidPublicKey`
+ * from IndexedDB when no Window client is open.
  *
  * Returns a detach function for deterministic unit testing.
  */
@@ -593,9 +353,10 @@ export function attachWebPushHandlers(
 ): () => void {
   const origin = swSelf.location?.origin ?? '';
   const scopePath = resolveScopeBasePath(swSelf.registration?.scope);
+  const excludeScopePaths = buildExcludedScopePaths(options.excludeScopePaths);
   const defaultClickPath =
     options.defaultClickPath !== undefined
-      ? sanitizeClickPath(options.defaultClickPath, origin, scopePath)
+      ? sanitizeClickPath(options.defaultClickPath, origin, scopePath, scopePath)
       : scopePath;
   const defaultIcon = sanitizeNotificationAssetUrl(options.defaultIcon);
   const defaultBadge = sanitizeNotificationAssetUrl(options.defaultBadge);
@@ -603,6 +364,8 @@ export function attachWebPushHandlers(
   const runtime: SwRelayRuntime = {
     origin,
     scopePath,
+    excludeScopePaths,
+    includeUncontrolled: options.includeUncontrolled ?? true,
     defaultClickPath,
     defaultIcon,
     defaultBadge,

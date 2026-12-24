@@ -21,6 +21,8 @@ export interface VitePluginContextLike {
   readonly meta?:
     | {
         readonly rolldownVersion?: string | undefined;
+        readonly rollupVersion?: string | undefined;
+        readonly viteVersion?: string | undefined;
       }
     | undefined;
 }
@@ -65,6 +67,11 @@ export interface ViteBuildOptionsLike {
       warning: TWarning,
       defaultHandler: (warning: TWarning) => void,
     ) => void;
+    onLog?: <TLevel extends string, TLog extends ViteLogLike>(
+      level: TLevel,
+      log: TLog,
+      defaultHandler: (level: TLevel, log: TLog) => void,
+    ) => void;
   };
   rolldownOptions?: {
     onLog?: <TLevel extends string, TLog extends ViteLogLike>(
@@ -76,6 +83,10 @@ export interface ViteBuildOptionsLike {
 }
 
 export interface ViteUserConfigLike {
+  build?: ViteBuildOptionsLike;
+}
+
+export interface ViteEnvironmentOptionsLike {
   build?: ViteBuildOptionsLike;
 }
 
@@ -106,13 +117,20 @@ export interface AbetaVitePluginOptions {
   suppressUseClientWarnings?: boolean | undefined;
 }
 
+export type VitePluginHookContext = VitePluginContextLike | AbetaVitePlugin | void;
+
 export interface AbetaVitePlugin {
   readonly name: string;
   readonly enforce?: "post";
   config(
-    this: VitePluginContextLike | void,
+    this: VitePluginHookContext,
     userConfig?: ViteUserConfigInputLike,
   ): ViteUserConfigLike;
+  configEnvironment(
+    this: VitePluginHookContext,
+    name?: string,
+    envConfig?: ViteUserConfigInputLike,
+  ): ViteEnvironmentOptionsLike;
 }
 
 /**
@@ -213,12 +231,93 @@ export function createUseClientOnLog(
   };
 }
 
+const WRAPPED_HANDLERS = new WeakSet<object>();
+
+type OutputOnWarn = NonNullable<
+  NonNullable<ViteBuildOptionsLike["rollupOptions"]>["onwarn"]
+>;
+type OutputOnLog = NonNullable<
+  NonNullable<ViteBuildOptionsLike["rolldownOptions"]>["onLog"]
+>;
+
+function wrapOutputOnWarn(previousOnWarn: ViteInputOnWarn | undefined): OutputOnWarn {
+  if (previousOnWarn && WRAPPED_HANDLERS.has(previousOnWarn)) {
+    return previousOnWarn as unknown as OutputOnWarn;
+  }
+  const chainedOnWarn = createUseClientOnWarn(previousOnWarn);
+  const wrapped: OutputOnWarn = (warning, defaultHandler) => {
+    chainedOnWarn(
+      warning as ViteConfigLogInput,
+      defaultHandler as (warning: unknown) => void,
+    );
+  };
+  WRAPPED_HANDLERS.add(wrapped);
+  return wrapped;
+}
+
+function wrapOutputOnLog(previousOnLog: ViteInputOnLog | undefined): OutputOnLog {
+  if (previousOnLog && WRAPPED_HANDLERS.has(previousOnLog)) {
+    return previousOnLog as unknown as OutputOnLog;
+  }
+  const chainedOnLog = createUseClientOnLog(previousOnLog);
+  const wrapped: OutputOnLog = (level, log, defaultHandler) => {
+    chainedOnLog(
+      level as ViteConfigLogLevel,
+      log as ViteConfigLogInput,
+      defaultHandler as (level: string, log: unknown) => void,
+    );
+  };
+  WRAPPED_HANDLERS.add(wrapped);
+  return wrapped;
+}
+
+function hasRolldownVersion(ctx: VitePluginHookContext): boolean {
+  if (!ctx || typeof ctx !== "object" || !("meta" in ctx)) {
+    return false;
+  }
+  const version = ctx.meta?.rolldownVersion;
+  return typeof version === "string" && version.length > 0;
+}
+
+function buildUseClientConfigPatch(
+  ctx: VitePluginHookContext,
+  config: ViteUserConfigInputLike | undefined,
+): ViteUserConfigLike {
+  if (hasRolldownVersion(ctx)) {
+    const previousOnLog =
+      config?.build?.rolldownOptions?.onLog ??
+      config?.build?.rollupOptions?.onLog;
+
+    return {
+      build: {
+        rolldownOptions: {
+          onLog: wrapOutputOnLog(previousOnLog),
+        },
+      },
+    };
+  }
+
+  const previousOnWarn = config?.build?.rollupOptions?.onwarn;
+  const previousRollupOnLog = config?.build?.rollupOptions?.onLog;
+
+  return {
+    build: {
+      rollupOptions: {
+        onwarn: wrapOutputOnWarn(previousOnWarn),
+        ...(previousRollupOnLog ? { onLog: wrapOutputOnLog(previousRollupOnLog) } : {}),
+      },
+    },
+  };
+}
+
 /**
  * Zero-dependency Vite 5/6/7/8 plugin that configures
  * `build.rolldownOptions.onLog` on Vite 8 (Rolldown) or
- * `build.rollupOptions.onwarn` on Vite 5/6/7 (Rollup) to silence benign React
- * client-boundary directive warnings while chaining any existing user-defined
- * or earlier plugin handlers.
+ * `build.rollupOptions.onwarn` (and `build.rollupOptions.onLog` when configured)
+ * on Vite 5/6/7 (Rollup), across both root `config` and per-environment
+ * `configEnvironment` (Vite 6/7/8 Environment API / SSR builds), to silence
+ * benign React client-boundary directive warnings while chaining any existing
+ * user-defined or earlier plugin handlers.
  */
 export function abetaVitePlugin(options?: AbetaVitePluginOptions): AbetaVitePlugin {
   const suppressUseClientWarnings = options?.suppressUseClientWarnings ?? true;
@@ -227,53 +326,23 @@ export function abetaVitePlugin(options?: AbetaVitePluginOptions): AbetaVitePlug
     name: "@abeta.dev/core:vite",
     enforce: "post",
     config(
-      this: VitePluginContextLike | void,
+      this: VitePluginHookContext,
       userConfig?: ViteUserConfigInputLike,
     ): ViteUserConfigLike {
       if (!suppressUseClientWarnings) {
         return {};
       }
-
-      const isRolldown =
-        typeof this?.meta?.rolldownVersion === "string" &&
-        this.meta.rolldownVersion.length > 0;
-
-      if (isRolldown) {
-        const previousOnLog =
-          userConfig?.build?.rolldownOptions?.onLog ??
-          userConfig?.build?.rollupOptions?.onLog;
-        const chainedOnLog = createUseClientOnLog(previousOnLog);
-
-        return {
-          build: {
-            rolldownOptions: {
-              onLog: (level, log, defaultHandler) => {
-                chainedOnLog(
-                  level as ViteConfigLogLevel,
-                  log as ViteConfigLogInput,
-                  defaultHandler as (level: string, log: unknown) => void,
-                );
-              },
-            },
-          },
-        };
+      return buildUseClientConfigPatch(this, userConfig);
+    },
+    configEnvironment(
+      this: VitePluginHookContext,
+      _name?: string,
+      envConfig?: ViteUserConfigInputLike,
+    ): ViteEnvironmentOptionsLike {
+      if (!suppressUseClientWarnings) {
+        return {};
       }
-
-      const previousOnWarn = userConfig?.build?.rollupOptions?.onwarn;
-      const chainedOnWarn = createUseClientOnWarn(previousOnWarn);
-
-      return {
-        build: {
-          rollupOptions: {
-            onwarn: (warning, defaultHandler) => {
-              chainedOnWarn(
-                warning as ViteConfigLogInput,
-                defaultHandler as (warning: unknown) => void,
-              );
-            },
-          },
-        },
-      };
+      return buildUseClientConfigPatch(this, envConfig);
     },
   };
 }

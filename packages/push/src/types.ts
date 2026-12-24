@@ -196,6 +196,10 @@ export interface PushAdapterSubscription {
 
 export interface PushAdapter {
   readonly transport: PushTransport;
+  /** Optional normalized Service Worker registration scope (e.g. `'/'` or `'/admin/'`). */
+  readonly scope?: string | undefined;
+  /** Optional Service Worker script URL registered by this adapter (e.g. `'/admin/sw.js'`). */
+  readonly serviceWorkerUrl?: string | undefined;
   getExistingSubscription(): Promise<PushAdapterSubscription | null>;
   subscribe(vapidPublicKey?: string): Promise<PushAdapterSubscription>;
   unsubscribe(): Promise<void>;
@@ -285,12 +289,24 @@ export interface PushClientOptions {
   deviceIdStorageKey?: string;
   broadcastChannelName?: string;
   /**
+   * Optional Service Worker scope path (e.g. `"/admin/"`) used to partition IndexedDB
+   * metadata keys and validate relayed Service Worker messages. Defaults to `adapter.scope`
+   * (or `"/"` when omitted).
+   */
+  scope?: string | undefined;
+  /**
    * Optional non-secret API origin (e.g. `"https://api.example.com"`) persisted alongside
    * `deviceId`, `platform`, and `vapidPublicKey` in `abeta_push_meta` IndexedDB for
    * background Service Worker receipt/rotation fallback when no window client is open.
    * Derived automatically from `transport.getStreamUrl()` when omitted and absolute.
    */
   apiOrigin?: string | undefined;
+  /**
+   * Optional non-secret BFF API base URL preserving any subpath prefix (e.g.
+   * `"https://app.example.com/api/admin"` or `"/api/admin"`) for background Service Worker
+   * fallback requests. Derived automatically from `transport.getStreamUrl()` when omitted.
+   */
+  apiBaseUrl?: string | undefined;
   /**
    * Automatically listen for `ABETA_PUSH_RECEIPT` and `ABETA_PUSH_SUBSCRIPTION_ROTATED`
    * messages posted by the Service Worker so foreground tabs flush receipts and rotated

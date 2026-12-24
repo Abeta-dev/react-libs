@@ -3,9 +3,11 @@
 import * as React from "react"
 
 import { useIsMobile } from "../hooks/use-mobile"
+import { getSharedContext } from "../internal/shared-context"
 import { cn } from "../lib/utils"
 import { TooltipProvider } from "../overlays/tooltip"
 
+const SIDEBAR_CONTEXT_KEY = Symbol.for("@abeta.dev/ui/sidebar-context")
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_PATH = "/"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -22,16 +24,12 @@ function isHttpsOrigin(): boolean {
   return typeof window !== "undefined" && window.location?.protocol === "https:"
 }
 
-function sanitizeCookieName(name?: string): string {
-  if (
-    typeof name !== "string" ||
-    name.length === 0 ||
-    name.length > MAX_COOKIE_NAME_LENGTH ||
-    !RFC6265_COOKIE_NAME_PATTERN.test(name)
-  ) {
-    return SIDEBAR_COOKIE_NAME
-  }
-  return name
+function isValidCookieName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name.length <= MAX_COOKIE_NAME_LENGTH &&
+    RFC6265_COOKIE_NAME_PATTERN.test(name)
+  )
 }
 
 function hasUnsafeCookiePathChar(path: string): boolean {
@@ -51,39 +49,54 @@ function hasUnsafeCookiePathChar(path: string): boolean {
   return false
 }
 
-function sanitizeCookiePath(path?: string): string {
-  if (
-    typeof path !== "string" ||
-    !path.startsWith("/") ||
-    path.length > MAX_COOKIE_PATH_LENGTH ||
-    hasUnsafeCookiePathChar(path) ||
-    path.includes("//") ||
-    COOKIE_PATH_DOT_SEGMENT_PATTERN.test(path)
-  ) {
-    return SIDEBAR_COOKIE_PATH
-  }
-  return path
+function isValidCookiePath(path: string): boolean {
+  return (
+    path.startsWith("/") &&
+    path.length <= MAX_COOKIE_PATH_LENGTH &&
+    !hasUnsafeCookiePathChar(path) &&
+    !path.includes("//") &&
+    !COOKIE_PATH_DOT_SEGMENT_PATTERN.test(path)
+  )
 }
+
+type ResolvedSidebarCookieConfig =
+  | { valid: true; name: string; path: string }
+  | { valid: false; reason: string }
 
 function resolveSidebarCookieConfig(
   cookieName?: string,
   cookiePath?: string
-): { name: string; path: string } {
-  const sanitizedName = sanitizeCookieName(cookieName)
-  const resolvedPath = sanitizeCookiePath(cookiePath)
-  const isHttps = isHttpsOrigin()
-  const lowerName = sanitizedName.toLowerCase()
-
-  let resolvedName = sanitizedName
-  if (lowerName.startsWith("__host-")) {
-    if (!isHttps || resolvedPath !== SIDEBAR_COOKIE_PATH) {
-      resolvedName = SIDEBAR_COOKIE_NAME
-    }
-  } else if (lowerName.startsWith("__secure-") && !isHttps) {
-    resolvedName = SIDEBAR_COOKIE_NAME
+): ResolvedSidebarCookieConfig {
+  const name = cookieName ?? SIDEBAR_COOKIE_NAME
+  if (typeof name !== "string" || !isValidCookieName(name)) {
+    return { valid: false, reason: "Invalid cookieName." }
   }
+  const path = cookiePath ?? SIDEBAR_COOKIE_PATH
+  if (typeof path !== "string" || !isValidCookiePath(path)) {
+    return { valid: false, reason: "Invalid cookiePath." }
+  }
+  const hasWin = typeof window !== "undefined"
+  const https = isHttpsOrigin()
+  const lower = name.toLowerCase()
+  if (lower.startsWith("__host-") && (path !== SIDEBAR_COOKIE_PATH || (hasWin && !https))) {
+    return { valid: false, reason: '__Host- requires HTTPS and path="/".' }
+  }
+  if (lower.startsWith("__secure-") && hasWin && !https) {
+    return { valid: false, reason: "__Secure- requires HTTPS." }
+  }
+  return { valid: true, name, path }
+}
 
-  return { name: resolvedName, path: resolvedPath }
+function warnDevInvalidSidebarCookie(reason: string): void {
+  if (
+    typeof process !== "undefined" &&
+    process !== null &&
+    typeof process.env === "object" &&
+    process.env !== null &&
+    process.env.NODE_ENV !== "production"
+  ) {
+    console.warn(`[SidebarProvider] ${reason} Skipping cookie write.`)
+  }
 }
 
 function parseSidebarCookieBoolean(value: string | undefined): boolean | undefined {
@@ -135,7 +148,10 @@ export type SidebarContextProps = {
   toggleSidebar: () => void
 }
 
-const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarContext = getSharedContext<SidebarContextProps | null>(
+  SIDEBAR_CONTEXT_KEY,
+  null
+)
 
 export function useSidebar() {
   const context = React.useContext(SidebarContext)
@@ -149,28 +165,29 @@ export function useSidebar() {
 /**
  * Props for the {@link SidebarProvider} component.
  *
- * In SSR frameworks (like Next.js App Router), `defaultOpen` must be set from the server-read cookie
- * (`cookies().get('sidebar_state')` or your custom `cookieName`) to avoid hydration mismatch if the
- * cookie state differs from the default.
+ * Initial state always starts from `defaultOpen` for zero-mismatch React 19 SSR hydration and
+ * syncs persisted cookie state inside `useEffect`. In SSR frameworks (like Next.js App Router),
+ * pass server-read cookie state into `defaultOpen` (`cookies().get('sidebar_state')` or your
+ * custom `cookieName`) to avoid a post-hydration layout shift.
  */
 export interface SidebarProviderProps extends React.ComponentProps<"div"> {
   /**
    * Initial open state of the sidebar.
    *
-   * In SSR frameworks (like Next.js App Router), `defaultOpen` must be set from the server-read cookie
-   * (`cookies().get('sidebar_state')` or your custom `cookieName`) to avoid hydration mismatch if the
-   * cookie state differs from the default.
+   * Initial state always starts from `defaultOpen` during SSR and client hydration (syncing
+   * `document.cookie` post-hydration in `useEffect`). Pass the server-read cookie value here in
+   * SSR apps to prevent post-hydration visual shift.
    *
    * @default true
    */
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  defaultOpen?: boolean | undefined
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
   /**
    * Optional cookie name used to persist sidebar open state across reloads.
    * Accepts RFC 6265 token characters up to 128 chars. Enforces RFC 6265bis prefix invariants
-   * (`__Host-` requires HTTPS and `path="/"`; `__Secure-` requires HTTPS); invalid values fall
-   * back to `"sidebar_state"`.
+   * (`__Host-` requires HTTPS and `path="/"`; `__Secure-` requires HTTPS); invalid values emit
+   * a development warning and skip cookie persistence rather than falling back to `"sidebar_state"`.
    *
    * @default "sidebar_state"
    */
@@ -178,7 +195,8 @@ export interface SidebarProviderProps extends React.ComponentProps<"div"> {
   /**
    * Optional cookie `path` attribute scoping where sidebar state is persisted (e.g. `"/admin"`).
    * Must start with `"/"`, use printable US-ASCII (`0x21..0x7E`), and exclude `;`, `?`, `#`, `\`,
-   * `//`, and dot-segments (`.` / `..`) up to 256 chars; invalid values fall back to `"/"`.
+   * `//`, and dot-segments (`.` / `..`) up to 256 chars; invalid values emit a development warning
+   * and skip cookie persistence rather than widening scope to `"/"`.
    * `; Secure` is automatically appended when running over `https:`.
    *
    * @default "/"
@@ -189,9 +207,9 @@ export interface SidebarProviderProps extends React.ComponentProps<"div"> {
 /**
  * State provider for the Sidebar component and context.
  *
- * In SSR frameworks (like Next.js App Router), `defaultOpen` must be set from the server-read cookie
- * (`cookies().get('sidebar_state')` or your custom `cookieName`) to avoid hydration mismatch if the
- * cookie state differs from the default.
+ * Initializes from `defaultOpen` during SSR and client hydration (syncing `document.cookie`
+ * inside `useEffect`) so React 19 hydration never mismatches when a pre-populated browser cookie
+ * differs from `defaultOpen`.
  */
 export const SidebarProvider = React.forwardRef<
   HTMLDivElement,
@@ -212,16 +230,14 @@ export const SidebarProvider = React.forwardRef<
 ) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
-  const { name: resolvedCookieName, path: resolvedCookiePath } =
-    resolveSidebarCookieConfig(cookieName, cookiePath)
+  const cookieConfig = resolveSidebarCookieConfig(cookieName, cookiePath)
+  const resolvedCookieName = cookieConfig.valid ? cookieConfig.name : null
+  const resolvedCookiePath = cookieConfig.valid ? cookieConfig.path : null
+  const invalidCookieReason = cookieConfig.valid ? null : cookieConfig.reason
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
-  // Initial state reads cookie immediately to avoid post-paint SSR/client flash.
-  const [_open, _setOpen] = React.useState(() => {
-    const parsed = parseSidebarCookieBoolean(readCookieValue(resolvedCookieName))
-    return parsed ?? defaultOpen
-  })
+  // Initialize strictly from `defaultOpen` (zero synchronous `document.cookie` read during render)
+  // so SSR and React 19 `hydrateRoot` match 100%, then sync persisted cookie state in `useEffect`.
+  const [_open, _setOpen] = React.useState(defaultOpen)
   const open = openProp ?? _open
   const openRef = React.useRef(open)
   const prevCookieNameRef = React.useRef(resolvedCookieName)
@@ -230,10 +246,22 @@ export const SidebarProvider = React.forwardRef<
     openRef.current = open
   }, [open])
 
-  // Client-side fallback: synchronize state if cookie was updated externally or cookieName changed
+  React.useEffect(() => {
+    if (invalidCookieReason) {
+      warnDevInvalidSidebarCookie(invalidCookieReason)
+    }
+  }, [invalidCookieReason])
+
+  // Client-side post-hydration cookie synchronization (also reacts when `cookieName` changes)
   React.useEffect(() => {
     const cookieNameChanged = prevCookieNameRef.current !== resolvedCookieName
     prevCookieNameRef.current = resolvedCookieName
+    if (!resolvedCookieName) {
+      if (cookieNameChanged) {
+        _setOpen((prev) => (prev !== defaultOpen ? defaultOpen : prev))
+      }
+      return
+    }
     const parsed = parseSidebarCookieBoolean(readCookieValue(resolvedCookieName))
     if (parsed !== undefined) {
       _setOpen((prev) => (prev !== parsed ? parsed : prev))
@@ -252,7 +280,9 @@ export const SidebarProvider = React.forwardRef<
       } else {
         _setOpen(openState)
       }
-      writeSidebarCookie(resolvedCookieName, openState, resolvedCookiePath)
+      if (resolvedCookieName && resolvedCookiePath) {
+        writeSidebarCookie(resolvedCookieName, openState, resolvedCookiePath)
+      }
     },
     [setOpenProp, openProp, resolvedCookieName, resolvedCookiePath]
   )
