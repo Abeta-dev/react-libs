@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import axe from "axe-core";
 import { InfoTip } from "../overlays/info-tip";
+import { ResponsiveDialog } from "../overlays/responsive-dialog";
 import { Chip, ChipGroup } from "../forms/chip";
 import { NativeSelect } from "../forms/native-select";
 import { CountdownUndoToast } from "../feedback/countdown-undo-toast";
@@ -391,6 +392,56 @@ describe("Secondary UI Leaf Primitives", () => {
         Object.defineProperty(window, "innerHeight", { configurable: true, value: origInnerHeight });
         Object.defineProperty(window, "innerWidth", { configurable: true, value: origInnerWidth });
         document.removeEventListener("keydown", parentDocEscHandler);
+      }
+    });
+
+    it("dismisses InfoTip (both portal and inline) before enclosing ResponsiveDialog on first Escape, then closes ResponsiveDialog on second Escape", () => {
+      for (const portalMode of [true, false] as const) {
+        const onDialogOpenChange = vi.fn();
+
+        function DialogWithInfoTip() {
+          const [open, setOpen] = React.useState(true);
+          return (
+            <ResponsiveDialog
+              open={open}
+              onOpenChange={(next) => {
+                onDialogOpenChange(next);
+                setOpen(next);
+              }}
+              title={`Tax Settings (portal=${String(portalMode)})`}
+            >
+              <InfoTip
+                portal={portalMode}
+                ariaLabel={`Dialog tip ${String(portalMode)}`}
+                content={`Nested help content (${String(portalMode)})`}
+              />
+            </ResponsiveDialog>
+          );
+        }
+
+        // ResponsiveDialog mounts open FIRST (attaching useFocusTrap window capture listener #1),
+        // THEN user opens InfoTip inside it (attaching listener #2 + LIFO overlay handler).
+        const { unmount } = render(<DialogWithInfoTip />);
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+        const tipTrigger = screen.getByRole("button", { name: `Dialog tip ${String(portalMode)}` });
+        fireEvent.click(tipTrigger);
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+        // First Escape MUST close ONLY InfoTip and keep ResponsiveDialog open
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+        expect(onDialogOpenChange).not.toHaveBeenCalled();
+
+        // Second Escape closes ResponsiveDialog cleanly
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(onDialogOpenChange).toHaveBeenCalledTimes(1);
+        expect(onDialogOpenChange).toHaveBeenCalledWith(false);
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+        unmount();
       }
     });
   });

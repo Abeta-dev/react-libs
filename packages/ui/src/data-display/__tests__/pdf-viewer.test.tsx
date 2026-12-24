@@ -1192,29 +1192,34 @@ describe('PdfViewer Component', () => {
 
     // PdfViewer also respects isLoadingEngine={true} while dynamic engine is pending
     // and must NOT mutate react-pdf's global singleton workerSrc while isLoadingEngine is true
-    mockedPdfjs.GlobalWorkerOptions.workerSrc = '/untouched-global.worker.mjs';
-    const { rerender: rerenderViewer, unmount } = render(
-      <PdfViewer file="test.pdf" workerSrc="/dynamic-only.worker.mjs" isLoadingEngine />
-    );
-    expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
-    expect(screen.queryByTestId('pdf-document')).not.toBeInTheDocument();
-    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
+    const prevWorkerSrc = mockedPdfjs.GlobalWorkerOptions.workerSrc;
+    try {
+      mockedPdfjs.GlobalWorkerOptions.workerSrc = '/untouched-global.worker.mjs';
+      const { rerender: rerenderViewer, unmount } = render(
+        <PdfViewer file="test.pdf" workerSrc="/dynamic-only.worker.mjs" isLoadingEngine />
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
+      expect(screen.queryByTestId('pdf-document')).not.toBeInTheDocument();
+      expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
 
-    // Once dynamic pdfjsLib resolves, workerSrc is configured on pdfjsLib without touching react-pdf's singleton
-    rerenderViewer(
-      <PdfViewer
-        file="test.pdf"
-        workerSrc="/dynamic-only.worker.mjs"
-        pdfjsLib={resolvedPdfjs}
-        isLoadingEngine={false}
-      />
-    );
-    await waitFor(() => {
-      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
-    });
-    expect(resolvedPdfjs.GlobalWorkerOptions?.workerSrc).toBe('/dynamic-only.worker.mjs');
-    expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
-    unmount();
+      // Once dynamic pdfjsLib resolves, workerSrc is configured on pdfjsLib without touching react-pdf's singleton
+      rerenderViewer(
+        <PdfViewer
+          file="test.pdf"
+          workerSrc="/dynamic-only.worker.mjs"
+          pdfjsLib={resolvedPdfjs}
+          isLoadingEngine={false}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+      });
+      expect(resolvedPdfjs.GlobalWorkerOptions?.workerSrc).toBe('/dynamic-only.worker.mjs');
+      expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
+      unmount();
+    } finally {
+      mockedPdfjs.GlobalWorkerOptions.workerSrc = prevWorkerSrc;
+    }
   });
 
   it('rejects unsafe PDF URLs upfront even while isLoadingEngine={true}, guards non-finite/non-positive scales, and preserves forced-colors outlines on controls', async () => {

@@ -346,7 +346,11 @@ export function safeOAuthRedirectUrl(
     if (parsed.username || parsed.password) {
       return null;
     }
-    if (parsed.hostname.startsWith(".") || parsed.hostname.endsWith(".")) {
+    if (
+      parsed.hostname.startsWith(".") ||
+      parsed.hostname.endsWith(".") ||
+      parsed.hostname.includes("..")
+    ) {
       return null;
     }
     const hostname = normalizeAllowedHost(parsed.hostname);

@@ -2189,6 +2189,12 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     expect(safeOAuthRedirectUrl("https://.accounts.example.com/callback", allowed)).toBeNull();
     expect(safeOAuthRedirectUrl("https://accounts.example.com./callback", allowed)).toBeNull();
     expect(safeOAuthRedirectUrl("https://accounts.example.com../callback", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts..example.com/cb", allowed)).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://accounts..example.com/cb", allowed, {
+        allowSubdomains: false,
+      })
+    ).toBeNull();
     expect(
       safeOAuthRedirectUrl("https://accounts.example.com./callback", allowed, {
         allowSubdomains: false,

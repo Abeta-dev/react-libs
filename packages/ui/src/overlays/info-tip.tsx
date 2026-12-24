@@ -44,6 +44,22 @@ const useIsomorphicLayoutEffect =
 const GAP = 8;
 const MARGIN = 8;
 const MODAL_SEL = "[aria-modal='true'],[role='dialog'],[role='alertdialog'],dialog[open]";
+const ESCAPE_HANDLERS_KEY = Symbol.for("@abeta.dev/core/escape-overlay-handlers");
+
+type EscapeOverlayHandler = (event: KeyboardEvent) => boolean;
+
+function registerEscapeOverlayHandler(handler: EscapeOverlayHandler): () => void {
+  let handlers = Reflect.get(globalThis, ESCAPE_HANDLERS_KEY) as EscapeOverlayHandler[] | undefined;
+  if (!Array.isArray(handlers)) {
+    handlers = [];
+    Reflect.set(globalThis, ESCAPE_HANDLERS_KEY, handlers);
+  }
+  handlers.push(handler);
+  return () => {
+    const idx = handlers.lastIndexOf(handler);
+    if (idx !== -1) handlers.splice(idx, 1);
+  };
+}
 
 function getInlineOffsetClass(placement: InfoTipPlacement): string {
   switch (placement) {
@@ -209,11 +225,10 @@ function useInfoTipDismiss(
 ): void {
   React.useEffect(() => {
     if (!tipVisible || typeof document === "undefined") return;
-    const onKeyDown = (event: Event) => {
-      const e = event as KeyboardEvent;
-      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+    const handleEscape = (e: KeyboardEvent): boolean => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return false;
       const active = document.activeElement;
-      if (isInOtherModal(active, wrapperRef.current, tipRef.current)) return;
+      if (isInOtherModal(active, wrapperRef.current, tipRef.current)) return false;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -224,16 +239,22 @@ function useInfoTipDismiss(
         suppressNextFocusRef.current = true;
         btn.focus();
       }
+      return true;
+    };
+    const onKeyDown = (event: Event) => {
+      handleEscape(event as KeyboardEvent);
     };
     const onPointerDown = (e: PointerEvent | MouseEvent) => {
       if (e.target && !containsTarget(wrapperRef.current, e.target) && !containsTarget(tipRef.current, e.target)) {
         onClose();
       }
     };
+    const unregisterEscape = registerEscapeOverlayHandler(handleEscape);
     const keyTarget: EventTarget = typeof window !== "undefined" ? window : document;
     keyTarget.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
+      unregisterEscape();
       keyTarget.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("pointerdown", onPointerDown);
     };

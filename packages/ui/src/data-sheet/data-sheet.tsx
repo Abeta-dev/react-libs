@@ -26,6 +26,7 @@ import {
   type SheetExportColumn,
 } from "./sheet-export";
 import { SheetGrid } from "./sheet-grid";
+import { isSheetErrorActive } from "./sheet-grid-states";
 import { SheetLoadMoreFooter } from "./sheet-load-more";
 import {
   buildSelectionColumn,
@@ -530,15 +531,6 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
   };
 }
 
-function hasTopErrorState(error: DataSheetProps<unknown>["error"]): boolean {
-  return (
-    error !== undefined &&
-    error !== null &&
-    error !== false &&
-    (typeof error !== "string" || error.trim().length > 0)
-  );
-}
-
 /**
  * Interactive Excel-like data sheet powered by optional `@tanstack/react-table` v8.
  *
@@ -581,7 +573,7 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
   const toggleableColumns = ctrl.table
     .getAllLeafColumns()
     .filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
-  const showFooterIdle = !loading && !hasTopErrorState(error);
+  const showFooterIdle = !loading && !isSheetErrorActive(error);
 
   return (
     <div
