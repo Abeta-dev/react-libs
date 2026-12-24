@@ -1,9 +1,9 @@
 ---
 name: react-libs-ui
-description: Implementation guide for @abeta.dev/ui (v0.38.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system with 100% leaf export parity (zero @radix-ui/* packages, single optional @base-ui/react peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. ./alert-dialog, ./context-menu, ./dropdown-menu, ./hover-card, ./menubar, ./navigation-menu, ./scroll-area, ./sidebar, isolated ./input-otp, ./resizable, ./sonner, zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 132 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
+description: Implementation guide for @abeta.dev/ui (v0.39.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system with 100% leaf export parity (zero @radix-ui/* packages, single optional @base-ui/react peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. ./alert-dialog, ./context-menu, ./dropdown-menu, ./hover-card, ./menubar, ./navigation-menu, ./scroll-area, ./sidebar, isolated ./input-otp, ./resizable, ./sonner, zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 132 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.
 ---
 
-# `@abeta.dev/ui` Skill (`v0.38.0`)
+# `@abeta.dev/ui` Skill (`v0.39.0`)
 
 ## Installation
 

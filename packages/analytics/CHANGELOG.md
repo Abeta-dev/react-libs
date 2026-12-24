@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.39.0] - 2026-12-24
+
+### Fixed
+- Hardened `PageViewTracker` (`@abeta.dev/analytics/react`) for Vite / SPA routers with cycle-safe canonical key-sorted `serializeMetadataKey` (distinct `bigint` tagging and safe `toJSON` fallback) and effect-synced metadata refs (zero render-phase ref mutation).
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

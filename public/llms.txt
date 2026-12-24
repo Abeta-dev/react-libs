@@ -2,7 +2,7 @@
 
 > Enterprise React 19 / React 18 design system and domain monorepo built with Tailwind CSS v4, zero-dependency native primitives + Base UI (`@base-ui/react`), strict TypeScript, and dual ESM/CJS outputs. Comprises eight modular scoped packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) plus the backward-compatible legacy omnibus `@abeta.dev/react-libs`.
 
-- **Current Version**: `0.38.0`
+- **Current Version**: `0.39.0`
 - **Requirements**: React `^18.2.0 || ^19.0.0`, Node.js `>= 20.0.0`, TypeScript 5+
 - **Live Storybook**: https://abeta-dev.github.io/react-libs/
 - **Full Single-File AI Reference**: https://abeta-dev.github.io/react-libs/llms-full.txt
@@ -110,7 +110,8 @@ import "@abeta.dev/ui/style.css";
 - [Live Storybook](https://abeta-dev.github.io/react-libs/): Interactive component playground, design tokens, and living enterprise workflows.
 - [README & Monorepo Hub](https://github.com/Abeta-dev/react-libs/blob/main/README.md): Package matrix, 30-second quickstarts, and full component reference.
 - [Compatibility Matrix & v1.0 Plan](https://github.com/Abeta-dev/react-libs/blob/main/COMPATIBILITY.md): Inter-package peer ranges, optional-peer leaf install matrix, and v1.0 stabilization plan.
-- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.38.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Migration Guide](https://github.com/Abeta-dev/react-libs/blob/main/MIGRATION.md): Upgrading to v0.39.0 and migrating from legacy `@abeta.dev/react-libs`.
+- [Live Storybook Dual-Stack Guide](https://abeta-dev.github.io/react-libs/?path=/docs/foundations-docs-vite-next-js-dual-stack-guide--docs): Visual guide to Next.js App Router (Public/SEO/RSC) + Vite 5–8 (Internal/SSO SPA) consumption.
 - [Vite & Dual-App Architecture Recipe](https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/vite-and-dual-app-architecture.md): Vite 5/6/7/8 setup (`@abeta.dev/core/vite` + `@tailwindcss/vite`), 3 public + internal topologies, subpath Web Push SW isolation, and dev PDF worker config.
 - [Next.js App Router Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router): Minimal Tailwind v4 + RSC `@abeta.dev/india` + Client `@abeta.dev/ui` template.
 - [Vite + React 19 Starter](https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19): Vite 6/7/8 + `@abeta.dev/core/vite` (`abetaVitePlugin()`) + Tailwind CSS v4 (`@tailwindcss/vite` + per-leaf `@source`) + `lazyWithRetry` / `createChunkRecoveryHandler` + `@abeta.dev/india/react` + `@abeta.dev/talent` template.

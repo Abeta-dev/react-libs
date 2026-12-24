@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.39.0] - 2026-12-24
+
+### Added
+- Launched zero-dependency universal subpath `@abeta.dev/core/vite` exporting `abetaVitePlugin`, `createUseClientOnWarn`, `createUseClientOnLog`, and `isUseClientDirectiveWarning` (`enforce: "post"`, auto-detecting Vite 8 Rolldown `build.rolldownOptions.onLog` vs Vite 5–7 Rollup `build.rollupOptions.onwarn` with zero conflict warnings and strict `exactOptionalPropertyTypes` compatibility).
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

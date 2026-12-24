@@ -29,6 +29,24 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.39.0
+
+100% additive and backward-compatible minor release delivering **100% `@abeta.dev/ui` leaf export parity (`132` standalone per-leaf micro-bundles / `99` zero-dep leaves)** and **first-class Vite 5/6/7/8 + Next.js App Router dual-stack support** from one universal set of packages (zero `next/*` runtime dependencies, zero `-vite`/`-next` forks):
+
+1. **100% Leaf Export Parity (`@abeta.dev/ui` — 132 Per-Leaf Micro-Bundles / 99 Zero-Dep Leaves):**
+   - Every non-deprecated public UI component now ships as its own standalone `@abeta.dev/ui/<leaf>` export inside an isolated `dist/leaves/<leaf>/` directory (including all 8 remaining Base UI overlays `./alert-dialog`, `./context-menu`, `./dropdown-menu`, `./hover-card`, `./menubar`, `./navigation-menu`, `./scroll-area`, `./sidebar`, isolated `./input-otp`, `./resizable`, `./sonner`, and 40 newly extracted zero-dep leaves).
+   - **How to benefit:** Switch root barrel imports (`import { Button, Sidebar } from "@abeta.dev/ui"`) to per-leaf imports (`@abeta.dev/ui/button`, `@abeta.dev/ui/sidebar`) and per-leaf Tailwind CSS v4 `@source "../node_modules/@abeta.dev/ui/dist/leaves/<leaf>";` directives so public pages install only the peers they use and emit minimal JS and CSS.
+2. **Zero-Dependency Vite 5/6/7/8 Plugin (`@abeta.dev/core/vite`):**
+   - Add `abetaVitePlugin()` (`enforce: "post"`) to `vite.config.ts` alongside `@tailwindcss/vite` and `@vitejs/plugin-react` to silence benign `'use client'` `MODULE_LEVEL_DIRECTIVE` notices across both Vite 5–7 (Rollup `build.rollupOptions.onwarn`) and Vite 8 (Rolldown `build.rolldownOptions.onLog`) with zero `rollupOptions`/`rolldownOptions` conflict warnings.
+3. **Same-Origin Dual-Portal Isolation (Public Next.js `/` + Internal Vite `/admin/`):**
+   - **Scoped Sidebar Cookies (`@abeta.dev/ui/sidebar`):** Pass `cookieName="admin_sidebar_state"` and `cookiePath="/admin"` to `<SidebarProvider>` (RFC 6265 validated; automatic `; Secure` over HTTPS; React 19 StrictMode-pure writes).
+   - **Subpath Web Push SW (`@abeta.dev/push` & `@abeta.dev/push/sw`):** Serving `/admin/sw.js` automatically infers `scope: "/admin/"`, uses exact-scope lookup so a root `/` SW never shadows `/admin/`, and isolates foreground messages, receipt/rotation relays, and `notificationclick` tab focus strictly to `/admin/*` tabs.
+   - **Localhost Vite Dev PDF Worker (`@abeta.dev/ui/pdf` & `./pdf-canvas`):** `isSafePdfWorkerSrc()` now accepts loopback HTTP (`http://localhost`, `127.0.0.1`, `[::1]`) so `new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString()` works out of the box in Vite dev servers while keeping production fail-closed.
+   - **AST Browser `process` Safety & Stable SPA Analytics:** All compiled bundles across root + 7 browser packages are CI AST-verified to contain `0` unguarded `process` accesses (`OAuthButtonGroup` uses null-safe `isDevRuntime()`), and `PageViewTracker` uses cycle-safe canonical metadata serialization with effect-synced refs.
+   - See the complete [Vite 5/6/7/8 & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md) and live Storybook guide (**Foundations & Docs → Vite & Next.js Dual-Stack Guide**).
+
+---
+
 ## Upgrading to v0.38.0
 
 100% API-compatible architectural release eliminating the final 13 `@radix-ui/react-*` packages across `@abeta.dev/ui`, `@abeta.dev/talent`, and starter templates (`0` Radix packages remain) and achieving zero runtime and zero `import type` cycles across all production source files:

@@ -14,10 +14,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'All design tokens are CSS custom properties defined in `theme.css`. ' +
-          'Colors use HSL channel variables (e.g. `--primary: 142.1 76.2% 28%`) mapped into ' +
-          'Tailwind v4 inline theme utilities (`--color-primary`). Override HSL variables at `:root` ' +
-          'to apply custom brand colors across all components automatically.',
+          'All design tokens are CSS custom properties defined in `@abeta.dev/ui/theme.css` (and collision-free `@abeta.dev/ui/tokens-base.css`). ' +
+          'Colors use calibrated HSL channel variables (e.g. `--primary: 142.1 76.2% 24%`, WCAG 2.2 AA `>= 4.5:1`) mapped into ' +
+          'Tailwind v4 inline theme utilities (`--color-primary`). Override HSL variables at `:root`, use `tokens-base.css` to bind existing host tokens, ' +
+          'or import `@abeta.dev/ui/style.css` in zero-Tailwind Vite/React apps.',
       },
     },
   },
@@ -187,7 +187,7 @@ export const Palette: Story = {
 
       <Section
         title="Brand & Interactive Primaries"
-        description="Core brand action colors. Calibrated to 28% lightness for WCAG 2.1 AA contrast ratio >= 4.5:1."
+        description="Core brand action colors. Calibrated to 24% lightness for WCAG 2.2 AA contrast ratio >= 4.5:1 across solid, /10 tinted, and /15 hover surfaces."
       >
         <Swatch token="--color-primary" label="primary" description="Brand action color" />
         <Swatch token="--color-primary-foreground" label="primary-foreground" description="Text on primary bg" />
@@ -341,7 +341,7 @@ export const Palette: Story = {
           💡 How to Re-Theme in Your Application
         </h3>
         <p style={{ fontSize: 12, color: 'var(--color-muted-foreground)', marginBottom: 12 }}>
-          In Tailwind v4, `@theme inline` binds utilities to HSL channel variables. Override the underlying channels in your app's CSS:
+          In Tailwind v4 (Next.js or Vite <code>@tailwindcss/vite</code>), choose <code>@abeta.dev/ui/theme.css</code> for turnkey branding, <code>@abeta.dev/ui/tokens-base.css</code> when your host defines its own <code>--color-accent</code> / <code>oklch(...)</code> / fonts, or <code>@abeta.dev/ui/style.css</code> for zero-Tailwind apps. Override underlying channels in your app&apos;s CSS:
         </p>
         <pre
           style={{

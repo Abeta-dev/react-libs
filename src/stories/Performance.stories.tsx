@@ -205,7 +205,7 @@ function PerformanceDashboard() {
                   padding: "2px 10px",
                 }}
               >
-                v0.38.0
+                v0.39.0
               </span>
               <span
                 style={{
@@ -222,7 +222,7 @@ function PerformanceDashboard() {
               </span>
             </div>
             <p style={{ margin: "6px 0 0", fontSize: 13, color: "#6b7280" }}>
-              @abeta.dev/react-libs · Generated {data.generatedAt} · 1,465 Tests Verified
+              @abeta.dev/react-libs · Generated {data.generatedAt} · {g.count.toLocaleString()} Tests Verified
             </p>
           </div>
           <div

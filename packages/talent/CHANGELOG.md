@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0] - 2026-12-24
+
+### Changed
+- Verified zero unguarded browser `process` accesses across compiled bundles via the AST browser-runtime safety gate, updated Vite 8 + Tailwind v4 starter integration, and synchronized lockstep `0.39.0` release alignment.
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

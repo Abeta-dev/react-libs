@@ -3,7 +3,7 @@
 > **Enterprise B2B Design System, India Statutory Compliance, Talent Verification, Headless Auth, Behavioral Analytics, Multi-Platform Web Push & MCP Server for React 19 / React 18.**  
 > Eight modular, tree-shakeable npm packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`) — plus 100% backward-compatible legacy omnibus `@abeta.dev/react-libs` — built with Tailwind CSS v4, zero-dependency native primitives + Base UI (`@base-ui/react`), strict TypeScript, and explicit RSC / `'use client'` boundaries.
 
-[![Version](https://img.shields.io/badge/version-0.38.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
+[![Version](https://img.shields.io/badge/version-0.39.0-blue.svg)](https://www.npmjs.com/package/@abeta.dev/ui)
 [![CI](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml/badge.svg)](https://github.com/Abeta-dev/react-libs/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)](#testing)
 [![React](https://img.shields.io/badge/react-19-blue)](https://react.dev)
@@ -31,7 +31,7 @@ Install only the domain slice your application requires — zero monolithic depe
 | [**`@abeta.dev/mcp`**](https://www.npmjs.com/package/@abeta.dev/mcp) | `npx -y @abeta.dev/mcp` | **Zero-Dep Node Stdio MCP** `.` | Offline-first Model Context Protocol server and SDK exposing 5 live tools (`abeta_list_packages`, `abeta_lookup_symbol`, `abeta_check_rsc_boundary`, `abeta_search_rag`, `abeta_traverse_context_graph`) and 4 resources for Claude, Cursor, Windsurf, and RAG/Context-Graph pipelines. |
 
 > [!NOTE]
-> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Compatibility & v1.0 Plan](./COMPATIBILITY.md) and [Migration Guide: Upgrading to v0.38.0](./MIGRATION.md#upgrading-to-v0380) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
+> **Legacy Omnibus (`@abeta.dev/react-libs`)**: `@abeta.dev/react-libs` is deprecated for new projects in favor of the modular packages above (scheduled sunset `v1.0.0`, tracked in [`deprecations.json`](./deprecations.json)), while preserving **100% backward compatibility** throughout `0.x`. See [Compatibility & v1.0 Plan](./COMPATIBILITY.md) and [Migration Guide: Upgrading to v0.39.0](./MIGRATION.md#upgrading-to-v0390) and [Migrating to Modular Packages](./MIGRATION.md#migrating-from-abetadevreact-libs-to-modular-packages).
 
 ---
 
@@ -151,7 +151,10 @@ export function App() {
 ```
 
 > [!TIP]
-> **Vite 5/6/7/8 + Tailwind CSS v4 & Dual-App Monorepos:** Add `abetaVitePlugin()` from `@abeta.dev/core/vite` to `vite.config.ts` (zero-dependency, `enforce: "post"`, supports both Vite 5–7 Rollup `onwarn` and Vite 8 Rolldown `onLog`) alongside `@tailwindcss/vite`. See the complete [Vite & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md) for public + internal SSO topologies, subpath `/admin/sw.js` push workers, and dev PDF workers.
+> **Dual-Stack Next.js (Public/SEO/RSC) + Vite 5–8 (Internal/SSO SPA) Without Framework Forks:** All `@abeta.dev/*` packages ship **`0` `next/*` runtime dependencies** and **`0` unguarded browser `process` accesses** (AST-verified in CI). Use the exact same `@abeta.dev/ui/<leaf>` micro-bundles and design tokens across:
+> - **Public Next.js App Router (`/`):** pure RSC `@abeta.dev/india` / `@abeta.dev/core/utils` + zero-dep UI leaves (`@abeta.dev/ui/{button,card,badge}`) with per-leaf Tailwind v4 `@source "../node_modules/@abeta.dev/ui/dist/leaves/<leaf>";`.
+> - **Internal Vite 5/6/7/8 SSO SPA (`/admin/`):** add `abetaVitePlugin()` from `@abeta.dev/core/vite` (`enforce: "post"`, supporting Vite 5–7 Rollup `onwarn` and Vite 8 Rolldown `onLog`) alongside `@tailwindcss/vite`, scope `<SidebarProvider cookieName="admin_sidebar_state" cookiePath="/admin">`, serve `/admin/sw.js` for subpath-isolated Web Push, and code-split workspaces with `lazyWithRetry` + `createChunkRecoveryHandler`.
+> - See the complete [Vite & Dual-App Architecture Recipe](./docs/recipes/vite-and-dual-app-architecture.md) and the live [Storybook Dual-Stack Guide](https://abeta-dev.github.io/react-libs/?path=/docs/foundations-docs-vite-next-js-dual-stack-guide--docs).
 
 ### 3. Starter Templates & AI Coding Assistants
 

@@ -12,9 +12,9 @@ const meta = {
     docs: {
       description: {
         component:
-          '**@abeta.dev React Ecosystem (`v0.38.0`)** — 8 modular scoped packages ' +
-          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · 132 UI micro-bundles · ' +
-          '99 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
+          '**@abeta.dev React Ecosystem (`v0.39.0`)** — 8 modular scoped packages ' +
+          '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · Next.js App Router & Vite 5–8 · ' +
+          '132 UI micro-bundles · 99 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
     },
   },
@@ -151,7 +151,7 @@ function QuickLink({
 
 // ─── Main Story ────────────────────────────────────────────────────────────────
 
-/** Component directory, modular scoped package architecture, and v0.38.0 enterprise guide. */
+/** Component directory, modular scoped package architecture, and v0.39.0 enterprise guide. */
 export const ComponentDirectory: Story = {
   render: () => (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-10 font-sans transition-colors duration-200">
@@ -174,10 +174,12 @@ export const ComponentDirectory: Story = {
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
             {[
-              { label: 'v0.38.0', accent: true },
+              { label: 'v0.39.0', accent: true },
+              { label: 'Next.js & Vite 5–8' },
               { label: '8 Scoped Packages' },
               { label: '132 UI Micro-Bundles' },
               { label: '99 Zero-Dep Leaves' },
+              { label: '0 @radix-ui/* Peers' },
               { label: 'WCAG 2.2 AA' },
               { label: 'RSC & SSR Verified' },
               { label: 'Storybook 10' },
@@ -215,13 +217,13 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   Core
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.38.0)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.39.0)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Zero-Radix RSC utilities (BigInt numeric/money, IANA timezone, CSV/TSV/XLSX, chunk recovery,
                 version cache eviction, sign-out state wiper with open-store fallback, dual-transport HTTP &amp; slot upload,
                 safe Markdown/templates, in-app WebView breakout, date normalizer, HTTP clock skew), zero-dep <code>./media</code>{' '}
-                (EXIF compressor + ThumbHash), and SSR-hydration-safe React hooks (<code>lazyWithRetry</code>,{' '}
+                (EXIF compressor + ThumbHash), zero-dep <code>./vite</code> (<code>abetaVitePlugin()</code> for Vite 5–7 Rollup &amp; Vite 8 Rolldown), and SSR-hydration-safe React hooks (<code>lazyWithRetry</code>,{' '}
                 <code>useConnectionQuality</code>, <code>useTableKeyboardNav</code>, <code>useFocusTrap</code>,{' '}
                 <code>useOfflineQueue</code>, <code>useSignedUrlCache</code>).
               </p>
@@ -340,7 +342,7 @@ export const ComponentDirectory: Story = {
 
         {/* ── Component Domains ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.38.0 Complete)</SectionTitle>
+          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.39.0 Complete)</SectionTitle>
 
           <Section
             emoji="⚙️"
@@ -458,13 +460,17 @@ import "@abeta.dev/ui/style.css";`}</CodeBlock>
 
           <div>
             <p className="text-xs font-semibold text-foreground mb-2">
-              Tree-Shakable Leaf &amp; Domain Imports
+              Vite 5/6/7/8 Setup (<code>vite.config.ts</code>) &amp; Tree-Shakable Leaf Imports
             </p>
-            <CodeBlock>{`import { Button } from '@abeta.dev/ui/button';
-import { InfoTip } from '@abeta.dev/ui/info-tip';
-import { Chip, ChipGroup } from '@abeta.dev/ui/chip';
-import { NativeSelect } from '@abeta.dev/ui/native-select';
-import { CountdownUndoToast } from '@abeta.dev/ui/countdown-undo-toast';
+            <CodeBlock>{`// vite.config.ts (Vite 5–7 Rollup & Vite 8 Rolldown — zero 'use client' warnings)
+import { abetaVitePlugin } from '@abeta.dev/core/vite';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+export default defineConfig({ plugins: [abetaVitePlugin(), tailwindcss(), react()] });
+
+// Leaf & domain imports (identical across Next.js App Router & Vite):
+import { Button } from '@abeta.dev/ui/button';
+import { SidebarProvider } from '@abeta.dev/ui/sidebar';
 import { DataSheet } from '@abeta.dev/ui/data-sheet';
 import { PdfCanvasViewer } from '@abeta.dev/ui/pdf-canvas';
 import { createChunkRecoveryHandler, createVersionCacheEvictor } from '@abeta.dev/core/utils';
@@ -517,6 +523,12 @@ import { AuthCard, ImpersonationBanner } from '@abeta.dev/auth';`}</CodeBlock>
           <SectionTitle>🔗 Quick Links</SectionTitle>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <QuickLink
+              href="?path=/story/foundations-docs-vite-next-js-dual-stack-guide--guide"
+              icon="⚡"
+              label="Vite & Next.js Dual-Stack Guide"
+              subtitle="Public Next.js + Internal Vite SSO topologies & per-leaf setup"
+            />
+            <QuickLink
               href="?path=/story/living-enterprise-workflows-vendor-onboarding-kyc-flow--default"
               icon="🚀"
               label="Living Enterprise Workflows"
@@ -542,15 +554,9 @@ import { AuthCard, ImpersonationBanner } from '@abeta.dev/auth';`}</CodeBlock>
             />
             <QuickLink
               href="?path=/story/foundations-docs-performance-dashboard--dashboard"
-              icon="⚡"
+              icon="📊"
               label="Performance Dashboard"
               subtitle="Live P50/P95/P99 Vitest benchmark telemetry"
-            />
-            <QuickLink
-              href="https://github.com/Abeta-dev/react-libs"
-              icon="📖"
-              label="GitHub Repository"
-              subtitle="Source code, releases & CI truth gates"
             />
           </div>
         </div>

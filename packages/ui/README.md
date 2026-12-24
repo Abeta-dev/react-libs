@@ -215,13 +215,15 @@ export function ContractPreview() {
 
 > **CSP, Mobile & Accessibility Note:** Zero external CDN worker URLs (`unpkg.com`) are ever injected. Using Vite's `?url` suffix emits `pdf.worker.min.mjs` under your own origin (`worker-src 'self'`). `sandboxed` defaults to `true` (`enableScripting: false`, `isEvalSupported: false`, `disableAutoFetch: true`, `disableRange: true`, `disableStream: true`, `enableXfa: false`, `useSystemFonts: false`, `withCredentials: false`, and safe-URL sanitization on `cMapUrl` / `standardFontDataUrl` / `wasmUrl` / `iccUrl` / `docBaseUrl`; for very large PDFs requiring progressive range streaming or local OS font fallback, opt out explicitly with `sandboxed={false}` or supply a consumer-hosted `standardFontDataUrl`). `PdfCanvasViewer` serializes async render cancellations, clamps HiDPI canvas backing to iOS Safari 4096px / 16.7 MP limits via `computeClampedCanvasBacking`, calls `page.cleanup()`, and renders a sandboxed bitmap `<canvas role="img">` without a selectable text layer (use `PdfViewer` or a custom `rendererAdapter` when selectable text or screen-reader text-layer parity is required).
 
-### Vite + React 19
+### Vite 5/6/7/8 + React 19
+
+Pair `@abeta.dev/ui` leaf imports with `abetaVitePlugin()` from `@abeta.dev/core/vite` in `vite.config.ts` (zero `'use client'` warnings on Vite 5–7 Rollup and Vite 8 Rolldown) and scoped `<SidebarProvider cookieName="admin_sidebar_state" cookiePath="/admin">` when mounting behind the same origin as a public Next.js app. See [`docs/recipes/vite-and-dual-app-architecture.md`](../../docs/recipes/vite-and-dual-app-architecture.md) and [`examples/vite-react-19`](../../examples/vite-react-19/README.md).
 
 ```tsx
 // src/main.tsx
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@abeta.dev/ui/style.css"; // Or import ./index.css with Tailwind v4 theme.css
+import "@abeta.dev/ui/style.css"; // Or import ./index.css with Tailwind v4 theme.css / tokens-base.css
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(
