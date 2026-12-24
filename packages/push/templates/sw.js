@@ -246,14 +246,70 @@ function normalizeApiBaseUrl(raw) {
   }
 }
 
-function sanitizeAssetUrl(raw, fallback) {
-  if (typeof raw !== 'string' || hasControlChars(raw)) return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return fallback;
-  if (trimmed.startsWith('/')) {
-    return normalizeRelativePath(trimmed) || fallback;
+const SVG_ASSET_EXT_RE = /\.svgz?$/i;
+
+function extractRawAssetPathname(raw, isRelative) {
+  let start = 0;
+  if (!isRelative) {
+    const schemeSep = raw.indexOf('://');
+    if (schemeSep === -1) return null;
+    start = schemeSep + 3;
   }
-  return validateSafeHttpsUrl(trimmed) || fallback;
+  const qIdx = raw.indexOf('?', start);
+  const hIdx = raw.indexOf('#', start);
+  const end = Math.min(qIdx === -1 ? raw.length : qIdx, hIdx === -1 ? raw.length : hIdx);
+  if (isRelative) return raw.slice(0, end);
+  const slashIdx = raw.indexOf('/', start);
+  return slashIdx === -1 || slashIdx >= end ? '/' : raw.slice(slashIdx, end);
+}
+
+function isDisallowedAssetPathname(pathname) {
+  if (
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    hasControlChars(pathname) ||
+    pathname.includes('\\') ||
+    pathname.split('/').includes('..')
+  ) {
+    return true;
+  }
+  const stripped = stripTrailingSlashes(pathname.trim()).trim();
+  return stripped.length === 0 || SVG_ASSET_EXT_RE.test(stripped);
+}
+
+function isSafeRasterAssetPathname(pathname) {
+  if (isDisallowedAssetPathname(pathname)) return false;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  if (isDisallowedAssetPathname(decoded)) return false;
+  try {
+    const doubleDecoded = decodeURIComponent(decoded);
+    if (doubleDecoded !== decoded && isDisallowedAssetPathname(doubleDecoded)) return false;
+  } catch {
+    // Ignore literal '%' after first decode (e.g. '/icons/50%25-off.png').
+  }
+  return true;
+}
+
+function sanitizeAssetUrl(raw, fallback) {
+  if (typeof raw !== 'string' || !raw || hasControlChars(raw) || raw.includes('\\') || /\s/.test(raw)) {
+    return fallback;
+  }
+  const isRelative = raw.startsWith('/');
+  const rawPathname = extractRawAssetPathname(raw, isRelative);
+  if (!rawPathname || !isSafeRasterAssetPathname(rawPathname)) return fallback;
+  const candidate = isRelative ? normalizeRelativePath(raw) : validateSafeHttpsUrl(raw);
+  if (!candidate) return fallback;
+  try {
+    const parsed = isRelative ? new URL(candidate, PUSH_SENTINEL_ORIGIN) : new URL(candidate);
+    return isSafeRasterAssetPathname(parsed.pathname) ? candidate : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function hasExactOrigin(url, origin) {

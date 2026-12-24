@@ -7,6 +7,7 @@ import {
   PUSH_SENTINEL_DEVICE_ID,
   PUSH_SENTINEL_ORIGIN,
   PUSH_URL_SCHEME_RE,
+  stripTrailingSlashes,
 } from './scope-url';
 import type { PushPlatform } from './types';
 
@@ -42,14 +43,6 @@ function normalizeOptionalNonEmpty(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end -= 1;
-  }
-  return value.slice(0, end);
 }
 
 export function validateSafePushHttpsUrl(raw: unknown): string | undefined {

@@ -7,6 +7,7 @@ import {
   extractSafeHttpPathname,
   hasPushControlChars,
   PUSH_SENTINEL_ORIGIN,
+  stripTrailingSlashes,
   validateStrictHttpsPushEndpoint,
 } from '../scope-url';
 import { sanitizePushUrl } from '../support';
@@ -62,14 +63,69 @@ export function normalizeSafeRelativePath(raw: string): string | undefined {
   }
 }
 
+const SVG_ASSET_EXT_RE = /\.svgz?$/i;
+
+function extractRawAssetPathname(raw: string, isRelative: boolean): string | null {
+  let start = 0;
+  if (!isRelative) {
+    const schemeSep = raw.indexOf('://');
+    if (schemeSep === -1) return null;
+    start = schemeSep + 3;
+  }
+  const qIdx = raw.indexOf('?', start);
+  const hIdx = raw.indexOf('#', start);
+  const end = Math.min(qIdx === -1 ? raw.length : qIdx, hIdx === -1 ? raw.length : hIdx);
+  if (isRelative) return raw.slice(0, end);
+  const slashIdx = raw.indexOf('/', start);
+  return slashIdx === -1 || slashIdx >= end ? '/' : raw.slice(slashIdx, end);
+}
+
+function isDisallowedAssetPathname(pathname: string): boolean {
+  if (
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    hasPushControlChars(pathname) ||
+    pathname.includes('\\') ||
+    pathname.split('/').includes('..')
+  ) {
+    return true;
+  }
+  const stripped = stripTrailingSlashes(pathname.trim()).trim();
+  return stripped.length === 0 || SVG_ASSET_EXT_RE.test(stripped);
+}
+
+function isSafeRasterAssetPathname(pathname: string): boolean {
+  if (isDisallowedAssetPathname(pathname)) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  if (isDisallowedAssetPathname(decoded)) return false;
+  try {
+    const doubleDecoded = decodeURIComponent(decoded);
+    if (doubleDecoded !== decoded && isDisallowedAssetPathname(doubleDecoded)) return false;
+  } catch {
+    // Ignore literal '%' after first decode (e.g. '/icons/50%25-off.png').
+  }
+  return true;
+}
+
 export function sanitizeNotificationAssetUrl(raw: string | undefined): string | undefined {
   if (!raw || typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  if (trimmed.startsWith('/')) {
-    return normalizeSafeRelativePath(trimmed);
+  if (raw.includes('\\') || /\s/.test(raw)) return undefined;
+  const isRelative = raw.startsWith('/');
+  const rawPathname = extractRawAssetPathname(raw, isRelative);
+  if (!rawPathname || !isSafeRasterAssetPathname(rawPathname)) return undefined;
+  const candidate = isRelative ? normalizeSafeRelativePath(raw) : validateSafePushHttpsUrl(raw);
+  if (!candidate) return undefined;
+  try {
+    const parsed = isRelative ? new URL(candidate, PUSH_SENTINEL_ORIGIN) : new URL(candidate);
+    return isSafeRasterAssetPathname(parsed.pathname) ? candidate : undefined;
+  } catch {
+    return undefined;
   }
-  return validateSafePushHttpsUrl(trimmed);
 }
 
 export function resolveScopeBasePath(scope?: string): string {
