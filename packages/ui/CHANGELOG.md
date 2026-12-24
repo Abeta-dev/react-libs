@@ -12,11 +12,11 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added optional `legendNode` and `srOnlyLegend` props on `ChipGroup` (`ChipGroupProps`) and avoided nesting `<legend>` inside `<legend>` when a native `<legend>` element is passed via `legend`.
 
 ### Fixed
-- Added `isolate` stacking context on `SheetGrid` (`[data-slot="sheet-grid-scroll"]`) so sticky sheet headers and pinned cells stay contained inside the grid, and scoped pinned header `<th>` offsets via `--sheet-pin` + `sm:start-(--sheet-pin)` so `position: relative` headers never shift horizontally below `sm:` on mobile (`390×844`) viewports.
-- Made `SheetToolbar` column visibility popover mobile-safe (`relative` toolbar, `static sm:relative` trigger wrapper, `right-3 sm:right-0 max-w-[calc(100vw-2rem)]`) to prevent clipping on narrow 375px–390px viewports.
-- Updated `compareSortValues` (`@abeta.dev/ui/data-sheet`) to treat empty and whitespace-only strings as missing consistently with `null`/`undefined`/`NaN`.
-- Improved WCAG 2.5.3 Label-in-Name on `EditableUrlCell` and `EditableMediaUrlCell` by reflecting visible placeholder/display text in the accessible name when `ariaLabel` is omitted while respecting explicit `ariaLabel`.
-- Fixed mobile `min-w-0` flex truncation and trimmed empty/trailing-space progressbar and paused labels in `CountdownUndoToast` (plus `min-w-0` flex protection in `Toast`), and guarded clipboard rejection in `ProofOfWorkCertificate`.
+- Added `isolate` stacking context on `SheetGrid` (`[data-slot="sheet-grid-scroll"]`) so sticky sheet headers and pinned cells stay contained inside the grid, and scoped pinned header/body/footer/skeleton cell offsets via `--sheet-pin` + `sm:start-(--sheet-pin)` so `position: relative` headers and pinned cells never shift horizontally below `sm:` on mobile (`390×844`) viewports.
+- Made `SheetToolbar` column visibility popover mobile- and RTL-safe (`relative` toolbar, `static sm:relative` trigger wrapper, `end-3 sm:end-0 max-w-[calc(100vw-2rem)]`) to prevent clipping on narrow 375px–390px viewports.
+- Updated `compareSortValues` (`@abeta.dev/ui/data-sheet`) to treat empty and whitespace-only strings as missing consistently with `null`/`undefined`/`NaN` and handle equal infinite values cleanly.
+- Improved WCAG 2.5.3 Label-in-Name, whitespace trimming, and unedited blur no-op handling on `EditableUrlCell` and `EditableMediaUrlCell`.
+- Fixed mobile `min-w-0` flex truncation, focus-disable deadlock recovery after failed async undo, 32-bit timer clamping, `motion-reduce:animate-none` spinner, and trimmed labels in `CountdownUndoToast` (plus `min-w-0` flex protection in `Toast`), and upgraded `ProofOfWorkCertificate` to semantic design tokens, `copyTextSafe`, and mount-guarded async clipboard/share handling.
 
 ## [0.39.1] - 2026-12-24
 

@@ -624,7 +624,7 @@ describe("AnalyticsEngine", () => {
       expect(trackedEvents.some((e) => e.eventName === "page_view")).toBe(true);
     });
 
-    it("delivers events to adapters added via addAdapter() even when constructed without initial adapters and stays safe when document is undefined", async () => {
+    it("delivers pre-queued events to late addAdapter(), does not mutate frozen config.adapters, and stays safe when document/location are missing", async () => {
       const lateEvents: AnalyticsEvent[] = [];
       const lateAdapter: AnalyticsAdapter = {
         name: "late_adapter",
@@ -637,22 +637,42 @@ describe("AnalyticsEngine", () => {
       };
 
       const originalDocument = (globalThis as unknown as { document?: unknown }).document;
+      const originalLocation = mockWindow.location;
       (globalThis as unknown as { document?: unknown }).document = undefined;
+      (mockWindow as unknown as { location?: unknown }).location = undefined;
       try {
         const engine = initAnalytics({
+          batchSize: 1,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        });
+        // Events tracked BEFORE addAdapter() must NOT be silently dropped by eager flush
+        const ev = engine.track("pre_adapter_event", { ok: true });
+        expect(ev.page.title).toBe("");
+        expect(ev.page.referrer).toBe("");
+        expect(ev.page.url).toBe("");
+        expect(ev.page.path).toBe("");
+        await engine.flush();
+        expect(engine.getQueue().getPendingCount()).toBe(1);
+
+        engine.addAdapter(lateAdapter);
+        await engine.flush();
+        expect(lateEvents).toHaveLength(1);
+        expect(lateEvents[0]?.eventName).toBe("pre_adapter_event");
+
+        // Passing a frozen adapters array must not throw or be mutated on addAdapter()
+        const frozenAdapters = Object.freeze([mockAdapter]);
+        const engine2 = initAnalytics({
+          adapters: frozenAdapters as unknown as AnalyticsAdapter[],
           batchSize: 10,
           autoTrackDom: false,
           autoTrackPages: false,
         });
-        engine.addAdapter(lateAdapter);
-        const ev = engine.track("late_event", { ok: true });
-        expect(ev.page.title).toBe("");
-        expect(ev.page.referrer).toBe("");
-        await engine.flush();
-        expect(lateEvents).toHaveLength(1);
-        expect(lateEvents[0]?.eventName).toBe("late_event");
+        expect(() => engine2.addAdapter(lateAdapter)).not.toThrow();
+        expect(frozenAdapters).toHaveLength(1);
       } finally {
         (globalThis as unknown as { document?: unknown }).document = originalDocument;
+        mockWindow.location = originalLocation;
       }
     });
   });

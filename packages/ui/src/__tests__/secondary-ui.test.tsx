@@ -242,14 +242,51 @@ describe("Secondary UI Leaf Primitives", () => {
               Alerts
             </Chip>
           </ChipGroup>
+
+          <ChipGroup legend="Fallback legend" legendNode={false}>
+            <Chip selected onSelectedChange={() => {}}>
+              Falsy node
+            </Chip>
+          </ChipGroup>
+
+          <ChipGroup legend="Empty string fallback" legendNode="">
+            <Chip selected onSelectedChange={() => {}}>
+              Empty node
+            </Chip>
+          </ChipGroup>
+
+          <ChipGroup
+            srOnlyLegend="Should not duplicate"
+            legendNode={<legend className="mb-2 text-sm font-medium">Single legend</legend>}
+            ariaLabel="Should not conflict"
+          >
+            <Chip selected onSelectedChange={() => {}}>
+              No dup
+            </Chip>
+          </ChipGroup>
+
+          <ChipGroup legend="   " ariaLabel="Whitespace fallback group">
+            <Chip selected onSelectedChange={() => {}}>
+              Whitespace legend
+            </Chip>
+          </ChipGroup>
         </div>
       );
 
-      // Zero nested <legend> inside <legend> across all 3 variants
+      // Zero nested <legend> inside <legend> and at most one <legend> per <fieldset>
       expect(container.querySelectorAll("legend legend")).toHaveLength(0);
-      expect(container.querySelectorAll("fieldset")).toHaveLength(3);
-      expect(container.querySelectorAll("fieldset > legend")).toHaveLength(3);
+      const fieldsets = Array.from(container.querySelectorAll("fieldset"));
+      expect(fieldsets).toHaveLength(7);
+      for (const fs of fieldsets) {
+        expect(fs.querySelectorAll(":scope > legend").length).toBeLessThanOrEqual(1);
+      }
       expect(screen.getByText("Notification categories")).toHaveClass("sr-only");
+      expect(screen.getByText("Fallback legend")).toBeInTheDocument();
+      expect(screen.getByText("Empty string fallback")).toBeInTheDocument();
+      expect(screen.queryByText("Should not duplicate")).not.toBeInTheDocument();
+      expect(fieldsets[5]).not.toHaveAttribute("aria-label");
+      expect(fieldsets[6]).toHaveAttribute("aria-label", "Whitespace fallback group");
+      expect(fieldsets[6]?.querySelector("legend")).toBeNull();
 
       const axeRes = await axe.run(container);
       expect(axeRes.violations).toEqual([]);

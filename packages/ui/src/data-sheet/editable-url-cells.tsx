@@ -42,8 +42,9 @@ function useUrlCellController(options: {
 
   const commit = (restoreFocus: boolean) => {
     const trimmed = editor.draft.trim();
+    const currentTrimmed = (value ?? "").trim();
     if (trimmed.length === 0) {
-      if (value) {
+      if (currentTrimmed.length > 0) {
         editor.commitValue(restoreFocus, () => onCommit(null));
       } else {
         editor.finish(restoreFocus);
@@ -55,10 +56,10 @@ function useUrlCellController(options: {
       editor.setError(invalidMessage);
       return;
     }
-    if (safe !== value) {
-      editor.commitValue(restoreFocus, () => onCommit(safe));
-    } else {
+    if (trimmed === currentTrimmed || safe === value) {
       editor.finish(restoreFocus);
+    } else {
+      editor.commitValue(restoreFocus, () => onCommit(safe));
     }
   };
 
@@ -175,13 +176,14 @@ function UrlExternalIconLink({
 
 function resolveUrlAriaLabel(
   ariaLabel: string | undefined,
-  value: string | null | undefined,
+  trimmedValue: string,
   displayText: string,
   placeholder: string,
   fallback: string
 ): string {
-  if (ariaLabel !== undefined) return ariaLabel;
-  if (value) return `Edit ${displayText}`;
+  const trimmedAria = ariaLabel?.trim();
+  if (trimmedAria) return trimmedAria;
+  if (trimmedValue) return `Edit ${displayText}`;
   const p = placeholder.trim();
   return p && !/^[—–-]+$/.test(p) ? p : fallback;
 }
@@ -218,16 +220,18 @@ function UrlDisplayRow({
   const errorId = React.useId();
   const cellTabIndex = useSheetCellTabIndex();
   const errorText = normalizeErrorText(externalError);
-  const displayText = value ? linkLabel || value : placeholder;
+  const trimmedValue = value?.trim() ?? "";
+  const trimmedLinkLabel = linkLabel?.trim() || undefined;
+  const displayText = trimmedValue ? trimmedLinkLabel || trimmedValue : placeholder;
   const triggerAriaLabel = resolveUrlAriaLabel(
     ariaLabel,
-    value,
+    trimmedValue,
     displayText,
     placeholder,
     fallbackLabel
   );
-  const externalAriaLabel = linkLabel ?? (safeHref ? `Open ${safeHref}` : "");
-  const showTrailingLink = Boolean(safeHref) && !(readOnly && Boolean(linkLabel));
+  const externalAriaLabel = trimmedLinkLabel ?? (safeHref ? `Open ${safeHref}` : "");
+  const showTrailingLink = Boolean(safeHref) && !(readOnly && Boolean(trimmedLinkLabel));
 
   return (
     <div className="space-y-0.5 min-w-0">
@@ -238,16 +242,16 @@ function UrlDisplayRow({
         {leading}
         {readOnly ? (
           <UrlReadOnlyContent
-            value={value}
+            value={trimmedValue || null}
             safeHref={safeHref}
-            linkLabel={linkLabel}
+            linkLabel={trimmedLinkLabel}
             displayText={displayText}
             cellTabIndex={cellTabIndex}
           />
         ) : (
           <UrlTriggerButton
             editor={editor}
-            value={value}
+            value={trimmedValue || null}
             displayText={displayText}
             ariaLabel={triggerAriaLabel}
             saving={saving}
@@ -338,7 +342,7 @@ function EditableUrlCellView(p: EditableUrlCellViewProps) {
       <ValidatedCellInput
         editor={p.editor}
         type="url"
-        ariaLabel={p.ariaLabel ?? p.fallbackLabel}
+        ariaLabel={p.ariaLabel?.trim() || p.fallbackLabel}
         onCommit={p.commit}
         commitMode={p.commitMode}
         saving={p.editor.saving}

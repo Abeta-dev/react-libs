@@ -1391,11 +1391,41 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
       tab1.onMessage<{ event: string }>((m) => tab1Msgs.push(m));
       tab2.onMessage<{ event: string }>((m) => tab2Msgs.push(m));
 
-      // Consecutive identical payloads both deliver cleanly (seq/ts deduplication busting)
+      // Consecutive identical payloads AND undefined payloads both deliver cleanly
       tab1.post({ event: 'refresh' });
       tab1.post({ event: 'refresh' });
       expect(tab1Msgs).toEqual([]);
       expect(tab2Msgs).toEqual([{ event: 'refresh' }, { event: 'refresh' }]);
+      const undefinedSeen: unknown[] = [];
+      const unsubUndef = tab2.onMessage((m) => undefinedSeen.push(m));
+      tab1.post(undefined);
+      expect(undefinedSeen).toEqual([undefined]);
+      unsubUndef();
+
+      // StorageEvent originating from a different storageArea is ignored
+      const foreignStorage = {
+        getItem: () => null,
+        setItem: () => undefined,
+        removeItem: () => undefined,
+        clear: () => undefined,
+        key: () => null,
+        length: 0,
+      } as Storage;
+      const foreignEvt = new StorageEvent('storage', {
+        key: 'abeta_tab_leader:ls-fallback-bus:bus',
+        newValue: JSON.stringify({
+          __abetaTabBus: 1,
+          type: 'TAB_BUS_MESSAGE',
+          senderId: 'ls-1',
+          payload: { event: 'foreign-should-ignore' },
+        }),
+      });
+      Object.defineProperty(foreignEvt, 'storageArea', { value: foreignStorage });
+      window.dispatchEvent(foreignEvt);
+      // tab2Msgs has 2 refresh messages + 1 undefined message; foreignStorage event must be ignored
+      expect(tab2Msgs).toHaveLength(3);
+      expect(tab2Msgs[2]).toBeUndefined();
+
       // Bus key is cleaned up immediately after posting
       expect(map.has('abeta_tab_leader:ls-fallback-bus:bus')).toBe(false);
 
@@ -1445,6 +1475,63 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
       expect(sseLeaderEvents).toEqual([{ event: 'message', data: 'via-storage', id: 'ls-e1' }]);
       expect(sseFollowerEvents).toEqual([{ event: 'message', data: 'via-storage', id: 'ls-e1' }]);
 
+      // Distinct channelName streams sharing electionChannelName must NOT cross-bleed or accept spoofed app bus frames
+      const ordersEvents: SseEvent[] = [];
+      const alertsEvents: SseEvent[] = [];
+      const sharedElectionBusMsgs: unknown[] = [];
+      const sharedElectionWatcher = createTabLeaderElection({
+        channelName: 'shared-elec',
+        tabId: 'elec-watcher',
+        storage: crossTabStorage,
+      });
+      sharedElectionWatcher.onMessage((m) => sharedElectionBusMsgs.push(m));
+
+      const ordersStream = startLeaderElectedSseStream({
+        url: 'https://bff.example/orders',
+        channelName: 'orders-stream',
+        electionChannelName: 'shared-elec',
+        tabId: 'ord-follower',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => ordersEvents.push(e),
+      });
+      const alertsStream = startLeaderElectedSseStream({
+        url: 'https://bff.example/alerts',
+        channelName: 'alerts-stream',
+        electionChannelName: 'shared-elec',
+        tabId: 'alt-follower',
+        storage: crossTabStorage,
+        fetchFn,
+        onEvent: (e) => alertsEvents.push(e),
+      });
+      // App posting a forged SSE_EVENT frame on the shared election bus must NOT spoof SSE subscribers
+      sharedElectionWatcher.post({
+        type: 'SSE_EVENT',
+        senderId: 'spoof-tab',
+        event: { event: 'message', data: 'forged', id: 'f-1' },
+      });
+      // Posting a valid SSE envelope for orders-stream must NOT bleed into alerts-stream or election bus
+      crossTabStorage.setItem(
+        'abeta_tab_leader:sse_fanout:orders-stream',
+        JSON.stringify({
+          __abetaSseFanout: 1,
+          channel: 'orders-stream',
+          seq: 1,
+          ts: Date.now(),
+          message: {
+            type: 'SSE_EVENT',
+            senderId: 'ord-leader',
+            event: { event: 'order', data: 'ord-123', id: 'o-1' },
+          },
+        }),
+      );
+      expect(ordersEvents).toEqual([{ event: 'order', data: 'ord-123', id: 'o-1' }]);
+      expect(alertsEvents).toEqual([]);
+      expect(sharedElectionBusMsgs).toEqual([]);
+
+      ordersStream.stop();
+      alertsStream.stop();
+      sharedElectionWatcher.stop();
       sse1.stop();
       sse2.stop();
       tab2.destroy();
@@ -1510,11 +1597,12 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
     expect(onError).not.toHaveBeenCalled();
     expect(events).toHaveLength(3);
 
-    // 2. Rejects HTTP 200 responses with non-SSE Content-Type (HTML login fallback, JSON, spoofed prefix)
+    // 2. Rejects HTTP 200 responses with non-SSE Content-Type (HTML login fallback, JSON, spoofed prefix, malformed trailer)
     for (const badType of [
       'text/html; charset=utf-8',
       'application/json',
       'text/event-stream-evil',
+      'text/event-stream evil-garbage',
     ]) {
       const badOpen = vi.fn();
       const badError = vi.fn();
@@ -1539,6 +1627,27 @@ describe('createTabLeaderElection & startLeaderElectedSseStream', () => {
       expect(badError).toHaveBeenCalledWith(200);
       stopBad();
     }
+
+    // 2b. Handles mock headers.get('content-type') returning undefined without throwing
+    const undefHeaderOpen = vi.fn();
+    const undefHeaderFetch = vi.fn<typeof fetch>(async () => {
+      const stream = new ReadableStream<Uint8Array>({ start() {} });
+      return {
+        ok: true,
+        status: 200,
+        body: stream,
+        headers: { get: () => undefined as unknown as string | null } as unknown as Headers,
+      } as unknown as Response;
+    });
+    const stopUndefHeader = startAuthenticatedSseStream({
+      url: 'https://bff.example/stream',
+      fetchFn: undefHeaderFetch,
+      onOpen: undefHeaderOpen,
+      onEvent: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(undefHeaderOpen).toHaveBeenCalledTimes(1);
+    stopUndefHeader();
 
     // 3. getInit credentials override and startLeaderElectedSseStream credentials forwarding
     const overrideCreds: Array<RequestCredentials | undefined> = [];

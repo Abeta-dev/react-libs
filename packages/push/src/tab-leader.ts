@@ -10,6 +10,7 @@ import {
   applyScopedName,
   clearOwnedLease,
   closeChannelSafe,
+  createSseFallbackStorageBus,
   extractAuthenticatedSseOptions,
   generateTabId,
   isTabBusEnvelope,
@@ -103,9 +104,10 @@ export interface TabLeaderElectionHandle {
   /** `true` when operating in SSR inert mode, `localStorage`-only fallback mode, or single-tab fallback mode. */
   readonly isFallbackMode: boolean;
   /**
-   * Broadcasts a typed application message to sibling tabs on the same scoped channel.
-   * Cleanly separated from internal `LEADER_*` frames; automatically falls back to
-   * `localStorage` `storage` events when `BroadcastChannel` is unavailable.
+   * Broadcasts a typed JSON-serializable application message to sibling tabs on the same
+   * scoped channel (structured-cloneable on `BroadcastChannel`; serialized via `JSON.stringify`
+   * when falling back to `localStorage` `storage` events). Cleanly separated from internal
+   * `LEADER_*` frames.
    */
   post: <TMsg = unknown>(msg: TMsg) => void;
   /**
@@ -309,21 +311,12 @@ function tryAcquireOrRenewLease(rt: ElectionRuntime): void {
   } satisfies LeaderChannelMessage);
 }
 
-function resolvePeerLeaderMessage(
-  rt: ElectionRuntime,
-  type: 'LEADER_CLAIM' | 'LEADER_HEARTBEAT',
-  peerId: string,
-): void {
+function resolvePeerLeaderMessage(rt: ElectionRuntime, peerId: string): void {
   if (!rt.leader) return;
   const timestamp = rt.now();
   const current = readLeaseRecord(rt.storage, rt.storageKey);
   const otherOwnsLiveLease = current?.leaderId === peerId && current.expiresAt > timestamp;
 
-  if (type === 'LEADER_CLAIM') {
-    if (otherOwnsLiveLease || peerId < rt.tabId) setElectionLeader(rt, false);
-    else renewOwnLease(rt, timestamp);
-    return;
-  }
   if (otherOwnsLiveLease || peerId < rt.tabId) {
     setElectionLeader(rt, false);
   } else {
@@ -359,7 +352,7 @@ function attachElectionListeners(rt: ElectionRuntime): () => void {
       return;
     }
     if (msg.type === 'LEADER_CLAIM' || msg.type === 'LEADER_HEARTBEAT') {
-      resolvePeerLeaderMessage(rt, msg.type, msg.leaderId);
+      resolvePeerLeaderMessage(rt, msg.leaderId);
     }
   };
 
@@ -369,6 +362,7 @@ function attachElectionListeners(rt: ElectionRuntime): () => void {
 
   const onStorageEvent = (event: StorageEvent) => {
     if (rt.stopped) return;
+    if (event.storageArea && event.storageArea !== rt.storage) return;
     if (event.key === rt.busStorageKey) {
       if (!rt.channel && typeof event.newValue === 'string') {
         dispatchStorageBusRaw(rt, event.newValue);
@@ -600,6 +594,7 @@ function startLeaderSocket(state: FanoutStreamState): void {
 
 function createFanoutStreamContext(options: LeaderElectedSseOptions): {
   state: FanoutStreamState;
+  scopedFanoutChannel: string;
   electionChannelName: string;
   electionStorageKey: string | undefined;
   isServerSsr: boolean;
@@ -627,6 +622,7 @@ function createFanoutStreamContext(options: LeaderElectedSseOptions): {
   };
   return {
     state,
+    scopedFanoutChannel,
     electionChannelName: resolveElectionChannelName(
       baseChannel,
       options.electionChannelName,
@@ -670,12 +666,25 @@ function handleIncomingFanoutMessage(
 export function startLeaderElectedSseStream(
   options: LeaderElectedSseOptions,
 ): LeaderElectedSseStreamStopFn {
-  const { state, electionChannelName, electionStorageKey, isServerSsr } =
+  const { state, scopedFanoutChannel, electionChannelName, electionStorageKey, isServerSsr } =
     createFanoutStreamContext(options);
   if (state.fanoutChannel) {
     state.fanoutChannel.onmessage = (event: MessageEvent) => {
       handleIncomingFanoutMessage(event.data, state, options);
     };
+  }
+
+  let fallbackBus: { post: (message: unknown) => void; close: () => void } | null = null;
+  if (!state.fanoutChannel && !isServerSsr) {
+    fallbackBus = createSseFallbackStorageBus({
+      storage: resolveStorage(options.storage, state.tabId),
+      scopedFanoutChannel,
+      now: options.now ?? Date.now,
+      onMessage: (msg) => handleIncomingFanoutMessage(msg, state, options),
+    });
+    if (fallbackBus) {
+      state.postFallbackMessage = (message) => fallbackBus?.post(message);
+    }
   }
 
   const electionHandle = createTabLeaderElection({
@@ -696,14 +705,6 @@ export function startLeaderElectedSseStream(
     },
   });
 
-  let unsubscribeFallbackBus: (() => void) | null = null;
-  if (!state.fanoutChannel && !isServerSsr) {
-    state.postFallbackMessage = (message) => electionHandle.post(message);
-    unsubscribeFallbackBus = electionHandle.onMessage<SseFanoutMessage>((msg) => {
-      handleIncomingFanoutMessage(msg, state, options);
-    });
-  }
-
   if (!electionHandle.isLeader() && !isServerSsr) {
     sendFanoutMessage(state, { type: 'SSE_STATUS_QUERY', senderId: state.tabId });
   }
@@ -712,8 +713,8 @@ export function startLeaderElectedSseStream(
     if (state.stopped) return;
     state.stopped = true;
     stopLeaderSocket(state);
-    unsubscribeFallbackBus?.();
-    unsubscribeFallbackBus = null;
+    fallbackBus?.close();
+    fallbackBus = null;
     state.postFallbackMessage = null;
     electionHandle.stop();
     closeChannelSafe(state.fanoutChannel);

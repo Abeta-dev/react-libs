@@ -121,14 +121,75 @@ export interface TabBusEnvelope {
 }
 
 export function isTabBusEnvelope(candidate: unknown): candidate is TabBusEnvelope {
-  if (!candidate || typeof candidate !== 'object') return false;
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
   const obj = candidate as Partial<TabBusEnvelope>;
   return (
     obj.__abetaTabBus === 1 &&
     obj.type === 'TAB_BUS_MESSAGE' &&
     typeof obj.senderId === 'string' &&
-    'payload' in obj
+    obj.senderId.length > 0
   );
+}
+
+export interface SseFanoutStorageEnvelope {
+  readonly __abetaSseFanout: 1;
+  readonly channel: string;
+  readonly seq: number;
+  readonly ts: number;
+  readonly message: unknown;
+}
+
+export function createSseFallbackStorageBus(options: {
+  storage: StorageLike | null;
+  scopedFanoutChannel: string;
+  now: () => number;
+  onMessage: (message: unknown) => void;
+}): { post: (message: unknown) => void; close: () => void } | null {
+  const { storage, scopedFanoutChannel, now, onMessage } = options;
+  if (!storage) return null;
+  const storageKey = `${LEASE_STORAGE_PREFIX}sse_fanout:${scopedFanoutChannel}`;
+  let seq = 0;
+  let closed = false;
+
+  const onStorageEvent = (event: StorageEvent) => {
+    if (closed || event.key !== storageKey || typeof event.newValue !== 'string') return;
+    if (event.storageArea && event.storageArea !== storage) return;
+    try {
+      const parsed: unknown = JSON.parse(event.newValue);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      const env = parsed as Partial<SseFanoutStorageEnvelope>;
+      if (env.__abetaSseFanout !== 1 || env.channel !== scopedFanoutChannel) return;
+      onMessage(env.message);
+    } catch {
+      // Ignore malformed storage frames
+    }
+  };
+
+  const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+  if (hasWindow) {
+    window.addEventListener('storage', onStorageEvent);
+  }
+
+  return {
+    post: (message: unknown) => {
+      if (closed) return;
+      seq += 1;
+      publishStorageBusMessage(storage, storageKey, {
+        __abetaSseFanout: 1,
+        channel: scopedFanoutChannel,
+        seq,
+        ts: now(),
+        message,
+      } satisfies SseFanoutStorageEnvelope);
+    },
+    close: () => {
+      if (closed) return;
+      closed = true;
+      if (hasWindow) {
+        window.removeEventListener('storage', onStorageEvent);
+      }
+    },
+  };
 }
 
 export function openBroadcastChannelSafe(

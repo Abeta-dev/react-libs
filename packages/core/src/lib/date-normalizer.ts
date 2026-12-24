@@ -328,7 +328,7 @@ function walkNormalize(
 
   if (state.ancestors.has(value)) {
     if (cfg.preserveCycles && state.inProgress.has(value)) {
-      return { value: state.inProgress.get(value), pure: true };
+      return { value: state.inProgress.get(value), pure: false };
     }
     return { value: handleCycle(cfg.onCycle), pure: false };
   }

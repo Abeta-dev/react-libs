@@ -108,16 +108,18 @@ export function SheetTotalsFooter<TData>({
             <td
               key={col.id}
               aria-colindex={idx + 1}
-              style={{
-                width: resolveColumnWidth(col, columnWidths),
-                insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-              }}
+              style={
+                {
+                  width: resolveColumnWidth(col, columnWidths),
+                  ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
+                } as React.CSSProperties
+              }
               className={cn(
                 "border-r border-border/50 last:border-r-0 tabular-nums",
                 cellPadClass,
                 getColumnAlignClass(meta?.align),
                 pinnedLeft !== undefined &&
-                  "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border"
+                  "sm:sticky sm:start-(--sheet-pin) sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border"
               )}
             >
               {content}
@@ -235,15 +237,17 @@ export function SheetSkeletonRows<TData>({
                 key={col.id}
                 role="gridcell"
                 aria-colindex={colIdx + 1}
-                style={{
-                  width: resolveColumnWidth(col, columnWidths),
-                  insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-                }}
+                style={
+                  {
+                    width: resolveColumnWidth(col, columnWidths),
+                    ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
+                  } as React.CSSProperties
+                }
                 className={cn(
                   "border-r border-border/40 last:border-r-0 align-middle",
                   cellPadClass,
                   pinnedLeft !== undefined &&
-                    "sm:sticky sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0] sm:shadow-border"
+                    "sm:sticky sm:start-(--sheet-pin) sm:z-10 sm:bg-background sm:shadow-[1px_0_0_0] sm:shadow-border"
                 )}
               >
                 <div

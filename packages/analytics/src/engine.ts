@@ -106,7 +106,7 @@ export class AnalyticsEngine {
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
-    const adapters = config.adapters ?? [];
+    const adapters = config.adapters ? [...config.adapters] : [];
     this.config = { ...config, adapters };
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 
@@ -166,11 +166,12 @@ export class AnalyticsEngine {
         referrer: "",
       };
     }
-    const scrubbedSearch = scrubSearchParams(window.location.search || "");
+    const loc = window.location;
+    const scrubbedSearch = scrubSearchParams(loc?.search || "");
     const hasDocument = typeof document !== "undefined";
     return {
-      url: scrubAnalyticsUrl(window.location.href || ""),
-      path: `${window.location.pathname || ""}${scrubbedSearch}`,
+      url: scrubAnalyticsUrl(loc?.href || ""),
+      path: `${loc?.pathname || ""}${scrubbedSearch}`,
       title: hasDocument ? document.title || "" : "",
       referrer: hasDocument ? scrubAnalyticsUrl(document.referrer || "") : "",
     };

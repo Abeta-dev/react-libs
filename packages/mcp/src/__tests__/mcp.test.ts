@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resolve } from 'node:path';
 import {
   checkRscBoundary,
@@ -100,7 +100,7 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
     expect(unknown?.error?.code).toBe(-32601);
   });
 
-  it('guards NaN/Infinity numeric query limits and rejects non-HTTP remote knowledge URLs', async () => {
+  it('guards NaN/Infinity numeric query limits across SDK + JSON-RPC tools/call and hardens remote knowledge URLs', async () => {
     expect(lookupSymbol(bundle, 'Button', Number.NaN).length).toBeGreaterThan(0);
     expect(searchRagChunks(bundle, 'Tailwind', { limit: Number.NaN }).length).toBeGreaterThan(0);
     const graphRes = traverseContextGraph(
@@ -113,7 +113,77 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
     expect(graphRes.depth).toBe(1);
     expect(graphRes.nodeCount).toBeGreaterThan(0);
 
+    // Exercise createAbetaMcpHandler tools/call asNumber guard with NaN/Infinity inputs
+    const symCall = handle({
+      jsonrpc: '2.0',
+      id: 20,
+      method: 'tools/call',
+      params: { name: 'abeta_lookup_symbol', arguments: { query: 'Button', limit: Number.NaN } },
+    });
+    const symData = JSON.parse(
+      ((symCall?.result as { content: Array<{ text: string }> }).content[0]).text
+    );
+    expect(symData.length).toBeGreaterThan(0);
+
+    const graphCall = handle({
+      jsonrpc: '2.0',
+      id: 21,
+      method: 'tools/call',
+      params: {
+        name: 'abeta_traverse_context_graph',
+        arguments: {
+          start: 'urn:abeta:pkg:@abeta.dev/india',
+          depth: Number.POSITIVE_INFINITY,
+          maxNodes: Number.NaN,
+        },
+      },
+    });
+    const graphData = JSON.parse(
+      ((graphCall?.result as { content: Array<{ text: string }> }).content[0]).text
+    );
+    expect(graphData.found).toBe(true);
+    expect(graphData.depth).toBe(1);
+
+    // URL validation: reject unsupported protocols, credentials (without leaking secret), queries/fragments, control chars
     await expect(loadRemoteKnowledge('file:///etc/passwd')).rejects.toThrow(/Unsupported protocol/);
     await expect(loadRemoteKnowledge('not a url')).rejects.toThrow(/Invalid remote/);
+    await expect(loadRemoteKnowledge('https://user:s3cr3t@example.com/docs')).rejects.toThrow(/credentials/);
+    try {
+      await loadRemoteKnowledge('https://user:s3cr3t@example.com/docs');
+    } catch (err) {
+      expect((err as Error).message).not.toContain('s3cr3t');
+    }
+    await expect(loadRemoteKnowledge('https://example.com/docs?v=1')).rejects.toThrow(/query parameters/);
+    await expect(loadRemoteKnowledge('https://example.com/docs#top')).rejects.toThrow(/query parameters/);
+    await expect(loadRemoteKnowledge('https://example.com/docs\n')).rejects.toThrow(/Invalid remote/);
+
+    // Multi-slash normalization, AbortSignal timeout, and non-2xx response body cancellation
+    const cancelSpy = vi.fn().mockResolvedValue(undefined);
+    const seenUrls: string[] = [];
+    const seenSignals: Array<AbortSignal | null | undefined> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      seenUrls.push(String(input));
+      seenSignals.push(init?.signal);
+      return {
+        ok: false,
+        status: 503,
+        body: { cancel: cancelSpy },
+      } as unknown as Response;
+    });
+    try {
+      await expect(loadRemoteKnowledge('https://example.com/docs///')).rejects.toThrow(
+        'https://example.com/docs'
+      );
+      expect(seenUrls).toEqual([
+        'https://example.com/docs/registry.json',
+        'https://example.com/docs/context-graph.json',
+        'https://example.com/docs/rag-chunks.jsonl',
+        'https://example.com/docs/llms.txt',
+      ]);
+      expect(seenSignals.every((s) => s instanceof AbortSignal)).toBe(true);
+      expect(cancelSpy).toHaveBeenCalledTimes(4);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

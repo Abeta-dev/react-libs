@@ -79,6 +79,11 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(formatScaled(-1.5, 1, { allowNonInteger: true })).toBe("");
     expect(formatScaled(Number.NaN, 1, { allowNonInteger: true })).toBe("");
     expect(formatScaled(Number.POSITIVE_INFINITY, 1, { allowNonInteger: true })).toBe("");
+    // Scientific notation tiny values emit fixed decimals (never "1e-7"), and > MAX_SAFE_INTEGER fails closed
+    expect(formatScaled(1e-5, 100, { allowNonInteger: true })).toBe("0.0000001");
+    expect(formatScaled(5e-7, 1, { allowNonInteger: true })).toBe("0.0000005");
+    expect(formatScaled(1e23, 100, { allowNonInteger: true })).toBe("");
+    expect(parseNonNeg(`${"1".repeat(65)}\u00A0000`, 1)).toBeNull();
 
     expect(syncRangeText("12.", 1200, 100)).toBe("12.");
     expect(syncRangeText("12.50", 1250, 100)).toBe("12.50");

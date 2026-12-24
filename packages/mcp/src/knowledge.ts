@@ -69,25 +69,58 @@ function clampBoundedInt(value: number | undefined, fallback: number, min: numbe
   return Math.max(min, Math.min(Math.floor(value), max));
 }
 
-export async function loadRemoteKnowledge(baseUrl = DEFAULT_REMOTE_BASE_URL): Promise<AbetaKnowledgeBundle> {
+const REMOTE_KNOWLEDGE_TIMEOUT_MS = 15_000;
+
+function hasAsciiControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function parseRemoteKnowledgeBaseUrl(baseUrl: string): string {
+  if (typeof baseUrl !== 'string' || baseUrl.trim().length === 0 || hasAsciiControlChars(baseUrl)) {
+    throw new Error('Invalid remote @abeta.dev knowledge base URL');
+  }
   let parsedBase: URL;
   try {
     parsedBase = new URL(baseUrl);
   } catch {
-    throw new Error(`Invalid remote @abeta.dev knowledge base URL: "${baseUrl}"`);
+    throw new Error('Invalid remote @abeta.dev knowledge base URL');
   }
   if (parsedBase.protocol !== 'https:' && parsedBase.protocol !== 'http:') {
     throw new Error(`Unsupported protocol "${parsedBase.protocol}" for remote @abeta.dev knowledge URL`);
   }
-  const base = parsedBase.toString().replace(/\/$/, '');
-  const [regRes, graphRes, chunksRes, llmsRes] = await Promise.all([
-    fetch(`${base}/registry.json`),
-    fetch(`${base}/context-graph.json`),
-    fetch(`${base}/rag-chunks.jsonl`),
-    fetch(`${base}/llms.txt`),
+  if (parsedBase.username || parsedBase.password) {
+    throw new Error('Remote @abeta.dev knowledge base URL must not contain embedded credentials');
+  }
+  if (parsedBase.search || parsedBase.hash) {
+    throw new Error('Remote @abeta.dev knowledge base URL must not contain query parameters or fragments');
+  }
+  let end = parsedBase.pathname.length;
+  while (end > 0 && parsedBase.pathname.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return `${parsedBase.origin}${parsedBase.pathname.slice(0, end)}`;
+}
+
+export async function loadRemoteKnowledge(baseUrl = DEFAULT_REMOTE_BASE_URL): Promise<AbetaKnowledgeBundle> {
+  const base = parseRemoteKnowledgeBaseUrl(baseUrl);
+  const init: RequestInit =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(REMOTE_KNOWLEDGE_TIMEOUT_MS) }
+      : {};
+  const responses = await Promise.all([
+    fetch(`${base}/registry.json`, init),
+    fetch(`${base}/context-graph.json`, init),
+    fetch(`${base}/rag-chunks.jsonl`, init),
+    fetch(`${base}/llms.txt`, init),
   ]);
+  const [regRes, graphRes, chunksRes, llmsRes] = responses;
 
   if (!regRes.ok || !graphRes.ok || !chunksRes.ok || !llmsRes.ok) {
+    await Promise.allSettled(responses.map((res) => res.body?.cancel()));
     throw new Error(`Failed to fetch remote @abeta.dev knowledge artifacts from ${base}`);
   }
 

@@ -95,7 +95,9 @@ describe("ProofOfWorkCertificate", () => {
     );
 
     const copyBtn = screen.getByRole("button", { name: /copy verification link/i });
-    fireEvent.click(copyBtn);
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
 
     expect(writeText).toHaveBeenCalledWith("https://verify.example.com/cert/123");
     expect(screen.getByRole("button", { name: /copied/i })).toBeInTheDocument();

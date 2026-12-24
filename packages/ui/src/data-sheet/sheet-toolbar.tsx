@@ -110,7 +110,7 @@ function ColumnVisibilityMenu<TData>({
           role="dialog"
           aria-label={labels.columnsButton}
           data-slot="sheet-columns-menu"
-          className="absolute right-3 sm:right-0 z-30 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+          className="absolute end-3 sm:end-0 z-30 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
         >
           <div className="max-h-60 space-y-1 overflow-y-auto">
             {toggleableColumns.map((col) => (

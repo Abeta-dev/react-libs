@@ -153,13 +153,19 @@ export class AnalyticsQueue {
   }
 
   private async executeDrainLoop(): Promise<void> {
+    if (this.adapters.length === 0) {
+      return;
+    }
     while (this.memoryQueue.length > 0 || this.readStorageQueue().length > 0) {
+      if (this.adapters.length === 0) {
+        return;
+      }
       const storedEvents = this.readStorageQueue();
       const eventsToFlush = [...storedEvents, ...this.memoryQueue];
       this.memoryQueue = [];
       this.clearStorageQueue();
 
-      if (eventsToFlush.length === 0 || this.adapters.length === 0) {
+      if (eventsToFlush.length === 0) {
         return;
       }
 

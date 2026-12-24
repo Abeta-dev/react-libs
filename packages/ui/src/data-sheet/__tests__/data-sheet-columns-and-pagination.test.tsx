@@ -167,9 +167,12 @@ describe("createSheetColumns adapter", () => {
     expect(screen.getByText("₹100")).toBeInTheDocument();
     const first = container.querySelector('td[data-row="0"][data-col="0"]') as HTMLElement;
     const second = container.querySelector('td[data-row="0"][data-col="1"]') as HTMLElement;
-    expect(first.style.insetInlineStart).toBe("0px");
-    expect(second.style.insetInlineStart).toBe("120px");
+    expect(first.style.getPropertyValue("--sheet-pin")).toBe("0px");
+    expect(first.style.insetInlineStart).toBe("");
+    expect(second.style.getPropertyValue("--sheet-pin")).toBe("120px");
+    expect(second.style.insetInlineStart).toBe("");
     expect(second.className).toContain("sm:sticky");
+    expect(second.className).toContain("sm:start-(--sheet-pin)");
   });
 
   it("supports keyboard navigation and TSV range-copy via adapter columns", async () => {
@@ -1132,6 +1135,8 @@ describe("axe at 390px", () => {
     expect(compareSortValues("", null)).toBe(0);
     expect(compareSortValues("   ", undefined)).toBe(0);
     expect(compareSortValues("", Number.NaN)).toBe(0);
+    expect(compareSortValues(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(compareSortValues(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(-1);
     expect(compareSortValues(2, 10)).toBeLessThan(0);
     expect(compareSortValues("item-2", "item-10")).toBeLessThan(0);
 
@@ -1180,8 +1185,8 @@ describe("axe at 390px", () => {
     expect(colsBtn.parentElement?.className).toContain("sm:relative");
     fireEvent.click(colsBtn);
     const colsMenu = container.querySelector('[data-slot="sheet-columns-menu"]') as HTMLElement;
-    expect(colsMenu.className).toContain("right-3");
-    expect(colsMenu.className).toContain("sm:right-0");
+    expect(colsMenu.className).toContain("end-3");
+    expect(colsMenu.className).toContain("sm:end-0");
     expect(colsMenu.className).toContain("max-w-[calc(100vw-2rem)]");
     fireEvent.click(colsBtn);
 
@@ -1189,19 +1194,29 @@ describe("axe at 390px", () => {
     expect(accentRow).toHaveAttribute("data-tone", "accent");
     expect(accentRow.className).toContain("bg-primary/5");
     expect(accentRow.querySelector("td")?.className).toContain("border-s-primary");
+    expect(accentRow.querySelector("td")?.className).toContain("[border-inline-start-style:ridge]");
     expect(accentRow.querySelector(".sr-only")?.textContent).toBe("Highlighted: ");
 
-    // 3. EditableUrlCell & EditableMediaUrlCell WCAG 2.5.3 Label-in-Name
+    // 3. EditableUrlCell & EditableMediaUrlCell WCAG 2.5.3 Label-in-Name, whitespace trimming, unedited blur no-op & unsafe URL blocking
+    const onCommitNoop = vi.fn();
+    const onCommitBlocked = vi.fn();
     const { container: urlContainer } = render(
       <div>
         <EditableUrlCell value={null} placeholder="Add website" onCommit={vi.fn()} />
         <EditableUrlCell value={null} onCommit={vi.fn()} />
-        <EditableUrlCell value="https://abeta.dev" linkLabel="Company site" onCommit={vi.fn()} />
+        <EditableUrlCell value="https://abeta.dev" linkLabel="Company site" onCommit={onCommitNoop} />
         <EditableUrlCell
           value={null}
           placeholder="Add website"
           ariaLabel="Explicit website field"
           onCommit={vi.fn()}
+        />
+        <EditableUrlCell
+          value="   "
+          linkLabel="   "
+          ariaLabel="   "
+          placeholder="Add fallback"
+          onCommit={onCommitBlocked}
         />
         <EditableMediaUrlCell value={null} placeholder="Add banner image" onCommit={vi.fn()} />
       </div>
@@ -1212,11 +1227,31 @@ describe("axe at 390px", () => {
     // Default dash-only "—" placeholder falls back cleanly to descriptive label
     expect(screen.getByRole("button", { name: "Edit URL cell" })).toBeInTheDocument();
     // Populated value includes visible label in accessible name (WCAG 2.5.3)
-    expect(screen.getByRole("button", { name: "Edit Company site" })).toBeInTheDocument();
+    const populatedBtn = screen.getByRole("button", { name: "Edit Company site" });
+    expect(populatedBtn).toBeInTheDocument();
     // Explicit ariaLabel is always respected
     expect(screen.getByRole("button", { name: "Explicit website field" })).toBeInTheDocument();
+    // Whitespace ariaLabel/linkLabel/value falls back cleanly without empty accessible names
+    const fallbackBtn = screen.getByRole("button", { name: "Add fallback" });
+    expect(fallbackBtn).toBeInTheDocument();
     // EditableMediaUrlCell mirrors the same Label-in-Name behavior
     expect(screen.getByRole("button", { name: "Add banner image" })).toBeInTheDocument();
+
+    // Unedited Enter/blur on "https://abeta.dev" must NOT fire spurious onCommit("https://abeta.dev/")
+    fireEvent.click(populatedBtn);
+    const urlInput = screen.getByRole("textbox", { name: "Edit URL cell" });
+    fireEvent.keyDown(urlInput, { key: "Enter" });
+    expect(onCommitNoop).not.toHaveBeenCalled();
+
+    // Unsafe protocols/protocol-relative/control chars are rejected
+    fireEvent.click(fallbackBtn);
+    const blockedInput = screen.getByRole("textbox", { name: "Edit URL cell" });
+    for (const unsafe of ["data:text/html,<svg>", "vbscript:msgbox(1)", "//evil.example/x", "https://a.com/\u0007x"]) {
+      fireEvent.change(blockedInput, { target: { value: unsafe } });
+      fireEvent.keyDown(blockedInput, { key: "Enter" });
+      expect(onCommitBlocked).not.toHaveBeenCalled();
+    }
+    fireEvent.keyDown(blockedInput, { key: "Escape" });
 
     expect((await axe.run(container)).violations).toEqual([]);
     expect((await axe.run(urlContainer)).violations).toEqual([]);

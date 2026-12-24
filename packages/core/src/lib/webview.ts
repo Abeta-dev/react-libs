@@ -66,8 +66,8 @@ const WEBVIEW_MATCHERS: ReadonlyArray<{ app: InAppWebViewApp; pattern: RegExp }>
   { app: "snapchat", pattern: /\bSnapchat\b/i },
   { app: "twitter", pattern: /\b(?:TwitterAndroid|Twitter for iPhone|Twitter for iPad|X-Client)\b/i },
   { app: "wechat", pattern: /\bMicroMessenger\b/i },
-  // Generic Meta Messenger fallback placed strictly after WeChat (`MicroMessenger`) so WeChat is never misclassified.
-  { app: "facebook", pattern: /Messenger/i },
+  // Word-bounded Meta Messenger fallback placed strictly after WeChat (`MicroMessenger`) so WeChat and unrelated `*Messenger*` UAs are never misclassified.
+  { app: "facebook", pattern: /\bMessenger(?:Lite|Kids|Desktop)?(?=\/|\b)/i },
   { app: "unknown", pattern: /;\s*wv(?=[;)\s])/i },
 ];
 

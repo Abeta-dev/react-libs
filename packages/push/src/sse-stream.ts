@@ -581,12 +581,12 @@ async function consumeOpenedSseResponse(
 function isValidSseContentType(headers: Headers | undefined): boolean {
   if (!headers || typeof headers.get !== 'function') return true;
   const raw = headers.get('content-type');
-  if (raw === null) return true;
-  const normalized = raw.trim().toLowerCase();
-  if (normalized.length === 0) return true;
-  if (!normalized.startsWith('text/event-stream')) return false;
-  const boundary = normalized.charAt('text/event-stream'.length);
-  return boundary === '' || boundary === ';' || boundary === ' ' || boundary === '\t';
+  if (typeof raw !== 'string') return true;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return true;
+  const semiIdx = trimmed.indexOf(';');
+  const mediaType = (semiIdx === -1 ? trimmed : trimmed.slice(0, semiIdx)).trim().toLowerCase();
+  return mediaType === 'text/event-stream';
 }
 
 async function runSseConnect(

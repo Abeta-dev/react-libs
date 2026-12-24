@@ -1069,6 +1069,10 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         ["Mozilla/5.0 (Linux; Android 14) MicroMessenger/8.0", "wechat", true, true],
         ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Messenger/420.0", "facebook", true, true],
         ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) AppleWebKit/605.1.15 MessengerLite/210.0", "facebook", true, false],
+        ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 MessengerKids/12.0", "facebook", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 YahooMessenger/5.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 AcmeMessenger/2.1 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 CustomMessengerApp/1.0 Mobile Safari/537.36", null, false, false],
         ["Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36", "unknown", true, true],
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0.0.0 Mobile Safari/537.36", null, false, false],
       ];
@@ -1403,6 +1407,18 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       const cleaned = normalizeDecodedDates(polluted, { preserveCycles: true }) as Record<string, unknown>;
       expect(cleaned.self).toBe(cleaned);
       expect(Object.prototype.hasOwnProperty.call(cleaned, "__proto__")).toBe(false);
+
+      // 5. Unresolved ancestor back-edges under maxDepth must NOT poison memo for shallower sibling visits
+      const deepA: Record<string, unknown> = { deep: { inner: { leaf: "ok" } } };
+      const sharedB: Record<string, unknown> = { a: deepA };
+      deepA.b = sharedB;
+      const root = { first: { wrap: { a: deepA } }, second: sharedB };
+      const normalized = normalizeDecodedDates(root, { preserveCycles: true, maxDepth: 5 }) as {
+        first: { wrap: { a: { deep: { inner: unknown } } } };
+        second: { a: { deep: { inner: { leaf: string } } } };
+      };
+      expect(normalized.first.wrap.a.deep.inner).toBeNull();
+      expect(normalized.second.a.deep.inner).toEqual({ leaf: "ok" });
     });
   });
 

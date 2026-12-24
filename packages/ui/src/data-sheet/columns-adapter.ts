@@ -139,7 +139,8 @@ export function compareSortValues(a: SheetSortValue, b: SheetSortValue): number 
   if (aMissing) return 1;
   if (bMissing) return -1;
   if (typeof a === "number" && typeof b === "number") {
-    return a - b;
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
   }
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 }

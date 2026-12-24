@@ -264,19 +264,49 @@ export function Chip({
   );
 }
 
-function renderChipGroupLegend(
+function hasRenderableLegendNode(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || typeof node === "boolean") return false;
+  return typeof node !== "string" || node.trim().length > 0;
+}
+
+function isLegendElement(node: React.ReactNode): boolean {
+  return React.isValidElement(node) && node.type === "legend";
+}
+
+function resolveChipGroupLegend(
   legend: React.ReactNode,
   legendNode: React.ReactNode,
   srLegend: string
-): React.ReactNode {
+): { content: React.ReactNode; hasNativeLegend: boolean } {
+  const hasCustom = hasRenderableLegendNode(legendNode);
+  const customIsLegend = hasCustom && isLegendElement(legendNode);
   const srEl = srLegend ? <legend className="sr-only">{srLegend}</legend> : null;
-  if (legendNode != null) return srEl ? <>{srEl}{legendNode}</> : legendNode;
-  if (srEl || !legend) return srEl;
-  return React.isValidElement(legend) && legend.type === "legend" ? (
-    legend
-  ) : (
-    <legend className="mb-2 text-sm font-medium text-foreground">{legend}</legend>
-  );
+
+  if (hasCustom) {
+    if (customIsLegend) return { content: legendNode, hasNativeLegend: true };
+    return {
+      content: srEl ? (
+        <>
+          {srEl}
+          {legendNode}
+        </>
+      ) : (
+        legendNode
+      ),
+      hasNativeLegend: Boolean(srEl),
+    };
+  }
+  if (srEl) return { content: srEl, hasNativeLegend: true };
+  if (!hasRenderableLegendNode(legend)) return { content: null, hasNativeLegend: false };
+  if (isLegendElement(legend)) return { content: legend, hasNativeLegend: true };
+  return {
+    content: (
+      <legend className="mb-2 text-sm font-medium text-foreground">
+        {typeof legend === "string" ? legend.trim() : legend}
+      </legend>
+    ),
+    hasNativeLegend: true,
+  };
 }
 
 /**
@@ -301,16 +331,18 @@ export function ChipGroup({
     .filter(Boolean)
     .join(" ");
   const srLegend = srOnlyLegend?.trim() ?? "";
+  const trimmedAriaLabel = ariaLabel?.trim() || undefined;
+  const resolvedLegend = resolveChipGroupLegend(legend, legendNode, srLegend);
 
   return (
     <fieldset
       data-slot="chip-group"
-      aria-label={!legend && !srLegend ? ariaLabel : undefined}
+      aria-label={!resolvedLegend.hasNativeLegend ? trimmedAriaLabel : undefined}
       aria-describedby={describedBy || undefined}
       aria-invalid={error ? true : undefined}
       className={cn("min-w-0 border-0 p-0 m-0", className)}
     >
-      {renderChipGroupLegend(legend, legendNode, srLegend)}
+      {resolvedLegend.content}
 
       <div
         className={cn(

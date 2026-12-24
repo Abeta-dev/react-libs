@@ -74,7 +74,7 @@ const TONE_BORDER_CLASS = new Map<DataSheetRowTone, string>([
   ["warning", "border-s-4 border-s-warning [border-inline-start-style:dashed]"],
   ["danger", "border-s-4 border-s-destructive [border-inline-start-style:double]"],
   ["info", "border-s-4 border-s-info [border-inline-start-style:dotted]"],
-  ["accent", "border-s-4 border-s-primary [border-inline-start-style:solid]"],
+  ["accent", "border-s-4 border-s-primary [border-inline-start-style:ridge]"],
 ]);
 
 const TONE_ROW_CLASS = new Map<DataSheetRowTone, string>([
@@ -321,7 +321,8 @@ function resolveBodyCellClass(options: {
     getColumnAlignClass(align),
     borderTone && TONE_BORDER_CLASS.get(borderTone),
     resolveCellOverlayBg(inRange, rowTone, isRowSelected),
-    pinnedLeft !== undefined && "sm:sticky sm:z-10 sm:shadow-[1px_0_0_0] sm:shadow-border",
+    pinnedLeft !== undefined &&
+      "sm:sticky sm:start-(--sheet-pin) sm:z-10 sm:shadow-[1px_0_0_0] sm:shadow-border",
     pinnedLeft !== undefined && resolvePinnedBgClass(inRange, rowTone, isRowSelected),
     isActive && "ring-2 ring-inset ring-primary",
     cellClassName
@@ -383,10 +384,12 @@ function SheetBodyRowInner<TData>({
             data-selected={inRange ? "true" : undefined}
             onClick={(event) => onCellClick(coord, event)}
             onKeyDown={(event) => onCellKeyDown(coord, event)}
-            style={{
-              width: resolveColumnWidth(cell.column, columnWidths),
-              insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-            }}
+            style={
+              {
+                width: resolveColumnWidth(cell.column, columnWidths),
+                ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
+              } as React.CSSProperties
+            }
             className={resolveBodyCellClass({
               cellPadClass,
               align: meta?.align,
