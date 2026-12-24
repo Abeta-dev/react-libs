@@ -213,8 +213,12 @@ export interface DataSheetProps<TData> {
   initialSorting?: SortingState | undefined;
   /** Show search filter input in toolbar (default: `true`). */
   enableSearch?: boolean | undefined;
-  /** Show CSV/TSV export buttons in toolbar (default: `true`). */
+  /** Show CSV export button in toolbar (also default for `enableCopy` when omitted). Default: `true`. */
   enableExport?: boolean | undefined;
+  /** Show Copy TSV button in toolbar (defaults to `enableExport` for backward compatibility). */
+  enableCopy?: boolean | undefined;
+  /** Show row density toggle button in toolbar (default: `true`). */
+  enableDensityToggle?: boolean | undefined;
   /** Default filename used when exporting CSV (default: `"sheet-export.csv"`). */
   exportFilename?: string | undefined;
   /** Enable column visibility menu in toolbar (default: `true`). */

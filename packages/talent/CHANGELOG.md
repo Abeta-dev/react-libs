@@ -8,7 +8,7 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Deduplicated `ProofOfWorkCertificate` into a single-source re-export over `@abeta.dev/ui` (matching `RadarSweep` and inheriting the guarded clipboard promise rejection fix in restricted browser contexts).
+- Deduplicated `ProofOfWorkCertificate` into an external single-source re-export over `@abeta.dev/ui/proof-of-work-certificate` (eliminating inlined `@abeta.dev/ui` / CVA bundle duplication, matching `RadarSweep`, inheriting the `copyTextSafe` and WCAG AA semantic token upgrades, and raising the `@abeta.dev/ui` peer range to `>=0.39.0 <1.0.0`).
 
 ## [0.39.1] - 2026-12-24
 

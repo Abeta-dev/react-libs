@@ -16,6 +16,8 @@ import { SheetCellActiveContext } from "./cell-active-context";
 import { normalizeSelectionRange } from "./sheet-export";
 import {
   getColumnAlignClass,
+  getPinnedCellStyle,
+  PINNED_CELL_CLASS,
   resolveColumnWidth,
   resolveSheetGridMetrics,
   SheetEmptyRow,
@@ -125,17 +127,15 @@ function resolvePinnedBgClass(
   return PINNED_DEFAULT_BG_CLASS;
 }
 
+const ROW_BASE_CLASS = "group border-b border-border/70 transition-colors";
+
 function resolveBodyRowClass(
   activeTone: DataSheetRowTone | undefined,
   isRowSelected: boolean
 ): string {
-  if (activeTone) {
-    return cn("group border-b border-border/70 transition-colors", TONE_ROW_CLASS.get(activeTone));
-  }
-  if (isRowSelected) {
-    return "group border-b border-border/70 transition-colors bg-primary/5 hover:bg-primary/10";
-  }
-  return "group border-b border-border/70 transition-colors hover:bg-muted/40";
+  if (activeTone) return cn(ROW_BASE_CLASS, TONE_ROW_CLASS.get(activeTone));
+  if (isRowSelected) return cn(ROW_BASE_CLASS, "bg-primary/5 hover:bg-primary/10");
+  return cn(ROW_BASE_CLASS, "hover:bg-muted/40");
 }
 
 function resolveCellOverlayBg(
@@ -227,11 +227,6 @@ function SheetHeaderRow<TData>({
           );
         }
 
-        const headerStyle: React.CSSProperties & { "--sheet-pin"?: string } = {
-          width: resolveColumnWidth(header.column, columnWidths),
-          ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
-        };
-
         return (
           <th
             key={header.id}
@@ -240,13 +235,12 @@ function SheetHeaderRow<TData>({
             aria-colindex={colIndex + 1}
             aria-sort={getHeaderAriaSort(header)}
             data-pinned={pinnedLeft !== undefined ? "left" : undefined}
-            style={headerStyle}
+            style={getPinnedCellStyle(header.column, columnWidths, pinnedLeft)}
             className={cn(
               "relative select-none border-r border-border/60 last:border-r-0 font-semibold text-xs text-muted-foreground align-middle",
               cellPadClass,
               getColumnAlignClass(meta?.align),
-              pinnedLeft !== undefined &&
-                "sm:sticky sm:start-(--sheet-pin) sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border",
+              pinnedLeft !== undefined && cn(PINNED_CELL_CLASS, "sm:z-20 sm:bg-muted/95"),
               meta?.headerClassName
             )}
           >
@@ -321,8 +315,7 @@ function resolveBodyCellClass(options: {
     getColumnAlignClass(align),
     borderTone && TONE_BORDER_CLASS.get(borderTone),
     resolveCellOverlayBg(inRange, rowTone, isRowSelected),
-    pinnedLeft !== undefined &&
-      "sm:sticky sm:start-(--sheet-pin) sm:z-10 sm:shadow-[1px_0_0_0] sm:shadow-border",
+    pinnedLeft !== undefined && cn(PINNED_CELL_CLASS, "sm:z-10"),
     pinnedLeft !== undefined && resolvePinnedBgClass(inRange, rowTone, isRowSelected),
     isActive && "ring-2 ring-inset ring-primary",
     cellClassName
@@ -384,12 +377,7 @@ function SheetBodyRowInner<TData>({
             data-selected={inRange ? "true" : undefined}
             onClick={(event) => onCellClick(coord, event)}
             onKeyDown={(event) => onCellKeyDown(coord, event)}
-            style={
-              {
-                width: resolveColumnWidth(cell.column, columnWidths),
-                ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
-              } as React.CSSProperties
-            }
+            style={getPinnedCellStyle(cell.column, columnWidths, pinnedLeft)}
             className={resolveBodyCellClass({
               cellPadClass,
               align: meta?.align,

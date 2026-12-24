@@ -1057,7 +1057,7 @@ describe("prefs: versioned storage + migrateLegacyPrefs", () => {
     await waitFor(() =>
       expect(container.querySelector('[data-slot="sheet-grid-scroll"]')).toHaveAttribute("data-density", "compact")
     );
-    fireEvent.click(screen.getByRole("button", { name: "Toggle row density" }));
+    fireEvent.click(screen.getByRole("button", { name: /Toggle row density/i }));
     await waitFor(() => expect(JSON.parse(storage.store.get("k") as string).v).toBe(1));
   });
 });

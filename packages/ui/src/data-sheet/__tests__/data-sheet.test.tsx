@@ -105,9 +105,13 @@ describe("DataSheet & Editable Cell Kit", () => {
     const pinnedCell = container.querySelector('td[data-pinned="left"]');
     expect(pinnedCell?.className).toContain("sm:sticky");
 
-    // Density toggle persists override-only state into storageAdapter
-    const densityBtn = screen.getByRole("button", { name: "Toggle row density" });
+    // Density toggle persists override-only state into storageAdapter and exposes aria-pressed + visible label
+    const densityBtn = screen.getByRole("button", { name: /Toggle row density/i });
+    expect(densityBtn).toHaveAttribute("aria-pressed", "false");
+    expect(densityBtn).toHaveAccessibleName("Toggle row density: Comfortable");
     fireEvent.click(densityBtn);
+    expect(densityBtn).toHaveAttribute("aria-pressed", "true");
+    expect(densityBtn).toHaveAccessibleName("Toggle row density: Compact");
     await waitFor(() => {
       expect(storage.store.get("test-sheet")).toContain('"density":"compact"');
     });
@@ -678,5 +682,89 @@ describe("DataSheet & Editable Cell Kit", () => {
     for (const btn of inactiveTriggers) {
       expect(btn).toHaveAttribute("tabindex", "-1");
     }
+  });
+
+  it("supports independent enableCopy, enableExport, and enableDensityToggle toolbar controls, hides empty toolbar while keeping live region, and preserves forced-colors outlines", () => {
+    const columns: ColumnDef<RowItem, unknown>[] = [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "sku", header: "SKU" },
+    ];
+
+    // 1. Default: Copy TSV, Export CSV, and Density toggle are all visible
+    const { container, rerender } = render(
+      <DataSheet columns={columns} data={SAMPLE_ROWS} getRowId={(r) => r.id} />
+    );
+    expect(screen.getByRole("button", { name: "Copy TSV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+    const densityBtn = screen.getByRole("button", { name: /Toggle row density/i });
+    expect(densityBtn).toHaveAttribute("aria-pressed", "false");
+    expect(densityBtn.getAttribute("aria-label")).toContain("Comfortable");
+
+    // Search input uses forced-colors-safe transparent outline instead of outline-none
+    const searchInput = screen.getByRole("searchbox", { name: "Filter rows" });
+    expect(searchInput.className).toContain("focus-visible:outline-2");
+    expect(searchInput.className).toContain("focus-visible:outline-transparent");
+    expect(searchInput.className).not.toContain("focus-visible:outline-none");
+
+    // Trigger layout override and check Reset layout button forced-colors focus styling
+    fireEvent.click(densityBtn);
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    const resetBtn = screen.getByRole("button", { name: "Reset layout" });
+    expect(resetBtn.className).toContain("focus-visible:outline-2");
+    expect(resetBtn.className).toContain("focus-visible:outline-transparent");
+    expect(resetBtn.className).toContain("focus-visible:ring-2");
+
+    // 2. Legacy enableExport={false} (enableCopy omitted) hides BOTH Copy TSV and Export CSV
+    rerender(
+      <DataSheet columns={columns} data={SAMPLE_ROWS} getRowId={(r) => r.id} enableExport={false} />
+    );
+    expect(screen.queryByRole("button", { name: "Copy TSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Toggle row density/i })).toBeInTheDocument();
+
+    // 3. enableExport={false} + enableCopy={true}: shows Copy TSV only
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableExport={false}
+        enableCopy={true}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Copy TSV" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+
+    // 4. enableExport={true} + enableCopy={false} + enableDensityToggle={false}
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableExport={true}
+        enableCopy={false}
+        enableDensityToggle={false}
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Copy TSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Toggle row density/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
+
+    // 5. All toolbar controls disabled -> visual [data-slot="sheet-toolbar"] is omitted while sr-only live region remains mounted
+    rerender(
+      <DataSheet
+        columns={columns}
+        data={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        enableSearch={false}
+        enableExport={false}
+        enableCopy={false}
+        enableDensityToggle={false}
+        enableColumnVisibility={false}
+      />
+    );
+    expect(container.querySelector('[data-slot="sheet-toolbar"]')).toBeNull();
+    expect(container.querySelector('span[role="status"][aria-live="polite"]')).toBeInTheDocument();
   });
 });

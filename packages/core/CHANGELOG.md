@@ -9,10 +9,14 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 - Added opt-in `allowNonInteger?: boolean` (`FormatScaledOptions`) on `formatScaled` for exact non-integer formatting without float drift.
 - Exported `EXTENDED_ISO_COUNTRY_CODES` (250 codes including Kosovo `"XK"`) and `IsoCountryOptions` (`{ includeKosovo?: boolean }`) on `isValidIsoCountryCode`, `getCountryName`, and `listIsoCountries` while keeping the default 249 officially assigned ISO-3166-1 alpha-2 codes unchanged.
 - Added opt-in `quoteSignedNumbers?: boolean` (`SanitizeSpreadsheetOptions`) on `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, and `buildTsv` for strict OWASP CWE-1236 quoting of signed numeric values (`"-1"`, `"+1"`, negative JS numbers).
+- Added optional `allowSubdomains?: boolean` and `allowNonDefaultPort?: boolean` options (default `true` for backward compatibility) to `SafeOAuthRedirectUrlOptions` / `safeOAuthRedirectUrl` for strict exact-host and default-port pinning.
+- Updated `useTableKeyboardNav` to honor `initialIndex: -1` (and `setActiveIndex(-1)` / controlled `activeIndex: -1`) as an unengaged state until the first navigation key while keeping row `0` keyboard-tabbable, and added optional `onSelect` support for `Enter` when `activeIndex >= 0` in global `window` shortcut mode.
 
 ### Fixed
-- Normalized Unicode NBSP (`\u00A0`) and narrow NBSP (`\u202F`) grouping spaces to ASCII `" "` in `parseNonNeg` while continuing to reject repeated spaces.
+- Normalized Unicode NBSP (`\u00A0`) and narrow NBSP (`\u202F`) grouping spaces to ASCII `" "` in `parseNonNeg` while continuing to reject repeated spaces, and routed non-power-of-10 `formatScaled` fractions through fixed-decimal shifting so scientific notation is never emitted.
 - Added delimiter-bounded Meta Messenger fallback (`Messenger`, `MessengerLite`, `MessengerKids`, `MessengerDesktop`) mapping to `"facebook"` in `detectInAppWebView` placed strictly after WeChat (`MicroMessenger`) so WeChat and unrelated `*Messenger*` / `*-Messenger*` user agents are never misclassified.
+- Rejected leading and trailing dot hostnames in `safeOAuthRedirectUrl` so dot-padded URLs cannot bypass exact-host origin pinning.
+- Hardened `useTableKeyboardNav` global `window` `Enter` `onSelect` to ignore nested ARIA widgets (`treeitem`, `listbox`, `menu`, `menuitemcheckbox`, `menuitemradio`, `area[href]`), open dialogs/drawers (`drawerOpen`, `<dialog open>`, `[role="dialog"]`, `[role="alertdialog"]`), `Shift+Enter`, and key repeat, and clamped empty-table `setActiveIndex` updates consistently.
 
 ## [0.39.1] - 2026-12-24
 

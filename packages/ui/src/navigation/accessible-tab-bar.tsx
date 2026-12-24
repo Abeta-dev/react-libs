@@ -249,7 +249,7 @@ function AccessibleTabButton<TValue extends string>({
       onKeyDown={(event) => onKeyDown(event, tab)}
       className={cn(
         "inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 text-sm font-medium transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         getTabVariantClass(variant, isSelected)
       )}

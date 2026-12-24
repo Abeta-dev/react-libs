@@ -5,9 +5,17 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import axe from "axe-core";
 import { InfoTip } from "../overlays/info-tip";
+import { ResponsiveDialog } from "../overlays/responsive-dialog";
 import { Chip, ChipGroup } from "../forms/chip";
 import { NativeSelect } from "../forms/native-select";
 import { CountdownUndoToast } from "../feedback/countdown-undo-toast";
+import { Button } from "../forms/button";
+import { Badge } from "../data-display/badge";
+import { Switch } from "../forms/switch";
+import { Input } from "../forms/input";
+import { Textarea } from "../forms/textarea";
+import { AccessibleTabBar } from "../navigation/accessible-tab-bar";
+import { RangeSlider } from "../forms/range-slider";
 
 describe("Secondary UI Leaf Primitives", () => {
   afterEach(() => {
@@ -150,6 +158,291 @@ describe("Secondary UI Leaf Primitives", () => {
       fireEvent.blur(hoverBtn, { relatedTarget: null });
       fireEvent.click(pinnedTip);
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    });
+
+    it("supports portal rendering with vertical flip, 12px hover bridge, capture-phase Escape stopImmediatePropagation, separate-modal pass-through, pointer guard on mount/toggle, and out-of-viewport close", () => {
+      const parentDocEscHandler = vi.fn();
+      const siblingWindowCaptureEscHandler = vi.fn();
+      const origInnerHeight = window.innerHeight;
+      const origInnerWidth = window.innerWidth;
+      const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+      const origRaf = window.requestAnimationFrame;
+      let rectSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+      document.addEventListener("keydown", parentDocEscHandler);
+
+      try {
+        Object.defineProperty(window, "innerHeight", { configurable: true, value: 600 });
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
+        window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+          cb(0);
+          return 1;
+        };
+
+        let triggerRect: DOMRect = {
+          x: 200,
+          y: 8,
+          top: 8,
+          bottom: 40,
+          left: 200,
+          right: 232,
+          width: 32,
+          height: 32,
+          toJSON: () => ({}),
+        };
+        let tipWidth = 180;
+        const tipHeight = 48;
+
+        rectSpy = vi
+          .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+          .mockImplementation(function (this: HTMLElement) {
+            if (this.getAttribute("data-slot") === "info-tip-content") {
+              return {
+                x: 0,
+                y: 0,
+                top: 0,
+                bottom: tipHeight,
+                left: 0,
+                right: tipWidth,
+                width: tipWidth,
+                height: tipHeight,
+                toJSON: () => ({}),
+              };
+            }
+            if (this.getAttribute("aria-label") === "Portaled help") {
+              return triggerRect;
+            }
+            return origGetRect.call(this);
+          });
+
+        // 1. Mount open with portal={true} + defaultOpen -> binds useTipPointerGuard immediately
+        const { container, rerender, unmount } = render(
+          <div>
+            <button type="button">Outside trigger</button>
+            <div role="dialog" aria-modal="true" aria-label="Separate Modal">
+              <button type="button">Inside separate modal</button>
+            </div>
+            <div data-testid="scroll-sheet" className="overflow-y-auto h-20">
+              <InfoTip
+                portal
+                defaultOpen
+                placement="top"
+                ariaLabel="Portaled help"
+                content="Never clipped by overflow-y-auto sheet."
+              />
+            </div>
+          </div>
+        );
+
+        const trigger = screen.getByRole("button", { name: "Portaled help" });
+        const scrollSheet = screen.getByTestId("scroll-sheet");
+        const focusSpy = vi.spyOn(trigger, "focus");
+
+        const initialTooltip = screen.getByRole("tooltip");
+        expect(initialTooltip).toHaveAttribute("data-portal", "true");
+        expect(initialTooltip).toHaveAttribute("data-placement", "bottom");
+        expect(initialTooltip.className).toContain("fixed");
+        expect(initialTooltip.className).toContain("before:h-3");
+        expect(initialTooltip.className).not.toContain("before:h-2");
+        expect(scrollSheet.contains(initialTooltip)).toBe(false);
+        expect(document.body.contains(initialTooltip)).toBe(true);
+
+        // Pointer guard is bound on initial portaled mount: mousedown + blur inside tip does NOT dismiss
+        act(() => {
+          trigger.focus();
+        });
+        fireEvent.mouseDown(initialTooltip);
+        fireEvent.blur(trigger, { relatedTarget: null });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+        // 2. Separate modal Escape pass-through: when focus is inside an unrelated aria-modal dialog, InfoTip ignores Escape
+        const modalBtn = screen.getByRole("button", { name: "Inside separate modal" });
+        act(() => {
+          modalBtn.focus();
+        });
+        fireEvent.keyDown(modalBtn, { key: "Escape" });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        expect(parentDocEscHandler).toHaveBeenCalledTimes(1);
+        parentDocEscHandler.mockClear();
+
+        // 3. Re-measure on dynamic content update
+        const beforeLeft = Number.parseFloat(initialTooltip.style.left);
+        tipWidth = 240;
+        rerender(
+          <div>
+            <button type="button">Outside trigger</button>
+            <div role="dialog" aria-modal="true" aria-label="Separate Modal">
+              <button type="button">Inside separate modal</button>
+            </div>
+            <div data-testid="scroll-sheet" className="overflow-y-auto h-20">
+              <InfoTip
+                portal
+                defaultOpen
+                placement="top"
+                ariaLabel="Portaled help"
+                content="Expanded dynamic tooltip copy that changes measured width."
+              />
+            </div>
+          </div>
+        );
+        const afterLeft = Number.parseFloat(screen.getByRole("tooltip").style.left);
+        expect(afterLeft).not.toBe(beforeLeft);
+
+        // 4. Toggling portal false -> true while open re-binds useTipPointerGuard cleanly
+        rerender(
+          <div>
+            <button type="button">Outside trigger</button>
+            <div role="dialog" aria-modal="true" aria-label="Separate Modal">
+              <button type="button">Inside separate modal</button>
+            </div>
+            <div data-testid="scroll-sheet" className="overflow-y-auto h-20">
+              <InfoTip
+                portal={false}
+                defaultOpen
+                placement="top"
+                ariaLabel="Portaled help"
+                content="Inline temporarily."
+              />
+            </div>
+          </div>
+        );
+        expect(screen.getByRole("tooltip")).not.toHaveAttribute("data-portal");
+        expect(screen.getByRole("tooltip").className).toContain("before:h-3");
+
+        rerender(
+          <div>
+            <button type="button">Outside trigger</button>
+            <div role="dialog" aria-modal="true" aria-label="Separate Modal">
+              <button type="button">Inside separate modal</button>
+            </div>
+            <div data-testid="scroll-sheet" className="overflow-y-auto h-20">
+              <InfoTip
+                portal={true}
+                defaultOpen
+                placement="top"
+                ariaLabel="Portaled help"
+                content="Re-portaled."
+              />
+            </div>
+          </div>
+        );
+        const rePortaledTip = screen.getByRole("tooltip");
+        act(() => {
+          trigger.focus();
+        });
+        fireEvent.mouseDown(rePortaledTip);
+        fireEvent.blur(trigger, { relatedTarget: null });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+        // 5. Window capture-phase Escape calls stopImmediatePropagation (blocks both document AND later window capture listeners)
+        window.addEventListener("keydown", siblingWindowCaptureEscHandler, true);
+        try {
+          modalBtn.blur();
+          (document.activeElement as HTMLElement | null)?.blur();
+          focusSpy.mockClear();
+          fireEvent.keyDown(document, { key: "Escape" });
+          expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+          expect(parentDocEscHandler).not.toHaveBeenCalled();
+          expect(siblingWindowCaptureEscHandler).not.toHaveBeenCalled();
+          expect(focusSpy).not.toHaveBeenCalled();
+        } finally {
+          window.removeEventListener("keydown", siblingWindowCaptureEscHandler, true);
+        }
+
+        // 6. Trigger focused -> Escape closes WITHOUT calling focus() again (no re-open loop)
+        act(() => {
+          trigger.focus();
+        });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        focusSpy.mockClear();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        expect(focusSpy).not.toHaveBeenCalled();
+        expect(parentDocEscHandler).not.toHaveBeenCalled();
+
+        // 7. Hover from trigger to portaled tooltip stays open, leaving to outside closes
+        fireEvent.mouseEnter(trigger.parentElement!);
+        const hoveredTip = screen.getByRole("tooltip");
+        fireEvent.mouseLeave(trigger.parentElement!, { relatedTarget: hoveredTip });
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        fireEvent.mouseLeave(hoveredTip, {
+          relatedTarget: screen.getByRole("button", { name: "Outside trigger" }),
+        });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+        // 8. Scrolling trigger completely out of viewport closes portaled tooltip
+        fireEvent.click(trigger);
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        triggerRect = {
+          ...triggerRect,
+          y: -80,
+          top: -80,
+          bottom: -48,
+        };
+        act(() => {
+          window.dispatchEvent(new Event("scroll"));
+        });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+        expect(container).toBeTruthy();
+        unmount();
+      } finally {
+        rectSpy?.mockRestore();
+        window.requestAnimationFrame = origRaf;
+        Object.defineProperty(window, "innerHeight", { configurable: true, value: origInnerHeight });
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: origInnerWidth });
+        document.removeEventListener("keydown", parentDocEscHandler);
+      }
+    });
+
+    it("dismisses InfoTip (both portal and inline) before enclosing ResponsiveDialog on first Escape, then closes ResponsiveDialog on second Escape", () => {
+      for (const portalMode of [true, false] as const) {
+        const onDialogOpenChange = vi.fn();
+
+        function DialogWithInfoTip() {
+          const [open, setOpen] = React.useState(true);
+          return (
+            <ResponsiveDialog
+              open={open}
+              onOpenChange={(next) => {
+                onDialogOpenChange(next);
+                setOpen(next);
+              }}
+              title={`Tax Settings (portal=${String(portalMode)})`}
+            >
+              <InfoTip
+                portal={portalMode}
+                ariaLabel={`Dialog tip ${String(portalMode)}`}
+                content={`Nested help content (${String(portalMode)})`}
+              />
+            </ResponsiveDialog>
+          );
+        }
+
+        // ResponsiveDialog mounts open FIRST (attaching useFocusTrap window capture listener #1),
+        // THEN user opens InfoTip inside it (attaching listener #2 + LIFO overlay handler).
+        const { unmount } = render(<DialogWithInfoTip />);
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+        const tipTrigger = screen.getByRole("button", { name: `Dialog tip ${String(portalMode)}` });
+        fireEvent.click(tipTrigger);
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+        // First Escape MUST close ONLY InfoTip and keep ResponsiveDialog open
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+        expect(onDialogOpenChange).not.toHaveBeenCalled();
+
+        // Second Escape closes ResponsiveDialog cleanly
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(onDialogOpenChange).toHaveBeenCalledTimes(1);
+        expect(onDialogOpenChange).toHaveBeenCalledWith(false);
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+        unmount();
+      }
     });
   });
 
@@ -693,6 +986,77 @@ describe("Secondary UI Leaf Primitives", () => {
       } finally {
         consoleErrorSpy.mockRestore();
       }
+    });
+  });
+
+  describe("WCAG 2.2 Forced-Colors focus outlines across interactive leaves", () => {
+    it("uses focus-visible:outline-2 focus-visible:outline-transparent instead of bare outline-none on core interactive leaves", () => {
+      const { container } = render(
+        <div>
+          <Button>Save</Button>
+          <Badge tabIndex={0}>Beta</Badge>
+          <Chip selected onSelectedChange={() => {}}>
+            Filter
+          </Chip>
+          <Chip onSelectedChange={() => {}} onRemove={() => {}} removeLabel="Remove tag">
+            Tag
+          </Chip>
+          <Switch aria-label="Dark mode" />
+          <InfoTip content="Help" ariaLabel="Forced colors tip" />
+          <Input aria-label="Email" />
+          <Input aria-label="Price" unitPrefix="₹" />
+          <Textarea aria-label="Notes" />
+          <AccessibleTabBar
+            ariaLabel="Views"
+            value="a"
+            onValueChange={() => {}}
+            tabs={[{ value: "a", label: "Tab A" }]}
+          />
+          <RangeSlider aria-label="Budget" stops={[0, 100, 500]} defaultValue={[0, 500]} />
+        </div>
+      );
+
+      const focusables = [
+        screen.getByRole("button", { name: "Save" }),
+        screen.getByText("Beta"),
+        screen.getByRole("button", { name: "Filter" }),
+        screen.getByRole("button", { name: "Tag" }),
+        screen.getByRole("button", { name: "Remove tag" }),
+        screen.getByRole("switch", { name: "Dark mode" }),
+        screen.getByRole("button", { name: "Forced colors tip" }),
+        screen.getByRole("textbox", { name: "Email" }),
+        screen.getByRole("textbox", { name: "Price" }),
+        screen.getByRole("textbox", { name: "Notes" }),
+        screen.getByRole("tab", { name: "Tab A" }),
+      ];
+
+      for (const el of focusables) {
+        const cls = el.className;
+        expect(cls).toContain("focus-visible:outline-2");
+        expect(cls).toContain("focus-visible:outline-transparent");
+        expect(cls).not.toMatch(/(?:^|\s)(?:focus-visible:|focus:)?outline-none(?:\s|$)/);
+      }
+
+      // Badge uses focus-visible:ring-2 (never bare focus:ring-2)
+      const badgeEl = screen.getByText("Beta");
+      expect(badgeEl.className).toContain("focus-visible:ring-2");
+      expect(badgeEl.className).not.toMatch(/(?:^|\s)focus:ring-2(?:\s|$)/);
+
+      // RangeSlider keeps outline-none on transparent full-width inputs (avoiding double track outline)
+      // while applying forced-colors transparent outline + offset strictly on visible thumb indicators
+      for (const slider of screen.getAllByRole("slider")) {
+        expect(slider.className).toContain("outline-none");
+        expect(slider.className).not.toContain("focus-visible:outline-2");
+      }
+
+      const minThumb = container.querySelector('[data-slot="range-slider-thumb-min"]');
+      const maxThumb = container.querySelector('[data-slot="range-slider-thumb-max"]');
+      expect(minThumb?.className).toContain("peer-focus-visible/min:outline-2");
+      expect(minThumb?.className).toContain("peer-focus-visible/min:outline-transparent");
+      expect(minThumb?.className).toContain("peer-focus-visible/min:outline-offset-2");
+      expect(maxThumb?.className).toContain("peer-focus-visible/max:outline-2");
+      expect(maxThumb?.className).toContain("peer-focus-visible/max:outline-transparent");
+      expect(maxThumb?.className).toContain("peer-focus-visible/max:outline-offset-2");
     });
   });
 });

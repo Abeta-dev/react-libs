@@ -155,7 +155,7 @@ const BUDGETS = [
   {
     file: 'dist/style.css',
     label: 'Compiled Tailwind CSS',
-    maxRawKb: 215,
+    maxRawKb: 222,
     maxGzipKb: 35,
   },
   {
@@ -183,10 +183,16 @@ const BUDGETS = [
     maxGzipKb: 1.5,
   },
   {
+    file: 'packages/auth/dist/impersonation-banner.js',
+    label: '@abeta.dev/auth/impersonation-banner (ESM)',
+    maxRawKb: 22,
+    maxGzipKb: 6.5,
+  },
+  {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
-    maxRawKb: 704,
-    maxGzipKb: 146,
+    maxRawKb: 710,
+    maxGzipKb: 147,
   },
   {
     file: 'packages/ui/dist/tokens-base.css',
@@ -222,7 +228,7 @@ const BUDGETS = [
     file: 'packages/ui/dist/leaves/pdf-canvas/index.js',
     label: '@abeta.dev/ui/pdf-canvas',
     maxRawKb: 40,
-    maxGzipKb: 10,
+    maxGzipKb: 10.5,
   },
   {
     file: 'packages/ui/dist/leaves/range-inputs/index.js',
@@ -239,14 +245,14 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/leaves/data-sheet/index.js',
     label: '@abeta.dev/ui/data-sheet',
-    maxRawKb: 136,
-    maxGzipKb: 29,
+    maxRawKb: 138,
+    maxGzipKb: 30,
   },
   {
     file: 'packages/ui/dist/leaves/info-tip/index.js',
     label: '@abeta.dev/ui/info-tip',
-    maxRawKb: 10,
-    maxGzipKb: 3.5,
+    maxRawKb: 15,
+    maxGzipKb: 4,
   },
   {
     file: 'packages/ui/dist/leaves/chip/index.js',

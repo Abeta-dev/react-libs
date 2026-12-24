@@ -935,7 +935,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1021,
+          "symbolCount": 1025,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1028,10 +1028,13 @@
             "CacheEpoch",
             "CacheStorageLike",
             "Card",
+            "CardComponent",
             "CardContent",
             "CardDescription",
+            "CardElement",
             "CardFooter",
             "CardHeader",
+            "CardProps",
             "CardSeparator",
             "CardTitle",
             "Checkbox",
@@ -1676,6 +1679,7 @@
             "Spinner",
             "StandalonePaginationProps",
             "StandardCard",
+            "StandardCardComponent",
             "StandardCardProps",
             "StatGrid",
             "StatGridProps",
@@ -2929,16 +2933,20 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 9,
+          "symbolCount": 13,
           "symbols": [
             "Card",
+            "CardComponent",
             "CardContent",
             "CardDescription",
+            "CardElement",
             "CardFooter",
             "CardHeader",
+            "CardProps",
             "CardSeparator",
             "CardTitle",
             "StandardCard",
+            "StandardCardComponent",
             "StandardCardProps"
           ]
         },
@@ -4823,7 +4831,7 @@
         },
         {
           "name": "@abeta.dev/ui",
-          "range": ">=0.32.0 <1.0.0",
+          "range": ">=0.39.0 <1.0.0",
           "optional": false
         },
         {

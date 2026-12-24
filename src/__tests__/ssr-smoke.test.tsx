@@ -29,7 +29,7 @@ import {
 } from "../india";
 import { AmountSummaryCardIndia as SsrAmountSummaryCardIndia } from "../india/react";
 import { useToast as ssrUseToast, toast as ssrToast } from "../hooks/use-toast";
-import { PdfViewer as SsrPdfViewer } from "../components/ui/data-display/pdf-viewer";
+import { PdfViewer as SsrPdfViewer, PdfCanvasViewer as SsrPdfCanvasViewer } from "../components/ui/data-display/pdf-viewer";
 
 // Form Components
 import { Button } from "../components/ui/forms/button";
@@ -374,6 +374,18 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
         </Card>
       ),
     },
+    {
+      name: "Card (as=section)",
+      element: (
+        <Card as="section" aria-label="SSR Landmark Card">
+          <CardContent>Semantic section body</CardContent>
+        </Card>
+      ),
+    },
+    {
+      name: "Input (empty unitPrefix)",
+      element: <Input unitPrefix="" aria-label="SSR bare input" />,
+    },
     { name: "PageHeader", element: <PageHeader title="Dashboard" description="Overview" /> },
     { name: "Separator", element: <Separator /> },
     {
@@ -575,6 +587,14 @@ describe("SSR Smoke Test Suite - renderToString Zero Crash Check", () => {
     {
       name: "InfoTip",
       element: <InfoTip content="SSR info tooltip" ariaLabel="SSR info" />,
+    },
+    {
+      name: "InfoTip (portal)",
+      element: <InfoTip portal open content="SSR portaled tooltip" ariaLabel="SSR portal info" />,
+    },
+    {
+      name: "PdfCanvasViewer (isLoadingEngine)",
+      element: <SsrPdfCanvasViewer file="/ssr-invoice.pdf" isLoadingEngine />,
     },
     {
       name: "ChipGroup",
@@ -1043,6 +1063,7 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     });
     const connection = coreUseConnectionQuality();
     const tableNav = coreUseTableKeyboardNav({ rowCount: 3 });
+    const unengagedTableNav = coreUseTableKeyboardNav({ rowCount: 3, initialIndex: -1 });
     const signedUrls = coreUseSignedUrlCache({
       resolveBatch: async () => ({}),
       ids: [],
@@ -1071,6 +1092,7 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
         data-online={String(offline.isOnline)}
         data-conn-quality={connection.quality}
         data-nav-index={String(tableNav.activeIndex)}
+        data-unengaged-nav-index={String(unengagedTableNav.activeIndex)}
         data-signed-size={String(signedUrls.entries.size)}
         data-preview-url={linkPreview.url ?? ""}
         data-near-bottom={String(scrollAnchor.isNearBottom)}
@@ -1093,6 +1115,28 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
           stops={[0, 1000, 5000, 10000]}
           value={[1000, 5000]}
           onChange={() => {}}
+        />
+        <InfoTip portal open content="Hydrated portal tip" ariaLabel="Hydrated portal info" />
+        <Card as="section" aria-label="Hydrated card">
+          <Input unitPrefix="" aria-label="Hydrated bare input" />
+        </Card>
+        <DataSheet
+          columns={[{ accessorKey: "name", header: "Name" }]}
+          data={[{ name: "Row 1" }]}
+          enableCopy={false}
+          enableDensityToggle={false}
+        />
+        <SsrPdfCanvasViewer file="/hydrated.pdf" isLoadingEngine />
+        <ImpersonationBanner
+          claim={{
+            actorId: "ops_1",
+            subjectId: "usr_42",
+            mode: "read_only",
+            expiresAt: 1_800_000_000_000,
+          }}
+          placement="bottom"
+          className="bg-danger text-white rounded-full"
+          nowMs={1_799_000_000_000}
         />
         <SidebarProvider defaultOpen={true} cookieName="ssr_hydration_sidebar">
           <Sidebar>
@@ -1118,6 +1162,7 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
     expect(ssrHtml).toContain('data-online="true"');
     expect(ssrHtml).toContain('data-conn-quality="good"');
     expect(ssrHtml).toContain('data-nav-index="0"');
+    expect(ssrHtml).toContain('data-unengaged-nav-index="-1"');
     expect(ssrHtml).toContain('data-state="expanded"');
 
     // 2. Construct JSDOM client with maximally divergent browser state (incl. pre-populated sidebar cookie=false!)
@@ -1218,6 +1263,7 @@ describe("React 19 hydrateRoot Zero-Mismatch Verification (SSR -> Client Hydrati
       expect(el.getAttribute("data-online")).toBe("false");
       expect(el.getAttribute("data-conn-quality")).toBe("offline");
       expect(el.getAttribute("data-nav-index")).toBe("0");
+      expect(el.getAttribute("data-unengaged-nav-index")).toBe("-1");
       expect(container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state")).toBe("collapsed");
 
       await React.act(async () => {
