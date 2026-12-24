@@ -7,6 +7,7 @@ export interface GoogleConsentState {
   ad_storage?: GoogleConsentStatus | undefined;
   ad_user_data?: GoogleConsentStatus | undefined;
   ad_personalization?: GoogleConsentStatus | undefined;
+  wait_for_update?: number | undefined;
 }
 
 export interface GoogleAnalyticsAdapterOptions {
@@ -36,6 +37,26 @@ export interface LoadGtagScriptOptions {
    * (default: `true`).
    */
   consentMode?: boolean | undefined;
+  /**
+   * Also grant `ad_storage`, `ad_user_data`, and `ad_personalization` in the initial Consent Mode v2
+   * default payload (default: `false` — ad signals stay `"denied"`).
+   */
+  includeAdConsent?: boolean | undefined;
+  /**
+   * Optional Google Consent Mode v2 `wait_for_update` window in milliseconds included in the
+   * default consent command when provided as a finite non-negative number.
+   */
+  waitForUpdateMs?: number | undefined;
+  /**
+   * Optional Google Consent Mode v2 `ads_data_redaction` flag emitted via
+   * `gtag("set", "ads_data_redaction", ...)` before `gtag("config", ...)`.
+   */
+  adsDataRedaction?: boolean | undefined;
+  /**
+   * Optional Google Consent Mode v2 `url_passthrough` flag emitted via
+   * `gtag("set", "url_passthrough", ...)` before `gtag("config", ...)`.
+   */
+  urlPassthrough?: boolean | undefined;
   /**
    * Forward `send_page_view` inside `gtag("config", measurementId, ...)` (default: `false` so
    * `AnalyticsEngine` / `PageViewTracker` remains the single source of truth).
@@ -83,16 +104,21 @@ function pushGtagArguments(dataLayer: unknown[], command: string, args: unknown[
 
 function buildConsentPayload(
   granted: boolean,
-  includeAdConsent: boolean
-): Required<GoogleConsentState> {
+  includeAdConsent: boolean,
+  waitForUpdateMs?: number
+): GoogleConsentState {
   const analyticsStatus: GoogleConsentStatus = granted ? "granted" : "denied";
   const adStatus: GoogleConsentStatus = includeAdConsent ? analyticsStatus : "denied";
-  return {
+  const payload: GoogleConsentState = {
     analytics_storage: analyticsStatus,
     ad_storage: adStatus,
     ad_user_data: adStatus,
     ad_personalization: adStatus,
   };
+  if (typeof waitForUpdateMs === "number" && Number.isFinite(waitForUpdateMs) && waitForUpdateMs >= 0) {
+    payload.wait_for_update = Math.floor(waitForUpdateMs);
+  }
+  return payload;
 }
 
 function findExistingGtagScript(
@@ -118,11 +144,13 @@ function ensureWindowGtag(win: GtagWindowLike): (command: string, ...args: unkno
   if (!Array.isArray(win.dataLayer)) {
     win.dataLayer = [];
   }
-  const layer = win.dataLayer;
   if (typeof win.gtag !== "function") {
     const gtagShim: (command: string, ...args: unknown[]) => void = function gtag() {
+      if (!Array.isArray(win.dataLayer)) {
+        win.dataLayer = [];
+      }
       // eslint-disable-next-line prefer-rest-params -- gtag.js requires native Arguments objects in dataLayer
-      layer.push(arguments);
+      win.dataLayer.push(arguments);
     };
     win.gtag = gtagShim;
   }
@@ -142,6 +170,51 @@ function sanitizeSafeObject(
     }
   }
   return Object.fromEntries(entries);
+}
+
+function emitInitialGtagCommands(
+  gtag: (command: string, ...args: unknown[]) => void,
+  measurementId: string,
+  options: LoadGtagScriptOptions
+): void {
+  if (options.consentMode !== false) {
+    gtag(
+      "consent",
+      "default",
+      buildConsentPayload(true, options.includeAdConsent === true, options.waitForUpdateMs)
+    );
+    if (typeof options.adsDataRedaction === "boolean") {
+      gtag("set", "ads_data_redaction", options.adsDataRedaction);
+    }
+    if (typeof options.urlPassthrough === "boolean") {
+      gtag("set", "url_passthrough", options.urlPassthrough);
+    }
+  }
+  gtag("js", new Date());
+  const safeConfig = sanitizeSafeObject(options.config);
+  const resolvedSendPageView =
+    options.sendPageView ??
+    (typeof safeConfig.send_page_view === "boolean" ? safeConfig.send_page_view : false);
+  gtag("config", measurementId, {
+    ...safeConfig,
+    send_page_view: resolvedSendPageView,
+  });
+}
+
+function createGtagScriptElement(
+  doc: Document,
+  expectedSrc: string,
+  measurementId: string,
+  nonce: string | undefined
+): HTMLScriptElement {
+  const script = doc.createElement("script");
+  script.async = true;
+  script.src = expectedSrc;
+  script.dataset.abetaGtagId = measurementId;
+  if (typeof nonce === "string" && nonce.trim().length > 0) {
+    script.nonce = nonce.trim();
+  }
+  return script;
 }
 
 /**
@@ -180,23 +253,13 @@ export async function loadGtagScript(
     return true;
   }
 
-  const gtag = ensureWindowGtag(win);
-  if (options.consentMode !== false) {
-    gtag("consent", "default", buildConsentPayload(true, false));
+  const target = document.head ?? document.documentElement;
+  if (!target) {
+    return false;
   }
-  gtag("js", new Date());
-  gtag("config", trimmedId, {
-    send_page_view: options.sendPageView ?? false,
-    ...sanitizeSafeObject(options.config),
-  });
 
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = expectedSrc;
-  script.dataset.abetaGtagId = trimmedId;
-  if (typeof options.nonce === "string" && options.nonce.trim().length > 0) {
-    script.nonce = options.nonce.trim();
-  }
+  emitInitialGtagCommands(ensureWindowGtag(win), trimmedId, options);
+  const script = createGtagScriptElement(document, expectedSrc, trimmedId, options.nonce);
 
   const loadPromise = new Promise<boolean>((resolve) => {
     script.addEventListener(
@@ -220,11 +283,6 @@ export async function loadGtagScript(
   });
 
   inFlightGtagLoads.set(script, loadPromise);
-  const target = document.head ?? document.documentElement;
-  if (!target) {
-    inFlightGtagLoads.delete(script);
-    return false;
-  }
   target.appendChild(script);
   return loadPromise;
 }
@@ -253,6 +311,7 @@ export class GoogleAnalyticsAdapter implements AnalyticsAdapter {
   }
 
   public track(event: AnalyticsEvent): void {
+    const safeMetadata = sanitizeSafeObject(event.metadata);
     if (event.eventName === "page_view") {
       this.gtag("event", "page_view", {
         page_location: event.page.url,
@@ -260,8 +319,8 @@ export class GoogleAnalyticsAdapter implements AnalyticsAdapter {
         page_title: event.page.title,
         page_id: event.pageId,
         session_id: event.sessionId,
-        send_to: this.measurementId,
-        ...event.metadata,
+        ...safeMetadata,
+        ...(this.measurementId !== undefined ? { send_to: this.measurementId } : {}),
       });
       return;
     }
@@ -275,8 +334,8 @@ export class GoogleAnalyticsAdapter implements AnalyticsAdapter {
       interaction_count: event.component?.interactionCount,
       page_id: event.pageId,
       session_id: event.sessionId,
-      send_to: this.measurementId,
-      ...event.metadata,
+      ...safeMetadata,
+      ...(this.measurementId !== undefined ? { send_to: this.measurementId } : {}),
     });
   }
 
@@ -288,10 +347,12 @@ export class GoogleAnalyticsAdapter implements AnalyticsAdapter {
     this.gtag("set", { user_id: userId });
 
     const cleanTraits = sanitizeSafeObject(traits);
-    const keys = Object.keys(cleanTraits);
-    if (keys.length > 0) {
-      for (const key of keys) {
-        if (this.trackedUserPropertyKeys.size < MAX_TRACKED_USER_PROPERTIES) {
+    const entries = Object.entries(cleanTraits);
+    if (entries.length > 0) {
+      for (const [key, value] of entries) {
+        if (value === null) {
+          this.trackedUserPropertyKeys.delete(key);
+        } else if (this.trackedUserPropertyKeys.size < MAX_TRACKED_USER_PROPERTIES) {
           this.trackedUserPropertyKeys.add(key);
         }
       }

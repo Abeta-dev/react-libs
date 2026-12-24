@@ -442,18 +442,42 @@ describe("Analytics Adapters", () => {
       expect(gtag).not.toHaveBeenCalled();
     });
 
-    it("strips forbidden prototype keys in identify(userId, traits)", () => {
+    it("strips forbidden prototype keys in identify(userId, traits) and track(event) and prevents send_to spoofing", () => {
       const gtag = vi.fn();
       gtagWin().gtag = gtag;
 
-      const adapter = new GoogleAnalyticsAdapter();
+      const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-PRIMARY1" });
       const hostileTraits = JSON.parse(
-        '{"__proto__":"evil","constructor":"evil","plan":"growth"}'
+        '{"__proto__":"evil","constructor":"evil","plan":"growth","old_prop":null}'
       ) as Record<string, unknown>;
+      adapter.identify("usr_safe", { old_prop: "v1" });
       adapter.identify("usr_safe", hostileTraits);
 
       expect(gtag).toHaveBeenCalledWith("set", { user_id: "usr_safe" });
-      expect(gtag).toHaveBeenCalledWith("set", "user_properties", { plan: "growth" });
+      expect(gtag).toHaveBeenCalledWith("set", "user_properties", {
+        plan: "growth",
+        old_prop: null,
+      });
+
+      // Reset should only clear remaining active tracked keys (old_prop was already nulled)
+      adapter.reset();
+      expect(gtag).toHaveBeenLastCalledWith("set", "user_properties", { plan: null });
+
+      const hostileMeta = JSON.parse(
+        '{"__proto__":"evil","constructor":"evil","send_to":"G-ATTACKER","ok":1}'
+      ) as Record<string, unknown>;
+      adapter.track(mockEvent({ metadata: hostileMeta }));
+      const trackCallPayload = gtag.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+      expect(trackCallPayload.send_to).toBe("G-PRIMARY1");
+      expect(trackCallPayload.ok).toBe(1);
+      expect(Object.hasOwn(trackCallPayload, "__proto__")).toBe(false);
+      expect(Object.hasOwn(trackCallPayload, "constructor")).toBe(false);
+
+      // Without measurementId, send_to is omitted rather than undefined
+      const bareAdapter = new GoogleAnalyticsAdapter();
+      bareAdapter.track(mockEvent({ eventName: "page_view" }));
+      const pageViewPayload = gtag.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+      expect("send_to" in pageViewPayload).toBe(false);
     });
 
     it("validates Google measurement IDs and loads/deduplicates gtag.js with consent gate", async () => {
@@ -521,6 +545,67 @@ describe("Analytics Adapters", () => {
       expect(
         document.querySelector('script[src="https://www.googletagmanager.com/gtag/js?id=AW-99999"]')
       ).toBeNull();
+
+      // Full Consent Mode v2 options + dynamic window.dataLayer reassignment safety
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+      const cmv2Promise = loadGtagScript("GT-CMV2TEST", {
+        consentGranted: true,
+        includeAdConsent: true,
+        waitForUpdateMs: 500,
+        adsDataRedaction: true,
+        urlPassthrough: true,
+        sendPageView: true,
+        config: { send_page_view: false, debug_mode: true },
+      });
+      const cmv2Script = document.querySelector(
+        'script[src="https://www.googletagmanager.com/gtag/js?id=GT-CMV2TEST"]'
+      ) as HTMLScriptElement;
+      expect(cmv2Script).not.toBeNull();
+      const entries = (gtagWin().dataLayer ?? []).map((e) => Array.from(e as IArguments));
+      expect(entries[0]).toEqual([
+        "consent",
+        "default",
+        {
+          analytics_storage: "granted",
+          ad_storage: "granted",
+          ad_user_data: "granted",
+          ad_personalization: "granted",
+          wait_for_update: 500,
+        },
+      ]);
+      expect(entries[1]).toEqual(["set", "ads_data_redaction", true]);
+      expect(entries[2]).toEqual(["set", "url_passthrough", true]);
+      expect(entries[4]).toEqual([
+        "config",
+        "GT-CMV2TEST",
+        { debug_mode: true, send_page_view: true },
+      ]);
+      // Reassigning window.dataLayer does not leave window.gtag pointing to a stale array
+      const freshLayer: unknown[] = [];
+      gtagWin().dataLayer = freshLayer;
+      gtagWin().gtag?.("event", "after_reset", { ok: true });
+      expect(freshLayer).toHaveLength(1);
+      cmv2Script.dispatchEvent(new Event("load"));
+      expect(await cmv2Promise).toBe(true);
+
+      // Missing document.head & document.documentElement returns false with zero window.gtag/dataLayer mutation
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+      const headDesc = Object.getOwnPropertyDescriptor(document, "head");
+      const docElDesc = Object.getOwnPropertyDescriptor(document, "documentElement");
+      Object.defineProperty(document, "head", { configurable: true, get: () => null });
+      Object.defineProperty(document, "documentElement", { configurable: true, get: () => null });
+      try {
+        expect(await loadGtagScript("G-NODOM123")).toBe(false);
+        expect(gtagWin().gtag).toBeUndefined();
+        expect(gtagWin().dataLayer).toBeUndefined();
+      } finally {
+        if (headDesc) Object.defineProperty(document, "head", headDesc);
+        else Reflect.deleteProperty(document, "head");
+        if (docElDesc) Object.defineProperty(document, "documentElement", docElDesc);
+        else Reflect.deleteProperty(document, "documentElement");
+      }
     });
 
     it("gracefully does nothing when neither gtag nor dataLayer is available", () => {
@@ -561,10 +646,19 @@ describe("Analytics Adapters", () => {
 
       const circular: Record<string, unknown> = { ok: true };
       circular.self = circular;
+      const toJsonUndefined = { toJSON: () => undefined };
+      const throwingObj = Object.defineProperty({}, "boom", {
+        enumerable: true,
+        get() {
+          throw new Error("hostile getter");
+        },
+      });
       const hostile = JSON.parse('{"__proto__":"bad","constructor":"bad","valid":"yes"}') as Record<
         string,
         unknown
       >;
+      expect(sanitizeGa4Params(null as unknown as Record<string, unknown>)).toEqual({});
+      expect(sanitizeGa4Params([] as unknown as Record<string, unknown>)).toEqual({});
       const sanitized = sanitizeGa4Params({
         ...hostile,
         "1count": 5,
@@ -573,6 +667,8 @@ describe("Analytics Adapters", () => {
         nullVal: null,
         big: 9007199254740993n,
         circ: circular,
+        undefJson: toJsonUndefined,
+        throwing: throwingObj,
         longText: "x".repeat(150),
         page_location: "https://example.com/" + "a".repeat(200),
       });
@@ -580,6 +676,8 @@ describe("Analytics Adapters", () => {
       expect(sanitized.p_1count).toBe(5);
       expect(sanitized.big).toBe("9007199254740993");
       expect(typeof sanitized.circ).toBe("string");
+      expect("undefJson" in sanitized).toBe(false);
+      expect("throwing" in sanitized).toBe(false);
       expect((sanitized.longText as string).length).toBe(100);
       expect((sanitized.page_location as string).length).toBe(220);
       expect("nanVal" in sanitized).toBe(false);
@@ -667,6 +765,21 @@ describe("Analytics Adapters", () => {
       expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(analyticsInstance, true);
       adapter.setConsent(false);
       expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(analyticsInstance, false);
+
+      // Tracks >25 cumulative user properties across multiple identify calls and drops explicitly nulled keys
+      setUserProperties.mockClear();
+      const firstBatch: Record<string, string> = {};
+      for (let i = 1; i <= 20; i += 1) firstBatch[`k_${i}`] = `v_${i}`;
+      const secondBatch: Record<string, string | null> = {};
+      for (let i = 21; i <= 30; i += 1) secondBatch[`k_${i}`] = `v_${i}`;
+      secondBatch.k_1 = null;
+      adapter.identify("usr_many", firstBatch);
+      adapter.identify("usr_many", secondBatch);
+      adapter.reset();
+      const clearedCall = setUserProperties.mock.calls.at(-1)?.[1] as Record<string, null>;
+      expect(Object.keys(clearedCall)).toHaveLength(29);
+      expect("k_1" in clearedCall).toBe(false);
+      expect(clearedCall.k_30).toBeNull();
     });
 
     it("handles minimal FirebaseAnalyticsLike SDK with only logEvent gracefully", () => {

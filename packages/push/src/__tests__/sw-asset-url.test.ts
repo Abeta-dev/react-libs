@@ -1179,5 +1179,118 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
         category: 'deals',
       }),
     });
+
+    // Cross-repo parity with go-app-kit#89 webpush.notification + webpush.fcm_options.link + data.v="1"
+    const goAppKitWebPushEnvelope = {
+      notification: { title: 'Generic Title', body: 'Generic Body', image: '' },
+      webpush: {
+        notification: {
+          title: 'Order Dispatched',
+          body: 'Your order is on the way.',
+          icon: 'https://cdn.example.com/icon-192.png',
+          badge: '/icons/badge-72.png',
+          image: 'https://cdn.example.com/order-hero.png',
+          tag: '  ord-1  ',
+        },
+        fcm_options: { link: '/orders/ord-1' },
+      },
+      data: {
+        v: '1',
+        notificationId: ' n-fcm-1 ',
+        category: 'system',
+        priority: 'HIGH',
+        receiptToken: 'rcpt-1',
+        badgeCount: '5',
+      },
+    };
+    const parsedGoAppKit = parsePushPayload(
+      {
+        data: { json: () => goAppKitWebPushEnvelope, text: () => JSON.stringify(goAppKitWebPushEnvelope) },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', scopePath: '/' },
+    );
+    expect(parsedGoAppKit).toMatchObject({
+      v: 1,
+      title: 'Order Dispatched',
+      body: 'Your order is on the way.',
+      iconUrl: 'https://cdn.example.com/icon-192.png',
+      badgeUrl: '/icons/badge-72.png',
+      imageUrl: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      clickPath: '/orders/ord-1',
+      notificationId: 'n-fcm-1',
+      category: 'system',
+      priority: 'HIGH',
+      receiptToken: 'rcpt-1',
+      badgeCount: 5,
+    });
+
+    // Parity in templates/sw.js and templates/firebase-messaging-sw.js
+    const tplGoOpts = (await tplHarness.dispatchPush(goAppKitWebPushEnvelope)) as Record<string, unknown>;
+    expect(tplHarness.showNotification.mock.calls.at(-1)?.[0]).toBe('Order Dispatched');
+    expect(tplGoOpts).toMatchObject({
+      body: 'Your order is on the way.',
+      icon: 'https://cdn.example.com/icon-192.png',
+      badge: '/icons/badge-72.png',
+      image: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      data: expect.objectContaining({ clickPath: '/orders/ord-1', eventId: 'n-fcm-1' }),
+    });
+    const fcmHarness = createFcmTemplateHarness('https://app.example.com/');
+    const fcmGoOpts = (await fcmHarness.dispatchBackground(goAppKitWebPushEnvelope)) as Record<
+      string,
+      unknown
+    >;
+    expect(fcmGoOpts).toMatchObject({
+      body: 'Your order is on the way.',
+      icon: 'https://cdn.example.com/icon-192.png',
+      badge: '/icons/badge-72.png',
+      image: 'https://cdn.example.com/order-hero.png',
+      tag: 'ord-1',
+      data: expect.objectContaining({ clickPath: '/orders/ord-1', eventId: 'n-fcm-1' }),
+    });
+
+    // Standalone parsePushPayload fail-closed sanitization of actions, defaultClickPath, blank titles, and body-only flat JSON
+    const hostileStandalone = parsePushPayload(
+      {
+        data: {
+          json: () => ({
+            notification: { title: '   ', body: 'Fallback title check' },
+            data: {
+              title: 'Recovered Title',
+              actions: JSON.stringify([
+                { action: '__proto__', title: 'Pollute', clickPath: '/evil' },
+                { action: 'open', title: 'Open', clickPath: 'javascript:alert(1)' },
+                { action: 'view', title: 'View', clickPath: '/orders/7' },
+                { action: 'extra', title: 'Capped', clickPath: '/orders/8' },
+              ]),
+            },
+          }),
+          text: () => '',
+        },
+        waitUntil: () => undefined,
+      },
+      { origin: 'https://app.example.com', defaultClickPath: 'javascript:alert(1)', scopePath: '/' },
+    );
+    expect(hostileStandalone.title).toBe('Recovered Title');
+    expect(hostileStandalone).not.toHaveProperty('clickPath');
+    expect(hostileStandalone.actions).toEqual([
+      { action: 'open', title: 'Open' },
+      { action: 'view', title: 'View', clickPath: '/orders/7' },
+    ]);
+
+    const bodyOnlyFlat = parsePushPayload({
+      data: {
+        json: () => ({ body: 'Body-only alert', notificationId: 'n-body-1' }),
+        text: () => '{"body":"Body-only alert","notificationId":"n-body-1"}',
+      },
+      waitUntil: () => undefined,
+    });
+    expect(bodyOnlyFlat).toMatchObject({
+      title: 'Notification',
+      body: 'Body-only alert',
+      notificationId: 'n-body-1',
+    });
   });
 });

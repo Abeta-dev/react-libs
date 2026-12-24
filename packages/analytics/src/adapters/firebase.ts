@@ -33,7 +33,8 @@ const MAX_PARAM_STRING_LEN = 100;
 const MAX_LONG_PARAM_STRING_LEN = 500;
 const MAX_USER_PROP_KEY_LEN = 24;
 const MAX_USER_PROP_VAL_LEN = 36;
-const MAX_TRACKED_USER_PROPS = 25;
+const MAX_USER_PROPS_PER_CALL = 25;
+const MAX_TRACKED_USER_PROPS = 200;
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const LONG_STRING_PARAM_KEYS = new Set([
@@ -87,6 +88,19 @@ function sanitizeGa4ParamKey(raw: string): string | null {
   return cleaned && !FORBIDDEN_KEYS.has(cleaned) ? cleaned : null;
 }
 
+function truncateGa4String(value: string, maxLen: number): string {
+  return value.length > maxLen ? value.slice(0, maxLen) : value;
+}
+
+function serializeGa4ObjectValue(value: object, maxLen: number): string | undefined {
+  try {
+    const serialized = safeJsonStringify(value);
+    return typeof serialized === "string" ? truncateGa4String(serialized, maxLen) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function sanitizeGa4ParamValue(
   key: string,
   value: unknown
@@ -95,23 +109,11 @@ function sanitizeGa4ParamValue(
   const maxLen = LONG_STRING_PARAM_KEYS.has(key)
     ? MAX_LONG_PARAM_STRING_LEN
     : MAX_PARAM_STRING_LEN;
-  if (typeof value === "string") {
-    return value.length > maxLen ? value.slice(0, maxLen) : value;
-  }
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : undefined;
-  }
-  if (typeof value === "boolean") {
-    return value;
-  }
-  if (typeof value === "bigint") {
-    const str = value.toString();
-    return str.length > maxLen ? str.slice(0, maxLen) : str;
-  }
-  if (typeof value === "object") {
-    const serialized = safeJsonStringify(value);
-    return serialized.length > maxLen ? serialized.slice(0, maxLen) : serialized;
-  }
+  if (typeof value === "string") return truncateGa4String(value, maxLen);
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "bigint") return truncateGa4String(value.toString(), maxLen);
+  if (typeof value === "object") return serializeGa4ObjectValue(value, maxLen);
   return undefined;
 }
 
@@ -122,6 +124,9 @@ function sanitizeGa4ParamValue(
 export function sanitizeGa4Params(
   raw: Record<string, unknown>
 ): Record<string, string | number | boolean> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {};
+  }
   const entries = new Map<string, string | number | boolean>();
   for (const [rawKey, rawVal] of Object.entries(raw)) {
     const key = sanitizeGa4ParamKey(rawKey);
@@ -156,7 +161,7 @@ function sanitizeGa4UserProperties(
     } else if (typeof rawVal === "boolean" || typeof rawVal === "bigint") {
       props.set(key, String(rawVal).slice(0, MAX_USER_PROP_VAL_LEN));
     }
-    if (props.size >= MAX_TRACKED_USER_PROPS) break;
+    if (props.size >= MAX_USER_PROPS_PER_CALL) break;
   }
   return Object.fromEntries(props);
 }
@@ -215,10 +220,12 @@ export class FirebaseAnalyticsAdapter implements AnalyticsAdapter {
     this.sdk.setUserId?.(this.analytics, userId);
 
     const sanitizedProps = sanitizeGa4UserProperties(traits);
-    const keys = Object.keys(sanitizedProps);
-    if (keys.length > 0) {
-      for (const key of keys) {
-        if (this.trackedUserPropertyKeys.size < MAX_TRACKED_USER_PROPS) {
+    const entries = Object.entries(sanitizedProps);
+    if (entries.length > 0) {
+      for (const [key, val] of entries) {
+        if (val === null) {
+          this.trackedUserPropertyKeys.delete(key);
+        } else if (this.trackedUserPropertyKeys.size < MAX_TRACKED_USER_PROPS) {
           this.trackedUserPropertyKeys.add(key);
         }
       }

@@ -319,6 +319,34 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
           ad_personalization: "denied",
         });
         expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith({ id: "fb-1" }, false);
+
+        // Dynamically added adapter after explicit consent syncs immediately (async firebase/analytics import pattern)
+        const lateSetCollection = vi.fn();
+        const lateFbAdapter = new FirebaseAnalyticsAdapter({
+          analytics: { id: "fb-late" },
+          analyticsSdk: { logEvent: vi.fn(), setAnalyticsCollectionEnabled: lateSetCollection },
+        });
+        engine.addAdapter(lateFbAdapter);
+        expect(lateSetCollection).toHaveBeenCalledWith({ id: "fb-late" }, false);
+
+        engine.setConsent(true);
+        const grantedLateSetCollection = vi.fn();
+        engine.addAdapter(
+          new FirebaseAnalyticsAdapter({
+            analytics: { id: "fb-late-granted" },
+            analyticsSdk: {
+              logEvent: vi.fn(),
+              setAnalyticsCollectionEnabled: grantedLateSetCollection,
+            },
+          })
+        );
+        expect(grantedLateSetCollection).toHaveBeenCalledWith({ id: "fb-late-granted" }, true);
+
+        // Destroyed engine must not initialize or notify adapters on subsequent setConsent calls
+        engine.destroy();
+        grantedLateSetCollection.mockClear();
+        engine.setConsent(false);
+        expect(grantedLateSetCollection).not.toHaveBeenCalled();
       } finally {
         delete (window as unknown as { gtag?: unknown }).gtag;
       }

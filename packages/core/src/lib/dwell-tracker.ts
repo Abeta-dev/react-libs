@@ -208,13 +208,13 @@ function attachEnvironmentListeners(
   const onVisibilityChange = () => {
     if (state.hasCustomVisibleProbe) {
       state.visibleOverride = null;
-    } else if (doc) {
-      state.visibleOverride = doc.visibilityState !== "hidden";
+    } else {
+      state.visibleOverride = doc ? doc.visibilityState !== "hidden" : null;
     }
     if (state.hasCustomFocusedProbe) {
       state.focusedOverride = null;
-    } else if (doc) {
-      state.focusedOverride = readDocumentFocus(doc);
+    } else {
+      state.focusedOverride = doc ? readDocumentFocus(doc) : null;
     }
     reconcileDwellEnvironment(state);
   };

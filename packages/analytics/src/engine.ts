@@ -112,6 +112,7 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   private originalReplaceState?: (typeof history.replaceState) | undefined;
   private popStateListener?: (() => void) | undefined;
   private initializedAdapters = new WeakSet<AnalyticsAdapter>();
+  private explicitConsentDecision: boolean | null = null;
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
@@ -264,15 +265,19 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
     );
   }
 
+  private notifyAdapterConsent(adapter: AnalyticsAdapter, granted: boolean): void {
+    try {
+      const res = adapter.setConsent?.(granted);
+      catchIfThenable(res, (err) => this.config.onError?.(err));
+    } catch (err) {
+      this.config.onError?.(err);
+    }
+  }
+
   private notifyAdaptersConsent(granted: boolean): void {
     if (!this.config.adapters) return;
     for (const adapter of [...this.config.adapters]) {
-      try {
-        const res = adapter.setConsent?.(granted);
-        catchIfThenable(res, (err) => this.config.onError?.(err));
-      } catch (err) {
-        this.config.onError?.(err);
-      }
+      this.notifyAdapterConsent(adapter, granted);
     }
   }
 
@@ -282,9 +287,11 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
 
   public setConsent(granted: boolean): void {
     this.consentController.setConsent(granted);
+    this.explicitConsentDecision = granted;
+    if (!this.isInitialized) return;
     if (granted) {
       this.initializePendingAdapters();
-      if (this.isInitialized && this.config.autoTrackDom !== false) {
+      if (this.config.autoTrackDom !== false) {
         this.domTracker?.start();
       }
       this.notifyAdaptersConsent(true);
@@ -439,8 +446,12 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
       this.config.adapters = [];
     }
     this.config.adapters.push(adapter);
+    if (!this.isInitialized) return;
     if (this.hasConsent()) {
       this.initializePendingAdapters();
+    }
+    if (this.explicitConsentDecision !== null) {
+      this.notifyAdapterConsent(adapter, this.explicitConsentDecision);
     }
   }
 

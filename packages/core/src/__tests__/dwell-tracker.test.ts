@@ -259,5 +259,20 @@ describe("createDwellTracker", () => {
     expect(tracker.isPending("bf-2")).toBe(false);
     detach();
     tracker.dispose();
+
+    // Window-only listener attachment (targetDocument = null) still recovers from pagehide -> pageshow
+    hasFocusSpy.mockReturnValue(true);
+    const onDwellNoDoc = vi.fn();
+    const winOnlyTracker = createDwellTracker({ onDwell: onDwellNoDoc, minDwellMs: 150 });
+    const detachWinOnly = winOnlyTracker.attachWindowListeners(window, null);
+    winOnlyTracker.observe("win-only-1", 1);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(winOnlyTracker.isPending("win-only-1")).toBe(false);
+    window.dispatchEvent(new Event("pageshow"));
+    expect(winOnlyTracker.isPending("win-only-1")).toBe(true);
+    vi.advanceTimersByTime(150);
+    expect(onDwellNoDoc).toHaveBeenCalledWith("win-only-1");
+    detachWinOnly();
+    winOnlyTracker.dispose();
   });
 });

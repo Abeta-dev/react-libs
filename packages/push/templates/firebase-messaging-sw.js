@@ -707,37 +707,75 @@ function deliverOrRelayReceipt(windowClients, meta, eventId, status, scopePath =
     .catch(() => undefined);
 }
 
+function pickFirstFcmString(candidates, nonEmpty, trimResult = false) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    if (!nonEmpty) return candidate;
+    const trimmed = candidate.trim();
+    if (trimmed.length > 0) return trimResult ? trimmed : candidate;
+  }
+  return undefined;
+}
+
+function pickFirstSafeFcmAsset(candidates, fallbackUrl) {
+  for (const candidate of candidates) {
+    const safe = sanitizeSingleAssetUrl(candidate);
+    if (safe) return safe;
+  }
+  return sanitizeIconUrl(undefined, fallbackUrl);
+}
+
+function pickFirstSafeFcmClick(candidates, scopePath) {
+  for (const candidate of candidates) {
+    const safe = sanitizeClickPath(candidate, '', scopePath);
+    if (safe) return safe;
+  }
+  return scopePath;
+}
+
 messaging.onBackgroundMessage((payload) => {
   const scopePath = getScopePath();
-  const title = payload?.notification?.title || payload?.data?.title || 'New Notification';
-  const body = payload?.notification?.body || payload?.data?.body || '';
-  const clickPath = sanitizeClickPath(
-    payload?.data?.clickPath ||
-      payload?.data?.click_path ||
-      payload?.fcmOptions?.link ||
-      payload?.fcm_options?.link,
-    scopePath,
+  const wpNotif = payload?.webpush?.notification;
+  const notif = payload?.notification;
+  const data = payload?.data;
+  const wpOpts = payload?.webpush?.fcmOptions || payload?.webpush?.fcm_options;
+  const fcmOpts = payload?.fcmOptions || payload?.fcm_options;
+
+  const title =
+    pickFirstFcmString([wpNotif?.title, notif?.title, data?.title], true) || 'New Notification';
+  const body = pickFirstFcmString([wpNotif?.body, notif?.body, data?.body], false) || '';
+  const clickPath = pickFirstSafeFcmClick(
+    [
+      data?.clickPath,
+      data?.click_path,
+      wpOpts?.link,
+      fcmOpts?.link,
+      wpNotif?.click_action,
+      notif?.click_action,
+    ],
     scopePath,
   );
-  const icon = sanitizeIconUrl(
-    payload?.notification?.icon || payload?.data?.iconUrl,
+  const icon = pickFirstSafeFcmAsset(
+    [wpNotif?.icon, notif?.icon, data?.iconUrl, data?.icon_url, data?.icon],
     `${scopePath}icons/icon-192.png`,
   );
-  const badge = sanitizeIconUrl(
-    payload?.notification?.badge || payload?.data?.badgeUrl,
+  const badge = pickFirstSafeFcmAsset(
+    [wpNotif?.badge, notif?.badge, data?.badgeUrl, data?.badge_url, data?.badge],
     `${scopePath}icons/badge-72.png`,
   );
-  const image = sanitizeSingleAssetUrl(payload?.notification?.image || payload?.data?.imageUrl);
-  const eventId = payload?.data?.notificationId || payload?.data?.event_id;
+  const image = pickFirstSafeFcmAsset(
+    [wpNotif?.image, notif?.image, data?.imageUrl, data?.image_url, data?.image],
+    undefined,
+  );
+  const tag = pickFirstFcmString([wpNotif?.tag, notif?.tag, data?.tag], true, true);
+  const eventId = pickFirstFcmString([data?.notificationId, data?.event_id], true, true);
 
   const showPromise = self.registration.showNotification(title, {
     body,
     ...(icon ? { icon } : {}),
     ...(badge ? { badge } : {}),
     ...(image ? { image } : {}),
-    ...(payload?.notification?.tag || payload?.data?.tag
-      ? { tag: payload?.notification?.tag || payload?.data?.tag }
-      : {}),
+    ...(tag ? { tag } : {}),
     data: { clickPath, ...(eventId ? { eventId } : {}) },
   });
 

@@ -17,13 +17,16 @@ export interface ParsePushPayloadOptions {
 
 interface EnvelopeSections {
   raw: Record<string, unknown>;
+  webpushNotification: Record<string, unknown> | undefined;
   notification: Record<string, unknown> | undefined;
   data: Record<string, unknown> | undefined;
+  webpushFcmOptions: Record<string, unknown> | undefined;
   fcmOptions: Record<string, unknown> | undefined;
 }
 
 const VALID_PRIORITIES = new Set<PushPriority>(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']);
 const DIGITS_ONLY_RE = /^\d+$/;
+const MAX_PARSED_ACTIONS = 2;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -48,17 +51,24 @@ function readStringProp(record: Record<string, unknown> | undefined, key: string
 function readNonEmptyStringProp(
   record: Record<string, unknown> | undefined,
   key: string,
+  trimResult = false,
 ): string | undefined {
   const val = readStringProp(record, key);
-  return val !== undefined && val.trim().length > 0 ? val : undefined;
+  if (val === undefined) return undefined;
+  const trimmed = val.trim();
+  if (trimmed.length === 0) return undefined;
+  return trimResult ? trimmed : val;
 }
 
 function pickFirstString(
   sources: ReadonlyArray<readonly [Record<string, unknown> | undefined, string]>,
   nonEmpty: boolean,
+  trimResult = false,
 ): string | undefined {
   for (const [record, key] of sources) {
-    const val = nonEmpty ? readNonEmptyStringProp(record, key) : readStringProp(record, key);
+    const val = nonEmpty
+      ? readNonEmptyStringProp(record, key, trimResult)
+      : readStringProp(record, key);
     if (val !== undefined) return val;
   }
   return undefined;
@@ -107,6 +117,14 @@ function parseBadgeCount(candidates: ReadonlyArray<unknown>): number | undefined
   return undefined;
 }
 
+function parsePositiveInt(candidates: ReadonlyArray<unknown>): number | undefined {
+  for (const candidate of candidates) {
+    const parsed = parseSingleBadgeCount(candidate);
+    if (parsed !== undefined && parsed >= 1) return parsed;
+  }
+  return undefined;
+}
+
 function parsePriority(candidates: ReadonlyArray<unknown>): PushPriority | undefined {
   for (const candidate of candidates) {
     if (typeof candidate === 'string' && VALID_PRIORITIES.has(candidate as PushPriority)) {
@@ -129,15 +147,48 @@ function parseStringDataRecord(
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
-function parseActions(rawActions: unknown, dataActions: unknown): NotificationAction[] | undefined {
-  if (Array.isArray(rawActions)) {
-    return rawActions as NotificationAction[];
+function sanitizeParsedActions(
+  candidates: ReadonlyArray<unknown>,
+  origin: string,
+  scopePath: string | undefined,
+): NotificationAction[] | undefined {
+  const actions: NotificationAction[] = [];
+  for (const item of candidates) {
+    if (actions.length >= MAX_PARSED_ACTIONS) break;
+    if (!isPlainRecord(item)) continue;
+    const actionKey = readNonEmptyStringProp(item, 'action', true);
+    const title = readNonEmptyStringProp(item, 'title', true);
+    if (!actionKey || !title || FORBIDDEN_ACTION_KEYS.has(actionKey)) continue;
+    const clickPath = pickFirstSafeClickPath(
+      [readOwnProp(item, 'clickPath'), readOwnProp(item, 'click_path')],
+      origin,
+      scopePath,
+    );
+    actions.push({
+      action: actionKey,
+      title,
+      ...(clickPath ? { clickPath } : {}),
+    });
+  }
+  return actions.length > 0 ? actions : undefined;
+}
+
+function parseActions(
+  sources: ReadonlyArray<unknown>,
+  dataActions: unknown,
+  origin: string,
+  scopePath: string | undefined,
+): NotificationAction[] | undefined {
+  for (const candidate of sources) {
+    if (Array.isArray(candidate)) {
+      return sanitizeParsedActions(candidate, origin, scopePath);
+    }
   }
   if (typeof dataActions === 'string' && dataActions.trim().startsWith('[')) {
     try {
       const parsed: unknown = JSON.parse(dataActions);
       if (Array.isArray(parsed)) {
-        return parsed as NotificationAction[];
+        return sanitizeParsedActions(parsed, origin, scopePath);
       }
     } catch {
       return undefined;
@@ -146,7 +197,7 @@ function parseActions(rawActions: unknown, dataActions: unknown): NotificationAc
   return undefined;
 }
 
-const RECOGNIZED_DATA_KEYS = [
+const RECOGNIZED_FLAT_OR_DATA_KEYS = [
   'title',
   'body',
   'notificationId',
@@ -155,29 +206,41 @@ const RECOGNIZED_DATA_KEYS = [
   'click_path',
 ] as const;
 
-function hasRecognizedDataFields(data: Record<string, unknown> | undefined): boolean {
-  if (!data) return false;
-  return RECOGNIZED_DATA_KEYS.some((key) => typeof readOwnProp(data, key) === 'string');
+function hasRecognizedFields(record: Record<string, unknown> | undefined): boolean {
+  if (!record) return false;
+  return RECOGNIZED_FLAT_OR_DATA_KEYS.some((key) => typeof readOwnProp(record, key) === 'string');
 }
 
-function resolveFcmOptions(raw: Record<string, unknown>): Record<string, unknown> | undefined {
-  const camel = readOwnProp(raw, 'fcmOptions');
+function resolveFcmOptions(record: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!record) return undefined;
+  const camel = readOwnProp(record, 'fcmOptions');
   if (isPlainRecord(camel)) return camel;
-  const snake = readOwnProp(raw, 'fcm_options');
+  const snake = readOwnProp(record, 'fcm_options');
   return isPlainRecord(snake) ? snake : undefined;
 }
 
 function extractSections(raw: Record<string, unknown>): EnvelopeSections | null {
+  const rawWebpush = readOwnProp(raw, 'webpush');
+  const webpush = isPlainRecord(rawWebpush) ? rawWebpush : undefined;
+  const rawWpNotif = readOwnProp(webpush, 'notification');
+  const webpushNotification = isPlainRecord(rawWpNotif) ? rawWpNotif : undefined;
+  const webpushFcmOptions = resolveFcmOptions(webpush);
   const rawNotification = readOwnProp(raw, 'notification');
   const notification = isPlainRecord(rawNotification) ? rawNotification : undefined;
   const rawData = readOwnProp(raw, 'data');
   const data = isPlainRecord(rawData) ? rawData : undefined;
   const fcmOptions = resolveFcmOptions(raw);
-  const hasFlatTitle = typeof readOwnProp(raw, 'title') === 'string';
-  if (!hasFlatTitle && !notification && !fcmOptions && !hasRecognizedDataFields(data)) {
+  if (
+    !hasRecognizedFields(raw) &&
+    !webpushNotification &&
+    !webpushFcmOptions &&
+    !notification &&
+    !fcmOptions &&
+    !hasRecognizedFields(data)
+  ) {
     return null;
   }
-  return { raw, notification, data, fcmOptions };
+  return { raw, webpushNotification, notification, data, webpushFcmOptions, fcmOptions };
 }
 
 type NullablePushPayloadFields = { [K in keyof PushPayload]?: PushPayload[K] | undefined };
@@ -203,11 +266,12 @@ function extractEnvelopeMediaAndClick(
   sections: EnvelopeSections,
   options?: ParsePushPayloadOptions,
 ): NullablePushPayloadFields {
-  const { raw, notification, data, fcmOptions } = sections;
+  const { raw, webpushNotification, notification, data, webpushFcmOptions, fcmOptions } = sections;
   const origin = options?.origin ?? '';
   const scopePath = options?.scopePath;
   const iconUrl = pickFirstSafeAssetUrl([
     readOwnProp(raw, 'iconUrl'),
+    readOwnProp(webpushNotification, 'icon'),
     readOwnProp(notification, 'icon'),
     readOwnProp(data, 'iconUrl'),
     readOwnProp(data, 'icon_url'),
@@ -215,6 +279,7 @@ function extractEnvelopeMediaAndClick(
   ]);
   const badgeUrl = pickFirstSafeAssetUrl([
     readOwnProp(raw, 'badgeUrl'),
+    readOwnProp(webpushNotification, 'badge'),
     readOwnProp(notification, 'badge'),
     readOwnProp(data, 'badgeUrl'),
     readOwnProp(data, 'badge_url'),
@@ -222,11 +287,16 @@ function extractEnvelopeMediaAndClick(
   ]);
   const imageUrl = pickFirstSafeAssetUrl([
     readOwnProp(raw, 'imageUrl'),
+    readOwnProp(webpushNotification, 'image'),
     readOwnProp(notification, 'image'),
     readOwnProp(data, 'imageUrl'),
     readOwnProp(data, 'image_url'),
     readOwnProp(data, 'image'),
   ]);
+  const safeDefaultClick =
+    typeof options?.defaultClickPath === 'string'
+      ? sanitizeClickPath(options.defaultClickPath, origin, '', scopePath) || undefined
+      : undefined;
   const clickPath =
     pickFirstSafeClickPath(
       [
@@ -234,87 +304,69 @@ function extractEnvelopeMediaAndClick(
         readOwnProp(raw, 'click_path'),
         readOwnProp(data, 'clickPath'),
         readOwnProp(data, 'click_path'),
+        readOwnProp(webpushFcmOptions, 'link'),
         readOwnProp(fcmOptions, 'link'),
+        readOwnProp(webpushNotification, 'click_action'),
         readOwnProp(notification, 'click_action'),
       ],
       origin,
       scopePath,
-    ) ?? options?.defaultClickPath;
+    ) ?? safeDefaultClick;
   return { clickPath, iconUrl, badgeUrl, imageUrl };
 }
 
-function extractEnvelopeMetadata(sections: EnvelopeSections): NullablePushPayloadFields {
-  const { raw, notification, data } = sections;
-  const vRaw = readOwnProp(raw, 'v');
-  const v = typeof vRaw === 'number' && Number.isFinite(vRaw) ? vRaw : undefined;
-  const notificationId = pickFirstString(
-    [
-      [raw, 'notificationId'],
-      [data, 'notificationId'],
-    ],
-    true,
-  );
-  const event_id = pickFirstString(
-    [
-      [raw, 'event_id'],
-      [data, 'event_id'],
-    ],
-    true,
-  );
-  const category = pickFirstString(
-    [
-      [raw, 'category'],
-      [data, 'category'],
-    ],
-    true,
-  );
-  const priority = parsePriority([readOwnProp(raw, 'priority'), readOwnProp(data, 'priority')]);
-  const tag = pickFirstString(
-    [
-      [raw, 'tag'],
-      [notification, 'tag'],
-      [data, 'tag'],
-    ],
-    true,
-  );
-  const receiptToken = pickFirstString(
-    [
-      [raw, 'receiptToken'],
-      [raw, 'receipt_token'],
-      [data, 'receiptToken'],
-      [data, 'receipt_token'],
-    ],
-    true,
-  );
-  const sentAt = pickFirstString(
-    [
-      [raw, 'sentAt'],
-      [raw, 'sent_at'],
-      [data, 'sentAt'],
-      [data, 'sent_at'],
-    ],
-    true,
-  );
-  const badgeCount = parseBadgeCount([
-    readOwnProp(raw, 'badgeCount'),
-    readOwnProp(raw, 'badge_count'),
-    readOwnProp(data, 'badgeCount'),
-    readOwnProp(data, 'badge_count'),
-  ]);
-  const actions = parseActions(readOwnProp(raw, 'actions'), readOwnProp(data, 'actions'));
-  const normalizedData = parseStringDataRecord(data);
+function extractEnvelopeIdentifiers(sections: EnvelopeSections): NullablePushPayloadFields {
+  const { raw, webpushNotification, notification, data } = sections;
   return {
-    v,
-    notificationId,
-    event_id,
-    category,
-    priority,
-    tag,
-    badgeCount,
-    actions,
-    data: normalizedData,
-    sentAt,
-    receiptToken,
+    v: parsePositiveInt([readOwnProp(raw, 'v'), readOwnProp(data, 'v')]),
+    notificationId: pickFirstString([[raw, 'notificationId'], [data, 'notificationId']], true, true),
+    event_id: pickFirstString([[raw, 'event_id'], [data, 'event_id']], true, true),
+    category: pickFirstString([[raw, 'category'], [data, 'category']], true, true),
+    priority: parsePriority([readOwnProp(raw, 'priority'), readOwnProp(data, 'priority')]),
+    tag: pickFirstString(
+      [[raw, 'tag'], [webpushNotification, 'tag'], [notification, 'tag'], [data, 'tag']],
+      true,
+      true,
+    ),
+  };
+}
+
+function extractEnvelopeMetadata(
+  sections: EnvelopeSections,
+  options?: ParsePushPayloadOptions,
+): NullablePushPayloadFields {
+  const { raw, webpushNotification, notification, data } = sections;
+  const origin = options?.origin ?? '';
+  const scopePath = options?.scopePath;
+  return {
+    ...extractEnvelopeIdentifiers(sections),
+    receiptToken: pickFirstString(
+      [[raw, 'receiptToken'], [raw, 'receipt_token'], [data, 'receiptToken'], [data, 'receipt_token']],
+      true,
+      true,
+    ),
+    sentAt: pickFirstString(
+      [[raw, 'sentAt'], [raw, 'sent_at'], [data, 'sentAt'], [data, 'sent_at']],
+      true,
+      true,
+    ),
+    badgeCount: parseBadgeCount([
+      readOwnProp(raw, 'badgeCount'),
+      readOwnProp(raw, 'badge_count'),
+      readOwnProp(data, 'badgeCount'),
+      readOwnProp(data, 'badge_count'),
+    ]),
+    actions: parseActions(
+      [
+        readOwnProp(raw, 'actions'),
+        readOwnProp(webpushNotification, 'actions'),
+        readOwnProp(notification, 'actions'),
+      ],
+      readOwnProp(data, 'actions'),
+      origin,
+      scopePath,
+    ),
+    data: parseStringDataRecord(data),
   };
 }
 
@@ -328,15 +380,17 @@ function normalizeJsonPushRecord(
     pickFirstString(
       [
         [sections.raw, 'title'],
+        [sections.webpushNotification, 'title'],
         [sections.notification, 'title'],
         [sections.data, 'title'],
       ],
-      false,
+      true,
     ) ?? 'Notification';
   const body =
     pickFirstString(
       [
         [sections.raw, 'body'],
+        [sections.webpushNotification, 'body'],
         [sections.notification, 'body'],
         [sections.data, 'body'],
       ],
@@ -344,7 +398,7 @@ function normalizeJsonPushRecord(
     ) ?? '';
 
   const payload: PushPayload = { title, body };
-  assignOptionalFields(payload, extractEnvelopeMetadata(sections));
+  assignOptionalFields(payload, extractEnvelopeMetadata(sections, options));
   assignOptionalFields(payload, extractEnvelopeMediaAndClick(sections, options));
   return payload;
 }
