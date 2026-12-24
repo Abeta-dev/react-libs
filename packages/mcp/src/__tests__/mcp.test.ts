@@ -132,7 +132,7 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
       params: {
         name: 'abeta_traverse_context_graph',
         arguments: {
-          start: 'urn:abeta:pkg:@abeta.dev/india',
+          startKey: 'urn:abeta:pkg:@abeta.dev/india',
           depth: Number.POSITIVE_INFINITY,
           maxNodes: Number.NaN,
         },
@@ -143,6 +143,24 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
     );
     expect(graphData.found).toBe(true);
     expect(graphData.depth).toBe(1);
+    expect(graphData.rootNode?.id).toBe('urn:abeta:pkg:@abeta.dev/india');
+
+    // Empty and whitespace startKey must never fall back to matching nodes with missing importPath/name
+    expect(traverseContextGraph(bundle, '')).toMatchObject({ found: false, nodes: [], edges: [] });
+    expect(traverseContextGraph(bundle, '   ')).toMatchObject({ found: false, nodes: [], edges: [] });
+    const emptyGraphCall = handle({
+      jsonrpc: '2.0',
+      id: 22,
+      method: 'tools/call',
+      params: {
+        name: 'abeta_traverse_context_graph',
+        arguments: { startKey: '   ' },
+      },
+    });
+    const emptyGraphData = JSON.parse(
+      ((emptyGraphCall?.result as { content: Array<{ text: string }> }).content[0]).text
+    );
+    expect(emptyGraphData.found).toBe(false);
 
     // URL validation: reject unsupported protocols, credentials (without leaking secret), queries/fragments, control chars
     await expect(loadRemoteKnowledge('file:///etc/passwd')).rejects.toThrow(/Unsupported protocol/);
@@ -184,6 +202,62 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
       expect(cancelSpy).toHaveBeenCalledTimes(4);
     } finally {
       fetchSpy.mockRestore();
+    }
+
+    // Partial fetch rejection cancels all fulfilled response bodies before rethrowing
+    const partialCancelSpy = vi.fn().mockResolvedValue(undefined);
+    let partialCall = 0;
+    const partialFetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      partialCall += 1;
+      if (partialCall === 2) {
+        throw new Error('network down');
+      }
+      return {
+        ok: true,
+        status: 200,
+        bodyUsed: false,
+        body: { cancel: partialCancelSpy },
+      } as unknown as Response;
+    });
+    try {
+      await expect(loadRemoteKnowledge('https://example.com/docs')).rejects.toThrow('network down');
+      expect(partialCancelSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      partialFetchSpy.mockRestore();
+    }
+
+    // Invalid JSON parse error cancels remaining unconsumed response bodies before rethrowing
+    const parseCancelSpy = vi.fn().mockResolvedValue(undefined);
+    let parseCall = 0;
+    const parseFetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      parseCall += 1;
+      if (parseCall === 1) {
+        const badRes = {
+          ok: true,
+          status: 200,
+          bodyUsed: false,
+          body: { cancel: parseCancelSpy },
+          json: async () => {
+            badRes.bodyUsed = true;
+            throw new SyntaxError('Unexpected token in JSON');
+          },
+        };
+        return badRes as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        bodyUsed: false,
+        body: { cancel: parseCancelSpy },
+        json: async () => ({}),
+        text: async () => '',
+      } as unknown as Response;
+    });
+    try {
+      await expect(loadRemoteKnowledge('https://example.com/docs')).rejects.toThrow(SyntaxError);
+      expect(parseCancelSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      parseFetchSpy.mockRestore();
     }
   });
 });

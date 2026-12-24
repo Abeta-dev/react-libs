@@ -141,20 +141,25 @@ export class AnalyticsEngine {
     }
 
     // Call adapter onInit hooks
-    if (config.adapters) {
-      config.adapters.forEach((adapter) => {
-        try {
-          const res = adapter.onInit?.(config);
-          if (res instanceof Promise) {
-            res.catch((err) => config.onError?.(err));
-          }
-        } catch (err) {
-          config.onError?.(err);
+    adapters.forEach((adapter) => {
+      try {
+        const res = adapter.onInit?.(this.getInitConfigSnapshot());
+        if (res instanceof Promise) {
+          res.catch((err) => this.config.onError?.(err));
         }
-      });
-    }
+      } catch (err) {
+        this.config.onError?.(err);
+      }
+    });
 
     this.isInitialized = true;
+  }
+
+  private getInitConfigSnapshot(): AnalyticsConfig {
+    return {
+      ...this.config,
+      adapters: [...(this.config.adapters ?? [])],
+    };
   }
 
   private getCurrentPageContext(): PageContext {
@@ -359,7 +364,7 @@ export class AnalyticsEngine {
     }
     this.config.adapters.push(adapter);
     try {
-      const res = adapter.onInit?.(this.config);
+      const res = adapter.onInit?.(this.getInitConfigSnapshot());
       if (res instanceof Promise) {
         res.catch((err) => this.config.onError?.(err));
       }

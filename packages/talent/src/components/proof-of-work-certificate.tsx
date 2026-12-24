@@ -3,4 +3,4 @@
 export {
   ProofOfWorkCertificate,
   type ProofOfWorkCertificateProps,
-} from "../../../ui/src/data-display/proof-of-work-certificate";
+} from "@abeta.dev/ui/proof-of-work-certificate";

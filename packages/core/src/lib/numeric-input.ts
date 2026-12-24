@@ -217,7 +217,7 @@ export function formatScaled(
     return whole.toString();
   }
   if (decimals === null) {
-    return (value / scale).toString();
+    return shiftDecimalLeft(String(value / scale), 0);
   }
 
   const fracPadded = remainder.toString().padStart(decimals, "0");

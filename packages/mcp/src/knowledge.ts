@@ -105,31 +105,57 @@ function parseRemoteKnowledgeBaseUrl(baseUrl: string): string {
   return `${parsedBase.origin}${parsedBase.pathname.slice(0, end)}`;
 }
 
+async function cancelResponseBodies(responses: ReadonlyArray<Response>): Promise<void> {
+  await Promise.allSettled(
+    responses.map((res) => Promise.resolve().then(() => res.body?.cancel()))
+  );
+}
+
 export async function loadRemoteKnowledge(baseUrl = DEFAULT_REMOTE_BASE_URL): Promise<AbetaKnowledgeBundle> {
   const base = parseRemoteKnowledgeBaseUrl(baseUrl);
   const init: RequestInit =
     typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
       ? { signal: AbortSignal.timeout(REMOTE_KNOWLEDGE_TIMEOUT_MS) }
       : {};
-  const responses = await Promise.all([
+  const settled = await Promise.allSettled([
     fetch(`${base}/registry.json`, init),
     fetch(`${base}/context-graph.json`, init),
     fetch(`${base}/rag-chunks.jsonl`, init),
     fetch(`${base}/llms.txt`, init),
   ]);
-  const [regRes, graphRes, chunksRes, llmsRes] = responses;
 
+  const fulfilled: Response[] = [];
+  let hasRejection = false;
+  let firstRejection: unknown;
+  for (const entry of settled) {
+    if (entry.status === 'fulfilled') {
+      fulfilled.push(entry.value);
+    } else if (!hasRejection) {
+      hasRejection = true;
+      firstRejection = entry.reason;
+    }
+  }
+  if (hasRejection) {
+    await cancelResponseBodies(fulfilled);
+    throw firstRejection instanceof Error ? firstRejection : new Error(String(firstRejection));
+  }
+
+  const [regRes, graphRes, chunksRes, llmsRes] = fulfilled as [Response, Response, Response, Response];
   if (!regRes.ok || !graphRes.ok || !chunksRes.ok || !llmsRes.ok) {
-    await Promise.allSettled(responses.map((res) => res.body?.cancel()));
+    await cancelResponseBodies(fulfilled);
     throw new Error(`Failed to fetch remote @abeta.dev knowledge artifacts from ${base}`);
   }
 
-  return {
-    registry: (await regRes.json()) as AbetaRegistry,
-    contextGraph: (await graphRes.json()) as AbetaContextGraph,
-    ragChunks: parseRagJsonl(await chunksRes.text()),
-    llmsTxt: await llmsRes.text(),
-  };
+  try {
+    const registry = (await regRes.json()) as AbetaRegistry;
+    const contextGraph = (await graphRes.json()) as AbetaContextGraph;
+    const ragChunks = parseRagJsonl(await chunksRes.text());
+    const llmsTxt = await llmsRes.text();
+    return { registry, contextGraph, ragChunks, llmsTxt };
+  } catch (err) {
+    await cancelResponseBodies(fulfilled.filter((res) => !res.bodyUsed));
+    throw err;
+  }
 }
 
 export function listPackages(bundle: AbetaKnowledgeBundle, includeDeprecated = true) {
@@ -297,12 +323,13 @@ export function searchRagChunks(
 }
 
 function findStartNode(nodes: ContextGraphNode[], nodeMap: Map<string, ContextGraphNode>, needle: string): ContextGraphNode | undefined {
+  if (!needle) return undefined;
   const direct = nodeMap.get(needle);
   if (direct) return direct;
   const lower = needle.toLowerCase();
   return nodes.find((n) => {
-    const importPath = typeof n.importPath === 'string' ? n.importPath.toLowerCase() : '';
-    const name = typeof n.name === 'string' ? n.name.toLowerCase() : '';
+    const importPath = typeof n.importPath === 'string' ? n.importPath.toLowerCase() : null;
+    const name = typeof n.name === 'string' ? n.name.toLowerCase() : null;
     return importPath === lower || name === lower || n.id.toLowerCase() === lower;
   });
 }

@@ -83,6 +83,11 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(formatScaled(1e-5, 100, { allowNonInteger: true })).toBe("0.0000001");
     expect(formatScaled(5e-7, 1, { allowNonInteger: true })).toBe("0.0000005");
     expect(formatScaled(1e23, 100, { allowNonInteger: true })).toBe("");
+    // Non-power-of-10 scales also emit fixed decimal strings (never scientific notation)
+    expect(formatScaled(1, 3_000_000)).toBe("0.00000033333333333333335");
+    expect(formatScaled(1, 3_000_000)).not.toMatch(/[eE]/);
+    expect(formatScaled(1, 2_000_000)).toBe("0.0000005");
+    expect(formatScaled(1, 2)).toBe("0.5");
     expect(parseNonNeg(`${"1".repeat(65)}\u00A0000`, 1)).toBeNull();
 
     expect(syncRangeText("12.", 1200, 100)).toBe("12.");

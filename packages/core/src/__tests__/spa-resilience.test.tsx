@@ -1073,6 +1073,8 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 YahooMessenger/5.0 Mobile Safari/537.36", null, false, false],
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 AcmeMessenger/2.1 Mobile Safari/537.36", null, false, false],
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 CustomMessengerApp/1.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 Enterprise-Messenger/1.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) [Messenger/450.0] Mobile/15E148", "facebook", true, false],
         ["Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36", "unknown", true, true],
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0.0.0 Mobile Safari/537.36", null, false, false],
       ];

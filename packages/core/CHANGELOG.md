@@ -12,7 +12,7 @@ All notable changes to `@abeta.dev/core` are documented in this file.
 
 ### Fixed
 - Normalized Unicode NBSP (`\u00A0`) and narrow NBSP (`\u202F`) grouping spaces to ASCII `" "` in `parseNonNeg` while continuing to reject repeated spaces.
-- Added generic `/Messenger/i` fallback mapping to `"facebook"` in `detectInAppWebView` placed strictly after WeChat (`MicroMessenger`).
+- Added delimiter-bounded Meta Messenger fallback (`Messenger`, `MessengerLite`, `MessengerKids`, `MessengerDesktop`) mapping to `"facebook"` in `detectInAppWebView` placed strictly after WeChat (`MicroMessenger`) so WeChat and unrelated `*Messenger*` / `*-Messenger*` user agents are never misclassified.
 
 ## [0.39.1] - 2026-12-24
 

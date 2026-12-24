@@ -175,9 +175,10 @@ export class AnalyticsQueue {
         return;
       }
 
+      const activeAdapters = [...this.adapters];
       const failedAdapters: AnalyticsAdapter[] = [];
       await Promise.all(
-        this.adapters.map(async (adapter) => {
+        activeAdapters.map(async (adapter) => {
           try {
             if (typeof adapter.trackBatch === "function") {
               await adapter.trackBatch(eventsToFlush);
@@ -191,7 +192,7 @@ export class AnalyticsQueue {
         })
       );
 
-      if (failedAdapters.length === this.adapters.length && this.adapters.length > 0) {
+      if (failedAdapters.length === activeAdapters.length && activeAdapters.length > 0) {
         this.writeStorageQueue(eventsToFlush);
         return;
       }
