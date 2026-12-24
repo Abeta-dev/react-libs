@@ -1,45 +1,12 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-
-import { cn } from "../../../lib/utils"
-
-const badgeVariants = cva(
-  // @replit
-  // Whitespace-nowrap: Badges should never wrap.
-  "whitespace-nowrap inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2" +
-  " hover-elevate ",
-  {
-    variants: {
-      variant: {
-        default:
-          // @replit shadow-xs instead of shadow, no hover because we use hover-elevate
-          "border-transparent bg-primary text-primary-foreground shadow-xs",
-        secondary:
-          // @replit no hover because we use hover-elevate
-          "border-transparent bg-secondary text-secondary-foreground",
-        destructive:
-          // @replit shadow-xs instead of shadow, no hover because we use hover-elevate
-          "border-transparent bg-destructive text-destructive-foreground shadow-xs",
-        outline: "text-foreground border border-badge-outline",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
-
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {}
+import {
+  Badge as ScopedBadge,
+  badgeVariants,
+  type BadgeProps,
+} from "../../../../packages/ui/src/data-display/badge";
 
 /**
  * @deprecated Importing Badge from '@abeta.dev/react-libs' or '@abeta.dev/react-libs/badge' is deprecated. Migrate to '@abeta.dev/ui' or '@abeta.dev/ui/badge'.
  */
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props} />
-  )
-}
+const Badge = ScopedBadge;
 
-export { Badge, badgeVariants }
+export { Badge, badgeVariants, type BadgeProps };

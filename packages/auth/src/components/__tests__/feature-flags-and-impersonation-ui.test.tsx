@@ -461,4 +461,191 @@ describe('ImpersonationBanner', () => {
       vi.useRealTimers();
     }
   });
+
+  it('fires onExpired at most once when expiresAt is NaN across re-renders', () => {
+    const onExpired = vi.fn();
+    const nanClaim: ImpersonationClaim = {
+      actorId: 'ops_nan',
+      subjectId: 'usr_nan',
+      mode: 'read_only',
+      expiresAt: Number.NaN,
+    };
+
+    const { rerender } = render(
+      <ImpersonationBanner claim={nanClaim} nowMs={1_800_000_000_000} onExpired={onExpired} />
+    );
+    expect(screen.getByRole('region')).toHaveAttribute('data-expired', 'true');
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...nanClaim }}
+        nowMs={1_800_000_005_000}
+        blockedMessage="Blocked"
+        onExpired={onExpired}
+      />
+    );
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...nanClaim, expiresAt: Number.POSITIVE_INFINITY }}
+        nowMs={1_800_000_010_000}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits conflicting default bg/text/rounded/border classes when caller supplies custom surface classes', () => {
+    const { rerender } = render(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        placement="bottom"
+        nowMs={1_799_999_000_000}
+        className="bg-danger text-white rounded-full"
+        onExit={vi.fn()}
+      />
+    );
+
+    const region = screen.getByRole('region');
+    const tokens = region.className.split(/\s+/);
+    expect(tokens).toContain('bg-danger');
+    expect(tokens).toContain('text-white');
+    expect(tokens).toContain('rounded-full');
+    expect(tokens).not.toContain('bg-warning/15');
+    expect(tokens).not.toContain('text-foreground');
+    expect(tokens).not.toContain('rounded-xl');
+
+    // Exit button preserves forced-colors focus outline
+    const exitBtn = screen.getByRole('button', { name: 'End Session' });
+    expect(exitBtn.className).toContain('focus-visible:outline-2');
+    expect(exitBtn.className).toContain('focus-visible:outline-transparent');
+    expect(exitBtn.className).not.toContain('focus-visible:outline-none');
+
+    // Full-access mode omits border-destructive/40 and bg-destructive/10 when caller overrides them
+    rerender(
+      <ImpersonationBanner
+        claim={fullClaim}
+        nowMs={1_799_999_000_000}
+        className="bg-danger text-white border-danger"
+      />
+    );
+    const fullTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(fullTokens).toContain('bg-danger');
+    expect(fullTokens).toContain('text-white');
+    expect(fullTokens).toContain('border-danger');
+    expect(fullTokens).not.toContain('bg-destructive/10');
+    expect(fullTokens).not.toContain('border-destructive/40');
+    expect(fullTokens).not.toContain('text-foreground');
+
+    // Non-conflicting font-size / hover modifiers preserve default text-foreground and bg-warning/15
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={1_799_999_000_000}
+        className="text-xs hover:bg-muted"
+      />
+    );
+    const nonConflictingTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(nonConflictingTokens).toContain('text-xs');
+    expect(nonConflictingTokens).not.toContain('text-sm');
+    expect(nonConflictingTokens).toContain('text-foreground');
+    expect(nonConflictingTokens).toContain('bg-warning/15');
+    expect(nonConflictingTokens).toContain('hover:bg-muted');
+
+    // Tailwind v4 arbitrary/CSS-var tokens with colons inside [] / () properly suppress conflicting defaults
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        placement="bottom"
+        nowMs={1_799_999_000_000}
+        className="bg-[color:var(--danger)] text-[color:var(--fg)] text-[length:14px] border-[color:var(--bdr)] rounded-(--radius)"
+      />
+    );
+    const arbTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(arbTokens).toContain('bg-[color:var(--danger)]');
+    expect(arbTokens).toContain('text-[color:var(--fg)]');
+    expect(arbTokens).toContain('text-[length:14px]');
+    expect(arbTokens).toContain('border-[color:var(--bdr)]');
+    expect(arbTokens).toContain('rounded-(--radius)');
+    expect(arbTokens).not.toContain('bg-warning/15');
+    expect(arbTokens).not.toContain('text-foreground');
+    expect(arbTokens).not.toContain('text-sm');
+    expect(arbTokens).not.toContain('border-warning/40');
+    expect(arbTokens).not.toContain('rounded-xl');
+
+    // Tailwind v4 text-(length:--fs) suppresses text-sm while preserving text-foreground
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={1_799_999_000_000}
+        className="text-(length:--fs)"
+      />
+    );
+    const parenLenTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(parenLenTokens).toContain('text-(length:--fs)');
+    expect(parenLenTokens).not.toContain('text-sm');
+    expect(parenLenTokens).toContain('text-foreground');
+
+    // Non-color utilities (text-shadow-*, text-[.875rem], border-1/border-3/border-b-1, bg-none/bg-size-*/bg-position-*, arbitrary variant)
+    // must NEVER false-positive as color overrides
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={1_799_999_000_000}
+        className="text-shadow-sm text-[.875rem] border-1 border-3 border-b-1 bg-none bg-size-[16px] bg-position-[center_top] [&>p]:text-red-500"
+      />
+    );
+    const nonColorTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(nonColorTokens).not.toContain('text-sm'); // text-[.875rem] overrides font-size only
+    expect(nonColorTokens).toContain('text-foreground');
+    expect(nonColorTokens).toContain('border-warning/40');
+    expect(nonColorTokens).toContain('bg-warning/15');
+  });
+
+  it('resets onExpired guard when session returns to active and normalizes -0 vs 0', () => {
+    const onExpired = vi.fn();
+    const exp = 1_800_000_000_000;
+    const activeClaim: ImpersonationClaim = {
+      actorId: 'ops_reset',
+      subjectId: 'usr_reset',
+      mode: 'read_only',
+      expiresAt: exp,
+    };
+
+    const { rerender } = render(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp + 1_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    // Session transitions back to active (e.g. clock / claim update) -> resets guard
+    rerender(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp - 5_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    // Subsequent expiry fires onExpired again
+    rerender(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp + 2_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(2);
+
+    // -0 and +0 normalize identically without double-firing
+    onExpired.mockClear();
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...activeClaim, expiresAt: -0 }}
+        nowMs={exp}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...activeClaim, expiresAt: 0 }}
+        nowMs={exp}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
 });

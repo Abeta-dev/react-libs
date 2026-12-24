@@ -2,6 +2,16 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Added optional `allowSubdomains?: boolean` and `allowNonDefaultPort?: boolean` options (default `true` for backward compatibility) to `SafeOAuthRedirectUrlOptions` / `safeOAuthRedirectUrl` for strict exact-host and default-port pinning.
+- Updated `useTableKeyboardNav` to honor `initialIndex: -1` (and `setActiveIndex(-1)` / controlled `activeIndex: -1`) as an unengaged state until the first navigation key while keeping row `0` keyboard-tabbable, and added optional `onSelect` support for `Enter` when `activeIndex >= 0` in global `window` shortcut mode.
+
+### Fixed
+- Rejected leading and trailing dot hostnames in `safeOAuthRedirectUrl` so dot-padded URLs cannot bypass exact-host origin pinning.
+- Hardened `useTableKeyboardNav` global `window` `Enter` `onSelect` to ignore nested ARIA widgets (`treeitem`, `listbox`, `menu`, `menuitemcheckbox`, `menuitemradio`, `area[href]`), open dialogs/drawers (`drawerOpen`, `<dialog open>`, `[role="dialog"]`, `[role="alertdialog"]`), `Shift+Enter`, and key repeat, and clamped empty-table `setActiveIndex` updates consistently.
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed

@@ -33,6 +33,30 @@ export interface UseFocusTrapOptions {
 }
 
 const FOCUS_TRAP_STATE_KEY = Symbol.for("@abeta.dev/core/focus-trap-state");
+const ESCAPE_OVERLAY_HANDLERS_KEY = Symbol.for("@abeta.dev/core/escape-overlay-handlers");
+
+type EscapeOverlayHandler = (event: KeyboardEvent) => boolean;
+
+function consumeEscapeOverlayHandlers(event: KeyboardEvent): boolean {
+  const handlers = Reflect.get(globalThis, ESCAPE_OVERLAY_HANDLERS_KEY) as
+    | EscapeOverlayHandler[]
+    | undefined;
+  if (!Array.isArray(handlers) || handlers.length === 0) {
+    return false;
+  }
+  for (let i = handlers.length - 1; i >= 0; i -= 1) {
+    const handler = handlers.at(i);
+    if (typeof handler !== "function") continue;
+    try {
+      if (handler(event)) {
+        return true;
+      }
+    } catch {
+      // Ignore failing overlay listener so focus-trap dismissal remains resilient.
+    }
+  }
+  return false;
+}
 
 interface FocusTrapSharedState {
   activeTrapStack: HTMLElement[];
@@ -209,6 +233,7 @@ function handleTrapCaptureKeyDown(
     return;
   }
   if (event.defaultPrevented || event.isComposing) return;
+  if (consumeEscapeOverlayHandlers(event)) return;
   if (onEscapeRef.current) {
     event.preventDefault();
     event.stopPropagation();
