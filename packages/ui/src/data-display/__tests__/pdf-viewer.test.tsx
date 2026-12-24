@@ -1147,4 +1147,124 @@ describe('PdfViewer Component', () => {
     );
     unmountLoopback();
   });
+
+  it('shows accessible loading state instead of flashing not-configured error when isLoadingEngine={true}', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+
+    const { rerender } = render(
+      <PdfCanvasViewer file="https://example.com/async.pdf" isLoadingEngine />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('PDF engine not configured')).not.toBeInTheDocument();
+
+    // When engine loading stops without pdfjsLib, falls back cleanly to not-configured alert
+    rerender(<PdfCanvasViewer file="https://example.com/async.pdf" isLoadingEngine={false} />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('PDF engine not configured')).toBeInTheDocument();
+
+    // Once dynamic pdfjsLib resolves, renders the PDF document cleanly
+    const resolvedPdfjs: PdfJsLike = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: vi.fn(() => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: vi.fn(async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+            render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+          })),
+          destroy: vi.fn(),
+        }),
+        destroy: vi.fn(),
+      })),
+    };
+    rerender(
+      <PdfCanvasViewer
+        file="https://example.com/async.pdf"
+        pdfjsLib={resolvedPdfjs}
+        isLoadingEngine={false}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+    });
+
+    // PdfViewer also respects isLoadingEngine={true} while dynamic engine is pending
+    // and must NOT mutate react-pdf's global singleton workerSrc while isLoadingEngine is true
+    const prevWorkerSrc = mockedPdfjs.GlobalWorkerOptions.workerSrc;
+    try {
+      mockedPdfjs.GlobalWorkerOptions.workerSrc = '/untouched-global.worker.mjs';
+      const { rerender: rerenderViewer, unmount } = render(
+        <PdfViewer file="test.pdf" workerSrc="/dynamic-only.worker.mjs" isLoadingEngine />
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('Loading Document...');
+      expect(screen.queryByTestId('pdf-document')).not.toBeInTheDocument();
+      expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
+
+      // Once dynamic pdfjsLib resolves, workerSrc is configured on pdfjsLib without touching react-pdf's singleton
+      rerenderViewer(
+        <PdfViewer
+          file="test.pdf"
+          workerSrc="/dynamic-only.worker.mjs"
+          pdfjsLib={resolvedPdfjs}
+          isLoadingEngine={false}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-canvas-document')).toBeInTheDocument();
+      });
+      expect(resolvedPdfjs.GlobalWorkerOptions?.workerSrc).toBe('/dynamic-only.worker.mjs');
+      expect(mockedPdfjs.GlobalWorkerOptions.workerSrc).toBe('/untouched-global.worker.mjs');
+      unmount();
+    } finally {
+      mockedPdfjs.GlobalWorkerOptions.workerSrc = prevWorkerSrc;
+    }
+  });
+
+  it('rejects unsafe PDF URLs upfront even while isLoadingEngine={true}, guards non-finite/non-positive scales, and preserves forced-colors outlines on controls', async () => {
+    const onCanvasErr = vi.fn();
+    const { unmount: unmountCanvas } = render(
+      <PdfCanvasViewer
+        file="javascript:alert(1)"
+        isLoadingEngine
+        onLoadError={onCanvasErr}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText('Unsafe PDF URL')).toBeInTheDocument();
+    });
+    expect(onCanvasErr).toHaveBeenCalledTimes(1);
+    unmountCanvas();
+
+    const onViewerErr = vi.fn();
+    const { unmount: unmountViewer } = render(
+      <PdfViewer
+        file="javascript:alert(1)"
+        isLoadingEngine
+        onLoadError={onViewerErr}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText('Unsafe PDF URL')).toBeInTheDocument();
+    });
+    expect(onViewerErr).toHaveBeenCalledTimes(1);
+    unmountViewer();
+
+    // Non-finite / <= 0 scale safely normalizes to 1.0, and toolbar/pagination buttons keep forced-colors outline
+    for (const badScale of [Number.NaN, 0, -2, Number.POSITIVE_INFINITY]) {
+      const { unmount: unmountScale } = render(
+        <PdfViewer file="test.pdf" scale={badScale} />
+      );
+      const page = await screen.findByTestId('pdf-page');
+      expect(Number(page.getAttribute('data-scale'))).toBeCloseTo(1.0);
+      const zoomInBtn = screen.getByRole('button', { name: /zoom in/i });
+      expect(zoomInBtn.className).toContain('focus-visible:outline-2');
+      expect(zoomInBtn.className).toContain('focus-visible:outline-transparent');
+      expect(zoomInBtn.className).not.toContain('focus-visible:outline-none');
+      unmountScale();
+    }
+  });
 });

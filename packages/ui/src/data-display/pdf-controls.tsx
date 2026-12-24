@@ -20,10 +20,10 @@ import {
 } from "lucide-react";
 
 import { DEFAULT_PDF_VIEWER_LABELS, type ResolvedPdfViewerLabels } from "./pdf-labels";
-import { triggerPdfDownload, triggerPdfPrint } from "./pdf-viewer-actions";
+import { isSafePdfUrl, triggerPdfDownload, triggerPdfPrint } from "./pdf-viewer-actions";
 
 const BASE_CONTROL_BTN_CLASS =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover-elevate active-elevate-2";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover-elevate active-elevate-2";
 const TOOLBAR_BTN_CLASS = `${BASE_CONTROL_BTN_CLASS} border border-transparent h-11 w-11 min-h-11 min-w-11 sm:h-9 sm:w-9 sm:min-h-9 sm:min-w-9`;
 const TOOLBAR_ACTION_BTN_CLASS = `${TOOLBAR_BTN_CLASS} text-primary hover:text-primary hover:bg-primary/10`;
 const PAGINATION_BTN_CLASS = `${BASE_CONTROL_BTN_CLASS} border border-button-outline shadow-xs active:shadow-none px-3 text-xs min-h-11 sm:min-h-9`;
@@ -61,6 +61,52 @@ export function PdfErrorState({ title, message }: { title: string; message: stri
       </div>
     </div>
   );
+}
+
+export function UnsafePdfUrlGuard({
+  title,
+  message,
+  onError,
+}: {
+  title: string;
+  message: string;
+  onError: (err: Error) => void;
+}) {
+  React.useEffect(() => {
+    onError(new Error(message));
+  }, [message, onError]);
+
+  return <PdfErrorState title={title} message={message} />;
+}
+
+export function resolveSharedPdfEngine(
+  engineProps: {
+    file: string | File;
+    labels: ResolvedPdfViewerLabels;
+    onLoadError: (err: Error) => void;
+  },
+  options: {
+    hasPdfjsLib: boolean;
+    isLoadingEngine: boolean;
+    renderAdapter: (() => React.ReactNode) | undefined;
+    renderCanvasDocument: () => React.ReactNode;
+  }
+): React.ReactNode | undefined {
+  if (options.renderAdapter) return options.renderAdapter();
+  if (options.hasPdfjsLib) return options.renderCanvasDocument();
+  if (typeof engineProps.file === "string" && !isSafePdfUrl(engineProps.file)) {
+    return (
+      <UnsafePdfUrlGuard
+        title={engineProps.labels.errorTitle}
+        message={engineProps.labels.unsafeUrlMessage}
+        onError={engineProps.onLoadError}
+      />
+    );
+  }
+  if (options.isLoadingEngine) {
+    return <PdfLoadingState label={engineProps.labels.loading} />;
+  }
+  return undefined;
 }
 
 export class PdfRenderErrorBoundary extends React.Component<

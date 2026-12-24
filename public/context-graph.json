@@ -30,9 +30,9 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1877,
-    "edges": 2999,
-    "ragChunks": 153,
+    "nodes": 1880,
+    "edges": 3005,
+    "ragChunks": 154,
     "deprecations": 7,
     "adrs": 7,
     "recipes": 3,
@@ -3175,7 +3175,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1017
+      "symbolCount": 1021
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -3736,6 +3736,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CardComponent",
+      "type": "Symbol",
+      "name": "CardComponent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:CardContent",
       "type": "Symbol",
       "name": "CardContent",
@@ -3748,6 +3757,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/ui:CardDescription",
       "type": "Symbol",
       "name": "CardDescription",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:CardElement",
+      "type": "Symbol",
+      "name": "CardElement",
       "package": "@abeta.dev/ui",
       "importPath": "@abeta.dev/ui",
       "runtime": "client",
@@ -7669,6 +7687,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
+      "type": "Symbol",
+      "name": "StandardCardComponent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:StatGrid",
       "type": "Symbol",
       "name": "StatGrid",
@@ -10907,7 +10934,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 9
+      "symbolCount": 13
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/badge",
@@ -20766,12 +20793,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardComponent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CardContent",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CardDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardElement",
       "relation": "exports_symbol"
     },
     {
@@ -22947,6 +22984,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
       "relation": "exports_symbol"
     },
     {
@@ -26723,12 +26765,22 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardComponent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CardContent",
       "relation": "exports_symbol"
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/card",
       "target": "urn:abeta:symbol:@abeta.dev/ui:CardDescription",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:CardElement",
       "relation": "exports_symbol"
     },
     {
@@ -26754,6 +26806,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/card",
       "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
       "relation": "exports_symbol"
     },
     {

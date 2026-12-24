@@ -75,6 +75,11 @@ export interface FormatInrCompactOptions {
   locale?: IndianLocale | undefined;
   /** Maximum fraction digits (0–6). Default: `2`. */
   decimals?: number | undefined;
+  /**
+   * Insert a space between the numeric value and the unit suffix (`"₹35 K"` when `true`,
+   * `"₹35K"` when `false`). Default: `true` for backward compatibility.
+   */
+  space?: boolean | undefined;
 }
 
 function parseDateInput(input?: IstDateInput): Date | null {
@@ -126,7 +131,7 @@ function formatTrimmedNumber(value: number, maxDecimals: number): string {
     return String(Math.round(value));
   }
   const fixed = value.toFixed(maxDecimals);
-  if (!fixed.includes(".")) {
+  if (!fixed.includes(".") || fixed.includes("e") || fixed.includes("E")) {
     return fixed;
   }
   let end = fixed.length;
@@ -222,6 +227,27 @@ export function formatPaiseInr(
   return `${sign}₹${groupIndianDigits(wholeRupees.toString())}${decimals}`;
 }
 
+function resolveCompactUnit(
+  abs: number,
+  decimals: number,
+  isHindi: boolean,
+  separator: string
+): { scaled: number; suffix: string } {
+  const factor = 10 ** decimals;
+  const roundTo = (v: number): number => Math.round(v * factor) / factor;
+
+  if (abs >= 10_000_000 || roundTo(abs / 100_000) >= 100) {
+    return { scaled: abs / 10_000_000, suffix: `${separator}${isHindi ? "करोड़" : "Cr"}` };
+  }
+  if (abs >= 100_000 || roundTo(abs / 1_000) >= 100) {
+    return { scaled: abs / 100_000, suffix: `${separator}${isHindi ? "लाख" : "L"}` };
+  }
+  if (abs >= 1_000 || roundTo(abs) >= 1_000) {
+    return { scaled: abs / 1_000, suffix: `${separator}${isHindi ? "हज़ार" : "K"}` };
+  }
+  return { scaled: abs, suffix: "" };
+}
+
 /**
  * Formats a rupee amount using compact Indian magnitudes (`Cr`, `L`, `K` in `en-IN`
  * or `करोड़`, `लाख`, `हज़ार` in `hi-IN`).
@@ -235,26 +261,11 @@ export function formatInrCompact(rupees: number, options?: FormatInrCompactOptio
     typeof options?.decimals === "number" && Number.isFinite(options.decimals)
       ? Math.min(6, Math.max(0, Math.trunc(options.decimals)))
       : 2;
-  const sign = rupees < 0 ? "-" : "";
-  const abs = Math.abs(rupees);
-  const factor = 10 ** decimals;
-  const roundTo = (v: number): number => Math.round(v * factor) / factor;
-
-  let scaled = abs;
-  let suffix = "";
-  if (abs >= 10_000_000 || roundTo(abs / 100_000) >= 100) {
-    scaled = abs / 10_000_000;
-    suffix = isHindi ? " करोड़" : " Cr";
-  } else if (abs >= 100_000 || roundTo(abs / 1_000) >= 100) {
-    scaled = abs / 100_000;
-    suffix = isHindi ? " लाख" : " L";
-  } else if (abs >= 1_000 || roundTo(abs) >= 1_000) {
-    scaled = abs / 1_000;
-    suffix = isHindi ? " हज़ार" : " K";
-  }
+  const separator = options?.space === false ? "" : " ";
+  const { scaled, suffix } = resolveCompactUnit(Math.abs(rupees), decimals, isHindi, separator);
 
   const formatted = formatTrimmedNumber(scaled, decimals);
-  const effectiveSign = sign && formatted !== "0" ? sign : "";
+  const effectiveSign = rupees < 0 && formatted !== "0" ? "-" : "";
   return `${effectiveSign}₹${formatted}${suffix}`;
 }
 

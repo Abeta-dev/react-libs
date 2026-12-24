@@ -193,8 +193,8 @@ const THUMB_BASE =
   "border-2 border-primary bg-background shadow-sm transition-transform duration-100 motion-reduce:transition-none";
 
 const THUMB_PEER_CLASS = {
-  min: "peer-hover/min:scale-105 peer-active/min:scale-95 peer-focus-visible/min:ring-2 peer-focus-visible/min:ring-ring peer-focus-visible/min:ring-offset-2 peer-focus-visible/min:ring-offset-background peer-disabled/min:border-muted-foreground/40 peer-disabled/min:opacity-50",
-  max: "peer-hover/max:scale-105 peer-active/max:scale-95 peer-focus-visible/max:ring-2 peer-focus-visible/max:ring-ring peer-focus-visible/max:ring-offset-2 peer-focus-visible/max:ring-offset-background peer-disabled/max:border-muted-foreground/40 peer-disabled/max:opacity-50",
+  min: "peer-hover/min:scale-105 peer-active/min:scale-95 peer-focus-visible/min:outline-2 peer-focus-visible/min:outline-transparent peer-focus-visible/min:outline-offset-2 peer-focus-visible/min:ring-2 peer-focus-visible/min:ring-ring peer-focus-visible/min:ring-offset-2 peer-focus-visible/min:ring-offset-background peer-disabled/min:border-muted-foreground/40 peer-disabled/min:opacity-50",
+  max: "peer-hover/max:scale-105 peer-active/max:scale-95 peer-focus-visible/max:outline-2 peer-focus-visible/max:outline-transparent peer-focus-visible/max:outline-offset-2 peer-focus-visible/max:ring-2 peer-focus-visible/max:ring-ring peer-focus-visible/max:ring-offset-2 peer-focus-visible/max:ring-offset-background peer-disabled/max:border-muted-foreground/40 peer-disabled/max:opacity-50",
 } as const;
 
 function RangeTrack({
