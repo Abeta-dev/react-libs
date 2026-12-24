@@ -1,9 +1,9 @@
 ---
 name: react-libs-analytics
-description: Use when adding behavioral analytics, field observability (consent gating, typed taxonomies, Core Web Vitals, error boundary reporting, W3C traceparent), runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.40.0).
+description: Use when adding behavioral analytics, field observability (consent gating, GA4 Consent Mode v2, zero-dep FirebaseAnalyticsAdapter, typed taxonomies, Core Web Vitals, error boundary reporting, W3C traceparent), runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.41.0).
 ---
 
-# `@abeta.dev/analytics` (`v0.40.0`)
+# `@abeta.dev/analytics` (`v0.41.0`)
 
 ## Install
 

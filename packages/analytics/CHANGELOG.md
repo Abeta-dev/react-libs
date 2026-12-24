@@ -2,16 +2,16 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
-## [Unreleased]
+## [0.41.0] - 2026-12-24
 
 ### Added
-- Added zero-dependency `FirebaseAnalyticsAdapter` (`FirebaseAnalyticsLike`, `FirebaseAnalyticsAdapterOptions`, `sanitizeGa4EventName`, `sanitizeGa4Params`) mirroring `FcmPushAdapter`'s injected-SDK pattern with GA4 name/parameter/user-property sanitization and `setConsent(granted)` -> `setAnalyticsCollectionEnabled(analytics, granted)`.
-- Added Google Consent Mode v2 support (`setConsent(granted)` with optional `consentMode` and `includeAdConsent` options) on `GoogleAnalyticsAdapter`, plus consent-gated, SSR-safe `loadGtagScript` and `isValidGtagMeasurementId` (`G-*`, `GT-*`, `AW-*` validation and `<script>` deduplication).
-- Added optional `setConsent?(granted: boolean)` on `AnalyticsAdapter` and wired `AnalyticsEngine.setConsent(granted)` to keep all registered adapters synchronized with `ConsentController`.
+- Added zero-dependency `FirebaseAnalyticsAdapter` (`FirebaseAnalyticsLike`, `FirebaseAnalyticsAdapterOptions`, `sanitizeGa4EventName`, `sanitizeGa4Params`) mirroring `FcmPushAdapter`'s injected-SDK pattern with GA4 name/parameter/user-property sanitization (guarding throwing getters, `toJSON()` returning `undefined`, nullish raw records, separate 25-key per-call vs 200-key reset tracking caps, and stopping tracking on explicitly nulled keys) and `setConsent(granted)` -> `setAnalyticsCollectionEnabled(analytics, granted)`.
+- Added Google Consent Mode v2 support (`setConsent(granted)` with optional `consentMode`, `includeAdConsent`, `waitForUpdateMs`, `adsDataRedaction`, and `urlPassthrough` options) on `GoogleAnalyticsAdapter`, plus consent-gated, SSR-safe `loadGtagScript` (verifying DOM mount targets before mutating `window.gtag`/`dataLayer`) and `isValidGtagMeasurementId` (`G-*`, `GT-*`, `AW-*` validation and `<script>` deduplication).
+- Added optional `setConsent?(granted: boolean)` on `AnalyticsAdapter`, wired `AnalyticsEngine.setConsent(granted)` to keep all registered adapters synchronized with `ConsentController` while preventing post-destroy activation, and propagated explicit consent state lazily to dynamically registered adapters via `addAdapter()`.
 - Exported structural `AnalyticsEngineLike` interface from both `@abeta.dev/analytics` and `@abeta.dev/analytics/react` (implemented by `AnalyticsEngine`) and typed `AnalyticsProviderProps.engine` / `AnalyticsContextValue.engine` against it to eliminate cross-entrypoint private-field nominal `.d.ts` mismatches.
 
 ### Fixed
-- Fixed `GoogleAnalyticsAdapter` `window.dataLayer` fallback to push native JS `Arguments` objects per the `gtag.js` specification instead of plain JS arrays ignored by `gtag.js`.
+- Fixed `GoogleAnalyticsAdapter` `window.dataLayer` fallback to read `window.dataLayer` dynamically and push native JS `arguments` objects per the `gtag.js` specification instead of plain JS arrays ignored by `gtag.js`, sanitized `event.metadata` in `track()`, and protected configured `send_to` against metadata spoofing.
 - Fixed `GoogleAnalyticsAdapter.identify(userId, traits)` to call `gtag("set", { user_id })` and `gtag("set", "user_properties", traits)`, and `reset()` to clear `user_id: null` plus tracked user property keys to `null`.
 
 ## [0.40.0] - 2026-12-24

@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.0] - 2026-12-24
+
+### Changed
+- Lockstep `0.41.0` minor release alignment for the `@abeta.dev/*` ecosystem alongside `@abeta.dev/analytics` GA4 Consent Mode v2 & `FirebaseAnalyticsAdapter`, `@abeta.dev/push/sw` FCM envelope parity, and `@abeta.dev/core` hooks/utilities hardening.
+
 ## [0.40.0] - 2026-12-24
 
 ### Added

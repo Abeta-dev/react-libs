@@ -29,6 +29,24 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.41.0
+
+100% backward-compatible minor release adding **GA4 Consent Mode v2 & zero-dependency `FirebaseAnalyticsAdapter`** in `@abeta.dev/analytics`, **FCM HTTP v1 WebPush envelope parsing & `go-app-kit` parity** in `@abeta.dev/push/sw`, and **dwell focus recovery, Unicode caret trigger, & Kosovo fallback hardening** in `@abeta.dev/core` (PR #112):
+
+1. **`@abeta.dev/analytics` & `@abeta.dev/analytics/react` (GA4 Consent Mode v2, `loadGtagScript`, `FirebaseAnalyticsAdapter` & `AnalyticsEngineLike`):**
+   - **GA4 Consent Mode v2 & `loadGtagScript`:** `GoogleAnalyticsAdapter` pushes native JS `arguments` objects onto `window.dataLayer` per the `gtag.js` specification, adds `setConsent(granted)` (`gtag("consent", "update", ...)` with optional `consentMode`, `includeAdConsent`, `waitForUpdateMs`, `adsDataRedaction`, and `urlPassthrough`), sanitizes `event.metadata` while protecting configured `send_to` from metadata spoofing, splits `identify` into `user_id` + `user_properties` calls, and clears tracked user properties on `reset()`. Load `gtag.js` safely with consent-gated, SSR-safe `loadGtagScript(measurementId, { consentGranted })` and `isValidGtagMeasurementId`.
+   - **Zero-Dependency `FirebaseAnalyticsAdapter`:** Inject your existing `firebase/analytics` SDK functions via `new FirebaseAnalyticsAdapter({ analytics, logEvent, setUserId, setUserProperties, setAnalyticsCollectionEnabled })` (`FirebaseAnalyticsLike`) so non-Firebase apps ship zero Firebase bytes. Includes hardened `sanitizeGa4EventName` / `sanitizeGa4Params` (throwing-getter / `toJSON` / nullish-record safe, 25-key per-call / 200-key reset tracking caps).
+   - **Engine Consent Sync & Cross-Entrypoint Structural Types:** `AnalyticsEngine.setConsent(granted)` propagates to all adapters via `adapter.setConsent?.(granted)` (blocking post-destroy activation) and `addAdapter()` lazily synchronizes explicit consent state to newly registered adapters. `AnalyticsProviderProps.engine` and `AnalyticsContextValue.engine` now accept structural `AnalyticsEngineLike` (exported from both `@abeta.dev/analytics` and `@abeta.dev/analytics/react`), eliminating type casts when passing `new AnalyticsEngine(...)` across separate `.d.ts` entrypoints.
+2. **`@abeta.dev/push/sw` (Dual Flat W3C + FCM HTTP v1 Envelope Parser & Template Parity):**
+   - `parsePushPayload(event, options?)` is now exported from `@abeta.dev/push/sw` and synced across `templates/sw.js` and `templates/firebase-messaging-sw.js`, normalizing both flat W3C WebPush JSON and FCM HTTP v1 WebPush JSON envelopes (`notification.*`, `webpush.notification.*`, `webpush.fcm_options.link`, `fcmOptions.link`, `data.*`, `data.v`, numeric/string `badgeCount`, blank titles, and flat body-only JSON payloads) with fail-closed raster-asset, `clickPath`, action, and `options.defaultClickPath` sanitization.
+   - **Action for Static Template Consumers:** Re-copy `node_modules/@abeta.dev/push/templates/sw.js` or `templates/firebase-messaging-sw.js` into `public/` if you host static SW templates and deliver FCM HTTP v1 WebPush envelopes.
+3. **`@abeta.dev/core` (Dwell Focus Recovery, Unicode Caret Triggers & Minimal-ICU Kosovo Fallback):**
+   - `useDwellReadObserver` and `createDwellTracker` refresh focus state via fail-closed `document.hasFocus()` on `visibilitychange` and `pageshow` (clearing overrides when `targetDocument` is `null`) so background-tab mounts and bfcache restores never permanently suppress read receipts.
+   - `findTriggerAtCaret` matches full Unicode whitespace (`/\s/`, including NBSP `\u00A0`, EM space `\u2003`, ideographic space `\u3000`, and narrow NBSP `\u202F`) while preserving URL and email rejection.
+   - `getCountryName` and `listIsoCountries` guarantee `"Kosovo"` fallback for `"XK"` under minimal-ICU, missing `Intl.DisplayNames`, or invalid/whitespace locales without crashing or evicting valid cached locale formatters.
+
+---
+
 ## Upgrading to v0.40.0
 
 100% backward-compatible minor release introducing **field observability primitives** in `@abeta.dev/analytics`, **cross-tab bus + hardened raster-asset security** in `@abeta.dev/push`, **full Vitest + `axe-core` coverage & externalized `ProofOfWorkCertificate`** in `@abeta.dev/talent`, and **consumer ergonomics & accessibility hardening** across `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/auth`, `@abeta.dev/india`, and `@abeta.dev/mcp` (PRs #107, #108, #109, #110):

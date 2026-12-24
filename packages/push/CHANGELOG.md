@@ -2,13 +2,13 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
-## [Unreleased]
+## [0.41.0] - 2026-12-24
 
 ### Added
 - Exported `parsePushPayload` (`ParsePushPayloadOptions`) from `@abeta.dev/push/sw`.
 
 ### Fixed
-- Fixed `parsePushPayload` in `@abeta.dev/push/sw` (and synced `templates/sw.js` & `templates/firebase-messaging-sw.js`) to support both flat W3C WebPush JSON and FCM HTTP v1 WebPush JSON envelopes (`notification.*`, `data.*`, `fcmOptions.link`, numeric/string `badgeCount`, and validated `image`), sanitizing all asset URLs and click paths via `sanitizeNotificationAssetUrl` and `sanitizeClickPath` instead of falling back to raw JSON strings in `event.data.text()`.
+- Fixed `parsePushPayload` in `@abeta.dev/push/sw` (and synced `templates/sw.js` & `templates/firebase-messaging-sw.js`) to support both flat W3C WebPush JSON and FCM HTTP v1 WebPush JSON envelopes (`notification.*`, `webpush.notification.*`, `webpush.fcm_options.link`, `fcmOptions.link`, `data.*`, `data.v`, numeric/string `badgeCount`, and validated `image` for full `go-app-kit` parity), treat blank titles as empty fallback, recognize flat body-only JSON payloads, and fail-closed sanitize asset URLs, click paths, actions, and `options.defaultClickPath` via `sanitizeNotificationAssetUrl` and `sanitizeClickPath` instead of falling back to raw JSON strings in `event.data.text()`.
 
 ## [0.40.0] - 2026-12-24
 

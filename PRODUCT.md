@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> **@abeta.dev Modular React 19 Core, UI, India Compliance, Talent, Auth, Analytics, Push & MCP Suite (`v0.40.0`)**  
+> **@abeta.dev Modular React 19 Core, UI, India Compliance, Talent, Auth, Analytics, Push & MCP Suite (`v0.41.0`)**  
 > **Scope:** Shared root product authority for `@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`, and legacy omnibus `@abeta.dev/react-libs`
 
 ## Platform
