@@ -542,7 +542,9 @@ describe('PdfViewer Component', () => {
         withCredentials: false,
       })
     );
-    expect(renderMock).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(renderMock).toHaveBeenCalled();
+    });
 
     unmount();
     expect(destroyDoc).toHaveBeenCalled();
