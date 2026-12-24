@@ -336,4 +336,96 @@ describe("CountdownUndoToast (expiresAtMs deadline & isUndoing backpressure)", (
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onDismiss).not.toHaveBeenCalled();
   });
+
+  it("enforces mobile min-w-0 truncation, trims progressbar aria-label, and falls back when empty", async () => {
+    const { container, rerender } = render(
+      <CountdownUndoToast
+        open={true}
+        message="VeryLongUnbreakableInvoiceIdentifierThatShouldTruncateCleanlyOnMobile375px"
+        description="Secondary detail copy"
+        durationMs={5000}
+        tickIntervalMs={60_000}
+        labels={{ progressLabel: "   ", paused: "   " }}
+        onUndo={vi.fn()}
+      />
+    );
+
+    const progress = screen.getByRole("progressbar");
+    expect(progress).toHaveAttribute("aria-label", "Time remaining to undo");
+
+    const announcement = container.querySelector('[data-slot="countdown-undo-announcement"]') as HTMLElement;
+    expect(announcement.className).toContain("min-w-0");
+    expect(announcement.parentElement?.className).toContain("min-w-0");
+    expect(announcement.querySelector("span")?.className).toContain("min-w-0");
+    expect(announcement.querySelector("span")?.className).toContain("truncate");
+
+    // Hovering with whitespace-only paused label must NOT emit dangling "5s · " trailing space
+    const toastEl = container.querySelector('[data-slot="countdown-undo-toast"]') as HTMLElement;
+    fireEvent.mouseEnter(toastEl);
+    const timer = container.querySelector('[data-slot="countdown-undo-timer"]') as HTMLElement;
+    expect(timer.textContent).toBe("5s");
+
+    expect((await axe.run(container)).violations).toEqual([]);
+
+    // Trailing spaces in custom progressLabel, undo, undoing, dismiss are trimmed cleanly and spinner respects reduced motion
+    rerender(
+      <CountdownUndoToast
+        open={true}
+        message="Archived"
+        durationMs={5000}
+        tickIntervalMs={9_999_999_999}
+        isUndoing={true}
+        labels={{ progressLabel: "  Undo timer  ", undo: "   ", undoing: "  Working  ", dismiss: "  Close  " }}
+        onUndo={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "Undo timer");
+    const busyUndo = screen.getByRole("button", { name: "Working" });
+    expect(busyUndo.querySelector(".motion-reduce\\:animate-none")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  it("recovers from focus-disable deadlock when Undo button is focused, disabled during async undo, and fails", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+
+    function FailedAsyncUndoHarness() {
+      const [isUndoing, setIsUndoing] = React.useState(false);
+      return (
+        <div>
+          <CountdownUndoToast
+            open={true}
+            message="Item archived"
+            durationMs={1000}
+            tickIntervalMs={100}
+            isUndoing={isUndoing}
+            onUndo={() => setIsUndoing(true)}
+            onCommit={onCommit}
+          />
+          <button type="button" onClick={() => setIsUndoing(false)}>
+            Fail undo
+          </button>
+        </div>
+      );
+    }
+
+    render(<FailedAsyncUndoHarness />);
+    const undoBtn = screen.getByRole("button", { name: "Undo" });
+    // Focus Undo button (sets focused=true) then click (triggers isUndoing=true -> disables button without blur)
+    fireEvent.focus(undoBtn);
+    fireEvent.click(undoBtn);
+    const toastEl = document.querySelector('[data-slot="countdown-undo-toast"]') as HTMLElement;
+    expect(toastEl).toHaveAttribute("data-paused", "true");
+
+    // Simulate async undo failure: isUndoing returns to false while activeElement is outside toast
+    fireEvent.click(screen.getByRole("button", { name: "Fail undo" }));
+    expect(toastEl).toHaveAttribute("data-paused", "false");
+
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

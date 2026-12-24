@@ -14,6 +14,13 @@ import {
 import { cn } from "../lib/utils";
 import type { DataSheetColumnMeta, ResolvedDataSheetLabels, SheetDensity } from "./types";
 
+const TOOLBAR_FOCUS_RING =
+  "focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring";
+const TOOLBAR_BTN_CLASS = cn(
+  "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted",
+  TOOLBAR_FOCUS_RING
+);
+
 export interface SheetToolbarProps<TData> {
   globalFilter: string;
   onGlobalFilterChange: (next: string) => void;
@@ -92,7 +99,7 @@ function ColumnVisibilityMenu<TData>({
   }, [colsOpen]);
 
   return (
-    <div ref={menuContainerRef} className="relative">
+    <div ref={menuContainerRef} className="static sm:relative">
       <button
         ref={triggerRef}
         type="button"
@@ -112,7 +119,7 @@ function ColumnVisibilityMenu<TData>({
           role="dialog"
           aria-label={labels.columnsButton}
           data-slot="sheet-columns-menu"
-          className="absolute right-0 z-30 mt-1.5 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+          className="absolute end-3 sm:end-0 z-30 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
         >
           <div className="max-h-60 space-y-1 overflow-y-auto">
             {toggleableColumns.map((col) => (
@@ -138,7 +145,10 @@ function ColumnVisibilityMenu<TData>({
                 setColsOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground",
+                TOOLBAR_FOCUS_RING
+              )}
             >
               <RotateCcw aria-hidden="true" className="h-3 w-3" />
               <span>{labels.resetLayout}</span>
@@ -192,7 +202,10 @@ function ToolbarLeadingSection({
             onChange={(e) => onGlobalFilterChange(e.target.value)}
             placeholder={labels.searchPlaceholder}
             aria-label={labels.searchAriaLabel}
-            className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground",
+              TOOLBAR_FOCUS_RING
+            )}
           />
         </div>
       ) : null}
@@ -312,13 +325,11 @@ export function SheetToolbar<TData>({
   const copyLabel = resolveCopyButtonLabel(copiedFeedback, selectedCount, labels);
   const exportLabel =
     selectedCount > 0 ? labels.exportCsvSelected(selectedCount) : labels.exportCsv;
-  const btnClass =
-    "inline-flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div
       data-slot="sheet-toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
+      className="relative flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
     >
       <ToolbarLeadingSection
         toolbarLeft={toolbarLeft}
@@ -338,7 +349,7 @@ export function SheetToolbar<TData>({
             aria-label={`${labels.densityToggleAriaLabel}: ${densityLabel}`}
             aria-pressed={density === "compact"}
             data-density={density}
-            className={btnClass}
+            className={TOOLBAR_BTN_CLASS}
           >
             <Rows3 aria-hidden="true" className="h-3.5 w-3.5" />
             <span>{densityLabel}</span>
@@ -350,7 +361,7 @@ export function SheetToolbar<TData>({
             toggleableColumns={toggleableColumns}
             hasLayoutOverrides={hasLayoutOverrides}
             onResetLayout={onResetLayout}
-            btnClass={btnClass}
+            btnClass={TOOLBAR_BTN_CLASS}
             labels={labels}
           />
         ) : null}
@@ -365,7 +376,7 @@ export function SheetToolbar<TData>({
             exportLabel={exportLabel}
             onCopyTsv={onCopyTsv}
             onExportCsv={onExportCsv}
-            btnClass={btnClass}
+            btnClass={TOOLBAR_BTN_CLASS}
           />
         ) : null}
 

@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [Unreleased]
+
+### Fixed
+- Guarded `NaN` and non-finite numeric limit/depth arguments across `lookupSymbol`, `searchRagChunks`, `traverseContextGraph`, and `createAbetaMcpHandler`, and validated `http:`/`https:` schemes in `loadRemoteKnowledge`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed

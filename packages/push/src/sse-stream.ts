@@ -578,6 +578,17 @@ async function consumeOpenedSseResponse(
   }
 }
 
+function isValidSseContentType(headers: Headers | undefined): boolean {
+  if (!headers || typeof headers.get !== 'function') return true;
+  const raw = headers.get('content-type');
+  if (typeof raw !== 'string') return true;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return true;
+  const semiIdx = trimmed.indexOf(';');
+  const mediaType = (semiIdx === -1 ? trimmed : trimmed.slice(0, semiIdx)).trim().toLowerCase();
+  return mediaType === 'text/event-stream';
+}
+
 async function runSseConnect(
   runtime: SseStreamRuntime,
   attempt: number,
@@ -612,7 +623,7 @@ async function runSseConnect(
       return;
     }
 
-    if (!res.ok || !res.body) {
+    if (!res.ok || !res.body || !isValidSseContentType(res.headers)) {
       void res.body?.cancel().catch(() => undefined);
       runtime.options.onError?.(res.status);
       runtime.scheduleReconnect(attempt);

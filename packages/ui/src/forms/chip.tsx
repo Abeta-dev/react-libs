@@ -66,13 +66,20 @@ export interface ChipProps {
 export interface ChipGroupProps {
   /** Chip elements rendered inside the fieldset group. */
   children: React.ReactNode;
-  /** Optional visible `<legend>` label describing the chip group. */
+  /** Optional visible `<legend>` label describing the chip group (if a `<legend>` element is passed, it is rendered directly without nesting). */
   legend?: React.ReactNode | undefined;
+  /**
+   * Optional custom legend chrome (e.g. a custom `<legend>` or `<LegendWithTip>`) rendered
+   * directly inside `<fieldset>` without wrapping in an extra `<legend>`.
+   */
+  legendNode?: React.ReactNode | undefined;
+  /** Optional visually hidden `<legend className="sr-only">` label for assistive technology. */
+  srOnlyLegend?: string | undefined;
   /** Optional helper description linked via `aria-describedby`. */
   description?: React.ReactNode | undefined;
   /** Optional validation error message linked via `aria-describedby` + `role="alert"`. */
   error?: string | undefined;
-  /** Accessible label when `legend` is omitted. */
+  /** Accessible label when `legend` and `srOnlyLegend` are omitted. */
   ariaLabel?: string | undefined;
   /** Layout direction (default: `"horizontal"` wrapping flex row). */
   orientation?: "horizontal" | "vertical" | undefined;
@@ -257,6 +264,51 @@ export function Chip({
   );
 }
 
+function hasRenderableLegendNode(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || typeof node === "boolean") return false;
+  return typeof node !== "string" || node.trim().length > 0;
+}
+
+function isLegendElement(node: React.ReactNode): boolean {
+  return React.isValidElement(node) && node.type === "legend";
+}
+
+function resolveChipGroupLegend(
+  legend: React.ReactNode,
+  legendNode: React.ReactNode,
+  srLegend: string
+): { content: React.ReactNode; hasNativeLegend: boolean } {
+  const hasCustom = hasRenderableLegendNode(legendNode);
+  const customIsLegend = hasCustom && isLegendElement(legendNode);
+  const srEl = srLegend ? <legend className="sr-only">{srLegend}</legend> : null;
+
+  if (hasCustom) {
+    if (customIsLegend) return { content: legendNode, hasNativeLegend: true };
+    return {
+      content: srEl ? (
+        <>
+          {srEl}
+          {legendNode}
+        </>
+      ) : (
+        legendNode
+      ),
+      hasNativeLegend: Boolean(srEl),
+    };
+  }
+  if (srEl) return { content: srEl, hasNativeLegend: true };
+  if (!hasRenderableLegendNode(legend)) return { content: null, hasNativeLegend: false };
+  if (isLegendElement(legend)) return { content: legend, hasNativeLegend: true };
+  return {
+    content: (
+      <legend className="mb-2 text-sm font-medium text-foreground">
+        {typeof legend === "string" ? legend.trim() : legend}
+      </legend>
+    ),
+    hasNativeLegend: true,
+  };
+}
+
 /**
  * Accessible `<fieldset>` container for grouping selectable or removable `Chip` controls
  * with automatic `React.useId()` description and validation alert wiring.
@@ -264,6 +316,8 @@ export function Chip({
 export function ChipGroup({
   children,
   legend,
+  legendNode,
+  srOnlyLegend,
   description,
   error,
   ariaLabel,
@@ -276,18 +330,19 @@ export function ChipGroup({
   const describedBy = [description ? descriptionId : undefined, error ? errorId : undefined]
     .filter(Boolean)
     .join(" ");
+  const srLegend = srOnlyLegend?.trim() ?? "";
+  const trimmedAriaLabel = ariaLabel?.trim() || undefined;
+  const resolvedLegend = resolveChipGroupLegend(legend, legendNode, srLegend);
 
   return (
     <fieldset
       data-slot="chip-group"
-      aria-label={!legend ? ariaLabel : undefined}
+      aria-label={!resolvedLegend.hasNativeLegend ? trimmedAriaLabel : undefined}
       aria-describedby={describedBy || undefined}
       aria-invalid={error ? true : undefined}
       className={cn("min-w-0 border-0 p-0 m-0", className)}
     >
-      {legend ? (
-        <legend className="mb-2 text-sm font-medium text-foreground">{legend}</legend>
-      ) : null}
+      {resolvedLegend.content}
 
       <div
         className={cn(

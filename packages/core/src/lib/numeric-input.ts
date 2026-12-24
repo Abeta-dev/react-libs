@@ -90,8 +90,9 @@ export function parseNonNeg(raw: string, scale = 1): number | null {
   if (typeof raw !== "string" || !Number.isSafeInteger(scale) || scale < 1) {
     return null;
   }
-  const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) return null;
+  const trimmedRaw = raw.trim();
+  if (trimmedRaw.length === 0 || trimmedRaw.length > MAX_INPUT_LENGTH) return null;
+  const trimmed = trimmedRaw.replaceAll("\u00A0", " ").replaceAll("\u202F", " ");
 
   const parts = parseDecimalParts(trimmed);
   if (!parts) return null;
@@ -110,22 +111,96 @@ export function parseNonNeg(raw: string, scale = 1): number | null {
   return total > MAX_SAFE_BIGINT ? null : Number(total);
 }
 
+const MAX_DECIMAL_SHIFT_EXPONENT = 100;
+
+export interface FormatScaledOptions {
+  /**
+   * When `true`, formats finite non-negative non-integer numbers within
+   * `[0, Number.MAX_SAFE_INTEGER]` cleanly as fixed decimal strings (never scientific
+   * notation) instead of returning `""` (default: `false`, strict safe-integer only).
+   */
+  allowNonInteger?: boolean | undefined;
+}
+
+function parsePositiveDecimalString(raw: string): { digits: string; exp: number } | null {
+  const lower = raw.toLowerCase();
+  const eIdx = lower.indexOf("e");
+  const mantissa = eIdx === -1 ? lower : lower.slice(0, eIdx);
+  const expPart = eIdx === -1 ? 0 : Number.parseInt(lower.slice(eIdx + 1), 10);
+  if (!Number.isSafeInteger(expPart)) return null;
+
+  const dotIdx = mantissa.indexOf(".");
+  const intPart = dotIdx === -1 ? mantissa : mantissa.slice(0, dotIdx);
+  const fracPart = dotIdx === -1 ? "" : mantissa.slice(dotIdx + 1);
+  const digits = `${intPart}${fracPart}`;
+  if (digits.length === 0 || !areAllAsciiDigits(digits)) return null;
+  return { digits, exp: expPart - fracPart.length };
+}
+
+function shiftDecimalLeft(raw: string, decimals: number): string {
+  const parsed = parsePositiveDecimalString(raw);
+  if (!parsed) return "";
+  const netExp = parsed.exp - decimals;
+  const pos = parsed.digits.length + netExp;
+  if (Math.abs(pos) > MAX_DECIMAL_SHIFT_EXPONENT || Math.abs(netExp) > MAX_DECIMAL_SHIFT_EXPONENT) {
+    return "";
+  }
+
+  let whole: string;
+  let frac: string;
+  if (pos <= 0) {
+    whole = "0";
+    frac = `${"0".repeat(-pos)}${parsed.digits}`;
+  } else if (pos >= parsed.digits.length) {
+    whole = `${parsed.digits}${"0".repeat(pos - parsed.digits.length)}`.replace(/^0+(?=\d)/, "") || "0";
+    frac = "";
+  } else {
+    whole = parsed.digits.slice(0, pos).replace(/^0+(?=\d)/, "") || "0";
+    frac = parsed.digits.slice(pos);
+  }
+
+  let end = frac.length;
+  while (end > 0 && frac.charCodeAt(end - 1) === 48) {
+    end -= 1;
+  }
+  return end === 0 ? whole : `${whole}.${frac.slice(0, end)}`;
+}
+
+function formatNonIntegerScaled(value: number, scale: number): string {
+  if (value === 0) return "0";
+  if (value > Number.MAX_SAFE_INTEGER) return "";
+  const decimals = getPowerOfTenDecimals(scale);
+  if (decimals !== null) {
+    return shiftDecimalLeft(String(value), decimals);
+  }
+  const scaled = scale === 1 ? value : value / scale;
+  if (!Number.isFinite(scaled)) return "";
+  return scaled === 0 ? "0" : shiftDecimalLeft(String(scaled), 0);
+}
+
 /**
  * Formats a scaled non-negative integer back into a clean decimal string using exact `BigInt` math.
  * Trailing fractional zeros are trimmed (`1250` at `scale = 100` -> `"12.5"`, `1200` -> `"12"`).
+ * Pass `{ allowNonInteger: true }` to also format finite non-negative non-integer numbers.
  */
 export function formatScaled(
   value: number | null | undefined,
-  scale = 1
+  scale = 1,
+  options?: FormatScaledOptions
 ): string {
   if (
     value == null ||
-    !Number.isSafeInteger(value) ||
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
     value < 0 ||
     !Number.isSafeInteger(scale) ||
     scale < 1
   ) {
     return "";
+  }
+
+  if (!Number.isSafeInteger(value)) {
+    return options?.allowNonInteger === true ? formatNonIntegerScaled(value, scale) : "";
   }
 
   const big = BigInt(value);
@@ -142,7 +217,7 @@ export function formatScaled(
     return whole.toString();
   }
   if (decimals === null) {
-    return (value / scale).toString();
+    return shiftDecimalLeft(String(value / scale), 0);
   }
 
   const fracPadded = remainder.toString().padStart(decimals, "0");

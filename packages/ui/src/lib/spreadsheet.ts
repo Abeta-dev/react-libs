@@ -13,5 +13,6 @@ export {
   type DownloadCsvOptions,
   type ParseCsvOptions,
   type ParseCsvResult,
+  type SanitizeSpreadsheetOptions,
   type TsvBuildOptions,
 } from "@abeta.dev/core/utils";

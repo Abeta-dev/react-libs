@@ -285,8 +285,10 @@ describe("DataSheet proportional container fill (fillWidth)", () => {
     expect((headers[0] as HTMLElement).style.width).toBe("200px");
     expect((headers[1] as HTMLElement).style.width).toBe("200px");
     expect((headers[2] as HTMLElement).style.width).toBe("400px");
-    // Second pinned column insetInlineStart must reflect scaled width of col 0 (200px, not raw 100px)
-    expect((headers[1] as HTMLElement).style.insetInlineStart).toBe("200px");
+    // Second pinned header binds scaled offset via --sheet-pin (applied only at sm:+ via sm:start-(--sheet-pin) so mobile `relative` headers never shift)
+    expect((headers[1] as HTMLElement).style.getPropertyValue("--sheet-pin")).toBe("200px");
+    expect((headers[1] as HTMLElement).style.insetInlineStart).toBe("");
+    expect((headers[1] as HTMLElement).className).toContain("sm:start-(--sheet-pin)");
     expect((container.querySelector("table") as HTMLElement).style.minWidth).toBe("800px");
 
     unmount();

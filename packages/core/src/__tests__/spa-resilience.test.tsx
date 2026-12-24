@@ -1068,6 +1068,14 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
         ["Mozilla/5.0 (iPhone) Snapchat/12.80", "snapchat", true, false],
         ["Mozilla/5.0 (Linux; Android 14) TwitterAndroid/10.0", "twitter", true, true],
         ["Mozilla/5.0 (Linux; Android 14) MicroMessenger/8.0", "wechat", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Messenger/420.0", "facebook", true, true],
+        ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) AppleWebKit/605.1.15 MessengerLite/210.0", "facebook", true, false],
+        ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 MessengerKids/12.0", "facebook", true, true],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 YahooMessenger/5.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 AcmeMessenger/2.1 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 CustomMessengerApp/1.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0 Enterprise-Messenger/1.0 Mobile Safari/537.36", null, false, false],
+        ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) [Messenger/450.0] Mobile/15E148", "facebook", true, false],
         ["Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36", "unknown", true, true],
         ["Mozilla/5.0 (Linux; Android 14) Chrome/126.0.0.0 Mobile Safari/537.36", null, false, false],
       ];
@@ -1347,6 +1355,73 @@ describe("SPA Resilience Utilities (@abeta.dev/core)", () => {
       }) as { bad: unknown; map: Map<string, unknown> };
       expect(undefFallback.bad).toBeUndefined();
       expect(undefFallback.map.get("badInMap")).toBeUndefined();
+    });
+
+    it("preserves circular reference object identity immutably when preserveCycles is true", () => {
+      // 1. Plain object self-cycle & mutual cycle with Date normalization
+      const nodeA: Record<string, unknown> = {
+        name: "A",
+        createdAt: new Date("2026-09-01T10:00:00Z"),
+      };
+      const nodeB: Record<string, unknown> = {
+        name: "B",
+        updatedAt: "2026-09-02T12:00:00+02:00",
+        parent: nodeA,
+      };
+      nodeA.self = nodeA;
+      nodeA.child = nodeB;
+
+      // Default remains backward-compatible (null on cycle)
+      const defaultOut = normalizeDecodedDates(nodeA) as Record<string, unknown>;
+      expect(defaultOut.self).toBeNull();
+
+      // preserveCycles: true keeps cloned cycle identity without mutating original input
+      const preserved = normalizeDecodedDates(nodeA, { preserveCycles: true }) as Record<string, unknown>;
+      expect(preserved).not.toBe(nodeA);
+      expect(preserved.createdAt).toBe("2026-09-01T10:00:00.000Z");
+      expect(preserved.self).toBe(preserved);
+      const childOut = preserved.child as Record<string, unknown>;
+      expect(childOut).not.toBe(nodeB);
+      expect(childOut.updatedAt).toBe("2026-09-02T10:00:00.000Z");
+      expect(childOut.parent).toBe(preserved);
+      expect(nodeA.createdAt).toBeInstanceOf(Date);
+
+      // 2. Array cycle
+      const cyclicArr: unknown[] = [new Date("2026-09-03T00:00:00Z")];
+      cyclicArr.push(cyclicArr);
+      const preservedArr = normalizeDecodedDates(cyclicArr, { preserveCycles: true }) as unknown[];
+      expect(preservedArr).not.toBe(cyclicArr);
+      expect(preservedArr[0]).toBe("2026-09-03T00:00:00.000Z");
+      expect(preservedArr[1]).toBe(preservedArr);
+
+      // 3. Map key & value cycles
+      const cyclicMap = new Map<unknown, unknown>([["at", new Date("2026-09-04T00:00:00Z")]]);
+      cyclicMap.set("self", cyclicMap);
+      cyclicMap.set(cyclicMap, "self-key");
+      const preservedMap = normalizeDecodedDates(cyclicMap, { preserveCycles: true }) as Map<unknown, unknown>;
+      expect(preservedMap).not.toBe(cyclicMap);
+      expect(preservedMap.get("at")).toBe("2026-09-04T00:00:00.000Z");
+      expect(preservedMap.get("self")).toBe(preservedMap);
+      expect(preservedMap.get(preservedMap)).toBe("self-key");
+
+      // 4. Shared diamond + cycle preserves shared identity and still strips __proto__
+      const polluted = JSON.parse('{"__proto__":{"pwned":true},"ts":"2026-09-05T00:00:00Z"}') as Record<string, unknown>;
+      polluted.self = polluted;
+      const cleaned = normalizeDecodedDates(polluted, { preserveCycles: true }) as Record<string, unknown>;
+      expect(cleaned.self).toBe(cleaned);
+      expect(Object.prototype.hasOwnProperty.call(cleaned, "__proto__")).toBe(false);
+
+      // 5. Unresolved ancestor back-edges under maxDepth must NOT poison memo for shallower sibling visits
+      const deepA: Record<string, unknown> = { deep: { inner: { leaf: "ok" } } };
+      const sharedB: Record<string, unknown> = { a: deepA };
+      deepA.b = sharedB;
+      const root = { first: { wrap: { a: deepA } }, second: sharedB };
+      const normalized = normalizeDecodedDates(root, { preserveCycles: true, maxDepth: 5 }) as {
+        first: { wrap: { a: { deep: { inner: unknown } } } };
+        second: { a: { deep: { inner: { leaf: string } } } };
+      };
+      expect(normalized.first.wrap.a.deep.inner).toBeNull();
+      expect(normalized.second.a.deep.inner).toEqual({ leaf: "ok" });
     });
   });
 

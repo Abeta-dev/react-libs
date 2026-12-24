@@ -191,12 +191,16 @@ describe("@abeta.dev/talent component suite", () => {
         fireEvent.click(screen.getByRole("button", { name: /print or save certificate/i }));
         expect(onPrint).toHaveBeenCalledTimes(1);
 
-        fireEvent.click(screen.getByRole("button", { name: /copy verification link/i }));
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: /copy verification link/i }));
+        });
         expect(writeText).toHaveBeenCalledWith("https://abeta.dev/verify/CERT-2026-0091");
         expect(screen.getByText("Copied!")).toBeInTheDocument();
 
         // Fallback share triggers clipboard copy when navigator.share is absent
-        fireEvent.click(screen.getByRole("button", { name: /share certificate/i }));
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: /share certificate/i }));
+        });
         expect(writeText).toHaveBeenCalledTimes(2);
 
         expect((await axe.run(container)).violations).toEqual([]);

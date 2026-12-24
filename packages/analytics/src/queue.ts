@@ -163,14 +163,40 @@ export class AnalyticsQueue {
     }
   }
 
+  private async dispatchToAdapters(
+    events: AnalyticsEvent[],
+    activeAdapters: readonly AnalyticsAdapter[]
+  ): Promise<number> {
+    let failedCount = 0;
+    await Promise.all(
+      activeAdapters.map(async (adapter) => {
+        try {
+          if (typeof adapter.trackBatch === "function") {
+            await adapter.trackBatch(events);
+          } else {
+            await Promise.all(events.map((e) => adapter.track(e)));
+          }
+        } catch (err) {
+          failedCount += 1;
+          this.onError?.(err);
+        }
+      })
+    );
+    return failedCount;
+  }
+
   private async executeDrainLoop(): Promise<void> {
-    while (this.canFlush() && (this.memoryQueue.length > 0 || this.readStorageQueue().length > 0)) {
+    while (
+      this.canFlush() &&
+      this.adapters.length > 0 &&
+      (this.memoryQueue.length > 0 || this.readStorageQueue().length > 0)
+    ) {
       const storedEvents = this.readStorageQueue();
       const eventsToFlush = [...storedEvents, ...this.memoryQueue];
       this.memoryQueue = [];
       this.clearStorageQueue();
 
-      if (!this.canFlush() || eventsToFlush.length === 0 || this.adapters.length === 0) {
+      if (!this.canFlush() || eventsToFlush.length === 0) {
         return;
       }
 
@@ -182,23 +208,10 @@ export class AnalyticsQueue {
         return;
       }
 
-      const failedAdapters: AnalyticsAdapter[] = [];
-      await Promise.all(
-        this.adapters.map(async (adapter) => {
-          try {
-            if (typeof adapter.trackBatch === "function") {
-              await adapter.trackBatch(eventsToFlush);
-            } else {
-              await Promise.all(eventsToFlush.map((e) => adapter.track(e)));
-            }
-          } catch (err) {
-            failedAdapters.push(adapter);
-            this.onError?.(err);
-          }
-        })
-      );
+      const activeAdapters = [...this.adapters];
+      const failedCount = await this.dispatchToAdapters(eventsToFlush, activeAdapters);
 
-      if (failedAdapters.length === this.adapters.length && this.adapters.length > 0) {
+      if (failedCount === activeAdapters.length && activeAdapters.length > 0) {
         if (this.canFlush()) {
           this.writeStorageQueue(eventsToFlush);
         }

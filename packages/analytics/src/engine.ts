@@ -113,7 +113,8 @@ export class AnalyticsEngine {
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
-    this.config = config;
+    const adapters = config.adapters ? [...config.adapters] : [];
+    this.config = { ...config, adapters };
     const consentRequired = config.consentRequired === true;
     this.consentController = createConsentController({
       initialConsent: consentRequired
@@ -130,7 +131,7 @@ export class AnalyticsEngine {
     );
 
     this.queue = new AnalyticsQueue({
-      adapters: config.adapters || [],
+      adapters,
       batchSize: config.batchSize,
       flushIntervalMs: config.flushIntervalMs,
       maxOfflineQueue: config.maxOfflineQueue,
@@ -164,13 +165,20 @@ export class AnalyticsEngine {
     this.isInitialized = true;
   }
 
+  private getInitConfigSnapshot(): AnalyticsConfig {
+    return {
+      ...this.config,
+      adapters: [...(this.config.adapters ?? [])],
+    };
+  }
+
   private initializePendingAdapters(): void {
     if (!this.config.adapters) return;
-    for (const adapter of this.config.adapters) {
+    for (const adapter of [...this.config.adapters]) {
       if (this.initializedAdapters.has(adapter)) continue;
       this.initializedAdapters.add(adapter);
       try {
-        const res = adapter.onInit?.(this.config);
+        const res = adapter.onInit?.(this.getInitConfigSnapshot());
         if (res instanceof Promise) {
           res.catch((err) => this.config.onError?.(err));
         }
@@ -189,12 +197,14 @@ export class AnalyticsEngine {
         referrer: "",
       };
     }
-    const scrubbedSearch = scrubSearchParams(window.location.search || "");
+    const loc = window.location;
+    const scrubbedSearch = scrubSearchParams(loc?.search || "");
+    const hasDocument = typeof document !== "undefined";
     return {
-      url: scrubAnalyticsUrl(window.location.href || ""),
-      path: `${window.location.pathname || ""}${scrubbedSearch}`,
-      title: document.title || "",
-      referrer: scrubAnalyticsUrl(document.referrer || ""),
+      url: scrubAnalyticsUrl(loc?.href || ""),
+      path: `${loc?.pathname || ""}${scrubbedSearch}`,
+      title: hasDocument ? document.title || "" : "",
+      referrer: hasDocument ? scrubAnalyticsUrl(document.referrer || "") : "",
     };
   }
 

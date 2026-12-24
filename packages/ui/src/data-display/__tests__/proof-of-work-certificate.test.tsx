@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
+import axe from "axe-core";
 import { ProofOfWorkCertificate } from "../proof-of-work-certificate";
 
 describe("ProofOfWorkCertificate", () => {
@@ -95,7 +96,9 @@ describe("ProofOfWorkCertificate", () => {
     );
 
     const copyBtn = screen.getByRole("button", { name: /copy verification link/i });
-    fireEvent.click(copyBtn);
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
 
     expect(writeText).toHaveBeenCalledWith("https://verify.example.com/cert/123");
     expect(screen.getByRole("button", { name: /copied/i })).toBeInTheDocument();
@@ -107,6 +110,64 @@ describe("ProofOfWorkCertificate", () => {
 
     expect(screen.getByRole("button", { name: /copy verification link/i })).toBeInTheDocument();
     vi.useRealTimers();
+  });
+
+  it("does not lie about Copied state on rejected clipboard write, guards unmount after share rejection, and passes axe", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("Clipboard denied"));
+    Object.assign(navigator, {
+      clipboard: { writeText },
+      share: undefined,
+    });
+    const origExec = document.execCommand;
+    document.execCommand = vi.fn().mockReturnValue(false);
+
+    try {
+      const { container, unmount } = render(
+        <ProofOfWorkCertificate
+          certificateId="CERT-REJECT"
+          recipientName="Grace"
+          projectTitle="Security Audit"
+          verificationUrl="https://verify.example.com/cert/reject"
+          skills={["CSP", "WCAG"]}
+        />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /copy verification link/i }));
+      });
+      expect(screen.queryByRole("button", { name: /copied/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("");
+      expect((await axe.run(container)).violations).toEqual([]);
+      unmount();
+
+      // Unmount while navigator.share promise is still pending -> no state update / unhandled rejection
+      let rejectShare: ((err: Error) => void) | null = null;
+      Object.assign(navigator, {
+        share: vi.fn(
+          () =>
+            new Promise<void>((_res, rej) => {
+              rejectShare = rej;
+            })
+        ),
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      });
+      const { unmount: unmountShare } = render(
+        <ProofOfWorkCertificate
+          certificateId="CERT-UNMOUNT"
+          recipientName="Grace"
+          projectTitle="Async Unmount"
+          verificationUrl="https://verify.example.com/cert/unmount"
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: /share certificate/i }));
+      unmountShare();
+      await act(async () => {
+        rejectShare?.(new Error("Share failed after unmount"));
+        await Promise.resolve();
+      });
+    } finally {
+      document.execCommand = origExec;
+    }
   });
 
   it("handles navigator.share success, cancellation, and fallback", async () => {

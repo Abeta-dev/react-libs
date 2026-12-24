@@ -64,25 +64,98 @@ export function loadBundledKnowledge(dataDir?: string): AbetaKnowledgeBundle {
   return { registry, contextGraph, ragChunks, llmsTxt };
 }
 
+function clampBoundedInt(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(Math.floor(value), max));
+}
+
+const REMOTE_KNOWLEDGE_TIMEOUT_MS = 15_000;
+
+function hasAsciiControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function parseRemoteKnowledgeBaseUrl(baseUrl: string): string {
+  if (typeof baseUrl !== 'string' || baseUrl.trim().length === 0 || hasAsciiControlChars(baseUrl)) {
+    throw new Error('Invalid remote @abeta.dev knowledge base URL');
+  }
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(baseUrl);
+  } catch {
+    throw new Error('Invalid remote @abeta.dev knowledge base URL');
+  }
+  if (parsedBase.protocol !== 'https:' && parsedBase.protocol !== 'http:') {
+    throw new Error(`Unsupported protocol "${parsedBase.protocol}" for remote @abeta.dev knowledge URL`);
+  }
+  if (parsedBase.username || parsedBase.password) {
+    throw new Error('Remote @abeta.dev knowledge base URL must not contain embedded credentials');
+  }
+  if (parsedBase.search || parsedBase.hash) {
+    throw new Error('Remote @abeta.dev knowledge base URL must not contain query parameters or fragments');
+  }
+  let end = parsedBase.pathname.length;
+  while (end > 0 && parsedBase.pathname.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return `${parsedBase.origin}${parsedBase.pathname.slice(0, end)}`;
+}
+
+async function cancelResponseBodies(responses: ReadonlyArray<Response>): Promise<void> {
+  await Promise.allSettled(
+    responses.map((res) => Promise.resolve().then(() => res.body?.cancel()))
+  );
+}
+
 export async function loadRemoteKnowledge(baseUrl = DEFAULT_REMOTE_BASE_URL): Promise<AbetaKnowledgeBundle> {
-  const base = baseUrl.replace(/\/$/, '');
-  const [regRes, graphRes, chunksRes, llmsRes] = await Promise.all([
-    fetch(`${base}/registry.json`),
-    fetch(`${base}/context-graph.json`),
-    fetch(`${base}/rag-chunks.jsonl`),
-    fetch(`${base}/llms.txt`),
+  const base = parseRemoteKnowledgeBaseUrl(baseUrl);
+  const init: RequestInit =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(REMOTE_KNOWLEDGE_TIMEOUT_MS) }
+      : {};
+  const settled = await Promise.allSettled([
+    fetch(`${base}/registry.json`, init),
+    fetch(`${base}/context-graph.json`, init),
+    fetch(`${base}/rag-chunks.jsonl`, init),
+    fetch(`${base}/llms.txt`, init),
   ]);
 
+  const fulfilled: Response[] = [];
+  let hasRejection = false;
+  let firstRejection: unknown;
+  for (const entry of settled) {
+    if (entry.status === 'fulfilled') {
+      fulfilled.push(entry.value);
+    } else if (!hasRejection) {
+      hasRejection = true;
+      firstRejection = entry.reason;
+    }
+  }
+  if (hasRejection) {
+    await cancelResponseBodies(fulfilled);
+    throw firstRejection instanceof Error ? firstRejection : new Error(String(firstRejection));
+  }
+
+  const [regRes, graphRes, chunksRes, llmsRes] = fulfilled as [Response, Response, Response, Response];
   if (!regRes.ok || !graphRes.ok || !chunksRes.ok || !llmsRes.ok) {
+    await cancelResponseBodies(fulfilled);
     throw new Error(`Failed to fetch remote @abeta.dev knowledge artifacts from ${base}`);
   }
 
-  return {
-    registry: (await regRes.json()) as AbetaRegistry,
-    contextGraph: (await graphRes.json()) as AbetaContextGraph,
-    ragChunks: parseRagJsonl(await chunksRes.text()),
-    llmsTxt: await llmsRes.text(),
-  };
+  try {
+    const registry = (await regRes.json()) as AbetaRegistry;
+    const contextGraph = (await graphRes.json()) as AbetaContextGraph;
+    const ragChunks = parseRagJsonl(await chunksRes.text());
+    const llmsTxt = await llmsRes.text();
+    return { registry, contextGraph, ragChunks, llmsTxt };
+  } catch (err) {
+    await cancelResponseBodies(fulfilled.filter((res) => !res.bodyUsed));
+    throw err;
+  }
 }
 
 export function listPackages(bundle: AbetaKnowledgeBundle, includeDeprecated = true) {
@@ -148,7 +221,7 @@ export function lookupSymbol(bundle: AbetaKnowledgeBundle, query: string, limit 
     return a.symbol.length - b.symbol.length;
   });
 
-  return matches.slice(0, Math.max(1, Math.min(limit, 50)));
+  return matches.slice(0, clampBoundedInt(limit, 15, 1, 50));
 }
 
 export function checkRscBoundary(bundle: AbetaKnowledgeBundle, importPath: string) {
@@ -218,7 +291,7 @@ export function searchRagChunks(
     .toLowerCase()
     .split(/[^a-z0-9@._/-]+/)
     .filter((t) => t.length >= 2);
-  const limit = Math.max(1, Math.min(options.limit ?? 5, 20));
+  const limit = clampBoundedInt(options.limit, 5, 1, 20);
 
   const scored: Array<{ score: number; chunk: RagChunk }> = [];
   for (const chunk of bundle.ragChunks) {
@@ -250,12 +323,13 @@ export function searchRagChunks(
 }
 
 function findStartNode(nodes: ContextGraphNode[], nodeMap: Map<string, ContextGraphNode>, needle: string): ContextGraphNode | undefined {
+  if (!needle) return undefined;
   const direct = nodeMap.get(needle);
   if (direct) return direct;
   const lower = needle.toLowerCase();
   return nodes.find((n) => {
-    const importPath = typeof n.importPath === 'string' ? n.importPath.toLowerCase() : '';
-    const name = typeof n.name === 'string' ? n.name.toLowerCase() : '';
+    const importPath = typeof n.importPath === 'string' ? n.importPath.toLowerCase() : null;
+    const name = typeof n.name === 'string' ? n.name.toLowerCase() : null;
     return importPath === lower || name === lower || n.id.toLowerCase() === lower;
   });
 }
@@ -291,8 +365,8 @@ export function traverseContextGraph(
   depth = 1,
   maxNodes = 40
 ) {
-  const clampedDepth = Math.max(1, Math.min(depth, 2));
-  const clampedMax = Math.max(5, Math.min(maxNodes, 100));
+  const clampedDepth = clampBoundedInt(depth, 1, 1, 2);
+  const clampedMax = clampBoundedInt(maxNodes, 40, 5, 100);
   const needle = startKey.trim();
 
   const nodeMap = new Map<string, ContextGraphNode>();

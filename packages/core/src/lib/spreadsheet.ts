@@ -10,9 +10,19 @@ function consumeAsciiDigits(str: string, start: number): number {
   return idx;
 }
 
-function isCleanFiniteNumericString(str: string): boolean {
+export interface SanitizeSpreadsheetOptions {
+  /**
+   * When `true`, strictly prefixes signed numeric values (e.g. `"-1"`, `"-42.5"`, `"+1"`,
+   * and negative finite JS numbers) with a leading `'` for strict OWASP CWE-1236 formula
+   * neutralization (default: `false`, preserving clean finite negative numeric strings and
+   * JS numbers unquoted).
+   */
+  quoteSignedNumbers?: boolean | undefined;
+}
+
+function isCleanFiniteNumericString(str: string, allowLeadingMinus: boolean): boolean {
   if (str.length === 0) return false;
-  const start = str.charCodeAt(0) === 45 ? 1 : 0; // optional leading '-'
+  const start = allowLeadingMinus && str.charCodeAt(0) === 45 ? 1 : 0; // optional leading '-'
   const afterInt = consumeAsciiDigits(str, start);
   if (afterInt === start) return false;
 
@@ -66,13 +76,13 @@ function safeToString(val: unknown): string {
   }
 }
 
-function hasDangerousSpreadsheetPrefix(str: string): boolean {
+function hasDangerousSpreadsheetPrefix(str: string, quoteSignedNumbers: boolean): boolean {
   if (str.length === 0) {
     return false;
   }
 
   // Only allow clean, unpadded finite numeric strings (blocks Number("\t123") === 123 bypasses).
-  if (isCleanFiniteNumericString(str)) {
+  if (isCleanFiniteNumericString(str, !quoteSignedNumbers)) {
     return false;
   }
 
@@ -92,13 +102,17 @@ function hasDangerousSpreadsheetPrefix(str: string): boolean {
 /**
  * Neutralizes spreadsheet formula injection (CWE-1236) for CSV and XLSX cells.
  *
- * - Preserves finite numbers and booleans directly.
- * - Allows clean finite numeric strings matching `/^-?\d+(?:\.\d+)?$/`.
+ * - Preserves finite numbers and booleans directly (or prefixes negative numbers with `'` when `quoteSignedNumbers: true`).
+ * - Allows clean finite numeric strings matching `/^-?\d+(?:\.\d+)?$/` by default (or unsigned `/^\d+(?:\.\d+)?$/` when `quoteSignedNumbers: true`).
  * - Prefixes strings starting with formula triggers (`=`, `+`, `-`, `@`, `|`, `%`),
  *   ASCII control chars (`\x00`–`\x1f` including `\t`, `\r`, `\n`), zero-width spaces (`\u200b`),
  *   or BOM (`\ufeff`), as well as whitespace-padded formula triggers, with a leading single quote `'`.
  */
-export function sanitizeSpreadsheetValue(val: unknown): string | number | boolean {
+export function sanitizeSpreadsheetValue(
+  val: unknown,
+  options?: SanitizeSpreadsheetOptions
+): string | number | boolean {
+  const quoteSignedNumbers = options?.quoteSignedNumbers === true;
   if (val == null) {
     return "";
   }
@@ -106,23 +120,24 @@ export function sanitizeSpreadsheetValue(val: unknown): string | number | boolea
     return val;
   }
   if (typeof val === "number") {
-    return Number.isFinite(val) ? val : "";
+    if (!Number.isFinite(val)) return "";
+    return quoteSignedNumbers && val < 0 ? `'${String(val)}` : val;
   }
 
   const str = safeToString(val);
-  return hasDangerousSpreadsheetPrefix(str) ? `'${str}` : str;
+  return hasDangerousSpreadsheetPrefix(str, quoteSignedNumbers) ? `'${str}` : str;
 }
 
 /**
  * Formats a single cell value as an RFC 4180 CSV field with CWE-1236 formula neutralization.
  */
-export function csvSafeCell(val: unknown): string {
-  const safe = sanitizeSpreadsheetValue(val);
+export function csvSafeCell(val: unknown, options?: SanitizeSpreadsheetOptions): string {
+  const safe = sanitizeSpreadsheetValue(val, options);
   const str = String(safe);
   return `"${str.replace(/"/g, '""')}"`;
 }
 
-export interface CsvBuildOptions {
+export interface CsvBuildOptions extends SanitizeSpreadsheetOptions {
   /** Prepend UTF-8 BOM (`\uFEFF`) so spreadsheet apps auto-detect UTF-8 (default: false). */
   bom?: boolean | undefined;
   /** Row delimiter (default: `"\n"`). */
@@ -139,14 +154,17 @@ export function buildCsv(
   options?: CsvBuildOptions
 ): string {
   const lineEnding = options?.lineEnding ?? "\n";
+  const sanitizeOpts = options?.quoteSignedNumbers
+    ? { quoteSignedNumbers: true }
+    : undefined;
   const lines: string[] = [];
 
   if (headers.length > 0) {
-    lines.push(headers.map((header) => csvSafeCell(header)).join(","));
+    lines.push(headers.map((header) => csvSafeCell(header, sanitizeOpts)).join(","));
   }
 
   for (const row of rows) {
-    lines.push(row.map((cell) => csvSafeCell(cell)).join(","));
+    lines.push(row.map((cell) => csvSafeCell(cell, sanitizeOpts)).join(","));
   }
 
   const body = lines.join(lineEnding);
@@ -166,8 +184,8 @@ function startsWithUnquotedDoubleQuote(str: string): boolean {
  * formula triggers (including double-quote-wrapped payloads like `"=1+1"` that Excel
  * and Google Sheets unquote on TSV paste) and replacing embedded tabs/newlines with spaces.
  */
-export function sanitizeTsvCell(val: unknown): string {
-  const safe = sanitizeSpreadsheetValue(val);
+export function sanitizeTsvCell(val: unknown, options?: SanitizeSpreadsheetOptions): string {
+  const safe = sanitizeSpreadsheetValue(val, options);
   const collapsed = String(safe).replace(/[\t\r\n\v\f\u0085\u2028\u2029]+/g, " ");
   if (startsWithUnquotedDoubleQuote(collapsed)) {
     return `'${collapsed}`;
@@ -175,7 +193,7 @@ export function sanitizeTsvCell(val: unknown): string {
   return collapsed;
 }
 
-export interface TsvBuildOptions {
+export interface TsvBuildOptions extends SanitizeSpreadsheetOptions {
   /** Row delimiter (default: `"\n"`). */
   lineEnding?: "\n" | "\r\n" | undefined;
 }
@@ -190,14 +208,17 @@ export function buildTsv(
   options?: TsvBuildOptions
 ): string {
   const lineEnding = options?.lineEnding ?? "\n";
+  const sanitizeOpts = options?.quoteSignedNumbers
+    ? { quoteSignedNumbers: true }
+    : undefined;
   const lines: string[] = [];
 
   if (headers.length > 0) {
-    lines.push(headers.map((header) => sanitizeTsvCell(header)).join("\t"));
+    lines.push(headers.map((header) => sanitizeTsvCell(header, sanitizeOpts)).join("\t"));
   }
 
   for (const row of rows) {
-    lines.push(row.map((cell) => sanitizeTsvCell(cell)).join("\t"));
+    lines.push(row.map((cell) => sanitizeTsvCell(cell, sanitizeOpts)).join("\t"));
   }
 
   return lines.join(lineEnding);

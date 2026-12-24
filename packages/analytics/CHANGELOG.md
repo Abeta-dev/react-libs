@@ -11,6 +11,9 @@ All notable changes to `@abeta.dev/analytics` are documented here.
 - Added scrubbed error boundary telemetry bridge (`createErrorBoundaryReporter`) accepting `unknown` errors and supporting both `track` and `captureError` sinks.
 - Added universal W3C Trace Context correlation helpers (`createTraceparent`, `parseTraceparent`, `ParsedTraceparent`, `createObservabilityHeaders`) with forward-compatible version parsing and strict US-ASCII `x-request-id` sanitization.
 
+### Fixed
+- Fixed `AnalyticsEngine.addAdapter()` sharing the active adapter array with `AnalyticsQueue` when `AnalyticsEngine` is constructed without initial `config.adapters`, cloned `config.adapters` & `onInit` config snapshots, snapshotted in-flight queue adapters, preserved pre-adapter queued events, and guarded `typeof document !== "undefined"` / `window.location` in `getCurrentPageContext()`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed

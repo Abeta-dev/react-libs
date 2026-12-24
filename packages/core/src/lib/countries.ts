@@ -12,6 +12,14 @@ export interface IsoCountry {
   name: string;
 }
 
+export interface IsoCountryOptions {
+  /**
+   * Include the widely used CLDR/EU/SWIFT user-assigned code `"XK"` (Kosovo) alongside
+   * the 249 officially assigned ISO-3166-1 alpha-2 codes (default: `false`).
+   */
+  includeKosovo?: boolean | undefined;
+}
+
 /**
  * Compact packed string of all 249 officially assigned ISO-3166-1 alpha-2 country codes
  * sorted lexicographically (498 bytes).
@@ -33,10 +41,22 @@ function unpackIsoCodes(packed: string): readonly string[] {
   return Object.freeze(codes);
 }
 
+function compareStringsAsc(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 /** All 249 officially assigned ISO-3166-1 alpha-2 country codes (sorted A–Z). */
 export const ISO_COUNTRY_CODES: readonly string[] = unpackIsoCodes(PACKED_ISO_COUNTRY_CODES);
 
+/** Extended 250-code ISO-3166-1 alpha-2 list including user-assigned `"XK"` (Kosovo), sorted A–Z. */
+export const EXTENDED_ISO_COUNTRY_CODES: readonly string[] = Object.freeze(
+  [...ISO_COUNTRY_CODES, "XK"].sort(compareStringsAsc)
+);
+
 const ISO_COUNTRY_CODE_SET: ReadonlySet<string> = new Set(ISO_COUNTRY_CODES);
+const EXTENDED_ISO_COUNTRY_CODE_SET: ReadonlySet<string> = new Set(EXTENDED_ISO_COUNTRY_CODES);
 
 const MAX_FORMATTER_CACHE = 32;
 let cachedDisplayNamesCtor: unknown = null;
@@ -122,12 +142,6 @@ function getCollator(locale: string): Intl.Collator | null {
   return instance;
 }
 
-function compareStringsAsc(a: string, b: string): number {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-}
-
 function createCountryComparator(locale: string): (a: IsoCountry, b: IsoCountry) => number {
   const collator = getCollator(locale);
   if (collator) {
@@ -138,22 +152,35 @@ function createCountryComparator(locale: string): (a: IsoCountry, b: IsoCountry)
 
 /**
  * Returns `true` if `code` is an officially assigned ISO-3166-1 alpha-2 country code
- * (case-insensitive, trimmed).
+ * (case-insensitive, trimmed). Pass `{ includeKosovo: true }` to also accept `"XK"`.
  */
-export function isValidIsoCountryCode(code: string | null | undefined): boolean {
+export function isValidIsoCountryCode(
+  code: string | null | undefined,
+  options?: IsoCountryOptions
+): boolean {
   const normalized = normalizeCountryCode(code);
-  return normalized.length === 2 && ISO_COUNTRY_CODE_SET.has(normalized);
+  if (normalized.length !== 2) return false;
+  return options?.includeKosovo === true
+    ? EXTENDED_ISO_COUNTRY_CODE_SET.has(normalized)
+    : ISO_COUNTRY_CODE_SET.has(normalized);
 }
 
 /**
  * Resolves the localized display name for an ISO-3166-1 alpha-2 country code using
  * `Intl.DisplayNames`. Falls back deterministically to the uppercase code when
  * `Intl.DisplayNames` is unavailable or `code` is not a recognized ISO-3166-1 alpha-2 code.
+ * Pass `{ includeKosovo: true }` to resolve `"XK"` (`"Kosovo"`).
  */
-export function getCountryName(code: string, locale = "en"): string {
+export function getCountryName(
+  code: string,
+  locale = "en",
+  options?: IsoCountryOptions
+): string {
   const normalized = normalizeCountryCode(code);
   if (!normalized) return "";
-  if (!ISO_COUNTRY_CODE_SET.has(normalized)) return normalized;
+  const allowed =
+    options?.includeKosovo === true ? EXTENDED_ISO_COUNTRY_CODE_SET : ISO_COUNTRY_CODE_SET;
+  if (!allowed.has(normalized)) return normalized;
 
   const formatter = getDisplayNames(locale);
   if (!formatter) return normalized;
@@ -166,12 +193,17 @@ export function getCountryName(code: string, locale = "en"): string {
 }
 
 /**
- * Lists all 249 officially assigned ISO-3166-1 alpha-2 countries with localized names,
- * sorted deterministically by display name (or code when `Intl.DisplayNames` is unavailable).
+ * Lists all 249 officially assigned ISO-3166-1 alpha-2 countries (or 250 with `{ includeKosovo: true }`)
+ * with localized names, sorted deterministically by display name (or code when `Intl.DisplayNames` is unavailable).
  */
-export function listIsoCountries(locale = "en"): IsoCountry[] {
+export function listIsoCountries(
+  locale = "en",
+  options?: IsoCountryOptions
+): IsoCountry[] {
   const formatter = getDisplayNames(locale);
-  const countries: IsoCountry[] = ISO_COUNTRY_CODES.map((code) => {
+  const codes =
+    options?.includeKosovo === true ? EXTENDED_ISO_COUNTRY_CODES : ISO_COUNTRY_CODES;
+  const countries: IsoCountry[] = codes.map((code) => {
     if (!formatter) return { code, name: code };
     try {
       const resolved = formatter.of(code);
