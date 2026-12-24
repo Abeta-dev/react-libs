@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.1] - 2026-12-24
+
+### Fixed & Hardened
+- **`@abeta.dev/core/vite` (Vite 5/6/7/8 Type & Multi-Environment Parity):** Widened `AbetaVitePlugin`, `ViteUserConfigInputLike`, `ViteEnvironmentOptionsLike`, and `VitePluginHookContext` structural typing for strict `exactOptionalPropertyTypes` and `defineConfig` compatibility across Vite 5, 6, 7, and 8; chained Rollup `build.rollupOptions.onLog` alongside `onwarn` and added `configEnvironment` per-environment hook support for Vite 6–8 SSR and multi-environment builds.
+- **`@abeta.dev/push` & `@abeta.dev/push/sw` (Dual-App Same-Origin Push Isolation & Fail-Closed Security):**
+  - Partitioned IndexedDB metadata keys per app scope (`device:${scopePath}` with root-only legacy `'device'` fallback) and added subpath BFF `apiBaseUrl` persistence/resolution (`https://app.example.com/api/admin` or `/api/admin`) with fail-closed behavior whenever explicit `apiBaseUrl` or `apiOrigin` is invalid, blocked by `allowedApiOrigins`, or relative.
+  - Added root-SW subpath exclusion (`excludeScopePaths` in `attachWebPushHandlers`; `DEFAULT_EXCLUDE_SCOPE_PATHS` / `self.ABETA_PUSH_EXCLUDE_SCOPES`) and `includeUncontrolled` / `self.ABETA_PUSH_INCLUDE_UNCONTROLLED` controls across `@abeta.dev/push/sw`, `templates/sw.js`, and `templates/firebase-messaging-sw.js`.
+  - Hardened Service Worker message isolation (`isMatchingServiceWorkerScope`, `hasExactOrigin`, `isSameOriginUrl`) to fail closed on non-SW `event.source`, opaque/empty origins, `blob:`/credentialed URLs, and cross-scope spoofs; rejected sentinel `'sw'` device IDs; added 4s `AbortSignal.timeout` on background `PUT /api/v1/push/devices`; parallelized click focus/openWindow with receipt delivery; added `payload.actions` + `event.action` parity in `templates/sw.js` with malformed-action guards; froze relative `./sw.js` and `./` scopes in `VapidPushAdapter` & `FcmPushAdapter` against SPA `history.pushState` drift; normalized trailing-slash scopes (`'/admin'` → `'/admin/'`) with strict `isWorkerActivated` wait; and serialized `PushClient` IndexedDB persist/clear operations via `metaOpChain` + `metaEpoch` so delayed writes cannot resurrect cleared logout metadata.
+- **`@abeta.dev/ui` (Zero-Mismatch React 19 Hydration, Shared Contexts & Strict Types):**
+  - Updated `SidebarProvider` (`@abeta.dev/ui/sidebar`) to initialize strictly from `defaultOpen` during SSR/hydration and sync `document.cookie` post-hydration in `useEffect`, enforce RFC 6265bis (`__Host-` / `__Secure-`) prefix invariants fail-closed with a null-safe dev warning, and declare `| undefined` on `defaultOpen`/`open`/`onOpenChange` for `exactOptionalPropertyTypes: true`.
+  - Shared `Symbol.for(...)` React contexts (`getSharedContext`) across `SidebarProvider`, `ToastProvider`, and `TooltipProvider` to prevent split contexts across bundler chunks, and guarded `typeof window.location.hostname === "string"` in `isLocalHttpDevOrigin()` (`pdf-viewer-actions.ts`).
+- **Docs, Recipes, Storybook & Examples:** Hardened Vercel Multi-Zones & single-project Next.js + Vite `/admin/` proxy documentation (`skipTrailingSlashRedirect: true`, Vite `dist/` root rewrites, same-origin HttpOnly + CSRF cookie sharing), refreshed Storybook (`DualStackGuide.stories.tsx`, `Introduction.stories.tsx`, `Performance.stories.tsx`, `Playground.stories.tsx`, live `performance-data.json`), updated both runnable starters (`examples/nextjs-app-router`, `examples/vite-react-19`), and regenerated `public/context-graph.json`, `public/rag-chunks.jsonl`, and `public/registry.json` at `v0.39.1`.
+
 ## [0.39.0] - 2026-12-24
 
 ### Added

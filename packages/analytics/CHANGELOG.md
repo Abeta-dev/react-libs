@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.39.1] - 2026-12-24
+
+### Changed
+- Verified lockstep `0.39.1` compatibility across Vite 5/6/7/8 + Next.js App Router consumers and zero unguarded browser `process` accesses.
+
 ## [0.39.0] - 2026-12-24
 
 ### Fixed

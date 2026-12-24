@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.39.1] - 2026-12-24
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.39.1` with updated Vite 5–8 dual-app push isolation, Vercel Multi-Zones recipe guidance, and `SidebarProvider` hydration/type hardening.
+
 ## [0.39.0] - 2026-12-24
 
 ### Changed

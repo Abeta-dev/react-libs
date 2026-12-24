@@ -1,6 +1,6 @@
 # AGENTS.md — Master Agent & Engineering Handbook
 
-> **Universal Multi-Agent Engineering Architecture & CI Invariant Standards (`v0.39.0`)**  
+> **Universal Multi-Agent Engineering Architecture & CI Invariant Standards (`v0.39.1`)**  
 > **Repository:** `@abeta.dev/react-libs` (Omnibus) & Modular Workspace Packages (`@abeta.dev/core`, `@abeta.dev/ui`, `@abeta.dev/india`, `@abeta.dev/talent`, `@abeta.dev/auth`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/mcp`)  
 > **Target Framework:** React 19 / React 18, Tailwind CSS v4, Native Primitives + Base UI (`@base-ui/react`), Node.js `>= 20.0.0`
 

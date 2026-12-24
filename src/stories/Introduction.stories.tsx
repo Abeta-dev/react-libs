@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '**@abeta.dev React Ecosystem (`v0.39.0`)** — 8 modular scoped packages ' +
+          '**@abeta.dev React Ecosystem (`v0.39.1`)** — 8 modular scoped packages ' +
           '(`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`) · Next.js App Router & Vite 5–8 · ' +
           '132 UI micro-bundles · 99 zero-dependency leaves · WCAG 2.2 AA · Storybook 10 · Tailwind CSS v4 · React 19 · Strict TypeScript',
       },
@@ -151,7 +151,7 @@ function QuickLink({
 
 // ─── Main Story ────────────────────────────────────────────────────────────────
 
-/** Component directory, modular scoped package architecture, and v0.39.0 enterprise guide. */
+/** Component directory, modular scoped package architecture, and v0.39.1 enterprise guide. */
 export const ComponentDirectory: Story = {
   render: () => (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-10 font-sans transition-colors duration-200">
@@ -174,7 +174,7 @@ export const ComponentDirectory: Story = {
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
             {[
-              { label: 'v0.39.0', accent: true },
+              { label: 'v0.39.1', accent: true },
               { label: 'Next.js & Vite 5–8' },
               { label: '8 Scoped Packages' },
               { label: '132 UI Micro-Bundles' },
@@ -217,7 +217,7 @@ export const ComponentDirectory: Story = {
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                   Core
                 </span>
-                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.39.0)</span>
+                <span className="text-sm font-bold text-foreground">@abeta.dev/core (v0.39.1)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Zero-Radix RSC utilities (BigInt numeric/money, IANA timezone, CSV/TSV/XLSX, chunk recovery,
@@ -342,7 +342,7 @@ export const ComponentDirectory: Story = {
 
         {/* ── Component Domains ── */}
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground">
-          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.39.0 Complete)</SectionTitle>
+          <SectionTitle>🧩 Component &amp; Primitive Directory (v0.39.1 Complete)</SectionTitle>
 
           <Section
             emoji="⚙️"
