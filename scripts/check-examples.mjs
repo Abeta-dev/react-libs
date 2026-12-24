@@ -49,8 +49,9 @@ const EXPECTED_VITE_EXAMPLE_CSS_MARKERS = [
   ['@abeta.dev/ui/theme.css', '--primary'],
   ['@abeta.dev/ui/theme.css', 'hover-elevate'],
   ['@abeta.dev/ui/dist/leaves/dialog', 'backdrop-blur'],
+  ['@abeta.dev/ui/dist/leaves/proof-of-work-certificate', 'print\\:shadow-none'],
   ['@abeta.dev/india/dist', 'text-\\[11px\\]'],
-  ['@abeta.dev/talent/dist', 'print\\:shadow-none'],
+  ['@abeta.dev/talent/dist', 'min-w-\\[280px\\]'],
 ];
 
 let hasError = false;
