@@ -63,7 +63,8 @@ export function normalizeSafeRelativePath(raw: string): string | undefined {
 }
 
 const SVG_ASSET_EXT_RE = /\.svgz?$/i;
-const ASSET_FORMAT_CHAR_RE = /\p{Cf}/u;
+const ASSET_FORMAT_CHAR_RE = /[\p{Cf}\u2028\u2029]/u;
+const HTTP_HIERARCHICAL_PREFIX_RE = /^https?:\/\//i;
 const MAX_ASSET_DECODE_PASSES = 4;
 
 function isHexDigit(code: number): boolean {
@@ -83,8 +84,12 @@ function isPercentByteAt(value: string, idx: number): boolean {
   );
 }
 
+function hasUnsafeAssetQueryOrFragmentChars(value: string): boolean {
+  return hasPushControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value);
+}
+
 function hasUnsafeAssetChars(value: string): boolean {
-  return hasPushControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value) || value.includes('\\');
+  return hasUnsafeAssetQueryOrFragmentChars(value) || value.includes('\\');
 }
 
 function stripMatrixParams(segment: string): string {
@@ -147,15 +152,17 @@ function decodeValidPercentRuns(value: string): string {
 function extractRawAssetPathname(raw: string, isRelative: boolean): string | null {
   let start = 0;
   if (!isRelative) {
-    const schemeSep = raw.indexOf('://');
-    if (schemeSep === -1) return null;
-    start = schemeSep + 3;
+    const match = HTTP_HIERARCHICAL_PREFIX_RE.exec(raw);
+    if (!match) return null;
+    start = match[0].length;
   }
   const qIdx = raw.indexOf('?', start);
   const hIdx = raw.indexOf('#', start);
   const end = Math.min(qIdx === -1 ? raw.length : qIdx, hIdx === -1 ? raw.length : hIdx);
   if (isRelative) return raw.slice(0, end);
   const slashIdx = raw.indexOf('/', start);
+  const authorityEnd = slashIdx === -1 || slashIdx >= end ? end : slashIdx;
+  if (raw.slice(start, authorityEnd).includes('@')) return null;
   return slashIdx === -1 || slashIdx >= end ? '/' : raw.slice(slashIdx, end);
 }
 
@@ -170,22 +177,27 @@ function isDisallowedAssetPathname(pathname: string): boolean {
     if (!trimmed || trimmed === '.') continue;
     const base = stripMatrixParams(trimmed);
     if (base === '..') return true;
-    if (base && base !== '.') {
-      lastBase = base;
+    if (!base || base === '.') {
+      if (SVG_ASSET_EXT_RE.test(trimmed)) return true;
+      continue;
     }
+    lastBase = base;
     lastFull = trimmed;
   }
   return !lastBase || SVG_ASSET_EXT_RE.test(lastBase) || SVG_ASSET_EXT_RE.test(lastFull);
 }
 
-function isSafeRasterAssetPathname(pathname: string): boolean {
-  if (isDisallowedAssetPathname(pathname)) return false;
-  const decoded = tryDecodeUri(pathname);
+function checkDecodedAssetPart(
+  value: string,
+  isDisallowed: (candidate: string) => boolean,
+): boolean {
+  if (isDisallowed(value)) return false;
+  const decoded = tryDecodeUri(value);
   if (decoded === null) return false;
   let current = decoded;
   let converged = false;
   for (let pass = 0; pass < MAX_ASSET_DECODE_PASSES; pass += 1) {
-    if (isDisallowedAssetPathname(current)) return false;
+    if (isDisallowed(current)) return false;
     const next = decodeValidPercentRuns(current);
     if (next === current) {
       converged = true;
@@ -193,7 +205,15 @@ function isSafeRasterAssetPathname(pathname: string): boolean {
     }
     current = next;
   }
-  return converged && !isDisallowedAssetPathname(current);
+  return converged && !isDisallowed(current);
+}
+
+function isSafeRasterAssetPathname(pathname: string): boolean {
+  return checkDecodedAssetPart(pathname, isDisallowedAssetPathname);
+}
+
+function isSafeAssetQueryOrFragment(part: string): boolean {
+  return !part || checkDecodedAssetPart(part, hasUnsafeAssetQueryOrFragmentChars);
 }
 
 export function sanitizeNotificationAssetUrl(raw: string | undefined): string | undefined {
@@ -207,7 +227,14 @@ export function sanitizeNotificationAssetUrl(raw: string | undefined): string | 
   if (!candidate) return undefined;
   try {
     const parsed = isRelative ? new URL(candidate, PUSH_SENTINEL_ORIGIN) : new URL(candidate);
-    return isSafeRasterAssetPathname(parsed.pathname) ? candidate : undefined;
+    if (
+      !isSafeRasterAssetPathname(parsed.pathname) ||
+      !isSafeAssetQueryOrFragment(parsed.search) ||
+      !isSafeAssetQueryOrFragment(parsed.hash)
+    ) {
+      return undefined;
+    }
+    return candidate;
   } catch {
     return undefined;
   }

@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { attachWebPushHandlers, type ServiceWorkerScopeLike } from '../sw/index';
+import { FcmPushAdapter } from '../fcm/index';
+import { validateSafePushHttpsUrl } from '../idb-meta';
+import { attachWebPushHandlers, DEFAULT_FOREGROUND_MESSAGE_TYPE, type ServiceWorkerScopeLike } from '../sw/index';
 import { sanitizeNotificationAssetUrl } from '../sw/scope-security';
+import type { PushPayload } from '../types';
 
 const VALID_RASTER_CASES: ReadonlyArray<readonly [string, string]> = [
   ['/icons/icon-192.png', '/icons/icon-192.png'],
@@ -26,9 +29,14 @@ const VALID_RASTER_CASES: ReadonlyArray<readonly [string, string]> = [
   ['/icons/my%20badge.png', '/icons/my%20badge.png'],
   ['https://cdn.example.com/icons/alert.png', 'https://cdn.example.com/icons/alert.png'],
   ['https://cdn.example.com/icons/alert.webp?w=192', 'https://cdn.example.com/icons/alert.webp?w=192'],
+  ['https://cdn.example.com/icons/alert.png?a=50%25&b=1', 'https://cdn.example.com/icons/alert.png?a=50%25&b=1'],
+  ['https://cdn.example.com/icons/alert.png#section-50%25', 'https://cdn.example.com/icons/alert.png#section-50%25'],
+  ['https://cdn.example.com:8443/icons/alert.png', 'https://cdn.example.com:8443/icons/alert.png'],
   ['https://cdn.example.com/icons/photo.jpeg#hero', 'https://cdn.example.com/icons/photo.jpeg#hero'],
   ['https://cdn.example.com/assets/avatar/12345', 'https://cdn.example.com/assets/avatar/12345'],
   ['http://localhost:3000/icons/dev-192.png', 'http://localhost:3000/icons/dev-192.png'],
+  ['http://127.0.0.1:8080/icons/dev-192.png', 'http://127.0.0.1:8080/icons/dev-192.png'],
+  ['http://[::1]:3000/icons/dev-192.png', 'http://[::1]:3000/icons/dev-192.png'],
 ];
 
 const REJECTED_SVG_CASES: readonly string[] = [
@@ -68,6 +76,14 @@ const REJECTED_SVG_CASES: readonly string[] = [
   '/icons/logo.svg/;v=1',
   '/icons/a;b.svg',
   '/icons/;logo.svg',
+  '/icons/a;b.svg/;x=1',
+  '/icons/a;b.svg/.;v=1',
+  '/icons/;logo.svg/.;v=1',
+  '/icons/;logo.svg/;x=1',
+  'https://cdn.example.com/icons/a;b.svg/.;v=1',
+  '/icons/a;b.svgz/;x=1',
+  '/icons/a%3bb.svg/%3bx=1',
+  '/icons/a.png/.;logo.svg',
   '/icons/logo.%2573vg',
   '/icons/logo.svg%252f',
   '/icons/50%25-logo.%2573vg',
@@ -164,6 +180,53 @@ const REJECTED_SECURITY_AND_ENCODING_CASES: readonly string[] = [
   'ftp://cdn.example.com/icon.png',
   'https://user:pass@cdn.example.com/icons/alert.png',
   'https://user@cdn.example.com/icons/alert.png',
+  'https://@cdn.example.com/x.png',
+  'https://:@cdn.example.com/x.png',
+  'https://cdn.example.com:0/x.png',
+  'https://cdn.example.com:00/x.png',
+  'https://cdn.example.com:/x.png',
+  'http://[::1]:0/x.png',
+  'http://[::1]:/x.png',
+  'https://./x.png',
+  'https://../x.png',
+  'https://.example.com/x.png',
+  'https://cdn..example.com/x.png',
+  'https://cdn.example.com./x.png',
+  'https://bad!host.example.com/x.png',
+  'https://bad_host.example.com/x.png',
+  'https://-bad.example.com/x.png',
+  'https://bad-.example.com/x.png',
+  'https:cdn.example.com/icons/../secret.png?x=://a/b.png',
+  'https:cdn.example.com/icons/%2e%2e/secret.png?x=://a/b.png',
+  'https:cdn.example.com/icons/../secret.png#://a/b.png',
+  'https:/cdn.example.com/icons/../secret.png?x=://a/b.png',
+  'https:cdn.example.com/icons/logo.svg/../ok.png?x=://a/b.png',
+  'http:localhost:3000/icons/../secret.png?x=://a/b.png',
+  '/icons/icon%e2%80%a8.png',
+  '/icons/icon%e2%80%a9.png',
+  '/icons/alert.png?x=%ZZ',
+  '/icons/alert.png?x=%E0%A4%A',
+  '/icons/alert.png#%ZZ',
+  '/icons/alert.png?x=%00',
+  '/icons/alert.png?x=%0d%0a',
+  '/icons/alert.png?x=%e2%80%8b',
+  '/icons/alert.png?x=%e2%80%a8',
+  '/icons/alert.png?x=%2500',
+  '/icons/alert.png?x=%25e2%2580%25a8',
+  '/icons/alert.png#%00',
+  '/icons/alert.png#%0d%0a',
+  '/icons/alert.png#%e2%80%ae',
+  '/icons/alert.png#%e2%80%a9',
+  '/icons/alert.png#%2500',
+  'https://cdn.example.com/icons/alert.png?x=%ZZ',
+  'https://cdn.example.com/icons/alert.png?x=%00',
+  'https://cdn.example.com/icons/alert.png?x=%0d%0a',
+  'https://cdn.example.com/icons/alert.png?x=%e2%80%8b',
+  'https://cdn.example.com/icons/alert.png?x=%e2%80%a8',
+  'https://cdn.example.com/icons/alert.png#%00',
+  'https://cdn.example.com/icons/alert.png#%0d%0a',
+  'https://cdn.example.com/icons/alert.png#%e2%80%ae',
+  'https://cdn.example.com/icons/alert.png#%e2%80%a9',
   '//cdn.example.com/icons/alert.png',
   '/%2f/cdn.example.com/icons/alert.png',
   '/%252fcdn.example.com/icons/alert.png',
@@ -197,20 +260,26 @@ const ALL_REJECTED_CASES: readonly string[] = [
   ...REJECTED_SECURITY_AND_ENCODING_CASES,
 ];
 
-function createSwTemplateHarness(scope = 'https://app.example.com/') {
+function createSwTemplateHarness(
+  scope = 'https://app.example.com/',
+  windowClients: Array<{
+    url: string;
+    focused?: boolean;
+    visibilityState?: string;
+    postMessage: (msg: unknown) => void;
+  }> = [],
+) {
   const nodeRequire = createRequire(import.meta.url);
   const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
   const listeners = new Map<string, (e: unknown) => void>();
   const showNotification = vi.fn(async () => undefined);
-
-  // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
-  vm.runInNewContext(swTplSource, {
+  const sandbox: Record<string, unknown> = {
     self: {
       location: { origin: 'https://app.example.com' },
       addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
       registration: { scope, showNotification },
       clients: {
-        matchAll: async () => [],
+        matchAll: async () => windowClients,
         openWindow: vi.fn(async () => null),
       },
     },
@@ -223,10 +292,17 @@ function createSwTemplateHarness(scope = 'https://app.example.com/') {
     setTimeout,
     clearTimeout,
     AbortSignal,
-  });
+  };
+
+  // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
+  vm.runInNewContext(swTplSource, sandbox);
 
   return {
     showNotification,
+    sanitizeAssetUrl: sandbox.sanitizeAssetUrl as (
+      raw: unknown,
+      fallback: unknown,
+    ) => string | undefined,
     async dispatchPush(payload: Record<string, unknown>) {
       const waits: Promise<unknown>[] = [];
       listeners.get('push')?.({
@@ -247,9 +323,7 @@ function createFcmTemplateHarness(scope = 'https://app.example.com/') {
   );
   const showNotification = vi.fn(async () => undefined);
   let bgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
-
-  // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
-  vm.runInNewContext(fcmSource, {
+  const sandbox: Record<string, unknown> = {
     self: {
       location: { origin: 'https://app.example.com' },
       addEventListener: () => undefined,
@@ -274,9 +348,16 @@ function createFcmTemplateHarness(scope = 'https://app.example.com/') {
         },
       }),
     },
-  });
+  };
+
+  // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox for unit testing
+  vm.runInNewContext(fcmSource, sandbox);
 
   return {
+    sanitizeIconUrl: sandbox.sanitizeIconUrl as (
+      rawIcon: unknown,
+      fallbackUrl: unknown,
+    ) => string | undefined,
     async dispatchBackground(payload: Record<string, unknown>) {
       await bgHandler!(payload);
       return showNotification.mock.calls.at(-1)?.[1] as { icon?: string; badge?: string };
@@ -470,5 +551,332 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
       expect(opts.icon, `fcm sw rejected icon: ${JSON.stringify(bad)}`).toBe('/icons/icon-192.png');
       expect(opts.badge, `fcm sw rejected badge: ${JSON.stringify(bad)}`).toBe('/icons/badge-72.png');
     }
+  });
+
+  it('validateSafePushHttpsUrl rejects empty userinfo, port :0, trailing colon, non-hierarchical URLs, and bogus hostnames', () => {
+    expect(validateSafePushHttpsUrl('https://cdn.example.com/icons/ok.png')).toBe(
+      'https://cdn.example.com/icons/ok.png',
+    );
+    expect(validateSafePushHttpsUrl('https://cdn.example.com:8443/api')).toBe(
+      'https://cdn.example.com:8443/api',
+    );
+    expect(validateSafePushHttpsUrl('http://localhost:3000/api')).toBe(
+      'http://localhost:3000/api',
+    );
+    expect(validateSafePushHttpsUrl('http://127.0.0.1:8080/api')).toBe(
+      'http://127.0.0.1:8080/api',
+    );
+    expect(validateSafePushHttpsUrl('http://[::1]:3000/api')).toBe('http://[::1]:3000/api');
+
+    for (const bad of [
+      'https://@cdn.example.com/x.png',
+      'https://:@cdn.example.com/x.png',
+      'https://cdn.example.com:0/x.png',
+      'https://cdn.example.com:00/x.png',
+      'https://cdn.example.com:/x.png',
+      'http://[::1]:0/x.png',
+      'http://[::1]:/x.png',
+      'https://./x.png',
+      'https://../x.png',
+      'https://.example.com/x.png',
+      'https://cdn..example.com/x.png',
+      'https://cdn.example.com./x.png',
+      'https://bad!host.example.com/x.png',
+      'https://bad_host.example.com/x.png',
+      'https://-bad.example.com/x.png',
+      'https://bad-.example.com/x.png',
+      'https:cdn.example.com/icons/x.png',
+      'https:/cdn.example.com/icons/x.png',
+      'http:localhost:3000/icons/x.png',
+    ]) {
+      expect(validateSafePushHttpsUrl(bad), `expected rejected: ${bad}`).toBeUndefined();
+    }
+  });
+
+  it('copyable SW templates return undefined when both raw URL and fallback are unsafe', () => {
+    const swHarness = createSwTemplateHarness('https://app.example.com/');
+    const fcmHarness = createFcmTemplateHarness('https://app.example.com/');
+    const unsafeFallbacks = ['/evil.svg', 'javascript:alert(1)', '/'];
+
+    for (const badFallback of unsafeFallbacks) {
+      expect(
+        swHarness.sanitizeAssetUrl('/icons/logo.svg', badFallback),
+        `sw.js unsafe fallback ${badFallback}`,
+      ).toBeUndefined();
+      expect(
+        swHarness.sanitizeAssetUrl('javascript:alert(1)', badFallback),
+        `sw.js unsafe raw+fallback ${badFallback}`,
+      ).toBeUndefined();
+      expect(
+        fcmHarness.sanitizeIconUrl('/icons/logo.svg', badFallback),
+        `fcm sw unsafe fallback ${badFallback}`,
+      ).toBeUndefined();
+      expect(
+        fcmHarness.sanitizeIconUrl('javascript:alert(1)', badFallback),
+        `fcm sw unsafe raw+fallback ${badFallback}`,
+      ).toBeUndefined();
+    }
+
+    expect(swHarness.sanitizeAssetUrl('/icons/ok.png', '/evil.svg')).toBe('/icons/ok.png');
+    expect(swHarness.sanitizeAssetUrl('/icons/bad.svg', '/icons/ok.png')).toBe('/icons/ok.png');
+    expect(fcmHarness.sanitizeIconUrl('/icons/ok.png', '/evil.svg')).toBe('/icons/ok.png');
+    expect(fcmHarness.sanitizeIconUrl('/icons/bad.svg', '/icons/ok.png')).toBe('/icons/ok.png');
+  });
+
+  it('copyable SW templates omit icon and badge keys from showNotification when fallbacks are unsafe', async () => {
+    const nodeRequire = createRequire(import.meta.url);
+    const swUnsafeSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8')
+      .replace('icons/icon-192.png', 'icons/icon-192.svg')
+      .replace('icons/badge-72.png', 'icons/badge-72.svg');
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const swShowNotification = vi.fn(async () => undefined);
+    // eslint-disable-next-line sonarjs/code-eval -- testing template fallback omission in isolated VM sandbox
+    vm.runInNewContext(swUnsafeSource, {
+      self: {
+        location: { origin: 'https://app.example.com' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => swListeners.set(type, fn),
+        registration: { scope: 'https://app.example.com/', showNotification: swShowNotification },
+        clients: { matchAll: async () => [], openWindow: vi.fn(async () => null) },
+      },
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+    const swWaits: Promise<unknown>[] = [];
+    swListeners.get('push')?.({
+      data: {
+        json: () => ({ title: 'Omit', body: 'Body', iconUrl: '/evil.svg', badgeUrl: '/' }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => swWaits.push(p),
+    });
+    await Promise.all(swWaits);
+    const swOpts = swShowNotification.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(swOpts).not.toHaveProperty('icon');
+    expect(swOpts).not.toHaveProperty('badge');
+
+    const fcmUnsafeSource = readFileSync(
+      nodeRequire.resolve('../../templates/firebase-messaging-sw.js'),
+      'utf8',
+    )
+      .replace('icons/icon-192.png', 'icons/icon-192.svg')
+      .replace('icons/badge-72.png', 'icons/badge-72.svg');
+    const fcmShowNotification = vi.fn(async () => undefined);
+    let fcmBgHandler: ((payload: Record<string, unknown>) => Promise<unknown>) | null = null;
+    // eslint-disable-next-line sonarjs/code-eval -- testing template fallback omission in isolated VM sandbox
+    vm.runInNewContext(fcmUnsafeSource, {
+      self: {
+        location: { origin: 'https://app.example.com' },
+        addEventListener: () => undefined,
+        registration: { scope: 'https://app.example.com/', showNotification: fcmShowNotification },
+        clients: { matchAll: async () => [], openWindow: vi.fn(async () => null) },
+      },
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+      importScripts: () => undefined,
+      firebase: {
+        initializeApp: () => undefined,
+        messaging: () => ({
+          onBackgroundMessage: (fn: (payload: Record<string, unknown>) => Promise<unknown>) => {
+            fcmBgHandler = fn;
+          },
+        }),
+      },
+    });
+    await fcmBgHandler!({
+      notification: { title: 'Omit', body: 'Body', icon: '/evil.svg', badge: 'javascript:alert(1)' },
+      data: { clickPath: '/orders/1' },
+    });
+    const fcmOpts = fcmShowNotification.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(fcmOpts).not.toHaveProperty('icon');
+    expect(fcmOpts).not.toHaveProperty('badge');
+  });
+
+  it('sanitizes iconUrl, badgeUrl, and imageUrl before posting ABETA_PUSH_FOREGROUND in attachWebPushHandlers and templates/sw.js', async () => {
+    const swPosted: Array<{ type?: string; payload?: Record<string, unknown> }> = [];
+    const listeners = new Map<string, (e: unknown) => void>();
+    const swSelf: ServiceWorkerScopeLike = {
+      location: { origin: 'https://app.example.com' },
+      registration: {
+        scope: 'https://app.example.com/',
+        showNotification: vi.fn(async () => undefined),
+      },
+      clients: {
+        matchAll: vi.fn(async () => [
+          {
+            url: 'https://app.example.com/inbox',
+            focused: true,
+            visibilityState: 'visible',
+            focus: vi.fn(async () => ({}) as never),
+            postMessage: (msg: unknown) =>
+              swPosted.push(msg as { type?: string; payload?: Record<string, unknown> }),
+          },
+        ]),
+        openWindow: vi.fn(async () => null),
+      },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+    };
+
+    const detach = attachWebPushHandlers(swSelf, { indexedDB: null });
+
+    const unsafeWaits: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Unsafe FG',
+          body: 'Strip unsafe assets',
+          iconUrl: '/icons/evil.svg',
+          badgeUrl: 'javascript:alert(1)',
+          imageUrl: 'http://cdn.example.com/hero.png',
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => unsafeWaits.push(p),
+    });
+    await Promise.all(unsafeWaits);
+
+    const unsafeFgMsg = swPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(unsafeFgMsg?.payload?.title).toBe('Unsafe FG');
+    expect(unsafeFgMsg?.payload).not.toHaveProperty('iconUrl');
+    expect(unsafeFgMsg?.payload).not.toHaveProperty('badgeUrl');
+    expect(unsafeFgMsg?.payload).not.toHaveProperty('imageUrl');
+
+    swPosted.length = 0;
+    const safeWaits: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Safe FG',
+          body: 'Keep raster assets',
+          iconUrl: '/icons/icon-192.png',
+          badgeUrl: 'https://cdn.example.com/icons/badge.webp',
+          imageUrl: 'https://cdn.example.com/banners/promo.png?w=600',
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => safeWaits.push(p),
+    });
+    await Promise.all(safeWaits);
+
+    const safeFgMsg = swPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(safeFgMsg?.payload).toMatchObject({
+      title: 'Safe FG',
+      iconUrl: '/icons/icon-192.png',
+      badgeUrl: 'https://cdn.example.com/icons/badge.webp',
+      imageUrl: 'https://cdn.example.com/banners/promo.png?w=600',
+    });
+    detach();
+
+    // Verify identical foreground relay sanitization in templates/sw.js
+    const tplPosted: Array<{ type?: string; payload?: Record<string, unknown> }> = [];
+    const tplHarness = createSwTemplateHarness('https://app.example.com/', [
+      {
+        url: 'https://app.example.com/inbox',
+        focused: true,
+        visibilityState: 'visible',
+        postMessage: (msg: unknown) =>
+          tplPosted.push(msg as { type?: string; payload?: Record<string, unknown> }),
+      },
+    ]);
+
+    await tplHarness.dispatchPush({
+      title: 'Tpl Unsafe FG',
+      body: 'Body',
+      iconUrl: '/icons/evil.svg',
+      badgeUrl: 'javascript:alert(1)',
+      imageUrl: 'http://cdn.example.com/banner.png',
+    });
+    const tplUnsafeFg = tplPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(tplUnsafeFg?.payload?.title).toBe('Tpl Unsafe FG');
+    expect(tplUnsafeFg?.payload).not.toHaveProperty('iconUrl');
+    expect(tplUnsafeFg?.payload).not.toHaveProperty('badgeUrl');
+    expect(tplUnsafeFg?.payload).not.toHaveProperty('imageUrl');
+
+    tplPosted.length = 0;
+    await tplHarness.dispatchPush({
+      title: 'Tpl Safe FG',
+      body: 'Body',
+      iconUrl: '/icons/icon-192.png',
+      badgeUrl: 'https://cdn.example.com/icons/badge.webp',
+      imageUrl: 'https://cdn.example.com/banners/hero.webp?v=1',
+    });
+    const tplSafeFg = tplPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(tplSafeFg?.payload).toMatchObject({
+      title: 'Tpl Safe FG',
+      iconUrl: '/icons/icon-192.png',
+      badgeUrl: 'https://cdn.example.com/icons/badge.webp',
+      imageUrl: 'https://cdn.example.com/banners/hero.webp?v=1',
+    });
+  });
+
+  it('FcmPushAdapter.onForegroundMessage strips unsafe iconUrl/badgeUrl/imageUrl while preserving safe raster URLs', () => {
+    let capturedCb:
+      | ((raw: {
+          notification?: { title?: string; body?: string; icon?: string; badge?: string; image?: string };
+          data?: Record<string, string>;
+        }) => void)
+      | null = null;
+    const fcm = new FcmPushAdapter({
+      messaging: {},
+      messagingSdk: {
+        getToken: vi.fn(async () => 'fcm-token'),
+        onMessage: (_m, cb) => {
+          capturedCb = cb;
+          return () => {
+            capturedCb = null;
+          };
+        },
+      },
+    });
+
+    const received: PushPayload[] = [];
+    const off = fcm.onForegroundMessage((payload) => received.push(payload));
+
+    capturedCb?.({
+      notification: {
+        title: 'Unsafe FCM',
+        body: 'Blocked assets',
+        icon: '/icons/evil.svg',
+        badge: 'javascript:alert(1)',
+        image: 'http://cdn.example.com/banner.png',
+      },
+      data: {
+        iconUrl: '/icons/a;b.svg/;x=1',
+        badgeUrl: '/',
+        imageUrl: 'https:cdn.example.com/icons/../secret.png?x=://a/b.png',
+      },
+    });
+    expect(received[0]?.title).toBe('Unsafe FCM');
+    expect(received[0]).not.toHaveProperty('iconUrl');
+    expect(received[0]).not.toHaveProperty('badgeUrl');
+    expect(received[0]).not.toHaveProperty('imageUrl');
+
+    capturedCb?.({
+      notification: {
+        title: 'Safe FCM',
+        body: 'Allowed assets',
+        icon: '/icons/icon-192.png',
+        badge: 'https://cdn.example.com/icons/badge.webp',
+        image: 'https://cdn.example.com/banners/hero.png?w=600',
+      },
+    });
+    expect(received[1]).toMatchObject({
+      title: 'Safe FCM',
+      iconUrl: '/icons/icon-192.png',
+      badgeUrl: 'https://cdn.example.com/icons/badge.webp',
+      imageUrl: 'https://cdn.example.com/banners/hero.png?w=600',
+    });
+    off();
   });
 });

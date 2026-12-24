@@ -102,6 +102,25 @@ function buildPushNotificationOptions(
   };
 }
 
+function buildForegroundPushPayload(payload: PushPayload, clickPath: string): PushPayload {
+  const {
+    iconUrl: rawIconUrl,
+    badgeUrl: rawBadgeUrl,
+    imageUrl: rawImageUrl,
+    ...rest
+  } = payload;
+  const iconUrl = sanitizeNotificationAssetUrl(rawIconUrl);
+  const badgeUrl = sanitizeNotificationAssetUrl(rawBadgeUrl);
+  const imageUrl = sanitizeNotificationAssetUrl(rawImageUrl);
+  return {
+    ...rest,
+    clickPath,
+    ...(iconUrl ? { iconUrl } : {}),
+    ...(badgeUrl ? { badgeUrl } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+  };
+}
+
 function createPushHandler(
   swSelf: ServiceWorkerScopeLike,
   options: AttachWebPushHandlersOptions,
@@ -117,6 +136,7 @@ function createPushHandler(
       runtime.scopePath,
     );
     const eventId = payload.notificationId ?? payload.event_id;
+    const foregroundPayload = buildForegroundPushPayload(payload, clickPath);
 
     const work = (async () => {
       const [clients, identity] = await Promise.all([
@@ -136,7 +156,7 @@ function createPushHandler(
           client.postMessage({
             type: runtime.foregroundMessageType,
             scopePath: runtime.scopePath,
-            payload: { ...payload, clickPath },
+            payload: foregroundPayload,
           });
         } catch {
           // ignore closed window clients

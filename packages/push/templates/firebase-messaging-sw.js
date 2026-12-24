@@ -178,15 +178,85 @@ function confineClickPath(candidate, fallbackPath, scopePath) {
   return isUrlWithinScopePath(candidate, scopePath) ? candidate : fallbackPath;
 }
 
+const HTTP_HIERARCHICAL_PREFIX_RE = /^https?:\/\//i;
+const IPV6_HOST_RE = /^\[[0-9a-f:.]+\]$/;
+const HOST_LABEL_RE = /^[a-z0-9-]+$/i;
+const DIGITS_ONLY_RE = /^\d+$/;
+
+function findAuthorityEnd(value, start) {
+  for (let i = start; i < value.length; i += 1) {
+    const ch = value.charCodeAt(i);
+    if (ch === 47 || ch === 63 || ch === 35) {
+      return i;
+    }
+  }
+  return value.length;
+}
+
+function hasValidRawPort(portText) {
+  if (!portText || !DIGITS_ONLY_RE.test(portText)) return false;
+  const portNum = Number(portText);
+  return Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535;
+}
+
+function hasValidRawAuthority(authority) {
+  if (!authority || authority.includes('@')) return false;
+  if (authority.startsWith('[')) {
+    const closeBracket = authority.indexOf(']');
+    if (closeBracket === -1) return false;
+    const rest = authority.slice(closeBracket + 1);
+    if (!rest) return true;
+    return rest.startsWith(':') && hasValidRawPort(rest.slice(1));
+  }
+  const colonIdx = authority.indexOf(':');
+  if (colonIdx === -1) return true;
+  if (colonIdx === 0 || authority.indexOf(':', colonIdx + 1) !== -1) return false;
+  return hasValidRawPort(authority.slice(colonIdx + 1));
+}
+
+function isValidHostname(hostname) {
+  if (!hostname || hostname.length > 253) return false;
+  if (hostname.startsWith('[')) {
+    return IPV6_HOST_RE.test(hostname);
+  }
+  if (hostname.startsWith('.') || hostname.endsWith('.') || hostname.includes('..')) {
+    return false;
+  }
+  for (const label of hostname.split('.')) {
+    if (
+      !label ||
+      label.length > 63 ||
+      label.startsWith('-') ||
+      label.endsWith('-') ||
+      !HOST_LABEL_RE.test(label)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function validateSafeHttpsUrl(raw) {
   const trimmed = cleanRawUrl(raw);
   if (!trimmed) return undefined;
+  const schemeMatch = HTTP_HIERARCHICAL_PREFIX_RE.exec(trimmed);
+  if (!schemeMatch) return undefined;
+  const start = schemeMatch[0].length;
+  const authority = trimmed.slice(start, findAuthorityEnd(trimmed, start));
+  if (!hasValidRawAuthority(authority)) return undefined;
   try {
     const parsed = new URL(trimmed);
     const allowedProtocol =
       parsed.protocol === 'https:' ||
       (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
-    if (!allowedProtocol || parsed.username || parsed.password || parsed.origin === 'null') {
+    if (
+      !allowedProtocol ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port === '0' ||
+      parsed.origin === 'null' ||
+      !isValidHostname(parsed.hostname)
+    ) {
       return undefined;
     }
     return parsed.href;
@@ -228,7 +298,7 @@ function sanitizeClickPath(rawPath, fallbackPath = getScopePath(), scopePath = g
 }
 
 const SVG_ASSET_EXT_RE = /\.svgz?$/i;
-const ASSET_FORMAT_CHAR_RE = /\p{Cf}/u;
+const ASSET_FORMAT_CHAR_RE = /[\p{Cf}\u2028\u2029]/u;
 const MAX_ASSET_DECODE_PASSES = 4;
 
 function isHexDigit(code) {
@@ -248,8 +318,12 @@ function isPercentByteAt(value, idx) {
   );
 }
 
+function hasUnsafeAssetQueryOrFragmentChars(value) {
+  return hasControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value);
+}
+
 function hasUnsafeAssetChars(value) {
-  return hasControlChars(value) || ASSET_FORMAT_CHAR_RE.test(value) || value.includes('\\');
+  return hasUnsafeAssetQueryOrFragmentChars(value) || value.includes('\\');
 }
 
 function stripMatrixParams(segment) {
@@ -312,15 +386,17 @@ function decodeValidPercentRuns(value) {
 function extractRawAssetPathname(raw, isRelative) {
   let start = 0;
   if (!isRelative) {
-    const schemeSep = raw.indexOf('://');
-    if (schemeSep === -1) return null;
-    start = schemeSep + 3;
+    const match = HTTP_HIERARCHICAL_PREFIX_RE.exec(raw);
+    if (!match) return null;
+    start = match[0].length;
   }
   const qIdx = raw.indexOf('?', start);
   const hIdx = raw.indexOf('#', start);
   const end = Math.min(qIdx === -1 ? raw.length : qIdx, hIdx === -1 ? raw.length : hIdx);
   if (isRelative) return raw.slice(0, end);
   const slashIdx = raw.indexOf('/', start);
+  const authorityEnd = slashIdx === -1 || slashIdx >= end ? end : slashIdx;
+  if (raw.slice(start, authorityEnd).includes('@')) return null;
   return slashIdx === -1 || slashIdx >= end ? '/' : raw.slice(slashIdx, end);
 }
 
@@ -335,22 +411,24 @@ function isDisallowedAssetPathname(pathname) {
     if (!trimmed || trimmed === '.') continue;
     const base = stripMatrixParams(trimmed);
     if (base === '..') return true;
-    if (base && base !== '.') {
-      lastBase = base;
+    if (!base || base === '.') {
+      if (SVG_ASSET_EXT_RE.test(trimmed)) return true;
+      continue;
     }
+    lastBase = base;
     lastFull = trimmed;
   }
   return !lastBase || SVG_ASSET_EXT_RE.test(lastBase) || SVG_ASSET_EXT_RE.test(lastFull);
 }
 
-function isSafeRasterAssetPathname(pathname) {
-  if (isDisallowedAssetPathname(pathname)) return false;
-  const decoded = tryDecodeUri(pathname);
+function checkDecodedAssetPart(value, isDisallowed) {
+  if (isDisallowed(value)) return false;
+  const decoded = tryDecodeUri(value);
   if (decoded === null) return false;
   let current = decoded;
   let converged = false;
   for (let pass = 0; pass < MAX_ASSET_DECODE_PASSES; pass += 1) {
-    if (isDisallowedAssetPathname(current)) return false;
+    if (isDisallowed(current)) return false;
     const next = decodeValidPercentRuns(current);
     if (next === current) {
       converged = true;
@@ -358,24 +436,43 @@ function isSafeRasterAssetPathname(pathname) {
     }
     current = next;
   }
-  return converged && !isDisallowedAssetPathname(current);
+  return converged && !isDisallowed(current);
+}
+
+function isSafeRasterAssetPathname(pathname) {
+  return checkDecodedAssetPart(pathname, isDisallowedAssetPathname);
+}
+
+function isSafeAssetQueryOrFragment(part) {
+  return !part || checkDecodedAssetPart(part, hasUnsafeAssetQueryOrFragmentChars);
+}
+
+function sanitizeSingleAssetUrl(raw) {
+  if (typeof raw !== 'string' || !raw || hasUnsafeAssetChars(raw) || /\s/.test(raw)) {
+    return undefined;
+  }
+  const isRelative = raw.startsWith('/');
+  const rawPathname = extractRawAssetPathname(raw, isRelative);
+  if (!rawPathname || !isSafeRasterAssetPathname(rawPathname)) return undefined;
+  const candidate = isRelative ? normalizeRelativePath(raw, null) : validateSafeHttpsUrl(raw);
+  if (!candidate) return undefined;
+  try {
+    const parsed = isRelative ? new URL(candidate, SENTINEL_ORIGIN) : new URL(candidate);
+    if (
+      !isSafeRasterAssetPathname(parsed.pathname) ||
+      !isSafeAssetQueryOrFragment(parsed.search) ||
+      !isSafeAssetQueryOrFragment(parsed.hash)
+    ) {
+      return undefined;
+    }
+    return candidate;
+  } catch {
+    return undefined;
+  }
 }
 
 function sanitizeIconUrl(rawIcon, fallbackUrl) {
-  if (typeof rawIcon !== 'string' || !rawIcon || hasUnsafeAssetChars(rawIcon) || /\s/.test(rawIcon)) {
-    return fallbackUrl;
-  }
-  const isRelative = rawIcon.startsWith('/');
-  const rawPathname = extractRawAssetPathname(rawIcon, isRelative);
-  if (!rawPathname || !isSafeRasterAssetPathname(rawPathname)) return fallbackUrl;
-  const candidate = isRelative ? normalizeRelativePath(rawIcon, null) : validateSafeHttpsUrl(rawIcon);
-  if (!candidate) return fallbackUrl;
-  try {
-    const parsed = isRelative ? new URL(candidate, SENTINEL_ORIGIN) : new URL(candidate);
-    return isSafeRasterAssetPathname(parsed.pathname) ? candidate : fallbackUrl;
-  } catch {
-    return fallbackUrl;
-  }
+  return sanitizeSingleAssetUrl(rawIcon) ?? sanitizeSingleAssetUrl(fallbackUrl);
 }
 
 function normalizeApiOrigin(raw) {
@@ -610,8 +707,8 @@ messaging.onBackgroundMessage((payload) => {
 
   const showPromise = self.registration.showNotification(title, {
     body,
-    icon,
-    badge,
+    ...(icon ? { icon } : {}),
+    ...(badge ? { badge } : {}),
     data: { clickPath, ...(eventId ? { eventId } : {}) },
   });
 

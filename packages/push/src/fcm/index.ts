@@ -1,3 +1,4 @@
+import { sanitizeNotificationAssetUrl } from '../sw/scope-security';
 import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
@@ -17,7 +18,7 @@ export interface FirebaseMessagingLike {
   onMessage?: (
     messaging: unknown,
     next: (payload: {
-      notification?: { title?: string; body?: string; icon?: string; image?: string };
+      notification?: { title?: string; body?: string; icon?: string; badge?: string; image?: string };
       data?: Record<string, string>;
       fcmOptions?: { link?: string };
     }) => void,
@@ -153,8 +154,15 @@ export class FcmPushAdapter implements PushAdapter {
       const clickPath = raw.data?.['clickPath'] ?? raw.data?.['click_path'] ?? raw.fcmOptions?.link;
       const notificationId = raw.data?.['notificationId'] ?? raw.data?.['event_id'];
       const category = raw.data?.['category'];
-      const iconUrl = raw.notification?.icon;
-      const imageUrl = raw.notification?.image;
+      const iconUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.icon) ??
+        sanitizeNotificationAssetUrl(raw.data?.['iconUrl']);
+      const badgeUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.badge) ??
+        sanitizeNotificationAssetUrl(raw.data?.['badgeUrl']);
+      const imageUrl =
+        sanitizeNotificationAssetUrl(raw.notification?.image) ??
+        sanitizeNotificationAssetUrl(raw.data?.['imageUrl']);
       listener({
         title: raw.notification?.title ?? raw.data?.['title'] ?? 'New Notification',
         body: raw.notification?.body ?? raw.data?.['body'] ?? '',
@@ -162,6 +170,7 @@ export class FcmPushAdapter implements PushAdapter {
         ...(category ? { category } : {}),
         ...(clickPath ? { clickPath } : {}),
         ...(iconUrl ? { iconUrl } : {}),
+        ...(badgeUrl ? { badgeUrl } : {}),
         ...(imageUrl ? { imageUrl } : {}),
         ...(raw.data ? { data: raw.data } : {}),
       });
