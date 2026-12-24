@@ -485,8 +485,11 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
       safeOAuthRedirectUrl("https://eu.auth.provider.org/callback", allowed)
     ).toBe("https://eu.auth.provider.org/callback");
     expect(
-      safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM./login", allowed)
-    ).toBe("https://accounts.example.com./login");
+      safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM/login", allowed)
+    ).toBe("https://accounts.example.com/login");
+    // Leading/trailing dot hostnames are rejected so they cannot bypass exact-host origin pinning
+    expect(safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM./login", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://.accounts.example.com/login", allowed)).toBeNull();
 
     // Rejects lookalike hosts, suffix spoofing, empty allowlist, non-HTTPS
     expect(safeOAuthRedirectUrl("https://evil-accounts.example.com/auth", allowed)).toBeNull();
@@ -538,6 +541,54 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(safeOAuthRedirectUrl("https://evil.com/cb", ["com"])).toBeNull();
     expect(safeOAuthRedirectUrl("https://foo.bar/cb", ["foo..bar"])).toBeNull();
     expect(safeOAuthRedirectUrl("https://example.com/cb", ["user@example.com"])).toBeNull();
+
+    // Strict exact-host pinning (allowSubdomains: false) & default-port pinning (allowNonDefaultPort: false)
+    expect(
+      safeOAuthRedirectUrl("https://auth.provider.org/callback", allowed, {
+        allowSubdomains: false,
+      })
+    ).toBe("https://auth.provider.org/callback");
+    expect(
+      safeOAuthRedirectUrl("https://eu.auth.provider.org/callback", allowed, {
+        allowSubdomains: false,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com:8443/callback", allowed)
+    ).toBe("https://accounts.example.com:8443/callback");
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com:8443/callback", allowed, {
+        allowNonDefaultPort: false,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com:443/callback", allowed, {
+        allowNonDefaultPort: false,
+      })
+    ).toBe("https://accounts.example.com/callback");
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com:80/callback", allowed, {
+        allowNonDefaultPort: false,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("http://localhost:3000/callback", ["localhost"], {
+        allowLocalhostHttp: true,
+        allowNonDefaultPort: false,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("http://localhost:80/callback", ["localhost"], {
+        allowLocalhostHttp: true,
+        allowNonDefaultPort: false,
+      })
+    ).toBe("http://localhost/callback");
+    expect(
+      safeOAuthRedirectUrl("https://eu.auth.provider.org:8443/cb", allowed, {
+        allowSubdomains: false,
+        allowNonDefaultPort: false,
+      })
+    ).toBeNull();
   });
 
   it("runs downloadCsv with BOM and defers object URL revocation for Safari/Firefox", () => {

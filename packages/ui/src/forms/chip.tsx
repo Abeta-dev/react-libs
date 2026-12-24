@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export const chipVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center gap-1.5 rounded-full border font-medium transition-colors focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -153,7 +153,7 @@ function RemovableChip({
           aria-pressed={hasToggle ? selected : undefined}
           onClick={onPrimaryClick}
           onKeyDown={(event) => handleRemoveKeyDown(event, disabled, onRemove)}
-          className="inline-flex items-center gap-1.5 rounded-full py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-full py-0.5 text-left focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChipContent icon={icon}>{children}</ChipContent>
         </button>
@@ -173,7 +173,7 @@ function RemovableChip({
         }}
         onKeyDown={(event) => handleRemoveKeyDown(event, disabled, onRemove)}
         className={cn(
-          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors after:absolute after:-inset-y-2 after:-right-2 after:left-0 after:content-[''] sm:after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors after:absolute after:-inset-y-2 after:-right-2 after:left-0 after:content-[''] sm:after:inset-0 focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring",
           size === "touch" ? "h-9 w-9" : "h-7 w-7 sm:h-6 sm:w-6",
           selected ? "hover:bg-primary-foreground/20" : "hover:bg-foreground/10"
         )}

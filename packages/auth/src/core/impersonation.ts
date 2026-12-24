@@ -49,7 +49,7 @@ export interface ImpersonationClaim {
   expiresAt?: number | undefined;
 }
 
-const MILLISECOND_THRESHOLD = 1_000_000_000_000;
+const SECONDS_CUTOFF = 10_000_000_000;
 const RFC3339_DATE_TIME_PREFIX_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/i;
 const RFC3339_OFFSET_SUFFIX_RE = /^(?:Z|[+-]\d{2}:\d{2})$/i;
 
@@ -91,7 +91,7 @@ function toEpochMs(value: unknown): number | undefined {
     if (!Number.isFinite(parsed)) {
       return undefined;
     }
-    return parsed <= 0 ? 0 : Math.trunc(parsed);
+    return parsed < SECONDS_CUTOFF ? 0 : Math.trunc(parsed);
   }
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return undefined;
@@ -99,7 +99,8 @@ function toEpochMs(value: unknown): number | undefined {
   if (value <= 0) {
     return 0;
   }
-  return value < MILLISECOND_THRESHOLD ? Math.trunc(value * 1000) : Math.trunc(value);
+  const ms = value < SECONDS_CUTOFF ? Math.trunc(value * 1000) : Math.trunc(value);
+  return ms < SECONDS_CUTOFF ? 0 : ms;
 }
 
 function resolveImpersonationMode(rawMode: unknown): ImpersonationMode {
@@ -202,7 +203,7 @@ export function isImpersonationExpired(
     return false;
   }
   const expMs = toEpochMs(claim.expiresAt);
-  if (expMs === undefined) {
+  if (expMs === undefined || expMs <= 0) {
     return true;
   }
   const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
@@ -221,7 +222,7 @@ export function getImpersonationRemainingMs(
     return undefined;
   }
   const expMs = toEpochMs(claim.expiresAt);
-  if (expMs === undefined) {
+  if (expMs === undefined || expMs <= 0) {
     return 0;
   }
   const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();

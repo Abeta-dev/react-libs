@@ -15,7 +15,7 @@ const Textarea = React.forwardRef<
         // Smooth border/ring colour transition on focus
         "transition-colors duration-150",
         "placeholder:text-muted-foreground",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-1 focus-visible:ring-ring",
         "disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
         className
       )}

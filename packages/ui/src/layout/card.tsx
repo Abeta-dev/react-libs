@@ -2,20 +2,59 @@ import * as React from "react"
 
 import { cn } from "../lib/utils"
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-xl border bg-card text-card-foreground shadow",
-      className
-    )}
-    {...props}
-  />
-))
-Card.displayName = "Card"
+export type CardElement =
+  | "div"
+  | "section"
+  | "article"
+  | "aside"
+  | "main"
+  | "header"
+  | "footer"
+
+export interface CardProps extends React.HTMLAttributes<HTMLElement> {
+  /** Semantic HTML landmark element rendered by the card (default: `"div"`). */
+  as?: CardElement | undefined
+}
+
+export interface CardComponent {
+  (
+    props: CardProps & {
+      as?: "div" | undefined
+      ref?: React.Ref<HTMLDivElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: CardProps & {
+      as: Exclude<CardElement, "div">
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: CardProps & {
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  displayName?: string | undefined
+}
+
+const CardImpl = React.forwardRef<HTMLElement, CardProps>(
+  ({ as = "div", className, ...props }, ref) => {
+    const Comp = as
+    return (
+      <Comp
+        ref={ref as React.Ref<HTMLDivElement>}
+        className={cn(
+          "rounded-xl border bg-card text-card-foreground shadow",
+          className
+        )}
+        {...props}
+      />
+    )
+  }
+)
+CardImpl.displayName = "Card"
+
+const Card = CardImpl as unknown as CardComponent
 
 const CardHeader = React.forwardRef<
   HTMLDivElement,
@@ -90,7 +129,9 @@ const CardFooter = React.forwardRef<
 CardFooter.displayName = "CardFooter"
 
 export interface StandardCardProps
-  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
+  extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
+  /** Semantic HTML landmark element rendered by the card (default: `"div"`). */
+  as?: CardElement | undefined
   title: React.ReactNode
   description?: React.ReactNode | undefined
   badge?: React.ReactNode | undefined
@@ -102,9 +143,31 @@ export interface StandardCardProps
   footerClassName?: string | undefined
 }
 
-const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
+export interface StandardCardComponent {
+  (
+    props: StandardCardProps & {
+      as?: "div" | undefined
+      ref?: React.Ref<HTMLDivElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: StandardCardProps & {
+      as: Exclude<CardElement, "div">
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: StandardCardProps & {
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  displayName?: string | undefined
+}
+
+const StandardCardImpl = React.forwardRef<HTMLElement, StandardCardProps>(
   (
     {
+      as,
       className,
       title,
       description,
@@ -119,7 +182,7 @@ const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
     },
     ref
   ) => (
-    <Card ref={ref} className={className} {...props}>
+    <Card as={as} ref={ref} className={className} {...props}>
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +224,9 @@ const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
     </Card>
   )
 )
-StandardCard.displayName = "StandardCard"
+StandardCardImpl.displayName = "StandardCard"
+
+const StandardCard = StandardCardImpl as unknown as StandardCardComponent
 
 export {
   Card,

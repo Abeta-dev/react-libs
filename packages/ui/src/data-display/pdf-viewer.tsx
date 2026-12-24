@@ -7,34 +7,17 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import {
   configurePdfWorker,
-  isSafePdfUrl,
   PdfCanvasDocument,
-  PdfErrorState,
   PdfLoadingState,
   PdfViewerFrame,
   type PdfCanvasViewerProps,
   type PdfRendererAdapter,
 } from "./pdf-canvas-viewer";
+import { resolveSharedPdfEngine } from "./pdf-controls";
 
 export * from "./pdf-canvas-viewer";
 
 export type PdfViewerProps = PdfCanvasViewerProps;
-
-function UnsafePdfUrlGuard({
-  title,
-  message,
-  onError,
-}: {
-  title: string;
-  message: string;
-  onError: (err: Error) => void;
-}) {
-  React.useEffect(() => {
-    onError(new Error(message));
-  }, [message, onError]);
-
-  return <PdfErrorState title={title} message={message} />;
-}
 
 /**
  * CSP-safe, sandboxed PDF viewer supporting:
@@ -49,6 +32,7 @@ function UnsafePdfUrlGuard({
 export function PdfViewer({
   workerSrc,
   pdfjsLib,
+  isLoadingEngine = false,
   rendererAdapter,
   ...props
 }: PdfViewerProps) {
@@ -58,30 +42,22 @@ export function PdfViewer({
   const [readyWorkerSrc, setReadyWorkerSrc] = React.useState<string>("");
 
   React.useEffect(() => {
-    if (!trimmedWorkerSrc) return;
+    if (!trimmedWorkerSrc || (isLoadingEngine && !pdfjsLib)) return;
     configurePdfWorker(rawWorkerSrc, targetPdfjs);
     setReadyWorkerSrc(rawWorkerSrc);
-  }, [rawWorkerSrc, trimmedWorkerSrc, targetPdfjs]);
+  }, [isLoadingEngine, pdfjsLib, rawWorkerSrc, trimmedWorkerSrc, targetPdfjs]);
 
   const isWorkerReady = !trimmedWorkerSrc || readyWorkerSrc === rawWorkerSrc;
 
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {
-      if (rendererAdapter) {
-        return rendererAdapter(engineProps);
-      }
-      if (pdfjsLib) {
-        return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
-      }
-      if (typeof engineProps.file === "string" && !isSafePdfUrl(engineProps.file)) {
-        return (
-          <UnsafePdfUrlGuard
-            title={engineProps.labels.errorTitle}
-            message={engineProps.labels.unsafeUrlMessage}
-            onError={engineProps.onLoadError}
-          />
-        );
-      }
+      const shared = resolveSharedPdfEngine(engineProps, {
+        hasPdfjsLib: Boolean(pdfjsLib),
+        isLoadingEngine,
+        renderAdapter: rendererAdapter ? () => rendererAdapter(engineProps) : undefined,
+        renderCanvasDocument: () => <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib!} />,
+      });
+      if (shared !== undefined) return shared;
       if (!isWorkerReady) {
         return <PdfLoadingState label={engineProps.labels.loading} />;
       }
@@ -109,7 +85,7 @@ export function PdfViewer({
         </Document>
       );
     },
-    [pdfjsLib, rendererAdapter, isWorkerReady]
+    [pdfjsLib, isLoadingEngine, rendererAdapter, isWorkerReady]
   );
 
   return (
