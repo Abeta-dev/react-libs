@@ -131,7 +131,7 @@ function formatTrimmedNumber(value: number, maxDecimals: number): string {
     return String(Math.round(value));
   }
   const fixed = value.toFixed(maxDecimals);
-  if (!fixed.includes(".")) {
+  if (!fixed.includes(".") || fixed.includes("e") || fixed.includes("E")) {
     return fixed;
   }
   let end = fixed.length;

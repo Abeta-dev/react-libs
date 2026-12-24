@@ -551,5 +551,101 @@ describe('ImpersonationBanner', () => {
     expect(nonConflictingTokens).toContain('text-foreground');
     expect(nonConflictingTokens).toContain('bg-warning/15');
     expect(nonConflictingTokens).toContain('hover:bg-muted');
+
+    // Tailwind v4 arbitrary/CSS-var tokens with colons inside [] / () properly suppress conflicting defaults
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        placement="bottom"
+        nowMs={1_799_999_000_000}
+        className="bg-[color:var(--danger)] text-[color:var(--fg)] text-[length:14px] border-[color:var(--bdr)] rounded-(--radius)"
+      />
+    );
+    const arbTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(arbTokens).toContain('bg-[color:var(--danger)]');
+    expect(arbTokens).toContain('text-[color:var(--fg)]');
+    expect(arbTokens).toContain('text-[length:14px]');
+    expect(arbTokens).toContain('border-[color:var(--bdr)]');
+    expect(arbTokens).toContain('rounded-(--radius)');
+    expect(arbTokens).not.toContain('bg-warning/15');
+    expect(arbTokens).not.toContain('text-foreground');
+    expect(arbTokens).not.toContain('text-sm');
+    expect(arbTokens).not.toContain('border-warning/40');
+    expect(arbTokens).not.toContain('rounded-xl');
+
+    // Tailwind v4 text-(length:--fs) suppresses text-sm while preserving text-foreground
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={1_799_999_000_000}
+        className="text-(length:--fs)"
+      />
+    );
+    const parenLenTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(parenLenTokens).toContain('text-(length:--fs)');
+    expect(parenLenTokens).not.toContain('text-sm');
+    expect(parenLenTokens).toContain('text-foreground');
+
+    // Non-color utilities (text-shadow-*, text-[.875rem], border-1/border-3/border-b-1, bg-none/bg-size-*/bg-position-*, arbitrary variant)
+    // must NEVER false-positive as color overrides
+    rerender(
+      <ImpersonationBanner
+        claim={readOnlyClaim}
+        nowMs={1_799_999_000_000}
+        className="text-shadow-sm text-[.875rem] border-1 border-3 border-b-1 bg-none bg-size-[16px] bg-position-[center_top] [&>p]:text-red-500"
+      />
+    );
+    const nonColorTokens = screen.getByRole('region').className.split(/\s+/);
+    expect(nonColorTokens).not.toContain('text-sm'); // text-[.875rem] overrides font-size only
+    expect(nonColorTokens).toContain('text-foreground');
+    expect(nonColorTokens).toContain('border-warning/40');
+    expect(nonColorTokens).toContain('bg-warning/15');
+  });
+
+  it('resets onExpired guard when session returns to active and normalizes -0 vs 0', () => {
+    const onExpired = vi.fn();
+    const exp = 1_800_000_000_000;
+    const activeClaim: ImpersonationClaim = {
+      actorId: 'ops_reset',
+      subjectId: 'usr_reset',
+      mode: 'read_only',
+      expiresAt: exp,
+    };
+
+    const { rerender } = render(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp + 1_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    // Session transitions back to active (e.g. clock / claim update) -> resets guard
+    rerender(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp - 5_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    // Subsequent expiry fires onExpired again
+    rerender(
+      <ImpersonationBanner claim={activeClaim} nowMs={exp + 2_000} onExpired={onExpired} />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(2);
+
+    // -0 and +0 normalize identically without double-firing
+    onExpired.mockClear();
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...activeClaim, expiresAt: -0 }}
+        nowMs={exp}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    rerender(
+      <ImpersonationBanner
+        claim={{ ...activeClaim, expiresAt: 0 }}
+        nowMs={exp}
+        onExpired={onExpired}
+      />
+    );
+    expect(onExpired).toHaveBeenCalledTimes(1);
   });
 });

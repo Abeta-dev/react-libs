@@ -485,8 +485,11 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
       safeOAuthRedirectUrl("https://eu.auth.provider.org/callback", allowed)
     ).toBe("https://eu.auth.provider.org/callback");
     expect(
-      safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM./login", allowed)
-    ).toBe("https://accounts.example.com./login");
+      safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM/login", allowed)
+    ).toBe("https://accounts.example.com/login");
+    // Leading/trailing dot hostnames are rejected so they cannot bypass exact-host origin pinning
+    expect(safeOAuthRedirectUrl("https://ACCOUNTS.EXAMPLE.COM./login", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://.accounts.example.com/login", allowed)).toBeNull();
 
     // Rejects lookalike hosts, suffix spoofing, empty allowlist, non-HTTPS
     expect(safeOAuthRedirectUrl("https://evil-accounts.example.com/auth", allowed)).toBeNull();

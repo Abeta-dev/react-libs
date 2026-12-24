@@ -927,7 +927,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 1020,
+          "symbolCount": 1021,
           "symbols": [
             "AccessibleTabBar",
             "AccessibleTabBarMobileLayout",
@@ -1667,6 +1667,7 @@
             "Spinner",
             "StandalonePaginationProps",
             "StandardCard",
+            "StandardCardComponent",
             "StandardCardProps",
             "StatGrid",
             "StatGridProps",
@@ -2916,7 +2917,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 12,
+          "symbolCount": 13,
           "symbols": [
             "Card",
             "CardComponent",
@@ -2929,6 +2930,7 @@
             "CardSeparator",
             "CardTitle",
             "StandardCard",
+            "StandardCardComponent",
             "StandardCardProps"
           ]
         },

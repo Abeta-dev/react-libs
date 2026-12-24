@@ -346,6 +346,9 @@ export function safeOAuthRedirectUrl(
     if (parsed.username || parsed.password) {
       return null;
     }
+    if (parsed.hostname.startsWith(".") || parsed.hostname.endsWith(".")) {
+      return null;
+    }
     const hostname = normalizeAllowedHost(parsed.hostname);
     if (!hostname) {
       return null;

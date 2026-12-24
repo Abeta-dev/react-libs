@@ -183,6 +183,12 @@ const BUDGETS = [
     maxGzipKb: 1.5,
   },
   {
+    file: 'packages/auth/dist/impersonation-banner.js',
+    label: '@abeta.dev/auth/impersonation-banner (ESM)',
+    maxRawKb: 22,
+    maxGzipKb: 6.5,
+  },
+  {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
     maxRawKb: 710,

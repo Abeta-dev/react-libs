@@ -138,7 +138,7 @@ function ColumnVisibilityMenu<TData>({
                 setColsOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="mt-2 flex min-h-9 sm:min-h-7 w-full items-center justify-center gap-1.5 rounded border-t border-border pt-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
             >
               <RotateCcw aria-hidden="true" className="h-3 w-3" />
               <span>{labels.resetLayout}</span>
@@ -192,7 +192,7 @@ function ToolbarLeadingSection({
             onChange={(e) => onGlobalFilterChange(e.target.value)}
             placeholder={labels.searchPlaceholder}
             aria-label={labels.searchAriaLabel}
-            className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 sm:h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-sm sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
       ) : null}
@@ -292,6 +292,20 @@ export function SheetToolbar<TData>({
   labels,
 }: SheetToolbarProps<TData>) {
   const showCopy = enableCopy ?? enableExport;
+  const showColumnVisibility = enableColumnVisibility && toggleableColumns.length > 0;
+  const hasLeadingContent = Boolean(toolbarLeft) || enableSearch || selectedCount > 0;
+  const hasTrailingContent =
+    enableDensityToggle || showColumnVisibility || showCopy || enableExport || Boolean(toolbarEnd);
+  const hasVisibleToolbar = hasLeadingContent || hasTrailingContent;
+
+  if (!hasVisibleToolbar) {
+    return (
+      <span className={cn("sr-only")} role="status" aria-live="polite">
+        {copiedFeedback ? labels.copiedTsv : ""}
+      </span>
+    );
+  }
+
   const nextDensity: SheetDensity = density === "compact" ? "comfortable" : "compact";
   const densityLabel = density === "compact" ? labels.densityCompact : labels.densityComfortable;
   const exportScope = selectedCount > 0 ? "selected" : "all";
@@ -321,7 +335,8 @@ export function SheetToolbar<TData>({
           <button
             type="button"
             onClick={() => onDensityChange(nextDensity)}
-            aria-label={labels.densityToggleAriaLabel}
+            aria-label={`${labels.densityToggleAriaLabel}: ${densityLabel}`}
+            aria-pressed={density === "compact"}
             data-density={density}
             className={btnClass}
           >
@@ -330,7 +345,7 @@ export function SheetToolbar<TData>({
           </button>
         ) : null}
 
-        {enableColumnVisibility && toggleableColumns.length > 0 ? (
+        {showColumnVisibility ? (
           <ColumnVisibilityMenu
             toggleableColumns={toggleableColumns}
             hasLayoutOverrides={hasLayoutOverrides}

@@ -11,6 +11,7 @@ import {
   buildAndroidIntentBreakoutUrl,
   normalizeDecodedDates,
   createServerClockOffsetTracker,
+  safeOAuthRedirectUrl,
   type ChunkRecoveryStorageLike,
   type VersionCacheStorageLike,
   type CacheStorageLike,
@@ -2073,5 +2074,130 @@ describe("SSR-Safe SPA Hooks (@abeta.dev/core/hooks)", () => {
     clearBtn.blur();
     fireEvent.keyDown(window, { key: "Enter" });
     expect(selected).toEqual([0, 1]);
+  });
+
+  it("useTableKeyboardNav skips window Enter onSelect on nested ARIA widgets, open dialogs/drawers, Shift+Enter, key repeat, and clamps empty-table setActiveIndex", () => {
+    const selected: number[] = [];
+
+    function HardenedWindowEnter({
+      rows,
+      drawerOpen = false,
+    }: {
+      rows: string[];
+      drawerOpen?: boolean;
+    }) {
+      const nav = useTableKeyboardNav({
+        rowCount: rows.length,
+        initialIndex: 0,
+        listenOnWindow: true,
+        drawerOpen,
+        onSelect: (idx) => selected.push(idx),
+      });
+
+      return (
+        <div>
+          <span data-testid="hardened-idx">{nav.activeIndex}</span>
+          <button type="button" onClick={() => nav.setActiveIndex(5)}>
+            Jump Out Of Bounds
+          </button>
+          <div role="treeitem" aria-selected="false" tabIndex={0}>Tree Item</div>
+          <div role="listbox" tabIndex={0}>Listbox</div>
+          <div role="menu" tabIndex={0}>Menu</div>
+          <div role="menuitemcheckbox" aria-checked="false" tabIndex={0}>Menu Check</div>
+          <div role="menuitemradio" aria-checked="false" tabIndex={0}>Menu Radio</div>
+          <map name="demo-map">
+            <area href="#region" alt="Map Region" />
+          </map>
+          <dialog open data-testid="native-dialog">
+            <div tabIndex={-1} data-testid="native-dialog-body">Native Dialog Content</div>
+          </dialog>
+          <div role="dialog" aria-label="Modal Dialog">
+            <div tabIndex={-1} data-testid="aria-dialog-body">ARIA Dialog Content</div>
+          </div>
+          <div role="alertdialog" aria-label="Confirm Dialog">
+            <div tabIndex={-1} data-testid="alert-dialog-body">Alert Dialog Content</div>
+          </div>
+          <div role="list">
+            {rows.map((label, idx) => (
+              <div key={label} role="listitem" {...nav.getRowProps(idx)}>
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Empty table: setActiveIndex(5) clamps to -1 and stays -1 when rows arrive later
+    const { rerender } = render(<HardenedWindowEnter rows={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Jump Out Of Bounds" }));
+    expect(screen.getByTestId("hardened-idx")).toHaveTextContent("-1");
+    rerender(<HardenedWindowEnter rows={["R0", "R1"]} />);
+    expect(screen.getByTestId("hardened-idx")).toHaveTextContent("-1");
+
+    // Engage row 0
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("hardened-idx")).toHaveTextContent("0");
+
+    // Shift+Enter and repeat Enter must not trigger onSelect
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(window, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(window, { key: "Enter", repeat: true });
+    expect(selected).toEqual([]);
+
+    // drawerOpen=true blocks window Enter onSelect
+    rerender(<HardenedWindowEnter rows={["R0", "R1"]} drawerOpen />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(selected).toEqual([]);
+    rerender(<HardenedWindowEnter rows={["R0", "R1"]} drawerOpen={false} />);
+
+    // Nested ARIA interactive widgets & area[href] must not be hijacked
+    const interactiveTargets = [
+      screen.getByRole("treeitem"),
+      screen.getByRole("listbox"),
+      screen.getByRole("menu"),
+      screen.getByRole("menuitemcheckbox"),
+      screen.getByRole("menuitemradio"),
+      screen.getByAltText("Map Region"),
+    ];
+    for (const el of interactiveTargets) {
+      el.focus();
+      fireEvent.keyDown(el, { key: "Enter" });
+    }
+    expect(selected).toEqual([]);
+
+    // Focus/target inside open <dialog>, [role=dialog], or [role=alertdialog] must not trigger onSelect
+    for (const testId of ["native-dialog-body", "aria-dialog-body", "alert-dialog-body"]) {
+      const dialogNode = screen.getByTestId(testId);
+      dialogNode.focus();
+      fireEvent.keyDown(dialogNode, { key: "Enter" });
+      fireEvent.keyDown(window, { key: "Enter" });
+    }
+    expect(selected).toEqual([]);
+
+    // Outside dialogs/widgets, plain Enter triggers onSelect once
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(selected).toEqual([0]);
+  });
+
+  it("safeOAuthRedirectUrl rejects leading and trailing dot hostnames to preserve exact-host pinning", () => {
+    const allowed = ["accounts.example.com", "auth.provider.org"];
+    expect(safeOAuthRedirectUrl("https://accounts.example.com/callback", allowed)).toBe(
+      "https://accounts.example.com/callback"
+    );
+    expect(safeOAuthRedirectUrl("https://.accounts.example.com/callback", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com./callback", allowed)).toBeNull();
+    expect(safeOAuthRedirectUrl("https://accounts.example.com../callback", allowed)).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://accounts.example.com./callback", allowed, {
+        allowSubdomains: false,
+      })
+    ).toBeNull();
+    expect(
+      safeOAuthRedirectUrl("https://.auth.provider.org/callback", allowed, {
+        allowSubdomains: false,
+      })
+    ).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   PdfPaginationBar,
   PdfRenderErrorBoundary,
   PdfToolbar,
+  resolveSharedPdfEngine,
 } from "./pdf-controls";
 import {
   resolvePdfViewerLabels,
@@ -197,7 +198,9 @@ export interface PdfCanvasViewerProps {
 }
 
 function roundZoomScale(value: number): number {
-  return Math.round(value * 10) / 10;
+  if (!Number.isFinite(value) || value <= 0) return 1.0;
+  const rounded = Math.round(value * 10) / 10;
+  return rounded <= 0 ? 0.1 : rounded;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -443,13 +446,13 @@ export function PdfCanvasViewer({
 }: PdfCanvasViewerProps) {
   const renderEngine = React.useCallback<PdfRendererAdapter>(
     (engineProps) => {
-      if (rendererAdapter) return rendererAdapter(engineProps);
-      if (pdfjsLib) {
-        return <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib} />;
-      }
-      if (isLoadingEngine) {
-        return <PdfLoadingState label={engineProps.labels.loading} />;
-      }
+      const shared = resolveSharedPdfEngine(engineProps, {
+        hasPdfjsLib: Boolean(pdfjsLib),
+        isLoadingEngine,
+        renderAdapter: rendererAdapter ? () => rendererAdapter(engineProps) : undefined,
+        renderCanvasDocument: () => <PdfCanvasDocument {...engineProps} pdfjsLib={pdfjsLib!} />,
+      });
+      if (shared !== undefined) return shared;
       return (
         <PdfErrorState
           title={engineProps.labels.notConfiguredTitle}

@@ -7,8 +7,11 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Added
 - Added optional `space?: boolean` (default `true` for 100% backward compatibility) on `FormatInrCompactOptions` / `formatInrCompact` so callers can emit compact currency strings without a separator space (e.g. `formatInrCompact(35_000, { space: false })` → `"₹35K"`).
+
+### Fixed
+- Guarded `formatTrimmedNumber` in `formatInrCompact` against stripping trailing zeros from scientific-notation exponents on extreme finite magnitudes (e.g. `1.2e107` → `"₹1.2e+100 Cr"`).
 
 ## [0.39.1] - 2026-12-24
 

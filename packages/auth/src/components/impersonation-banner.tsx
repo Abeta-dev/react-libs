@@ -9,10 +9,12 @@ import {
   type ImpersonationMode,
 } from '../core/impersonation';
 import { SpinnerIcon } from '../icons/spinner-icon';
+import {
+  buildBannerClassName,
+  type ImpersonationBannerPlacement,
+} from './banner-class-merge';
 
-export type { ImpersonationClaim, ImpersonationMode };
-
-export type ImpersonationBannerPlacement = 'top' | 'bottom' | 'inline';
+export type { ImpersonationClaim, ImpersonationMode, ImpersonationBannerPlacement };
 
 export interface ImpersonationBannerLabels {
   /** Accessible landmark label for `role="region"`. Default: `"Active impersonation session"`. */
@@ -81,205 +83,9 @@ function formatDefaultRemainingTime(remainingMs: number): string {
   return mins > 0 ? `${hours}h ${mins}m left` : `${hours}h left`;
 }
 
-const TEXT_SIZE_TOKENS = new Set([
-  'text-xs',
-  'text-sm',
-  'text-base',
-  'text-lg',
-  'text-xl',
-  'text-2xl',
-  'text-3xl',
-  'text-4xl',
-  'text-5xl',
-  'text-6xl',
-  'text-7xl',
-  'text-8xl',
-  'text-9xl',
-]);
-
-const TEXT_NON_COLOR_TOKENS = new Set([
-  'text-left',
-  'text-center',
-  'text-right',
-  'text-justify',
-  'text-start',
-  'text-end',
-  'text-wrap',
-  'text-nowrap',
-  'text-balance',
-  'text-pretty',
-  'text-ellipsis',
-  'text-clip',
-]);
-
-const BG_NON_COLOR_EXACT = new Set([
-  'bg-auto',
-  'bg-cover',
-  'bg-contain',
-  'bg-fixed',
-  'bg-local',
-  'bg-scroll',
-  'bg-no-repeat',
-  'bg-repeat',
-  'bg-repeat-x',
-  'bg-repeat-y',
-  'bg-repeat-round',
-  'bg-repeat-space',
-  'bg-bottom',
-  'bg-center',
-  'bg-left',
-  'bg-left-bottom',
-  'bg-left-top',
-  'bg-right',
-  'bg-right-bottom',
-  'bg-right-top',
-  'bg-top',
-]);
-
-const BG_NON_COLOR_PREFIXES = ['bg-clip-', 'bg-origin-', 'bg-blend-'];
-
-const BORDER_NON_COLOR_EXACT = new Set([
-  'border',
-  'border-0',
-  'border-2',
-  'border-4',
-  'border-8',
-  'border-x',
-  'border-y',
-  'border-t',
-  'border-r',
-  'border-b',
-  'border-l',
-  'border-s',
-  'border-e',
-  'border-solid',
-  'border-dashed',
-  'border-dotted',
-  'border-double',
-  'border-hidden',
-  'border-none',
-  'border-collapse',
-  'border-separate',
-]);
-
-const ROUNDED_ALL_EXACT = new Set([
-  'rounded',
-  'rounded-none',
-  'rounded-xs',
-  'rounded-sm',
-  'rounded-md',
-  'rounded-lg',
-  'rounded-xl',
-  'rounded-2xl',
-  'rounded-3xl',
-  'rounded-4xl',
-  'rounded-full',
-]);
-
-interface CallerClassOverrides {
-  hasBg: boolean;
-  hasTextColor: boolean;
-  hasTextSize: boolean;
-  hasBorderColor: boolean;
-  hasRounded: boolean;
-}
-
-function stripImportantModifier(token: string): string {
-  let cleaned = token;
-  if (cleaned.startsWith('!')) cleaned = cleaned.slice(1);
-  if (cleaned.endsWith('!')) cleaned = cleaned.slice(0, -1);
-  return cleaned;
-}
-
-function isTextSizeToken(token: string): boolean {
-  const base = token.split('/')[0] ?? token;
-  return TEXT_SIZE_TOKENS.has(base) || token.startsWith('text-[length:') || /^text-\[\d/.test(token);
-}
-
-function isTextColorToken(token: string): boolean {
-  return (
-    token.startsWith('text-') &&
-    !TEXT_NON_COLOR_TOKENS.has(token) &&
-    !isTextSizeToken(token)
-  );
-}
-
-function isBgColorToken(token: string): boolean {
-  return (
-    token.startsWith('bg-') &&
-    !BG_NON_COLOR_EXACT.has(token) &&
-    !BG_NON_COLOR_PREFIXES.some((prefix) => token.startsWith(prefix))
-  );
-}
-
-function isBorderColorToken(token: string): boolean {
-  if (
-    !token.startsWith('border-') ||
-    BORDER_NON_COLOR_EXACT.has(token) ||
-    token.startsWith('border-spacing')
-  ) {
-    return false;
-  }
-  return !/^border-(?:[xytrblse]-)?(?:0|2|4|8|\[length:|\[\d)/.test(token);
-}
-
-function isRoundedAllToken(token: string): boolean {
-  return ROUNDED_ALL_EXACT.has(token) || token.startsWith('rounded-[');
-}
-
-function detectCallerClassOverrides(className: string | undefined): CallerClassOverrides {
-  const overrides: CallerClassOverrides = {
-    hasBg: false,
-    hasTextColor: false,
-    hasTextSize: false,
-    hasBorderColor: false,
-    hasRounded: false,
-  };
-  if (!className) return overrides;
-
-  for (const raw of className.split(/\s+/)) {
-    if (!raw || raw.includes(':')) continue;
-    const token = stripImportantModifier(raw);
-    if (!token) continue;
-    if (isBgColorToken(token)) overrides.hasBg = true;
-    else if (isTextSizeToken(token)) overrides.hasTextSize = true;
-    else if (isTextColorToken(token)) overrides.hasTextColor = true;
-    else if (isBorderColorToken(token)) overrides.hasBorderColor = true;
-    else if (isRoundedAllToken(token)) overrides.hasRounded = true;
-  }
-  return overrides;
-}
-
-function getPlacementClass(placement: ImpersonationBannerPlacement, omitRounded: boolean): string {
-  switch (placement) {
-    case 'top':
-      return 'sticky top-0 z-50 border-b';
-    case 'bottom':
-      return clsx(
-        'fixed inset-x-4 bottom-4 z-50 border shadow-lg sm:inset-x-auto sm:left-1/2 sm:max-w-3xl sm:-translate-x-1/2',
-        !omitRounded && 'rounded-xl'
-      );
-    case 'inline':
-    default:
-      return 'border-b';
-  }
-}
-
-function buildBannerClassName(
-  placement: ImpersonationBannerPlacement,
-  isFullAccess: boolean,
-  className: string | undefined
-): string {
-  const overrides = detectCallerClassOverrides(className);
-  return clsx(
-    'flex flex-col gap-2 px-4 py-2',
-    !overrides.hasTextSize && 'text-sm',
-    !overrides.hasTextColor && 'text-foreground',
-    getPlacementClass(placement, overrides.hasRounded),
-    !overrides.hasBorderColor && (isFullAccess ? 'border-destructive/40' : 'border-warning/40'),
-    !overrides.hasBg && (isFullAccess ? 'bg-destructive/10' : 'bg-warning/15'),
-    className
-  );
+function normalizeExpiryKey(value: number): number {
+  if (!Number.isFinite(value)) return Number.NaN;
+  return Object.is(value, -0) ? 0 : value;
 }
 
 function useImpersonationClock(
@@ -350,9 +156,10 @@ function useImpersonationClock(
 
   React.useEffect(() => {
     if (!isExpired || expiresAt === undefined) {
+      expiredNotifiedForRef.current = { notified: false, value: undefined };
       return;
     }
-    const normalizedExpiry = Number.isFinite(expiresAt) ? expiresAt : Number.NaN;
+    const normalizedExpiry = normalizeExpiryKey(expiresAt);
     if (
       !expiredNotifiedForRef.current.notified ||
       !Object.is(expiredNotifiedForRef.current.value, normalizedExpiry)
@@ -484,6 +291,128 @@ function ImpersonationExitButton({
   );
 }
 
+function useImpersonationExit(
+  onExit: (() => void | Promise<void>) | undefined,
+  isExiting: boolean
+): { busy: boolean; handleExitClick: () => void } {
+  const [pendingExit, setPendingExit] = React.useState(false);
+  const inFlightRef = React.useRef(false);
+  const isMountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const busy = isExiting || pendingExit;
+
+  const handleExit = React.useCallback(async () => {
+    if (!onExit || busy || inFlightRef.current) {
+      return;
+    }
+    inFlightRef.current = true;
+    setPendingExit(true);
+    try {
+      await onExit();
+    } catch {
+      // Prevent unhandled click-handler rejections; callers manage error feedback.
+    } finally {
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setPendingExit(false);
+      }
+    }
+  }, [busy, onExit]);
+
+  const handleExitClick = React.useCallback(() => {
+    void handleExit();
+  }, [handleExit]);
+
+  return { busy, handleExitClick };
+}
+
+interface ImpersonationBannerSummaryProps {
+  isFullAccess: boolean;
+  isExpired: boolean;
+  remainingMs: number | undefined;
+  showCountdown: boolean;
+  showActor: boolean;
+  reason: string | undefined;
+  copy: ResolvedBannerCopy;
+}
+
+function ImpersonationBannerSummary({
+  isFullAccess,
+  isExpired,
+  remainingMs,
+  showCountdown,
+  showActor,
+  reason,
+  copy,
+}: ImpersonationBannerSummaryProps) {
+  const showRemaining = showCountdown && !isExpired && remainingMs !== undefined;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <ImpersonationShieldIcon isFullAccess={isFullAccess} />
+
+      <span
+        data-slot="impersonation-mode-badge"
+        className={clsx(
+          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide',
+          isFullAccess
+            ? 'bg-destructive text-destructive-foreground'
+            : 'bg-warning text-warning-foreground'
+        )}
+      >
+        {copy.modeLabel}
+      </span>
+
+      {isExpired ? (
+        <span
+          data-slot="impersonation-expired-badge"
+          role="status"
+          aria-live="polite"
+          className="inline-flex items-center rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground"
+        >
+          {copy.expiredLabel}
+        </span>
+      ) : null}
+
+      {showRemaining ? (
+        <span
+          data-slot="impersonation-countdown"
+          className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground"
+        >
+          {copy.formatRemaining(remainingMs)}
+        </span>
+      ) : null}
+
+      <p className="leading-snug">
+        {copy.impersonatingPrefix}{' '}
+        <strong className="font-semibold" data-slot="impersonation-subject">
+          {copy.displaySubject}
+        </strong>
+        {showActor && copy.actorText.trim().length > 0 ? (
+          <>
+            {' '}
+            <span className="opacity-80" data-slot="impersonation-actor">
+              {copy.actorText}
+            </span>
+          </>
+        ) : null}
+      </p>
+
+      {reason ? (
+        <p className="text-xs opacity-80" data-slot="impersonation-reason">
+          {copy.reasonPrefix} {reason}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Non-dismissible WCAG 2.2 AA impersonation status banner displaying the acting
  * operator, target subject, read-only vs. full-access badge, live expiry countdown,
@@ -512,16 +441,7 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
     },
     ref
   ) {
-    const [pendingExit, setPendingExit] = React.useState(false);
-    const inFlightRef = React.useRef(false);
-    const isMountedRef = React.useRef(true);
-    React.useEffect(() => {
-      isMountedRef.current = true;
-      return () => {
-        isMountedRef.current = false;
-      };
-    }, []);
-    const busy = isExiting || pendingExit;
+    const { busy, handleExitClick } = useImpersonationExit(onExit, isExiting);
     const { isExpired, remainingMs } = useImpersonationClock(claim, nowMs, onExpired);
     const isFullAccess = claim.mode === 'full';
     const copy = resolveBannerCopy({
@@ -534,30 +454,6 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
       exitLabel,
       labels,
     });
-
-    const handleExit = React.useCallback(async () => {
-      if (!onExit || busy || inFlightRef.current) {
-        return;
-      }
-      inFlightRef.current = true;
-      setPendingExit(true);
-      try {
-        await onExit();
-      } catch {
-        // Prevent unhandled click-handler rejections; callers manage error feedback.
-      } finally {
-        inFlightRef.current = false;
-        if (isMountedRef.current) {
-          setPendingExit(false);
-        }
-      }
-    }, [busy, onExit]);
-
-    const handleExitClick = React.useCallback(() => {
-      void handleExit();
-    }, [handleExit]);
-
-    const showRemaining = showCountdown && !isExpired && remainingMs !== undefined;
 
     return (
       <div
@@ -572,62 +468,15 @@ export const ImpersonationBanner = React.forwardRef<HTMLDivElement, Impersonatio
         {...rest}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <ImpersonationShieldIcon isFullAccess={isFullAccess} />
-
-            <span
-              data-slot="impersonation-mode-badge"
-              className={clsx(
-                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide',
-                isFullAccess
-                  ? 'bg-destructive text-destructive-foreground'
-                  : 'bg-warning text-warning-foreground'
-              )}
-            >
-              {copy.modeLabel}
-            </span>
-
-            {isExpired ? (
-              <span
-                data-slot="impersonation-expired-badge"
-                role="status"
-                aria-live="polite"
-                className="inline-flex items-center rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground"
-              >
-                {copy.expiredLabel}
-              </span>
-            ) : null}
-
-            {showRemaining ? (
-              <span
-                data-slot="impersonation-countdown"
-                className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground"
-              >
-                {copy.formatRemaining(remainingMs)}
-              </span>
-            ) : null}
-
-            <p className="leading-snug">
-              {copy.impersonatingPrefix}{' '}
-              <strong className="font-semibold" data-slot="impersonation-subject">
-                {copy.displaySubject}
-              </strong>
-              {showActor && copy.actorText.trim().length > 0 ? (
-                <>
-                  {' '}
-                  <span className="opacity-80" data-slot="impersonation-actor">
-                    {copy.actorText}
-                  </span>
-                </>
-              ) : null}
-            </p>
-
-            {claim.reason ? (
-              <p className="text-xs opacity-80" data-slot="impersonation-reason">
-                {copy.reasonPrefix} {claim.reason}
-              </p>
-            ) : null}
-          </div>
+          <ImpersonationBannerSummary
+            isFullAccess={isFullAccess}
+            isExpired={isExpired}
+            remainingMs={remainingMs}
+            showCountdown={showCountdown}
+            showActor={showActor}
+            reason={claim.reason}
+            copy={copy}
+          />
 
           {onExit ? (
             <ImpersonationExitButton

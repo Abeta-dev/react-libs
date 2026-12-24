@@ -12,12 +12,16 @@ export interface InputProps extends React.ComponentProps<"input"> {
 }
 
 function isRenderableAdornment(value: React.ReactNode): boolean {
-  return (
-    value !== undefined &&
-    value !== null &&
-    typeof value !== "boolean" &&
-    value !== ""
-  )
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return false
+  }
+  if (typeof value === "string") {
+    return value.trim().length > 0
+  }
+  if (Array.isArray(value)) {
+    return value.some(isRenderableAdornment)
+  }
+  return true
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -56,7 +60,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <div
         data-slot="input-adorned-wrapper"
         className={cn(
-          "flex h-11 sm:h-9 w-full items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:focus-within:ring-destructive",
+          "flex h-11 sm:h-9 w-full items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring has-[:read-only]:focus-within:ring-0 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:focus-within:ring-destructive",
           className
         )}
       >

@@ -29,7 +29,9 @@ export interface UseTableKeyboardNavOptions {
   disabled?: boolean | undefined;
   /**
    * Attach a global `window` `keydown` shortcut listener for `j`/`k` row navigation,
-   * `/` to focus `searchInputRef`, and `ArrowLeft`/`ArrowRight` stepping when `drawerOpen === true`.
+   * `/` to focus `searchInputRef`, `Enter` to invoke `onSelect` when `activeIndex >= 0`
+   * (skipped when `drawerOpen === true`, inside open dialogs or interactive controls, or on
+   * `Shift+Enter` / key repeat), and `ArrowLeft`/`ArrowRight` stepping when `drawerOpen === true`.
    * Ignores events while focus is inside `<input>`, `<textarea>`, `<select>`, `[contenteditable]`,
    * or ARIA editable/slider/combobox controls.
    * Default: `false`.
@@ -104,17 +106,26 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 const NESTED_INTERACTIVE_SELECTOR =
-  "a[href],button,input,select,textarea,summary,[contenteditable=''],[contenteditable='true'],[contenteditable='plaintext-only'],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='option'],[role='treeitem'],[role='listbox'],[role='menu']," +
+  "a[href],area[href],button,input,select,textarea,summary,[contenteditable=''],[contenteditable='true'],[contenteditable='plaintext-only'],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio'],[role='option'],[role='treeitem'],[role='listbox'],[role='menu']," +
   ARIA_INPUT_WIDGET_SELECTOR;
 
 const INTERACTIVE_ENTER_SELECTOR =
-  "a[href],button,summary,[role='button'],[role='link'],[role='tab'],[role='menuitem'],[role='option'],[role='checkbox'],[role='switch'],[role='radio']";
+  "a[href],area[href],button,summary,[role='button'],[role='link'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio'],[role='option'],[role='checkbox'],[role='switch'],[role='radio'],[role='treeitem'],[role='listbox'],[role='menu']";
+
+const DIALOG_OVERLAY_SELECTOR = "dialog[open],[role='dialog'],[role='alertdialog']";
 
 function isInteractiveEnterTarget(target: EventTarget | null): boolean {
   if (!target || typeof target !== "object" || !("closest" in target)) {
     return false;
   }
   return Boolean((target as HTMLElement).closest(INTERACTIVE_ENTER_SELECTOR));
+}
+
+function isInsideDialogOverlay(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object" || !("closest" in target)) {
+    return false;
+  }
+  return Boolean((target as HTMLElement).closest(DIALOG_OVERLAY_SELECTOR));
 }
 
 function isNestedInteractiveElement(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
@@ -296,13 +307,22 @@ function handleWindowDrawerKey(event: KeyboardEvent, cur: NavRuntimeState): bool
 }
 
 function handleWindowEnterKey(event: KeyboardEvent, cur: NavRuntimeState): void {
+  if (cur.drawerOpen || event.shiftKey || event.repeat) return;
   const canSelect =
     cur.rowCount > 0 &&
     cur.activeIndex >= 0 &&
     cur.activeIndex < cur.rowCount &&
     Boolean(cur.onSelect);
-  if (!canSelect || isInteractiveEnterTarget(event.target)) return;
-  if (typeof document !== "undefined" && isInteractiveEnterTarget(document.activeElement)) return;
+  if (!canSelect || isInteractiveEnterTarget(event.target) || isInsideDialogOverlay(event.target)) {
+    return;
+  }
+  if (
+    typeof document !== "undefined" &&
+    (isInteractiveEnterTarget(document.activeElement) ||
+      isInsideDialogOverlay(document.activeElement))
+  ) {
+    return;
+  }
   event.preventDefault();
   cur.onSelect?.(cur.activeIndex, event);
 }
@@ -411,7 +431,7 @@ function useNavActiveIndexState(
   const setActiveIndex = React.useCallback(
     (next: number) => {
       const clamped = clampRowIndex(next, safeRowCount);
-      if (!isControlled) setUncontrolledIndex(normalizeStoredIndex(next, safeRowCount));
+      if (!isControlled) setUncontrolledIndex(clamped);
       onActiveIndexChange?.(clamped);
     },
     [isControlled, onActiveIndexChange, safeRowCount]

@@ -91,7 +91,7 @@ function toEpochMs(value: unknown): number | undefined {
     if (!Number.isFinite(parsed)) {
       return undefined;
     }
-    return parsed <= 0 ? 0 : Math.trunc(parsed);
+    return parsed < SECONDS_CUTOFF ? 0 : Math.trunc(parsed);
   }
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return undefined;
@@ -99,7 +99,8 @@ function toEpochMs(value: unknown): number | undefined {
   if (value <= 0) {
     return 0;
   }
-  return value < SECONDS_CUTOFF ? Math.trunc(value * 1000) : Math.trunc(value);
+  const ms = value < SECONDS_CUTOFF ? Math.trunc(value * 1000) : Math.trunc(value);
+  return ms < SECONDS_CUTOFF ? 0 : ms;
 }
 
 function resolveImpersonationMode(rawMode: unknown): ImpersonationMode {

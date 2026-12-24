@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1879,
-    "edges": 3003,
+    "nodes": 1880,
+    "edges": 3005,
     "ragChunks": 154,
     "deprecations": 7,
     "adrs": 7,
@@ -3175,7 +3175,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 1020
+      "symbolCount": 1021
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/ui:AccessibleTabBar",
@@ -7687,6 +7687,15 @@
       "rscSafe": false
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
+      "type": "Symbol",
+      "name": "StandardCardComponent",
+      "package": "@abeta.dev/ui",
+      "importPath": "@abeta.dev/ui",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/ui:StatGrid",
       "type": "Symbol",
       "name": "StatGrid",
@@ -10925,7 +10934,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 12
+      "symbolCount": 13
     },
     {
       "id": "urn:abeta:subpath:@abeta.dev/ui/badge",
@@ -22979,6 +22988,11 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui",
       "target": "urn:abeta:symbol:@abeta.dev/ui:StatGrid",
       "relation": "exports_symbol"
     },
@@ -26792,6 +26806,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/ui/card",
       "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCard",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/ui/card",
+      "target": "urn:abeta:symbol:@abeta.dev/ui:StandardCardComponent",
       "relation": "exports_symbol"
     },
     {

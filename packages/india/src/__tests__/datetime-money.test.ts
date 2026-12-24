@@ -155,6 +155,9 @@ describe("@abeta.dev/india — IST date, exact-paise INR & statutory helpers", (
       expect(formatInrCompact(750, { space: false })).toBe("₹750");
       expect(formatInrCompact(12_500_000, { locale: "hi-IN", space: false })).toBe("₹1.25करोड़");
       expect(formatInrCompact(999.999, { decimals: 2, space: false })).toBe("₹1K");
+      // Extreme finite magnitudes serialized in scientific notation must never corrupt exponents
+      expect(formatInrCompact(1.2e107)).toBe("₹1.2e+100 Cr");
+      expect(formatInrCompact(1.2e107, { space: false })).toBe("₹1.2e+100Cr");
     });
   });
 

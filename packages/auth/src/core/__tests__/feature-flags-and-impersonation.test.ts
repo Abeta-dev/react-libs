@@ -317,5 +317,31 @@ describe("RFC 8693 impersonation claim utilities", () => {
     });
     expect(zeroExpClaim?.expiresAt).toBe(0);
     expect(isImpersonationExpired(zeroExpClaim, nowMs)).toBe(true);
+
+    // Idempotency guard: 1970 timestamps whose ms value is < 1e10 MUST clamp to 0 so
+    // calling toEpochMs(claim.expiresAt) a second time never re-scales them into years 2027-2286
+    const march1970Claim = parseImpersonationClaim({
+      sub: "usr_1970_rfc",
+      act: { sub: "ops_1970_rfc", expires_at: "1970-03-01T00:00:00Z" },
+    });
+    expect(march1970Claim?.expiresAt).toBe(0);
+    expect(isImpersonationExpired(march1970Claim, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(march1970Claim, nowMs)).toBe(0);
+
+    const feb1970SecondsClaim = parseImpersonationClaim({
+      sub: "usr_1970_sec",
+      act: { sub: "ops_1970_sec", exp: 5_000_000 },
+    });
+    expect(feb1970SecondsClaim?.expiresAt).toBe(0);
+    expect(isImpersonationExpired(feb1970SecondsClaim, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(feb1970SecondsClaim, nowMs)).toBe(0);
+
+    const preCutoffSecondsClaim = parseImpersonationClaim({
+      sub: "usr_1970_pre_cutoff",
+      act: { sub: "ops_1970_pre_cutoff", exp: 9_999_999 },
+    });
+    expect(preCutoffSecondsClaim?.expiresAt).toBe(0);
+    expect(isImpersonationExpired(preCutoffSecondsClaim, nowMs)).toBe(true);
+    expect(getImpersonationRemainingMs(preCutoffSecondsClaim, nowMs)).toBe(0);
   });
 });

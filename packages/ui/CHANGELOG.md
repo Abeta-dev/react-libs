@@ -7,13 +7,19 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- **`InfoTip` (`@abeta.dev/ui/info-tip`):** Added optional `portal?: boolean` (default `false`) with fixed viewport positioning, automatic edge flipping, and `scroll`/`resize` tracking to avoid clipping inside scrolling `<Sheet>` / `overflow-y-auto` ancestors; upgraded `Escape` dismissal to capture-phase with `stopPropagation()` so parent overlays stay open; guarded `relatedTarget` containment with `instanceof Node`; and avoided unconditional trigger `.focus()` on `Escape`.
-- **`Card` (`@abeta.dev/ui/card`):** Added optional semantic landmark `as?: "div" | "section" | "article" | "aside" | "main" | "header" | "footer"` (default `"div"`) on `Card` (`CardElement`, `CardProps`, `CardComponent`) and `StandardCard`.
-- **`Input` (`@abeta.dev/ui/input`):** Normalized empty string `""` and boolean `unitPrefix`/`unitSuffix` values so empty adornments render a bare `<input>` without an empty wrapper.
+### Added
+- **`InfoTip` (`@abeta.dev/ui/info-tip`):** Added optional `portal?: boolean` (default `false`) with fixed viewport positioning, automatic edge flipping, `ResizeObserver` / `content` re-measurement, and passive rAF-coalesced `scroll`/`resize` tracking to prevent clipping inside scrolling `<Sheet>` / `overflow-y-auto` ancestors.
+- **`Card` (`@abeta.dev/ui/card`):** Added optional semantic landmark `as?: "div" | "section" | "article" | "aside" | "main" | "header" | "footer"` (default `"div"`) on `Card` (`CardElement`, `CardProps`, `CardComponent`) and `StandardCard` (`StandardCardComponent`).
 - **`DataSheet` (`@abeta.dev/ui/data-sheet`):** Added independent optional `enableCopy?: boolean` (defaults to `enableExport`) and `enableDensityToggle?: boolean` (defaults to `true`) toolbar toggles on `DataSheet` and `SheetToolbar`.
 - **`PdfCanvasViewer` & `PdfViewer` (`@abeta.dev/ui/pdf-canvas`, `@abeta.dev/ui/pdf`):** Added optional `isLoadingEngine?: boolean` (default `false`) so dynamic `pdfjs-dist` imports render `PdfLoadingState` instead of flashing the not-configured error state.
-- **WCAG 2.2 Forced-Colors Focus Outlines:** Replaced bare `focus-visible:outline-none` / `focus:outline-none` / `outline-none` with `focus-visible:outline-2 focus-visible:outline-transparent` across `Button`, `Badge`, `Chip`, `Switch`, `InfoTip`, `Input`, `Textarea`, `AccessibleTabBar`, and `RangeSlider`.
+
+### Fixed
+- **`InfoTip` (`@abeta.dev/ui/info-tip`):** Gated dismissal and `useTipPointerGuard` on `tipVisible` and `shouldPortal` (fixing portaled `defaultOpen` and live `portal` toggles); listened for `Escape` on `window` capture with `stopImmediatePropagation()` and separate-modal pass-through (coordinating cleanly with `useFocusTrap`); widened hover bridges to `12px` (`h-3`/`w-3`, WCAG 1.4.13); added pre-layout `visibility: hidden` to eliminate `(0, 0)` flash; dismissed portaled tips when triggers scroll out of the viewport; removed redundant bubble `onBlur`; and checked `ownerDocument?.defaultView?.Node`.
+- **`StandardCard` (`@abeta.dev/ui/card`):** Mirrored `CardComponent` with polymorphic `StandardCardComponent` so non-div landmark refs (e.g. `<StandardCard as="section" ref={sectionRef} />`) typecheck without casts.
+- **`Input` (`@abeta.dev/ui/input`):** Normalized empty, whitespace-only, boolean, and recursive array `unitPrefix`/`unitSuffix` values so empty adornments render a bare `<input>`, and added `has-[:read-only]:focus-within:ring-0` on adorned wrappers.
+- **`DataSheet` (`@abeta.dev/ui/data-sheet`):** Omitted the visual `SheetToolbar` wrapper (keeping the `sr-only` live region mounted) when all toolbar controls are disabled, exposed `aria-pressed` and the visible density name on the density toggle button (WCAG 2.5.3), and simplified `hasTopErrorState`.
+- **`PdfCanvasViewer` & `PdfViewer` (`@abeta.dev/ui/pdf-canvas`, `@abeta.dev/ui/pdf`):** Prevented `PdfViewer` from mutating `react-pdf`'s global singleton `workerSrc` while `isLoadingEngine` is `true` without `pdfjsLib`, validated `isSafePdfUrl` upfront before showing `isLoadingEngine` loading state, and clamped non-finite / non-positive scales in `roundZoomScale`.
+- **WCAG 2.2 Forced-Colors Focus Outlines:** Replaced bare `focus-visible:outline-none` / `focus:outline-none` / `outline-none` with `focus-visible:outline-2 focus-visible:outline-transparent` across `Button`, `Badge` (`focus-visible:ring-2`), `Chip`, `Switch`, `InfoTip`, `Input`, `Textarea`, `AccessibleTabBar`, `SheetToolbar` search & reset buttons, and PDF toolbar/pagination controls, while keeping `outline-none` on `RangeSlider`'s hidden `<input type="range">` so only the visible thumbs render forced-colors outlines (`outline-offset-2`).
 
 ## [0.39.1] - 2026-12-24
 

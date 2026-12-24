@@ -38,3 +38,4 @@ npm install qrcode
 - Pass `upiId` (NOT `payeeVpa`) to `generateUpiPayUri` and `UpiQrCard`.
 - `validateGSTIN` returns `undefined` on success (form-validator convention), whereas `validateUpiId` returns `{ isValid: boolean, error?: string }`.
 - Never import `@abeta.dev/india/react` inside React Server Components or Node-only workers; keep pure server logic on `@abeta.dev/india`.
+- **Upcoming ergonomics *(unreleased / next minor)***: `formatInrCompact` accepts `{ space?: boolean }` (default `true`; `false` emits `"₹35K"`) and preserves scientific-notation exponents on extreme magnitudes.

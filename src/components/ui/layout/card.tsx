@@ -10,6 +10,7 @@ import {
   type CardComponent,
   type CardElement,
   type CardProps,
+  type StandardCardComponent,
   type StandardCardProps,
 } from "../../../../packages/ui/src/layout/card";
 
@@ -30,5 +31,6 @@ export {
   type CardComponent,
   type CardElement,
   type CardProps,
+  type StandardCardComponent,
   type StandardCardProps,
 };

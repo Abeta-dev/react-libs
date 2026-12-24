@@ -530,9 +530,8 @@ function useDataSheetController<TData>(props: DataSheetProps<TData>) {
   };
 }
 
-function hasTopErrorState(loading: boolean, error: DataSheetProps<unknown>["error"]): boolean {
+function hasTopErrorState(error: DataSheetProps<unknown>["error"]): boolean {
   return (
-    !loading &&
     error !== undefined &&
     error !== null &&
     error !== false &&
@@ -582,7 +581,7 @@ export function DataSheet<TData>(props: DataSheetProps<TData>) {
   const toggleableColumns = ctrl.table
     .getAllLeafColumns()
     .filter((c) => c.getCanHide() && c.id !== SELECT_COLUMN_ID);
-  const showFooterIdle = !loading && !hasTopErrorState(loading, error);
+  const showFooterIdle = !loading && !hasTopErrorState(error);
 
   return (
     <div

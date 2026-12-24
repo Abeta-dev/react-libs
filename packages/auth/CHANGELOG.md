@@ -8,9 +8,9 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Fixed `toEpochMs` seconds cutoff (`< 1e10`, covering Unix seconds through year 2286) in `impersonation.ts` so pre-2001 millisecond timestamps (`>= 1e10`, e.g. `Date.parse("1980-01-01T00:00:00Z")`) are never multiplied by `1000`, and enforced fail-closed expiry on non-finite or `<= 0` timestamps.
-- Guarded `useImpersonationClock`'s `onExpired` notification ref with `Object.is` + `Number.isFinite` so `NaN` `expiresAt` never re-fires `onExpired` on subsequent renders.
-- Added zero-dependency conflict-avoiding surface, text, border, and radius class merging on `ImpersonationBanner` so caller `className` overrides (e.g. `bg-danger text-white rounded-full`) win cleanly without Tailwind `!` modifiers, and switched the exit button to forced-colors-safe `focus-visible:outline-2 focus-visible:outline-transparent`.
+- Made `toEpochMs` idempotent (`< 1e10` cutoff, clamping parsed/converted ms results `< 1e10` to `0`) in `impersonation.ts` so pre-2001 millisecond timestamps (`>= 1e10`) evaluate accurately as expired, 1970 timestamps can never be double-scaled into future years, and non-finite / `<= 0` timestamps fail closed.
+- Reset `useImpersonationClock`'s `onExpired` notification ref when `isExpired` returns to `false` while normalizing `-0`/`0` and non-finite expiries via `Object.is` so `NaN` / `-0` never double-fire.
+- Extracted zero-dependency bracket/paren-aware Tailwind v4 class merging into `banner-class-merge.ts` for `ImpersonationBanner` (supporting arbitrary/CSS-var overrides without false-positiving `text-shadow-*`, `text-[.875rem]`, `border-1`/`border-3`/`border-b-1`, or `bg-none`/`bg-size-*`/`bg-position-*`), switched the exit button to forced-colors-safe `focus-visible:outline-2 focus-visible:outline-transparent`, and added a bundle size gate for `packages/auth/dist/impersonation-banner.js`.
 
 ## [0.39.1] - 2026-12-24
 

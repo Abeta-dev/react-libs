@@ -10,6 +10,7 @@ import {
   CardSeparator,
   CardFooter,
   StandardCard,
+  type StandardCardComponent,
 } from '../card';
 
 describe('Card component suite', () => {
@@ -80,6 +81,9 @@ describe('Card component suite', () => {
 
   it('supports semantic HTML landmark elements via the optional as prop', () => {
     const sectionRef = React.createRef<HTMLElement>();
+    const standardSectionRef = React.createRef<HTMLElement>();
+    const standardComponentTypeCheck: StandardCardComponent = StandardCard;
+    expect(standardComponentTypeCheck).toBe(StandardCard);
     const landmarks = ['div', 'section', 'article', 'aside', 'main', 'header', 'footer'] as const;
 
     render(
@@ -95,6 +99,14 @@ describe('Card component suite', () => {
         <StandardCard as="article" title="Article Card" data-testid="standard-article">
           Article body
         </StandardCard>
+        <StandardCard
+          as="section"
+          ref={standardSectionRef}
+          title="Section Card"
+          data-testid="standard-section"
+        >
+          Section body
+        </StandardCard>
       </div>
     );
 
@@ -103,5 +115,6 @@ describe('Card component suite', () => {
     }
     expect(sectionRef.current?.tagName).toBe('SECTION');
     expect(screen.getByTestId('standard-article').tagName).toBe('ARTICLE');
+    expect(standardSectionRef.current?.tagName).toBe('SECTION');
   });
 });

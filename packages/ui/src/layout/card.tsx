@@ -143,7 +143,28 @@ export interface StandardCardProps
   footerClassName?: string | undefined
 }
 
-const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
+export interface StandardCardComponent {
+  (
+    props: StandardCardProps & {
+      as?: "div" | undefined
+      ref?: React.Ref<HTMLDivElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: StandardCardProps & {
+      as: Exclude<CardElement, "div">
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  (
+    props: StandardCardProps & {
+      ref?: React.Ref<HTMLElement> | undefined
+    }
+  ): React.ReactElement | null
+  displayName?: string | undefined
+}
+
+const StandardCardImpl = React.forwardRef<HTMLElement, StandardCardProps>(
   (
     {
       as,
@@ -161,7 +182,7 @@ const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
     },
     ref
   ) => (
-    <Card as={as} ref={ref as React.Ref<HTMLElement>} className={className} {...props}>
+    <Card as={as} ref={ref} className={className} {...props}>
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +224,9 @@ const StandardCard = React.forwardRef<HTMLDivElement, StandardCardProps>(
     </Card>
   )
 )
-StandardCard.displayName = "StandardCard"
+StandardCardImpl.displayName = "StandardCard"
+
+const StandardCard = StandardCardImpl as unknown as StandardCardComponent
 
 export {
   Card,
