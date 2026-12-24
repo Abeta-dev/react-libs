@@ -316,8 +316,9 @@ function normalizeApiBaseUrl(raw) {
   }
 }
 
-const SVG_ASSET_EXT_RE = /\.svgz?$/i;
+const SVG_ASSET_EXT_RE = /\.svgz?[\s.]*$/i;
 const ASSET_FORMAT_CHAR_RE = /[\p{Cf}\u2028\u2029]/u;
+const ASSET_SEGMENT_DELIM_RE = /[;?#]/;
 const MAX_ASSET_DECODE_PASSES = 4;
 
 function isHexDigit(code) {
@@ -346,8 +347,8 @@ function hasUnsafeAssetChars(value) {
 }
 
 function stripMatrixParams(segment) {
-  const semiIdx = segment.indexOf(';');
-  return (semiIdx === -1 ? segment : segment.slice(0, semiIdx)).trim();
+  const delimIdx = segment.search(ASSET_SEGMENT_DELIM_RE);
+  return (delimIdx === -1 ? segment : segment.slice(0, delimIdx)).trim();
 }
 
 function tryDecodeUri(value) {
@@ -458,8 +459,28 @@ function checkDecodedAssetPart(value, isDisallowed) {
   return converged && !isDisallowed(current);
 }
 
+function isDisallowedRawSegmentCandidate(candidate) {
+  const trimmed = candidate.trim();
+  if (!trimmed) return false;
+  const base = stripMatrixParams(trimmed);
+  return base === '..' || SVG_ASSET_EXT_RE.test(base) || SVG_ASSET_EXT_RE.test(trimmed);
+}
+
+function hasSafeRawAssetSegments(pathname) {
+  for (const rawSegment of pathname.split('/')) {
+    if (!rawSegment) continue;
+    if (!checkDecodedAssetPart(rawSegment, isDisallowedRawSegmentCandidate)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isSafeRasterAssetPathname(pathname) {
-  return checkDecodedAssetPart(pathname, isDisallowedAssetPathname);
+  return (
+    checkDecodedAssetPart(pathname, isDisallowedAssetPathname) &&
+    hasSafeRawAssetSegments(pathname)
+  );
 }
 
 function isSafeAssetQueryOrFragment(part) {
@@ -760,22 +781,36 @@ function buildNotificationActions(rawActions, defaultClickPath, scopePath) {
   return { actionMap, swActions };
 }
 
-function buildForegroundPayload(payload, clickPath) {
-  const {
-    iconUrl: rawIconUrl,
-    badgeUrl: rawBadgeUrl,
-    imageUrl: rawImageUrl,
-    ...rest
-  } = payload;
-  const iconUrl = sanitizeSingleAssetUrl(rawIconUrl);
-  const badgeUrl = sanitizeSingleAssetUrl(rawBadgeUrl);
-  const imageUrl = sanitizeSingleAssetUrl(rawImageUrl);
+function buildForegroundActions(swActions, actionMap, fallbackClickPath) {
+  return swActions.map((act) => {
+    const desc = Object.getOwnPropertyDescriptor(actionMap, act.action);
+    const safeClickPath = typeof desc?.value === 'string' ? desc.value : fallbackClickPath;
+    return {
+      action: act.action,
+      title: act.title,
+      clickPath: safeClickPath,
+    };
+  });
+}
+
+function buildForegroundPayload(payload, clickPath, swActions, actionMap) {
+  const rest = { ...payload };
+  delete rest.iconUrl;
+  delete rest.badgeUrl;
+  delete rest.imageUrl;
+  delete rest.click_path;
+  delete rest.actions;
+  const iconUrl = sanitizeSingleAssetUrl(payload.iconUrl);
+  const badgeUrl = sanitizeSingleAssetUrl(payload.badgeUrl);
+  const imageUrl = sanitizeSingleAssetUrl(payload.imageUrl);
+  const actions = buildForegroundActions(swActions, actionMap, clickPath);
   return {
     ...rest,
     clickPath,
     ...(iconUrl ? { iconUrl } : {}),
     ...(badgeUrl ? { badgeUrl } : {}),
     ...(imageUrl ? { imageUrl } : {}),
+    ...(actions.length > 0 ? { actions } : {}),
   };
 }
 
@@ -795,7 +830,7 @@ self.addEventListener('push', (event) => {
     clickPath,
     scopePath,
   );
-  const foregroundPayload = buildForegroundPayload(payload, clickPath);
+  const foregroundPayload = buildForegroundPayload(payload, clickPath, swActions, actionMap);
   const icon = sanitizeAssetUrl(payload.iconUrl, defaultIconUrl);
   const badge = sanitizeAssetUrl(payload.badgeUrl, defaultBadgeUrl);
 

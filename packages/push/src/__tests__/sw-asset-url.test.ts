@@ -4,6 +4,7 @@ import * as vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { FcmPushAdapter } from '../fcm/index';
 import { validateSafePushHttpsUrl } from '../idb-meta';
+import { validateStrictHttpsPushEndpoint } from '../scope-url';
 import { attachWebPushHandlers, DEFAULT_FOREGROUND_MESSAGE_TYPE, type ServiceWorkerScopeLike } from '../sw/index';
 import { sanitizeNotificationAssetUrl } from '../sw/scope-security';
 import type { PushPayload } from '../types';
@@ -50,6 +51,24 @@ const REJECTED_SVG_CASES: readonly string[] = [
   '/icons/logo.SVGZ',
   '/icons/logo.svgz/',
   '/icons/logo.svgz?v=1#frag',
+  '/icons/logo.svg.',
+  '/icons/logo.svg%20.',
+  '/icons/logo.svg..',
+  '/icons/logo.svg.%20',
+  '/icons/logo.svg%2e',
+  '/icons/logo.svg%252e',
+  '/icons/logo.svgz.',
+  '/icons/logo.svg.;v=1',
+  '/icons/logo.svg%3f.png',
+  '/icons/logo.svg%23.png',
+  '/icons/logo.svg%253f.png',
+  '/icons/logo.svg%2523.png',
+  '/icons/logo.svg%3bv=1%2f2',
+  '/icons/logo.svg%3ba=1%2fb.png',
+  '/icons/logo.svg%253ba=1%252fb.png',
+  '/icons/logo.svg%3fa=1%2fb.png',
+  '/icons/logo.svg%23a=1%2fb.png',
+  '/icons/logo.svg.%3ba=1%2fb.png',
   '/icons/logo.sv%67',
   '/icons/logo.%53%56%47',
   '/icons/logo.svg%7a',
@@ -591,12 +610,31 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     ]) {
       expect(validateSafePushHttpsUrl(bad), `expected rejected: ${bad}`).toBeUndefined();
     }
+
+    // validateStrictHttpsPushEndpoint enforces identical authority/hostname rules and strictly requires https:
+    expect(validateStrictHttpsPushEndpoint('https://fcm.googleapis.com/fcm/send/sub-1')).toBe(
+      'https://fcm.googleapis.com/fcm/send/sub-1',
+    );
+    for (const badEndpoint of [
+      'http://localhost:3000/fcm/send/sub-1',
+      'https://fcm.googleapis.com:0/fcm/send/sub-1',
+      'https://fcm.googleapis.com:/fcm/send/sub-1',
+      'https://@fcm.googleapis.com/fcm/send/sub-1',
+      'https://./fcm/send/sub-1',
+      'https://bad!host.example.com/fcm/send/sub-1',
+      'https:fcm.googleapis.com/fcm/send/sub-1',
+    ]) {
+      expect(
+        validateStrictHttpsPushEndpoint(badEndpoint),
+        `expected endpoint rejected: ${badEndpoint}`,
+      ).toBeUndefined();
+    }
   });
 
   it('copyable SW templates return undefined when both raw URL and fallback are unsafe', () => {
     const swHarness = createSwTemplateHarness('https://app.example.com/');
     const fcmHarness = createFcmTemplateHarness('https://app.example.com/');
-    const unsafeFallbacks = ['/evil.svg', 'javascript:alert(1)', '/'];
+    const unsafeFallbacks = ['/evil.svg', '/icons/logo.svg.', 'javascript:alert(1)', '/'];
 
     for (const badFallback of unsafeFallbacks) {
       expect(
@@ -736,9 +774,20 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
         json: () => ({
           title: 'Unsafe FG',
           body: 'Strip unsafe assets',
+          click_path: 'https://evil.example/hijack',
           iconUrl: '/icons/evil.svg',
           badgeUrl: 'javascript:alert(1)',
           imageUrl: 'http://cdn.example.com/hero.png',
+          actions: [
+            {
+              action: 'open',
+              title: 'Open',
+              clickPath: 'javascript:alert(1)',
+              click_path: 'https://evil.example/action',
+            },
+            { action: '__proto__', title: 'Pollute', clickPath: '/evil' },
+            { action: 'view', title: 'View', clickPath: '/orders/42' },
+          ],
         }),
         text: () => '',
       },
@@ -748,9 +797,32 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
 
     const unsafeFgMsg = swPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
     expect(unsafeFgMsg?.payload?.title).toBe('Unsafe FG');
+    expect(unsafeFgMsg?.payload?.clickPath).toBe('/');
+    expect(unsafeFgMsg?.payload).not.toHaveProperty('click_path');
     expect(unsafeFgMsg?.payload).not.toHaveProperty('iconUrl');
     expect(unsafeFgMsg?.payload).not.toHaveProperty('badgeUrl');
     expect(unsafeFgMsg?.payload).not.toHaveProperty('imageUrl');
+    expect(unsafeFgMsg?.payload?.actions).toEqual([
+      { action: 'open', title: 'Open', clickPath: '/' },
+      { action: 'view', title: 'View', clickPath: '/orders/42' },
+    ]);
+
+    swPosted.length = 0;
+    const onlyBadActionsWaits: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Bad Actions Only',
+          body: 'Omit empty actions',
+          actions: [{ action: '__proto__', title: 'Bad', clickPath: '/x' }],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => onlyBadActionsWaits.push(p),
+    });
+    await Promise.all(onlyBadActionsWaits);
+    const badActionsFg = swPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
+    expect(badActionsFg?.payload).not.toHaveProperty('actions');
 
     swPosted.length = 0;
     const safeWaits: Promise<unknown>[] = [];
@@ -793,15 +865,32 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     await tplHarness.dispatchPush({
       title: 'Tpl Unsafe FG',
       body: 'Body',
+      click_path: 'https://evil.example/hijack',
       iconUrl: '/icons/evil.svg',
       badgeUrl: 'javascript:alert(1)',
       imageUrl: 'http://cdn.example.com/banner.png',
+      actions: [
+        {
+          action: 'open',
+          title: 'Open',
+          clickPath: 'javascript:alert(1)',
+          click_path: 'https://evil.example/act',
+        },
+        { action: 'constructor', title: 'Pollute', clickPath: '/evil' },
+        { action: 'details', title: 'Details', clickPath: '/orders/99' },
+      ],
     });
     const tplUnsafeFg = tplPosted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE);
     expect(tplUnsafeFg?.payload?.title).toBe('Tpl Unsafe FG');
+    expect(tplUnsafeFg?.payload?.clickPath).toBe('/');
+    expect(tplUnsafeFg?.payload).not.toHaveProperty('click_path');
     expect(tplUnsafeFg?.payload).not.toHaveProperty('iconUrl');
     expect(tplUnsafeFg?.payload).not.toHaveProperty('badgeUrl');
     expect(tplUnsafeFg?.payload).not.toHaveProperty('imageUrl');
+    expect(tplUnsafeFg?.payload?.actions).toEqual([
+      { action: 'open', title: 'Open', clickPath: '/' },
+      { action: 'details', title: 'Details', clickPath: '/orders/99' },
+    ]);
 
     tplPosted.length = 0;
     await tplHarness.dispatchPush({
@@ -820,11 +909,12 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
     });
   });
 
-  it('FcmPushAdapter.onForegroundMessage strips unsafe iconUrl/badgeUrl/imageUrl while preserving safe raster URLs', () => {
+  it('FcmPushAdapter.onForegroundMessage strips unsafe iconUrl/badgeUrl/imageUrl and sanitizes clickPath while preserving safe values', () => {
     let capturedCb:
       | ((raw: {
           notification?: { title?: string; body?: string; icon?: string; badge?: string; image?: string };
           data?: Record<string, string>;
+          fcmOptions?: { link?: string };
         }) => void)
       | null = null;
     const fcm = new FcmPushAdapter({
@@ -838,6 +928,7 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
           };
         },
       },
+      serviceWorkerUrl: '/admin/firebase-messaging-sw.js',
     });
 
     const received: PushPayload[] = [];
@@ -847,20 +938,35 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
       notification: {
         title: 'Unsafe FCM',
         body: 'Blocked assets',
-        icon: '/icons/evil.svg',
+        icon: '/icons/evil.svg.',
         badge: 'javascript:alert(1)',
         image: 'http://cdn.example.com/banner.png',
       },
       data: {
-        iconUrl: '/icons/a;b.svg/;x=1',
+        clickPath: 'javascript:alert(1)',
+        iconUrl: '/icons/logo.svg%3ba=1%2fb.png',
         badgeUrl: '/',
         imageUrl: 'https:cdn.example.com/icons/../secret.png?x=://a/b.png',
       },
     });
     expect(received[0]?.title).toBe('Unsafe FCM');
+    expect(received[0]).not.toHaveProperty('clickPath');
     expect(received[0]).not.toHaveProperty('iconUrl');
     expect(received[0]).not.toHaveProperty('badgeUrl');
     expect(received[0]).not.toHaveProperty('imageUrl');
+
+    // Cross-origin link and out-of-scope relative path are rejected/omitted on /admin/ adapter
+    capturedCb?.({
+      notification: { title: 'CrossOrigin FCM', body: 'Body' },
+      fcmOptions: { link: 'https://evil.com/phish' },
+    });
+    expect(received[1]).not.toHaveProperty('clickPath');
+
+    capturedCb?.({
+      notification: { title: 'OutOfScope FCM', body: 'Body' },
+      data: { click_path: '/orders/9' },
+    });
+    expect(received[2]).not.toHaveProperty('clickPath');
 
     capturedCb?.({
       notification: {
@@ -870,9 +976,11 @@ describe('@abeta.dev/push Service Worker notification asset URL raster guard', (
         badge: 'https://cdn.example.com/icons/badge.webp',
         image: 'https://cdn.example.com/banners/hero.png?w=600',
       },
+      data: { clickPath: '/admin/orders/42?tab=items' },
     });
-    expect(received[1]).toMatchObject({
+    expect(received[3]).toMatchObject({
       title: 'Safe FCM',
+      clickPath: '/admin/orders/42?tab=items',
       iconUrl: '/icons/icon-192.png',
       badgeUrl: 'https://cdn.example.com/icons/badge.webp',
       imageUrl: 'https://cdn.example.com/banners/hero.png?w=600',

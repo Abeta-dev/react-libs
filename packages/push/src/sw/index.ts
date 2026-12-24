@@ -1,6 +1,6 @@
 import { hasPushControlChars, validateStrictHttpsPushEndpoint } from '../scope-url';
 import { urlBase64ToUint8Array } from '../support';
-import type { PushPayload } from '../types';
+import type { NotificationAction, PushPayload } from '../types';
 import {
   buildAllowedApiOrigins,
   buildExcludedScopePaths,
@@ -77,13 +77,10 @@ function buildPushNotificationOptions(
   payload: PushPayload,
   clickPath: string,
   eventId: string | undefined,
+  actionMap: Record<string, string>,
+  swActions: Array<{ action: string; title: string }>,
   runtime: SwRelayRuntime,
 ): NotificationOptions & { actions?: Array<{ action: string; title: string }> } {
-  const { actionMap, swActions } = buildSwNotificationActions(
-    payload.actions,
-    clickPath,
-    runtime,
-  );
   const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
   const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;
 
@@ -102,22 +99,45 @@ function buildPushNotificationOptions(
   };
 }
 
-function buildForegroundPushPayload(payload: PushPayload, clickPath: string): PushPayload {
-  const {
-    iconUrl: rawIconUrl,
-    badgeUrl: rawBadgeUrl,
-    imageUrl: rawImageUrl,
-    ...rest
-  } = payload;
-  const iconUrl = sanitizeNotificationAssetUrl(rawIconUrl);
-  const badgeUrl = sanitizeNotificationAssetUrl(rawBadgeUrl);
-  const imageUrl = sanitizeNotificationAssetUrl(rawImageUrl);
+function buildForegroundActions(
+  swActions: ReadonlyArray<{ action: string; title: string }>,
+  actionMap: Record<string, string>,
+  fallbackClickPath: string,
+): NotificationAction[] {
+  return swActions.map((act) => {
+    const desc = Object.getOwnPropertyDescriptor(actionMap, act.action);
+    const safeClickPath = typeof desc?.value === 'string' ? desc.value : fallbackClickPath;
+    return {
+      action: act.action,
+      title: act.title,
+      clickPath: safeClickPath,
+    };
+  });
+}
+
+function buildForegroundPushPayload(
+  payload: PushPayload,
+  clickPath: string,
+  swActions: ReadonlyArray<{ action: string; title: string }>,
+  actionMap: Record<string, string>,
+): PushPayload {
+  const rest: PushPayload = { ...payload };
+  delete rest.iconUrl;
+  delete rest.badgeUrl;
+  delete rest.imageUrl;
+  delete rest.click_path;
+  delete rest.actions;
+  const iconUrl = sanitizeNotificationAssetUrl(payload.iconUrl);
+  const badgeUrl = sanitizeNotificationAssetUrl(payload.badgeUrl);
+  const imageUrl = sanitizeNotificationAssetUrl(payload.imageUrl);
+  const actions = buildForegroundActions(swActions, actionMap, clickPath);
   return {
     ...rest,
     clickPath,
     ...(iconUrl ? { iconUrl } : {}),
     ...(badgeUrl ? { badgeUrl } : {}),
     ...(imageUrl ? { imageUrl } : {}),
+    ...(actions.length > 0 ? { actions } : {}),
   };
 }
 
@@ -136,7 +156,12 @@ function createPushHandler(
       runtime.scopePath,
     );
     const eventId = payload.notificationId ?? payload.event_id;
-    const foregroundPayload = buildForegroundPushPayload(payload, clickPath);
+    const { actionMap, swActions } = buildSwNotificationActions(
+      payload.actions,
+      clickPath,
+      runtime,
+    );
+    const foregroundPayload = buildForegroundPushPayload(payload, clickPath, swActions, actionMap);
 
     const work = (async () => {
       const [clients, identity] = await Promise.all([
@@ -173,7 +198,14 @@ function createPushHandler(
         await navWithBadge.setAppBadge(payload.badgeCount).catch(() => undefined);
       }
 
-      const notifOptions = buildPushNotificationOptions(payload, clickPath, eventId, runtime);
+      const notifOptions = buildPushNotificationOptions(
+        payload,
+        clickPath,
+        eventId,
+        actionMap,
+        swActions,
+        runtime,
+      );
       await Promise.all([
         swSelf.registration.showNotification(payload.title, notifOptions),
         deliverOrRelayReceipt(clients, identity, options, runtime, eventId, 'delivered'),

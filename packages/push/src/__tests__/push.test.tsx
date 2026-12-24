@@ -44,6 +44,7 @@ import {
   hasExactOrigin,
   isApiBaseUrlPermitted,
   isClientWithinScope,
+  validateStrictHttpsPushEndpoint,
 } from '../sw/scope-security';
 import { isMatchingServiceWorkerScope } from '../client-helpers';
 import {
@@ -5566,5 +5567,100 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     await Promise.all(fcmPs);
     expect(fcmMatchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: false });
     expect(fcmOpenWindow).toHaveBeenCalledWith('https://app.test/admin/home');
+  });
+
+  it('sanitizes foreground clickPath and actions in FCM/SW relays and aligns strict HTTPS endpoint validation', async () => {
+    // 1. validateStrictHttpsPushEndpoint rejects port :0, bogus hostnames, and non-https URLs
+    expect(validateStrictHttpsPushEndpoint('https://fcm.googleapis.com/fcm/send/ok')).toBe(
+      'https://fcm.googleapis.com/fcm/send/ok',
+    );
+    expect(validateStrictHttpsPushEndpoint('https://fcm.googleapis.com:0/fcm/send/bad')).toBeUndefined();
+    expect(validateStrictHttpsPushEndpoint('https://./fcm/send/bad')).toBeUndefined();
+    expect(validateStrictHttpsPushEndpoint('https://bad!host.example.com/fcm/send/bad')).toBeUndefined();
+    expect(validateStrictHttpsPushEndpoint('http://localhost:3000/fcm/send/bad')).toBeUndefined();
+
+    // 2. FcmPushAdapter.onForegroundMessage strips unsafe javascript:/cross-origin clickPath
+    let capturedFcmCb:
+      | ((raw: {
+          notification?: { title?: string; body?: string };
+          data?: Record<string, string>;
+          fcmOptions?: { link?: string };
+        }) => void)
+      | null = null;
+    const fcm = new FcmPushAdapter({
+      messaging: {},
+      messagingSdk: {
+        getToken: vi.fn(async () => 'tok'),
+        onMessage: (_m, cb) => {
+          capturedFcmCb = cb;
+          return () => {
+            capturedFcmCb = null;
+          };
+        },
+      },
+    });
+    const fcmPayloads: Array<{ clickPath?: string }> = [];
+    const offFcm = fcm.onForegroundMessage((p) => fcmPayloads.push(p));
+    capturedFcmCb?.({ notification: { title: 'A', body: 'B' }, data: { clickPath: 'javascript:alert(1)' } });
+    capturedFcmCb?.({ notification: { title: 'A', body: 'B' }, fcmOptions: { link: 'https://evil.com/phish' } });
+    capturedFcmCb?.({ notification: { title: 'A', body: 'B' }, data: { click_path: '/orders/55' } });
+    expect(fcmPayloads[0]).not.toHaveProperty('clickPath');
+    expect(fcmPayloads[1]).not.toHaveProperty('clickPath');
+    expect(fcmPayloads[2]?.clickPath).toBe('/orders/55');
+    offFcm();
+
+    // 3. attachWebPushHandlers strips raw click_path and sanitizes actions in ABETA_PUSH_FOREGROUND
+    const posted: Array<{ type?: string; payload?: Record<string, unknown> }> = [];
+    const listeners = new Map<string, (e: unknown) => void>();
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: vi.fn(async () => undefined),
+        },
+        clients: {
+          matchAll: vi.fn(async () => [
+            {
+              url: 'https://app.test/admin/orders',
+              focused: true,
+              visibilityState: 'visible',
+              focus: vi.fn(async () => ({}) as never),
+              postMessage: (m: unknown) =>
+                posted.push(m as { type?: string; payload?: Record<string, unknown> }),
+            },
+          ]),
+          openWindow: vi.fn(async () => null),
+        },
+        addEventListener: (type, fn) => listeners.set(type, fn),
+        removeEventListener: (type) => listeners.delete(type),
+      },
+      { indexedDB: null },
+    );
+    const waits: Promise<unknown>[] = [];
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Admin Alert',
+          body: 'Check order',
+          click_path: 'https://evil.com/hijack',
+          actions: [
+            { action: 'bad', title: 'Bad', clickPath: 'javascript:alert(1)', click_path: '/outside' },
+            { action: 'ok', title: 'OK', clickPath: '/admin/orders/7' },
+          ],
+        }),
+        text: () => '',
+      },
+      waitUntil: (p: Promise<unknown>) => waits.push(p),
+    });
+    await Promise.all(waits);
+    const fg = posted.find((m) => m.type === DEFAULT_FOREGROUND_MESSAGE_TYPE)?.payload;
+    expect(fg?.clickPath).toBe('/admin/');
+    expect(fg).not.toHaveProperty('click_path');
+    expect(fg?.actions).toEqual([
+      { action: 'bad', title: 'Bad', clickPath: '/admin/' },
+      { action: 'ok', title: 'OK', clickPath: '/admin/orders/7' },
+    ]);
+    detach();
   });
 });
