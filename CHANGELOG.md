@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/analytics` & `@abeta.dev/analytics/react` (Field Observability Primitives):**
+  - Added SSR-safe consent gate (`createConsentController`, `ConsentState`, `ConsentListener`, `ConsentController`) and opt-in `consentRequired` / `initialConsent` / `respectDoNotTrack` options on `AnalyticsConfig` with `hasConsent()` / `setConsent()` on `AnalyticsEngine` and `useAnalytics()`, plus a referentially stable frozen no-op fallback outside `AnalyticsProvider` and during SSR.
+  - Added canonical event taxonomy and typed best-effort tracker (`defineAnalyticsTaxonomy`, `TaxonomyEventName`, `createTypedTracker`) validating lowercase `snake_case` names up to 40 characters.
+  - Added zero-dependency real-user Core Web Vitals primitives (`WEB_VITAL_THRESHOLDS`, `WebVitalName`, `WebVitalRating`, `WebVitalMetric`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`) using native browser performance observers and compatible with Next.js web-vitals reporting.
+  - Added secret/PII-scrubbed error boundary telemetry bridge (`createErrorBoundaryReporter`) supporting both `track` and `captureError` sinks without throwing.
+  - Added universal W3C Trace Context v00 correlation helpers (`createTraceparent`, `parseTraceparent`, `ParsedTraceparent`, `createObservabilityHeaders`) for end-to-end tracing with Go BFFs and OpenTelemetry collectors.
+- **`@abeta.dev/talent` (Vitest & Accessibility Test Coverage):** Wired `packages/talent` into `vitest.config.ts` test and V8 coverage discovery alongside scoped package aliases and added component + `axe-core` tests covering `MatchScoreGauge`, `SalaryRangeDisplay`, `ProofOfWorkCard`, `ProofOfWorkCertificate`, `RadarSweep`, `PipelineKanban`, `DiagnosticQuiz`, and `CheckpointRunner`.
+- **Next.js App Router Starter & Recipe (`examples/nextjs-app-router`, `docs/recipes/frontend-observability-and-nextjs-architecture.md`):** Hardened `examples/nextjs-app-router` with `app/providers.tsx` (consent-gated `AnalyticsProvider` + `observeWebVitals`), `app/loading.tsx`, `app/error.tsx` (`createErrorBoundaryReporter`), `app/not-found.tsx`, and feature-module boundaries under `modules/settlement/`, plus an indexed production architecture recipe.
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed & Hardened

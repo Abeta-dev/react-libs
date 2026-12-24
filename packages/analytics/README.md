@@ -14,7 +14,7 @@ npm install @abeta.dev/analytics
 
 | Import Path | Runtime | Exports |
 | :--- | :--- | :--- |
-| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
+| `@abeta.dev/analytics` | Pure Node / RSC / Universal (zero `'use client'`, zero React) | `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`, `SessionManager`, `generateUUID`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, types |
 | `@abeta.dev/analytics/react` | Client (`'use client'`) | `AnalyticsProvider`, `useAnalytics`, `TrackArea`, `PageViewTracker`, `useThrottledRoutePing` |
 
 ## Headless / Server / Node Usage
@@ -88,6 +88,16 @@ watchdog.start();
 watchdog.recordApiError({ url: "/api/v1/items", status: 503, method: "POST" });
 watchdog.recordApiRequest({ url: "/api/v1/items", method: "GET" });
 ```
+
+## Field Observability Primitives (Unreleased)
+
+- **Consent Gate:** `createConsentController({ storageKey, respectDoNotTrack })` and `consentRequired` / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, and `useAnalytics().hasConsent()` / `setConsent(true)`).
+- **Typed Event Taxonomy:** `defineAnalyticsTaxonomy({ ... })` (validates canonical `snake_case` `<= 40` chars, returns frozen catalog) + `TaxonomyEventName<T>` + best-effort `createTypedTracker(sink)`.
+- **Zero-Dependency Core Web Vitals:** `WEB_VITAL_THRESHOLDS`, `rateWebVital(name, value)`, `observeWebVitals(onMetric)` (native `PerformanceObserver`, SSR-safe), and `createWebVitalsAnalyticsReporter(sink)` (compatible with both `observeWebVitals` and Next.js `useReportWebVitals`).
+- **Error Boundary Bridge:** `createErrorBoundaryReporter(sink, { area, scrubSecrets })` reuses secret/PII scrubbing across both `track` and `captureError` sinks without throwing.
+- **W3C Trace Context Correlation:** Universal `createTraceparent()`, `parseTraceparent(header)`, and `createObservabilityHeaders()` (`traceparent` + `x-request-id`) for end-to-end correlation with Go BFFs and OpenTelemetry collectors.
+
+See [`docs/recipes/frontend-observability-and-nextjs-architecture.md`](../../docs/recipes/frontend-observability-and-nextjs-architecture.md) for complete Next.js App Router and Vite integration patterns.
 
 ## License
 

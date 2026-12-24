@@ -13,7 +13,22 @@ export interface AnalyticsContextValue {
   identify: (userId: string, traits?: Record<string, unknown>) => void;
   setGlobalMetadata: (metadata: Record<string, unknown>) => void;
   logout: () => void;
+  hasConsent: () => boolean;
+  setConsent: (granted: boolean) => void;
 }
+
+const NOOP_ANALYTICS_CONTEXT: AnalyticsContextValue = Object.freeze({
+  engine: null,
+  track: () => undefined,
+  trackPageView: () => undefined,
+  identify: () => undefined,
+  setGlobalMetadata: () => undefined,
+  logout: () => undefined,
+  hasConsent: () => false,
+  setConsent: () => undefined,
+});
+
+const FALLBACK_CONTEXT_CACHE = new WeakMap<AnalyticsEngine, AnalyticsContextValue>();
 
 const AnalyticsContext = React.createContext<AnalyticsContextValue | null>(null);
 
@@ -58,7 +73,10 @@ function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean 
     prev.autoTrackDom !== next.autoTrackDom ||
     prev.captureElementText !== next.captureElementText ||
     prev.autoTrackPages !== next.autoTrackPages ||
-    prev.patchHistory !== next.patchHistory
+    prev.patchHistory !== next.patchHistory ||
+    prev.consentRequired !== next.consentRequired ||
+    prev.initialConsent !== next.initialConsent ||
+    prev.respectDoNotTrack !== next.respectDoNotTrack
   ) {
     return false;
   }
@@ -134,12 +152,15 @@ export function AnalyticsProvider({
   const value = React.useMemo<AnalyticsContextValue>(() => {
     return {
       engine: engineInstance,
-      track: (eventName, metadata) => engineInstance?.track(eventName, metadata),
+      track: (eventName, metadata) =>
+        engineInstance?.hasConsent() ? engineInstance.track(eventName, metadata) : undefined,
       trackPageView: (page, metadata) =>
-        engineInstance?.trackPageView(page, metadata),
+        engineInstance?.hasConsent() ? engineInstance.trackPageView(page, metadata) : undefined,
       identify: (userId, traits) => engineInstance?.identify(userId, traits),
       setGlobalMetadata: (metadata) => engineInstance?.setGlobalMetadata(metadata),
       logout: () => engineInstance?.logout(),
+      hasConsent: () => engineInstance?.hasConsent() ?? false,
+      setConsent: (granted) => engineInstance?.setConsent(granted),
     };
   }, [engineInstance]);
 
@@ -152,17 +173,37 @@ export function AnalyticsProvider({
 
 export function useAnalytics(): AnalyticsContextValue {
   const context = React.useContext(AnalyticsContext);
-  if (!context) {
-    // If used outside provider, fallback gracefully to global singleton
-    const engine = getAnalyticsEngine();
-    return {
-      engine,
-      track: (eventName, metadata) => engine?.track(eventName, metadata),
-      trackPageView: (page, metadata) => engine?.trackPageView(page, metadata),
-      identify: (userId, traits) => engine?.identify(userId, traits),
-      setGlobalMetadata: (metadata) => engine?.setGlobalMetadata(metadata),
-      logout: () => engine?.logout(),
-    };
+  if (context) {
+    return context;
   }
-  return context;
+
+  // Never read global mutable singletons during SSR; return stable frozen noop.
+  if (typeof window === "undefined") {
+    return NOOP_ANALYTICS_CONTEXT;
+  }
+
+  const engine = getAnalyticsEngine();
+  if (!engine) {
+    return NOOP_ANALYTICS_CONTEXT;
+  }
+
+  const cached = FALLBACK_CONTEXT_CACHE.get(engine);
+  if (cached) {
+    return cached;
+  }
+
+  const fallback = Object.freeze<AnalyticsContextValue>({
+    engine,
+    track: (eventName, metadata) =>
+      engine.hasConsent() ? engine.track(eventName, metadata) : undefined,
+    trackPageView: (page, metadata) =>
+      engine.hasConsent() ? engine.trackPageView(page, metadata) : undefined,
+    identify: (userId, traits) => engine.identify(userId, traits),
+    setGlobalMetadata: (metadata) => engine.setGlobalMetadata(metadata),
+    logout: () => engine.logout(),
+    hasConsent: () => engine.hasConsent(),
+    setConsent: (granted) => engine.setConsent(granted),
+  });
+  FALLBACK_CONTEXT_CACHE.set(engine, fallback);
+  return fallback;
 }

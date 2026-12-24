@@ -1,3 +1,4 @@
+import { createConsentController, type ConsentController } from "./consent";
 import { DomTracker } from "./dom-tracker";
 import { AnalyticsQueue } from "./queue";
 import { generateUUID, SessionManager } from "./session";
@@ -96,6 +97,7 @@ function scrubAnalyticsUrl(rawUrl: string): string {
 
 export class AnalyticsEngine {
   private config: AnalyticsConfig;
+  private consentController: ConsentController;
   private sessionManager: SessionManager;
   private queue: AnalyticsQueue;
   private domTracker?: DomTracker | undefined;
@@ -107,6 +109,13 @@ export class AnalyticsEngine {
 
   constructor(config: AnalyticsConfig = {}) {
     this.config = config;
+    const consentRequired = config.consentRequired === true;
+    this.consentController = createConsentController({
+      initialConsent: consentRequired
+        ? (config.initialConsent ?? false)
+        : (config.initialConsent ?? true),
+      respectDoNotTrack: config.respectDoNotTrack,
+    });
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 
     this.sessionManager = new SessionManager(
@@ -210,6 +219,8 @@ export class AnalyticsEngine {
     component: ComponentContext,
     interactionMetadata: Record<string, unknown>
   ): void {
+    if (!this.hasConsent()) return;
+
     const interactionCount = this.sessionManager.incrementComponentInteraction(
       component.id
     );
@@ -226,28 +237,52 @@ export class AnalyticsEngine {
     );
   }
 
-  public track(
+  public hasConsent(): boolean {
+    return this.consentController.hasConsent();
+  }
+
+  public setConsent(granted: boolean): void {
+    this.consentController.setConsent(granted);
+  }
+
+  private createEvent(
     eventName: string,
-    metadata: Record<string, unknown> = {},
+    page: PageContext,
+    metadata: Record<string, unknown>,
     component?: ComponentContext
   ): AnalyticsEvent {
-    const event: AnalyticsEvent = {
+    const consented = this.hasConsent();
+    return {
       eventId: generateUUID(),
       eventName,
       timestamp: new Date().toISOString(),
-      sessionId: this.sessionManager.getSessionId(),
-      pageId: this.sessionManager.getActivePageId(),
-      anonymousId: this.sessionManager.getAnonymousId(),
-      userId: this.sessionManager.getUserId(),
+      sessionId: consented ? this.sessionManager.getSessionId() : "",
+      pageId: consented ? this.sessionManager.getActivePageId() : "",
+      anonymousId: consented ? this.sessionManager.getAnonymousId() : "",
+      userId: consented ? this.sessionManager.getUserId() : undefined,
       component,
-      page: this.getCurrentPageContext(),
+      page,
       metadata: {
         ...this.globalMetadata,
         ...metadata,
       },
     };
+  }
 
-    this.queue.enqueue(event);
+  public track(
+    eventName: string,
+    metadata: Record<string, unknown> = {},
+    component?: ComponentContext
+  ): AnalyticsEvent {
+    const event = this.createEvent(
+      eventName,
+      this.getCurrentPageContext(),
+      metadata,
+      component
+    );
+    if (this.hasConsent()) {
+      this.queue.enqueue(event);
+    }
     return event;
   }
 
@@ -266,26 +301,16 @@ export class AnalyticsEngine {
       referrer: scrubAnalyticsUrl(mergedPage.referrer),
     };
 
-    const event: AnalyticsEvent = {
-      eventId: generateUUID(),
-      eventName: "page_view",
-      timestamp: new Date().toISOString(),
-      sessionId: this.sessionManager.getSessionId(),
-      pageId: this.sessionManager.getActivePageId(),
-      anonymousId: this.sessionManager.getAnonymousId(),
-      userId: this.sessionManager.getUserId(),
-      page,
-      metadata: {
-        ...this.globalMetadata,
-        ...metadata,
-      },
-    };
-
-    this.queue.enqueue(event);
+    const event = this.createEvent("page_view", page, metadata);
+    if (this.hasConsent()) {
+      this.queue.enqueue(event);
+    }
     return event;
   }
 
   public identify(userId: string, traits?: Record<string, unknown>): void {
+    if (!this.hasConsent()) return;
+
     this.sessionManager.setUserId(userId);
 
     // Track identify event

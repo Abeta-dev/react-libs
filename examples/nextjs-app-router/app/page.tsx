@@ -4,7 +4,7 @@ import {
   formatLakhs,
   validateGSTIN,
 } from "@abeta.dev/india";
-import { VendorCheckout } from "../components/vendor-checkout";
+import { VendorCheckout } from "../modules/settlement";
 
 export default function HomePage() {
   // Runs purely on the server (React Server Component) — zero client JS for statutory logic.
@@ -20,10 +20,10 @@ export default function HomePage() {
   const netPayable = Math.max(0, gst.totalPayable - tdsAmount);
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12 space-y-8">
+    <main className="mx-auto max-w-5xl space-y-8 px-6 py-12">
       <header className="space-y-2 border-b border-border pb-6">
-        <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-          Next.js App Router · Tailwind CSS v4 · RSC + Client Boundary
+        <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          Next.js App Router · Tailwind CSS v4 · RSC + Feature Module + Field Observability
         </p>
         <h1 className="text-3xl font-bold tracking-tight">
           Vendor Settlement Checkout
