@@ -423,6 +423,60 @@ function deliverOrRelayReceipt(
   return sendKeepaliveReceipt(endpoint, runtime.fetchImpl, receipt);
 }
 
+function parseNotificationAction(
+  raw: unknown,
+  defaultClickPath: string,
+): { actionKey: string; title: string; rawPath: string } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as {
+    action?: unknown;
+    title?: unknown;
+    clickPath?: unknown;
+    click_path?: unknown;
+  };
+  const actionKey = typeof item.action === 'string' ? item.action.trim() : '';
+  const title = typeof item.title === 'string' ? item.title.trim() : '';
+  if (!actionKey || !title || FORBIDDEN_ACTION_KEYS.has(actionKey)) return null;
+  let rawPath = defaultClickPath;
+  if (typeof item.clickPath === 'string') {
+    rawPath = item.clickPath;
+  } else if (typeof item.click_path === 'string') {
+    rawPath = item.click_path;
+  }
+  return { actionKey, title, rawPath };
+}
+
+function buildSwNotificationActions(
+  rawActions: unknown,
+  defaultClickPath: string,
+  runtime: SwRelayRuntime,
+): { actionMap: Record<string, string>; swActions: Array<{ action: string; title: string }> } {
+  const actionMap: Record<string, string> = {};
+  const swActions: Array<{ action: string; title: string }> = [];
+  if (!Array.isArray(rawActions)) {
+    return { actionMap, swActions };
+  }
+  for (const act of rawActions) {
+    if (swActions.length >= 2) break;
+    const parsed = parseNotificationAction(act, defaultClickPath);
+    if (!parsed) continue;
+    const safePath = sanitizeClickPath(
+      parsed.rawPath,
+      runtime.origin,
+      runtime.defaultClickPath,
+      runtime.scopePath,
+    );
+    Object.defineProperty(actionMap, parsed.actionKey, {
+      value: safePath,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    swActions.push({ action: parsed.actionKey, title: parsed.title });
+  }
+  return { actionMap, swActions };
+}
+
 function createPushHandler(
   swSelf: ServiceWorkerScopeLike,
   options: AttachWebPushHandlersOptions,
@@ -469,24 +523,11 @@ function createPushHandler(
         await navWithBadge.setAppBadge(payload.badgeCount).catch(() => undefined);
       }
 
-      const actionMap: Record<string, string> = {};
-      const swActions = (payload.actions ?? []).slice(0, 2).map((act) => {
-        const safePath = sanitizeClickPath(
-          act.clickPath ?? act.click_path ?? clickPath,
-          runtime.origin,
-          runtime.defaultClickPath,
-          runtime.scopePath,
-        );
-        if (typeof act.action === 'string' && act.action && !FORBIDDEN_ACTION_KEYS.has(act.action)) {
-          Object.defineProperty(actionMap, act.action, {
-            value: safePath,
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
-        }
-        return { action: act.action, title: act.title };
-      });
+      const { actionMap, swActions } = buildSwNotificationActions(
+        payload.actions,
+        clickPath,
+        runtime,
+      );
 
       const icon = sanitizeNotificationAssetUrl(payload.iconUrl) ?? runtime.defaultIcon;
       const badge = sanitizeNotificationAssetUrl(payload.badgeUrl) ?? runtime.defaultBadge;

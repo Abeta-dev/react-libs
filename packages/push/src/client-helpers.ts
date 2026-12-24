@@ -178,6 +178,41 @@ function extractTrustedSwScriptUrl(event: MessageEvent): string | undefined {
   return trimmed;
 }
 
+const URL_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+/**
+ * Resolves an optional Service Worker script URL (including relative URLs such as
+ * `'./sw.js'`) to a same-origin normalized pathname against `globalThis.location?.href`.
+ * Returns `null` for malformed, cross-origin, credentialed, or protocol-relative URLs.
+ */
+export function resolveExpectedSwScriptPath(rawUrl: string | undefined): string | null {
+  if (typeof rawUrl !== 'string' || hasPushControlChars(rawUrl)) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return null;
+  if (trimmed.startsWith('/') || URL_SCHEME_RE.test(trimmed)) {
+    return extractSafeHttpPathname(trimmed);
+  }
+  const href =
+    typeof globalThis !== 'undefined' &&
+    typeof globalThis.location?.href === 'string' &&
+    globalThis.location.href &&
+    globalThis.location.href !== 'about:blank'
+      ? globalThis.location.href
+      : undefined;
+  if (!href) return null;
+  try {
+    const base = new URL(href);
+    if (!base.origin || base.origin === 'null') return null;
+    const resolved = new URL(trimmed, base);
+    if (resolved.origin !== base.origin) return null;
+    return resolved.pathname.startsWith('/') && !resolved.pathname.startsWith('//')
+      ? resolved.pathname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function doesSwScriptMatchScope(
   scriptUrl: string,
   expectedScope: string,
@@ -201,7 +236,7 @@ function doesSwScriptMatchScope(
   }
   if (expectedSwUrl) {
     const sourcePath = extractSafeHttpPathname(scriptUrl);
-    const expectedPath = extractSafeHttpPathname(expectedSwUrl);
+    const expectedPath = resolveExpectedSwScriptPath(expectedSwUrl);
     if (sourcePath && expectedPath && sourcePath === expectedPath) {
       return true;
     }

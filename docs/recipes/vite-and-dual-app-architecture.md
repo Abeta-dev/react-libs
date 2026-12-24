@@ -241,8 +241,8 @@ When two apps share the same origin (`https://app.example.com`), browser cookies
 
 When hosting the public Next.js app on **Vercel** alongside the Vite static SPA at `/admin/`, choose between two supported patterns:
 
-- **Option 1 — Vercel Multi-Zones (Recommended for Independent Deploys):** Deploy `apps/admin` as its own static Vercel project (`https://admin-spa.internal.vercel.app`, with `base: "/admin/"` and a `vercel.json` SPA rewrite `{ "source": "/admin/(.*)", "destination": "/index.html" }`), then proxy `/admin` from the public Next.js `next.config.ts` using `rewrites()` + `headers()`. Each app deploys independently on its own Git push without rebuilding the other.
-- **Option 2 — Single-Project Build Output:** Run `npm run --workspace=apps/admin build` before `next build`, copy `apps/admin/dist` into `apps/web/public/admin/`, and keep the exact same `headers()` and SPA fallback `rewrites()` below (replacing the remote `ADMIN_ORIGIN` destination with `/admin/index.html`). Simpler CI, shared preview URLs, single Vercel project.
+- **Option 1 — Vercel Multi-Zones (Recommended for Independent Deploys):** Deploy `apps/admin` as its own static Vercel project (`https://admin-spa.internal.vercel.app`) with Vite `base: "/admin/"` (keeping Vite's default `build.outDir: "dist"`, which emits `assets/*`, `sw.js`, `icons/*`, and `index.html` at the static root of `ADMIN_ORIGIN`), then proxy `/admin` from the public Next.js `next.config.ts` using `rewrites()` + `headers()` below. No duplicate SPA rewrite is needed in `apps/admin/vercel.json` because `next.config.ts` already rewrites client routes to `${ADMIN_ORIGIN}/index.html`. (If you instead set Vite `build.outDir: "dist/admin"` so files live under `/admin/*` on `ADMIN_ORIGIN`, prefix the `destination` paths below with `/admin/`.) Each app deploys independently on its own Git push without rebuilding the other.
+- **Option 2 — Single-Project Build Output:** Run `npm run --workspace=apps/admin build` before `next build`, copy `apps/admin/dist` into `apps/web/public/admin/`, keep `skipTrailingSlashRedirect: true` + `redirects()` + `headers()` below, and use a `fallback` rewrite from `/admin/:path*` to `/admin/index.html` (Next.js serves static files from `public/admin/` before `fallback` rewrites). Simpler CI, shared preview URLs, single Vercel project.
 
 ```ts
 // apps/web/next.config.ts
@@ -251,7 +251,11 @@ import type { NextConfig } from "next";
 const ADMIN_ORIGIN = process.env.ADMIN_SPA_ORIGIN ?? "https://admin-spa.example.internal";
 
 const nextConfig: NextConfig = {
-  // Keep trailing slashes predictable; redirect bare /admin -> /admin/ so relative assets & SW scope align
+  // Required when redirecting bare /admin -> /admin/: without this flag, Next.js's
+  // default trailing-slash normalization (308 /admin/ -> /admin) creates an infinite redirect loop.
+  skipTrailingSlashRedirect: true,
+
+  // Redirect bare /admin -> /admin/ so relative assets & Service Worker scope align cleanly
   async redirects() {
     return [
       {
@@ -283,27 +287,27 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        // 1. Forward static Vite assets, manifest, icons, and /admin/sw.js verbatim
+        // 1. Forward static Vite assets, icons, and /admin/sw.js to Vite's dist/ root on ADMIN_ORIGIN
         {
           source: "/admin/assets/:path*",
-          destination: `${ADMIN_ORIGIN}/admin/assets/:path*`,
+          destination: `${ADMIN_ORIGIN}/assets/:path*`,
         },
         {
           source: "/admin/sw.js",
-          destination: `${ADMIN_ORIGIN}/admin/sw.js`,
+          destination: `${ADMIN_ORIGIN}/sw.js`,
         },
         {
           source: "/admin/icons/:path*",
-          destination: `${ADMIN_ORIGIN}/admin/icons/:path*`,
+          destination: `${ADMIN_ORIGIN}/icons/:path*`,
         },
         // 2. SPA fallback for client-side routes under /admin/*
         {
           source: "/admin/",
-          destination: `${ADMIN_ORIGIN}/admin/index.html`,
+          destination: `${ADMIN_ORIGIN}/index.html`,
         },
         {
           source: "/admin/:path*",
-          destination: `${ADMIN_ORIGIN}/admin/index.html`,
+          destination: `${ADMIN_ORIGIN}/index.html`,
         },
       ],
     };
@@ -314,7 +318,7 @@ export default nextConfig;
 ```
 
 > [!IMPORTANT]
-> **Trailing-Slash & Static-File Order:** Always place `/admin/assets/:path*`, `/admin/sw.js`, and `/admin/icons/:path*` **above** the catch-all `/admin/:path* -> /admin/index.html` rewrite so hashed JS/CSS chunks and the Service Worker script never receive `text/html` (which triggers MIME-type and SW registration errors). For single-project builds with assets copied to `public/admin/`, use `fallback` rewrites (or omit the asset rewrites since Next.js serves `public/` before `fallback` rewrites) and rewrite `/admin/:path*` to `/admin/index.html`.
+> **Trailing-Slash Loop & Static-File Order:** Always enable `skipTrailingSlashRedirect: true` alongside the `/admin` → `/admin/` redirect so Next.js never bounces `/admin/` back to `/admin`. Always place `/admin/assets/:path*`, `/admin/sw.js`, and `/admin/icons/:path*` **above** the catch-all `/admin/:path* -> ${ADMIN_ORIGIN}/index.html` rewrite so hashed JS/CSS chunks and the Service Worker script never receive `text/html` (which triggers MIME-type and SW registration errors). For single-project builds with assets copied to `public/admin/`, use `fallback` rewrites (or omit the asset rewrites since Next.js serves `public/` before `fallback` rewrites) and rewrite `/admin/:path*` to `/admin/index.html`.
 
 #### Same-Origin HttpOnly + CSRF Cookie Sharing Across Next.js (`/`) & Vite (`/admin/`)
 

@@ -39,6 +39,7 @@ import {
   type ServiceWorkerScopeLike,
 } from '../sw/index';
 import { hasExactOrigin, isClientWithinScope } from '../sw/scope-security';
+import { isMatchingServiceWorkerScope } from '../client-helpers';
 import {
   MAX_SSE_BUFFER_LENGTH,
   startAuthenticatedSseStream,
@@ -4890,5 +4891,322 @@ describe('@abeta.dev/push/react accessible UI components', () => {
     expect(fcmAdminFocus).not.toHaveBeenCalled();
     expect(fcmOpen).toHaveBeenCalledWith('https://app.test/pricing');
     expect(fcmBg).not.toBeNull();
+  });
+
+  it('preserves foreground and relay SW matching for relative serviceWorkerUrl across SPA navigation', async () => {
+    const prevSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const prevPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const swMessageListeners = new Set<(e: MessageEvent) => void>();
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.add(fn),
+        removeEventListener: (_type: string, fn: (e: MessageEvent) => void) => swMessageListeners.delete(fn),
+      },
+    });
+
+    try {
+      const origin = window.location.origin;
+      window.history.pushState({}, '', '/admin/');
+
+      // Direct relative expectedSwUrl matching against current location
+      expect(
+        isMatchingServiceWorkerScope(
+          {
+            origin,
+            source: { scriptURL: `${origin}/admin/custom-sw.js` },
+            data: { scopePath: '/' },
+          } as unknown as MessageEvent,
+          '/',
+          './custom-sw.js',
+        ),
+      ).toBe(true);
+      expect(
+        isMatchingServiceWorkerScope(
+          {
+            origin,
+            source: { scriptURL: `${origin}/other/custom-sw.js` },
+            data: { scopePath: '/' },
+          } as unknown as MessageEvent,
+          '/',
+          './custom-sw.js',
+        ),
+      ).toBe(false);
+
+      const relativeAdapter = new VapidPushAdapter({ serviceWorkerUrl: './sw.js' });
+      const customScopeAdapter = new VapidPushAdapter({
+        serviceWorkerUrl: './custom-sw.js',
+        scope: '/',
+      });
+      const { transport, receipts } = createMemoryTransport();
+      const client = new PushClient({ adapter: relativeAdapter, transport });
+
+      const adminFg: string[] = [];
+      const customFg: string[] = [];
+      const offAdmin = relativeAdapter.onForegroundMessage((p) => adminFg.push(p.title));
+      const offCustom = customScopeAdapter.onForegroundMessage((p) => customFg.push(p.title));
+
+      // Navigate deeper via client-side SPA history.pushState before messages arrive
+      window.history.pushState({}, '', '/admin/orders/42');
+
+      const events: MessageEvent[] = [
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'After SPA Nav', body: 'ok' },
+          },
+        } as unknown as MessageEvent,
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/sw.js` },
+          data: {
+            type: DEFAULT_RECEIPT_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            receipt: {
+              event_id: 'evt_spa_rel_1',
+              status: 'delivered',
+              timestamp_epoch_ms: 1_700_000_000_000,
+            },
+          },
+        } as unknown as MessageEvent,
+        {
+          origin,
+          source: { scriptURL: `${origin}/admin/custom-sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/',
+            payload: { title: 'Custom Scope Frozen', body: 'ok' },
+          },
+        } as unknown as MessageEvent,
+        // Cross-scope spoofs from root /sw.js must be dropped by relativeAdapter & client
+        {
+          origin,
+          source: { scriptURL: `${origin}/sw.js` },
+          data: {
+            type: DEFAULT_FOREGROUND_MESSAGE_TYPE,
+            scopePath: '/admin/',
+            payload: { title: 'Spoofed Root', body: 'no' },
+          },
+        } as unknown as MessageEvent,
+      ];
+
+      for (const evt of events) {
+        for (const fn of swMessageListeners) fn(evt);
+      }
+
+      await waitFor(() => {
+        expect(receipts).toEqual([{ event_id: 'evt_spa_rel_1', status: 'delivered' }]);
+      });
+      expect(adminFg).toEqual(['After SPA Nav']);
+      expect(customFg).toEqual(['Custom Scope Frozen']);
+
+      offAdmin();
+      offCustom();
+      client.destroy();
+    } finally {
+      window.history.pushState({}, '', prevPath || '/');
+      if (prevSw) Object.defineProperty(navigator, 'serviceWorker', prevSw);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('tolerates non-array and malformed payload.actions in attachWebPushHandlers and templates/sw.js', async () => {
+    const swListeners = new Map<string, (e: unknown) => void>();
+    const showNotif = vi.fn(async () => undefined);
+    const detach = attachWebPushHandlers(
+      {
+        location: { origin: 'https://app.test' },
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: showNotif,
+        },
+        clients: {
+          matchAll: vi.fn(async () => []),
+          openWindow: vi.fn(async () => null),
+        },
+        addEventListener: (type, fn) => swListeners.set(type, fn),
+        removeEventListener: (type) => swListeners.delete(type),
+      },
+      { indexedDB: null },
+    );
+
+    const malformedPayloads = [
+      { title: 'Str Actions', body: 'b', actions: 'not-an-array' },
+      { title: 'Num Actions', body: 'b', actions: 42 },
+      { title: 'Obj Actions', body: 'b', actions: { bad: true } },
+      {
+        title: 'Mixed Actions',
+        body: 'b',
+        actions: [
+          null,
+          123,
+          { action: '   ', title: 'Blank Key' },
+          { action: 'no-title' },
+          { action: '__proto__', title: 'Proto', clickPath: '/admin/proto' },
+          { action: 'ok1', title: 'OK 1', clickPath: '/admin/1' },
+          { action: 'ok2', title: 'OK 2', clickPath: '/admin/2' },
+          { action: 'ok3', title: 'OK 3', clickPath: '/admin/3' },
+        ],
+      },
+    ];
+
+    const ps: Promise<unknown>[] = [];
+    for (const payload of malformedPayloads) {
+      swListeners.get('push')?.({
+        data: { json: () => payload, text: () => '' },
+        waitUntil: (p: Promise<unknown>) => ps.push(p),
+      });
+    }
+    await Promise.all(ps);
+
+    expect(showNotif).toHaveBeenCalledTimes(4);
+    for (let i = 0; i < 3; i += 1) {
+      const opts = showNotif.mock.calls[i]?.[1] as { actions?: unknown } | undefined;
+      expect(opts?.actions).toBeUndefined();
+    }
+    const mixedOpts = showNotif.mock.calls[3]?.[1] as {
+      actions?: Array<{ action: string; title: string }>;
+      data?: { actionMap?: Record<string, string> };
+    };
+    expect(mixedOpts.actions).toEqual([
+      { action: 'ok1', title: 'OK 1' },
+      { action: 'ok2', title: 'OK 2' },
+    ]);
+    expect(mixedOpts.data?.actionMap).toEqual({ ok1: '/admin/1', ok2: '/admin/2' });
+    expect(Object.prototype.hasOwnProperty.call(mixedOpts.data?.actionMap ?? {}, '__proto__')).toBe(
+      false,
+    );
+    detach();
+
+    // Parity check in templates/sw.js
+    const nodeRequire = createRequire(import.meta.url);
+    const swTplSource = readFileSync(nodeRequire.resolve('../../templates/sw.js'), 'utf8');
+    const tplListeners = new Map<string, (e: unknown) => void>();
+    const tplShowNotif = vi.fn(async () => undefined);
+    // eslint-disable-next-line sonarjs/code-eval -- executing local repository SW template in isolated VM sandbox
+    vm.runInNewContext(swTplSource, {
+      self: {
+        location: { origin: 'https://app.test' },
+        addEventListener: (type: string, fn: (e: unknown) => void) => tplListeners.set(type, fn),
+        registration: {
+          scope: 'https://app.test/admin/',
+          showNotification: tplShowNotif,
+        },
+        clients: {
+          matchAll: async () => [],
+          openWindow: vi.fn(async () => null),
+        },
+      },
+      navigator: {},
+      URL,
+      indexedDB: undefined,
+      fetch: vi.fn(async () => new Response('', { status: 200 })),
+      atob: globalThis.atob,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      AbortSignal,
+    });
+
+    const tplPs: Promise<unknown>[] = [];
+    for (const payload of [malformedPayloads[0], malformedPayloads[3]]) {
+      tplListeners.get('push')?.({
+        data: { json: () => payload, text: () => '' },
+        waitUntil: (p: Promise<unknown>) => tplPs.push(p),
+      });
+    }
+    await Promise.all(tplPs);
+
+    const tplStrOpts = tplShowNotif.mock.calls[0]?.[1] as { actions?: unknown };
+    expect(tplStrOpts.actions).toBeUndefined();
+    const tplMixedOpts = tplShowNotif.mock.calls[1]?.[1] as {
+      actions?: Array<{ action: string; title: string }>;
+      data?: { actionMap?: Record<string, string> };
+    };
+    expect(tplMixedOpts.actions).toEqual([
+      { action: 'ok1', title: 'OK 1' },
+      { action: 'ok2', title: 'OK 2' },
+    ]);
+    expect(tplMixedOpts.data?.actionMap).toEqual({ ok1: '/admin/1', ok2: '/admin/2' });
+    expect(
+      Object.prototype.hasOwnProperty.call(tplMixedOpts.data?.actionMap ?? {}, '__proto__'),
+    ).toBe(false);
+  });
+
+  it('gives explicit PushClient apiBaseUrl origin precedence over transport streamUrl origin', async () => {
+    const storeMap = new Map<string, unknown>();
+    const fakeIdb = {
+      open: () => {
+        const req: Record<string, unknown> = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore: () => undefined,
+          close: () => undefined,
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            const store = {
+              put: (val: unknown, key: string) => {
+                storeMap.set(key, val);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+              get: (key: string) => {
+                const getReq: Record<string, unknown> = { result: storeMap.get(key) };
+                queueMicrotask(() => (getReq.onsuccess as (() => void) | undefined)?.());
+                return getReq;
+              },
+              delete: (key: string) => {
+                storeMap.delete(key);
+                queueMicrotask(() => (tx.oncomplete as (() => void) | undefined)?.());
+                return {};
+              },
+            };
+            return Object.assign(tx, { objectStore: () => store });
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: fakeIdb });
+
+    try {
+      const { transport } = createMemoryTransport();
+      transport.getStreamUrl = () => 'https://stream-host.example/api/v1/notifications/stream';
+
+      const clientWithBase = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/admin/' }),
+        transport,
+        apiBaseUrl: 'https://custom-bff.example/api/admin',
+      });
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb, '/admin/');
+        expect(meta?.apiBaseUrl).toBe('https://custom-bff.example/api/admin');
+        expect(meta?.apiOrigin).toBe('https://custom-bff.example');
+      });
+      clientWithBase.destroy();
+
+      const clientWithOrigin = new PushClient({
+        adapter: new MockPushAdapter({ scope: '/ops/' }),
+        transport,
+        apiOrigin: 'https://explicit-origin.example',
+        apiBaseUrl: 'https://custom-bff.example/api/ops',
+      });
+      await waitFor(async () => {
+        const meta = await readPushDeviceMeta(fakeIdb, '/ops/');
+        expect(meta?.apiBaseUrl).toBe('https://custom-bff.example/api/ops');
+        expect(meta?.apiOrigin).toBe('https://explicit-origin.example');
+      });
+      clientWithOrigin.destroy();
+    } finally {
+      if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
   });
 });

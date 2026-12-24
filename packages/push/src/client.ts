@@ -12,6 +12,7 @@ import {
   isTrustedServiceWorkerMessageOrigin,
   parseRelayedSubscription,
   resolveAuthenticDeviceId,
+  resolveExpectedSwScriptPath,
   resolveInitialApiBaseUrl,
   resolveInitialApiOrigin,
   resolveLocale,
@@ -56,6 +57,7 @@ export class PushClient implements PushClientLike {
   private readonly appVersion: string | undefined;
   private readonly consentVersion: string | undefined;
   private readonly scopePath: string;
+  private readonly swScriptUrl: string | undefined;
   private readonly apiOrigin: string | undefined;
   private readonly apiBaseUrl: string | undefined;
   private readonly onError: ((error: Error) => void) | undefined;
@@ -79,6 +81,10 @@ export class PushClient implements PushClientLike {
     this.appVersion = options.appVersion;
     this.consentVersion = options.consentVersion;
     this.scopePath = normalizePushMetaScopePath(options.scope ?? options.adapter.scope);
+    this.swScriptUrl = options.adapter.serviceWorkerUrl
+      ? resolveExpectedSwScriptPath(options.adapter.serviceWorkerUrl) ??
+        options.adapter.serviceWorkerUrl
+      : undefined;
     const streamUrl = options.transport.getStreamUrl?.();
     this.apiBaseUrl = resolveInitialApiBaseUrl(
       options.apiBaseUrl,
@@ -86,7 +92,9 @@ export class PushClient implements PushClientLike {
       streamUrl,
     );
     this.apiOrigin =
-      resolveInitialApiOrigin(options.apiOrigin, streamUrl) ??
+      normalizePushApiOrigin(options.apiOrigin) ??
+      (options.apiBaseUrl ? normalizePushApiOrigin(this.apiBaseUrl) : undefined) ??
+      resolveInitialApiOrigin(undefined, streamUrl) ??
       (this.apiBaseUrl ? normalizePushApiOrigin(this.apiBaseUrl) : undefined);
     this.onError = options.onError;
 
@@ -153,7 +161,7 @@ export class PushClient implements PushClientLike {
       if (
         this.destroyed ||
         !isTrustedServiceWorkerMessageOrigin(event) ||
-        !isMatchingServiceWorkerScope(event, this.scopePath, this.adapter.serviceWorkerUrl)
+        !isMatchingServiceWorkerScope(event, this.scopePath, this.swScriptUrl)
       ) {
         return;
       }

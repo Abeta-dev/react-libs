@@ -473,31 +473,38 @@ function parsePushEventPayload(event) {
   }
 }
 
+function parseNotificationAction(act, defaultClickPath) {
+  if (!act || typeof act !== 'object') return null;
+  const actionKey = typeof act.action === 'string' ? act.action.trim() : '';
+  const title = typeof act.title === 'string' ? act.title.trim() : '';
+  if (!actionKey || !title || FORBIDDEN_ACTION_KEYS.has(actionKey)) return null;
+  let rawPath = defaultClickPath;
+  if (typeof act.clickPath === 'string') {
+    rawPath = act.clickPath;
+  } else if (typeof act.click_path === 'string') {
+    rawPath = act.click_path;
+  }
+  return { actionKey, title, rawPath };
+}
+
 function buildNotificationActions(rawActions, defaultClickPath, scopePath) {
   const actionMap = {};
   const swActions = [];
   if (!Array.isArray(rawActions)) {
     return { actionMap, swActions };
   }
-  for (const act of rawActions.slice(0, 2)) {
-    if (!act || typeof act !== 'object') continue;
-    const actionKey = typeof act.action === 'string' ? act.action : '';
-    const title = typeof act.title === 'string' ? act.title : '';
-    if (!actionKey || !title) continue;
-    const safePath = sanitizeClickPath(
-      act.clickPath || act.click_path || defaultClickPath,
-      scopePath,
-      scopePath,
-    );
-    if (!FORBIDDEN_ACTION_KEYS.has(actionKey)) {
-      Object.defineProperty(actionMap, actionKey, {
-        value: safePath,
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      });
-    }
-    swActions.push({ action: actionKey, title });
+  for (const act of rawActions) {
+    if (swActions.length >= 2) break;
+    const parsed = parseNotificationAction(act, defaultClickPath);
+    if (!parsed) continue;
+    const safePath = sanitizeClickPath(parsed.rawPath, scopePath, scopePath);
+    Object.defineProperty(actionMap, parsed.actionKey, {
+      value: safePath,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    swActions.push({ action: parsed.actionKey, title: parsed.title });
   }
   return { actionMap, swActions };
 }

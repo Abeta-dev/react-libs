@@ -1,7 +1,9 @@
 import {
   isMatchingServiceWorkerScope,
   isTrustedServiceWorkerMessageOrigin,
+  resolveExpectedSwScriptPath,
 } from './client-helpers';
+import { normalizePushMetaScopePath } from './idb-meta';
 import { urlBase64ToUint8Array } from './support';
 import {
   ensureScopedSwRegistration,
@@ -50,6 +52,8 @@ export class VapidPushAdapter implements PushAdapter {
   readonly transport: PushTransport = 'web_vapid';
   readonly serviceWorkerUrl: string;
   readonly scope: string;
+  private readonly messageScopePath: string;
+  private readonly messageSwScriptUrl: string;
   private readonly fallbackVapidKey: string | undefined;
   private readonly messageType: string;
 
@@ -57,6 +61,11 @@ export class VapidPushAdapter implements PushAdapter {
     this.serviceWorkerUrl = options.serviceWorkerUrl ?? '/sw.js';
     const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
     this.scope = normalizeRegistrationScope(rawScope);
+    // Freeze scope path and resolved SW script path at construction time so relative
+    // URLs like './sw.js' / './' keep matching after client-side SPA history.pushState().
+    this.messageScopePath = normalizePushMetaScopePath(this.scope);
+    this.messageSwScriptUrl =
+      resolveExpectedSwScriptPath(this.serviceWorkerUrl) ?? this.serviceWorkerUrl;
     this.fallbackVapidKey = options.vapidPublicKey;
     this.messageType = options.foregroundMessageType ?? 'ABETA_PUSH_FOREGROUND';
   }
@@ -118,7 +127,7 @@ export class VapidPushAdapter implements PushAdapter {
     const handler = (event: MessageEvent) => {
       if (
         !isTrustedServiceWorkerMessageOrigin(event) ||
-        !isMatchingServiceWorkerScope(event, this.scope, this.serviceWorkerUrl)
+        !isMatchingServiceWorkerScope(event, this.messageScopePath, this.messageSwScriptUrl)
       ) {
         return;
       }

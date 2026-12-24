@@ -221,6 +221,7 @@ function isLocalHttpDevOrigin(): boolean {
   return (
     typeof window !== "undefined" &&
     window.location?.protocol === "http:" &&
+    typeof window.location.hostname === "string" &&
     isLoopbackHostname(window.location.hostname)
   );
 }
