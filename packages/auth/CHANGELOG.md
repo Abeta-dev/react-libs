@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
 
 ### Fixed
 - Made `toEpochMs` idempotent (`< 1e10` cutoff, clamping parsed/converted ms results `< 1e10` to `0`) in `impersonation.ts` so pre-2001 millisecond timestamps (`>= 1e10`) evaluate accurately as expired, 1970 timestamps can never be double-scaled into future years, and non-finite / `<= 0` timestamps fail closed.

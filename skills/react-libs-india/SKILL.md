@@ -1,9 +1,9 @@
 ---
 name: react-libs-india
-description: Implementation guide for @abeta.dev/india (v0.39.1) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
+description: Implementation guide for @abeta.dev/india (v0.40.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
 ---
 
-# `@abeta.dev/india` Skill (`v0.39.1`)
+# `@abeta.dev/india` Skill (`v0.40.0`)
 
 ## Installation
 
@@ -38,4 +38,4 @@ npm install qrcode
 - Pass `upiId` (NOT `payeeVpa`) to `generateUpiPayUri` and `UpiQrCard`.
 - `validateGSTIN` returns `undefined` on success (form-validator convention), whereas `validateUpiId` returns `{ isValid: boolean, error?: string }`.
 - Never import `@abeta.dev/india/react` inside React Server Components or Node-only workers; keep pure server logic on `@abeta.dev/india`.
-- **Upcoming ergonomics *(unreleased / next minor)***: `formatInrCompact` accepts `{ space?: boolean }` (default `true`; `false` emits `"₹35K"`) and preserves scientific-notation exponents on extreme magnitudes.
+- **Compact INR formatting (`v0.40.0`)**: `formatInrCompact` accepts `{ space?: boolean }` (default `true`; `false` emits `"₹35K"`) and preserves scientific-notation exponents on extreme magnitudes.

@@ -1,9 +1,9 @@
 ---
 name: react-libs-analytics
-description: Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.39.1).
+description: Use when adding behavioral analytics, field observability (consent gating, typed taxonomies, Core Web Vitals, error boundary reporting, W3C traceparent), runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.40.0).
 ---
 
-# `@abeta.dev/analytics` (`v0.39.1`)
+# `@abeta.dev/analytics` (`v0.40.0`)
 
 ## Install
 
@@ -13,7 +13,7 @@ npm install @abeta.dev/analytics
 
 ## Strict RSC vs Client Boundary
 
-- **Server / Node / RSC-Safe (`@abeta.dev/analytics`)**: zero `'use client'`, zero React runtime. Exports `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and (unreleased / next minor) field observability primitives `createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`, and types.
+- **Server / Node / RSC-Safe (`@abeta.dev/analytics`)**: zero `'use client'`, zero React runtime. Exports `AnalyticsEngine`, `initAnalytics`, `getAnalyticsEngine`, `SessionManager`, `AnalyticsQueue`, `DomTracker`, `createRuntimeErrorWatchdog`, `ConsoleAdapter`, `HttpAdapter`, `GoogleAnalyticsAdapter`, `MixpanelAdapter`, and field observability primitives `createConsentController`, `defineAnalyticsTaxonomy`, `createTypedTracker`, `WEB_VITAL_THRESHOLDS`, `rateWebVital`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `createTraceparent`, `parseTraceparent`, `createObservabilityHeaders`, and types.
 - **Client Components (`@abeta.dev/analytics/react`)**: `'use client'`. Exports `AnalyticsProvider`, `useAnalytics` (with reactive `consentGranted`, `hasConsent` / `setConsent`, and SSR-safe frozen noop fallback), `TrackArea`, `PageViewTracker`, and `useThrottledRoutePing`.
 
 ## Canonical Recipes

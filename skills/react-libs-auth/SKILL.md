@@ -1,9 +1,9 @@
 ---
 name: react-libs-auth
-description: Implementation guide for @abeta.dev/auth (v0.39.1) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & cross-tab-aware createSessionHint (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
+description: Implementation guide for @abeta.dev/auth (v0.40.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & cross-tab-aware createSessionHint (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.
 ---
 
-# `@abeta.dev/auth` Skill (`v0.39.1`)
+# `@abeta.dev/auth` Skill (`v0.40.0`)
 
 ## Installation
 
@@ -27,4 +27,4 @@ npm install @abeta.dev/auth
 - `decodeJwtPayload` parses Web-standard Base64URL claims without verifying cryptographic signatures — never treat decoded payload claims as server-trusted authorization.
 - Always pass a caller-owned `AuthClient` instance into `AuthClientProvider` so React 19 StrictMode remounts never duplicate initialization or teardown.
 - `createAuthenticatedFetch` enforces same-origin safety, `redirect: 'error'`, and a single guarded retry on `ACCESS_EXPIRED` (fail-closed thereafter).
-- `parseImpersonationClaim` always fails closed to `"read_only"` mode unless `"full"` is explicitly present in the RFC 8693 `act` claim and clamps `expiresAt` to the tighter of `act.exp` and outer JWT `exp` *(unreleased / next minor: idempotent `< 1e10` ms/s cutoff clamping pre-April-1970 ms values to `0`, plus conflict-avoiding Tailwind v4 `className` merging on `ImpersonationBanner`)*. Render `ImpersonationBanner` (canonical — supersedes deprecated `@abeta.dev/ui` duplicate) as non-dismissible with `labels`, live countdown + `onExpired`, `blockedMessage`, `placement`, and a deterministic `nowMs` prop during SSR.
+- `parseImpersonationClaim` always fails closed to `"read_only"` mode unless `"full"` is explicitly present in the RFC 8693 `act` claim and clamps `expiresAt` to the tighter of `act.exp` and outer JWT `exp` (with idempotent `< 1e10` ms/s cutoff clamping pre-April-1970 ms values to `0`, plus conflict-avoiding Tailwind v4 `className` merging on `ImpersonationBanner`). Render `ImpersonationBanner` (canonical — supersedes deprecated `@abeta.dev/ui` duplicate) as non-dismissible with `labels`, live countdown + `onExpired`, `blockedMessage`, `placement`, and a deterministic `nowMs` prop during SSR.

@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/core",
-  "version": "0.39.1",
+  "version": "0.40.0",
   "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
   "keywords": [
     "react",

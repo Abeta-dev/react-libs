@@ -1,7 +1,7 @@
 # Behavioral Analytics Layer Architecture Specification
 
 **Package**: `@abeta.dev/analytics` (`packages/analytics`, React bindings at `@abeta.dev/analytics/react`; legacy omnibus re-export preserved at `@abeta.dev/react-libs/analytics`)  
-**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`; Field Observability primitives added in unreleased / next minor)  
+**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`; Field Observability primitives added in `v0.40.0`)  
 **Target React Version**: React 18 / React 19+  
 
 ---
@@ -50,11 +50,11 @@
 packages/analytics/src/
 ├── index.ts              # Public RSC/Node-safe barrel (zero React runtime)
 ├── types.ts              # Core contracts: AnalyticsEvent, AnalyticsConfig, AnalyticsAdapter
-├── consent.ts            # (unreleased / next minor) SSR-safe consent gate (DNT + GPC + storage persistence)
-├── taxonomy.ts           # (unreleased / next minor) Canonical snake_case event taxonomy & typed non-throwing tracker
-├── web-vitals.ts         # (unreleased / next minor) Zero-dep PerformanceObserver Core Web Vitals & Next.js reporter
-├── error-reporter.ts     # (unreleased / next minor) Scrubbed ErrorBoundary -> observability bridge
-├── trace-context.ts      # (unreleased / next minor) Universal W3C traceparent & x-request-id correlation helpers
+├── consent.ts            # SSR-safe consent gate (DNT + GPC + storage persistence)
+├── taxonomy.ts           # Canonical snake_case event taxonomy & typed non-throwing tracker
+├── web-vitals.ts         # Zero-dep PerformanceObserver Core Web Vitals & Next.js reporter
+├── error-reporter.ts     # Scrubbed ErrorBoundary -> observability bridge
+├── trace-context.ts      # Universal W3C traceparent & x-request-id correlation helpers
 ├── session.ts            # UUID generators, Session ID (sliding window), Anonymous ID (consent-gated persistence)
 ├── queue.ts              # Resilient batch queue, flush timers, localStorage FIFO buffer (consent-gated flush & clear)
 ├── dom-tracker.ts        # Global DOM delegation (clicks, changes), data-attribute parser, PII sanitizer

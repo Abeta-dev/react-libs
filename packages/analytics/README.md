@@ -89,7 +89,7 @@ watchdog.recordApiError({ url: "/api/v1/items", status: 503, method: "POST" });
 watchdog.recordApiRequest({ url: "/api/v1/items", method: "GET" });
 ```
 
-## Field Observability Primitives (Unreleased)
+## Field Observability Primitives
 
 - **Consent Gate:** `createConsentController({ storageKey, respectDoNotTrack })` (honoring DNT & Global Privacy Control) and `consentRequired` / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, `engine.subscribeConsent(...)`, and reactive `useAnalytics().consentGranted` / `hasConsent()` / `setConsent(true)`). Zero storage writes, DOM mutations, adapter `onInit`, or queue flushes occur before opt-in, and revoking consent clears buffered queues immediately.
 - **Typed Event Taxonomy:** `defineAnalyticsTaxonomy({ ... })` (validates canonical `snake_case` `<= 40` chars, returns frozen catalog) + `TaxonomyEventName<T>` + best-effort `createTypedTracker(sink)`.

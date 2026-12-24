@@ -1,9 +1,9 @@
 ---
 name: react-libs-core
-description: Implementation guide for @abeta.dev/core (v0.39.1) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).
+description: Implementation guide for @abeta.dev/core (v0.40.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).
 ---
 
-# `@abeta.dev/core` Skill (`v0.39.1`)
+# `@abeta.dev/core` Skill (`v0.40.0`)
 
 ## Installation
 
@@ -25,4 +25,4 @@ npm install @abeta.dev/core
 - **Pre-mount PWA capture**: Call `initPwaInstallCapture()` once in your client entry module (`src/main.tsx`) before React mounts so early `beforeinstallprompt` events are buffered and consumed by `usePWAInstall()`.
 - **Zero `hydrateRoot` mismatches**: `useLocalStorage`, `usePWAInstall`, `usePlatform`, and `useOfflineQueue` return deterministic server-matching initial snapshots and sync browser state inside post-mount `useEffect` hooks.
 - **Backward-compatible UI facade**: `@abeta.dev/ui/utils` and `@abeta.dev/ui/hooks` transparently re-export `@abeta.dev/core/utils` and `@abeta.dev/core/hooks`.
-- **Upcoming ergonomics *(unreleased / next minor)***: `safeOAuthRedirectUrl` adds `{ allowSubdomains?: boolean; allowNonDefaultPort?: boolean }` and rejects leading/trailing dot hostnames; `useTableKeyboardNav` adds `initialIndex: -1` unengaged state and dialog/widget-guarded global `window` `Enter` `onSelect`.
+- **Ergonomics (`v0.40.0`)**: `safeOAuthRedirectUrl` adds `{ allowSubdomains?: boolean; allowNonDefaultPort?: boolean }` and rejects leading/trailing dot hostnames; `useTableKeyboardNav` adds `initialIndex: -1` unengaged state and dialog/widget-guarded global `window` `Enter` `onSelect`.

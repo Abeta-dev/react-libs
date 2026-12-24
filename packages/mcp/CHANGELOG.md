@@ -2,7 +2,10 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.40.0`, indexing the new `@abeta.dev/analytics` field observability primitives, `docs/recipes/frontend-observability-and-nextjs-architecture.md`, `@abeta.dev/push` cross-tab bus & raster-only SW asset guards, and `@abeta.dev/core`/`@abeta.dev/ui`/`@abeta.dev/auth`/`@abeta.dev/india`/`@abeta.dev/talent` `v0.40.0` updates.
 
 ### Fixed
 - Guarded `NaN` and non-finite numeric limit/depth arguments across `lookupSymbol`, `searchRagChunks`, `traverseContextGraph`, and `createAbetaMcpHandler`, and validated `http:`/`https:` schemes in `loadRemoteKnowledge`.
