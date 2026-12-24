@@ -1,17 +1,22 @@
 import {
-  hasPushControlChars,
   normalizePushApiBaseUrl,
   normalizePushApiOrigin,
   normalizePushMetaScopePath,
 } from './idb-meta';
-import { ensureTrailingSlash, extractSafeHttpPathname } from './scope-url';
-import { inferSwScope } from './sw-registration';
-import type { PushPlatform, PushReceiptStatus, WebPushSubscriptionJSON } from './types';
+import {
+  ensureTrailingSlash,
+  extractSafeHttpPathname,
+  getSafeLocationBaseHref,
+  hasPushControlChars,
+  PUSH_SENTINEL_DEVICE_ID,
+  PUSH_URL_SCHEME_RE,
+  validateStrictHttpsPushEndpoint,
+} from './scope-url';
+import type { PushReceiptStatus, WebPushSubscriptionJSON } from './types';
 
 const DEFAULT_PRE_LOGOUT_REVOKE_TIMEOUT_MS = 3_000;
 const MAX_PRE_LOGOUT_REVOKE_TIMEOUT_MS = 30_000;
 const STREAM_SUFFIX_PATH = '/api/v1/notifications/stream';
-const SENTINEL_DEVICE_ID = 'sw';
 
 let fallbackIdCounter = 0;
 
@@ -72,44 +77,13 @@ export function isReceiptStatus(raw: unknown): raw is PushReceiptStatus {
   return raw === 'delivered' || raw === 'clicked' || raw === 'dismissed';
 }
 
-export function isPushPlatform(raw: unknown): raw is PushPlatform {
-  return (
-    raw === 'web_desktop' ||
-    raw === 'web_android' ||
-    raw === 'web_ios_pwa' ||
-    raw === 'android' ||
-    raw === 'ios' ||
-    raw === 'desktop'
-  );
+function getWindowOrigin(): string | undefined {
+  return typeof window !== 'undefined' && window.location?.origin
+    ? normalizePushApiOrigin(window.location.origin)
+    : undefined;
 }
 
-export function resolveInitialApiOrigin(
-  explicitOrigin: string | undefined,
-  streamUrl: string | undefined,
-): string | undefined {
-  const fromExplicit = normalizePushApiOrigin(explicitOrigin);
-  if (fromExplicit) return fromExplicit;
-  const trimmedStream = streamUrl?.trim();
-  if (!trimmedStream) return undefined;
-  if (trimmedStream.startsWith('/') && !trimmedStream.startsWith('//')) {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return normalizePushApiOrigin(window.location.origin);
-    }
-    return undefined;
-  }
-  return normalizePushApiOrigin(trimmedStream);
-}
-
-export function resolveInitialApiBaseUrl(
-  explicitBaseUrl: string | undefined,
-  explicitOrigin: string | undefined,
-  streamUrl: string | undefined,
-): string | undefined {
-  const fromExplicitBase = normalizePushApiBaseUrl(explicitBaseUrl);
-  if (fromExplicitBase) return fromExplicitBase;
-  if (explicitOrigin !== undefined && normalizePushApiOrigin(explicitOrigin)) {
-    return undefined;
-  }
+function deriveBaseUrlFromStreamUrl(streamUrl: string | undefined): string | undefined {
   const trimmedStream = streamUrl?.trim();
   if (!trimmedStream || hasPushControlChars(trimmedStream) || trimmedStream.includes('\\')) {
     return undefined;
@@ -123,25 +97,64 @@ export function resolveInitialApiBaseUrl(
     return undefined;
   }
   if (rawBase.startsWith('/') && !rawBase.startsWith('//')) {
-    const origin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? normalizePushApiOrigin(window.location.origin)
-        : undefined;
+    const origin = getWindowOrigin();
     return origin ? normalizePushApiBaseUrl(`${origin}${rawBase}`) : normalizePushApiBaseUrl(rawBase);
   }
   return normalizePushApiBaseUrl(rawBase);
 }
 
+function deriveOriginFromStreamUrl(streamUrl: string | undefined): string | undefined {
+  const trimmedStream = streamUrl?.trim();
+  if (!trimmedStream) return undefined;
+  if (trimmedStream.startsWith('/') && !trimmedStream.startsWith('//')) {
+    return getWindowOrigin();
+  }
+  return normalizePushApiOrigin(trimmedStream);
+}
+
+/**
+ * Resolves initial `apiBaseUrl` and `apiOrigin` persisted to IndexedDB for background SW
+ * fallback. Fails closed whenever an explicit `apiBaseUrl` or `apiOrigin` is provided (never
+ * falling back to `transport.getStreamUrl()` if an explicit value is invalid or relative).
+ */
+export function resolveInitialApiConfig(
+  explicitBaseUrl: string | undefined,
+  explicitOrigin: string | undefined,
+  streamUrl: string | undefined,
+): { apiBaseUrl: string | undefined; apiOrigin: string | undefined } {
+  const hasExplicitBase = explicitBaseUrl !== undefined;
+  const hasExplicitOrigin = explicitOrigin !== undefined;
+
+  if (hasExplicitBase || hasExplicitOrigin) {
+    const apiBaseUrl = hasExplicitBase ? normalizePushApiBaseUrl(explicitBaseUrl) : undefined;
+    let apiOrigin: string | undefined;
+    if (hasExplicitOrigin) {
+      apiOrigin = normalizePushApiOrigin(explicitOrigin);
+    } else if (apiBaseUrl) {
+      apiOrigin = apiBaseUrl.startsWith('/')
+        ? getWindowOrigin()
+        : normalizePushApiOrigin(apiBaseUrl);
+    }
+    return { apiBaseUrl, apiOrigin };
+  }
+
+  const apiBaseUrl = deriveBaseUrlFromStreamUrl(streamUrl);
+  const apiOrigin =
+    (apiBaseUrl ? normalizePushApiOrigin(apiBaseUrl) : undefined) ??
+    deriveOriginFromStreamUrl(streamUrl);
+  return { apiBaseUrl, apiOrigin };
+}
+
 export function resolveAuthenticDeviceId(candidate: unknown, fallback: string): string | null {
   if (typeof candidate === 'string' && !hasPushControlChars(candidate)) {
     const trimmed = candidate.trim();
-    if (trimmed && trimmed !== SENTINEL_DEVICE_ID) {
+    if (trimmed && trimmed !== PUSH_SENTINEL_DEVICE_ID) {
       return trimmed;
     }
   }
   if (typeof fallback === 'string' && !hasPushControlChars(fallback)) {
     const trimmedFallback = fallback.trim();
-    if (trimmedFallback && trimmedFallback !== SENTINEL_DEVICE_ID) {
+    if (trimmedFallback && trimmedFallback !== PUSH_SENTINEL_DEVICE_ID) {
       return trimmedFallback;
     }
   }
@@ -167,9 +180,12 @@ function parseRelayedScopePath(raw: unknown): string | null {
 }
 
 function extractTrustedSwScriptUrl(event: MessageEvent): string | undefined {
-  const source = event.source as { scriptURL?: unknown } | null | undefined;
-  if (!source || typeof source !== 'object' || typeof source.scriptURL !== 'string') {
+  if (event.source === null || event.source === undefined) {
     return undefined;
+  }
+  const source = event.source as { scriptURL?: unknown };
+  if (typeof source !== 'object' || typeof source.scriptURL !== 'string') {
+    return '';
   }
   const trimmed = source.scriptURL.trim();
   if (!trimmed || hasPushControlChars(trimmed) || trimmed.includes('\\')) {
@@ -178,31 +194,23 @@ function extractTrustedSwScriptUrl(event: MessageEvent): string | undefined {
   return trimmed;
 }
 
-const URL_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
-
-/**
- * Resolves an optional Service Worker script URL (including relative URLs such as
- * `'./sw.js'`) to a same-origin normalized pathname against `globalThis.location?.href`.
- * Returns `null` for malformed, cross-origin, credentialed, or protocol-relative URLs.
- */
-export function resolveExpectedSwScriptPath(rawUrl: string | undefined): string | null {
-  if (typeof rawUrl !== 'string' || hasPushControlChars(rawUrl)) return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return null;
-  if (trimmed.startsWith('/') || URL_SCHEME_RE.test(trimmed)) {
-    return extractSafeHttpPathname(trimmed);
-  }
-  const href =
-    typeof globalThis !== 'undefined' &&
-    typeof globalThis.location?.href === 'string' &&
-    globalThis.location.href &&
-    globalThis.location.href !== 'about:blank'
-      ? globalThis.location.href
-      : undefined;
-  if (!href) return null;
+function resolveSameOriginAbsolutePath(
+  trimmed: string,
+  baseHref: string | undefined,
+): string | null {
+  const pathname = extractSafeHttpPathname(trimmed);
+  if (!pathname) return null;
+  if (!baseHref) return pathname;
   try {
-    const base = new URL(href);
-    if (!base.origin || base.origin === 'null') return null;
+    return new URL(trimmed).origin === new URL(baseHref).origin ? pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveRelativeExpectedSwPath(trimmed: string, baseHref: string): string | null {
+  try {
+    const base = new URL(baseHref);
     const resolved = new URL(trimmed, base);
     if (resolved.origin !== base.origin) return null;
     return resolved.pathname.startsWith('/') && !resolved.pathname.startsWith('//')
@@ -213,6 +221,25 @@ export function resolveExpectedSwScriptPath(rawUrl: string | undefined): string 
   }
 }
 
+/**
+ * Resolves an optional Service Worker script URL (including relative URLs such as
+ * `'./sw.js'`) to a same-origin normalized pathname against `globalThis.location?.href`.
+ * Returns `null` for malformed, cross-origin, credentialed, or protocol-relative URLs.
+ */
+export function resolveExpectedSwScriptPath(rawUrl: string | undefined): string | null {
+  if (typeof rawUrl !== 'string' || hasPushControlChars(rawUrl)) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return null;
+  if (trimmed.startsWith('/')) {
+    return extractSafeHttpPathname(trimmed);
+  }
+  const baseHref = getSafeLocationBaseHref();
+  if (PUSH_URL_SCHEME_RE.test(trimmed)) {
+    return resolveSameOriginAbsolutePath(trimmed, baseHref);
+  }
+  return baseHref ? resolveRelativeExpectedSwPath(trimmed, baseHref) : null;
+}
+
 function doesSwScriptMatchScope(
   scriptUrl: string,
   expectedScope: string,
@@ -220,24 +247,38 @@ function doesSwScriptMatchScope(
 ): boolean {
   if (!scriptUrl) return false;
   const expectedOrigin = typeof window !== 'undefined' ? window.location?.origin : '';
-  if (expectedOrigin && expectedOrigin !== 'null') {
-    try {
-      const parsed = new URL(scriptUrl);
-      if (parsed.origin === 'null' || parsed.origin !== expectedOrigin) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
+  if (!expectedOrigin || expectedOrigin === 'null') {
+    return false;
   }
-  const inferredScope = normalizePushMetaScopePath(inferSwScope(scriptUrl));
-  if (inferredScope === expectedScope) {
+  let parsed: URL;
+  try {
+    parsed = new URL(scriptUrl);
+  } catch {
+    return false;
+  }
+  const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  if (
+    !isHttp ||
+    parsed.username ||
+    parsed.password ||
+    parsed.origin === 'null' ||
+    parsed.origin !== expectedOrigin
+  ) {
+    return false;
+  }
+  const sourcePath = extractSafeHttpPathname(parsed.href);
+  if (!sourcePath) {
+    return false;
+  }
+  const lastSlash = sourcePath.lastIndexOf('/');
+  const derivedScope =
+    lastSlash >= 0 ? ensureTrailingSlash(sourcePath.slice(0, lastSlash + 1)) : '/';
+  if (derivedScope === expectedScope) {
     return true;
   }
   if (expectedSwUrl) {
-    const sourcePath = extractSafeHttpPathname(scriptUrl);
     const expectedPath = resolveExpectedSwScriptPath(expectedSwUrl);
-    if (sourcePath && expectedPath && sourcePath === expectedPath) {
+    if (expectedPath && sourcePath === expectedPath) {
       return true;
     }
   }
@@ -277,26 +318,6 @@ export function isMatchingServiceWorkerScope(
   return hasMsgScope || expectedScope === '/';
 }
 
-function validateStrictPushEndpointUrl(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.username ||
-      parsed.password ||
-      parsed.origin === 'null'
-    ) {
-      return undefined;
-    }
-    return parsed.href;
-  } catch {
-    return undefined;
-  }
-}
-
 export function parseRelayedSubscription(raw: unknown): WebPushSubscriptionJSON | null {
   if (!raw || typeof raw !== 'object') return null;
   if (
@@ -310,7 +331,7 @@ export function parseRelayedSubscription(raw: unknown): WebPushSubscriptionJSON 
     expirationTime?: unknown;
     keys?: unknown;
   };
-  const endpoint = validateStrictPushEndpointUrl(sub.endpoint);
+  const endpoint = validateStrictHttpsPushEndpoint(sub.endpoint);
   if (!endpoint) return null;
   if (!sub.keys || typeof sub.keys !== 'object') return null;
   const keys = sub.keys as { p256dh?: unknown; auth?: unknown };

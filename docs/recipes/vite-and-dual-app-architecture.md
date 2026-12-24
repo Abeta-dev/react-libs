@@ -14,7 +14,7 @@ This guide explains why the `@abeta.dev/*` packages run identically across **Vit
    - [Topology A — Single Next.js App Router App (`(public)` SSR/RSC + `(internal)` SSO)](#topology-a--single-nextjs-app-router-app-public-ssrrsc--internal-sso)
    - [Topology B — Dual-App Monorepo (Public Next.js SSR/SEO + Internal Vite Static SPA Behind SSO at `/admin/`)](#topology-b--dual-app-monorepo-public-nextjs-ssrseo--internal-vite-static-spa-behind-sso-at-admin)
    - [Vercel Dual-App Deployment (Single-Project Rewrites vs Vercel Multi-Zones)](#vercel-dual-app-deployment-single-project-rewrites-vs-vercel-multi-zones)
-   - [Same-Origin HttpOnly + CSRF Cookie Sharing Across Next.js (`/`) & Vite (`/admin/`)](#same-origin-httponly--csrf-cookie-sharing-across-nextjs--and-vite-admin)
+   - [Same-Origin HttpOnly + CSRF Cookie Sharing Across Next.js (`/`) & Vite (`/admin/`)](#same-origin-httponly--csrf-cookie-sharing-across-nextjs---vite-admin)
    - [Topology C — Single Vite SPA (or Vite + React Router v7 / TanStack Start Hybrid)](#topology-c--single-vite-spa-or-vite--react-router-v7--tanstack-start-hybrid)
 3. [Complete Vite 5/6/7/8 Setup Checklist](#3-complete-vite-5678-setup-checklist)
    - [1. `vite.config.ts` with `abetaVitePlugin()` (Rollup, Rolldown & Environment API)](#1-viteconfigts-with-abetaviteplugin-rollup-rolldown--environment-api)

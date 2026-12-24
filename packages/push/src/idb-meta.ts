@@ -1,8 +1,12 @@
 import {
   ensureTrailingSlash,
   extractSafeHttpPathname,
+  getSafeLocationBaseHref,
   hasPushControlChars,
+  isPushPlatform,
+  PUSH_SENTINEL_DEVICE_ID,
   PUSH_SENTINEL_ORIGIN,
+  PUSH_URL_SCHEME_RE,
 } from './scope-url';
 import type { PushPlatform } from './types';
 
@@ -27,9 +31,7 @@ const DB_NAME = 'abeta_push_meta';
 const STORE_NAME = 'meta';
 const LEGACY_RECORD_KEY = 'device';
 const RECORD_KEY_PREFIX = 'device:';
-const SENTINEL_DEVICE_ID = 'sw';
 const IDB_META_TIMEOUT_MS = 1_500;
-const URL_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 function isLoopbackHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -94,33 +96,12 @@ export function normalizePushApiBaseUrl(raw: unknown): string | undefined {
   if (!safeHref) return undefined;
   try {
     const parsed = new URL(safeHref);
-    if (parsed.search || parsed.hash) return undefined;
+    if (parsed.search || parsed.hash || parsed.pathname.startsWith('//')) return undefined;
     const cleanPath = stripTrailingSlashes(parsed.pathname);
     return `${parsed.origin}${cleanPath}`;
   } catch {
     return undefined;
   }
-}
-
-function getLocationHrefForScope(): string {
-  const href =
-    typeof globalThis !== 'undefined' &&
-    typeof globalThis.location?.href === 'string' &&
-    globalThis.location.href &&
-    globalThis.location.href !== 'about:blank'
-      ? globalThis.location.href
-      : undefined;
-  if (href) {
-    try {
-      const parsed = new URL(href);
-      if (parsed.origin && parsed.origin !== 'null') {
-        return parsed.href;
-      }
-    } catch {
-      // Fall back to sentinel origin below.
-    }
-  }
-  return `${PUSH_SENTINEL_ORIGIN}/`;
 }
 
 /**
@@ -136,12 +117,12 @@ export function normalizePushMetaScopePath(scopePath?: string): string {
   if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) {
     return '/';
   }
-  if (trimmed.startsWith('/') || URL_SCHEME_RE.test(trimmed)) {
+  if (trimmed.startsWith('/') || PUSH_URL_SCHEME_RE.test(trimmed)) {
     const pathname = extractSafeHttpPathname(trimmed);
     return pathname ? ensureTrailingSlash(pathname) : '/';
   }
   try {
-    const parsed = new URL(trimmed, getLocationHrefForScope());
+    const parsed = new URL(trimmed, getSafeLocationBaseHref() ?? `${PUSH_SENTINEL_ORIGIN}/`);
     if (parsed.pathname.startsWith('/') && !parsed.pathname.startsWith('//')) {
       return ensureTrailingSlash(parsed.pathname);
     }
@@ -248,17 +229,6 @@ function runBoundedIdbTx<T>(
   });
 }
 
-function isValidPlatform(raw: unknown): raw is PushPlatform {
-  return (
-    raw === 'web_desktop' ||
-    raw === 'web_android' ||
-    raw === 'web_ios_pwa' ||
-    raw === 'android' ||
-    raw === 'ios' ||
-    raw === 'desktop'
-  );
-}
-
 function parseStoredDeviceMeta(raw: unknown): PushDeviceMeta | null {
   if (!raw || typeof raw !== 'object') return null;
   const rec = raw as {
@@ -269,7 +239,7 @@ function parseStoredDeviceMeta(raw: unknown): PushDeviceMeta | null {
     apiBaseUrl?: unknown;
   };
   const deviceId = normalizeOptionalNonEmpty(rec.deviceId);
-  if (!deviceId || deviceId === SENTINEL_DEVICE_ID || !isValidPlatform(rec.platform)) {
+  if (!deviceId || deviceId === PUSH_SENTINEL_DEVICE_ID || !isPushPlatform(rec.platform)) {
     return null;
   }
   const vapidPublicKey = normalizeOptionalNonEmpty(rec.vapidPublicKey);
@@ -299,7 +269,7 @@ export async function persistPushDeviceMeta(
 ): Promise<void> {
   const idb = resolveIndexedDB(explicitIdb);
   const deviceId = normalizeOptionalNonEmpty(meta.deviceId);
-  if (!idb || !deviceId || deviceId === SENTINEL_DEVICE_ID) return;
+  if (!idb || !deviceId || deviceId === PUSH_SENTINEL_DEVICE_ID) return;
   const recordKey = getPushMetaRecordKey(scopePath);
   const vapidPublicKey = normalizeOptionalNonEmpty(meta.vapidPublicKey);
   const apiBaseUrl = normalizePushApiBaseUrl(meta.apiBaseUrl);

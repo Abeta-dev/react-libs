@@ -1,8 +1,9 @@
 import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
+  freezeRelativeSwScope,
+  freezeRelativeSwUrl,
   inferSwScope,
-  normalizeRegistrationScope,
   requestNotificationPermissionOrThrow,
 } from '../sw-registration';
 import type { PushAdapter, PushAdapterSubscription, PushPayload, PushTransport } from '../types';
@@ -53,9 +54,11 @@ export class FcmPushAdapter implements PushAdapter {
     this.messaging = options.messaging;
     this.sdk = options.messagingSdk;
     this.fallbackVapidKey = options.vapidKey;
-    this.serviceWorkerUrl = options.serviceWorkerUrl ?? '/firebase-messaging-sw.js';
+    this.serviceWorkerUrl = freezeRelativeSwUrl(
+      options.serviceWorkerUrl ?? '/firebase-messaging-sw.js',
+    );
     const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
-    this.scope = normalizeRegistrationScope(rawScope);
+    this.scope = freezeRelativeSwScope(rawScope);
   }
 
   private async ensureSwRegistration(): Promise<ServiceWorkerRegistration | undefined> {

@@ -30,6 +30,14 @@ const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 // Optional subpath prefixes excluded from root '/' SW Window-client matching (e.g. ['/admin/']).
 // Consumers can also set `self.ABETA_PUSH_EXCLUDE_SCOPES = ['/admin/']` before loading this script.
 const DEFAULT_EXCLUDE_SCOPE_PATHS = [];
+// Set `false` (or `self.ABETA_PUSH_INCLUDE_UNCONTROLLED = false`) to match only controlled clients.
+const DEFAULT_INCLUDE_UNCONTROLLED = true;
+
+function getIncludeUncontrolled() {
+  return typeof self.ABETA_PUSH_INCLUDE_UNCONTROLLED === 'boolean'
+    ? self.ABETA_PUSH_INCLUDE_UNCONTROLLED
+    : DEFAULT_INCLUDE_UNCONTROLLED;
+}
 
 function hasControlChars(value) {
   for (let i = 0; i < value.length; i += 1) {
@@ -131,23 +139,17 @@ function isUrlWithinScopePath(rawUrl, scopePath, excludedScopes = []) {
   if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) return false;
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
-  try {
-    const isRelative = trimmed.startsWith('/');
-    const parsed = isRelative ? new URL(trimmed, PUSH_SENTINEL_ORIGIN) : new URL(trimmed);
-    if (isRelative && parsed.origin !== PUSH_SENTINEL_ORIGIN) return false;
-    if (parsed.pathname.startsWith('//')) return false;
-    if (scopePath && scopePath !== '/' && !isPathnameWithinPrefix(parsed.pathname, scopePath)) {
-      return false;
-    }
-    for (const excluded of excludedScopes) {
-      if (excluded && excluded !== '/' && isPathnameWithinPrefix(parsed.pathname, excluded)) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
+  const pathname = extractScopePathname(trimmed);
+  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return false;
+  if (scopePath && scopePath !== '/' && !isPathnameWithinPrefix(pathname, scopePath)) {
     return false;
   }
+  for (const excluded of excludedScopes) {
+    if (excluded && excluded !== '/' && isPathnameWithinPrefix(pathname, excluded)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function confineClickPath(candidate, fallbackPath, scopePath) {
@@ -237,7 +239,7 @@ function normalizeApiBaseUrl(raw) {
   if (!safeHref) return undefined;
   try {
     const parsed = new URL(safeHref);
-    if (parsed.search || parsed.hash) return undefined;
+    if (parsed.search || parsed.hash || parsed.pathname.startsWith('//')) return undefined;
     return `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`;
   } catch {
     return undefined;
@@ -255,10 +257,21 @@ function sanitizeAssetUrl(raw, fallback) {
 }
 
 function hasExactOrigin(url, origin) {
-  if (!origin || origin === 'null' || !url) return false;
+  if (!origin || origin === 'null' || !url || typeof url !== 'string' || hasControlChars(url)) {
+    return false;
+  }
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('\\')) return false;
   try {
-    const parsedOrigin = new URL(url).origin;
-    return parsedOrigin !== 'null' && parsedOrigin === origin;
+    const parsed = new URL(trimmed);
+    const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return (
+      isHttp &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.origin !== 'null' &&
+      parsed.origin === origin
+    );
   } catch {
     return false;
   }
@@ -529,7 +542,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       const [windowClients, meta] = await Promise.all([
-        self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        self.clients.matchAll({ type: 'window', includeUncontrolled: getIncludeUncontrolled() }),
         readPushDeviceMeta(scopePath),
       ]);
       for (const client of rankSameOriginWindowClients(windowClients, scopePath)) {
@@ -589,7 +602,7 @@ self.addEventListener('notificationclick', (event) => {
     (async () => {
       const windowClients = await self.clients.matchAll({
         type: 'window',
-        includeUncontrolled: true,
+        includeUncontrolled: getIncludeUncontrolled(),
       });
 
       const focusOrOpen = async () => {
@@ -635,37 +648,41 @@ async function resolveNextSwSubscription(event, meta) {
   }
 }
 
+function extractValidatedRotatedSubscription(nextSub) {
+  const endpoint = validateSafeHttpsUrl(nextSub.endpoint);
+  if (!endpoint || !endpoint.startsWith('https://')) return null;
+  const json = nextSub.toJSON();
+  const keys = json.keys;
+  if (!keys || typeof keys !== 'object') return null;
+  const rawP256dh = Object.prototype.hasOwnProperty.call(keys, 'p256dh') ? keys.p256dh : undefined;
+  const rawAuth = Object.prototype.hasOwnProperty.call(keys, 'auth') ? keys.auth : undefined;
+  const p256dh =
+    typeof rawP256dh === 'string' && !hasControlChars(rawP256dh) ? rawP256dh.trim() : '';
+  const auth = typeof rawAuth === 'string' && !hasControlChars(rawAuth) ? rawAuth.trim() : '';
+  if (!p256dh || !auth) return null;
+  const hasValidExpiration =
+    (typeof nextSub.expirationTime === 'number' && Number.isFinite(nextSub.expirationTime)) ||
+    nextSub.expirationTime === null;
+  return {
+    endpoint,
+    ...(hasValidExpiration ? { expirationTime: nextSub.expirationTime } : {}),
+    keys: { p256dh, auth },
+  };
+}
+
 self.addEventListener('pushsubscriptionchange', (event) => {
   const scopePath = getScopePath();
   event.waitUntil(
     (async () => {
       const [windowClients, meta] = await Promise.all([
-        self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        self.clients.matchAll({ type: 'window', includeUncontrolled: getIncludeUncontrolled() }),
         readPushDeviceMeta(scopePath),
       ]);
       const nextSub = await resolveNextSwSubscription(event, meta);
       if (!nextSub) return;
+      const subscription = extractValidatedRotatedSubscription(nextSub);
+      if (!subscription) return;
 
-      const endpoint = validateSafeHttpsUrl(nextSub.endpoint);
-      if (!endpoint || !endpoint.startsWith('https://')) return;
-      const json = nextSub.toJSON();
-      const keys = json.keys;
-      if (!keys || typeof keys !== 'object') return;
-      const rawP256dh = Object.prototype.hasOwnProperty.call(keys, 'p256dh') ? keys.p256dh : undefined;
-      const rawAuth = Object.prototype.hasOwnProperty.call(keys, 'auth') ? keys.auth : undefined;
-      const p256dh =
-        typeof rawP256dh === 'string' && !hasControlChars(rawP256dh) ? rawP256dh.trim() : '';
-      const auth = typeof rawAuth === 'string' && !hasControlChars(rawAuth) ? rawAuth.trim() : '';
-      if (!p256dh || !auth) return;
-
-      const hasValidExpiration =
-        (typeof nextSub.expirationTime === 'number' && Number.isFinite(nextSub.expirationTime)) ||
-        nextSub.expirationTime === null;
-      const subscription = {
-        endpoint,
-        ...(hasValidExpiration ? { expirationTime: nextSub.expirationTime } : {}),
-        keys: { p256dh, auth },
-      };
       const payload = {
         ...(meta?.deviceId ? { device_id: meta.deviceId } : {}),
         platform: meta?.platform || 'web_desktop',
@@ -675,11 +692,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       if (
         relayToPrimaryWindowClient(
           windowClients,
-          {
-            type: SUBSCRIPTION_ROTATED_MSG_TYPE,
-            scopePath,
-            ...payload,
-          },
+          { type: SUBSCRIPTION_ROTATED_MSG_TYPE, scopePath, ...payload },
           scopePath,
         )
       ) {
@@ -688,12 +701,14 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       // Never issue a direct background PUT /devices without an authentic persisted deviceId
       const syncEndpoint = resolveApiEndpoint(meta, DEVICE_SYNC_PATH);
       if (!meta?.deviceId || !syncEndpoint || typeof fetch !== 'function') return;
+      const signal = createBoundedReceiptSignal();
       await fetch(syncEndpoint, {
         method: 'PUT',
         keepalive: true,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        ...(signal ? { signal } : {}),
       }).catch(() => undefined);
     })(),
   );

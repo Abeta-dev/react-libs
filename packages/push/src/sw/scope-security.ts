@@ -1,27 +1,18 @@
 import {
-  hasPushControlChars,
   normalizePushApiOrigin,
   validateSafePushHttpsUrl,
 } from '../idb-meta';
-import { ensureTrailingSlash, extractSafeHttpPathname, PUSH_SENTINEL_ORIGIN } from '../scope-url';
+import {
+  ensureTrailingSlash,
+  extractSafeHttpPathname,
+  hasPushControlChars,
+  PUSH_SENTINEL_ORIGIN,
+  validateStrictHttpsPushEndpoint,
+} from '../scope-url';
 import { sanitizePushUrl } from '../support';
 
+export { validateStrictHttpsPushEndpoint };
 export const FORBIDDEN_ACTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-export function validateStrictHttpsPushEndpoint(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || hasPushControlChars(raw)) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('\\')) return undefined;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.origin === 'null') {
-      return undefined;
-    }
-    return parsed.href;
-  } catch {
-    return undefined;
-  }
-}
 
 export function buildAllowedApiOrigins(raw: ReadonlyArray<string> | undefined): ReadonlySet<string> | null {
   if (raw === undefined) return null;
@@ -46,8 +37,9 @@ export function isApiBaseUrlPermitted(
   selfOrigin: string,
   allowedApiOrigins: ReadonlySet<string> | null,
 ): boolean {
-  if (!apiBaseUrl) return false;
+  if (!apiBaseUrl || hasPushControlChars(apiBaseUrl) || apiBaseUrl.includes('\\')) return false;
   if (apiBaseUrl.startsWith('/')) {
+    if (apiBaseUrl.startsWith('//')) return false;
     if (allowedApiOrigins === null) return true;
     const normalizedSelf = normalizePushApiOrigin(selfOrigin);
     return isOriginPermitted(normalizedSelf, allowedApiOrigins);
@@ -187,10 +179,19 @@ export function isClientWithinScope(
 }
 
 export function hasExactOrigin(url: string | undefined, origin: string): boolean {
-  if (!origin || origin === 'null' || !url) return false;
+  if (!origin || origin === 'null' || !url || hasPushControlChars(url)) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('\\')) return false;
   try {
-    const parsedOrigin = new URL(url).origin;
-    return parsedOrigin !== 'null' && parsedOrigin === origin;
+    const parsed = new URL(trimmed);
+    const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return (
+      isHttp &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.origin !== 'null' &&
+      parsed.origin === origin
+    );
   } catch {
     return false;
   }

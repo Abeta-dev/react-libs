@@ -8,6 +8,8 @@ import { urlBase64ToUint8Array } from './support';
 import {
   ensureScopedSwRegistration,
   findExactScopedRegistration,
+  freezeRelativeSwScope,
+  freezeRelativeSwUrl,
   inferSwScope,
   normalizeRegistrationScope,
   requestNotificationPermissionOrThrow,
@@ -58,11 +60,11 @@ export class VapidPushAdapter implements PushAdapter {
   private readonly messageType: string;
 
   constructor(options: VapidPushAdapterOptions = {}) {
-    this.serviceWorkerUrl = options.serviceWorkerUrl ?? '/sw.js';
+    // Freeze relative SW script URL & scope at construction time so './sw.js' / './'
+    // stay anchored to the initial app subpath after SPA history.pushState() navigation.
+    this.serviceWorkerUrl = freezeRelativeSwUrl(options.serviceWorkerUrl ?? '/sw.js');
     const rawScope = options.scope?.trim() || inferSwScope(this.serviceWorkerUrl);
-    this.scope = normalizeRegistrationScope(rawScope);
-    // Freeze scope path and resolved SW script path at construction time so relative
-    // URLs like './sw.js' / './' keep matching after client-side SPA history.pushState().
+    this.scope = freezeRelativeSwScope(rawScope);
     this.messageScopePath = normalizePushMetaScopePath(this.scope);
     this.messageSwScriptUrl =
       resolveExpectedSwScriptPath(this.serviceWorkerUrl) ?? this.serviceWorkerUrl;

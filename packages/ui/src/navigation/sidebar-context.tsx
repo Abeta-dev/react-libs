@@ -88,7 +88,13 @@ function resolveSidebarCookieConfig(
 }
 
 function warnDevInvalidSidebarCookie(reason: string): void {
-  if (typeof process !== "undefined" && process.env?.NODE_ENV !== "production") {
+  if (
+    typeof process !== "undefined" &&
+    process !== null &&
+    typeof process.env === "object" &&
+    process.env !== null &&
+    process.env.NODE_ENV !== "production"
+  ) {
     console.warn(`[SidebarProvider] ${reason} Skipping cookie write.`)
   }
 }
@@ -174,9 +180,9 @@ export interface SidebarProviderProps extends React.ComponentProps<"div"> {
    *
    * @default true
    */
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  defaultOpen?: boolean | undefined
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
   /**
    * Optional cookie name used to persist sidebar open state across reloads.
    * Accepts RFC 6265 token characters up to 128 chars. Enforces RFC 6265bis prefix invariants

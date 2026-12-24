@@ -39,6 +39,14 @@ const RECEIPT_PATH = '/api/v1/push/receipts';
 // Optional subpath prefixes excluded from root '/' SW Window-client matching (e.g. ['/admin/']).
 // Consumers can also set `self.ABETA_PUSH_EXCLUDE_SCOPES = ['/admin/']` before loading this script.
 const DEFAULT_EXCLUDE_SCOPE_PATHS = [];
+// Set `false` (or `self.ABETA_PUSH_INCLUDE_UNCONTROLLED = false`) to match only controlled clients.
+const DEFAULT_INCLUDE_UNCONTROLLED = true;
+
+function getIncludeUncontrolled() {
+  return typeof self.ABETA_PUSH_INCLUDE_UNCONTROLLED === 'boolean'
+    ? self.ABETA_PUSH_INCLUDE_UNCONTROLLED
+    : DEFAULT_INCLUDE_UNCONTROLLED;
+}
 
 function hasControlChars(value) {
   for (let i = 0; i < value.length; i += 1) {
@@ -150,26 +158,19 @@ function isPathnameWithinPrefix(pathname, prefixPath) {
 }
 
 function isUrlWithinScopePath(rawUrl, scopePath, excludedScopes = []) {
-  if (!rawUrl || typeof rawUrl !== 'string' || hasControlChars(rawUrl)) return false;
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('//')) return false;
-  try {
-    const isRelative = trimmed.startsWith('/');
-    const parsed = isRelative ? new URL(trimmed, SENTINEL_ORIGIN) : new URL(trimmed);
-    if (isRelative && parsed.origin !== SENTINEL_ORIGIN) return false;
-    if (parsed.pathname.startsWith('//')) return false;
-    if (scopePath && scopePath !== '/' && !isPathnameWithinPrefix(parsed.pathname, scopePath)) {
-      return false;
-    }
-    for (const excluded of excludedScopes) {
-      if (excluded && excluded !== '/' && isPathnameWithinPrefix(parsed.pathname, excluded)) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
+  const trimmed = cleanRawUrl(rawUrl);
+  if (!trimmed || trimmed.startsWith('//')) return false;
+  const pathname = extractScopePathname(trimmed);
+  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return false;
+  if (scopePath && scopePath !== '/' && !isPathnameWithinPrefix(pathname, scopePath)) {
     return false;
   }
+  for (const excluded of excludedScopes) {
+    if (excluded && excluded !== '/' && isPathnameWithinPrefix(pathname, excluded)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function confineClickPath(candidate, fallbackPath, scopePath) {
@@ -260,7 +261,7 @@ function normalizeApiBaseUrl(raw) {
   if (!safeHref) return undefined;
   try {
     const parsed = new URL(safeHref);
-    if (parsed.search || parsed.hash) return undefined;
+    if (parsed.search || parsed.hash || parsed.pathname.startsWith('//')) return undefined;
     return `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`;
   } catch {
     return undefined;
@@ -268,10 +269,19 @@ function normalizeApiBaseUrl(raw) {
 }
 
 function isSameOriginUrl(rawUrl, origin) {
-  if (!origin || origin === 'null' || !rawUrl) return false;
+  if (!origin || origin === 'null') return false;
+  const trimmed = cleanRawUrl(rawUrl);
+  if (!trimmed) return false;
   try {
-    const parsedOrigin = new URL(rawUrl).origin;
-    return parsedOrigin !== 'null' && parsedOrigin === origin;
+    const parsed = new URL(trimmed);
+    const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return (
+      isHttp &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.origin !== 'null' &&
+      parsed.origin === origin
+    );
   } catch {
     return false;
   }
@@ -470,7 +480,9 @@ messaging.onBackgroundMessage((payload) => {
   const receiptPromise = (async () => {
     const windowClients =
       self.clients && typeof self.clients.matchAll === 'function'
-        ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => [])
+        ? await self.clients
+            .matchAll({ type: 'window', includeUncontrolled: getIncludeUncontrolled() })
+            .catch(() => [])
         : [];
     const meta = await readPushDeviceMeta(scopePath);
     await deliverOrRelayReceipt(windowClients, meta, eventId, 'delivered', scopePath);
@@ -491,7 +503,7 @@ self.addEventListener('notificationclick', (event) => {
     (async () => {
       const windowClients = await self.clients.matchAll({
         type: 'window',
-        includeUncontrolled: true,
+        includeUncontrolled: getIncludeUncontrolled(),
       });
 
       const focusOrOpen = async () => {
