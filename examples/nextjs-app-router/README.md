@@ -1,8 +1,6 @@
 # Next.js App Router + Tailwind CSS v4 Starter (`@abeta.dev/*`, Public/SEO + RSC + Field Observability)
 
-Minimal runnable starter demonstrating the modular `@abeta.dev/*` ecosystem (`v0.39.1` published baseline, plus unreleased field observability primitives targeting the workspace / upcoming `0.40.0` release) in Next.js App Router with Tailwind CSS v4, feature-module boundaries, and consent-gated field observability:
-
-> **Release Note:** Field observability imports (`consentRequired`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `defineAnalyticsTaxonomy`, `createTypedTracker`, and reactive `useAnalytics().consentGranted`) are available from this workspace and scheduled for the upcoming `0.40.0` npm release (not yet in published `0.39.1`).
+Minimal runnable starter demonstrating the modular `@abeta.dev/*` ecosystem (`v0.40.0`) in Next.js App Router with Tailwind CSS v4, feature-module boundaries, and consent-gated field observability (`consentRequired`, `observeWebVitals`, `createWebVitalsAnalyticsReporter`, `createErrorBoundaryReporter`, `defineAnalyticsTaxonomy`, `createTypedTracker`, and reactive `useAnalytics().consentGranted`):
 
 - **App Router Conventions (`app/layout.tsx`, `app/providers.tsx`, `app/loading.tsx`, `app/error.tsx`, `app/not-found.tsx`)**:
   - `app/layout.tsx` configures `metadata.title` (`{ default, template }`), `suppressHydrationWarning`, and wraps `{children}` in `<AppProviders>`.

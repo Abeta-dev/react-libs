@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
 
 ### Added
 - Added optional `space?: boolean` (default `true` for 100% backward compatibility) on `FormatInrCompactOptions` / `formatInrCompact` so callers can emit compact currency strings without a separator space (e.g. `formatInrCompact(35_000, { space: false })` → `"₹35K"`).

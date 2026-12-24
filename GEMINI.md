@@ -1,6 +1,6 @@
 # GEMINI.md — Gemini CLI & Antigravity Agent Guidelines
 
-> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.39.1`)**  
+> **Operational Guidelines for Google Gemini CLI, Antigravity, and Autonomous DeepMind Agents (`v0.40.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Monorepo Workspace)  
 > **Key Capabilities:** React 19 Design System, India Statutory Compliance, Talent Assessment, Headless Auth, Analytics, Web Push Notifications & MCP
 
@@ -50,7 +50,7 @@ react-libs/
 │   ├── india/     # @abeta.dev/india (Zero-bloat Mod-36 GSTIN/PAN/IFSC/UPI domain, exact-paise calculateGstTdsPaise & FinTech React cards)
 │   ├── talent/    # @abeta.dev/talent (ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, MatchScoreGauge, PipelineKanban)
 │   ├── auth/      # @abeta.dev/auth (Headless AuthClient, ./core PKCE/JWT/RBAC/impersonation, ./react, zero-Radix ./impersonation-banner, CSRF, semantic-token AuthCard)
-│   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine, createRuntimeErrorWatchdog, field observability [unreleased / next minor] + 'use client' ./react hooks/trackers)
+│   ├── analytics/ # @abeta.dev/analytics (Pure Node/RSC AnalyticsEngine, createRuntimeErrorWatchdog, field observability + 'use client' ./react hooks/trackers)
 │   ├── push/      # @abeta.dev/push (Zero-dep W3C Web Push VAPID + isolated ./fcm + ./sw + 'use client' ./react SSE Inbox UI)
 │   └── mcp/       # @abeta.dev/mcp (Zero-dependency offline-first stdio MCP server & SDK: abeta-mcp)
 ├── examples/

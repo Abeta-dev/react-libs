@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
 
 ### Added
 - **`DataSheet` (`@abeta.dev/ui/data-sheet`):** Added `"accent"` row tone support (`DataSheetRowTone`, `SheetGrid`) with non-color border and screen-reader cues, plus independent optional `enableCopy?: boolean` (defaults to `enableExport`) and `enableDensityToggle?: boolean` (defaults to `true`) toolbar toggles on `DataSheet` and `SheetToolbar`.

@@ -2,7 +2,7 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
 
 ### Added
 - Added SSR-safe consent gate (`createConsentController`, `ConsentState`, `ConsentListener`, `ConsentController`, honoring DNT & Global Privacy Control), opt-in `consentRequired` / `initialConsent` / `respectDoNotTrack` config options on `AnalyticsEngine` with zero pre-consent storage/DOM/adapter/queue side effects, `AnalyticsQueue.clear()` on consent revocation, `hasConsent()` / `setConsent()` / `subscribeConsent()` on `AnalyticsEngine`, reactive `consentGranted` on `useAnalytics()`, and a referentially stable frozen no-op fallback outside `AnalyticsProvider` and during SSR.

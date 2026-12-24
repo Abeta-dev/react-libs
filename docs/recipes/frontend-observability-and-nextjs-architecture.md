@@ -1,6 +1,6 @@
 # Frontend Observability & Next.js App Router Architecture Recipe
 
-> **Applies to:** `@abeta.dev/analytics`, `@abeta.dev/analytics/react`, `@abeta.dev/ui`, and `@abeta.dev/india` — React 18 / 19, Next.js App Router (`>= 15.5.31`), Vite 5–8, and `Abeta-dev/go-libs` + `Abeta-dev/cloud-native-observability` OpenTelemetry stacks.
+> **Applies to:** `@abeta.dev/analytics`, `@abeta.dev/analytics/react`, `@abeta.dev/ui`, and `@abeta.dev/india` (`v0.40.0`+) — React 18 / 19, Next.js App Router (`>= 15.5.31`), Vite 5–8, and `Abeta-dev/go-libs` + `Abeta-dev/cloud-native-observability` OpenTelemetry stacks.
 
 This recipe combines **field-side observability** (consent-gated analytics, typed event taxonomies, zero-dependency Core Web Vitals, scrubbed error boundary reporting, and W3C `traceparent` correlation) with **portable Next.js App Router & feature-module architecture**.
 

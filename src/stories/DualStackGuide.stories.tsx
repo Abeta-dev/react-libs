@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 /**
  * Interactive visual reference for Next.js (Public/SEO/RSC) & Vite 5–8 (Internal/SSO/Subpath SPA)
- * dual-stack consumption of the @abeta.dev/* ecosystem (v0.39.1).
+ * dual-stack consumption of the @abeta.dev/* ecosystem (v0.40.0).
  */
 const meta = {
   title: 'Foundations & Docs/Vite & Next.js Dual-Stack Guide',
@@ -13,7 +13,7 @@ const meta = {
       description: {
         component:
           'How to run **Next.js App Router (Public/SEO/RSC)** and **Vite 5/6/7/8 (Internal/SSO SPA)** ' +
-          'from one universal `@abeta.dev/*` library (`v0.39.1`) with zero `next/*` runtime coupling, ' +
+          'from one universal `@abeta.dev/*` library (`v0.40.0`) with zero `next/*` runtime coupling, ' +
           'zero `-vite`/`-next` forks, 132 standalone per-leaf UI micro-bundles, `@abeta.dev/core/vite`, ' +
           'dual-portal cookie & subpath Service Worker isolation, and minimal JS/CSS budgets.',
       },
@@ -102,7 +102,7 @@ function DualStackGuideDoc() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill accent>v0.39.1</Pill>
+            <Pill accent>v0.40.0</Pill>
             <Pill>Next.js App Router (Public / SEO / RSC)</Pill>
             <Pill>Vite 5 / 6 / 7 / 8 (Internal / SSO SPA)</Pill>
             <Pill>@abeta.dev/core/vite</Pill>
@@ -181,7 +181,7 @@ function DualStackGuideDoc() {
 
         {/* How to Consume for Maximum Benefit */}
         <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground space-y-5">
-          <SectionHeading>How to Consume v0.39.1 for Maximum Benefit</SectionHeading>
+          <SectionHeading>How to Consume v0.40.0 for Maximum Benefit</SectionHeading>
 
           <CodeBlock label="1. Vite 5 / 6 / 7 / 8 — Zero-Warning Build Plugin (@abeta.dev/core/vite)">
 {`// vite.config.ts (works identically on Vite 5–7 Rollup and Vite 8 Rolldown + configEnvironment SSR)
@@ -262,7 +262,7 @@ const workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
           <CodeBlock label="5. Next.js App Router Public RSC Page (0 KB Client JS for Statutory Logic)">
 {`// app/page.tsx (React Server Component — pure Node/RSC imports, zero 'use client')
 import { calculateGSTSplit, calculateTDS, validateGSTIN } from "@abeta.dev/india";
-import { VendorCheckout } from "../components/vendor-checkout";
+import { VendorCheckout } from "../modules/settlement";
 
 export default function PublicCheckoutPage() {
   const gstin = "27AAPFU0939F1ZV";
@@ -271,18 +271,31 @@ export default function PublicCheckoutPage() {
   return <VendorCheckout gstin={gstin} valid={!validateGSTIN(gstin)} netPayable={netPayable} />;
 }`}
           </CodeBlock>
+
+          <CodeBlock label="6. Consent-Gated Field Observability, Core Web Vitals & W3C Trace Context (@abeta.dev/analytics)">
+{`// app/providers.tsx ("use client") — zero pre-consent storage/DOM/flush side effects
+import { observeWebVitals, createWebVitalsAnalyticsReporter, createObservabilityHeaders } from "@abeta.dev/analytics";
+import { AnalyticsProvider, useAnalytics } from "@abeta.dev/analytics/react";
+
+// <AnalyticsProvider config={{ appId: "vendor-portal", consentRequired: true, respectDoNotTrack: true }}>
+// Inside a client child:
+// const { track, consentGranted, setConsent } = useAnalytics();
+// useEffect(() => observeWebVitals(createWebVitalsAnalyticsReporter({ track })), [track]);
+// Attach W3C traceparent + x-request-id on BFF calls:
+// fetch("/api/v1/settlements", { headers: createObservabilityHeaders() });`}
+          </CodeBlock>
         </section>
 
         {/* Runnable Starters & Links */}
         <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs text-card-foreground space-y-3">
           <SectionHeading>Runnable Templates &amp; Full Documentation</SectionHeading>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <a
               href="https://github.com/Abeta-dev/react-libs/tree/main/examples/nextjs-app-router"
               className="rounded-xl border border-border bg-muted/30 p-4 hover:border-primary/50 transition-colors no-underline space-y-1"
             >
               <div className="font-bold text-foreground">Next.js App Router Starter</div>
-              <p className="text-muted-foreground">Public RSC statutory engine + per-leaf Tailwind v4 client UI.</p>
+              <p className="text-muted-foreground">Public RSC statutory engine + consent-gated field observability &amp; per-leaf UI.</p>
             </a>
             <a
               href="https://github.com/Abeta-dev/react-libs/tree/main/examples/vite-react-19"
@@ -297,6 +310,13 @@ export default function PublicCheckoutPage() {
             >
               <div className="font-bold text-foreground">Full Dual-App Recipe</div>
               <p className="text-muted-foreground">Nginx/CDN proxy checklist, subpath push SW, and pre-ship gates.</p>
+            </a>
+            <a
+              href="https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/frontend-observability-and-nextjs-architecture.md"
+              className="rounded-xl border border-border bg-muted/30 p-4 hover:border-primary/50 transition-colors no-underline space-y-1"
+            >
+              <div className="font-bold text-foreground">Field Observability Recipe</div>
+              <p className="text-muted-foreground">Consent gating, typed taxonomies, Core Web Vitals, error reporting &amp; W3C traces.</p>
             </a>
           </div>
         </section>

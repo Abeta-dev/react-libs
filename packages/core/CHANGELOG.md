@@ -2,7 +2,7 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
-## [Unreleased]
+## [0.40.0] - 2026-12-24
 
 ### Added
 - Added optional `preserveCycles?: boolean` on `normalizeDecodedDates` (`NormalizeDecodedDatesOptions`, default `false`) using a `WeakMap` to preserve cloned circular reference identity immutably.
