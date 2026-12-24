@@ -238,24 +238,27 @@ function CountdownAnnouncement({
   isUndoing: boolean;
   isHoverOrFocusPaused: boolean;
   undoLabel: string;
-  pausedLabel: string;
+  pausedLabel?: string | undefined;
   timeText: string;
 }) {
+  const paused = (pausedLabel ?? "Paused").trim();
   let srStatus: string | null = null;
-  if (isUndoing) srStatus = undoLabel;
-  else if (isHoverOrFocusPaused) srStatus = pausedLabel;
+  if (isUndoing) srStatus = undoLabel.trim() || null;
+  else if (isHoverOrFocusPaused && paused) srStatus = paused;
 
   return (
     <div className="min-w-0 flex-1 space-y-0.5">
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
         <div
           role="status"
           aria-live="polite"
           data-slot="countdown-undo-announcement"
           className="min-w-0 flex-1 space-y-0.5"
         >
-          <span className="block truncate">{message}</span>
-          {description ? <p className="text-xs font-normal text-muted-foreground">{description}</p> : null}
+          <span className="block min-w-0 truncate">{message}</span>
+          {description ? (
+            <p className="min-w-0 break-words text-xs font-normal text-muted-foreground">{description}</p>
+          ) : null}
           {srStatus ? <span className="sr-only">{srStatus}</span> : null}
         </div>
         <span
@@ -263,20 +266,20 @@ function CountdownAnnouncement({
           data-slot="countdown-undo-timer"
           className="shrink-0 tabular-nums text-xs font-normal text-muted-foreground"
         >
-          {isHoverOrFocusPaused && !isUndoing ? `${timeText} · ${pausedLabel}` : timeText}
+          {isHoverOrFocusPaused && !isUndoing && paused ? `${timeText} · ${paused}` : timeText}
         </span>
       </div>
     </div>
   );
 }
 
-function CountdownProgressBar({ label, remainingMs, durationMs }: { label: string; remainingMs: number; durationMs: number }) {
+function CountdownProgressBar({ label, remainingMs, durationMs }: { label?: string | undefined; remainingMs: number; durationMs: number }) {
   const safeMax = Math.max(durationMs, 1);
   const clamped = Math.max(0, Math.min(safeMax, remainingMs));
   return (
     <div
       role="progressbar"
-      aria-label={label}
+      aria-label={label?.trim() || "Time remaining to undo"}
       aria-valuemin={0}
       aria-valuemax={safeMax}
       aria-valuenow={Math.round(clamped)}
@@ -398,7 +401,6 @@ export function CountdownUndoToast({
   const remainingSec = Math.max(0, Math.ceil(remainingMs / 1000));
   const baseUndo = labels?.undo ?? "Undo";
   const undoLabel = isUndoing ? (labels?.undoing ?? baseUndo) : baseUndo;
-  const pausedLabel = labels?.paused ?? "Paused";
   const timeText = labels?.secondsRemaining ? labels.secondsRemaining(remainingSec) : `${remainingSec}s`;
 
   return (
@@ -417,14 +419,14 @@ export function CountdownUndoToast({
         className
       )}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
         <CountdownAnnouncement
           message={message}
           description={description}
           isUndoing={isUndoing}
           isHoverOrFocusPaused={isHoverOrFocusPaused}
           undoLabel={undoLabel}
-          pausedLabel={pausedLabel}
+          pausedLabel={labels?.paused}
           timeText={timeText}
         />
         <CountdownToastActions
@@ -436,7 +438,7 @@ export function CountdownUndoToast({
         />
       </div>
       <CountdownProgressBar
-        label={labels?.progressLabel ?? "Time remaining to undo"}
+        label={labels?.progressLabel}
         remainingMs={remainingMs}
         durationMs={Math.max(safeDuration, windowMaxMs, remainingMs, 1)}
       />

@@ -5,6 +5,7 @@ import {
   createAbetaMcpHandler,
   listPackages,
   loadBundledKnowledge,
+  loadRemoteKnowledge,
   lookupSymbol,
   searchRagChunks,
   traverseContextGraph,
@@ -97,5 +98,22 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
 
     const unknown = handle({ jsonrpc: '2.0', id: 12, method: 'unknown/method' });
     expect(unknown?.error?.code).toBe(-32601);
+  });
+
+  it('guards NaN/Infinity numeric query limits and rejects non-HTTP remote knowledge URLs', async () => {
+    expect(lookupSymbol(bundle, 'Button', Number.NaN).length).toBeGreaterThan(0);
+    expect(searchRagChunks(bundle, 'Tailwind', { limit: Number.NaN }).length).toBeGreaterThan(0);
+    const graphRes = traverseContextGraph(
+      bundle,
+      'urn:abeta:pkg:@abeta.dev/india',
+      Number.NaN,
+      Number.POSITIVE_INFINITY
+    );
+    expect(graphRes.found).toBe(true);
+    expect(graphRes.depth).toBe(1);
+    expect(graphRes.nodeCount).toBeGreaterThan(0);
+
+    await expect(loadRemoteKnowledge('file:///etc/passwd')).rejects.toThrow(/Unsupported protocol/);
+    await expect(loadRemoteKnowledge('not a url')).rejects.toThrow(/Invalid remote/);
   });
 });

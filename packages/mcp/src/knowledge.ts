@@ -64,8 +64,22 @@ export function loadBundledKnowledge(dataDir?: string): AbetaKnowledgeBundle {
   return { registry, contextGraph, ragChunks, llmsTxt };
 }
 
+function clampBoundedInt(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(Math.floor(value), max));
+}
+
 export async function loadRemoteKnowledge(baseUrl = DEFAULT_REMOTE_BASE_URL): Promise<AbetaKnowledgeBundle> {
-  const base = baseUrl.replace(/\/$/, '');
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(baseUrl);
+  } catch {
+    throw new Error(`Invalid remote @abeta.dev knowledge base URL: "${baseUrl}"`);
+  }
+  if (parsedBase.protocol !== 'https:' && parsedBase.protocol !== 'http:') {
+    throw new Error(`Unsupported protocol "${parsedBase.protocol}" for remote @abeta.dev knowledge URL`);
+  }
+  const base = parsedBase.toString().replace(/\/$/, '');
   const [regRes, graphRes, chunksRes, llmsRes] = await Promise.all([
     fetch(`${base}/registry.json`),
     fetch(`${base}/context-graph.json`),
@@ -148,7 +162,7 @@ export function lookupSymbol(bundle: AbetaKnowledgeBundle, query: string, limit 
     return a.symbol.length - b.symbol.length;
   });
 
-  return matches.slice(0, Math.max(1, Math.min(limit, 50)));
+  return matches.slice(0, clampBoundedInt(limit, 15, 1, 50));
 }
 
 export function checkRscBoundary(bundle: AbetaKnowledgeBundle, importPath: string) {
@@ -218,7 +232,7 @@ export function searchRagChunks(
     .toLowerCase()
     .split(/[^a-z0-9@._/-]+/)
     .filter((t) => t.length >= 2);
-  const limit = Math.max(1, Math.min(options.limit ?? 5, 20));
+  const limit = clampBoundedInt(options.limit, 5, 1, 20);
 
   const scored: Array<{ score: number; chunk: RagChunk }> = [];
   for (const chunk of bundle.ragChunks) {
@@ -291,8 +305,8 @@ export function traverseContextGraph(
   depth = 1,
   maxNodes = 40
 ) {
-  const clampedDepth = Math.max(1, Math.min(depth, 2));
-  const clampedMax = Math.max(5, Math.min(maxNodes, 100));
+  const clampedDepth = clampBoundedInt(depth, 1, 1, 2);
+  const clampedMax = clampBoundedInt(maxNodes, 40, 5, 100);
   const needle = startKey.trim();
 
   const nodeMap = new Map<string, ContextGraphNode>();

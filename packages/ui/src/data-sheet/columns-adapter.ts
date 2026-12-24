@@ -129,10 +129,12 @@ function readOwnRowProperty<TData>(row: TData, key: string): unknown {
   return Object.getOwnPropertyDescriptor(row, key)?.value;
 }
 
-/** Deterministic comparator for `sortValue` extractors (null/undefined/NaN sort last in ascending order). */
+/** Deterministic comparator for `sortValue` extractors (null/undefined/NaN/empty strings sort last in ascending order). */
 export function compareSortValues(a: SheetSortValue, b: SheetSortValue): number {
-  const aMissing = a == null || (typeof a === "number" && Number.isNaN(a));
-  const bMissing = b == null || (typeof b === "number" && Number.isNaN(b));
+  const aMissing =
+    a == null || (typeof a === "number" && Number.isNaN(a)) || (typeof a === "string" && a.trim() === "");
+  const bMissing =
+    b == null || (typeof b === "number" && Number.isNaN(b)) || (typeof b === "string" && b.trim() === "");
   if (aMissing && bMissing) return 0;
   if (aMissing) return 1;
   if (bMissing) return -1;

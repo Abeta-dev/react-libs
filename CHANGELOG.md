@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`@abeta.dev/push` (`createTabLeaderElection` cross-tab message bus & storage fallback):** Added typed `post` / `onMessage` cross-tab messaging (plus `close` alias) on `TabLeaderElectionHandle` cleanly separated from internal leader frames, automatic `localStorage` storage-event cross-tab fallback (including SSE fan-out in `startLeaderElectedSseStream`) when BroadcastChannel is unavailable, and clean listener teardown on `stop`/`destroy`/`close`.
+- **`@abeta.dev/core` (`normalizeDecodedDates`, `formatScaled`, `countries`, `spreadsheet`):** Added optional `preserveCycles` (WeakMap cycle identity preservation) to `NormalizeDecodedDatesOptions`; added opt-in `allowNonInteger` (`FormatScaledOptions`) on `formatScaled`; exported `EXTENDED_ISO_COUNTRY_CODES` (250 codes including Kosovo `"XK"`) and `IsoCountryOptions` (`includeKosovo`) across `isValidIsoCountryCode`, `getCountryName`, and `listIsoCountries`; added opt-in `quoteSignedNumbers` (`SanitizeSpreadsheetOptions`) across `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, and `buildTsv`.
+- **`@abeta.dev/ui` (`DataSheet`, `ChipGroup`):** Added `"accent"` tone support to `DataSheetRowTone` / `SheetGrid` (`getRowTone`), and added `legendNode` and `srOnlyLegend` props on `ChipGroup` (`ChipGroupProps`) while preventing nested `<legend>` elements.
+
+### Fixed
+- **`@abeta.dev/push` (`startAuthenticatedSseStream`):** Enforced case-insensitive `text/event-stream` media-type validation when a response includes a `Content-Type` header (rejecting non-SSE `200` fallback responses cleanly) and verified all `credentials` modes (`same-origin`, `include`, `omit`).
+- **`@abeta.dev/core` (`parseNonNeg`, `detectInAppWebView`):** Normalized Unicode NBSP (`\u00A0`) and narrow NBSP (`\u202F`) separators to ASCII spaces in `parseNonNeg` while still rejecting consecutive separators, and added a generic Messenger fallback mapping to `"facebook"` after WeChat (MicroMessenger) in `detectInAppWebView`.
+- **`@abeta.dev/ui` (`DataSheet`, `CountdownUndoToast`, `Toast`, `ProofOfWorkCertificate`):** Added CSS `isolate` stacking context on `SheetGrid` scroll container, fixed mobile `< sm` pinned header `<th>` horizontal shift by scoping pinned offsets to `sm:start-(--sheet-pin)` via `--sheet-pin`, made `SheetToolbar` column picker popover mobile-safe (`relative` toolbar, `static sm:relative` wrapper, `right-3 sm:right-0 max-w-[calc(100vw-2rem)]`), updated `compareSortValues` to sort empty/whitespace strings consistently with `null`/`undefined`, improved WCAG 2.5.3 Label-in-Name on `EditableUrlCell` and `EditableMediaUrlCell`, fixed mobile `min-w-0` flex truncation and trimmed empty/trailing-space progressbar & paused labels in `CountdownUndoToast` (plus `min-w-0` flex safety in `Toast`), and guarded clipboard promise rejection in `ProofOfWorkCertificate`.
+- **`@abeta.dev/analytics`, `@abeta.dev/talent`, `@abeta.dev/mcp` & Docs Sync:** Fixed `AnalyticsEngine.addAdapter` disconnecting from the queue when constructed without initial adapters and guarded `document` access in `getCurrentPageContext`; guarded non-finite numeric query bounds and remote URL protocol validation in `@abeta.dev/mcp` (`loadRemoteKnowledge`, `lookupSymbol`, `searchRagChunks`, `traverseContextGraph`); and resolved package-count/doc drift across `AGENTS.md`, `COMPATIBILITY.md`, and `skills/abeta-review-addon-react-ts/SKILL.md`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed & Hardened

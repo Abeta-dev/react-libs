@@ -623,6 +623,38 @@ describe("AnalyticsEngine", () => {
       expect(newPageId).not.toBe(initialPageId);
       expect(trackedEvents.some((e) => e.eventName === "page_view")).toBe(true);
     });
+
+    it("delivers events to adapters added via addAdapter() even when constructed without initial adapters and stays safe when document is undefined", async () => {
+      const lateEvents: AnalyticsEvent[] = [];
+      const lateAdapter: AnalyticsAdapter = {
+        name: "late_adapter",
+        track: (ev) => {
+          lateEvents.push(ev);
+        },
+        trackBatch: (evs) => {
+          lateEvents.push(...evs);
+        },
+      };
+
+      const originalDocument = (globalThis as unknown as { document?: unknown }).document;
+      (globalThis as unknown as { document?: unknown }).document = undefined;
+      try {
+        const engine = initAnalytics({
+          batchSize: 10,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        });
+        engine.addAdapter(lateAdapter);
+        const ev = engine.track("late_event", { ok: true });
+        expect(ev.page.title).toBe("");
+        expect(ev.page.referrer).toBe("");
+        await engine.flush();
+        expect(lateEvents).toHaveLength(1);
+        expect(lateEvents[0]?.eventName).toBe("late_event");
+      } finally {
+        (globalThis as unknown as { document?: unknown }).document = originalDocument;
+      }
+    });
   });
 });
 

@@ -213,10 +213,10 @@ Every pull request, commit, and agent operation is validated against our immutab
 | Command | Purpose |
 | :--- | :--- |
 | `npm run build` | Builds packages/auth, wipes root dist, compiles ESM/CJS bundles via tsup, and compiles Tailwind v4 CSS. |
-| `npm run build:packages` | Compiles all seven scoped workspace packages (`@abeta.dev/{ui,india,talent,auth,analytics,push,mcp}`). |
+| `npm run build:packages` | Compiles all eight scoped workspace packages (`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`). |
 | `npm run test` | Executes full Vitest test suite with V8 coverage report and json output. |
 | `npm run check:truth` | Executes CI Truth Gate (`scripts/docs-match-tree.mjs`, Checks A–I), validating versions, directives, attw, inventory, RAG/context-graph drift, leaf imports, deprecations, examples, and mandatory grounding docs. |
-| `npm run check:types-packages` | Runs zero-`--ignore-rules` `attw` across all seven scoped workspace packages. |
+| `npm run check:types-packages` | Runs zero-`--ignore-rules` `attw` across all eight scoped workspace packages. |
 | `npm run check:leaf-imports` | Enforces leaf-import isolation, server bundle purity, `COMPATIBILITY.md` compiled-dist parity, and the TypeScript AST browser-runtime `process` safety gate (`scripts/process-safety-checker.mjs`, `0` unguarded `process` accesses across compiled JS/CJS browser bundles). |
 | `npm run check:deprecations` | Validates every `@deprecated` symbol against `deprecations.json` sunset windows. |
 | `npm run check:examples` | Verifies starter templates (`examples/*`) dependencies and `@abeta.dev/*` import specifiers. |

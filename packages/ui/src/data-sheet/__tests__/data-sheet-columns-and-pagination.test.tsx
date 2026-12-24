@@ -6,7 +6,10 @@ import { render, screen, fireEvent, act, waitFor, renderHook } from "@testing-li
 import axe from "axe-core";
 import {
   DataSheet,
+  EditableMediaUrlCell,
   EditableTextCell,
+  EditableUrlCell,
+  compareSortValues,
   createSheetColumns,
   defineSheetColumn,
   migrateLegacyPrefs,
@@ -1119,5 +1122,103 @@ describe("axe at 390px", () => {
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: prevWidth });
     }
+  });
+
+  it("isolates scroll stacking context, renders mobile-safe Columns popover, supports accent row tone, sorts blanks last, and satisfies WCAG 2.5.3 Label-in-Name on URL cells", async () => {
+    // 1. compareSortValues treats empty/whitespace strings as missing consistently with null/undefined/NaN
+    expect(compareSortValues("", "Alpha")).toBe(1);
+    expect(compareSortValues("   ", "Alpha")).toBe(1);
+    expect(compareSortValues("Alpha", "")).toBe(-1);
+    expect(compareSortValues("", null)).toBe(0);
+    expect(compareSortValues("   ", undefined)).toBe(0);
+    expect(compareSortValues("", Number.NaN)).toBe(0);
+    expect(compareSortValues(2, 10)).toBeLessThan(0);
+    expect(compareSortValues("item-2", "item-10")).toBeLessThan(0);
+
+    // 2. Grid scroll container has `isolate`, toolbar & Columns popover have mobile-safe classes, and `accent` row tone renders with non-color cues
+    const { container } = render(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS.slice(0, 2)}
+        getRowId={(r) => r.id}
+        getRowTone={(_, idx) => (idx === 0 ? "accent" : undefined)}
+      />
+    );
+
+    const scrollContainer = container.querySelector('[data-slot="sheet-grid-scroll"]') as HTMLElement;
+    expect(scrollContainer.className).toContain("isolate");
+
+    // Pinned headers use --sheet-pin applied strictly at sm:+ so `position: relative` never shifts <th> horizontally on < sm mobile (e.g. 390x844)
+    const headers = Array.from(container.querySelectorAll("thead th")) as HTMLElement[];
+    expect(headers[0]?.style.getPropertyValue("--sheet-pin")).toBe("0px");
+    expect(headers[0]?.style.insetInlineStart).toBe("");
+    expect(headers[1]?.style.getPropertyValue("--sheet-pin")).toBe("120px");
+    expect(headers[1]?.style.insetInlineStart).toBe("");
+    expect(headers[1]?.className).toContain("sm:sticky");
+    expect(headers[1]?.className).toContain("sm:start-(--sheet-pin)");
+    expect(headers[2]?.style.getPropertyValue("--sheet-pin")).toBe("");
+
+    // SSR markup with row selection (48px checkbox + pinned Name col) also omits inline inset-inline-start on <th>
+    const ssrHtml = renderToString(
+      <DataSheet
+        columns={createSheetColumns(COLUMNS)}
+        data={ROWS.slice(0, 1)}
+        getRowId={(r) => r.id}
+        selection
+      />
+    );
+    const theadHtml = ssrHtml.slice(ssrHtml.indexOf("<thead"), ssrHtml.indexOf("</thead>"));
+    expect(theadHtml).toContain("--sheet-pin:48px");
+    expect(theadHtml).toContain("sm:start-(--sheet-pin)");
+    expect(theadHtml).not.toContain("inset-inline-start:48px");
+
+    const toolbar = container.querySelector('[data-slot="sheet-toolbar"]') as HTMLElement;
+    expect(toolbar.className).toContain("relative");
+
+    const colsBtn = screen.getByRole("button", { name: "Columns" });
+    expect(colsBtn.parentElement?.className).toContain("static");
+    expect(colsBtn.parentElement?.className).toContain("sm:relative");
+    fireEvent.click(colsBtn);
+    const colsMenu = container.querySelector('[data-slot="sheet-columns-menu"]') as HTMLElement;
+    expect(colsMenu.className).toContain("right-3");
+    expect(colsMenu.className).toContain("sm:right-0");
+    expect(colsMenu.className).toContain("max-w-[calc(100vw-2rem)]");
+    fireEvent.click(colsBtn);
+
+    const accentRow = container.querySelectorAll("tbody tr")[0] as HTMLElement;
+    expect(accentRow).toHaveAttribute("data-tone", "accent");
+    expect(accentRow.className).toContain("bg-primary/5");
+    expect(accentRow.querySelector("td")?.className).toContain("border-s-primary");
+    expect(accentRow.querySelector(".sr-only")?.textContent).toBe("Highlighted: ");
+
+    // 3. EditableUrlCell & EditableMediaUrlCell WCAG 2.5.3 Label-in-Name
+    const { container: urlContainer } = render(
+      <div>
+        <EditableUrlCell value={null} placeholder="Add website" onCommit={vi.fn()} />
+        <EditableUrlCell value={null} onCommit={vi.fn()} />
+        <EditableUrlCell value="https://abeta.dev" linkLabel="Company site" onCommit={vi.fn()} />
+        <EditableUrlCell
+          value={null}
+          placeholder="Add website"
+          ariaLabel="Explicit website field"
+          onCommit={vi.fn()}
+        />
+        <EditableMediaUrlCell value={null} placeholder="Add banner image" onCommit={vi.fn()} />
+      </div>
+    );
+
+    // Meaningful visible placeholder is used directly in accessible name when empty & ariaLabel omitted
+    expect(screen.getByRole("button", { name: "Add website" })).toBeInTheDocument();
+    // Default dash-only "—" placeholder falls back cleanly to descriptive label
+    expect(screen.getByRole("button", { name: "Edit URL cell" })).toBeInTheDocument();
+    // Populated value includes visible label in accessible name (WCAG 2.5.3)
+    expect(screen.getByRole("button", { name: "Edit Company site" })).toBeInTheDocument();
+    // Explicit ariaLabel is always respected
+    expect(screen.getByRole("button", { name: "Explicit website field" })).toBeInTheDocument();
+    // EditableMediaUrlCell mirrors the same Label-in-Name behavior
+    expect(screen.getByRole("button", { name: "Add banner image" })).toBeInTheDocument();
+
+    expect((await axe.run(container)).violations).toEqual([]);
+    expect((await axe.run(urlContainer)).violations).toEqual([]);
   });
 });

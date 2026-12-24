@@ -2,6 +2,18 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Added optional `preserveCycles?: boolean` on `normalizeDecodedDates` (`NormalizeDecodedDatesOptions`, default `false`) using a `WeakMap` to preserve cloned circular reference identity immutably.
+- Added opt-in `allowNonInteger?: boolean` (`FormatScaledOptions`) on `formatScaled` for exact non-integer formatting without float drift.
+- Exported `EXTENDED_ISO_COUNTRY_CODES` (250 codes including Kosovo `"XK"`) and `IsoCountryOptions` (`{ includeKosovo?: boolean }`) on `isValidIsoCountryCode`, `getCountryName`, and `listIsoCountries` while keeping the default 249 officially assigned ISO-3166-1 alpha-2 codes unchanged.
+- Added opt-in `quoteSignedNumbers?: boolean` (`SanitizeSpreadsheetOptions`) on `sanitizeSpreadsheetValue`, `csvSafeCell`, `buildCsv`, `sanitizeTsvCell`, and `buildTsv` for strict OWASP CWE-1236 quoting of signed numeric values (`"-1"`, `"+1"`, negative JS numbers).
+
+### Fixed
+- Normalized Unicode NBSP (`\u00A0`) and narrow NBSP (`\u202F`) grouping spaces to ASCII `" "` in `parseNonNeg` while continuing to reject repeated spaces.
+- Added generic `/Messenger/i` fallback mapping to `"facebook"` in `detectInAppWebView` placed strictly after WeChat (`MicroMessenger`).
+
 ## [0.39.1] - 2026-12-24
 
 ### Fixed

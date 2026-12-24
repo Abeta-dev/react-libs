@@ -74,6 +74,7 @@ const TONE_BORDER_CLASS = new Map<DataSheetRowTone, string>([
   ["warning", "border-s-4 border-s-warning [border-inline-start-style:dashed]"],
   ["danger", "border-s-4 border-s-destructive [border-inline-start-style:double]"],
   ["info", "border-s-4 border-s-info [border-inline-start-style:dotted]"],
+  ["accent", "border-s-4 border-s-primary [border-inline-start-style:solid]"],
 ]);
 
 const TONE_ROW_CLASS = new Map<DataSheetRowTone, string>([
@@ -92,6 +93,10 @@ const TONE_ROW_CLASS = new Map<DataSheetRowTone, string>([
   [
     "info",
     "bg-info/5 hover:bg-info/10 [--sheet-tone:var(--color-info)] [--sheet-tone-a:5%] [--sheet-tone-h:10%]",
+  ],
+  [
+    "accent",
+    "bg-primary/5 hover:bg-primary/10 [--sheet-tone:var(--color-primary)] [--sheet-tone-a:5%] [--sheet-tone-h:10%]",
   ],
 ]);
 
@@ -222,6 +227,11 @@ function SheetHeaderRow<TData>({
           );
         }
 
+        const headerStyle: React.CSSProperties & { "--sheet-pin"?: string } = {
+          width: resolveColumnWidth(header.column, columnWidths),
+          ...(pinnedLeft !== undefined ? { "--sheet-pin": `${pinnedLeft}px` } : {}),
+        };
+
         return (
           <th
             key={header.id}
@@ -230,16 +240,13 @@ function SheetHeaderRow<TData>({
             aria-colindex={colIndex + 1}
             aria-sort={getHeaderAriaSort(header)}
             data-pinned={pinnedLeft !== undefined ? "left" : undefined}
-            style={{
-              width: resolveColumnWidth(header.column, columnWidths),
-              insetInlineStart: pinnedLeft !== undefined ? `${pinnedLeft}px` : undefined,
-            }}
+            style={headerStyle}
             className={cn(
               "relative select-none border-r border-border/60 last:border-r-0 font-semibold text-xs text-muted-foreground align-middle",
               cellPadClass,
               getColumnAlignClass(meta?.align),
               pinnedLeft !== undefined &&
-                "sm:sticky sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border",
+                "sm:sticky sm:start-(--sheet-pin) sm:z-20 sm:bg-muted/95 sm:shadow-[1px_0_0_0] sm:shadow-border",
               meta?.headerClassName
             )}
           >
@@ -651,7 +658,7 @@ export function SheetGrid<TData>(props: SheetGridProps<TData>) {
       data-slot="sheet-grid-scroll"
       data-density={props.density}
       data-fill-width={fillWidth ? "true" : undefined}
-      className={cn("w-full overflow-auto bg-background", props.maxHeightClassName)}
+      className={cn("isolate w-full overflow-auto bg-background", props.maxHeightClassName)}
     >
       <table
         ref={props.gridRef}

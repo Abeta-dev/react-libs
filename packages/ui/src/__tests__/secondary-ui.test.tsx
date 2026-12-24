@@ -213,6 +213,48 @@ describe("Secondary UI Leaf Primitives", () => {
       expect(axeRes.violations).toEqual([]);
     });
 
+    it("supports custom legendNode, srOnlyLegend, and native <legend> without nested <legend> elements", async () => {
+      const { container } = render(
+        <div className="space-y-4">
+          <ChipGroup
+            legendNode={
+              <legend className="mb-2 flex items-center gap-1 text-sm font-medium">
+                <span>Channels</span>
+              </legend>
+            }
+          >
+            <Chip selected onSelectedChange={() => {}}>
+              Email
+            </Chip>
+          </ChipGroup>
+
+          <ChipGroup
+            srOnlyLegend="Notification categories"
+            legendNode={<div className="mb-2 text-sm font-medium">Categories</div>}
+          >
+            <Chip selected onSelectedChange={() => {}}>
+              Billing
+            </Chip>
+          </ChipGroup>
+
+          <ChipGroup legend={<legend className="mb-2 text-sm font-semibold">Direct legend</legend>}>
+            <Chip selected onSelectedChange={() => {}}>
+              Alerts
+            </Chip>
+          </ChipGroup>
+        </div>
+      );
+
+      // Zero nested <legend> inside <legend> across all 3 variants
+      expect(container.querySelectorAll("legend legend")).toHaveLength(0);
+      expect(container.querySelectorAll("fieldset")).toHaveLength(3);
+      expect(container.querySelectorAll("fieldset > legend")).toHaveLength(3);
+      expect(screen.getByText("Notification categories")).toHaveClass("sr-only");
+
+      const axeRes = await axe.run(container);
+      expect(axeRes.violations).toEqual([]);
+    });
+
     it("enforces WCAG 2.2 AA (>= 4.5:1) luminance contrast across all semantic Light & Dark theme tokens", () => {
       type Rgb = readonly [number, number, number];
       const parseHsl = (raw: string): Rgb => {

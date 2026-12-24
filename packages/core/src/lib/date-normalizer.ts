@@ -21,8 +21,14 @@ export interface NormalizeDecodedDatesOptions {
   parseIsoStrings?: boolean | undefined;
   /** Optional property keys whose finite numeric epoch-ms values should also be normalized as dates. */
   timestampKeys?: ReadonlyArray<string> | undefined;
-  /** Behavior when a circular reference is encountered (default: `"null"`). */
+  /** Behavior when a circular reference is encountered (default: `"null"`). Ignored when `preserveCycles` is `true`. */
   onCycle?: CycleHandlingStrategy | undefined;
+  /**
+   * When `true`, circular references in objects, arrays, and `Map` instances retain
+   * cloned object identity using a `WeakMap` instead of collapsing via `onCycle`,
+   * while leaving the original input untouched (default: `false`).
+   */
+  preserveCycles?: boolean | undefined;
   /**
    * Value emitted when an invalid `Date` instance (e.g. `new Date("invalid")`) or
    * out-of-range epoch timestamp is encountered. Defaults to `null` when omitted.
@@ -45,11 +51,13 @@ interface ResolvedNormalizeConfig {
   parseIsoStrings: boolean;
   timestampKeySet: ReadonlySet<string>;
   onCycle: CycleHandlingStrategy;
+  preserveCycles: boolean;
   invalidDateValue: InvalidDateValue;
 }
 
 interface WalkState {
   ancestors: WeakSet<object>;
+  inProgress: WeakMap<object, unknown>;
   memo: WeakMap<object, unknown>;
   visited: number;
 }
@@ -204,10 +212,13 @@ function normalizeArray(
   state: WalkState,
   cfg: ResolvedNormalizeConfig
 ): WalkOutcome {
+  const nextArr: unknown[] = [];
   state.ancestors.add(items);
+  if (cfg.preserveCycles) {
+    state.inProgress.set(items, nextArr);
+  }
   let pure = true;
   try {
-    const nextArr: unknown[] = [];
     for (const item of items) {
       const child = walkNormalize(item, undefined, depth + 1, state, cfg);
       if (!child.pure) pure = false;
@@ -220,6 +231,7 @@ function normalizeArray(
     }
     return { value: nextArr, pure };
   } finally {
+    state.inProgress.delete(items);
     state.ancestors.delete(items);
   }
 }
@@ -230,10 +242,13 @@ function normalizePlainObject(
   state: WalkState,
   cfg: ResolvedNormalizeConfig
 ): WalkOutcome {
+  const nextObj: Record<string, unknown> = {};
   state.ancestors.add(record);
+  if (cfg.preserveCycles) {
+    state.inProgress.set(record, nextObj);
+  }
   let pure = true;
   try {
-    const nextObj: Record<string, unknown> = {};
     for (const [entryKey, entryValue] of Object.entries(record)) {
       if (FORBIDDEN_KEYS.has(entryKey)) continue;
       const child = walkNormalize(entryValue, entryKey, depth + 1, state, cfg);
@@ -252,6 +267,7 @@ function normalizePlainObject(
     }
     return { value: nextObj, pure };
   } finally {
+    state.inProgress.delete(record);
     state.ancestors.delete(record);
   }
 }
@@ -263,10 +279,13 @@ function normalizeMap(
   state: WalkState,
   cfg: ResolvedNormalizeConfig
 ): WalkOutcome {
+  const nextMap = new Map<unknown, unknown>();
   state.ancestors.add(mapObj);
+  if (cfg.preserveCycles) {
+    state.inProgress.set(mapObj, nextMap);
+  }
   let pure = true;
   try {
-    const nextMap = new Map<unknown, unknown>();
     for (const [entryKey, entryValue] of entries) {
       const normalizedKey = walkNormalize(entryKey, undefined, depth + 1, state, cfg);
       if (!normalizedKey.pure) pure = false;
@@ -282,6 +301,7 @@ function normalizeMap(
     }
     return { value: nextMap, pure };
   } finally {
+    state.inProgress.delete(mapObj);
     state.ancestors.delete(mapObj);
   }
 }
@@ -307,6 +327,9 @@ function walkNormalize(
   }
 
   if (state.ancestors.has(value)) {
+    if (cfg.preserveCycles && state.inProgress.has(value)) {
+      return { value: state.inProgress.get(value), pure: true };
+    }
     return { value: handleCycle(cfg.onCycle), pure: false };
   }
 
@@ -367,11 +390,13 @@ export function normalizeDecodedDates<T = unknown>(
     parseIsoStrings: options?.parseIsoStrings ?? true,
     timestampKeySet: new Set(options?.timestampKeys ?? []),
     onCycle: options?.onCycle ?? "null",
+    preserveCycles: options?.preserveCycles === true,
     invalidDateValue: resolveInvalidDateValue(options),
   };
 
   const state: WalkState = {
     ancestors: new WeakSet<object>(),
+    inProgress: new WeakMap<object, unknown>(),
     memo: new WeakMap<object, unknown>(),
     visited: 0,
   };

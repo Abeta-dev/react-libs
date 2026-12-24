@@ -5,7 +5,7 @@ description: React 19 & TypeScript ruthless PR review addon skill for Abeta-dev/
 
 # React 19 / TypeScript Ruthless Review Addon (`abeta-review-addon-react-ts`)
 
-Pair this addon with `skills/abeta-ruthless-pr-review/SKILL.md` for every PR in `Abeta-dev/react-libs` (`@abeta.dev/{ui,india,talent,auth,analytics,push,mcp}`).
+Pair this addon with `skills/abeta-ruthless-pr-review/SKILL.md` for every PR in `Abeta-dev/react-libs` (`@abeta.dev/{core,ui,india,talent,auth,analytics,push,mcp}`).
 
 ## React / TypeScript Ruthless Checklist
 
@@ -14,7 +14,7 @@ Pair this addon with `skills/abeta-ruthless-pr-review/SKILL.md` for every PR in 
    - Share core parsing/time/math logic (e.g., `getImpersonationRemainingMs`, `toEpochMs`) from pure `core/` modules rather than duplicating constants/conversions inside React UI components.
    - Enforce `npm run check:leaf-imports` (zero omnibus `@abeta.dev/react-libs` imports inside `packages/*`, zero barrel re-entries, zero heavy optional peer leaks into leaf bundles) and `npm run check:size` bundle budgets.
 2. **RSC, `'use client'` & SSR Hydration Safety**
-   - Pure/universal subpaths (`@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/ui/utils`) MUST contain zero `'use client'`, zero React imports, and zero unguarded browser globals.
+   - Pure/universal subpaths (`@abeta.dev/core`, `@abeta.dev/core/utils`, `@abeta.dev/india`, `@abeta.dev/auth/core`, `@abeta.dev/analytics`, `@abeta.dev/push`, `@abeta.dev/ui/utils`) MUST contain zero `'use client'`, zero React imports, and zero unguarded browser globals.
    - Client components MUST NOT call `Date.now()`, `new Date()`, `Math.random()`, `window`, or `localStorage` during initial render — defer dynamic client clock/timer state into `useEffect` (with 32-bit `<= 2_147_483_647` ms `setTimeout` overflow guard and cleanup!).
    - Verify `npm run check:directives` and `src/__tests__/ssr-smoke.test.tsx`.
 3. **Performance, Numeric Edge Cases & Type Rigor**

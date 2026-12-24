@@ -336,4 +336,48 @@ describe("CountdownUndoToast (expiresAtMs deadline & isUndoing backpressure)", (
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onDismiss).not.toHaveBeenCalled();
   });
+
+  it("enforces mobile min-w-0 truncation, trims progressbar aria-label, and falls back when empty", async () => {
+    const { container, rerender } = render(
+      <CountdownUndoToast
+        open={true}
+        message="VeryLongUnbreakableInvoiceIdentifierThatShouldTruncateCleanlyOnMobile375px"
+        description="Secondary detail copy"
+        durationMs={5000}
+        tickIntervalMs={60_000}
+        labels={{ progressLabel: "   ", paused: "   " }}
+        onUndo={vi.fn()}
+      />
+    );
+
+    const progress = screen.getByRole("progressbar");
+    expect(progress).toHaveAttribute("aria-label", "Time remaining to undo");
+
+    const announcement = container.querySelector('[data-slot="countdown-undo-announcement"]') as HTMLElement;
+    expect(announcement.className).toContain("min-w-0");
+    expect(announcement.parentElement?.className).toContain("min-w-0");
+    expect(announcement.querySelector("span")?.className).toContain("min-w-0");
+    expect(announcement.querySelector("span")?.className).toContain("truncate");
+
+    // Hovering with whitespace-only paused label must NOT emit dangling "5s · " trailing space
+    const toastEl = container.querySelector('[data-slot="countdown-undo-toast"]') as HTMLElement;
+    fireEvent.mouseEnter(toastEl);
+    const timer = container.querySelector('[data-slot="countdown-undo-timer"]') as HTMLElement;
+    expect(timer.textContent).toBe("5s");
+
+    expect((await axe.run(container)).violations).toEqual([]);
+
+    // Trailing spaces in custom progressLabel are trimmed cleanly
+    rerender(
+      <CountdownUndoToast
+        open={true}
+        message="Archived"
+        durationMs={5000}
+        tickIntervalMs={60_000}
+        labels={{ progressLabel: "  Undo timer  " }}
+        onUndo={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "Undo timer");
+  });
 });

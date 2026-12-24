@@ -173,6 +173,19 @@ function UrlExternalIconLink({
   );
 }
 
+function resolveUrlAriaLabel(
+  ariaLabel: string | undefined,
+  value: string | null | undefined,
+  displayText: string,
+  placeholder: string,
+  fallback: string
+): string {
+  if (ariaLabel !== undefined) return ariaLabel;
+  if (value) return `Edit ${displayText}`;
+  const p = placeholder.trim();
+  return p && !/^[—–-]+$/.test(p) ? p : fallback;
+}
+
 interface UrlDisplayRowProps {
   editor: ImeEditorState;
   value: string | null | undefined;
@@ -182,7 +195,8 @@ interface UrlDisplayRowProps {
   readOnly: boolean;
   saving: boolean;
   externalError?: string | undefined;
-  ariaLabel: string;
+  ariaLabel?: string | undefined;
+  fallbackLabel: string;
   placeholder: string;
   className?: string | undefined;
 }
@@ -197,6 +211,7 @@ function UrlDisplayRow({
   saving,
   externalError,
   ariaLabel,
+  fallbackLabel,
   placeholder,
   className,
 }: UrlDisplayRowProps) {
@@ -204,6 +219,13 @@ function UrlDisplayRow({
   const cellTabIndex = useSheetCellTabIndex();
   const errorText = normalizeErrorText(externalError);
   const displayText = value ? linkLabel || value : placeholder;
+  const triggerAriaLabel = resolveUrlAriaLabel(
+    ariaLabel,
+    value,
+    displayText,
+    placeholder,
+    fallbackLabel
+  );
   const externalAriaLabel = linkLabel ?? (safeHref ? `Open ${safeHref}` : "");
   const showTrailingLink = Boolean(safeHref) && !(readOnly && Boolean(linkLabel));
 
@@ -227,7 +249,7 @@ function UrlDisplayRow({
             editor={editor}
             value={value}
             displayText={displayText}
-            ariaLabel={ariaLabel}
+            ariaLabel={triggerAriaLabel}
             saving={saving}
             errorText={errorText}
             errorId={errorId}
@@ -292,6 +314,59 @@ function MediaUrlPreview({
   );
 }
 
+interface EditableUrlCellViewProps {
+  editor: ImeEditorState;
+  value: string | null | undefined;
+  safeHref: string | null;
+  linkLabel?: string | undefined;
+  leading?: React.ReactNode | undefined;
+  readOnly: boolean;
+  error?: string | undefined;
+  commit: (restoreFocus: boolean) => void;
+  commitMode: "blur" | "explicit";
+  saveLabel: string;
+  cancelLabel: string;
+  ariaLabel?: string | undefined;
+  fallbackLabel: string;
+  placeholder: string;
+  className?: string | undefined;
+}
+
+function EditableUrlCellView(p: EditableUrlCellViewProps) {
+  if (p.editor.editing) {
+    return (
+      <ValidatedCellInput
+        editor={p.editor}
+        type="url"
+        ariaLabel={p.ariaLabel ?? p.fallbackLabel}
+        onCommit={p.commit}
+        commitMode={p.commitMode}
+        saving={p.editor.saving}
+        externalError={p.error}
+        saveLabel={p.saveLabel}
+        cancelLabel={p.cancelLabel}
+        inputClassName={p.className}
+      />
+    );
+  }
+  return (
+    <UrlDisplayRow
+      editor={p.editor}
+      value={p.value}
+      safeHref={p.safeHref}
+      linkLabel={p.linkLabel}
+      leading={p.leading}
+      readOnly={p.readOnly}
+      saving={p.editor.saving}
+      externalError={p.error}
+      ariaLabel={p.ariaLabel}
+      fallbackLabel={p.fallbackLabel}
+      placeholder={p.placeholder}
+      className={p.className}
+    />
+  );
+}
+
 // ─── EditableUrlCell ─────────────────────────────────────────────────────────
 
 export interface EditableUrlCellProps extends BaseEditableCellProps {
@@ -319,7 +394,7 @@ export function EditableUrlCell({
   commitMode = "blur",
   saveLabel = "Save",
   cancelLabel = "Cancel",
-  ariaLabel = "Edit URL cell",
+  ariaLabel,
   placeholder = "—",
   className,
 }: EditableUrlCellProps) {
@@ -333,33 +408,20 @@ export function EditableUrlCell({
     saving,
   });
 
-  if (editor.editing) {
-    return (
-      <ValidatedCellInput
-        editor={editor}
-        type="url"
-        ariaLabel={ariaLabel}
-        onCommit={commit}
-        commitMode={commitMode}
-        saving={editor.saving}
-        externalError={error}
-        saveLabel={saveLabel}
-        cancelLabel={cancelLabel}
-        inputClassName={className}
-      />
-    );
-  }
-
   return (
-    <UrlDisplayRow
+    <EditableUrlCellView
       editor={editor}
       value={value}
       safeHref={safeHref}
       linkLabel={linkLabel}
       readOnly={readOnly}
-      saving={editor.saving}
-      externalError={error}
+      error={error}
+      commit={commit}
+      commitMode={commitMode}
+      saveLabel={saveLabel}
+      cancelLabel={cancelLabel}
       ariaLabel={ariaLabel}
+      fallbackLabel="Edit URL cell"
       placeholder={placeholder}
       className={className}
     />
@@ -400,7 +462,7 @@ export function EditableMediaUrlCell({
   commitMode = "blur",
   saveLabel = "Save",
   cancelLabel = "Cancel",
-  ariaLabel = "Edit media URL cell",
+  ariaLabel,
   placeholder = "—",
   className,
 }: EditableMediaUrlCellProps) {
@@ -419,25 +481,8 @@ export function EditableMediaUrlCell({
     setImgFailed(false);
   }, [safeHref]);
 
-  if (editor.editing) {
-    return (
-      <ValidatedCellInput
-        editor={editor}
-        type="url"
-        ariaLabel={ariaLabel}
-        onCommit={commit}
-        commitMode={commitMode}
-        saving={editor.saving}
-        externalError={error}
-        saveLabel={saveLabel}
-        cancelLabel={cancelLabel}
-        inputClassName={className}
-      />
-    );
-  }
-
   return (
-    <UrlDisplayRow
+    <EditableUrlCellView
       editor={editor}
       value={value}
       safeHref={safeHref}
@@ -453,9 +498,13 @@ export function EditableMediaUrlCell({
         ) : null
       }
       readOnly={readOnly}
-      saving={editor.saving}
-      externalError={error}
+      error={error}
+      commit={commit}
+      commitMode={commitMode}
+      saveLabel={saveLabel}
+      cancelLabel={cancelLabel}
       ariaLabel={ariaLabel}
+      fallbackLabel="Edit media URL cell"
       placeholder={placeholder}
       className={className}
     />

@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  buildCsv,
   buildTsv,
   copyTextSafe,
   createDebouncedCallback,
   createDebouncer,
+  csvSafeCell,
   dateInputToEndOfDayISO,
   downloadCsv,
   formatMinorCurrency,
@@ -19,6 +21,7 @@ import {
   safeImageUrl,
   safeOAuthRedirectUrl,
   sameTimezone,
+  sanitizeSpreadsheetValue,
   sanitizeTsvCell,
   syncRangeText,
   toISO,
@@ -35,6 +38,10 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(parseNonNeg(".5", 100)).toBe(50);
     expect(parseNonNeg("1,234.56", 100)).toBe(123456);
     expect(parseNonNeg("12,34,567.89", 100)).toBe(123456789);
+    expect(parseNonNeg("10\u00A0000", 1)).toBe(10000);
+    expect(parseNonNeg("10\u00A0000.5", 100)).toBe(1000050);
+    expect(parseNonNeg("10\u202F000", 1)).toBe(10000);
+    expect(parseNonNeg("\u00A010\u00A0000\u00A0", 1)).toBe(10000);
     expect(parseNonNeg("42", 1)).toBe(42);
     expect(parseNonNeg("0", 100)).toBe(0);
   });
@@ -48,6 +55,9 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(parseNonNeg("12,50", 100)).toBeNull();
     expect(parseNonNeg("1,234 567", 1)).toBeNull();
     expect(parseNonNeg("1 2 3", 1)).toBeNull();
+    expect(parseNonNeg("10\u00A0\u00A0000", 1)).toBeNull();
+    expect(parseNonNeg("10\u202F\u202F000", 1)).toBeNull();
+    expect(parseNonNeg("10\u00A0\u202F000", 1)).toBeNull();
     expect(parseNonNeg("9".repeat(80), 1)).toBeNull();
     expect(parseNonNeg("12.345", 100)).toBeNull();
     expect(parseNonNeg("12.5", 1)).toBeNull();
@@ -55,12 +65,20 @@ describe("numericInput (BigInt exact scaling)", () => {
     expect(parseNonNeg("9999999999999999.99", 100)).toBeNull();
   });
 
-  it("formats scaled integers cleanly and preserves live user drafts in syncRangeText", () => {
+  it("formats scaled integers cleanly, supports opt-in allowNonInteger, and preserves live user drafts in syncRangeText", () => {
     expect(formatScaled(1250, 100)).toBe("12.5");
     expect(formatScaled(1200, 100)).toBe("12");
     expect(formatScaled(1205, 100)).toBe("12.05");
     expect(formatScaled(0, 100)).toBe("0");
     expect(formatScaled(null, 100)).toBe("");
+    // Default rejects non-integers; opt-in allowNonInteger formats without float drift
+    expect(formatScaled(12.5, 1)).toBe("");
+    expect(formatScaled(12.5, 1, { allowNonInteger: true })).toBe("12.5");
+    expect(formatScaled(19.99, 100, { allowNonInteger: true })).toBe("0.1999");
+    expect(formatScaled(1200.5, 100, { allowNonInteger: true })).toBe("12.005");
+    expect(formatScaled(-1.5, 1, { allowNonInteger: true })).toBe("");
+    expect(formatScaled(Number.NaN, 1, { allowNonInteger: true })).toBe("");
+    expect(formatScaled(Number.POSITIVE_INFINITY, 1, { allowNonInteger: true })).toBe("");
 
     expect(syncRangeText("12.", 1200, 100)).toBe("12.");
     expect(syncRangeText("12.50", 1250, 100)).toBe("12.50");
@@ -339,6 +357,25 @@ describe("TSV, CSV download, clipboard, host-allowlist URL, and pure debounce fa
     expect(sanitizeTsvCell("a\x0b=1+1")).toBe("a =1+1");
     expect(sanitizeTsvCell("a\x0c-1+1")).toBe("a -1+1");
     expect(sanitizeTsvCell('\u2028"=1+1"')).toBe('\' "=1+1"');
+
+    // Opt-in quoteSignedNumbers strictly neutralizes "-1", "-42.5", "+1", and negative JS numbers
+    expect(sanitizeSpreadsheetValue("-1")).toBe("-1");
+    expect(sanitizeSpreadsheetValue("-1", { quoteSignedNumbers: true })).toBe("'-1");
+    expect(sanitizeSpreadsheetValue("-42.5", { quoteSignedNumbers: true })).toBe("'-42.5");
+    expect(sanitizeSpreadsheetValue("+1", { quoteSignedNumbers: true })).toBe("'+1");
+    expect(sanitizeSpreadsheetValue(-1, { quoteSignedNumbers: true })).toBe("'-1");
+    expect(sanitizeSpreadsheetValue(42, { quoteSignedNumbers: true })).toBe(42);
+    expect(sanitizeSpreadsheetValue("42.5", { quoteSignedNumbers: true })).toBe("42.5");
+    expect(csvSafeCell("-1")).toBe('"-1"');
+    expect(csvSafeCell("-1", { quoteSignedNumbers: true })).toBe(`"'-1"`);
+    expect(csvSafeCell("+1", { quoteSignedNumbers: true })).toBe(`"'+1"`);
+    expect(buildCsv(["Delta"], [["-1"], ["+1"], ["42"]], { quoteSignedNumbers: true })).toBe(
+      `"Delta"\n"'-1"\n"'+1"\n"42"`
+    );
+    expect(sanitizeTsvCell("-1", { quoteSignedNumbers: true })).toBe("'-1");
+    expect(buildTsv(["Delta"], [["-1"], ["42"]], { quoteSignedNumbers: true })).toBe(
+      "Delta\n'-1\n42"
+    );
   });
 
   it("enforces exact hostname allowlist and rejects userinfo credentials in safeHttpUrl and safeAllowedHostUrl", async () => {

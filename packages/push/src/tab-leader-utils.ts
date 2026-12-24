@@ -1,4 +1,5 @@
 import { MAX_SSE_TIMER_DELAY_MS } from './sse-parser';
+import type { AuthenticatedSseOptions, SseEvent } from './sse-stream';
 
 export const LEASE_STORAGE_PREFIX = 'abeta_tab_leader:';
 const MAX_CHANNEL_SCOPE_LENGTH = 128;
@@ -84,8 +85,9 @@ export function resolvePositiveDuration(
 }
 
 export function resolveBroadcastChannelCtor(
-  explicit: BroadcastChannelCtor | undefined,
+  explicit: BroadcastChannelCtor | null | undefined,
 ): BroadcastChannelCtor | null {
+  if (explicit === null) return null;
   if (explicit) return explicit;
   if (typeof window === 'undefined') return null;
   if (typeof globalThis.BroadcastChannel === 'function') {
@@ -106,6 +108,63 @@ export function resolveStorage(explicit: StorageLike | undefined, tabId: string)
     return storage;
   } catch {
     return null;
+  }
+}
+
+export interface TabBusEnvelope {
+  readonly __abetaTabBus: 1;
+  readonly type: 'TAB_BUS_MESSAGE';
+  readonly senderId: string;
+  readonly payload: unknown;
+  readonly seq?: number | undefined;
+  readonly ts?: number | undefined;
+}
+
+export function isTabBusEnvelope(candidate: unknown): candidate is TabBusEnvelope {
+  if (!candidate || typeof candidate !== 'object') return false;
+  const obj = candidate as Partial<TabBusEnvelope>;
+  return (
+    obj.__abetaTabBus === 1 &&
+    obj.type === 'TAB_BUS_MESSAGE' &&
+    typeof obj.senderId === 'string' &&
+    'payload' in obj
+  );
+}
+
+export function openBroadcastChannelSafe(
+  explicit: BroadcastChannelCtor | null | undefined,
+  channelName: string,
+  disabled = false,
+): BroadcastChannel | null {
+  if (disabled) return null;
+  const ChannelCtor = resolveBroadcastChannelCtor(explicit);
+  if (!ChannelCtor) return null;
+  try {
+    return new ChannelCtor(channelName);
+  } catch {
+    return null;
+  }
+}
+
+export function resolveHeartbeatIntervalMs(
+  leaseMs: number,
+  heartbeatMs: number | undefined,
+): number {
+  const maxHeartbeatMs = Math.max(10, Math.floor(leaseMs / 2));
+  const defaultHeartbeatMs = Math.max(20, Math.floor(leaseMs / 3));
+  return Math.min(maxHeartbeatMs, resolvePositiveDuration(heartbeatMs, defaultHeartbeatMs, 10));
+}
+
+export function publishStorageBusMessage(
+  storage: StorageLike,
+  busStorageKey: string,
+  envelope: unknown,
+): void {
+  try {
+    storage.setItem(busStorageKey, JSON.stringify(envelope));
+    storage.removeItem(busStorageKey);
+  } catch {
+    // Ignore storage quota, serialization, or private-mode errors
   }
 }
 
@@ -169,4 +228,39 @@ export function closeChannelSafe(channel: BroadcastChannel | null): void {
   } catch {
     // Ignore close errors
   }
+}
+
+export function isValidSseEvent(candidate: unknown): candidate is SseEvent {
+  if (!candidate || typeof candidate !== 'object') return false;
+  const obj = candidate as Partial<SseEvent>;
+  return (
+    typeof obj.event === 'string' &&
+    typeof obj.data === 'string' &&
+    (obj.id === null || typeof obj.id === 'string')
+  );
+}
+
+export function extractAuthenticatedSseOptions(
+  options: AuthenticatedSseOptions,
+): AuthenticatedSseOptions {
+  return {
+    url: options.url,
+    getInit: options.getInit,
+    headers: options.headers,
+    credentials: options.credentials,
+    fetchFn: options.fetchFn,
+    lastEventId: options.lastEventId,
+    retryOnUnauthorized: options.retryOnUnauthorized,
+    heartbeatTimeoutMs: options.heartbeatTimeoutMs,
+    minRetryMs: options.minRetryMs,
+    maxRetryMs: options.maxRetryMs,
+    maxBackoffMs: options.maxBackoffMs,
+    maxBufferLength: options.maxBufferLength,
+    onOpen: options.onOpen,
+    onEvent: options.onEvent,
+    onError: options.onError,
+    onAuthError: options.onAuthError,
+    onRetryChange: options.onRetryChange,
+    onHeartbeatTimeout: options.onHeartbeatTimeout,
+  };
 }

@@ -90,7 +90,7 @@ function ColumnVisibilityMenu<TData>({
   }, [colsOpen]);
 
   return (
-    <div ref={menuContainerRef} className="relative">
+    <div ref={menuContainerRef} className="static sm:relative">
       <button
         ref={triggerRef}
         type="button"
@@ -110,7 +110,7 @@ function ColumnVisibilityMenu<TData>({
           role="dialog"
           aria-label={labels.columnsButton}
           data-slot="sheet-columns-menu"
-          className="absolute right-0 z-30 mt-1.5 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+          className="absolute right-3 sm:right-0 z-30 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
         >
           <div className="max-h-60 space-y-1 overflow-y-auto">
             {toggleableColumns.map((col) => (
@@ -291,7 +291,7 @@ export function SheetToolbar<TData>({
   return (
     <div
       data-slot="sheet-toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
+      className="relative flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card px-3 py-2"
     >
       <ToolbarLeadingSection
         toolbarLeft={toolbarLeft}

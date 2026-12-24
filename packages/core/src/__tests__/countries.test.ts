@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
+  EXTENDED_ISO_COUNTRY_CODES,
   getCountryName,
   ISO_COUNTRY_CODES,
   isValidIsoCountryCode,
@@ -120,5 +121,33 @@ describe("countries — ISO-3166-1 alpha-2 & Intl.DisplayNames helper", () => {
     const list = listIsoCountries("invalid_locale_tag!!!");
     expect(list).toHaveLength(249);
     expect(list[0]).toEqual({ code: "AD", name: "AD" });
+  });
+
+  it("supports opt-in Kosovo (XK) as the 250th code without breaking default 249 official ISO counts", () => {
+    expect(ISO_COUNTRY_CODES).toHaveLength(249);
+    expect(EXTENDED_ISO_COUNTRY_CODES).toHaveLength(250);
+    expect(EXTENDED_ISO_COUNTRY_CODES).toContain("XK");
+    expect(new Set(EXTENDED_ISO_COUNTRY_CODES).size).toBe(250);
+
+    // Default strict ISO-3166-1 officially assigned set excludes XK
+    expect(isValidIsoCountryCode("XK")).toBe(false);
+    expect(getCountryName("XK", "en")).toBe("XK");
+    expect(listIsoCountries("en")).toHaveLength(249);
+
+    // Opt-in includeKosovo includes XK and resolves localized display name
+    expect(isValidIsoCountryCode("xk", { includeKosovo: true })).toBe(true);
+    expect(getCountryName("XK", "en", { includeKosovo: true })).toBe("Kosovo");
+    const extended = listIsoCountries("en", { includeKosovo: true });
+    expect(extended).toHaveLength(250);
+    expect(extended.find((c) => c.code === "XK")).toEqual({ code: "XK", name: "Kosovo" });
+
+    // Deterministic fallback when Intl.DisplayNames is unavailable
+    Object.defineProperty(Intl, "DisplayNames", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    expect(getCountryName("xk", "en", { includeKosovo: true })).toBe("XK");
+    expect(listIsoCountries("en", { includeKosovo: true })).toHaveLength(250);
   });
 });

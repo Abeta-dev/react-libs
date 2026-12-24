@@ -106,7 +106,8 @@ export class AnalyticsEngine {
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
-    this.config = config;
+    const adapters = config.adapters ?? [];
+    this.config = { ...config, adapters };
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 
     this.sessionManager = new SessionManager(
@@ -115,7 +116,7 @@ export class AnalyticsEngine {
     );
 
     this.queue = new AnalyticsQueue({
-      adapters: config.adapters || [],
+      adapters,
       batchSize: config.batchSize,
       flushIntervalMs: config.flushIntervalMs,
       maxOfflineQueue: config.maxOfflineQueue,
@@ -166,11 +167,12 @@ export class AnalyticsEngine {
       };
     }
     const scrubbedSearch = scrubSearchParams(window.location.search || "");
+    const hasDocument = typeof document !== "undefined";
     return {
       url: scrubAnalyticsUrl(window.location.href || ""),
       path: `${window.location.pathname || ""}${scrubbedSearch}`,
-      title: document.title || "",
-      referrer: scrubAnalyticsUrl(document.referrer || ""),
+      title: hasDocument ? document.title || "" : "",
+      referrer: hasDocument ? scrubAnalyticsUrl(document.referrer || "") : "",
     };
   }
 

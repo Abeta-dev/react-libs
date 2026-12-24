@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [Unreleased]
+
+### Fixed
+- Fixed `AnalyticsEngine.addAdapter()` sharing the active adapter array with `AnalyticsQueue` when `AnalyticsEngine` is constructed without initial `config.adapters`, and guarded `typeof document !== "undefined"` in `getCurrentPageContext()`.
+
 ## [0.39.1] - 2026-12-24
 
 ### Changed
