@@ -1,8 +1,9 @@
 import { createWatchdogScrubber, extractErrorDetails } from "./error-watchdog-scrub";
+import { catchIfThenable } from "./thenable";
 
 export type ErrorReporterSink =
   | { track: (name: string, metadata?: Record<string, unknown>) => unknown }
-  | { captureError: (error: unknown, metadata?: Record<string, unknown>) => void };
+  | { captureError: (error: unknown, metadata?: Record<string, unknown>) => unknown };
 
 export interface ErrorBoundaryInfoLike {
   componentStack?: string | null | undefined;
@@ -19,7 +20,7 @@ export interface ErrorBoundaryReporterOptions {
   metadata?: Record<string, unknown> | undefined;
   /** Optional custom text sanitizer applied prior to built-in secret redaction. */
   sanitizeText?: ((text: string) => string) | undefined;
-  /** Optional callback invoked if the underlying sink throws. */
+  /** Optional callback invoked if the underlying sink throws or rejects. */
   onError?: ((error: unknown) => void) | undefined;
 }
 
@@ -34,10 +35,15 @@ function extractTopComponentFrame(componentStack: string | null | undefined): st
   return undefined;
 }
 
+/**
+ * Creates a non-throwing error reporter for React Error Boundaries and Next.js `app/error.tsx`.
+ *
+ * When a sink exposes both `captureError` and `track`, `captureError` takes precedence.
+ */
 export function createErrorBoundaryReporter(
   sink: ErrorReporterSink,
   options?: ErrorBoundaryReporterOptions
-): (error: Error, errorInfo?: ErrorBoundaryInfoLike) => void {
+): (error: unknown, errorInfo?: ErrorBoundaryInfoLike) => void {
   const eventName = options?.eventName ?? "client_error";
   const reportInternalError = (err: unknown): void => {
     if (!options?.onError) return;
@@ -54,7 +60,7 @@ export function createErrorBoundaryReporter(
     reportInternalError,
   });
 
-  return (error: Error, errorInfo?: ErrorBoundaryInfoLike): void => {
+  return (error: unknown, errorInfo?: ErrorBoundaryInfoLike): void => {
     try {
       const details = extractErrorDetails(error);
       const cleanMessage = scrubber.scrub(details.message) ?? "Unknown error";
@@ -62,33 +68,36 @@ export function createErrorBoundaryReporter(
       const rawTopFrame = extractTopComponentFrame(errorInfo?.componentStack);
       const cleanComponent = scrubber.scrub(rawTopFrame);
       const cleanMetadata = scrubber.scrubMetadata(options?.metadata, []);
-      const errorName =
+      const rawErrorName =
         error instanceof Error && error.name ? error.name : "Error";
+      const cleanErrorName = scrubber.scrub(rawErrorName) ?? "Error";
+      const cleanArea =
+        options?.area !== undefined ? scrubber.scrub(options.area) : undefined;
 
-      const payload: Record<string, unknown> = {
+      const baseMeta: Record<string, unknown> = {
         ...(cleanMetadata ?? {}),
-        ...(options?.area !== undefined ? { area: options.area } : {}),
-        errorName,
-        message: cleanMessage,
+        ...(cleanArea !== undefined ? { area: cleanArea } : {}),
+        errorName: cleanErrorName,
         ...(cleanComponent !== undefined ? { component: cleanComponent } : {}),
-        ...(cleanStack !== undefined ? { stack: cleanStack } : {}),
       };
 
       if ("captureError" in sink && typeof sink.captureError === "function") {
         const sanitizedError = new Error(cleanMessage);
-        sanitizedError.name = errorName;
+        sanitizedError.name = cleanErrorName;
         if (cleanStack !== undefined) {
           sanitizedError.stack = cleanStack;
         }
-        sink.captureError(sanitizedError, payload);
+        catchIfThenable(sink.captureError(sanitizedError, baseMeta), reportInternalError);
         return;
       }
 
       if ("track" in sink && typeof sink.track === "function") {
-        const res = sink.track(eventName, payload);
-        if (res instanceof Promise) {
-          res.catch(reportInternalError);
-        }
+        const trackPayload: Record<string, unknown> = {
+          ...baseMeta,
+          message: cleanMessage,
+          ...(cleanStack !== undefined ? { stack: cleanStack } : {}),
+        };
+        catchIfThenable(sink.track(eventName, trackPayload), reportInternalError);
       }
     } catch (err) {
       reportInternalError(err);

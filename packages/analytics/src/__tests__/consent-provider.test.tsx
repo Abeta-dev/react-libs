@@ -1,18 +1,18 @@
 import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, renderHook } from "@testing-library/react";
+import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
 import { AnalyticsProvider, useAnalytics } from "../react";
 import { getAnalyticsEngine } from "../engine";
 import type { AnalyticsAdapter, AnalyticsEvent } from "../types";
 
-describe("AnalyticsProvider consent & stable useAnalytics fallback", () => {
+describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", () => {
   afterEach(() => {
     getAnalyticsEngine()?.destroy();
     vi.restoreAllMocks();
   });
 
-  it("exposes hasConsent/setConsent through AnalyticsProvider and gates track calls until opted in", async () => {
+  it("re-renders sibling useAnalytics consumers automatically when consent toggles via UI or engine.setConsent", async () => {
     const events: AnalyticsEvent[] = [];
     const adapter: AnalyticsAdapter = {
       name: "consent_provider_mock",
@@ -20,42 +20,30 @@ describe("AnalyticsProvider consent & stable useAnalytics fallback", () => {
       trackBatch: vi.fn((batch) => events.push(...batch)),
     };
 
-    function ConsentProbe() {
-      const { hasConsent, setConsent, track, engine } = useAnalytics();
-      const [status, setStatus] = React.useState("denied");
-      const [lastResult, setLastResult] = React.useState("none");
-
+    function ConsentControls() {
+      const { setConsent, track } = useAnalytics();
       return (
         <div>
-          <span data-testid="consent-status">{status}</span>
-          <span data-testid="last-track">{lastResult}</span>
-          <button
-            type="button"
-            onClick={() => {
-              const ev = track("checkout_cta_clicked", { channel: "upi" });
-              setLastResult(ev ? ev.eventName : "suppressed");
-            }}
-          >
+          <button type="button" onClick={() => track("checkout_cta_clicked", { channel: "upi" })}>
             Fire Event
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setConsent(true);
-              setStatus(hasConsent() ? "granted" : "denied");
-            }}
-          >
+          <button type="button" onClick={() => setConsent(true)}>
             Grant Consent
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              void engine?.flush();
-            }}
-          >
-            Flush
+          <button type="button" onClick={() => setConsent(false)}>
+            Revoke Consent
           </button>
         </div>
+      );
+    }
+
+    function SiblingConsentStatus() {
+      // No local useState mirror — driven strictly by reactive context consentGranted
+      const { consentGranted } = useAnalytics();
+      return (
+        <span data-testid="sibling-consent">
+          {consentGranted ? "granted" : "denied"}
+        </span>
       );
     }
 
@@ -70,20 +58,28 @@ describe("AnalyticsProvider consent & stable useAnalytics fallback", () => {
           autoTrackPages: false,
         }}
       >
-        <ConsentProbe />
+        <ConsentControls />
+        <SiblingConsentStatus />
       </AnalyticsProvider>
     );
 
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("denied");
+
     fireEvent.click(screen.getByRole("button", { name: "Fire Event" }));
-    expect(screen.getByTestId("last-track")).toHaveTextContent("suppressed");
     expect(events).toHaveLength(0);
 
+    // Grant via sibling button -> SiblingConsentStatus re-renders automatically
     fireEvent.click(screen.getByRole("button", { name: "Grant Consent" }));
-    expect(screen.getByTestId("consent-status")).toHaveTextContent("granted");
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("granted");
 
     fireEvent.click(screen.getByRole("button", { name: "Fire Event" }));
-    expect(screen.getByTestId("last-track")).toHaveTextContent("checkout_cta_clicked");
     expect(events.some((e) => e.eventName === "checkout_cta_clicked")).toBe(true);
+
+    // Direct external engine.setConsent(false) -> SiblingConsentStatus re-renders automatically
+    act(() => {
+      getAnalyticsEngine()?.setConsent(false);
+    });
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("denied");
   });
 
   it("returns a referentially stable frozen noop context outside AnalyticsProvider when no engine exists", () => {
@@ -97,6 +93,7 @@ describe("AnalyticsProvider consent & stable useAnalytics fallback", () => {
     expect(first).toBe(second);
     expect(Object.isFrozen(first)).toBe(true);
     expect(first.engine).toBeNull();
+    expect(first.consentGranted).toBe(false);
     expect(first.hasConsent()).toBe(false);
     expect(first.track("noop_event")).toBeUndefined();
     expect(first.trackPageView({ path: "/noop" })).toBeUndefined();
@@ -108,7 +105,7 @@ describe("AnalyticsProvider consent & stable useAnalytics fallback", () => {
 
     function StandaloneSsrComponent() {
       const ctx = useAnalytics();
-      capturedConsent = ctx.hasConsent();
+      capturedConsent = ctx.consentGranted;
       capturedFrozen = Object.isFrozen(ctx);
       return <div>Standalone SSR</div>;
     }

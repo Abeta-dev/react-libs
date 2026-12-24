@@ -4,16 +4,32 @@ const HEX_16_RE = /^[0-9a-f]{16}$/;
 const HEX_2_RE = /^[0-9a-f]{2}$/;
 const ALL_ZERO_TRACE_ID = "00000000000000000000000000000000";
 const ALL_ZERO_PARENT_ID = "0000000000000000";
+const MAX_REQUEST_ID_LENGTH = 128;
 
-function stripHeaderControlChars(value: string): string {
+function isSafeRequestIdChar(code: number): boolean {
+  // Printable non-whitespace US-ASCII token chars: A-Z, a-z, 0-9, ., _, :, /, +, -
+  return (
+    (code >= 48 && code <= 57) || // 0-9
+    (code >= 65 && code <= 90) || // A-Z
+    (code >= 97 && code <= 122) || // a-z
+    code === 43 || // +
+    code === 45 || // -
+    code === 46 || // .
+    code === 47 || // /
+    code === 58 || // :
+    code === 95 // _
+  );
+}
+
+function sanitizeRequestId(value: string): string {
   let out = "";
-  for (let i = 0; i < value.length; i += 1) {
+  for (let i = 0; i < value.length && out.length < MAX_REQUEST_ID_LENGTH; i += 1) {
     const code = value.charCodeAt(i);
-    if (code >= 0x20 && code !== 0x7f) {
+    if (isSafeRequestIdChar(code)) {
       out += value.charAt(i);
     }
   }
-  return out.trim();
+  return out;
 }
 
 export interface ParsedTraceparent {
@@ -109,14 +125,18 @@ export function parseTraceparent(header: string | null | undefined): ParsedTrace
   if (!trimmed) return null;
 
   const parts = trimmed.split("-");
-  if (parts.length !== 4) return null;
+  if (parts.length < 4) return null;
 
   const version = parts.at(0) ?? "";
   const traceId = parts.at(1) ?? "";
   const parentId = parts.at(2) ?? "";
   const traceFlags = parts.at(3) ?? "";
 
-  if (version === "ff" || version !== TRACE_VERSION_V00) return null;
+  if (!HEX_2_RE.test(version) || version === "ff") return null;
+  if (version === TRACE_VERSION_V00 && parts.length !== 4) return null;
+  if (version !== TRACE_VERSION_V00 && parts.slice(4).some((seg) => seg.length === 0)) {
+    return null;
+  }
   if (!HEX_32_RE.test(traceId) || traceId === ALL_ZERO_TRACE_ID) return null;
   if (!HEX_16_RE.test(parentId) || parentId === ALL_ZERO_PARENT_ID) return null;
   if (!HEX_2_RE.test(traceFlags)) return null;
@@ -141,7 +161,7 @@ export function createObservabilityHeaders(
 
   const cleanRequestId =
     typeof options?.requestId === "string"
-      ? stripHeaderControlChars(options.requestId)
+      ? sanitizeRequestId(options.requestId)
       : "";
   const requestId = cleanRequestId || generateNonZeroHex(16);
 

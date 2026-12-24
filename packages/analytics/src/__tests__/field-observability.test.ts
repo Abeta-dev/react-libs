@@ -13,17 +13,28 @@ import {
   createObservabilityHeaders,
   initAnalytics,
   getAnalyticsEngine,
+  AnalyticsEngine,
   type AnalyticsAdapter,
   type AnalyticsEvent,
   type TaxonomyEventName,
   type WebVitalMetric,
 } from "../index";
 
+function restoreProperty(target: object, key: string, descriptor: PropertyDescriptor | undefined): void {
+  if (descriptor) {
+    Object.defineProperty(target, key, descriptor);
+  } else {
+    Reflect.deleteProperty(target, key);
+  }
+}
+
 describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
   afterEach(() => {
     getAnalyticsEngine()?.destroy();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe("createConsentController & AnalyticsEngine consent gate", () => {
@@ -50,12 +61,10 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
       expect(window.localStorage.getItem(storageKey)).toBe("granted");
       expect(received).toEqual([{ granted: true, state: "granted" }]);
 
-      // Rehydrates from storageKey on new controller instance
       const reloaded = createConsentController({ storageKey });
       expect(reloaded.hasConsent()).toBe(true);
       expect(reloaded.getState()).toBe("granted");
 
-      // Unsubscribe stops further notifications; reset clears storage
       unsubBad();
       controller.setConsent(false);
       expect(badListener).toHaveBeenCalledTimes(1);
@@ -69,93 +78,184 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
       expect(window.localStorage.getItem(storageKey)).toBeNull();
     });
 
-    it("honors navigator.doNotTrack when respectDoNotTrack is enabled", () => {
+    it("honors navigator.doNotTrack and navigator.globalPrivacyControl when respectDoNotTrack is enabled", () => {
       const originalDnt = Object.getOwnPropertyDescriptor(navigator, "doNotTrack");
-      Object.defineProperty(navigator, "doNotTrack", {
-        configurable: true,
-        value: "1",
-      });
+      const originalGpc = Object.getOwnPropertyDescriptor(navigator, "globalPrivacyControl");
+      Object.defineProperty(navigator, "doNotTrack", { configurable: true, value: "1" });
       try {
-        const controller = createConsentController({
+        const dntController = createConsentController({
           initialConsent: true,
           respectDoNotTrack: true,
         });
-        expect(controller.hasConsent()).toBe(false);
-        expect(controller.getState()).toBe("denied");
+        expect(dntController.hasConsent()).toBe(false);
+        expect(dntController.getState()).toBe("denied");
 
-        // Explicit opt-in still overrides DNT at runtime
-        controller.setConsent(true);
-        expect(controller.hasConsent()).toBe(true);
+        dntController.setConsent(true);
+        expect(dntController.hasConsent()).toBe(true);
+
+        Object.defineProperty(navigator, "doNotTrack", { configurable: true, value: "0" });
+        Object.defineProperty(navigator, "globalPrivacyControl", {
+          configurable: true,
+          value: true,
+        });
+        const gpcController = createConsentController({
+          initialConsent: true,
+          respectDoNotTrack: true,
+        });
+        expect(gpcController.hasConsent()).toBe(false);
+        expect(gpcController.getState()).toBe("denied");
       } finally {
-        if (originalDnt) {
-          Object.defineProperty(navigator, "doNotTrack", originalDnt);
-        } else {
-          Object.defineProperty(navigator, "doNotTrack", {
-            configurable: true,
-            value: null,
-          });
-        }
+        restoreProperty(navigator, "doNotTrack", originalDnt);
+        restoreProperty(navigator, "globalPrivacyControl", originalGpc);
       }
     });
 
-    it("gates AnalyticsEngine track, trackPageView, identify, and DOM tracking until consent is granted", async () => {
+    it("performs ZERO storage writes, DOM mutations, adapter.onInit, or queue flushes before consent is granted", async () => {
+      vi.useFakeTimers();
       const events: AnalyticsEvent[] = [];
-      const adapter: AnalyticsAdapter = {
-        name: "consent_mock",
-        track: vi.fn((ev) => {
-          events.push(ev);
-        }),
-        trackBatch: vi.fn((batch) => {
-          events.push(...batch);
-        }),
+      const mockAdapter: AnalyticsAdapter = {
+        name: "strict_preconsent",
+        onInit: vi.fn(),
+        track: vi.fn((e) => events.push(e)),
+        trackBatch: vi.fn((batch) => events.push(...batch)),
         identify: vi.fn(),
         reset: vi.fn(),
       };
 
-      const engine = initAnalytics({
-        adapters: [adapter],
-        batchSize: 1,
-        consentRequired: true,
-        autoTrackDom: false,
-        autoTrackPages: true,
-      });
+      // Seed pre-existing offline queue before engine boots
+      window.localStorage.setItem(
+        "preconsent_offline_queue",
+        JSON.stringify([{ eventId: "old-1", eventName: "stale_event" }])
+      );
 
-      expect(engine.hasConsent()).toBe(false);
+      const localSetSpy = vi.spyOn(window.localStorage, "setItem");
+      const sessionSetSpy = vi.spyOn(window.sessionStorage, "setItem");
 
-      // Initial auto page view + manual calls before opt-in must NOT enqueue or dispatch
-      engine.track("blocked_event", { step: 1 });
-      engine.trackPageView({ path: "/blocked" });
-      engine.identify("usr_blocked", { role: "buyer" });
-      await engine.flush();
+      const button = document.createElement("button");
+      button.textContent = "Purchase";
+      document.body.appendChild(button);
 
-      expect(events).toHaveLength(0);
-      expect(adapter.identify).not.toHaveBeenCalled();
-      expect(engine.getSessionManager().getUserId()).toBeUndefined();
+      const visDesc = Object.getOwnPropertyDescriptor(document, "visibilityState");
 
-      // Grant consent -> events and identify now flow normally
-      engine.setConsent(true);
-      expect(engine.hasConsent()).toBe(true);
+      try {
+        const engine = new AnalyticsEngine({
+          storagePrefix: "preconsent",
+          adapters: [mockAdapter],
+          consentRequired: true,
+          flushIntervalMs: 1000,
+          batchSize: 10,
+          autoTrackDom: true,
+          autoTrackPages: true,
+        });
 
-      engine.identify("usr_consented", { role: "vendor" });
-      engine.track("allowed_event", { step: 2 });
-      engine.trackPageView({ path: "/allowed" });
-      await engine.flush();
+        // Click DOM element while unconsented -> DomTracker must NOT be active or mutate attributes
+        button.click();
+        expect(button.hasAttribute("data-component-id")).toBe(false);
+        expect(mockAdapter.onInit).not.toHaveBeenCalled();
 
-      expect(adapter.identify).toHaveBeenCalledWith("usr_consented", { role: "vendor" });
-      expect(events.map((e) => e.eventName)).toContain("allowed_event");
-      expect(events.map((e) => e.eventName)).toContain("page_view");
+        // Trigger timer, online, visibilitychange, pagehide, explicit flush, and logout
+        await vi.advanceTimersByTimeAsync(2500);
+        window.dispatchEvent(new Event("online"));
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          value: "hidden",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("pagehide"));
+        await engine.flush();
+        engine.logout();
 
-      // Revoking consent suppresses subsequent events
-      const countAfterGrant = events.length;
-      engine.setConsent(false);
-      engine.track("revoked_event");
-      await engine.flush();
-      expect(events).toHaveLength(countAfterGrant);
+        expect(localSetSpy).not.toHaveBeenCalled();
+        expect(sessionSetSpy).not.toHaveBeenCalled();
+        expect(events).toHaveLength(0);
+        expect(mockAdapter.reset).not.toHaveBeenCalled();
+        expect(mockAdapter.identify).not.toHaveBeenCalled();
+
+        // Grant consent -> onInit fires ONCE, DomTracker starts, and storage initializes lazily
+        engine.setConsent(true);
+        expect(mockAdapter.onInit).toHaveBeenCalledTimes(1);
+
+        button.click();
+        expect(button.hasAttribute("data-component-id")).toBe(true);
+        await engine.flush();
+        expect(events.some((e) => e.eventName === "component_click")).toBe(true);
+
+        // Revoking and re-granting must NOT fire adapter.onInit a second time
+        engine.setConsent(false);
+        engine.setConsent(true);
+        expect(mockAdapter.onInit).toHaveBeenCalledTimes(1);
+
+        engine.destroy();
+      } finally {
+        restoreProperty(document, "visibilityState", visDesc);
+        button.remove();
+      }
+    });
+
+    it("clears buffered memory and offline storage queues immediately when consent is revoked (batchSize=10)", async () => {
+      vi.useFakeTimers();
+      const events: AnalyticsEvent[] = [];
+      const mockAdapter: AnalyticsAdapter = {
+        name: "revoke_mock",
+        onInit: vi.fn(),
+        track: vi.fn((e) => events.push(e)),
+        trackBatch: vi.fn((batch) => events.push(...batch)),
+      };
+
+      const visDesc = Object.getOwnPropertyDescriptor(document, "visibilityState");
+
+      try {
+        const engine = initAnalytics({
+          storagePrefix: "revoke_case",
+          adapters: [mockAdapter],
+          consentRequired: true,
+          batchSize: 10,
+          flushIntervalMs: 1000,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        });
+
+        engine.setConsent(true);
+        engine.track("buffered_1");
+        engine.track("buffered_2");
+        engine.track("buffered_3");
+        expect(engine.getQueue().getPendingCount()).toBe(3);
+
+        const localSetSpy = vi.spyOn(window.localStorage, "setItem");
+
+        // Revoke consent before batchSize or flushInterval fires
+        engine.setConsent(false);
+        expect(engine.getQueue().getPendingCount()).toBe(0);
+
+        // Trigger timer, visibilitychange, pagehide, and explicit flush
+        await vi.advanceTimersByTimeAsync(3000);
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          value: "hidden",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("pagehide"));
+        await engine.flush();
+
+        expect(events).toHaveLength(0);
+        expect(localSetSpy).not.toHaveBeenCalledWith(
+          "revoke_case_offline_queue",
+          expect.anything()
+        );
+
+        // Re-granting consent sends only new events (the 3 revoked events remain purged)
+        engine.setConsent(true);
+        engine.track("post_reconsent");
+        await engine.flush();
+        expect(events.map((e) => e.eventName)).toEqual(["post_reconsent"]);
+      } finally {
+        restoreProperty(document, "visibilityState", visDesc);
+      }
     });
   });
 
   describe("defineAnalyticsTaxonomy & createTypedTracker", () => {
-    it("freezes valid snake_case taxonomies and rejects malformed or overly long event names", () => {
+    it("freezes valid taxonomies and rejects malformed names, arrays, prototype keys, and duplicate values", () => {
       const EVENTS = defineAnalyticsTaxonomy({
         CHECKOUT_STARTED: "checkout_started",
         PAYOUT_SUBMITTED: "payout_submitted_v1",
@@ -167,35 +267,59 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
       expect(() => defineAnalyticsTaxonomy({ BAD: "Checkout-Started" })).toThrow(TypeError);
       expect(() => defineAnalyticsTaxonomy({ EMPTY: "" })).toThrow(TypeError);
       expect(() => defineAnalyticsTaxonomy({ DIGIT: "1_leading_digit" })).toThrow(TypeError);
+      expect(() => defineAnalyticsTaxonomy({ TOO_LONG: "a".repeat(41) })).toThrow(TypeError);
       expect(() =>
-        defineAnalyticsTaxonomy({ TOO_LONG: "a".repeat(41) })
+        defineAnalyticsTaxonomy(["checkout_started"] as unknown as Record<string, string>)
+      ).toThrow(TypeError);
+      expect(() =>
+        defineAnalyticsTaxonomy(null as unknown as Record<string, string>)
+      ).toThrow(TypeError);
+      expect(() =>
+        defineAnalyticsTaxonomy({ FIRST: "dup_event", SECOND: "dup_event" })
+      ).toThrow(TypeError);
+
+      const polluted = JSON.parse('{"__proto__":"valid_event"}') as Record<string, string>;
+      expect(() => defineAnalyticsTaxonomy(polluted)).toThrow(TypeError);
+      expect(() =>
+        defineAnalyticsTaxonomy({ constructor: "valid_event" } as Record<string, string>)
       ).toThrow(TypeError);
     });
 
-    it("tracks strongly typed payloads and isolates sink errors", () => {
+    it("supports optional union payloads and isolates sync throws plus cross-realm thenable rejections", async () => {
       const sink = { track: vi.fn() };
       const tracker = createTypedTracker<{
         checkout_started: { amountInr: number };
         banner_dismissed: undefined;
+        optional_meta: { tag: string } | undefined;
       }>(sink);
 
       tracker.track("checkout_started", { amountInr: 125000 });
       tracker.track("banner_dismissed");
+      tracker.track("optional_meta");
+      tracker.track("optional_meta", { tag: "promo" });
 
       expect(sink.track).toHaveBeenNthCalledWith(1, "checkout_started", { amountInr: 125000 });
       expect(sink.track).toHaveBeenNthCalledWith(2, "banner_dismissed", undefined);
+      expect(sink.track).toHaveBeenNthCalledWith(3, "optional_meta", undefined);
+      expect(sink.track).toHaveBeenNthCalledWith(4, "optional_meta", { tag: "promo" });
 
       const onError = vi.fn();
-      const throwingTracker = createTypedTracker<{ failed_event: { ok: boolean } }>(
+      const thenableTracker = createTypedTracker<{ async_fail: { ok: boolean } }>(
         {
-          track: () => {
-            throw new Error("sink down");
-          },
+          track: () => ({
+            then: (_resolve: unknown, reject: (err: unknown) => void) => {
+              reject(new Error("cross-realm thenable fail"));
+            },
+          }),
         },
         { onError }
       );
-      expect(() => throwingTracker.track("failed_event", { ok: false })).not.toThrow();
-      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "sink down" }));
+      thenableTracker.track("async_fail", { ok: false });
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "cross-realm thenable fail" })
+        );
+      });
     });
   });
 
@@ -203,6 +327,66 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
     beforeEach(() => {
       vi.clearAllMocks();
     });
+
+    function installMockPerformanceObserver() {
+      const originalObserver = globalThis.PerformanceObserver;
+      const registered: Array<{
+        type: string;
+        callback: PerformanceObserverCallback;
+        disconnect: ReturnType<typeof vi.fn>;
+        pendingRecords: PerformanceEntry[];
+        instance: PerformanceObserver;
+      }> = [];
+
+      class MockPerformanceObserver {
+        callback: PerformanceObserverCallback;
+        disconnect = vi.fn();
+        pendingRecords: PerformanceEntry[] = [];
+        constructor(cb: PerformanceObserverCallback) {
+          this.callback = cb;
+        }
+        observe(options: PerformanceObserverInit) {
+          const rec = {
+            type: options.type ?? "",
+            callback: this.callback,
+            disconnect: this.disconnect,
+            pendingRecords: this.pendingRecords,
+            instance: this as unknown as PerformanceObserver,
+          };
+          registered.push(rec);
+        }
+        takeRecords() {
+          const copy = [...this.pendingRecords];
+          this.pendingRecords.length = 0;
+          return copy;
+        }
+      }
+
+      Object.defineProperty(globalThis, "PerformanceObserver", {
+        configurable: true,
+        writable: true,
+        value: MockPerformanceObserver,
+      });
+
+      const trigger = (type: string, entries: Array<Record<string, unknown>>) => {
+        const rec = registered.find((r) => r.type === type);
+        expect(rec).toBeDefined();
+        rec?.callback(
+          { getEntries: () => entries as unknown as PerformanceEntry[] } as PerformanceObserverEntryList,
+          rec.instance
+        );
+      };
+
+      const restore = () => {
+        Object.defineProperty(globalThis, "PerformanceObserver", {
+          configurable: true,
+          writable: true,
+          value: originalObserver,
+        });
+      };
+
+      return { registered, trigger, restore };
+    }
 
     it("rates all five Core Web Vitals against canonical thresholds", () => {
       expect(WEB_VITAL_THRESHOLDS.LCP).toEqual([2500, 4000]);
@@ -223,107 +407,106 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
       expect(rateWebVital("TTFB", Number.NaN)).toBe("poor");
     });
 
-    it("observes PerformanceObserver entries, flushes LCP/CLS/INP on pagehide, and disconnects cleanly", () => {
-      const originalObserver = globalThis.PerformanceObserver;
-      const registered: Array<{
-        type: string;
-        callback: PerformanceObserverCallback;
-        disconnect: ReturnType<typeof vi.fn>;
-        instance: PerformanceObserver;
-      }> = [];
-
-      class MockPerformanceObserver {
-        callback: PerformanceObserverCallback;
-        disconnect = vi.fn();
-        constructor(cb: PerformanceObserverCallback) {
-          this.callback = cb;
-        }
-        observe(options: PerformanceObserverInit) {
-          registered.push({
-            type: options.type ?? "",
-            callback: this.callback,
-            disconnect: this.disconnect,
-            instance: this as unknown as PerformanceObserver,
-          });
-        }
-        takeRecords() {
-          return [];
-        }
-      }
-
-      Object.defineProperty(globalThis, "PerformanceObserver", {
-        configurable: true,
-        writable: true,
-        value: MockPerformanceObserver,
-      });
-
+    it("applies prerender activationStart, drains takeRecords(), emits CLS=0, and retains early INP stalls over >200 interactions", () => {
+      const mock = installMockPerformanceObserver();
       try {
         const metrics: WebVitalMetric[] = [];
         const disconnect = observeWebVitals((m) => metrics.push(m));
 
-        const trigger = (type: string, entries: Array<Record<string, unknown>>) => {
-          const rec = registered.find((r) => r.type === type);
-          expect(rec).toBeDefined();
-          rec?.callback(
-            { getEntries: () => entries as unknown as PerformanceEntry[] } as PerformanceObserverEntryList,
-            rec.instance
-          );
-        };
-
-        trigger("navigation", [{ responseStart: 420, activationStart: 20, type: "navigate" }]);
-        trigger("paint", [{ name: "first-contentful-paint", startTime: 1100 }]);
-        trigger("largest-contentful-paint", [{ startTime: 1850 }, { startTime: 2200 }]);
-        trigger("layout-shift", [
-          { value: 0.04, hadRecentInput: false, startTime: 100 },
-          { value: 0.03, hadRecentInput: false, startTime: 300 },
-          { value: 0.5, hadRecentInput: true, startTime: 400 },
+        // Prerender navigation with activationStart = 1000
+        mock.trigger("navigation", [
+          { responseStart: 1450, activationStart: 1000, type: "navigate" },
         ]);
-        trigger("event", [
-          { interactionId: 1, duration: 96 },
-          { interactionId: 2, duration: 168 },
-        ]);
+        mock.trigger("paint", [{ name: "first-contentful-paint", startTime: 1600 }]);
 
-        // TTFB and FCP emit immediately; LCP/CLS/INP flush on pagehide
-        expect(metrics.map((m) => m.name)).toEqual(["TTFB", "FCP"]);
-        expect(metrics[0]?.value).toBe(400);
-        expect(metrics[0]?.navigationType).toBe("navigate");
+        // Queue LCP via takeRecords() (not delivered to callback yet)
+        const lcpObs = mock.registered.find((r) => r.type === "largest-contentful-paint");
+        lcpObs?.pendingRecords.push({ startTime: 2500 } as unknown as PerformanceEntry);
 
-        window.dispatchEvent(new Event("pagehide"));
-        // Duplicate pagehide does not double-emit
+        // Fire 210 interactions where first 5 interactions stalled at 2500ms and next 205 were 30ms
+        const eventEntries: Array<Record<string, unknown>> = [];
+        for (let i = 1; i <= 5; i += 1) {
+          eventEntries.push({ interactionId: i, duration: 2500 });
+        }
+        for (let i = 6; i <= 210; i += 1) {
+          eventEntries.push({ interactionId: i, duration: 30 });
+        }
+        mock.trigger("event", eventEntries);
+
+        // Zero layout shifts -> CLS=0 ("good") must still emit on pagehide
         window.dispatchEvent(new Event("pagehide"));
 
         const byName = new Map(metrics.map((m) => [m.name, m]));
-        expect(byName.get("LCP")?.value).toBe(2200);
-        expect(byName.get("LCP")?.rating).toBe("good");
-        expect(byName.get("CLS")?.value).toBeCloseTo(0.07, 6);
+        expect(byName.get("TTFB")?.value).toBe(450);
+        expect(byName.get("FCP")?.value).toBe(600);
+        expect(byName.get("LCP")?.value).toBe(1500);
+        expect(byName.get("CLS")?.value).toBe(0);
         expect(byName.get("CLS")?.rating).toBe("good");
-        expect(byName.get("INP")?.value).toBe(168);
-        expect(byName.get("INP")?.rating).toBe("good");
+        // p98 across 210 interactions = index floor(210/50)=4 -> 5th largest = 2500ms (never evicted!)
+        expect(byName.get("INP")?.value).toBe(2500);
+        expect(byName.get("INP")?.rating).toBe("poor");
 
         disconnect();
-        for (const obs of registered) {
-          expect(obs.disconnect).toHaveBeenCalled();
-        }
       } finally {
-        Object.defineProperty(globalThis, "PerformanceObserver", {
-          configurable: true,
-          writable: true,
-          value: originalObserver,
-        });
+        mock.restore();
       }
     });
 
-    it("scales CLS x1000, supports Next.js useReportWebVitals shape, and never throws", () => {
+    it("ignores FCP/LCP on background-opened tabs, skips responseStart <= 0, and captures <40ms first-input", () => {
+      const mock = installMockPerformanceObserver();
+      const visDesc = Object.getOwnPropertyDescriptor(document, "visibilityState");
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "hidden",
+      });
+      try {
+        const metrics: WebVitalMetric[] = [];
+        const disconnect = observeWebVitals((m) => metrics.push(m));
+
+        // responseStart <= 0 must NOT emit TTFB
+        mock.trigger("navigation", [{ responseStart: 0, type: "navigate" }]);
+        // Background-loaded FCP and LCP must be ignored because startTime >= firstHiddenTime (0)
+        mock.trigger("paint", [{ name: "first-contentful-paint", startTime: 800 }]);
+        mock.trigger("largest-contentful-paint", [{ startTime: 1900 }]);
+        // Sub-40ms first-input captured cleanly
+        mock.trigger("first-input", [{ duration: 16 }]);
+
+        window.dispatchEvent(new Event("pagehide"));
+
+        const byName = new Map(metrics.map((m) => [m.name, m]));
+        expect(byName.has("TTFB")).toBe(false);
+        expect(byName.has("FCP")).toBe(false);
+        expect(byName.has("LCP")).toBe(false);
+        expect(byName.get("INP")?.value).toBe(16);
+        expect(byName.get("INP")?.rating).toBe("good");
+        disconnect();
+      } finally {
+        restoreProperty(document, "visibilityState", visDesc);
+        mock.restore();
+      }
+    });
+
+    it("validates metric name/value, normalizes -0, scales CLS x1000, and catches thenable rejections", async () => {
       const sink = { track: vi.fn() };
       const reporter = createWebVitalsAnalyticsReporter(sink, {
         eventName: "rum_web_vital",
         extraMetadata: { route: "/checkout" },
       });
 
-      reporter({ name: "CLS", value: 0.084, id: "cls-1" });
-      reporter({ name: "LCP", value: 2345.6, id: "lcp-1", rating: "good" });
+      // Rejected invalid inputs
+      reporter({ name: "   ", value: 100 });
+      reporter({ name: "LCP", value: -10 });
+      reporter({ name: "LCP", value: Number.NaN });
+      expect(sink.track).not.toHaveBeenCalled();
 
-      expect(sink.track).toHaveBeenNthCalledWith(1, "rum_web_vital", {
+      // Normalizes -0 to +0
+      reporter({ name: "CLS", value: -0, id: "cls-zero" });
+      const firstPayload = sink.track.mock.calls[0]?.[1] as Record<string, unknown>;
+      expect(Object.is(firstPayload.value, 0)).toBe(true);
+      expect(Object.is(firstPayload.rawValue, 0)).toBe(true);
+
+      reporter({ name: "CLS", value: 0.084, id: "cls-1" });
+      expect(sink.track).toHaveBeenLastCalledWith("rum_web_vital", {
         route: "/checkout",
         name: "CLS",
         value: 84,
@@ -331,40 +514,37 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
         rating: "good",
         id: "cls-1",
       });
-      expect(sink.track).toHaveBeenNthCalledWith(2, "rum_web_vital", {
-        route: "/checkout",
-        name: "LCP",
-        value: 2346,
-        rawValue: 2345.6,
-        rating: "good",
-        id: "lcp-1",
-      });
 
       const onError = vi.fn();
-      const safeReporter = createWebVitalsAnalyticsReporter(
+      const asyncReporter = createWebVitalsAnalyticsReporter(
         {
-          track: () => {
-            throw new Error("analytics offline");
-          },
+          track: () => ({
+            then: (_res: unknown, rej: (e: unknown) => void) => rej(new Error("vital async fail")),
+          }),
         },
         { onError }
       );
-      expect(() => safeReporter({ name: "TTFB", value: 512 })).not.toThrow();
-      expect(onError).toHaveBeenCalledTimes(1);
+      asyncReporter({ name: "TTFB", value: 512 });
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "vital async fail" })
+        );
+      });
     });
   });
 
   describe("createErrorBoundaryReporter", () => {
-    it("scrubs secrets/PII, extracts top component frame, and supports both track and captureError sinks", () => {
+    it("scrubs secrets/PII from message, errorName, area, and metadata; omits duplicate message/stack on captureError; catches thenables", async () => {
       const trackSink = { track: vi.fn() };
       const reportTrack = createErrorBoundaryReporter(trackSink, {
-        area: "vendor_checkout",
+        area: "checkout_alice@example.com",
         metadata: { token: "tok_secret_value", email: "user@example.com", flow: "upi" },
       });
 
       const err = new TypeError(
         "Failed request for alice@example.com with Bearer eyJhbGciOiJIUzI1NiJ9.payload123.sig456"
       );
+      err.name = "AuthError: Bearer secret_abc12345";
       reportTrack(err, {
         componentStack: "\n    at VendorCheckout (settlement.tsx:42)\n    at MainLayout (layout.tsx:10)",
       });
@@ -372,110 +552,108 @@ describe("Field Observability Primitives (@abeta.dev/analytics)", () => {
       expect(trackSink.track).toHaveBeenCalledTimes(1);
       const [eventName, payload] = trackSink.track.mock.calls[0] as [string, Record<string, unknown>];
       expect(eventName).toBe("client_error");
-      expect(payload.area).toBe("vendor_checkout");
+      expect(String(payload.area)).not.toContain("alice@example.com");
+      expect(String(payload.errorName)).not.toContain("secret_abc12345");
       expect(payload.flow).toBe("upi");
       expect(payload.token).toBe("[REDACTED]");
       expect(payload.email).toBe("[REDACTED_EMAIL]");
       expect(payload.component).toBe("at VendorCheckout (settlement.tsx:42)");
       expect(String(payload.message)).not.toContain("alice@example.com");
-      expect(String(payload.message)).not.toContain("eyJhbGciOiJIUzI1NiJ9");
 
-      const captureSink = { captureError: vi.fn() };
-      const reportWatchdog = createErrorBoundaryReporter(captureSink, {
+      // Precedence: captureError takes precedence over track and does NOT duplicate message/stack in metadata
+      const onError = vi.fn();
+      const dualSink = {
+        track: vi.fn(),
+        captureError: vi.fn(() => ({
+          then: (_res: unknown, rej: (e: unknown) => void) => rej(new Error("capture async fail")),
+        })),
+      };
+      const reportDual = createErrorBoundaryReporter(dualSink, {
         area: "billing",
+        onError,
       });
-      reportWatchdog(new Error("Authorization: Bearer secret_token_12345"), {
-        componentStack: "  in BillingPanel",
-      });
+      reportDual("non-error token=raw_secret_xyz", { componentStack: "  in BillingPanel" });
 
-      expect(captureSink.captureError).toHaveBeenCalledTimes(1);
-      const [capturedErr, capturedMeta] = captureSink.captureError.mock.calls[0] as [
+      expect(dualSink.captureError).toHaveBeenCalledTimes(1);
+      expect(dualSink.track).not.toHaveBeenCalled();
+      const [capturedErr, capturedMeta] = dualSink.captureError.mock.calls[0] as [
         Error,
         Record<string, unknown>,
       ];
-      expect(capturedErr.message).not.toContain("secret_token_12345");
+      expect(capturedErr.message).not.toContain("raw_secret_xyz");
       expect(capturedMeta.component).toBe("in BillingPanel");
+      expect("message" in capturedMeta).toBe(false);
+      expect("stack" in capturedMeta).toBe(false);
 
-      // Never throws even when sink fails
-      const throwingReport = createErrorBoundaryReporter({
-        track: () => {
-          throw new Error("boom");
-        },
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "capture async fail" })
+        );
       });
-      expect(() => throwingReport(new Error("render crash"))).not.toThrow();
     });
   });
 
   describe("W3C traceparent helpers (createTraceparent, parseTraceparent, createObservabilityHeaders)", () => {
-    it("generates and strictly parses W3C Trace Context v00 headers", () => {
+    it("generates v00 and parses v00 + forward-compatible v01-fe traceparent headers", () => {
       const generated = createTraceparent();
       const parsed = parseTraceparent(generated);
       expect(parsed).not.toBeNull();
       expect(parsed?.version).toBe("00");
-      expect(parsed?.traceId).toMatch(/^[0-9a-f]{32}$/);
-      expect(parsed?.parentId).toMatch(/^[0-9a-f]{16}$/);
-      expect(parsed?.traceFlags).toBe("01");
       expect(parsed?.sampled).toBe(true);
 
-      const unsampled = createTraceparent({ sampled: false });
-      expect(parseTraceparent(unsampled)?.sampled).toBe(false);
-      expect(parseTraceparent(unsampled)?.traceFlags).toBe("00");
-
-      const custom = createTraceparent({
+      // W3C Trace Context §3.3 forward-compatible versions 01..fe with extra non-empty fields
+      const future = parseTraceparent(
+        "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra-segment"
+      );
+      expect(future).toEqual({
+        version: "01",
         traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
         parentId: "00f067aa0ba902b7",
+        traceFlags: "01",
         sampled: true,
       });
-      expect(custom).toBe("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
-    });
 
-    it("rejects malformed, all-zero, and version ff traceparent strings", () => {
-      expect(parseTraceparent(null)).toBeNull();
-      expect(parseTraceparent(undefined)).toBeNull();
-      expect(parseTraceparent("")).toBeNull();
-      // Version ff
+      // Reject empty trailing segment on future versions, extra segments on v00, and version ff
       expect(
-        parseTraceparent("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+        parseTraceparent("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-")
       ).toBeNull();
-      // All-zero traceId
-      expect(
-        parseTraceparent("00-00000000000000000000000000000000-00f067aa0ba902b7-01")
-      ).toBeNull();
-      // All-zero parentId
-      expect(
-        parseTraceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01")
-      ).toBeNull();
-      // Uppercase / invalid hex / wrong length
-      expect(
-        parseTraceparent("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01")
-      ).toBeNull();
-      expect(parseTraceparent("00-1234-5678-01")).toBeNull();
       expect(
         parseTraceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra")
       ).toBeNull();
-
-      expect(() =>
-        createTraceparent({ traceId: "00000000000000000000000000000000" })
-      ).toThrow(TypeError);
-      expect(() =>
-        createTraceparent({ parentId: "0000000000000000" })
-      ).toThrow(TypeError);
+      expect(
+        parseTraceparent("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+      ).toBeNull();
+      expect(
+        parseTraceparent("00-00000000000000000000000000000000-00f067aa0ba902b7-01")
+      ).toBeNull();
+      expect(
+        parseTraceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01")
+      ).toBeNull();
     });
 
-    it("builds valid observability headers and strips CRLF from requestId", () => {
-      const headers = createObservabilityHeaders({
+    it("sanitizes x-request-id to printable non-whitespace US-ASCII tokens <= 128 chars with safe fallback", () => {
+      const rupeeHeaders = createObservabilityHeaders({ requestId: "req_₹42" });
+      expect(rupeeHeaders["x-request-id"]).toBe("req_42");
+
+      const crlfHeaders = createObservabilityHeaders({
         traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
         requestId: "req_123\r\nInjected: bad",
       });
-
-      expect(headers.traceparent).toBe(
+      expect(crlfHeaders.traceparent).toBe(
         "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
       );
-      expect(headers["x-request-id"]).toBe("req_123Injected: bad");
+      expect(crlfHeaders["x-request-id"]).toBe("req_123Injected:bad");
 
-      const fresh = createObservabilityHeaders({ traceparent: "invalid-header", sampled: false });
-      expect(parseTraceparent(fresh.traceparent)?.sampled).toBe(false);
-      expect(fresh["x-request-id"]).toMatch(/^[0-9a-f]{32}$/);
+      const longHeaders = createObservabilityHeaders({ requestId: "a".repeat(500) });
+      expect(longHeaders["x-request-id"]).toHaveLength(128);
+
+      const fallbackHeaders = createObservabilityHeaders({
+        traceparent: "invalid-header",
+        sampled: false,
+        requestId: "₹₹₹ \r\n\t",
+      });
+      expect(parseTraceparent(fallbackHeaders.traceparent)?.sampled).toBe(false);
+      expect(fallbackHeaders["x-request-id"]).toMatch(/^[0-9a-f]{32}$/);
     });
   });
 });

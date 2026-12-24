@@ -34,7 +34,7 @@ analytics.setConsent(true);
 analytics.track("checkout_viewed"); // enqueued & dispatched
 ```
 
-In React trees, `AnalyticsProvider` exposes `hasConsent()` and `setConsent(granted)` through `useAnalytics()`. Calling `useAnalytics()` outside a provider or during SSR returns a referentially stable, frozen no-op context with zero per-render allocations and zero render-time singleton access.
+In React trees, `AnalyticsProvider` exposes reactive `consentGranted`, `hasConsent()`, and `setConsent(granted)` through `useAnalytics()`. Calling `useAnalytics()` outside a provider or during SSR returns a referentially stable, frozen no-op context with zero per-render allocations and zero render-time singleton access. When `consentRequired: true` is active, zero `localStorage`/`sessionStorage` writes, DOM mutations, adapter `onInit` calls, or queue flushes occur before opt-in; revoking consent via `setConsent(false)` clears buffered memory and offline storage queues immediately.
 
 ---
 
@@ -106,15 +106,16 @@ import {
 import { useAnalytics } from "@abeta.dev/analytics/react";
 
 export function WebVitalsObserver() {
-  const { track } = useAnalytics();
+  const { track, consentGranted } = useAnalytics();
 
   useEffect(() => {
+    if (!consentGranted) return;
     const report = createWebVitalsAnalyticsReporter(
       { track },
       { extraMetadata: { surface: "vendor_portal" } }
     );
     return observeWebVitals(report);
-  }, [track]);
+  }, [consentGranted, track]);
 
   return null;
 }
@@ -147,7 +148,7 @@ Route error boundaries (`app/error.tsx`) and React `ErrorBoundary` / `PanelError
 
 ```tsx
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createErrorBoundaryReporter } from "@abeta.dev/analytics";
 import { useAnalytics } from "@abeta.dev/analytics/react";
 
@@ -158,9 +159,12 @@ export default function RouteError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const { track } = useAnalytics();
+  const { track, consentGranted } = useAnalytics();
+  const reportedErrorRef = useRef<Error | null>(null);
 
   useEffect(() => {
+    if (!consentGranted || reportedErrorRef.current === error) return;
+    reportedErrorRef.current = error;
     const report = createErrorBoundaryReporter(
       { track },
       {
@@ -170,7 +174,7 @@ export default function RouteError({
       }
     );
     report(error);
-  }, [error, track]);
+  }, [consentGranted, error, track]);
 
   return (
     <div role="alert">

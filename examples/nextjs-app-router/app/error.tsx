@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createErrorBoundaryReporter } from "@abeta.dev/analytics";
 import { useAnalytics } from "@abeta.dev/analytics/react";
 import { Button } from "@abeta.dev/ui/button";
@@ -19,9 +19,12 @@ export interface RouteErrorProps {
 }
 
 export default function RouteError({ error, reset }: Readonly<RouteErrorProps>) {
-  const { track } = useAnalytics();
+  const { track, consentGranted } = useAnalytics();
+  const reportedErrorRef = useRef<Error | null>(null);
 
   useEffect(() => {
+    if (!consentGranted || reportedErrorRef.current === error) return;
+    reportedErrorRef.current = error;
     const reportError = createErrorBoundaryReporter(
       { track },
       {
@@ -31,7 +34,7 @@ export default function RouteError({ error, reset }: Readonly<RouteErrorProps>) 
       }
     );
     reportError(error);
-  }, [error, track]);
+  }, [consentGranted, error, track]);
 
   return (
     <main
@@ -55,7 +58,13 @@ export default function RouteError({ error, reset }: Readonly<RouteErrorProps>) 
           ) : null}
         </CardContent>
         <CardFooter>
-          <Button type="button" size="sm" debounceSec={false} onClick={reset}>
+          <Button
+            type="button"
+            size="sm"
+            debounceSec={false}
+            className="min-h-11 sm:min-h-9"
+            onClick={reset}
+          >
             Try again
           </Button>
         </CardFooter>

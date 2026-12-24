@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   ConsoleAdapter,
   createWebVitalsAnalyticsReporter,
@@ -20,25 +20,20 @@ const ANALYTICS_CONFIG: AnalyticsConfig = {
 };
 
 function FieldObservabilityBridge({ children }: Readonly<{ children: ReactNode }>) {
-  const { track, hasConsent, setConsent } = useAnalytics();
-  const [consentGranted, setConsentGranted] = useState(false);
+  const { engine, track, consentGranted, setConsent } = useAnalytics();
 
   useEffect(() => {
-    setConsentGranted(hasConsent());
-  }, [hasConsent]);
-
-  useEffect(() => {
+    if (!consentGranted) return;
     const reportVital = createWebVitalsAnalyticsReporter(
       { track },
       { extraMetadata: { app: "abeta-nextjs-starter" } }
     );
     return observeWebVitals(reportVital);
-  }, [track]);
+  }, [consentGranted, track]);
 
   function handleToggleConsent() {
-    const next = !consentGranted;
-    setConsent(next);
-    setConsentGranted(next);
+    if (!engine) return;
+    setConsent(!consentGranted);
   }
 
   return (
@@ -59,7 +54,9 @@ function FieldObservabilityBridge({ children }: Readonly<{ children: ReactNode }
             size="sm"
             variant={consentGranted ? "outline" : "default"}
             debounceSec={false}
+            disabled={!engine}
             aria-pressed={consentGranted}
+            className="min-h-11 sm:min-h-9"
             onClick={handleToggleConsent}
           >
             {consentGranted ? "Revoke Telemetry Consent" : "Enable Field Telemetry"}

@@ -22,7 +22,7 @@ export default function NotFound() {
           </CardDescription>
         </CardHeader>
         <CardFooter>
-          <Button asChild size="sm" debounceSec={false}>
+          <Button asChild size="sm" debounceSec={false} className="min-h-11 sm:min-h-9">
             <Link href="/">Return to Vendor Checkout</Link>
           </Button>
         </CardFooter>

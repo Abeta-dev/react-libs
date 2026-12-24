@@ -13,6 +13,8 @@ export interface AnalyticsContextValue {
   identify: (userId: string, traits?: Record<string, unknown>) => void;
   setGlobalMetadata: (metadata: Record<string, unknown>) => void;
   logout: () => void;
+  /** Reactive consent flag updated automatically inside `<AnalyticsProvider>` whenever `setConsent(...)` transitions. */
+  consentGranted: boolean;
   hasConsent: () => boolean;
   setConsent: (granted: boolean) => void;
 }
@@ -24,6 +26,7 @@ const NOOP_ANALYTICS_CONTEXT: AnalyticsContextValue = Object.freeze({
   identify: () => undefined,
   setGlobalMetadata: () => undefined,
   logout: () => undefined,
+  consentGranted: false,
   hasConsent: () => false,
   setConsent: () => undefined,
 });
@@ -101,6 +104,9 @@ export function AnalyticsProvider({
   const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngine | null>(
     () => externalEngine ?? null
   );
+  const [consentGranted, setConsentGranted] = React.useState<boolean>(
+    () => externalEngine?.hasConsent() ?? false
+  );
 
   const activeEngineRef = React.useRef<AnalyticsEngine | null>(externalEngine ?? null);
   const onErrorRef = React.useRef(onError || config?.onError);
@@ -123,6 +129,7 @@ export function AnalyticsProvider({
     if (externalEngine) {
       activeEngineRef.current = externalEngine;
       setEngineInstance(externalEngine);
+      setConsentGranted(externalEngine.hasConsent());
       return;
     }
 
@@ -134,12 +141,14 @@ export function AnalyticsProvider({
       });
       activeEngineRef.current = engine;
       setEngineInstance(engine);
+      setConsentGranted(engine.hasConsent());
 
       return () => {
         engine.destroy();
         if (activeEngineRef.current === engine) {
           activeEngineRef.current = null;
           setEngineInstance(null);
+          setConsentGranted(false);
         }
       };
     }
@@ -147,7 +156,16 @@ export function AnalyticsProvider({
     const globalEng = getAnalyticsEngine();
     activeEngineRef.current = globalEng;
     setEngineInstance(globalEng);
+    setConsentGranted(globalEng?.hasConsent() ?? false);
   }, [externalEngine, configVersion]);
+
+  React.useEffect(() => {
+    if (!engineInstance) return;
+    setConsentGranted(engineInstance.hasConsent());
+    return engineInstance.subscribeConsent((granted) => {
+      setConsentGranted(granted);
+    });
+  }, [engineInstance]);
 
   const value = React.useMemo<AnalyticsContextValue>(() => {
     return {
@@ -159,10 +177,11 @@ export function AnalyticsProvider({
       identify: (userId, traits) => engineInstance?.identify(userId, traits),
       setGlobalMetadata: (metadata) => engineInstance?.setGlobalMetadata(metadata),
       logout: () => engineInstance?.logout(),
+      consentGranted,
       hasConsent: () => engineInstance?.hasConsent() ?? false,
       setConsent: (granted) => engineInstance?.setConsent(granted),
     };
-  }, [engineInstance]);
+  }, [engineInstance, consentGranted]);
 
   return (
     <AnalyticsContext.Provider value={value}>
@@ -171,6 +190,13 @@ export function AnalyticsProvider({
   );
 }
 
+/**
+ * Accesses the active analytics context.
+ *
+ * Outside `<AnalyticsProvider>` (or during SSR), returns a frozen no-op context (or a cached
+ * client singleton wrapper when `initAnalytics()` was called directly). Mount `<AnalyticsProvider>`
+ * when building SSR-hydrated or reactive consent UI so consumers re-render on consent transitions.
+ */
 export function useAnalytics(): AnalyticsContextValue {
   const context = React.useContext(AnalyticsContext);
   if (context) {
@@ -201,6 +227,9 @@ export function useAnalytics(): AnalyticsContextValue {
     identify: (userId, traits) => engine.identify(userId, traits),
     setGlobalMetadata: (metadata) => engine.setGlobalMetadata(metadata),
     logout: () => engine.logout(),
+    get consentGranted() {
+      return engine.hasConsent();
+    },
     hasConsent: () => engine.hasConsent(),
     setConsent: (granted) => engine.setConsent(granted),
   });

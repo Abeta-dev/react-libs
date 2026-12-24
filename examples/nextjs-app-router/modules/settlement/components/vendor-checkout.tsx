@@ -32,9 +32,11 @@ export interface VendorCheckoutProps {
 
 function TaxRegimeToggle({
   isIntraState,
+  disabled,
   onSelect,
 }: Readonly<{
   isIntraState: boolean;
+  disabled: boolean;
   onSelect: (nextIntraState: boolean) => void;
 }>) {
   return (
@@ -44,7 +46,9 @@ function TaxRegimeToggle({
         size="sm"
         variant={isIntraState ? "default" : "outline"}
         aria-pressed={isIntraState}
+        disabled={disabled}
         debounceSec={false}
+        className="min-h-11 sm:min-h-9"
         onClick={() => onSelect(true)}
       >
         Intra-State (CGST + SGST)
@@ -54,12 +58,79 @@ function TaxRegimeToggle({
         size="sm"
         variant={isIntraState ? "outline" : "default"}
         aria-pressed={!isIntraState}
+        disabled={disabled}
         debounceSec={false}
+        className="min-h-11 sm:min-h-9"
         onClick={() => onSelect(false)}
       >
         Inter-State (IGST)
       </Button>
     </div>
+  );
+}
+
+function CheckoutActionsFooter({
+  settled,
+  isPending,
+  onReset,
+  onConfirm,
+}: Readonly<{
+  settled: boolean;
+  isPending: boolean;
+  onReset: () => void;
+  onConfirm: () => void;
+}>) {
+  return (
+    <CardFooter className="justify-between gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        debounceSec={false}
+        disabled={isPending}
+        className="min-h-11 sm:min-h-9"
+        onClick={onReset}
+      >
+        Reset
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        isLoading={isPending}
+        loadingText="Recording payout..."
+        disabled={settled || isPending}
+        className="min-h-11 sm:min-h-9"
+        onClick={onConfirm}
+      >
+        {settled ? "Payout Recorded" : "Mark Payout Complete"}
+      </Button>
+    </CardFooter>
+  );
+}
+
+function SettlementCardHeader({
+  vendorName,
+  gstin,
+  settled,
+}: Readonly<{
+  vendorName: string;
+  gstin: string;
+  settled: boolean;
+}>) {
+  return (
+    <CardHeader>
+      <div className="flex items-center justify-between gap-2">
+        <CardTitle>{vendorName}</CardTitle>
+        <Badge
+          role="status"
+          aria-live="polite"
+          variant={settled ? "default" : "secondary"}
+        >
+          {settled ? "Settled" : "Awaiting Payment"}
+        </Badge>
+      </div>
+      <CardDescription>GSTIN: {gstin}</CardDescription>
+    </CardHeader>
   );
 }
 
@@ -80,6 +151,7 @@ export function VendorCheckout({
 
   const [isIntraState, setIsIntraState] = useState(true);
   const [settled, setSettled] = useState(false);
+  const [payoutError, setPayoutError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleSelectRegime(nextIntraState: boolean) {
@@ -90,17 +162,23 @@ export function VendorCheckout({
   }
 
   function handleConfirmSettlement() {
+    setPayoutError(null);
     startTransition(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      setSettled(true);
-      tracker.track(SETTLEMENT_EVENTS.PAYOUT_CONFIRMED, {
-        regime: isIntraState ? "intra_state" : "inter_state",
-        amountInr: Math.round(serverNetPayable),
-      });
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        setSettled(true);
+        tracker.track(SETTLEMENT_EVENTS.PAYOUT_CONFIRMED, {
+          regime: isIntraState ? "intra_state" : "inter_state",
+          amountInr: Math.round(serverNetPayable),
+        });
+      } catch {
+        setPayoutError("Unable to record settlement payout. Please retry.");
+      }
     });
   }
 
   function handleReset() {
+    setPayoutError(null);
     startTransition(() => {
       setSettled(false);
       tracker.track(SETTLEMENT_EVENTS.PAYOUT_RESET);
@@ -110,19 +188,16 @@ export function VendorCheckout({
   return (
     <section className="grid gap-6 md:grid-cols-2">
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle>{vendorName}</CardTitle>
-            <Badge variant={settled ? "default" : "secondary"}>
-              {settled ? "Settled" : "Awaiting Payment"}
-            </Badge>
-          </div>
-          <CardDescription>GSTIN: {gstin}</CardDescription>
-        </CardHeader>
+        <SettlementCardHeader
+          vendorName={vendorName}
+          gstin={gstin}
+          settled={settled}
+        />
 
         <CardContent className="space-y-4">
           <TaxRegimeToggle
             isIntraState={isIntraState}
+            disabled={isPending}
             onSelect={handleSelectRegime}
           />
 
@@ -134,30 +209,20 @@ export function VendorCheckout({
             isUrgent={!settled}
             urgentLabel="T+0 Settlement"
           />
+
+          {payoutError ? (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {payoutError}
+            </p>
+          ) : null}
         </CardContent>
 
-        <CardFooter className="justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            debounceSec={false}
-            disabled={isPending}
-            onClick={handleReset}
-          >
-            Reset
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            isLoading={isPending}
-            loadingText="Recording payout..."
-            disabled={settled || isPending}
-            onClick={handleConfirmSettlement}
-          >
-            {settled ? "Payout Recorded" : "Mark Payout Complete"}
-          </Button>
-        </CardFooter>
+        <CheckoutActionsFooter
+          settled={settled}
+          isPending={isPending}
+          onReset={handleReset}
+          onConfirm={handleConfirmSettlement}
+        />
       </Card>
 
       <div className="flex items-start justify-center">

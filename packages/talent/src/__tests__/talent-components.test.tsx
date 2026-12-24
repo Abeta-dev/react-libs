@@ -154,8 +154,8 @@ describe("@abeta.dev/talent component suite", () => {
     it("renders verifiable certificate, handles print, clipboard copy, native share, and passes axe", async () => {
       const onPrint = vi.fn();
       const writeText = vi.fn().mockResolvedValue(undefined);
-      const originalClipboard = navigator.clipboard;
-      const originalShare = navigator.share;
+      const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+      const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
 
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -201,14 +201,16 @@ describe("@abeta.dev/talent component suite", () => {
 
         expect((await axe.run(container)).violations).toEqual([]);
       } finally {
-        Object.defineProperty(navigator, "clipboard", {
-          configurable: true,
-          value: originalClipboard,
-        });
-        Object.defineProperty(navigator, "share", {
-          configurable: true,
-          value: originalShare,
-        });
+        if (originalClipboard) {
+          Object.defineProperty(navigator, "clipboard", originalClipboard);
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard");
+        }
+        if (originalShare) {
+          Object.defineProperty(navigator, "share", originalShare);
+        } else {
+          Reflect.deleteProperty(navigator, "share");
+        }
       }
     });
 
@@ -416,7 +418,7 @@ describe("@abeta.dev/talent component suite", () => {
       const onToggleCheckpoint = vi.fn();
       const onRunCommand = vi.fn().mockResolvedValue("ok");
       const writeText = vi.fn().mockResolvedValue(undefined);
-      const originalClipboard = navigator.clipboard;
+      const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -481,10 +483,11 @@ describe("@abeta.dev/talent component suite", () => {
 
         expect((await axe.run(container)).violations).toEqual([]);
       } finally {
-        Object.defineProperty(navigator, "clipboard", {
-          configurable: true,
-          value: originalClipboard,
-        });
+        if (originalClipboard) {
+          Object.defineProperty(navigator, "clipboard", originalClipboard);
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard");
+        }
       }
     });
   });

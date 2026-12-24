@@ -7,7 +7,7 @@ export interface ConsentControllerOptions {
   initialConsent?: boolean | undefined;
   /** Optional `localStorage` key used to persist explicit consent decisions (`"granted"` / `"denied"`). */
   storageKey?: string | undefined;
-  /** When `true`, honors browser Do Not Track (`navigator.doNotTrack === "1"` / `"yes"`) as an initial denial unless explicitly granted. */
+  /** When `true`, honors browser Do Not Track (`navigator.doNotTrack === "1"` / `"yes"`) and Global Privacy Control (`navigator.globalPrivacyControl === true`) as an initial denial unless explicitly granted. */
   respectDoNotTrack?: boolean | undefined;
 }
 
@@ -23,6 +23,10 @@ function isDoNotTrackEnabled(): boolean {
   if (typeof navigator !== "undefined") {
     const dnt = navigator.doNotTrack;
     if (dnt === "1" || dnt === "yes") {
+      return true;
+    }
+    const gpc = (navigator as { globalPrivacyControl?: unknown }).globalPrivacyControl;
+    if (gpc === true) {
       return true;
     }
   }

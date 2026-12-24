@@ -1,4 +1,8 @@
-import { createConsentController, type ConsentController } from "./consent";
+import {
+  createConsentController,
+  type ConsentController,
+  type ConsentListener,
+} from "./consent";
 import { DomTracker } from "./dom-tracker";
 import { AnalyticsQueue } from "./queue";
 import { generateUUID, SessionManager } from "./session";
@@ -105,6 +109,7 @@ export class AnalyticsEngine {
   private originalPushState?: (typeof history.pushState) | undefined;
   private originalReplaceState?: (typeof history.replaceState) | undefined;
   private popStateListener?: (() => void) | undefined;
+  private initializedAdapters = new WeakSet<AnalyticsAdapter>();
   private isInitialized = false;
 
   constructor(config: AnalyticsConfig = {}) {
@@ -120,7 +125,8 @@ export class AnalyticsEngine {
 
     this.sessionManager = new SessionManager(
       config.storagePrefix,
-      config.sessionTimeoutMs
+      config.sessionTimeoutMs,
+      () => this.hasConsent()
     );
 
     this.queue = new AnalyticsQueue({
@@ -130,6 +136,7 @@ export class AnalyticsEngine {
       maxOfflineQueue: config.maxOfflineQueue,
       maxMemoryQueue: config.maxMemoryQueue,
       storagePrefix: config.storagePrefix,
+      canFlush: () => this.hasConsent(),
       onError: config.onError,
     });
 
@@ -141,28 +148,36 @@ export class AnalyticsEngine {
         maskPatterns: config.maskPatterns,
         captureElementText: config.captureElementText,
       });
-      this.domTracker.start();
+      if (this.hasConsent()) {
+        this.domTracker.start();
+      }
     }
 
     if (config.autoTrackPages !== false) {
       this.setupPageTracking();
     }
 
-    // Call adapter onInit hooks
-    if (config.adapters) {
-      config.adapters.forEach((adapter) => {
-        try {
-          const res = adapter.onInit?.(config);
-          if (res instanceof Promise) {
-            res.catch((err) => config.onError?.(err));
-          }
-        } catch (err) {
-          config.onError?.(err);
-        }
-      });
+    if (this.hasConsent()) {
+      this.initializePendingAdapters();
     }
 
     this.isInitialized = true;
+  }
+
+  private initializePendingAdapters(): void {
+    if (!this.config.adapters) return;
+    for (const adapter of this.config.adapters) {
+      if (this.initializedAdapters.has(adapter)) continue;
+      this.initializedAdapters.add(adapter);
+      try {
+        const res = adapter.onInit?.(this.config);
+        if (res instanceof Promise) {
+          res.catch((err) => this.config.onError?.(err));
+        }
+      } catch (err) {
+        this.config.onError?.(err);
+      }
+    }
   }
 
   private getCurrentPageContext(): PageContext {
@@ -243,6 +258,19 @@ export class AnalyticsEngine {
 
   public setConsent(granted: boolean): void {
     this.consentController.setConsent(granted);
+    if (granted) {
+      this.initializePendingAdapters();
+      if (this.isInitialized && this.config.autoTrackDom !== false) {
+        this.domTracker?.start();
+      }
+      return;
+    }
+    this.domTracker?.stop();
+    this.queue.clear();
+  }
+
+  public subscribeConsent(listener: ConsentListener): () => void {
+    return this.consentController.subscribe(listener);
   }
 
   private createEvent(
@@ -335,6 +363,11 @@ export class AnalyticsEngine {
   }
 
   public logout(): void {
+    if (!this.hasConsent()) {
+      this.sessionManager.clearUserId();
+      return;
+    }
+
     this.track("user_logout");
     this.queue.flush().catch((err) => this.config.onError?.(err));
 
@@ -380,17 +413,13 @@ export class AnalyticsEngine {
       this.config.adapters = [];
     }
     this.config.adapters.push(adapter);
-    try {
-      const res = adapter.onInit?.(this.config);
-      if (res instanceof Promise) {
-        res.catch((err) => this.config.onError?.(err));
-      }
-    } catch (err) {
-      this.config.onError?.(err);
+    if (this.hasConsent()) {
+      this.initializePendingAdapters();
     }
   }
 
   public async flush(): Promise<void> {
+    if (!this.hasConsent()) return;
     await this.queue.flush();
   }
 
