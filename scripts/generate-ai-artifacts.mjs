@@ -780,6 +780,60 @@ function buildArtifacts() {
     }
   }
 
+  // 3B. Architecture & Integration Recipes (docs/recipes/*.md)
+  const recipesDir = join(ROOT, 'docs', 'recipes');
+  const recipeList = [];
+  if (existsSync(recipesDir)) {
+    for (const file of readdirSync(recipesDir).filter((f) => f.endsWith('.md')).sort()) {
+      const rel = `docs/recipes/${file}`;
+      const raw = readFileSync(join(ROOT, rel), 'utf8');
+      const titleMatch = /^#\s+(.+)$/m.exec(raw);
+      const title = titleMatch ? titleMatch[1].trim() : basename(file, '.md');
+      const slug = slugify(basename(file, '.md'));
+      const recipeUrn = `urn:abeta:recipe:${slug}`;
+      addNode({
+        id: recipeUrn,
+        type: 'Recipe',
+        slug,
+        title,
+        path: rel,
+        url: `${REPO_BLOB_BASE}/${rel}`,
+      });
+      addEdge(ecosystemUrn, recipeUrn, 'provides_recipe');
+      if (slug === 'vite-and-dual-app-architecture') {
+        for (const targetPkg of [
+          '@abeta.dev/core',
+          '@abeta.dev/ui',
+          '@abeta.dev/auth',
+          '@abeta.dev/push',
+          '@abeta.dev/analytics',
+        ]) {
+          addEdge(recipeUrn, `urn:abeta:pkg:${targetPkg}`, 'demonstrates_package');
+        }
+      }
+      recipeList.push({ slug, title, path: rel, url: `${REPO_BLOB_BASE}/${rel}` });
+
+      for (const sec of splitMarkdownSections(raw, 140)) {
+        pushChunk({
+          id: `recipe-${slug}-${slugify(sec.title)}`,
+          urn: recipeUrn,
+          package: slug === 'vite-and-dual-app-architecture' ? '@abeta.dev/core' : '@abeta.dev/react-libs',
+          subpath: slug === 'vite-and-dual-app-architecture' ? './vite' : null,
+          runtime: 'documentation',
+          category: 'architecture-recipe',
+          title: `${title}: ${sec.title}`,
+          url: `${REPO_BLOB_BASE}/${rel}`,
+          source: rel,
+          symbols:
+            slug === 'vite-and-dual-app-architecture'
+              ? ['abetaVitePlugin', 'SidebarProvider', 'VapidPushAdapter', 'FcmPushAdapter', 'PdfCanvasViewer', 'lazyWithRetry', 'createChunkRecoveryHandler']
+              : [],
+          content: sec.content.slice(0, 3000),
+        });
+      }
+    }
+  }
+
   // 4. Runnable Starter Examples
   const examples = [
     {
@@ -787,7 +841,7 @@ function buildArtifacts() {
       path: 'examples/nextjs-app-router',
       readme: 'examples/nextjs-app-router/README.md',
       title: 'Next.js App Router + Tailwind CSS v4 Starter',
-      packages: ['@abeta.dev/ui', '@abeta.dev/india'],
+      packages: ['@abeta.dev/core', '@abeta.dev/ui', '@abeta.dev/india'],
     },
     {
       id: 'vite-react-19',
@@ -1023,6 +1077,7 @@ function buildArtifacts() {
       ragChunks: dedupedChunks.length,
       deprecations: (deprecations.entries || []).length,
       adrs: adrList.length,
+      recipes: recipeList.length,
       groundingDocs: groundingDocs.length,
     },
     nodes,
@@ -1045,6 +1100,7 @@ function buildArtifacts() {
     packages: registryPackages,
     deprecations: deprecations.entries || [],
     adrs: adrList,
+    recipes: recipeList,
     examples: examples.map(({ id, title, path, packages }) => ({
       id,
       title,

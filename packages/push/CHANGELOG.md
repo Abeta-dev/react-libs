@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.39.0] - 2026-12-24
+
+### Added
+- Added automatic subpath Service Worker scope inference (`inferSwScope`, e.g., `/admin/sw.js` → `/admin/`), exact-scope registration lookup preventing root `/` SW shadowing, `'activating'`-safe registration readiness, and subpath-bounded Window-client isolation across `VapidPushAdapter`, `FcmPushAdapter`, `attachWebPushHandlers` (`@abeta.dev/push/sw`), and copyable `templates/sw.js` & `templates/firebase-messaging-sw.js` (with opaque `'null'` origin hardening) for same-origin dual-portal (Next.js `/` + Vite `/admin/`) deployments.
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

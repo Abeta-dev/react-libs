@@ -130,7 +130,7 @@ export function App() {
     <main className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-10">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">v0.38.0</Badge>
+          <Badge variant="secondary">v0.39.0</Badge>
           <Badge variant="outline">Vite 8 + Tailwind v4</Badge>
           <Badge variant="outline">React 19</Badge>
         </div>

@@ -47,9 +47,10 @@ function GuideDoc() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight">How to Use the Storybook Workspace</h1>
         <p className="text-muted-foreground text-sm max-w-3xl leading-relaxed">
-          Welcome to the <strong>@abeta.dev/react-libs</strong> component workbench. This workspace hosts 120 production-grade
-          components, full India compliance primitives, and enterprise authentication modules. Follow this guide to explore,
-          test, customize, and prototype efficiently.
+          Welcome to the <strong>@abeta.dev React Ecosystem</strong> component workbench. This workspace hosts{' '}
+          <strong>132 standalone UI micro-bundles</strong> across 8 modular scoped packages (Next.js App Router &amp; Vite 5–8),
+          India statutory compliance primitives, Web Push &amp; SSE Inbox, and enterprise authentication modules. Follow this
+          guide to explore, test, customize, and prototype efficiently.
         </p>
       </header>
 
@@ -86,7 +87,7 @@ function GuideDoc() {
                 <strong>Tier 4 — Forms &amp; Inputs:</strong> 23 accessible form components (Buttons, Inputs, Selects, Combobox, MultiSelect, Checkbox, RadioGroup, Switch, Slider, InputOTP, FileUpload, Form, Field, Label).
               </li>
               <li>
-                <strong>Tier 5 — Data Display &amp; Feedback:</strong> Dense visualizations (DataTable, Charts, KPICard, MetricTicker, Timeline, PaymentLedger) and feedback systems (Sonner, Radix Toasters, Alerts, Skeletons).
+                <strong>Tier 5 — Data Display &amp; Feedback:</strong> Dense visualizations (DataSheet, DataTable, Charts, KPICard, MetricTicker, Timeline, PaymentLedger) and feedback systems (Native Toast, CountdownUndoToast, Sonner, Alerts, Skeletons).
               </li>
               <li>
                 <strong>Tier 6 — Domain &amp; Regional Primitives:</strong> India Statutory Compliance (AmountSummaryCardIndia, UpiQrCard, GST/TDS calculators), Enterprise Authentication (@abeta.dev/auth), and Talent Lab.
@@ -314,7 +315,7 @@ function GuideDoc() {
               Click the <strong>Docs</strong> tab in the top navigation or click the <strong>&lt;&gt; Show Code</strong> button at the bottom right of the canvas.
             </li>
             <li>
-              Copy the complete component recipe into your application. All imports cleanly reference public subpaths (<code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/react-libs</code>, <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/react-libs/india</code>, and <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/react-libs/auth</code>).
+              Copy the complete component recipe into your Next.js or Vite application. Prefer modular per-leaf imports (<code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/ui/&lt;leaf&gt;</code>, <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/core/vite</code>, <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/india</code>, <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/auth</code>, and <code className="bg-muted px-1 py-0.5 rounded text-[11px]">@abeta.dev/push</code>) for minimal JS and per-leaf Tailwind v4 CSS.
             </li>
           </ol>
         </div>

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "@abeta.dev/ui/theme.css";
 
-@source "../node_modules/@abeta.dev/ui";
-@source "../node_modules/@abeta.dev/india";
+/* Per-leaf @source (recommended in v0.39.0): scan ONLY the imported leaves + India package */
+@source "../node_modules/@abeta.dev/ui/dist/leaves/badge";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/button";
+@source "../node_modules/@abeta.dev/ui/dist/leaves/card";
+@source "../node_modules/@abeta.dev/india/dist";

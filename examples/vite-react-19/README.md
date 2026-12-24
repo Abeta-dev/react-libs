@@ -26,9 +26,9 @@ Open the local Vite URL (default [http://localhost:5173](http://localhost:5173))
 
 This template pins `vite@^8.0.0` with `@vitejs/plugin-react@^6.0.1` and `@tailwindcss/vite@^4.3.5`. On Vite 6 or 7, use `@vitejs/plugin-react@^4` or `^5` — `abetaVitePlugin()` automatically selects `build.rollupOptions.onwarn` on Rollup (Vite 5/6/7) and `build.rolldownOptions.onLog` on Rolldown (Vite 8).
 
-## Subpath SSO SPA Deployments
+## Subpath SSO SPA Deployments & Dual-App Pairing
 
-When serving an admin or vendor portal under a subpath (for example `https://example.com/admin/`), uncomment `base` in `vite.config.ts`:
+When serving an internal admin or vendor portal under a subpath behind the same origin as a public Next.js site (see [`examples/nextjs-app-router`](../nextjs-app-router/README.md), e.g., `https://example.com/` Next.js public + `https://example.com/admin/` static Vite SPA), uncomment `base` in `vite.config.ts`:
 
 ```ts
 export default defineConfig({
@@ -36,6 +36,14 @@ export default defineConfig({
   plugins: [abetaVitePlugin(), tailwindcss(), react()],
 });
 ```
+
+Apply the three built-in `v0.39.0` same-origin isolation primitives inside your `/admin/` app:
+
+- **Scoped Sidebar cookie**: `<SidebarProvider cookieName="admin_sidebar_state" cookiePath="/admin">` (RFC 6265 validated; auto `; Secure` over HTTPS).
+- **Subpath Web Push SW**: copy `node_modules/@abeta.dev/push/templates/sw.js` to `public/sw.js` and pass `serviceWorkerUrl: `${import.meta.env.BASE_URL}sw.js`` (`VapidPushAdapter` / `FcmPushAdapter` auto-infer `scope: "/admin/"` and isolate notifications/tabs strictly to `/admin/*`).
+- **Localhost Vite dev PDF worker**: `new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString()` works out of the box with `PdfCanvasViewer` / `PdfViewer` (`isSafePdfWorkerSrc` permits loopback HTTP in dev and HTTPS/same-origin in production).
+
+Full guide: [Vite 5/6/7/8 & Dual-App Architecture Recipe](../../docs/recipes/vite-and-dual-app-architecture.md).
 
 ## Host Tokens & Zero-Tailwind Alternatives
 

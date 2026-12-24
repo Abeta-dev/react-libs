@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.39.0] - 2026-12-24
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.39.0`, indexing 100% `@abeta.dev/ui` leaf export parity (`132` per-leaf micro-bundles / `99` zero-dep leaves), `@abeta.dev/core/vite` (`rsc-universal`, `14` symbols), and `docs/recipes/*.md` (`Recipe` nodes & RAG chunks for Vite 5–8 + Next.js dual-stack architecture).
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

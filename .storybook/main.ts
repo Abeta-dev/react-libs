@@ -1,6 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
+import { abetaVitePlugin } from '../packages/core/src/vite';
 
 const config: StorybookConfig = {
   // MDX glob removed — all docs are TSX-based stories (Introduction.stories.tsx,
@@ -27,6 +28,7 @@ const config: StorybookConfig = {
     (config.resolve.alias as any)["@ui"] = path.resolve(process.cwd(), "src/components/ui");
     (config.resolve.alias as any)["@abeta.dev/core/utils"] = path.resolve(process.cwd(), "packages/core/src/utils.ts");
     (config.resolve.alias as any)["@abeta.dev/core/hooks"] = path.resolve(process.cwd(), "packages/core/src/hooks/index.ts");
+    (config.resolve.alias as any)["@abeta.dev/core/vite"] = path.resolve(process.cwd(), "packages/core/src/vite.ts");
     (config.resolve.alias as any)["@abeta.dev/core"] = path.resolve(process.cwd(), "packages/core/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/ui/utils"] = path.resolve(process.cwd(), "packages/ui/src/utils.ts");
     (config.resolve.alias as any)["@abeta.dev/ui/hooks"] = path.resolve(process.cwd(), "packages/ui/src/hooks/index.ts");
@@ -36,12 +38,12 @@ const config: StorybookConfig = {
     (config.resolve.alias as any)["@abeta.dev/india"] = path.resolve(process.cwd(), "packages/india/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/talent"] = path.resolve(process.cwd(), "packages/talent/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/auth"] = path.resolve(process.cwd(), "packages/auth/src/index.ts");
+    (config.resolve.alias as any)["@abeta.dev/analytics"] = path.resolve(process.cwd(), "packages/analytics/src/index.ts");
     (config.resolve.alias as any)["@abeta.dev/push"] = path.resolve(process.cwd(), "packages/push/src/index.ts");
 
-    // Tailwind v4: inject the Vite plugin so @theme blocks are compiled into
-    // proper CSS custom properties and all utility classes are generated.
+    // Tailwind v4 + zero-warning `'use client'` directive filter via @abeta.dev/core/vite:
     if (!config.plugins) config.plugins = [];
-    config.plugins.unshift(tailwindcss());
+    config.plugins.unshift(abetaVitePlugin(), tailwindcss());
 
     // Tailwind v4 uses the @theme at-rule which LightningCSS does not recognise.
     // Switch to esbuild so the production build doesn't fail on unknown at-rules.

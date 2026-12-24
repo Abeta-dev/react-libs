@@ -1,9 +1,9 @@
 ---
 name: react-libs-india
-description: Implementation guide for @abeta.dev/india (v0.38.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
+description: Implementation guide for @abeta.dev/india (v0.39.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.
 ---
 
-# `@abeta.dev/india` Skill (`v0.38.0`)
+# `@abeta.dev/india` Skill (`v0.39.0`)
 
 ## Installation
 

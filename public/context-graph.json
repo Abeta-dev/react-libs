@@ -10,7 +10,7 @@
     "removeIn": "abeta:removeIn"
   },
   "schemaVersion": "1.0.0",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "baseUrl": "https://abeta-dev.github.io/react-libs",
   "repository": "https://github.com/Abeta-dev/react-libs",
   "howToConnect": {
@@ -30,11 +30,12 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1871,
-    "edges": 2987,
-    "ragChunks": 136,
+    "nodes": 1874,
+    "edges": 2996,
+    "ragChunks": 153,
     "deprecations": 7,
     "adrs": 7,
+    "recipes": 3,
     "groundingDocs": 4
   },
   "nodes": [
@@ -42,7 +43,7 @@
       "id": "urn:abeta:ecosystem:react-libs",
       "type": "Ecosystem",
       "label": "@abeta.dev React Ecosystem",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "homepage": "https://abeta-dev.github.io/react-libs/",
       "repository": "https://github.com/Abeta-dev/react-libs",
       "aiEndpoints": {
@@ -57,7 +58,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/core",
       "type": "Package",
       "name": "@abeta.dev/core",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat RSC/Node-safe utilities and SSR-hydration-safe React 18/19 hooks with zero Radix UI, icon, or chart dependencies.",
@@ -3109,7 +3110,7 @@
       "id": "urn:abeta:skill:react-libs-core",
       "type": "AgentSkill",
       "name": "react-libs-core",
-      "description": "Implementation guide for @abeta.dev/core (v0.38.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).",
+      "description": "Implementation guide for @abeta.dev/core (v0.39.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).",
       "path": "skills/react-libs-core/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-core/SKILL.md"
     },
@@ -3117,7 +3118,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/ui",
       "type": "Package",
       "name": "@abeta.dev/ui",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Accessible, high-performance React 19 UI component primitives built with Tailwind CSS v4, native zero-dep core primitives, and Base UI.",
@@ -12552,7 +12553,7 @@
       "id": "urn:abeta:skill:react-libs-ui",
       "type": "AgentSkill",
       "name": "react-libs-ui",
-      "description": "Implementation guide for @abeta.dev/ui (v0.38.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system with 100% leaf export parity (zero @radix-ui/* packages, single optional @base-ui/react peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. ./alert-dialog, ./context-menu, ./dropdown-menu, ./hover-card, ./menubar, ./navigation-menu, ./scroll-area, ./sidebar, isolated ./input-otp, ./resizable, ./sonner, zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 132 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
+      "description": "Implementation guide for @abeta.dev/ui (v0.39.0) — zero-Radix Tailwind CSS v4 + native/Base UI design system with 100% leaf export parity (zero @radix-ui/* packages, single optional @base-ui/react peer across 21 overlay/menu/select/scroll-area/sidebar/slider leaves incl. ./alert-dialog, ./context-menu, ./dropdown-menu, ./hover-card, ./menubar, ./navigation-menu, ./scroll-area, ./sidebar, isolated ./input-otp, ./resizable, ./sonner, zero heavy optional peers in root barrel, 99 zero-dependency leaf subpaths verified with tsc --skipLibCheck false), 132 standalone UI micro-bundles emitted into isolated dist/leaves/<leaf>/ directories for per-leaf Tailwind v4 @source scanning, facade ./hooks and RSC-safe ./utils backed by @abeta.dev/core, CSP-safe sandboxed ./pdf and ./pdf-canvas, collision-free ./tokens-base.css, ./theme.css, and ./style.css delivery.",
       "path": "skills/react-libs-ui/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-ui/SKILL.md"
     },
@@ -12560,7 +12561,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/india",
       "type": "Package",
       "name": "@abeta.dev/india",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "India statutory validation, FinTech cards, GSTIN/PAN/IFSC, UPI QR generation, and bilingual support for React 19.",
@@ -13458,7 +13459,7 @@
       "id": "urn:abeta:skill:react-libs-india",
       "type": "AgentSkill",
       "name": "react-libs-india",
-      "description": "Implementation guide for @abeta.dev/india (v0.38.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
+      "description": "Implementation guide for @abeta.dev/india (v0.39.0) — zero-bloat RSC-safe India statutory validators (ISO/IEC 7064 Mod-36 GSTIN checksum, PAN, IFSC, FSSAI, Pincode, Phone, Bank), exact BigInt integer-paise FY 2026-27 GST/TDS & Section 194R calculator (calculateGstTdsPaise), timezone-safe IST dates, exact-paise INR formatting, 80G/ITA 2025 helpers, Lakhs/Crores formatting, NPCI UPI URIs, and @abeta.dev/india/react FinTech UI cards.",
       "path": "skills/react-libs-india/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-india/SKILL.md"
     },
@@ -13466,7 +13467,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/talent",
       "type": "Package",
       "name": "@abeta.dev/talent",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
@@ -13709,7 +13710,7 @@
       "id": "urn:abeta:skill:react-libs-talent",
       "type": "AgentSkill",
       "name": "react-libs-talent",
-      "description": "Implementation guide for @abeta.dev/talent (v0.38.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
+      "description": "Implementation guide for @abeta.dev/talent (v0.39.0) — ProofOfWorkCertificate, CheckpointRunner, DiagnosticQuiz, PipelineKanban, ProofOfWorkCard, MatchScoreGauge, RadarSweep, and SalaryRangeDisplay for React 19.",
       "path": "skills/react-libs-talent/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-talent/SKILL.md"
     },
@@ -13717,7 +13718,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/auth",
       "type": "Package",
       "name": "@abeta.dev/auth",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Backend-agnostic React 19 authentication UI library with Google & LinkedIn 3PL, email/password, and concurrent-safe token refresh.",
@@ -14734,7 +14735,7 @@
       "id": "urn:abeta:skill:react-libs-auth",
       "type": "AgentSkill",
       "name": "react-libs-auth",
-      "description": "Implementation guide for @abeta.dev/auth (v0.38.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & cross-tab-aware createSessionHint (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
+      "description": "Implementation guide for @abeta.dev/auth (v0.39.0) — headless cookie-backed AuthClient & structural AuthClientLike, JWT payload helpers, RBAC evaluator, feature flags, RFC 8693 impersonation & cross-tab-aware createSessionHint (@abeta.dev/auth/core), React providers, hooks & ImpersonationBanner (@abeta.dev/auth/react), and accessible auth UI forms/guards/banners (@abeta.dev/auth) with single-flight refresh mutex, CSRF, and RFC 7636 PKCE.",
       "path": "skills/react-libs-auth/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-auth/SKILL.md"
     },
@@ -14742,7 +14743,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/analytics",
       "type": "Package",
       "name": "@abeta.dev/analytics",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-bloat behavioral analytics engine with pluggable adapters (Console, HTTP, Google Analytics, Mixpanel), automatic PII sanitization, offline batching, and optional React 18/19 hooks.",
@@ -15075,7 +15076,7 @@
       "id": "urn:abeta:skill:react-libs-analytics",
       "type": "AgentSkill",
       "name": "react-libs-analytics",
-      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.38.0).",
+      "description": "Use when adding behavioral analytics, runtime error watchdogs, telemetry adapters, PII sanitization, or React page/click tracking with @abeta.dev/analytics (v0.39.0).",
       "path": "skills/react-libs-analytics/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-analytics/SKILL.md"
     },
@@ -15083,7 +15084,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/push",
       "type": "Package",
       "name": "@abeta.dev/push",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM adapter, Service Worker runtime, durable Notification Inbox + SSE hooks, and WCAG 2.2 AA React 18/19 UI components.",
@@ -15951,7 +15952,7 @@
       "id": "urn:abeta:skill:react-libs-push",
       "type": "AgentSkill",
       "name": "react-libs-push",
-      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers with Window-client relay & IndexedDB fallback, pre-logout revocation, scoped cross-tab SSE Notification Inbox with reconnect delta reconciliation, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.38.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
+      "description": "Implement multi-platform Web Push (W3C VAPID RFC 8291/8292), isolated optional FCM Web messaging, hardened Service Worker push handlers with Window-client relay & IndexedDB fallback, pre-logout revocation, scoped cross-tab SSE Notification Inbox with reconnect delta reconciliation, and WCAG 2.2 AA i18n-ready React 18/19 push UI using @abeta.dev/push (v0.39.0). Use when adding browser push notifications, PWA iOS Add-to-Home-Screen permission flows, notification preference cards, or focus-trapped notification bell inboxes.",
       "path": "skills/react-libs-push/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-push/SKILL.md"
     },
@@ -15959,7 +15960,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/mcp",
       "type": "Package",
       "name": "@abeta.dev/mcp",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": false,
       "deprecationNotice": null,
       "description": "Zero-dependency Model Context Protocol (MCP) server for @abeta.dev/* — live symbol lookup, RSC boundary checking, RAG recipe search, and JSON-LD context graph traversal.",
@@ -16207,7 +16208,7 @@
       "id": "urn:abeta:skill:react-libs-mcp",
       "type": "AgentSkill",
       "name": "react-libs-mcp",
-      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.38.0).",
+      "description": "Use when connecting AI agents, IDEs, RAG pipelines, or external context graphs to @abeta.dev/* via @abeta.dev/mcp (v0.39.0).",
       "path": "skills/react-libs-mcp/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs-mcp/SKILL.md"
     },
@@ -16215,7 +16216,7 @@
       "id": "urn:abeta:pkg:@abeta.dev/react-libs",
       "type": "Package",
       "name": "@abeta.dev/react-libs",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "deprecated": true,
       "deprecationNotice": "@abeta.dev/react-libs is deprecated. Please migrate to the scoped packages: @abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, or @abeta.dev/mcp.",
       "description": "Production-grade, highly performant React 19 component library with strict TypeScript types, atomic exports, and zero dependency leakage.",
@@ -17290,7 +17291,7 @@
       "id": "urn:abeta:skill:react-libs",
       "type": "AgentSkill",
       "name": "react-libs",
-      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.38.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
+      "description": "Umbrella router and integration guide for the Abeta React Ecosystem (@abeta.dev/core, @abeta.dev/ui, @abeta.dev/india, @abeta.dev/talent, @abeta.dev/auth, @abeta.dev/analytics, @abeta.dev/push, @abeta.dev/mcp, v0.39.0). Use when selecting scoped React 19 packages, configuring Tailwind CSS v4 themes or collision-free tokens-base.css, preserving RSC vs 'use client' boundaries, or running react-libs CI truth gates.",
       "path": "skills/react-libs/SKILL.md",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/skills/react-libs/SKILL.md"
     },
@@ -17428,12 +17429,37 @@
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/adr/0007-exact-optional-property-types-compatibility.md"
     },
     {
+      "id": "urn:abeta:recipe:full-app-integration",
+      "type": "Recipe",
+      "slug": "full-app-integration",
+      "title": "Enterprise Application Integration Recipe",
+      "path": "docs/recipes/full-app-integration.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/full-app-integration.md"
+    },
+    {
+      "id": "urn:abeta:recipe:visual-regression-testing",
+      "type": "Recipe",
+      "slug": "visual-regression-testing",
+      "title": "Continuous Automated Visual Regression Testing Recipe",
+      "path": "docs/recipes/visual-regression-testing.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/visual-regression-testing.md"
+    },
+    {
+      "id": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "type": "Recipe",
+      "slug": "vite-and-dual-app-architecture",
+      "title": "Vite 5/6/7/8 & Dual-App (Public + Internal) Architecture Recipe",
+      "path": "docs/recipes/vite-and-dual-app-architecture.md",
+      "url": "https://github.com/Abeta-dev/react-libs/blob/main/docs/recipes/vite-and-dual-app-architecture.md"
+    },
+    {
       "id": "urn:abeta:example:nextjs-app-router",
       "type": "StarterExample",
       "title": "Next.js App Router + Tailwind CSS v4 Starter",
       "path": "examples/nextjs-app-router",
       "url": "https://github.com/Abeta-dev/react-libs/blob/main/examples/nextjs-app-router",
       "packages": [
+        "@abeta.dev/core",
         "@abeta.dev/ui",
         "@abeta.dev/india"
       ]
@@ -32429,7 +32455,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/react-libs",
       "target": "urn:abeta:pkg:@abeta.dev/auth",
       "relation": "depends_on",
-      "range": "0.38.0"
+      "range": "0.39.0"
     },
     {
       "source": "urn:abeta:skill:react-libs",
@@ -32543,8 +32569,53 @@
     },
     {
       "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:recipe:full-app-integration",
+      "relation": "provides_recipe"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:recipe:visual-regression-testing",
+      "relation": "provides_recipe"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
+      "target": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "relation": "provides_recipe"
+    },
+    {
+      "source": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "target": "urn:abeta:pkg:@abeta.dev/ui",
+      "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "target": "urn:abeta:pkg:@abeta.dev/auth",
+      "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "target": "urn:abeta:pkg:@abeta.dev/push",
+      "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:recipe:vite-and-dual-app-architecture",
+      "target": "urn:abeta:pkg:@abeta.dev/analytics",
+      "relation": "demonstrates_package"
+    },
+    {
+      "source": "urn:abeta:ecosystem:react-libs",
       "target": "urn:abeta:example:nextjs-app-router",
       "relation": "provides_example"
+    },
+    {
+      "source": "urn:abeta:example:nextjs-app-router",
+      "target": "urn:abeta:pkg:@abeta.dev/core",
+      "relation": "demonstrates_package"
     },
     {
       "source": "urn:abeta:example:nextjs-app-router",

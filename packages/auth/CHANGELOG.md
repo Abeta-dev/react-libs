@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0] - 2026-12-24
+
+### Fixed
+- Replaced unguarded `process.env.NODE_ENV` checks in `OAuthButtonGroup` with null-safe `isDevRuntime()` (`0` unguarded browser `process` references under Vite / native ESM), verified by the monorepo AST `process`-safety gate.
+
 ## [0.38.0] - 2026-12-23
 
 ### Changed

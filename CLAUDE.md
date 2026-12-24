@@ -1,6 +1,6 @@
 # CLAUDE.md — Claude Code Developer Guide
 
-> **Developer Guidelines & Operational Procedures for Claude Code CLI (`v0.38.0`)**  
+> **Developer Guidelines & Operational Procedures for Claude Code CLI (`v0.39.0`)**  
 > **Repository:** `@abeta.dev/react-libs` (Omnibus) & `@abeta.dev/*` Workspace Monorepo  
 > **Technologies:** React 19 / 18, TypeScript (Strict), Tailwind CSS v4, Native Primitives + Base UI (`@base-ui/react`), Vitest, Turborepo
 
