@@ -1,7 +1,7 @@
 # Behavioral Analytics Layer Architecture Specification
 
 **Package**: `@abeta.dev/analytics` (`packages/analytics`, React bindings at `@abeta.dev/analytics/react`; legacy omnibus re-export preserved at `@abeta.dev/react-libs/analytics`)  
-**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`)  
+**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`; Field Observability primitives added in unreleased / next minor)  
 **Target React Version**: React 18 / React 19+  
 
 ---
@@ -50,10 +50,15 @@
 packages/analytics/src/
 ├── index.ts              # Public RSC/Node-safe barrel (zero React runtime)
 ├── types.ts              # Core contracts: AnalyticsEvent, AnalyticsConfig, AnalyticsAdapter
-├── session.ts            # UUID generators, Session ID (sliding window), Anonymous ID
-├── queue.ts              # Resilient batch queue, flush timers, localStorage FIFO buffer
+├── consent.ts            # (unreleased / next minor) SSR-safe consent gate (DNT + GPC + storage persistence)
+├── taxonomy.ts           # (unreleased / next minor) Canonical snake_case event taxonomy & typed non-throwing tracker
+├── web-vitals.ts         # (unreleased / next minor) Zero-dep PerformanceObserver Core Web Vitals & Next.js reporter
+├── error-reporter.ts     # (unreleased / next minor) Scrubbed ErrorBoundary -> observability bridge
+├── trace-context.ts      # (unreleased / next minor) Universal W3C traceparent & x-request-id correlation helpers
+├── session.ts            # UUID generators, Session ID (sliding window), Anonymous ID (consent-gated persistence)
+├── queue.ts              # Resilient batch queue, flush timers, localStorage FIFO buffer (consent-gated flush & clear)
 ├── dom-tracker.ts        # Global DOM delegation (clicks, changes), data-attribute parser, PII sanitizer
-├── engine.ts             # AnalyticsEngine core (initAnalytics, identify, logout, track)
+├── engine.ts             # AnalyticsEngine core (initAnalytics, identify, logout, track, consent lifecycle)
 ├── error-watchdog.ts     # createRuntimeErrorWatchdog (window.onerror, unhandledrejection, API errors, heartbeat freeze detection)
 ├── adapters/
 │   ├── base.ts           # AnalyticsAdapter interface & abstract helper
@@ -63,9 +68,10 @@ packages/analytics/src/
 │   └── google.ts         # Zero-dependency window.gtag (GA4) bridge
 └── react/
     ├── index.ts          # 'use client' React entrypoint (@abeta.dev/analytics/react)
-    ├── provider.tsx      # <AnalyticsProvider /> and useAnalytics() hook
+    ├── provider.tsx      # <AnalyticsProvider /> (reactive consentGranted) and SSR-safe useAnalytics() hook
     ├── page-tracker.tsx  # Automatic SPA navigation observer (<PageViewTracker />)
-    └── track-area.tsx    # Declarative journey boundary wrapper (<TrackArea journey="checkout" />)
+    ├── track-area.tsx    # Declarative journey boundary wrapper (<TrackArea journey="checkout" />)
+    └── use-throttled-route-ping.ts # Throttled route activity pings with query/hash PII stripping
 ```
 
 ---

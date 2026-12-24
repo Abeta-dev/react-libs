@@ -19,6 +19,8 @@ export function generateUUID(): string {
 export class SessionManager {
   private prefix: string;
   private sessionTimeoutMs: number;
+  private canPersist: () => boolean;
+  private storageInitialized = false;
   private anonymousId: string;
   private sessionId: string;
   private lastActiveTimestamp: number;
@@ -26,13 +28,32 @@ export class SessionManager {
   private userId?: string | undefined;
   private componentInteractionCounts = new Map<string, number>();
 
-  constructor(prefix = "va_analytics", sessionTimeoutMs = 30 * 60 * 1000) {
+  constructor(
+    prefix = "va_analytics",
+    sessionTimeoutMs = 30 * 60 * 1000,
+    canPersist: () => boolean = () => true
+  ) {
     this.prefix = prefix;
     this.sessionTimeoutMs = sessionTimeoutMs;
-    this.anonymousId = this.loadOrCreateAnonymousId();
+    this.canPersist = canPersist;
     this.lastActiveTimestamp = Date.now();
-    this.sessionId = this.loadOrCreateSessionId();
     this.activePageId = generateUUID();
+
+    if (this.canPersist()) {
+      this.anonymousId = this.loadOrCreateAnonymousId();
+      this.sessionId = this.loadOrCreateSessionId();
+      this.storageInitialized = true;
+    } else {
+      this.anonymousId = generateUUID();
+      this.sessionId = generateUUID();
+    }
+  }
+
+  private ensureStorageInitialized(): void {
+    if (this.storageInitialized || !this.canPersist()) return;
+    this.anonymousId = this.loadOrCreateAnonymousId();
+    this.sessionId = this.loadOrCreateSessionId();
+    this.storageInitialized = true;
   }
 
   private loadOrCreateAnonymousId(): string {
@@ -83,6 +104,7 @@ export class SessionManager {
   }
 
   public touchSession(): string {
+    this.ensureStorageInitialized();
     const now = Date.now();
     if (now - this.lastActiveTimestamp >= this.sessionTimeoutMs) {
       // Session expired, roll over to new session
@@ -91,7 +113,7 @@ export class SessionManager {
     }
     this.lastActiveTimestamp = now;
 
-    if (typeof window !== "undefined" && window.sessionStorage) {
+    if (this.canPersist() && typeof window !== "undefined" && window.sessionStorage) {
       try {
         window.sessionStorage.setItem(`${this.prefix}_session_id`, this.sessionId);
         window.sessionStorage.setItem(`${this.prefix}_last_active`, now.toString());
@@ -107,6 +129,7 @@ export class SessionManager {
   }
 
   public getAnonymousId(): string {
+    this.ensureStorageInitialized();
     return this.anonymousId;
   }
 
@@ -131,7 +154,7 @@ export class SessionManager {
     this.userId = undefined;
     // Generate new anonymousId on logout to isolate data
     this.anonymousId = generateUUID();
-    if (typeof window !== "undefined" && window.localStorage) {
+    if (this.canPersist() && typeof window !== "undefined" && window.localStorage) {
       try {
         window.localStorage.setItem(`${this.prefix}_anon_id`, this.anonymousId);
       } catch {

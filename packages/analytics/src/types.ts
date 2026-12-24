@@ -55,5 +55,11 @@ export interface AnalyticsConfig {
    */
   patchHistory?: boolean | undefined;
   maskPatterns?: RegExp[] | undefined;
+  /** When `true`, blocks event enqueueing, `identify`, and auto DOM/page capture until consent is granted (default: `false`). */
+  consentRequired?: boolean | undefined;
+  /** Initial consent decision when `consentRequired` is `true` (default: `false`). */
+  initialConsent?: boolean | undefined;
+  /** Respect browser Do Not Track (`navigator.doNotTrack === "1"`) when resolving initial consent (default: `false`). */
+  respectDoNotTrack?: boolean | undefined;
   onError?: ((error: unknown) => void) | undefined;
 }

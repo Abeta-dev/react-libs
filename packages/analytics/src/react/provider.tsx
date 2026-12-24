@@ -13,7 +13,25 @@ export interface AnalyticsContextValue {
   identify: (userId: string, traits?: Record<string, unknown>) => void;
   setGlobalMetadata: (metadata: Record<string, unknown>) => void;
   logout: () => void;
+  /** Reactive consent flag updated automatically inside `<AnalyticsProvider>` whenever `setConsent(...)` transitions. */
+  consentGranted: boolean;
+  hasConsent: () => boolean;
+  setConsent: (granted: boolean) => void;
 }
+
+const NOOP_ANALYTICS_CONTEXT: AnalyticsContextValue = Object.freeze({
+  engine: null,
+  track: () => undefined,
+  trackPageView: () => undefined,
+  identify: () => undefined,
+  setGlobalMetadata: () => undefined,
+  logout: () => undefined,
+  consentGranted: false,
+  hasConsent: () => false,
+  setConsent: () => undefined,
+});
+
+const FALLBACK_CONTEXT_CACHE = new WeakMap<AnalyticsEngine, AnalyticsContextValue>();
 
 const AnalyticsContext = React.createContext<AnalyticsContextValue | null>(null);
 
@@ -58,7 +76,10 @@ function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean 
     prev.autoTrackDom !== next.autoTrackDom ||
     prev.captureElementText !== next.captureElementText ||
     prev.autoTrackPages !== next.autoTrackPages ||
-    prev.patchHistory !== next.patchHistory
+    prev.patchHistory !== next.patchHistory ||
+    prev.consentRequired !== next.consentRequired ||
+    prev.initialConsent !== next.initialConsent ||
+    prev.respectDoNotTrack !== next.respectDoNotTrack
   ) {
     return false;
   }
@@ -83,6 +104,9 @@ export function AnalyticsProvider({
   const [engineInstance, setEngineInstance] = React.useState<AnalyticsEngine | null>(
     () => externalEngine ?? null
   );
+  const [consentGranted, setConsentGranted] = React.useState<boolean>(
+    () => externalEngine?.hasConsent() ?? false
+  );
 
   const activeEngineRef = React.useRef<AnalyticsEngine | null>(externalEngine ?? null);
   const onErrorRef = React.useRef(onError || config?.onError);
@@ -105,6 +129,7 @@ export function AnalyticsProvider({
     if (externalEngine) {
       activeEngineRef.current = externalEngine;
       setEngineInstance(externalEngine);
+      setConsentGranted(externalEngine.hasConsent());
       return;
     }
 
@@ -116,12 +141,14 @@ export function AnalyticsProvider({
       });
       activeEngineRef.current = engine;
       setEngineInstance(engine);
+      setConsentGranted(engine.hasConsent());
 
       return () => {
         engine.destroy();
         if (activeEngineRef.current === engine) {
           activeEngineRef.current = null;
           setEngineInstance(null);
+          setConsentGranted(false);
         }
       };
     }
@@ -129,19 +156,32 @@ export function AnalyticsProvider({
     const globalEng = getAnalyticsEngine();
     activeEngineRef.current = globalEng;
     setEngineInstance(globalEng);
+    setConsentGranted(globalEng?.hasConsent() ?? false);
   }, [externalEngine, configVersion]);
+
+  React.useEffect(() => {
+    if (!engineInstance) return;
+    setConsentGranted(engineInstance.hasConsent());
+    return engineInstance.subscribeConsent((granted) => {
+      setConsentGranted(granted);
+    });
+  }, [engineInstance]);
 
   const value = React.useMemo<AnalyticsContextValue>(() => {
     return {
       engine: engineInstance,
-      track: (eventName, metadata) => engineInstance?.track(eventName, metadata),
+      track: (eventName, metadata) =>
+        engineInstance?.hasConsent() ? engineInstance.track(eventName, metadata) : undefined,
       trackPageView: (page, metadata) =>
-        engineInstance?.trackPageView(page, metadata),
+        engineInstance?.hasConsent() ? engineInstance.trackPageView(page, metadata) : undefined,
       identify: (userId, traits) => engineInstance?.identify(userId, traits),
       setGlobalMetadata: (metadata) => engineInstance?.setGlobalMetadata(metadata),
       logout: () => engineInstance?.logout(),
+      consentGranted,
+      hasConsent: () => engineInstance?.hasConsent() ?? false,
+      setConsent: (granted) => engineInstance?.setConsent(granted),
     };
-  }, [engineInstance]);
+  }, [engineInstance, consentGranted]);
 
   return (
     <AnalyticsContext.Provider value={value}>
@@ -150,19 +190,49 @@ export function AnalyticsProvider({
   );
 }
 
+/**
+ * Accesses the active analytics context.
+ *
+ * Outside `<AnalyticsProvider>` (or during SSR), returns a frozen no-op context (or a cached
+ * client singleton wrapper when `initAnalytics()` was called directly). Mount `<AnalyticsProvider>`
+ * when building SSR-hydrated or reactive consent UI so consumers re-render on consent transitions.
+ */
 export function useAnalytics(): AnalyticsContextValue {
   const context = React.useContext(AnalyticsContext);
-  if (!context) {
-    // If used outside provider, fallback gracefully to global singleton
-    const engine = getAnalyticsEngine();
-    return {
-      engine,
-      track: (eventName, metadata) => engine?.track(eventName, metadata),
-      trackPageView: (page, metadata) => engine?.trackPageView(page, metadata),
-      identify: (userId, traits) => engine?.identify(userId, traits),
-      setGlobalMetadata: (metadata) => engine?.setGlobalMetadata(metadata),
-      logout: () => engine?.logout(),
-    };
+  if (context) {
+    return context;
   }
-  return context;
+
+  // Never read global mutable singletons during SSR; return stable frozen noop.
+  if (typeof window === "undefined") {
+    return NOOP_ANALYTICS_CONTEXT;
+  }
+
+  const engine = getAnalyticsEngine();
+  if (!engine) {
+    return NOOP_ANALYTICS_CONTEXT;
+  }
+
+  const cached = FALLBACK_CONTEXT_CACHE.get(engine);
+  if (cached) {
+    return cached;
+  }
+
+  const fallback = Object.freeze<AnalyticsContextValue>({
+    engine,
+    track: (eventName, metadata) =>
+      engine.hasConsent() ? engine.track(eventName, metadata) : undefined,
+    trackPageView: (page, metadata) =>
+      engine.hasConsent() ? engine.trackPageView(page, metadata) : undefined,
+    identify: (userId, traits) => engine.identify(userId, traits),
+    setGlobalMetadata: (metadata) => engine.setGlobalMetadata(metadata),
+    logout: () => engine.logout(),
+    get consentGranted() {
+      return engine.hasConsent();
+    },
+    hasConsent: () => engine.hasConsent(),
+    setConsent: (granted) => engine.setConsent(granted),
+  });
+  FALLBACK_CONTEXT_CACHE.set(engine, fallback);
+  return fallback;
 }

@@ -7,6 +7,9 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Enabled `packages/talent` test discovery and V8 coverage tracking in `vitest.config.ts` and added comprehensive Vitest + React Testing Library + `axe-core` tests covering `MatchScoreGauge`, `SalaryRangeDisplay`, `ProofOfWorkCard`, `ProofOfWorkCertificate`, `RadarSweep`, `PipelineKanban`, `DiagnosticQuiz`, and `CheckpointRunner`.
+
 ### Fixed
 - Deduplicated `ProofOfWorkCertificate` into an external single-source re-export over `@abeta.dev/ui/proof-of-work-certificate` (eliminating inlined `@abeta.dev/ui` / CVA bundle duplication, matching `RadarSweep`, inheriting the `copyTextSafe` and WCAG AA semantic token upgrades, and raising the `@abeta.dev/ui` peer range to `>=0.39.0 <1.0.0`).
 

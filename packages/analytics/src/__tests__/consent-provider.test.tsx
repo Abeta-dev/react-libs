@@ -1,0 +1,118 @@
+import * as React from "react";
+import { renderToString } from "react-dom/server";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
+import { AnalyticsProvider, useAnalytics } from "../react";
+import { getAnalyticsEngine } from "../engine";
+import type { AnalyticsAdapter, AnalyticsEvent } from "../types";
+
+describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", () => {
+  afterEach(() => {
+    getAnalyticsEngine()?.destroy();
+    vi.restoreAllMocks();
+  });
+
+  it("re-renders sibling useAnalytics consumers automatically when consent toggles via UI or engine.setConsent", async () => {
+    const events: AnalyticsEvent[] = [];
+    const adapter: AnalyticsAdapter = {
+      name: "consent_provider_mock",
+      track: vi.fn((e) => events.push(e)),
+      trackBatch: vi.fn((batch) => events.push(...batch)),
+    };
+
+    function ConsentControls() {
+      const { setConsent, track } = useAnalytics();
+      return (
+        <div>
+          <button type="button" onClick={() => track("checkout_cta_clicked", { channel: "upi" })}>
+            Fire Event
+          </button>
+          <button type="button" onClick={() => setConsent(true)}>
+            Grant Consent
+          </button>
+          <button type="button" onClick={() => setConsent(false)}>
+            Revoke Consent
+          </button>
+        </div>
+      );
+    }
+
+    function SiblingConsentStatus() {
+      // No local useState mirror — driven strictly by reactive context consentGranted
+      const { consentGranted } = useAnalytics();
+      return (
+        <span data-testid="sibling-consent">
+          {consentGranted ? "granted" : "denied"}
+        </span>
+      );
+    }
+
+    render(
+      <AnalyticsProvider
+        config={{
+          appId: "consent-app",
+          adapters: [adapter],
+          batchSize: 1,
+          consentRequired: true,
+          autoTrackDom: false,
+          autoTrackPages: false,
+        }}
+      >
+        <ConsentControls />
+        <SiblingConsentStatus />
+      </AnalyticsProvider>
+    );
+
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("denied");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fire Event" }));
+    expect(events).toHaveLength(0);
+
+    // Grant via sibling button -> SiblingConsentStatus re-renders automatically
+    fireEvent.click(screen.getByRole("button", { name: "Grant Consent" }));
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("granted");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fire Event" }));
+    expect(events.some((e) => e.eventName === "checkout_cta_clicked")).toBe(true);
+
+    // Direct external engine.setConsent(false) -> SiblingConsentStatus re-renders automatically
+    act(() => {
+      getAnalyticsEngine()?.setConsent(false);
+    });
+    expect(screen.getByTestId("sibling-consent")).toHaveTextContent("denied");
+  });
+
+  it("returns a referentially stable frozen noop context outside AnalyticsProvider when no engine exists", () => {
+    getAnalyticsEngine()?.destroy();
+
+    const { result, rerender } = renderHook(() => useAnalytics());
+    const first = result.current;
+    rerender();
+    const second = result.current;
+
+    expect(first).toBe(second);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(first.engine).toBeNull();
+    expect(first.consentGranted).toBe(false);
+    expect(first.hasConsent()).toBe(false);
+    expect(first.track("noop_event")).toBeUndefined();
+    expect(first.trackPageView({ path: "/noop" })).toBeUndefined();
+  });
+
+  it("returns stable noop context during SSR renderToString outside AnalyticsProvider", () => {
+    let capturedConsent: boolean | undefined;
+    let capturedFrozen: boolean | undefined;
+
+    function StandaloneSsrComponent() {
+      const ctx = useAnalytics();
+      capturedConsent = ctx.consentGranted;
+      capturedFrozen = Object.isFrozen(ctx);
+      return <div>Standalone SSR</div>;
+    }
+
+    const html = renderToString(<StandaloneSsrComponent />);
+    expect(html).toContain("Standalone SSR");
+    expect(capturedConsent).toBe(false);
+    expect(capturedFrozen).toBe(true);
+  });
+});
