@@ -27,19 +27,24 @@ export interface GoogleAnalyticsAdapterOptions {
 export interface LoadGtagScriptOptions {
   /**
    * Consent gate: when explicitly `false`, skips script injection and `dataLayer` writes
-   * and resolves to `false` (default: `true`).
+   * and resolves to `false`. When explicitly `true`, the user has already granted analytics
+   * consent, so the loader follows the denied default with a granted Consent Mode update.
+   * When omitted, the script loads with every Consent Mode signal denied until
+   * `GoogleAnalyticsAdapter.setConsent(true)` (or `AnalyticsEngine.setConsent(true)`) runs.
    */
   consentGranted?: boolean | undefined;
   /** Optional Content Security Policy nonce applied to the injected `<script>` element. */
   nonce?: string | undefined;
   /**
-   * Emit Google Consent Mode v2 default state before `gtag("config", ...)` on initial injection
-   * (default: `true`).
+   * Emit Google Consent Mode v2 commands before `gtag("config", ...)` on initial injection
+   * (default: `true`). The default state is always `"denied"` for every signal; it is
+   * upgraded with a `gtag("consent", "update", ...)` only when `consentGranted` is
+   * explicitly `true`, or later through `GoogleAnalyticsAdapter.setConsent(true)`.
    */
   consentMode?: boolean | undefined;
   /**
-   * Also grant `ad_storage`, `ad_user_data`, and `ad_personalization` in the initial Consent Mode v2
-   * default payload (default: `false` — ad signals stay `"denied"`).
+   * Also grant `ad_storage`, `ad_user_data`, and `ad_personalization` in the consent update sent
+   * when `consentGranted` is `true` (default: `false` — ad signals stay `"denied"`).
    */
   includeAdConsent?: boolean | undefined;
   /**
@@ -178,11 +183,12 @@ function emitInitialGtagCommands(
   options: LoadGtagScriptOptions
 ): void {
   if (options.consentMode !== false) {
-    gtag(
-      "consent",
-      "default",
-      buildConsentPayload(true, options.includeAdConsent === true, options.waitForUpdateMs)
-    );
+    // Consent Mode v2 defaults must be "denied" until the user has chosen: Google treats
+    // the default command as the pre-choice state for the whole page.
+    gtag("consent", "default", buildConsentPayload(false, false, options.waitForUpdateMs));
+    if (options.consentGranted === true) {
+      gtag("consent", "update", buildConsentPayload(true, options.includeAdConsent === true));
+    }
     if (typeof options.adsDataRedaction === "boolean") {
       gtag("set", "ads_data_redaction", options.adsDataRedaction);
     }

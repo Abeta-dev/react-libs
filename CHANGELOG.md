@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/analytics` (`loadGtagScript`, GA4 Consent Mode v2):** The loader no longer sends `gtag("consent", "default", { analytics_storage: "granted" })` before the user has chosen. The default is now `"denied"` for every signal; a granted `gtag("consent", "update", ...)` follows only when `consentGranted: true` is passed explicitly (honouring `includeAdConsent` for ad signals), or later through `GoogleAnalyticsAdapter.setConsent(true)` / `AnalyticsEngine.setConsent(true)`. Apps that already pass `consentGranted: true` after opt-in keep the same effective consent; apps that omitted it now load GA4 in denied mode until they grant.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added

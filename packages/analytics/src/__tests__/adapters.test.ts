@@ -512,15 +512,24 @@ describe("Analytics Adapters", () => {
       expect(scriptEl.async).toBe(true);
       expect(scriptEl.nonce).toBe("csp-nonce-42");
 
-      // DataLayer received consent default, js, and config as genuine Arguments objects
+      // DataLayer received denied consent default, granted update, js, and config as genuine Arguments objects
       expect(Array.isArray(gtagWin().dataLayer)).toBe(true);
-      expect(gtagWin().dataLayer).toHaveLength(3);
+      expect(gtagWin().dataLayer).toHaveLength(4);
       for (const entry of gtagWin().dataLayer ?? []) {
         expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
       }
-      expect(Array.from(gtagWin().dataLayer?.[0] as IArguments)[0]).toBe("consent");
-      expect(Array.from(gtagWin().dataLayer?.[1] as IArguments)[0]).toBe("js");
-      expect(Array.from(gtagWin().dataLayer?.[2] as IArguments)).toEqual([
+      expect(Array.from(gtagWin().dataLayer?.[0] as IArguments).slice(0, 3)).toEqual([
+        "consent",
+        "default",
+        { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" },
+      ]);
+      expect(Array.from(gtagWin().dataLayer?.[1] as IArguments).slice(0, 3)).toEqual([
+        "consent",
+        "update",
+        { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" },
+      ]);
+      expect(Array.from(gtagWin().dataLayer?.[2] as IArguments)[0]).toBe("js");
+      expect(Array.from(gtagWin().dataLayer?.[3] as IArguments)).toEqual([
         "config",
         "G-LOAD123",
         { send_page_view: false, debug_mode: true },
@@ -567,16 +576,26 @@ describe("Analytics Adapters", () => {
         "consent",
         "default",
         {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          wait_for_update: 500,
+        },
+      ]);
+      expect(entries[1]).toEqual([
+        "consent",
+        "update",
+        {
           analytics_storage: "granted",
           ad_storage: "granted",
           ad_user_data: "granted",
           ad_personalization: "granted",
-          wait_for_update: 500,
         },
       ]);
-      expect(entries[1]).toEqual(["set", "ads_data_redaction", true]);
-      expect(entries[2]).toEqual(["set", "url_passthrough", true]);
-      expect(entries[4]).toEqual([
+      expect(entries[2]).toEqual(["set", "ads_data_redaction", true]);
+      expect(entries[3]).toEqual(["set", "url_passthrough", true]);
+      expect(entries[5]).toEqual([
         "config",
         "GT-CMV2TEST",
         { debug_mode: true, send_page_view: true },
@@ -606,6 +625,37 @@ describe("Analytics Adapters", () => {
         if (docElDesc) Object.defineProperty(document, "documentElement", docElDesc);
         else Reflect.deleteProperty(document, "documentElement");
       }
+    });
+
+    it("keeps every Consent Mode signal denied until consent is explicitly granted", async () => {
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+      const pending = loadGtagScript("G-NOCHOICE1", { includeAdConsent: true });
+      const script = document.querySelector(
+        'script[src="https://www.googletagmanager.com/gtag/js?id=G-NOCHOICE1"]'
+      ) as HTMLScriptElement;
+      expect(script).not.toBeNull();
+      const entries = (gtagWin().dataLayer ?? []).map((e) => Array.from(e as IArguments));
+      expect(entries[0]).toEqual([
+        "consent",
+        "default",
+        { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" },
+      ]);
+      // No update is sent and nothing anywhere says "granted" before the user chooses.
+      expect(entries.some((e) => e[0] === "consent" && e[1] === "update")).toBe(false);
+      expect(JSON.stringify(entries)).not.toContain("granted");
+
+      // The adapter's explicit grant is what upgrades consent.
+      new GoogleAnalyticsAdapter({ includeAdConsent: true }).setConsent(true);
+      const after = (gtagWin().dataLayer ?? []).map((e) => Array.from(e as IArguments));
+      expect(after.at(-1)).toEqual([
+        "consent",
+        "update",
+        { analytics_storage: "granted", ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted" },
+      ]);
+      script.dispatchEvent(new Event("load"));
+      expect(await pending).toBe(true);
+      script.remove();
     });
 
     it("gracefully does nothing when neither gtag nor dataLayer is available", () => {
