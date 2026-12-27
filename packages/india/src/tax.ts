@@ -207,6 +207,27 @@ function decomposeGstPaise(
   let basePaise = rawAmountPaise;
   let totalGstPaise = 0;
 
+  if (gstRateBps > 0 && rawAmountPaise > 0 && isIntraState) {
+    // Intra-state CGST and SGST are each levied at half the rate and rounded separately
+    // (parity with go-fintech-india), so both heads are always equal.
+    const halfRateDenominator = isTaxInclusive
+      ? 2n * (BPS_DENOMINATOR + BigInt(gstRateBps))
+      : 2n * BPS_DENOMINATOR;
+    const headPaise = roundDivBigInt(BigInt(rawAmountPaise) * BigInt(gstRateBps), halfRateDenominator);
+    totalGstPaise = safeAddPaise(headPaise, headPaise);
+    if (isTaxInclusive) {
+      basePaise = rawAmountPaise - totalGstPaise;
+    }
+    return {
+      basePaise,
+      totalGstPaise,
+      cgstPaise: headPaise,
+      sgstPaise: headPaise,
+      igstPaise: 0,
+      grossInvoicePaise: safeAddPaise(basePaise, totalGstPaise),
+    };
+  }
+
   if (gstRateBps > 0 && rawAmountPaise > 0) {
     if (isTaxInclusive) {
       // CGST Rule 35 parity with go-fintech-india CalculateTaxableFromInclusive:

@@ -114,7 +114,9 @@ export interface GstByStateBigIntResult {
 /**
  * Exact BigInt intra-state (CGST/SGST) vs inter-state (IGST) split with state-code
  * validation and int64 overflow guard. Centre Jurisdiction (`"99"`) supplies are
- * always `INTER_STATE` (IGST), including `"99" -> "99"`.
+ * always `INTER_STATE` (IGST), including `"99" -> "99"`. Intra-state CGST and SGST are
+ * each computed at half the rate and rounded separately (parity with go-fintech-india),
+ * so the two heads are always equal.
  */
 export function calculateGstByStateBigInt(
   taxablePaise: bigint,
@@ -122,7 +124,7 @@ export function calculateGstByStateBigInt(
   sellerState: string,
   buyerState: string
 ): GstByStateBigIntResult {
-  const totalTaxPaise = calculateGstAmountBigInt(taxablePaise, rateBps);
+  let totalTaxPaise = calculateGstAmountBigInt(taxablePaise, rateBps);
   const seller = sellerState.trim();
   const buyer = buyerState.trim();
   if (!isValidGSTINStateCode(seller) || !isValidGSTINStateCode(buyer)) {
@@ -131,15 +133,19 @@ export function calculateGstByStateBigInt(
       `Invalid GST state code(s): seller="${sellerState}", buyer="${buyerState}"`
     );
   }
+  const isIntra = seller === buyer && seller !== GST_CENTRE_JURISDICTION_CODE;
+  const headPaise = isIntra ? roundHalfUpDiv(taxablePaise * BigInt(rateBps), 2n * BPS_DENOMINATOR) : 0n;
+  if (isIntra) {
+    totalTaxPaise = 2n * headPaise;
+  }
   const totalInvoicePaise = taxablePaise + totalTaxPaise;
   if (totalInvoicePaise > MAX_INT64_PAISE) {
     throw new StatutoryCalculationError("ErrGSTAmountOverflow", "Total invoice amount exceeds int64 paise range");
   }
 
-  const isIntra = seller === buyer && seller !== GST_CENTRE_JURISDICTION_CODE;
   if (isIntra) {
-    const cgstPaise = totalTaxPaise / 2n;
-    const sgstPaise = totalTaxPaise - cgstPaise;
+    const cgstPaise = headPaise;
+    const sgstPaise = headPaise;
     return {
       supplyType: "INTRA_STATE",
       cgstPaise,
