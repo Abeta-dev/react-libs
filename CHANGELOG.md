@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`@abeta.dev/ui` (root barrel tree-shaking):** `import { Button } from "@abeta.dev/ui"` no longer pulls in the whole barrel. The build now adds `/* @__PURE__ */` annotations to top-level `forwardRef`/`createContext`/`cva` factories and folds each `X.displayName = "…"` into `Object.assign(…, { displayName })`, so unused components are dropped. One Button from the barrel went from ~255 KB to ~8 KB minified in Vite 8 (third-party packages external). `npm run check:size` now fails if a single barrel import grows past 40 KB again.
-- **`@abeta.dev/core` (`validators`, `xlsx-writer`):** Marked the module-level validator factories and the shared `TextEncoder` as pure so they tree-shake when unused.
+- **`@abeta.dev/core` (`validators`, `xlsx-writer`):** Marked the module-level validator factories and the shared text encoder as pure so they tree-shake when unused.
 - **Docs (README quickstarts):** The quickstarts now import per-leaf subpaths (`@abeta.dev/ui/button`, `@abeta.dev/ui/card`), which bundle after a plain `npm install @abeta.dev/ui`, and state that the root barrel additionally needs `@base-ui/react`, `sonner`, `input-otp` and `react-resizable-panels`. Previously following the quickstart failed with 16 unresolved imports.
 
 ## [0.41.0] - 2026-12-24
