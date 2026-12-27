@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`@abeta.dev/core` (`formatMinorCurrency`):** Compact notation no longer prints `$0.0` (or `$1.0K`) on Node 22, whose newer ICU applies the currency's default minimum fraction digits to compact output; the minimum is now pinned to 0. CI also runs the unit tests on Node 22 next to the Node 24 job.
 - **`@abeta.dev/mcp` (`loadBundledKnowledge`):** No longer falls back to `<current working directory>/public/registry.json` when its packaged knowledge files are missing; that could load another project's `registry.json` and answer agents with the wrong component knowledge. It now looks only in package-relative locations and throws if none has the files.
 
 ## [0.41.0] - 2026-12-24
