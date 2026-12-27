@@ -45,6 +45,8 @@ Install the UI and India packages (requires React 18.2+ or 19 and Node.js `>= 20
 npm install @abeta.dev/ui @abeta.dev/india
 ```
 
+> The quickstarts import per-leaf subpaths such as `@abeta.dev/ui/button`, which need no optional peers and tree-shake to just that component. If you import from the root `@abeta.dev/ui` barrel instead, also install the optional peers it uses: `npm install @base-ui/react sonner input-otp react-resizable-panels`. Without them the barrel fails to bundle.
+
 Register the design tokens and Tailwind v4 `@source` directives in `app/globals.css`:
 
 ```css
@@ -81,7 +83,8 @@ Render interactive primitives inside a **Client Component** (`components/vendor-
 ```tsx
 "use client";
 
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@abeta.dev/ui";
+import { Button } from "@abeta.dev/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@abeta.dev/ui/card";
 import { UpiQrCard } from "@abeta.dev/india/react";
 
 export function VendorCheckout({
@@ -127,7 +130,8 @@ import "@abeta.dev/ui/style.css";
 
 ```tsx
 // src/App.tsx
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@abeta.dev/ui";
+import { Button } from "@abeta.dev/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@abeta.dev/ui/card";
 import { UpiQrCard } from "@abeta.dev/india/react";
 
 export function App() {

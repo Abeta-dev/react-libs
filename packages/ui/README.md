@@ -29,6 +29,7 @@ npm install react@^19.0.0 react-dom@^19.0.0
 
 | Leaf Subpath Group | Extra Optional Peers Required |
 | :--- | :--- |
+| `.` (root barrel, `import { Button } from "@abeta.dev/ui"`) | `@base-ui/react`, `sonner`, `input-otp`, `react-resizable-panels` (the barrel fails to bundle without them; prefer leaf subpaths) |
 | `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only; zero headless-UI `.d.ts` imports) |
 | 95 zero-dependency UI component leaves (`./alert`, `./banner`, `./button`, `./card`, `./badge`, `./input`, `./kbd`, `./pagination`, `./spinner`, `./stepper`, `./table`, `./tabs`, `./timeline`, `./toast`, `./toaster`, `./typography`, etc. — full list in `COMPATIBILITY.md`) | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
 | `./pdf-canvas` | None statically (zero `.d.ts` or runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@base-ui/react` or `@radix-ui/*` peers) |
