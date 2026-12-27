@@ -19,6 +19,15 @@ export interface ProofOfWorkCertificateProps extends React.HTMLAttributes<HTMLDi
   issuerLogoUrl?: string | undefined;
   skills?: string[] | undefined;
   verificationUrl?: string | undefined;
+  /**
+   * Set only after your backend has actually verified this certificate (for
+   * example a signature or on-chain record check). When false or omitted the
+   * card shows a neutral "Not independently verified" note instead of a green
+   * check, so end users are never told something was verified when it was not.
+   */
+  verified?: boolean | undefined;
+  /** Text for the verified badge (default "Verified"); shown only when `verified` is true. */
+  verifiedLabel?: string | undefined;
   showActions?: boolean | undefined;
   onPrint?: (() => void) | undefined;
   onShare?: (() => void) | undefined;
@@ -34,6 +43,8 @@ interface CertificateCardData {
   issuerName: string;
   issuerLogoUrl?: string | undefined;
   skills: string[];
+  verified: boolean;
+  verifiedLabel: string;
 }
 
 function CertificateCard({ c }: { c: CertificateCardData }) {
@@ -55,7 +66,7 @@ function CertificateCard({ c }: { c: CertificateCardData }) {
           </div>
           <div className="space-y-1">
             <span className="text-[11px] font-mono tracking-widest uppercase text-muted-foreground">
-              Verifiable Credential • Proof of Work
+              {c.verified ? "Verified Credential • Proof of Work" : "Proof of Work"}
             </span>
             <h2 className="text-xl font-bold tracking-tight text-foreground uppercase">
               Certificate of Completion
@@ -100,12 +111,16 @@ function CertificateCard({ c }: { c: CertificateCardData }) {
             <strong className="text-foreground font-semibold">{c.issuerName}</strong>
           </div>
           <div className="col-span-2 pt-2 border-t border-dashed border-border flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-success">
-              <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-              <span className="text-[10px] uppercase font-bold tracking-wider">
-                Verified On-Chain / Browser Hash
+            {c.verified ? (
+              <div className="flex items-center gap-1.5 text-success">
+                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[10px] uppercase font-bold tracking-wider">{c.verifiedLabel}</span>
+              </div>
+            ) : (
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Not independently verified
               </span>
-            </div>
+            )}
             <span
               className="text-[10px] text-muted-foreground truncate max-w-[200px]"
               title={c.projectSlug ? `${c.projectSlug} (${c.certificateId})` : c.certificateId}
@@ -187,6 +202,8 @@ export function ProofOfWorkCertificate({
   issuerLogoUrl,
   skills = [],
   verificationUrl,
+  verified = false,
+  verifiedLabel = "Verified",
   showActions = true,
   onPrint,
   onShare,
@@ -210,7 +227,7 @@ export function ProofOfWorkCertificate({
     };
   }, []);
 
-  const issueDate = propDate || date || "Verified";
+  const issueDate = propDate || date || "—";
   const getUrl = () => verificationUrl || (typeof window !== "undefined" ? window.location.href : "");
 
   const handleCopy = async () => {
@@ -263,6 +280,8 @@ export function ProofOfWorkCertificate({
           issuerName,
           issuerLogoUrl,
           skills,
+          verified,
+          verifiedLabel: verifiedLabel.trim() || "Verified",
         }}
       />
       {showActions && (

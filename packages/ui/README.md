@@ -29,8 +29,9 @@ npm install react@^19.0.0 react-dom@^19.0.0
 
 | Leaf Subpath Group | Extra Optional Peers Required |
 | :--- | :--- |
+| `.` (root barrel, `import { Button } from "@abeta.dev/ui"`) | `@base-ui/react` (`>=1.0.0 <2.0.0`), `sonner`, `input-otp`, `react-resizable-panels` (zero `@radix-ui/*`, zero heavy optional peers; the barrel fails to bundle without these four peers — prefer leaf subpaths) |
 | `./utils`, `./hooks`, `./hooks/use-toast` | None (`react` only; zero headless-UI `.d.ts` imports) |
-| 95 zero-dependency UI component leaves (`./alert`, `./banner`, `./button`, `./card`, `./badge`, `./input`, `./kbd`, `./pagination`, `./spinner`, `./stepper`, `./table`, `./tabs`, `./timeline`, `./toast`, `./toaster`, `./typography`, etc. — full list in `COMPATIBILITY.md`) | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
+| 99 zero-dependency UI component leaves (`./alert`, `./banner`, `./button`, `./card`, `./badge`, `./input`, `./kbd`, `./pagination`, `./spinner`, `./stepper`, `./table`, `./tabs`, `./timeline`, `./toast`, `./toaster`, `./typography`, etc. — full list in `COMPATIBILITY.md`) | None (`@abeta.dev/core`, `react`, `react-dom`, `lucide-react` only) |
 | `./pdf-canvas` | None statically (zero `.d.ts` or runtime optional-peer imports; inject `pdfjs-dist >=4.0.0` at runtime via `pdfjsLib` or supply `rendererAdapter`; zero `@base-ui/react` or `@radix-ui/*` peers) |
 | `./data-sheet` | `@tanstack/react-table` (`>=8.20.0 <9.0.0`) |
 | `./alert-dialog`, `./confirm-dialog`, `./context-menu`, `./create-entity-panel`, `./diagnostic-quiz`, `./dialog`, `./dropdown-menu`, `./filter-select`, `./hover-card`, `./language-toggle`, `./menubar`, `./navigation-menu`, `./persona-dropdown`, `./popover`, `./role-empty-state`, `./scroll-area`, `./select`, `./sheet`, `./sidebar`, `./slider`, `./tooltip` | `@base-ui/react` (`>=1.0.0 <2.0.0`) |
@@ -38,7 +39,6 @@ npm install react@^19.0.0 react-dom@^19.0.0
 | `./drawer` | `vaul` |
 | `./command`, `./combobox`, `./async-select` | `cmdk` (+ `@base-ui/react` for `command` and `combobox`) |
 | `./calendar`, `./date-range-picker`, `./form`, `./chart`, `./carousel`, `./confetti`, `./pdf` | Matching widget peer (+ `@base-ui/react` for `calendar` / `date-range-picker`; full compiled-dist verified table: [`COMPATIBILITY.md`](../../COMPATIBILITY.md)). |
-| `.` (root barrel) | `@base-ui/react` (`>=1.0.0 <2.0.0`), `sonner`, `input-otp`, `react-resizable-panels` (zero `@radix-ui/*`; zero heavy optional peers like `recharts`/`cmdk`/`vaul`/`pdfjs-dist`/`@tanstack/react-table`). |
 
 ---
 

@@ -27,19 +27,24 @@ export interface GoogleAnalyticsAdapterOptions {
 export interface LoadGtagScriptOptions {
   /**
    * Consent gate: when explicitly `false`, skips script injection and `dataLayer` writes
-   * and resolves to `false` (default: `true`).
+   * and resolves to `false`. When explicitly `true`, the user has already granted analytics
+   * consent, so the loader follows the denied default with a granted Consent Mode update.
+   * When omitted, the script loads with every Consent Mode signal denied until
+   * `GoogleAnalyticsAdapter.setConsent(true)` (or `AnalyticsEngine.setConsent(true)`) runs.
    */
   consentGranted?: boolean | undefined;
   /** Optional Content Security Policy nonce applied to the injected `<script>` element. */
   nonce?: string | undefined;
   /**
-   * Emit Google Consent Mode v2 default state before `gtag("config", ...)` on initial injection
-   * (default: `true`).
+   * Emit Google Consent Mode v2 commands before `gtag("config", ...)` on initial injection
+   * (default: `true`). The default state is always `"denied"` for every signal; it is
+   * upgraded with a `gtag("consent", "update", ...)` only when `consentGranted` is
+   * explicitly `true`, or later through `GoogleAnalyticsAdapter.setConsent(true)`.
    */
   consentMode?: boolean | undefined;
   /**
-   * Also grant `ad_storage`, `ad_user_data`, and `ad_personalization` in the initial Consent Mode v2
-   * default payload (default: `false` — ad signals stay `"denied"`).
+   * Also grant `ad_storage`, `ad_user_data`, and `ad_personalization` in the consent update sent
+   * when `consentGranted` is `true` (default: `false` — ad signals stay `"denied"`).
    */
   includeAdConsent?: boolean | undefined;
   /**
@@ -178,11 +183,12 @@ function emitInitialGtagCommands(
   options: LoadGtagScriptOptions
 ): void {
   if (options.consentMode !== false) {
-    gtag(
-      "consent",
-      "default",
-      buildConsentPayload(true, options.includeAdConsent === true, options.waitForUpdateMs)
-    );
+    // Consent Mode v2 defaults must be "denied" until the user has chosen: Google treats
+    // the default command as the pre-choice state for the whole page.
+    gtag("consent", "default", buildConsentPayload(false, false, options.waitForUpdateMs));
+    if (options.consentGranted === true) {
+      gtag("consent", "update", buildConsentPayload(true, options.includeAdConsent === true));
+    }
     if (typeof options.adsDataRedaction === "boolean") {
       gtag("set", "ads_data_redaction", options.adsDataRedaction);
     }
@@ -201,16 +207,45 @@ function emitInitialGtagCommands(
   });
 }
 
+type GtagConsentLevel = "denied" | "analytics" | "all";
+
+function resolveConsentLevel(options: LoadGtagScriptOptions): GtagConsentLevel {
+  if (options.consentMode === false || options.consentGranted !== true) {
+    return "denied";
+  }
+  return options.includeAdConsent === true ? "all" : "analytics";
+}
+
+function syncExistingGtagConsent(
+  existing: HTMLScriptElement,
+  win: GtagWindowLike,
+  options: LoadGtagScriptOptions
+): void {
+  const gtag = ensureWindowGtag(win);
+  if (options.consentMode === false || options.consentGranted !== true) {
+    return;
+  }
+  const desired = resolveConsentLevel(options);
+  const current = existing.dataset.abetaGtagConsent;
+  if (current === "all" || current === desired) {
+    return;
+  }
+  gtag("consent", "update", buildConsentPayload(true, options.includeAdConsent === true));
+  existing.dataset.abetaGtagConsent = desired;
+}
+
 function createGtagScriptElement(
   doc: Document,
   expectedSrc: string,
   measurementId: string,
-  nonce: string | undefined
+  nonce: string | undefined,
+  initialConsent: GtagConsentLevel
 ): HTMLScriptElement {
   const script = doc.createElement("script");
   script.async = true;
   script.src = expectedSrc;
   script.dataset.abetaGtagId = measurementId;
+  script.dataset.abetaGtagConsent = initialConsent;
   if (typeof nonce === "string" && nonce.trim().length > 0) {
     script.nonce = nonce.trim();
   }
@@ -222,7 +257,8 @@ function createGtagScriptElement(
  *
  * - Validates `measurementId` against `^G-[A-Z0-9]+$`, `^GT-[A-Z0-9]+$`, or `^AW-[A-Z0-9]+$`.
  * - Returns `false` without mutating the DOM or `window.dataLayer` during SSR or when `consentGranted === false`.
- * - Deduplicates existing and in-flight `<script>` tags for the same `measurementId`.
+ * - Deduplicates existing and in-flight `<script>` tags for the same `measurementId`, while
+ *   upgrading Consent Mode via `gtag("consent", "update", ...)` if a later call passes `consentGranted: true`.
  */
 export async function loadGtagScript(
   measurementId: string,
@@ -245,11 +281,11 @@ export async function loadGtagScript(
   const expectedSrc = `${GTAG_SCRIPT_BASE_URL}${trimmedId}`;
   const existing = findExistingGtagScript(document, expectedSrc, trimmedId);
   if (existing) {
+    syncExistingGtagConsent(existing, win, options);
     const pending = inFlightGtagLoads.get(existing);
     if (pending) {
       return pending;
     }
-    ensureWindowGtag(win);
     return true;
   }
 
@@ -259,7 +295,13 @@ export async function loadGtagScript(
   }
 
   emitInitialGtagCommands(ensureWindowGtag(win), trimmedId, options);
-  const script = createGtagScriptElement(document, expectedSrc, trimmedId, options.nonce);
+  const script = createGtagScriptElement(
+    document,
+    expectedSrc,
+    trimmedId,
+    options.nonce,
+    resolveConsentLevel(options)
+  );
 
   const loadPromise = new Promise<boolean>((resolve) => {
     script.addEventListener(
