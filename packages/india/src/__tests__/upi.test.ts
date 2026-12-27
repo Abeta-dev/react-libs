@@ -80,12 +80,15 @@ describe("India UPI Utilities (NPCI Standards)", () => {
       expect(parseUpiPayUri("")).toBeNull();
     });
 
-    it("refuses zero, negative and sub-paisa amounts instead of emitting an open-amount QR", () => {
-      for (const amount of [0, -5, -0.01, 0.004]) {
+    it("refuses zero, negative, sub-paisa, and overflowing amounts instead of emitting an open-amount or scientific-notation QR", () => {
+      for (const amount of [0, -5, -0.01, 0.004, 0.005, 0.009]) {
         expect(() => generateUpiPayUri({ upiId: "merchant@okaxis", amount })).toThrow(
           /at least 0\.01/
         );
       }
+      expect(() => generateUpiPayUri({ upiId: "merchant@okaxis", amount: 1e21 })).toThrow(
+        /maximum supported decimal/
+      );
       expect(generateUpiPayUri({ upiId: "merchant@okaxis", amount: 0.01 })).toContain("am=0.01");
       // Omitting the amount is still the explicit way to ask for an open-amount request.
       expect(generateUpiPayUri({ upiId: "merchant@okaxis" })).not.toContain("am=");

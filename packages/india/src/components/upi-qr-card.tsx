@@ -120,7 +120,7 @@ function useUpiQrAssets(
   React.useEffect(() => {
     if (!upiUri) {
       setPngDataUrl("");
-      setStatus("loading");
+      setStatus("unavailable");
       return;
     }
 
@@ -227,6 +227,23 @@ function UpiQrMatrixBox({
   );
 }
 
+function resolveUpiPlaceholderMessage(
+  isValidVpa: boolean,
+  uriError: string | null,
+  amount: number | undefined
+): string | null {
+  if (!isValidVpa) {
+    return "Enter a valid UPI VPA to generate live payment QR";
+  }
+  if (!uriError) {
+    return null;
+  }
+  if (typeof amount === "number" && Number.isFinite(amount) && amount < 0.01) {
+    return "Enter a valid UPI amount (at least ₹0.01) to generate live payment QR";
+  }
+  return "Unable to generate UPI payment QR with the provided details";
+}
+
 export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
   (
     {
@@ -267,21 +284,27 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
 
     const validation = React.useMemo(() => validateUpiId(upiId), [upiId]);
 
-    const upiUri = React.useMemo(() => {
-      if (!validation.isValid) return "";
+    const uriResult = React.useMemo<{ uri: string; error: string | null }>(() => {
+      if (!validation.isValid) return { uri: "", error: null };
       try {
-        return generateUpiPayUri({
-          upiId,
-          payeeName,
-          amount: typeof amount === "number" && Number.isFinite(amount) ? amount : undefined,
-          transactionNote,
-        });
-      } catch {
-        return "";
+        return {
+          uri: generateUpiPayUri({
+            upiId,
+            payeeName,
+            amount: typeof amount === "number" && Number.isFinite(amount) ? amount : undefined,
+            transactionNote,
+          }),
+          error: null,
+        };
+      } catch (err) {
+        return {
+          uri: "",
+          error: err instanceof Error ? err.message : "Invalid UPI payment parameters",
+        };
       }
     }, [upiId, payeeName, amount, transactionNote, validation.isValid]);
 
-    const { pngDataUrl, status } = useUpiQrAssets(upiUri, qrEngine, onDownloadReady);
+    const { pngDataUrl, status } = useUpiQrAssets(uriResult.uri, qrEngine, onDownloadReady);
 
     const handleCopyVPA = async () => {
       if (!upiId) return;
@@ -314,10 +337,13 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
       }
     };
 
-    if (!validation.isValid) {
+    const placeholderMessage = resolveUpiPlaceholderMessage(validation.isValid, uriResult.error, amount);
+
+    if (placeholderMessage) {
       return (
         <div
           ref={ref}
+          role={validation.isValid ? "alert" : undefined}
           className={cn(
             "p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col items-center justify-center text-center text-slate-600 dark:text-slate-300 text-xs",
             className
@@ -325,7 +351,7 @@ export const UpiQrCard = React.forwardRef<HTMLDivElement, UpiQrCardProps>(
           {...props}
         >
           <QrIcon className="w-8 h-8 text-slate-400 dark:text-slate-500 mb-2" aria-hidden="true" />
-          <span>Enter a valid UPI VPA to generate live payment QR</span>
+          <span>{placeholderMessage}</span>
         </div>
       );
     }
