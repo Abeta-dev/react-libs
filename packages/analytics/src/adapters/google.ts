@@ -207,16 +207,45 @@ function emitInitialGtagCommands(
   });
 }
 
+type GtagConsentLevel = "denied" | "analytics" | "all";
+
+function resolveConsentLevel(options: LoadGtagScriptOptions): GtagConsentLevel {
+  if (options.consentMode === false || options.consentGranted !== true) {
+    return "denied";
+  }
+  return options.includeAdConsent === true ? "all" : "analytics";
+}
+
+function syncExistingGtagConsent(
+  existing: HTMLScriptElement,
+  win: GtagWindowLike,
+  options: LoadGtagScriptOptions
+): void {
+  const gtag = ensureWindowGtag(win);
+  if (options.consentMode === false || options.consentGranted !== true) {
+    return;
+  }
+  const desired = resolveConsentLevel(options);
+  const current = existing.dataset.abetaGtagConsent;
+  if (current === "all" || current === desired) {
+    return;
+  }
+  gtag("consent", "update", buildConsentPayload(true, options.includeAdConsent === true));
+  existing.dataset.abetaGtagConsent = desired;
+}
+
 function createGtagScriptElement(
   doc: Document,
   expectedSrc: string,
   measurementId: string,
-  nonce: string | undefined
+  nonce: string | undefined,
+  initialConsent: GtagConsentLevel
 ): HTMLScriptElement {
   const script = doc.createElement("script");
   script.async = true;
   script.src = expectedSrc;
   script.dataset.abetaGtagId = measurementId;
+  script.dataset.abetaGtagConsent = initialConsent;
   if (typeof nonce === "string" && nonce.trim().length > 0) {
     script.nonce = nonce.trim();
   }
@@ -228,7 +257,8 @@ function createGtagScriptElement(
  *
  * - Validates `measurementId` against `^G-[A-Z0-9]+$`, `^GT-[A-Z0-9]+$`, or `^AW-[A-Z0-9]+$`.
  * - Returns `false` without mutating the DOM or `window.dataLayer` during SSR or when `consentGranted === false`.
- * - Deduplicates existing and in-flight `<script>` tags for the same `measurementId`.
+ * - Deduplicates existing and in-flight `<script>` tags for the same `measurementId`, while
+ *   upgrading Consent Mode via `gtag("consent", "update", ...)` if a later call passes `consentGranted: true`.
  */
 export async function loadGtagScript(
   measurementId: string,
@@ -251,11 +281,11 @@ export async function loadGtagScript(
   const expectedSrc = `${GTAG_SCRIPT_BASE_URL}${trimmedId}`;
   const existing = findExistingGtagScript(document, expectedSrc, trimmedId);
   if (existing) {
+    syncExistingGtagConsent(existing, win, options);
     const pending = inFlightGtagLoads.get(existing);
     if (pending) {
       return pending;
     }
-    ensureWindowGtag(win);
     return true;
   }
 
@@ -265,7 +295,13 @@ export async function loadGtagScript(
   }
 
   emitInitialGtagCommands(ensureWindowGtag(win), trimmedId, options);
-  const script = createGtagScriptElement(document, expectedSrc, trimmedId, options.nonce);
+  const script = createGtagScriptElement(
+    document,
+    expectedSrc,
+    trimmedId,
+    options.nonce,
+    resolveConsentLevel(options)
+  );
 
   const loadPromise = new Promise<boolean>((resolve) => {
     script.addEventListener(

@@ -658,6 +658,54 @@ describe("Analytics Adapters", () => {
       script.remove();
     });
 
+    it("upgrades consent on deduplicated loadGtagScript calls (in-flight and post-load) without duplicate updates", async () => {
+      delete gtagWin().gtag;
+      delete gtagWin().dataLayer;
+
+      // 1. Preload while user has not chosen yet -> stays denied
+      const preload = loadGtagScript("G-UPGRADE1");
+      const script = document.querySelector(
+        'script[src="https://www.googletagmanager.com/gtag/js?id=G-UPGRADE1"]'
+      ) as HTMLScriptElement;
+      expect(script).not.toBeNull();
+      expect(JSON.stringify((gtagWin().dataLayer ?? []).map((e) => Array.from(e as IArguments)))).not.toContain("granted");
+
+      // 2. While still in-flight, user grants analytics consent -> emits update once
+      const inFlightGrant = loadGtagScript("G-UPGRADE1", { consentGranted: true });
+      const inFlightRepeat = loadGtagScript("G-UPGRADE1", { consentGranted: true });
+      const updatesAfterInFlight = (gtagWin().dataLayer ?? [])
+        .map((e) => Array.from(e as IArguments))
+        .filter((e) => e[0] === "consent" && e[1] === "update");
+      expect(updatesAfterInFlight).toEqual([
+        [
+          "consent",
+          "update",
+          { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" },
+        ],
+      ]);
+
+      script.dispatchEvent(new Event("load"));
+      expect(await preload).toBe(true);
+      expect(await inFlightGrant).toBe(true);
+      expect(await inFlightRepeat).toBe(true);
+
+      // 3. Post-load repeat with same level is idempotent; upgrading to includeAdConsent emits one more update
+      expect(await loadGtagScript("G-UPGRADE1", { consentGranted: true })).toBe(true);
+      expect(await loadGtagScript("G-UPGRADE1", { consentGranted: true, includeAdConsent: true })).toBe(true);
+      expect(await loadGtagScript("G-UPGRADE1", { consentGranted: true, includeAdConsent: true })).toBe(true);
+      const allUpdates = (gtagWin().dataLayer ?? [])
+        .map((e) => Array.from(e as IArguments))
+        .filter((e) => e[0] === "consent" && e[1] === "update");
+      expect(allUpdates).toHaveLength(2);
+      expect(allUpdates[1]).toEqual([
+        "consent",
+        "update",
+        { analytics_storage: "granted", ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted" },
+      ]);
+      expect(document.querySelectorAll('script[src*="G-UPGRADE1"]')).toHaveLength(1);
+      script.remove();
+    });
+
     it("gracefully does nothing when neither gtag nor dataLayer is available", () => {
       const adapter = new GoogleAnalyticsAdapter();
       expect(() => adapter.track(mockEvent())).not.toThrow();
