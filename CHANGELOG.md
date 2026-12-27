@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/india` (`generateUpiPayUri`):** A zero or negative `amount` (or one below ₹0.01) is now refused with a `RangeError` instead of being dropped, which used to turn the request into an open-amount QR the payer could fill with any value (`-5` produced a payable open QR). Leave `amount` undefined to request an open amount on purpose. The function also validates `upiId` with `validateUpiId` and throws on an invalid VPA. `UpiQrCard` already validated the VPA; with an amount of `0` or less it now shows no QR instead of an open-amount one.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added

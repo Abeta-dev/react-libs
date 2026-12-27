@@ -132,7 +132,9 @@ function assertNoCrlfParams(values: Array<string | undefined>): void {
 
 /**
  * Generates an NPCI-compliant `upi://pay` URI string.
- * Rejects CRLF injection, non-finite amounts (`Infinity`/`NaN`), and non-http(s) `refUrl`s.
+ * Rejects an invalid VPA (`upiId`), CRLF injection, non-finite amounts (`Infinity`/`NaN`),
+ * amounts below ₹0.01 (zero or negative), and non-http(s) `refUrl`s. Omit `amount`
+ * (leave it `undefined`) to create an open-amount request where the payer types the amount.
  */
 export function generateUpiPayUri({
   upiId,
@@ -157,6 +159,16 @@ export function generateUpiPayUri({
   if (amount !== undefined && (typeof amount !== "number" || !Number.isFinite(amount))) {
     throw new RangeError("UPI amount must be a finite number");
   }
+  // A zero or negative amount used to be dropped silently, which turned the request into an
+  // open-amount QR that lets the payer pay anything. Refuse it instead.
+  if (typeof amount === "number" && Math.round(amount * 100) < 1) {
+    throw new RangeError("UPI amount must be at least 0.01; omit it for an open-amount request");
+  }
+
+  const vpa = validateUpiId(upiId);
+  if (!vpa.isValid) {
+    throw new RangeError(`Invalid UPI ID: ${vpa.error ?? "unknown error"}`);
+  }
 
   const cleanUpi = upiId.trim();
   const params: string[] = [`pa=${encodeURIComponent(cleanUpi)}`];
@@ -179,7 +191,7 @@ export function generateUpiPayUri({
     params.push(`tn=${encodeURIComponent(cleanNote)}`);
   }
 
-  if (typeof amount === "number" && amount > 0) {
+  if (typeof amount === "number") {
     params.push(`am=${amount.toFixed(2)}`);
   }
 
