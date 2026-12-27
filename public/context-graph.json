@@ -29831,7 +29831,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:pkg:@abeta.dev/core",
       "relation": "requires_peer",
-      "range": ">=0.31.0 <1.0.0"
+      "range": ">=0.41.0 <1.0.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-ui",
@@ -30340,7 +30340,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/india",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "optional_peer",
-      "range": ">=0.31.0 <1.0.0"
+      "range": ">=0.41.0 <1.0.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-india",
@@ -30472,13 +30472,13 @@
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/core",
       "relation": "requires_peer",
-      "range": ">=0.31.0 <1.0.0"
+      "range": ">=0.41.0 <1.0.0"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "requires_peer",
-      "range": ">=0.39.0 <1.0.0"
+      "range": ">=0.41.0 <1.0.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",
