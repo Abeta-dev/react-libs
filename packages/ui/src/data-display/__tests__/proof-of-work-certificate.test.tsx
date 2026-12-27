@@ -226,4 +226,33 @@ describe("ProofOfWorkCertificate", () => {
     expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
   });
+
+  it("never claims verification unless the verified prop is set", () => {
+    const { rerender } = render(
+      <ProofOfWorkCertificate certificateId="C-1" recipientName="Ana" projectTitle="Ledger" issueDate="2026-12-01" />
+    );
+    expect(screen.getByText("Not independently verified")).toBeInTheDocument();
+    expect(screen.queryByText(/Verified On-Chain/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Verified$/)).not.toBeInTheDocument();
+    expect(screen.getByText("Proof of Work")).toBeInTheDocument();
+
+    rerender(
+      <ProofOfWorkCertificate certificateId="C-1" recipientName="Ana" projectTitle="Ledger" issueDate="2026-12-01" verified />
+    );
+    expect(screen.getByText("Verified")).toBeInTheDocument();
+    expect(screen.getByText("Verified Credential • Proof of Work")).toBeInTheDocument();
+    expect(screen.queryByText("Not independently verified")).not.toBeInTheDocument();
+
+    rerender(
+      <ProofOfWorkCertificate
+        certificateId="C-1"
+        recipientName="Ana"
+        projectTitle="Ledger"
+        issueDate="2026-12-01"
+        verified
+        verifiedLabel="Signature checked"
+      />
+    );
+    expect(screen.getByText("Signature checked")).toBeInTheDocument();
+  });
 });

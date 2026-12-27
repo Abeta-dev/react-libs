@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/ui` (`ProofOfWorkCertificate`):** The card no longer always shows a green "Verified On-Chain / Browser Hash" check and a "Verifiable Credential" header, since nothing in the component verifies anything. Added `verified` (default `false`) and `verifiedLabel` (default `"Verified"`) props: set `verified` only after your backend has checked the certificate; otherwise the card shows a neutral "Not independently verified" note. A missing issue date now shows "—" instead of the word "Verified". Also applies to `@abeta.dev/talent`, which re-exports this component.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added
