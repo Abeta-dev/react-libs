@@ -155,4 +155,34 @@ describe("ImageViewer", () => {
 
     expect(onLoadSuccess).toHaveBeenCalledTimes(1)
   })
+
+  describe("URL safety", () => {
+    it.each([
+      "javascript:alert(document.cookie)",
+      " JAVASCRIPT:alert(1)",
+      "vbscript:msgbox(1)",
+      "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+",
+      "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+      "//evil.example/x.png",
+      "https://user:pass@evil.example/x.png",
+      "/images\\..\\x.png",
+      "java\tscript:alert(1)",
+      "   ",
+    ])("rejects %j without rendering it", (bad) => {
+      render(<ImageViewer file={bad} />)
+      expect(screen.getByText("Unsupported image URL.")).toBeInTheDocument()
+      expect(screen.queryByAltText("Image preview")).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ["https://cdn.example.com/a.png", "https://cdn.example.com/a.png"],
+      ["/static/a.png", "/static/a.png"],
+      ["images/a.png", "images/a.png"],
+      ["blob:https://app.example/1234", "blob:https://app.example/1234"],
+      ["data:image/png;base64,iVBORw0KGgo=", "data:image/png;base64,iVBORw0KGgo="],
+    ])("accepts %j", (good, expected) => {
+      render(<ImageViewer file={good} />)
+      expect(screen.getByAltText("Image preview")).toHaveAttribute("src", expected)
+    })
+  })
 })

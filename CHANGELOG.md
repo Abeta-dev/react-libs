@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- **`@abeta.dev/ui` (`ImageViewer`):** String `file` sources are now checked before they reach `<img src>` or the Download link's `href`. Absolute `http(s)` URLs go through `safeImageUrl`; same-origin relative paths, same-origin `blob:` URLs and base64 raster `data:image/...` URLs are allowed; `javascript:`, `vbscript:`, SVG and other `data:` URLs, protocol-relative `//host` URLs, credentials in the URL, backslashes and control characters are rejected with an "Unsupported image URL." state, so clicking Download can no longer run script.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added
