@@ -261,3 +261,16 @@ describe('@abeta.dev/mcp knowledge & JSON-RPC server', () => {
     }
   });
 });
+
+describe('knowledge directory resolution', () => {
+  it('never falls back to the caller\'s working directory', () => {
+    const cwdSpy = vi.spyOn(process, 'cwd');
+    try {
+      const bundle = loadBundledKnowledge();
+      expect(bundle.registry).toBeTruthy();
+      expect(cwdSpy).not.toHaveBeenCalled();
+    } finally {
+      cwdSpy.mockRestore();
+    }
+  });
+});
