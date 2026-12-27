@@ -281,7 +281,7 @@ export function ProofOfWorkCertificate({
           issuerLogoUrl,
           skills,
           verified,
-          verifiedLabel,
+          verifiedLabel: verifiedLabel.trim() || "Verified",
         }}
       />
       {showActions && (

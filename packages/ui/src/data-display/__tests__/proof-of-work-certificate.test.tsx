@@ -254,5 +254,17 @@ describe("ProofOfWorkCertificate", () => {
       />
     );
     expect(screen.getByText("Signature checked")).toBeInTheDocument();
+
+    rerender(
+      <ProofOfWorkCertificate
+        certificateId="C-1"
+        recipientName="Ana"
+        projectTitle="Ledger"
+        issueDate="2026-12-01"
+        verified
+        verifiedLabel="   "
+      />
+    );
+    expect(screen.getByText("Verified")).toBeInTheDocument();
   });
 });
