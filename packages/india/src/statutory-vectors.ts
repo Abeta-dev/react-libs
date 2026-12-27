@@ -124,7 +124,10 @@ export function calculateGstByStateBigInt(
   sellerState: string,
   buyerState: string
 ): GstByStateBigIntResult {
-  let totalTaxPaise = calculateGstAmountBigInt(taxablePaise, rateBps);
+  if (taxablePaise < 0n) {
+    throw new StatutoryCalculationError("ErrNegativeTaxableAmount", "Taxable amount cannot be negative");
+  }
+  const rate = assertValidRateBps(rateBps);
   const seller = sellerState.trim();
   const buyer = buyerState.trim();
   if (!isValidGSTINStateCode(seller) || !isValidGSTINStateCode(buyer)) {
@@ -134,9 +137,15 @@ export function calculateGstByStateBigInt(
     );
   }
   const isIntra = seller === buyer && seller !== GST_CENTRE_JURISDICTION_CODE;
-  const headPaise = isIntra ? roundHalfUpDiv(taxablePaise * BigInt(rateBps), 2n * BPS_DENOMINATOR) : 0n;
-  if (isIntra) {
-    totalTaxPaise = 2n * headPaise;
+  let headPaise = 0n;
+  let totalTaxPaise = 0n;
+  if (taxablePaise > 0n && rate > 0n) {
+    if (isIntra) {
+      headPaise = roundHalfUpDiv(taxablePaise * rate, 2n * BPS_DENOMINATOR);
+      totalTaxPaise = 2n * headPaise;
+    } else {
+      totalTaxPaise = roundHalfUpDiv(taxablePaise * rate, BPS_DENOMINATOR);
+    }
   }
   const totalInvoicePaise = taxablePaise + totalTaxPaise;
   if (totalInvoicePaise > MAX_INT64_PAISE) {
@@ -144,12 +153,10 @@ export function calculateGstByStateBigInt(
   }
 
   if (isIntra) {
-    const cgstPaise = headPaise;
-    const sgstPaise = headPaise;
     return {
       supplyType: "INTRA_STATE",
-      cgstPaise,
-      sgstPaise,
+      cgstPaise: headPaise,
+      sgstPaise: headPaise,
       igstPaise: 0n,
       totalTaxPaise,
       totalInvoicePaise,
