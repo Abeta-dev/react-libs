@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/mcp` (`loadBundledKnowledge`):** No longer falls back to `<current working directory>/public/registry.json` when its packaged knowledge files are missing; that could load another project's `registry.json` and answer agents with the wrong component knowledge. It now looks only in package-relative locations and throws if none has the files.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added
