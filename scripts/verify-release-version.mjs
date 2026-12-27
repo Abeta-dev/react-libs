@@ -76,9 +76,36 @@ function satisfiesRange(version, range) {
   return parts.length > 0 && parts.every((part) => satisfiesComparator(parsed, part));
 }
 
+function verifyInternalRange(manifest, section, name, range, lockstepVersion) {
+  if (typeof range !== 'string' || !range.trim()) {
+    fail(`${manifest} ${section}['${name}'] must declare a non-empty SemVer range.`);
+  }
+  const trimmed = range.trim();
+  if (trimmed.includes('||')) {
+    fail(
+      `${manifest} ${section}['${name}']="${range}" must not use '||' union ranges that can pull older sibling versions.`
+    );
+  }
+  if (section === 'dependencies' && trimmed === lockstepVersion) {
+    return;
+  }
+  const floorMatch = /^>=\s*v?(\d+\.\d+\.\d+)(?:\s|$)/.exec(trimmed);
+  if (floorMatch?.[1] !== lockstepVersion) {
+    fail(
+      `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <1.0.0).`
+    );
+  }
+  if (!satisfiesRange(lockstepVersion, trimmed)) {
+    fail(`${manifest} ${section}['${name}']="${range}" does not satisfy ${lockstepVersion}.`);
+  }
+}
+
 function verifyUiCoreCompatibility() {
   const corePackage = readJson('packages/core/package.json');
   const uiPackage = readJson('packages/ui/package.json');
+  const section = uiPackage.dependencies?.[corePackage.name]
+    ? 'dependencies'
+    : 'peerDependencies';
   const range =
     uiPackage.dependencies?.[corePackage.name] ??
     uiPackage.peerDependencies?.[corePackage.name];
@@ -87,43 +114,28 @@ function verifyUiCoreCompatibility() {
       `${uiPackage.name} must declare ${corePackage.name} in dependencies or peerDependencies.`
     );
   }
-  if (!satisfiesRange(corePackage.version, range)) {
-    fail(
-      `${uiPackage.name} declares ${corePackage.name} "${range}", which does not satisfy ${corePackage.version}.`
-    );
-  }
-  const section = uiPackage.dependencies?.[corePackage.name]
-    ? 'dependencies'
-    : 'peerDependencies';
+  verifyInternalRange('packages/ui/package.json', section, corePackage.name, range, corePackage.version);
   console.log(
-    `✅ ${uiPackage.name}@${uiPackage.version} ${section}['${corePackage.name}']="${range}" satisfies ${corePackage.version}.`
+    `✅ ${uiPackage.name}@${uiPackage.version} ${section}['${corePackage.name}']="${range}" satisfies lockstep ${corePackage.version}.`
   );
 }
 
 /**
- * Internal `@abeta.dev/*` peer ranges must start at the current lockstep version.
+ * Internal `@abeta.dev/*` dependency/peer ranges must start at the current lockstep version.
  * A stale floor (e.g. ui 0.41 declaring core >=0.31.0) lets npm install an older
  * sibling that lacks symbols the newer package imports, so the app fails at import.
  */
 function verifyInternalPeerFloors(manifests, lockstepVersion) {
   for (const manifest of manifests) {
     const pkgJson = readJson(manifest);
-    for (const section of ['peerDependencies', 'devDependencies']) {
+    for (const section of ['dependencies', 'peerDependencies', 'devDependencies']) {
       for (const [name, range] of Object.entries(pkgJson[section] ?? {})) {
         if (!name.startsWith('@abeta.dev/')) continue;
-        const floor = /(?:^|\s)>=\s*v?(\d+\.\d+\.\d+)/.exec(range)?.[1];
-        if (floor !== lockstepVersion) {
-          fail(
-            `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <1.0.0).`
-          );
-        }
-        if (!satisfiesRange(lockstepVersion, range)) {
-          fail(`${manifest} ${section}['${name}']="${range}" does not satisfy ${lockstepVersion}.`);
-        }
+        verifyInternalRange(manifest, section, name, range, lockstepVersion);
       }
     }
   }
-  console.log(`✅ Internal @abeta.dev/* peer ranges start at the lockstep version ${lockstepVersion}.`);
+  console.log(`✅ Internal @abeta.dev/* dependency/peer ranges start at the lockstep version ${lockstepVersion}.`);
 }
 
 function readJson(relativePath) {
