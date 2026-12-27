@@ -26,15 +26,44 @@ function hasControlChar(value: string): boolean {
   return false
 }
 
+function isSafeBlobUrl(value: string): boolean {
+  if (!/^blob:/i.test(value)) return false
+  try {
+    const inner = new URL(value.slice(5))
+    return (
+      (inner.protocol === "https:" || inner.protocol === "http:") &&
+      !inner.username &&
+      !inner.password &&
+      Boolean(inner.hostname) &&
+      inner.pathname.length > 1
+    )
+  } catch {
+    return false
+  }
+}
+
 function safeImageViewerSrc(raw: string): string | null {
   const trimmed = raw.trim()
   if (!trimmed || trimmed.includes("\\") || hasControlChar(trimmed)) return null
   if (RASTER_DATA_URL.test(trimmed)) return trimmed
-  if (/^blob:/i.test(trimmed)) return trimmed
+  if (/^blob:/i.test(trimmed)) return isSafeBlobUrl(trimmed) ? trimmed : null
   if (!URL_SCHEME.test(trimmed)) {
     return trimmed.startsWith("//") ? null : trimmed
   }
   return safeImageUrl(trimmed)
+}
+
+function resolveDownloadFilename(file: string | File): string {
+  if (typeof file !== "string") {
+    return file.name || "image.png"
+  }
+  const trimmed = file.trim()
+  if (/^(?:data|blob):/i.test(trimmed)) {
+    return "image.png"
+  }
+  const withoutQueryOrHash = trimmed.split(/[?#]/, 1)[0] ?? ""
+  const base = withoutQueryOrHash.split("/").pop() ?? ""
+  return base || "image.png"
 }
 
 export interface ImageViewerProps {
@@ -127,13 +156,11 @@ export function ImageViewer({
   }
 
   function handleDownload() {
+    if (!imageSrc) return
     const a = document.createElement("a")
     a.href = imageSrc
-    if (typeof file === "string") {
-      a.download = file.split('/').pop() || "image.png"
-    } else {
-      a.download = file.name || "image.png"
-    }
+    a.rel = "noopener noreferrer"
+    a.download = resolveDownloadFilename(file)
     a.click()
   }
 
