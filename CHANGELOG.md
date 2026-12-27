@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`@abeta.dev/core` (`formatMinorCurrency`):** Compact notation no longer prints `$0.0` (or `$1.0K`) on Node 22, whose newer ICU applies the currency's default minimum fraction digits to compact output; the minimum is now pinned to 0. CI also runs the unit tests on Node 22 next to the Node 24 job.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added
