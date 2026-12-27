@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Internal peer ranges (`@abeta.dev/ui`, `@abeta.dev/talent`, `@abeta.dev/india`):** Raised the `@abeta.dev/core` and `@abeta.dev/ui` peer floors from `>=0.31.0` / `>=0.39.0` to the lockstep `>=0.41.0 <1.0.0`. `@abeta.dev/ui@0.41.0` imports `extractFirstSafeUrl`, which `@abeta.dev/core@0.31.0` does not export, so an install the old range allowed failed at import time. `scripts/verify-release-version.mjs` now fails when any internal `@abeta.dev/*` peer floor differs from the lockstep version, so release prep must raise the floors together with the versions.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added

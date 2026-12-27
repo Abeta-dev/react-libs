@@ -100,6 +100,32 @@ function verifyUiCoreCompatibility() {
   );
 }
 
+/**
+ * Internal `@abeta.dev/*` peer ranges must start at the current lockstep version.
+ * A stale floor (e.g. ui 0.41 declaring core >=0.31.0) lets npm install an older
+ * sibling that lacks symbols the newer package imports, so the app fails at import.
+ */
+function verifyInternalPeerFloors(manifests, lockstepVersion) {
+  for (const manifest of manifests) {
+    const pkgJson = readJson(manifest);
+    for (const section of ['peerDependencies', 'devDependencies']) {
+      for (const [name, range] of Object.entries(pkgJson[section] ?? {})) {
+        if (!name.startsWith('@abeta.dev/')) continue;
+        const floor = /(?:^|\s)>=\s*v?(\d+\.\d+\.\d+)/.exec(range)?.[1];
+        if (floor !== lockstepVersion) {
+          fail(
+            `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <1.0.0).`
+          );
+        }
+        if (!satisfiesRange(lockstepVersion, range)) {
+          fail(`${manifest} ${section}['${name}']="${range}" does not satisfy ${lockstepVersion}.`);
+        }
+      }
+    }
+  }
+  console.log(`✅ Internal @abeta.dev/* peer ranges start at the lockstep version ${lockstepVersion}.`);
+}
+
 function readJson(relativePath) {
   const path = join(root, relativePath);
   if (!existsSync(path)) throw new Error(`${relativePath} not found`);
@@ -181,6 +207,10 @@ try {
   }
   console.log(`✅ ${rootPackage.name}@${rootPackage.version} pins ${authPackage.name}@${authPackage.version}.`);
   verifyUiCoreCompatibility();
+  verifyInternalPeerFloors(
+    scopedPackages.map((pkg) => pkg.manifest),
+    rootPackage.version
+  );
 
   const refType = process.env.GITHUB_REF_TYPE;
   const refName = process.env.GITHUB_REF_NAME;
