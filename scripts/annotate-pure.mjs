@@ -31,7 +31,6 @@ const PURE_CALLEES = new Set([
   "lazy",
   "cva",
   "getSharedContext",
-  "split",
 ]);
 
 function calleeName(expr) {
@@ -54,15 +53,9 @@ function isSafeDisplayNameValue(node, importBindings) {
   return false;
 }
 
-/**
- * Returns the annotated source and a summary of what was changed.
- * @param {string} src
- */
-export function annotatePure(src) {
-  const sf = ts.createSourceFile("index.js", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-
+function collectTopLevelBindings(sf) {
   const importBindings = new Set();
-  /** @type {Map<string, ts.Expression>} top-level single-declarator initialisers */
+  /** @type {Map<string, { st: ts.VariableStatement, init: ts.Expression }>} */
   const initialisers = new Map();
 
   for (const st of sf.statements) {
@@ -74,15 +67,29 @@ export function annotatePure(src) {
       if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) importBindings.add(el.name.text);
     } else if (ts.isVariableStatement(st) && st.declarationList.declarations.length === 1) {
       const decl = st.declarationList.declarations[0];
-      if (ts.isIdentifier(decl.name) && decl.initializer) initialisers.set(decl.name.text, decl.initializer);
+      if (ts.isIdentifier(decl.name) && decl.initializer) {
+        initialisers.set(decl.name.text, { st, init: decl.initializer });
+      }
     }
   }
+  return { importBindings, initialisers };
+}
+
+/**
+ * Returns the annotated source and a summary of what was changed.
+ * @param {string} src
+ */
+export function annotatePure(src) {
+  const sf = ts.createSourceFile("index.js", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const { importBindings, initialisers } = collectTopLevelBindings(sf);
 
   /** @type {{ pos: number, text: string, order: number }[]} */
   const inserts = [];
   /** @type {{ start: number, end: number }[]} */
   const blanks = [];
   const pureMarked = new Set();
+  const alreadyPure = new Set();
+  const foldedNames = new Set();
   let annotated = 0;
   let folded = 0;
 
@@ -96,8 +103,12 @@ export function annotatePure(src) {
     if (!ts.isVariableStatement(st)) continue;
     for (const decl of st.declarationList.declarations) {
       const init = decl.initializer;
-      if (!init || !ts.isCallExpression(init)) continue;
-      if (hasPureAnnotation(src, st.getFullStart(), init.getStart(sf))) continue;
+      if (!init || (!ts.isCallExpression(init) && !ts.isNewExpression(init))) continue;
+      if (hasPureAnnotation(src, st.getFullStart(), init.getStart(sf))) {
+        alreadyPure.add(init);
+        continue;
+      }
+      if (!ts.isCallExpression(init)) continue;
       const name = calleeName(init.expression);
       if (name && PURE_CALLEES.has(name)) {
         markPure(init);
@@ -113,18 +124,31 @@ export function annotatePure(src) {
     const left = expr.left;
     if (!ts.isPropertyAccessExpression(left) || left.name.text !== "displayName") continue;
     if (!ts.isIdentifier(left.expression)) continue;
-    const init = initialisers.get(left.expression.text);
-    if (!init || init.getStart(sf) > st.getStart(sf)) continue;
+    const targetName = left.expression.text;
+    if (foldedNames.has(targetName)) continue;
+    const entry = initialisers.get(targetName);
+    if (!entry) continue;
+    const { init } = entry;
+    if (init.getStart(sf) > st.getStart(sf)) continue;
+    if (ts.isBinaryExpression(init) && init.operatorToken.kind === ts.SyntaxKind.CommaToken) continue;
     if (!isSafeDisplayNameValue(expr.right, importBindings)) continue;
 
-    // Insert the wrapper before any pure annotation added to the inner call.
-    inserts.push({ pos: init.getStart(sf), text: "/* @__PURE__ */ Object.assign(", order: -1 });
+    // If the initializer already had a leading /* @__PURE__ */ comment in trivia,
+    // keep that comment on the outer Object.assign(...) and re-attach /* @__PURE__ */
+    // onto the inner call so bundlers can still drop it when unused.
+    if (alreadyPure.has(init)) {
+      markPure(init);
+      inserts.push({ pos: init.getStart(sf), text: "Object.assign(", order: -1 });
+    } else {
+      inserts.push({ pos: init.getStart(sf), text: "/* @__PURE__ */ Object.assign(", order: -1 });
+    }
     inserts.push({
       pos: init.getEnd(),
       text: `, { displayName: ${expr.right.getText(sf)} })`,
       order: 1,
     });
     blanks.push({ start: st.getStart(sf), end: st.getEnd() });
+    foldedNames.add(targetName);
     folded++;
   }
 

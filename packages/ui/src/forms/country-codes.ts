@@ -12,7 +12,7 @@ const RAW_ISO_COUNTRY_CODES =
  * Standard ISO-3166-1 alpha-2 country codes for zero-dependency `CountryPicker` defaults.
  * Localized display names are resolved lazily via `Intl.DisplayNames` with deterministic fallback.
  */
-export const DEFAULT_ISO_COUNTRY_CODES: ReadonlyArray<string> = RAW_ISO_COUNTRY_CODES.split(" ");
+export const DEFAULT_ISO_COUNTRY_CODES: ReadonlyArray<string> = /* @__PURE__ */ RAW_ISO_COUNTRY_CODES.split(" ");
 
 export interface CountryOption {
   /** ISO-3166 alpha-2 country code (e.g. `"US"`, `"IN"`, `"DE"`). */

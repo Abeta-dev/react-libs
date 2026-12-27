@@ -85,4 +85,37 @@ describe("annotatePure (root barrel tree-shaking pass)", () => {
     expect(annotated).toBe(0);
     expect(code.match(/__PURE__/g)).toHaveLength(1);
   });
+
+  it("preserves inner /* @__PURE__ */ on already-pure factories when folding displayName", () => {
+    const src = [
+      'import * as React from "react";',
+      "var PrePure = /* @__PURE__ */ React.forwardRef(() => null);",
+      'PrePure.displayName = "PrePure";',
+      "",
+    ].join("\n");
+    const { code, annotated, folded } = run(src);
+    expect(annotated).toBe(0);
+    expect(folded).toBe(1);
+    expect(code).toContain(
+      'var PrePure = /* @__PURE__ */ Object.assign(/* @__PURE__ */ React.forwardRef(() => null), { displayName: "PrePure" });'
+    );
+    expect(code).not.toContain("/* @__PURE__ */ /* @__PURE__ */");
+    expect(code.split("\n")).toHaveLength(src.split("\n").length);
+  });
+
+  it("only folds the first displayName assignment and does not blindly mark arbitrary .split() calls pure", () => {
+    const src = [
+      "var parts = customObj.split(',');",
+      "var Box = (() => ({}))();",
+      'Box.displayName = "First";',
+      'Box.displayName = "Second";',
+      "",
+    ].join("\n");
+    const { code, annotated, folded } = run(src);
+    expect(annotated).toBe(0);
+    expect(folded).toBe(1);
+    expect(code).toContain("var parts = customObj.split(',');");
+    expect(code).toContain('{ displayName: "First" })');
+    expect(code).toContain('Box.displayName = "Second";');
+  });
 });
