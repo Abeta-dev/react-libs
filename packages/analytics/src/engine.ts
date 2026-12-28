@@ -156,25 +156,24 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
         maskPatterns: config.maskPatterns,
         captureElementText: config.captureElementText,
       });
-      if (this.hasConsent()) {
-        this.domTracker.start();
-      }
-    }
-
-    // Page tracking patches history and listens for navigation, so it starts
-    // only once consent is granted (here, or later in setConsent(true)).
-    if (config.autoTrackPages !== false && this.hasConsent()) {
-      this.setupPageTracking();
     }
 
     if (this.hasConsent()) {
-      this.initializePendingAdapters();
       // Consent already granted at startup (a choice restored from
-      // consentStorageKey, initialConsent: true, or consentRequired: false):
-      // tell the adapters too, so GA4 Consent Mode leaves its "denied" default
-      // and adapters added later get the same decision.
+      // consentStorageKey, initialConsent: true, or consentRequired: false).
+      // Same order as setConsent(true): adapters are initialised and told about
+      // consent before any event can reach them, so GA4 Consent Mode leaves its
+      // "denied" default (and Firebase enables collection) before the landing
+      // page_view, and adapters added later get the same decision.
+      this.initializePendingAdapters();
       this.explicitConsentDecision = true;
       this.notifyAdaptersConsent(true);
+      this.domTracker?.start();
+      // Page tracking patches history and listens for navigation, so it starts
+      // only once consent is granted (here, or later in setConsent(true)).
+      if (config.autoTrackPages !== false) {
+        this.setupPageTracking();
+      }
     }
 
     this.isInitialized = true;

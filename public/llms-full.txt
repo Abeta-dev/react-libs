@@ -843,6 +843,7 @@ const isDev =
 const engine = initAnalytics({
   appId: "vendor_portal",
   consentStorageKey: "vendor_portal_consent", // remember the choice across visits
+  autoTrackPages: false, // Managed explicitly via <PageViewTracker />
   adapters: [
     new HttpAdapter({ endpoint: "/api/telemetry" }),
     ...(isDev ? [new ConsoleAdapter()] : []),

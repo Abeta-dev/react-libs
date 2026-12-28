@@ -977,3 +977,184 @@ describe("AnalyticsEngine consent default", () => {
     expect(next.hasConsent()).toBe(false);
   });
 });
+
+describe("AnalyticsEngine consent startup order, page-tracking lifecycle & precedence", () => {
+  function recordingAdapter(name: string, calls: string[]): AnalyticsAdapter {
+    return {
+      name,
+      onInit: vi.fn(() => {
+        calls.push("onInit");
+      }),
+      setConsent: vi.fn((granted: boolean) => {
+        calls.push(`setConsent:${String(granted)}`);
+      }),
+      track: vi.fn((event: AnalyticsEvent) => {
+        calls.push(`track:${event.eventName}`);
+      }),
+      trackBatch: vi.fn((events: AnalyticsEvent[]) => {
+        for (const event of events) calls.push(`track:${event.eventName}`);
+      }),
+    };
+  }
+
+  const pageViews = (calls: string[]) => calls.filter((c) => c === "track:page_view");
+
+  beforeEach(() => {
+    storage.clear();
+    windowListeners.clear();
+    mockWindow.history.pushState.mockClear();
+    mockWindow.history.replaceState.mockClear();
+  });
+
+  afterEach(() => {
+    getAnalyticsEngine()?.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("initialises adapters and grants consent before the landing page_view of a returning opted-in visitor", async () => {
+    const key = "startup_order_consent";
+    window.localStorage.setItem(key, "granted");
+    const calls: string[] = [];
+    const engine = initAnalytics({
+      adapters: [recordingAdapter("order_adapter", calls)],
+      consentStorageKey: key,
+      batchSize: 1,
+      autoTrackDom: false,
+    });
+    await engine.flush();
+    expect(calls).toEqual(["onInit", "setConsent:true", "track:page_view"]);
+  });
+
+  it("patches replaceState with page tracking and restores it when consent is revoked", async () => {
+    const calls: string[] = [];
+    const originalReplace = window.history.replaceState;
+    const engine = initAnalytics({
+      adapters: [recordingAdapter("replace_adapter", calls)],
+      batchSize: 1,
+      autoTrackDom: false,
+      patchHistory: true,
+    });
+    expect(window.history.replaceState).toBe(originalReplace);
+
+    engine.setConsent(true);
+    expect(window.history.replaceState).not.toBe(originalReplace);
+    window.history.replaceState({}, "", "/home?tab=2");
+    await engine.flush();
+    expect(originalReplace).toHaveBeenCalledTimes(1);
+    expect(pageViews(calls)).toHaveLength(2);
+
+    engine.setConsent(false);
+    expect(window.history.replaceState).toBe(originalReplace);
+  });
+
+  it("is idempotent when setConsent(true) is called twice: one page_view and history wrapped once", async () => {
+    const calls: string[] = [];
+    const originalPush = window.history.pushState;
+    const engine = initAnalytics({
+      adapters: [recordingAdapter("idempotent_adapter", calls)],
+      batchSize: 1,
+      autoTrackDom: false,
+      patchHistory: true,
+    });
+
+    engine.setConsent(true);
+    const wrappedPush = window.history.pushState;
+    engine.setConsent(true);
+    await engine.flush();
+    expect(window.history.pushState).toBe(wrappedPush);
+    expect(pageViews(calls)).toHaveLength(1);
+    expect(calls.filter((c) => c === "onInit")).toHaveLength(1);
+    expect(windowListeners.get("popstate")?.size ?? 0).toBe(1);
+
+    // A single push records a single page_view (no double wrapper).
+    window.history.pushState({}, "", "/next");
+    await engine.flush();
+    expect(originalPush).toHaveBeenCalledTimes(1);
+    expect(pageViews(calls)).toHaveLength(2);
+
+    engine.setConsent(false);
+    expect(window.history.pushState).toBe(originalPush);
+  });
+
+  it("records nothing on popstate after consent is revoked", async () => {
+    const calls: string[] = [];
+    const engine = initAnalytics({
+      adapters: [recordingAdapter("popstate_adapter", calls)],
+      batchSize: 1,
+      autoTrackDom: false,
+    });
+    engine.setConsent(true);
+    window.dispatchEvent({ type: "popstate" });
+    await engine.flush();
+    expect(pageViews(calls)).toHaveLength(2);
+
+    engine.setConsent(false);
+    expect(windowListeners.get("popstate")?.size ?? 0).toBe(0);
+    window.dispatchEvent({ type: "popstate" });
+    await engine.flush();
+    expect(pageViews(calls)).toHaveLength(2);
+  });
+
+  it("gives a new pageId after consent is revoked and granted again", () => {
+    const engine = initAnalytics({ autoTrackDom: false, autoTrackPages: false });
+    engine.setConsent(true);
+    const before = engine.track("before_revoke").pageId;
+    engine.setConsent(false);
+    engine.setConsent(true);
+    const after = engine.track("after_regrant").pageId;
+    expect(before).toBeTruthy();
+    expect(after).toBeTruthy();
+    expect(after).not.toBe(before);
+  });
+
+  it("lets a stored \"denied\" choice win over consentRequired: false", async () => {
+    const key = "precedence_denied";
+    window.localStorage.setItem(key, "denied");
+    const calls: string[] = [];
+    const engine = initAnalytics({
+      consentRequired: false,
+      consentStorageKey: key,
+      adapters: [recordingAdapter("stored_denied_adapter", calls)],
+      batchSize: 1,
+      autoTrackDom: false,
+    });
+    expect(engine.hasConsent()).toBe(false);
+    engine.track("should_not_send");
+    await engine.flush();
+    expect(calls).toEqual([]);
+  });
+
+  it("lets Do Not Track / Global Privacy Control win over initialConsent: true when respectDoNotTrack is on", async () => {
+    for (const nav of [{ doNotTrack: "1" }, { globalPrivacyControl: true }]) {
+      vi.stubGlobal("navigator", nav);
+      const calls: string[] = [];
+      const engine = initAnalytics({
+        initialConsent: true,
+        respectDoNotTrack: true,
+        adapters: [recordingAdapter("dnt_adapter", calls)],
+        batchSize: 1,
+        autoTrackDom: false,
+      });
+      expect(engine.hasConsent()).toBe(false);
+      engine.track("should_not_send");
+      await engine.flush();
+      expect(calls).toEqual([]);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("tracks nothing with consentRequired: false and initialConsent: false", async () => {
+    const calls: string[] = [];
+    const engine = initAnalytics({
+      consentRequired: false,
+      initialConsent: false,
+      adapters: [recordingAdapter("explicit_off_adapter", calls)],
+      batchSize: 1,
+      autoTrackDom: false,
+    });
+    expect(engine.hasConsent()).toBe(false);
+    engine.track("should_not_send");
+    await engine.flush();
+    expect(calls).toEqual([]);
+  });
+});

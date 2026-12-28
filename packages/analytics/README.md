@@ -51,7 +51,7 @@ import { ConsoleAdapter } from "@abeta.dev/analytics";
 function CheckoutButton() {
   const { track } = useAnalytics();
   return (
-    <button onClick={() => track("checkout_submitted", { channel: "upi" })}>
+    <button type="button" onClick={() => track("checkout_submitted", { channel: "upi" })}>
       Pay via UPI
     </button>
   );
@@ -63,8 +63,8 @@ function ConsentBanner() {
   if (consentGranted) return null;
   return (
     <div role="dialog" aria-label="Analytics consent">
-      <button onClick={() => setConsent(true)}>Allow analytics</button>
-      <button onClick={() => setConsent(false)}>Decline</button>
+      <button type="button" onClick={() => setConsent(true)}>Allow analytics</button>
+      <button type="button" onClick={() => setConsent(false)}>Decline</button>
     </div>
   );
 }
@@ -77,6 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         adapters: [new ConsoleAdapter()],
         // Remember the choice so returning visitors aren't asked again.
         consentStorageKey: "vendor_portal_analytics_consent",
+        autoTrackPages: false, // Managed explicitly via <PageViewTracker />
       }}
     >
       <ConsentBanner />

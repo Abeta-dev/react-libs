@@ -7,6 +7,17 @@ import {
 } from "../adapters";
 import type { AnalyticsEvent } from "../types";
 
+// The adapter module adds no global Window typing (it would collide with
+// @types/gtag.js), so the tests describe the gtag globals locally.
+type GtagTestWindow = Window & {
+  gtag?: (command: string, ...args: unknown[]) => void;
+  dataLayer?: unknown[];
+};
+
+function gtagWin(): GtagTestWindow {
+  return window as unknown as GtagTestWindow;
+}
+
 function mockEvent(overrides: Partial<AnalyticsEvent> = {}): AnalyticsEvent {
   return {
     eventId: "evt-123",
@@ -246,7 +257,7 @@ describe("Analytics Adapters", () => {
   describe("GoogleAnalyticsAdapter", () => {
     it("delegates to window.gtag for event tracking", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-XYZ123" });
       adapter.track(mockEvent());
@@ -270,7 +281,7 @@ describe("Analytics Adapters", () => {
 
     it("formats page_view payload correctly", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-PAGEVIEW" });
       adapter.track(
@@ -298,7 +309,7 @@ describe("Analytics Adapters", () => {
 
     it("falls back to component.id when component name is missing and handles undefined component", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.track(
@@ -336,7 +347,7 @@ describe("Analytics Adapters", () => {
 
     it("falls back to window.dataLayer when window.gtag is not defined", () => {
       const dataLayer: unknown[][] = [];
-      window.dataLayer = dataLayer;
+      gtagWin().dataLayer = dataLayer;
 
       const adapter = new GoogleAnalyticsAdapter({ measurementId: "G-DATA-LAYER" });
       adapter.track(mockEvent());
@@ -362,7 +373,7 @@ describe("Analytics Adapters", () => {
 
     it("tracks multiple events through trackBatch", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.trackBatch([mockEvent(), mockEvent()]);
@@ -371,7 +382,7 @@ describe("Analytics Adapters", () => {
 
     it("resets user identity by setting user_id to null", () => {
       const gtag = vi.fn();
-      window.gtag = gtag;
+      gtagWin().gtag = gtag;
 
       const adapter = new GoogleAnalyticsAdapter();
       adapter.reset();
