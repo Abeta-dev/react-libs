@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { defineConfig } from "tsup";
+import { annotatePureInFiles } from "../../scripts/annotate-pure.mjs";
 import { cleanDuplicateUseClientInFiles } from "../../scripts/tsup-helpers.mjs";
 
 const EXTERNAL = [
@@ -202,9 +203,9 @@ export default defineConfig((options) => {
   }
 
   return [
-    // 1a. Zero-Heavy-Optional-Peer Root Barrel (isolated DTS worker keeps peak heap bounded;
-    // Zero @radix-ui/* packages remain: @base-ui/react + sonner/input-otp/react-resizable-panels
-    // are optional peers, while 99 zero-dependency leaf subpaths require zero @radix-ui/* and zero @base-ui/* peers)
+    // 1a. Root Barrel (isolated DTS worker keeps peak heap bounded). Zero @radix-ui/* packages;
+    // the barrel imports the optional peers @base-ui/react, sonner, input-otp and
+    // react-resizable-panels, so barrel consumers must install them (leaf subpaths need none).
     {
       entry: {
         index: "src/index.ts",
@@ -221,6 +222,8 @@ export default defineConfig((options) => {
       external: EXTERNAL,
       async onSuccess() {
         cleanDuplicateUseClientInFiles("dist", ["index.js", "index.cjs"]);
+        // Top-level @__PURE__ annotations let bundlers drop unused barrel components.
+        annotatePureInFiles(["dist/index.js"]);
       },
     },
     // 1b. Standalone Client Leaf Micro-Bundles (Batch A — isolated per-leaf dirs for Tailwind v4 @source)

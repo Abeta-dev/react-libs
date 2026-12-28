@@ -23,11 +23,14 @@ function resolveDataDir(explicitDir?: string): string {
       ? __dirname
       : dirname(fileURLToPath(import.meta.url));
 
+  // Only package-relative locations: the packaged data directory, and the
+  // monorepo's public/ when running from source. There is deliberately no
+  // process.cwd() fallback, which could silently load another project's
+  // public/registry.json and serve wrong knowledge to the agent.
   const candidates = [
     join(here, 'data'),
     resolve(here, '..', 'dist', 'data'),
     resolve(here, '..', '..', '..', 'public'),
-    resolve(process.cwd(), 'public'),
   ];
 
   for (const dir of candidates) {

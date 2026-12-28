@@ -191,7 +191,8 @@ const BUDGETS = [
   {
     file: 'packages/ui/dist/index.js',
     label: '@abeta.dev/ui Root Barrel (ESM)',
-    maxRawKb: 710,
+    // +20 KB raw for the top-level @__PURE__ annotations that make the barrel tree-shakeable.
+    maxRawKb: 730,
     maxGzipKb: 147,
   },
   {
@@ -452,7 +453,73 @@ function formatKb(bytes) {
   return (bytes / 1024).toFixed(2) + ' KB';
 }
 
-function checkBundleSizes() {
+// Tree-shaking budgets: bundle a single named import from the root barrel (with
+// @abeta.dev/core inlined, as a consumer app would, and every other package external)
+// and measure what survives. Before the @__PURE__ pass, one Button
+// kept the whole barrel (~390 KB minified).
+const TREE_SHAKE_BUDGETS = [
+  {
+    entry: 'packages/ui/dist/index.js',
+    names: ['Button'],
+    label: '@abeta.dev/ui barrel: import { Button }',
+    maxMinKb: 40,
+  },
+  {
+    entry: 'packages/ui/dist/index.js',
+    names: ['Card', 'CardContent', 'CardHeader', 'CardTitle'],
+    label: '@abeta.dev/ui barrel: import { Card* }',
+    maxMinKb: 40,
+  },
+];
+
+async function checkTreeShaking() {
+  let esbuild;
+  try {
+    esbuild = await import('esbuild');
+  } catch {
+    console.error('❌ esbuild is not installed; cannot verify root barrel tree-shaking.');
+    return false;
+  }
+  let ok = true;
+  console.log('\n🌳 Verifying root barrel tree-shaking...\n');
+  for (const budget of TREE_SHAKE_BUDGETS) {
+    const entryPath = join(ROOT, budget.entry);
+    if (!existsSync(entryPath)) {
+      console.error(`❌ ${budget.entry} not found. Did you run "npm run build:packages"?`);
+      ok = false;
+      continue;
+    }
+    const result = await esbuild.build({
+      stdin: {
+        contents: `import { ${budget.names.join(', ')} } from ${JSON.stringify(entryPath)};\nconsole.log(${budget.names.join(', ')});\n`,
+        resolveDir: ROOT,
+        loader: 'js',
+      },
+      bundle: true,
+      minify: true,
+      format: 'esm',
+      plugins: [
+        {
+          name: 'externalize-third-party',
+          setup(build) {
+            build.onResolve({ filter: /^[^./]/ }, (args) =>
+              args.path.startsWith('@abeta.dev/') ? undefined : { path: args.path, external: true }
+            );
+          },
+        },
+      ],
+      write: false,
+      logLevel: 'silent',
+    });
+    const bytes = result.outputFiles[0].contents.byteLength;
+    const passed = bytes / 1024 <= budget.maxMinKb;
+    if (!passed) ok = false;
+    console.log(`${passed ? '✅' : '❌'} ${budget.label}: ${formatKb(bytes)} minified (<= ${budget.maxMinKb} KB)`);
+  }
+  return ok;
+}
+
+async function checkBundleSizes() {
   console.log('\n📦 Verifying Bundle Size Budgets...\n');
 
   let hasErrors = false;
@@ -541,6 +608,11 @@ function checkBundleSizes() {
 
   console.log('─'.repeat(colFile + colRaw + colGzip + colStatus));
 
+  if (!(await checkTreeShaking())) {
+    console.error('\n❌ Root barrel tree-shaking budget exceeded: unused components are no longer being dropped.');
+    hasErrors = true;
+  }
+
   if (hasErrors) {
     console.error('\n❌ Bundle size budget exceeded or required assets missing!');
     for (const res of results) {
@@ -566,4 +638,4 @@ function checkBundleSizes() {
   process.exit(0);
 }
 
-checkBundleSizes();
+await checkBundleSizes();

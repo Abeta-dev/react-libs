@@ -25,7 +25,7 @@ const NS_RELS = "http://schemas.openxmlformats.org/package/2006/relationships";
 const NS_DOC_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const CT_SHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
-const textEncoder = new TextEncoder();
+const textEncoder = /* @__PURE__ */ new TextEncoder();
 
 const XML_ESCAPE_FAST_RE =
   // eslint-disable-next-line no-control-regex

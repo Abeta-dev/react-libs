@@ -340,6 +340,9 @@ export function formatMinorCurrency(
   let targetMaxFractionDigits = decimals;
   if (options?.compact) {
     fmtOptions.notation = "compact";
+    // Newer ICU (Node 22+) applies the currency's default minimum fraction digits
+    // to compact notation, which turned 0 into "$0.0"; pin the minimum to 0.
+    fmtOptions.minimumFractionDigits = 0;
     fmtOptions.maximumFractionDigits = 1;
     targetMaxFractionDigits = 1;
   } else if (options?.showDecimals === false) {

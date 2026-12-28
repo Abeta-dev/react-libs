@@ -22,17 +22,17 @@ export interface MenubarMenuProps {
   children?: React.ReactNode;
 }
 
-function MenubarMenu({ onOpenChange, value: _value, ...props }: MenubarMenuProps) {
+const MenubarMenu = function MenubarMenu({ onOpenChange, value: _value, ...props }: MenubarMenuProps) {
   const { guardsRef, handleOpenChange } = menuHelpers.useOverlayDismissRoot(onOpenChange);
   return (
     <menuHelpers.OverlayDismissGuardsContext.Provider value={guardsRef}>
       <MenuPrimitive.Root {...props} onOpenChange={handleOpenChange} />
     </menuHelpers.OverlayDismissGuardsContext.Provider>
   );
-}
+};
 MenubarMenu.displayName = "MenubarMenu";
 
-function MenubarGroup({
+const MenubarGroup = function MenubarGroup({
   children,
   ...props
 }: React.ComponentPropsWithoutRef<typeof MenuPrimitive.Group>) {
@@ -41,7 +41,7 @@ function MenubarGroup({
       <MenuPrimitive.Group {...props}>{children}</MenuPrimitive.Group>
     </MenubarGroupContext.Provider>
   );
-}
+};
 MenubarGroup.displayName = "MenubarGroup";
 
 export interface MenubarPortalProps
@@ -49,14 +49,14 @@ export interface MenubarPortalProps
   forceMount?: boolean | undefined;
 }
 
-function MenubarPortal({ forceMount, keepMounted, ...props }: MenubarPortalProps) {
+const MenubarPortal = function MenubarPortal({ forceMount, keepMounted, ...props }: MenubarPortalProps) {
   return (
     <MenuPrimitive.Portal
       {...props}
       {...((keepMounted ?? forceMount) !== undefined ? { keepMounted: keepMounted ?? forceMount } : {})}
     />
   );
-}
+};
 MenubarPortal.displayName = "MenubarPortal";
 
 export interface MenubarRadioGroupProps
@@ -69,7 +69,7 @@ export interface MenubarRadioGroupProps
   onValueChange?: ((value: string, eventDetails?: MenuPrimitive.RadioGroup.ChangeEventDetails) => void) | undefined;
 }
 
-function MenubarRadioGroup({ onValueChange, children, ...props }: MenubarRadioGroupProps) {
+const MenubarRadioGroup = function MenubarRadioGroup({ onValueChange, children, ...props }: MenubarRadioGroupProps) {
   const handleValueChange = React.useMemo(() => menuHelpers.wrapValueChange(onValueChange), [onValueChange]);
   return (
     <MenubarGroupContext.Provider value={true}>
@@ -81,7 +81,7 @@ function MenubarRadioGroup({ onValueChange, children, ...props }: MenubarRadioGr
       </MenuPrimitive.RadioGroup>
     </MenubarGroupContext.Provider>
   );
-}
+};
 MenubarRadioGroup.displayName = "MenubarRadioGroup";
 
 export interface MenubarSubProps {
@@ -92,7 +92,7 @@ export interface MenubarSubProps {
   children?: React.ReactNode;
 }
 
-function MenubarSub({ onOpenChange, ...props }: MenubarSubProps) {
+const MenubarSub = function MenubarSub({ onOpenChange, ...props }: MenubarSubProps) {
   const handleOpenChange = React.useMemo(() => menuHelpers.wrapBoolChange(onOpenChange), [onOpenChange]);
   return (
     <MenuPrimitive.SubmenuRoot
@@ -101,7 +101,7 @@ function MenubarSub({ onOpenChange, ...props }: MenubarSubProps) {
       {...(handleOpenChange !== undefined ? { onOpenChange: handleOpenChange } : {})}
     />
   );
-}
+};
 MenubarSub.displayName = "MenubarSub";
 
 export interface MenubarProps extends React.ComponentPropsWithoutRef<typeof BaseMenubar> {
