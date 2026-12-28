@@ -126,6 +126,7 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
         ? (config.initialConsent ?? false)
         : (config.initialConsent ?? true),
       respectDoNotTrack: config.respectDoNotTrack,
+      storageKey: config.consentStorageKey,
     });
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 

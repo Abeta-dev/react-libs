@@ -855,4 +855,33 @@ describe("AnalyticsEngine consent default", () => {
     });
     expect(engine.hasConsent()).toBe(true);
   });
+
+  it("restores a stored consent choice on the next load when consentStorageKey is set", () => {
+    const key = "test_analytics_consent";
+    window.localStorage.removeItem(key);
+    try {
+      const first = initAnalytics({ consentStorageKey: key, autoTrackDom: false, autoTrackPages: false });
+      expect(first.hasConsent()).toBe(false);
+      first.setConsent(true);
+      expect(window.localStorage.getItem(key)).toBe("granted");
+
+      const second = initAnalytics({ consentStorageKey: key, autoTrackDom: false, autoTrackPages: false });
+      expect(second.hasConsent()).toBe(true);
+
+      second.setConsent(false);
+      const third = initAnalytics({ consentStorageKey: key, autoTrackDom: false, autoTrackPages: false });
+      expect(third.hasConsent()).toBe(false);
+    } finally {
+      window.localStorage.removeItem(key);
+    }
+  });
+
+  it("does not persist consent when consentStorageKey is not set", () => {
+    const before = window.localStorage.length;
+    const engine = initAnalytics({ autoTrackDom: false, autoTrackPages: false });
+    engine.setConsent(true);
+    expect(window.localStorage.length).toBe(before);
+    const next = initAnalytics({ autoTrackDom: false, autoTrackPages: false });
+    expect(next.hasConsent()).toBe(false);
+  });
 });

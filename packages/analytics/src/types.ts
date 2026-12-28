@@ -66,6 +66,11 @@ export interface AnalyticsConfig {
   consentRequired?: boolean | undefined;
   /** Initial consent decision (default: `false` while `consentRequired` is on, `true` when it is `false`). */
   initialConsent?: boolean | undefined;
+  /**
+   * Optional `localStorage` key that persists the user's `setConsent` choice across page loads, so a
+   * returning visitor who already opted in is tracked without asking again (default: not persisted).
+   */
+  consentStorageKey?: string | undefined;
   /** Respect browser Do Not Track (`navigator.doNotTrack === "1"`) when resolving initial consent (default: `false`). */
   respectDoNotTrack?: boolean | undefined;
   onError?: ((error: unknown) => void) | undefined;
