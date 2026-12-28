@@ -5,6 +5,14 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `PipelineKanban` cards are buttons (`role="button"`, focusable, Enter and Space) only when `onCardClick` is passed; otherwise they are plain content and stay out of the tab order.
+
+### Changed
+- Internal `@abeta.dev/core` peer range is now `>=0.42.0 <0.43.0`, because any 0.x minor may break.
+
 ## [0.42.0] - 2026-12-28
 
 ### Security

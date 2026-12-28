@@ -113,16 +113,26 @@ export function PipelineKanban({
                 return (
                   <div
                     key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onCardClick?.(item, col.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onCardClick?.(item, col.id);
-                      }
-                    }}
-                    className="cursor-pointer rounded-lg border border-slate-200/80 bg-white p-3 shadow-2xs transition-all hover:border-indigo-400 hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-800 dark:bg-slate-900"
+                    // Cards are interactive only when a click handler is given;
+                    // otherwise they are plain content and stay out of the tab order.
+                    {...(onCardClick
+                      ? {
+                          role: "button",
+                          tabIndex: 0,
+                          onClick: () => onCardClick(item, col.id),
+                          onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onCardClick(item, col.id);
+                            }
+                          },
+                        }
+                      : {})}
+                    className={cn(
+                      "rounded-lg border border-slate-200/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900",
+                      onCardClick &&
+                        "cursor-pointer transition-all hover:border-indigo-400 hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h5 className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- auth: `OAuthButtonGroup` expires its stored OAuth state after 10 minutes, adds one-shot `consumeStoredOAuthData`, and reports sign-in failures inline or through `onError` instead of as unhandled rejections.
+
+### Fixed
+- ui: `PipelineKanban` cards are interactive only when `onCardClick` is passed.
+
+### Changed
+- Internal `@abeta.dev/*` peer and dependency ranges cap at the next 0.x minor (`>=0.42.0 <0.43.0` instead of `<1.0.0`), and `scripts/verify-release-version.mjs` enforces the cap, so an install can no longer pair ui 0.42 with a breaking core 0.43.
+- Coverage now measures every `packages/*/src` file instead of the root re-export shims and a hand-picked list of 40 ui files. Measured on this branch: 89.9% statements, 83.2% branches, 92.2% functions, 92.5% lines, all above the 80/70/80/80 thresholds.
+
+
 ## [0.42.0] - 2026-12-28
 
 ### Security

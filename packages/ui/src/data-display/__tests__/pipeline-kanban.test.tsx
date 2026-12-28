@@ -35,6 +35,23 @@ describe("PipelineKanban", () => {
     );
   });
 
+  it("renders cards as plain content without a click handler", () => {
+    render(<PipelineKanban columns={columns} />);
+    expect(screen.queryAllByRole("button", { name: /Aarav Sharma/ })).toHaveLength(0);
+    const card = screen.getByText("Aarav Sharma").closest("div[class*='rounded-lg']");
+    expect(card).not.toHaveAttribute("tabindex");
+  });
+
+  it("activates a clickable card with Enter and Space", () => {
+    const handleCardClick = vi.fn();
+    render(<PipelineKanban columns={columns} onCardClick={handleCardClick} />);
+    const card = screen.getByRole("button", { name: /Aarav Sharma/ });
+    fireEvent.keyDown(card, { key: "Enter" });
+    fireEvent.keyDown(card, { key: " " });
+    fireEvent.keyDown(card, { key: "a" });
+    expect(handleCardClick).toHaveBeenCalledTimes(2);
+  });
+
   it("properly renders explicit column count and custom scoreLabel", () => {
     const customCols: KanbanColumn[] = [
       {

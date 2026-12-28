@@ -5,6 +5,15 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- `OAuthButtonGroup` stores an expiry with the OAuth state and PKCE verifier (`OAUTH_STORAGE_TTL_MS`, 10 minutes). `getStoredOAuthState` and `getStoredCodeVerifier` return `null` once it passes, and new `consumeStoredOAuthData(state)` checks the returned state in constant time and clears the stored data so it is used once.
+- Sign-in failures from `OAuthButtonGroup` are no longer unhandled promise rejections: the group shows an inline `role="alert"` message, or calls the new `onError(error, provider)` prop.
+
+### Added
+- `getStoredOAuthState`, `getStoredCodeVerifier`, `clearStoredOAuthData`, `consumeStoredOAuthData`, `OAUTH_STORAGE_KEYS`, `OAUTH_STORAGE_TTL_MS` and `ConsumedOAuthData` are now exported from the package root (the 0.x changelog said they were, but only the component module exported them).
+
 ## [0.42.0] - 2026-12-28
 
 ### Changed

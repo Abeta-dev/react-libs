@@ -211,6 +211,22 @@ export function CustomAuthFlows() {
 }
 ```
 
+`OAuthButtonGroup` keeps the CSRF state and PKCE verifier in `sessionStorage` for 10 minutes (`OAUTH_STORAGE_TTL_MS`). On your callback page, check the returned state and get the verifier in one step; the stored data is cleared whatever the result:
+
+```tsx
+import { consumeStoredOAuthData } from "@abeta.dev/auth";
+
+const params = new URLSearchParams(window.location.search);
+const pending = consumeStoredOAuthData(params.get("state") ?? "");
+if (!pending) {
+  // state missing, expired or different: restart the sign-in
+} else {
+  await exchangeCode(params.get("code"), pending.codeVerifier);
+}
+```
+
+If a sign-in cannot start, the group shows a short message under the buttons, or calls `onError(error, provider)` when you pass it.
+
 ---
 
 ## Security model

@@ -261,7 +261,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
         );
         expect(debugSpy).not.toHaveBeenCalled();
 
-        // 3. Error catch path when signInWithOAuth rejects
+        // 3. Error catch path when signInWithOAuth rejects: shown inline, never an unhandled rejection
         const upstreamError = new Error('OAuth provider unavailable');
         signInSpy.mockRejectedValueOnce(upstreamError);
 
@@ -274,11 +274,9 @@ describe('OAuthButton & OAuthButtonGroup', () => {
           await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
           });
-          await waitFor(() => {
-            expect(capturedRejections).toHaveLength(1);
-          });
-          expect(capturedRejections[0]).toBe(upstreamError);
-          expect(errorSpy).not.toHaveBeenCalled();
+          expect(await screen.findByRole('alert')).toHaveTextContent(/sign-in could not start/i);
+          expect(capturedRejections).toHaveLength(0);
+                    expect(errorSpy).not.toHaveBeenCalled();
         } finally {
           realProcess.off('unhandledRejection', onUnhandledRejection);
         }
@@ -358,11 +356,9 @@ describe('OAuthButton & OAuthButtonGroup', () => {
             await act(async () => {
               fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
             });
-            await waitFor(() => {
-              expect(capturedRejections).toHaveLength(1);
-            });
-            expect(capturedRejections[0]).toBe(upstreamError);
-            expect(errorSpy, `${label}: catch logging`).not.toHaveBeenCalled();
+            expect(await screen.findByRole('alert')).toHaveTextContent(/sign-in could not start/i);
+            expect(capturedRejections).toHaveLength(0);
+                        expect(errorSpy, `${label}: catch logging`).not.toHaveBeenCalled();
           } finally {
             realProcess.off('unhandledRejection', onUnhandledRejection);
           }
@@ -376,7 +372,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
       }
     });
 
-    it('logs console.error in dev mode when signInWithOAuth rejects and rethrows the error', async () => {
+    it('logs console.error in dev mode when signInWithOAuth rejects and shows the error instead of an unhandled rejection', async () => {
       const realProcess = globalThis.process;
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
@@ -406,13 +402,11 @@ describe('OAuthButton & OAuthButtonGroup', () => {
         await act(async () => {
           fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
         });
-        await waitFor(() => {
-          expect(capturedRejections).toHaveLength(1);
-        });
+        expect(await screen.findByRole('alert')).toHaveTextContent(/sign-in could not start/i);
+        expect(capturedRejections).toHaveLength(0);
 
         expect(signInSpy).toHaveBeenCalledTimes(1);
-        expect(capturedRejections[0]).toBe(upstreamError);
-        expect(debugSpy).toHaveBeenCalledWith(
+                expect(debugSpy).toHaveBeenCalledWith(
           '[OAuthButtonGroup] Generated verified state nonce for provider: google'
         );
         expect(errorSpy).toHaveBeenCalledWith(

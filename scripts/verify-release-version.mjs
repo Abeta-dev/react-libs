@@ -92,11 +92,22 @@ function verifyInternalRange(manifest, section, name, range, lockstepVersion) {
   const floorMatch = /^>=\s*v?(\d+\.\d+\.\d+)(?:\s|$)/.exec(trimmed);
   if (floorMatch?.[1] !== lockstepVersion) {
     fail(
-      `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <1.0.0).`
+      `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <0.MINOR+1.0 while on 0.x).`
     );
   }
   if (!satisfiesRange(lockstepVersion, trimmed)) {
     fail(`${manifest} ${section}['${name}']="${range}" does not satisfy ${lockstepVersion}.`);
+  }
+  // While on 0.x every minor release may break, so a sibling range must not
+  // admit the next minor (e.g. ui 0.42 must not accept core 0.43).
+  const [major, minor] = lockstepVersion.split('.').map(Number);
+  if (major === 0) {
+    const expectedUpper = `<0.${minor + 1}.0`;
+    if (!trimmed.split(/\s+/).includes(expectedUpper)) {
+      fail(
+        `${manifest} ${section}['${name}']="${range}" must cap at the next 0.x minor (>=${lockstepVersion} ${expectedUpper}).`
+      );
+    }
   }
 }
 

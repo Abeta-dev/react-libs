@@ -14,7 +14,35 @@ export const OAUTH_STORAGE_KEYS = {
   STATE: 'abeta_oauth_state',
   VERIFIER: 'abeta_oauth_code_verifier',
   PROVIDER: 'abeta_oauth_provider',
+  EXPIRES_AT: 'abeta_oauth_expires_at',
 } as const;
+
+/** How long a stored OAuth state and PKCE verifier stay valid: 10 minutes. */
+export const OAUTH_STORAGE_TTL_MS = 10 * 60 * 1000;
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function storageExpiryFromNow(): string {
+  return String(Date.now() + OAUTH_STORAGE_TTL_MS);
+}
+
+/** Returns false and clears the stored data once the stored expiry has passed. */
+function storedDataIsFresh(): boolean {
+  const raw = sessionStorage.getItem(OAUTH_STORAGE_KEYS.EXPIRES_AT);
+  const expiresAt = raw === null ? Number.NaN : Number(raw);
+  if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
+    clearStoredOAuthData();
+    return false;
+  }
+  return true;
+}
 
 function isDevRuntime(): boolean {
   return (
@@ -26,19 +54,49 @@ function isDevRuntime(): boolean {
   );
 }
 
+/** Returns the pending OAuth state, or null when none is stored or it is older than OAUTH_STORAGE_TTL_MS. */
 export function getStoredOAuthState(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE);
+    return storedDataIsFresh() ? sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE) : null;
   } catch {
     return null;
   }
 }
 
+/** Returns the pending PKCE verifier, or null when none is stored or it is older than OAUTH_STORAGE_TTL_MS. */
 export function getStoredCodeVerifier(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return sessionStorage.getItem(OAUTH_STORAGE_KEYS.VERIFIER);
+    return storedDataIsFresh() ? sessionStorage.getItem(OAUTH_STORAGE_KEYS.VERIFIER) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface ConsumedOAuthData {
+  codeVerifier: string;
+  provider: string | null;
+}
+
+/**
+ * Checks the `state` returned to your OAuth callback against the stored one and,
+ * whatever the outcome, clears the stored data so it can be used only once.
+ * Returns the PKCE verifier and provider on a match, or null when the state is
+ * missing, expired or different.
+ */
+export function consumeStoredOAuthData(returnedState: string): ConsumedOAuthData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    if (!storedDataIsFresh()) return null;
+    const state = sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE);
+    const codeVerifier = sessionStorage.getItem(OAUTH_STORAGE_KEYS.VERIFIER);
+    const provider = sessionStorage.getItem(OAUTH_STORAGE_KEYS.PROVIDER);
+    clearStoredOAuthData();
+    if (!state || !codeVerifier || !returnedState || !timingSafeEqual(state, returnedState)) {
+      return null;
+    }
+    return { codeVerifier, provider };
   } catch {
     return null;
   }
@@ -50,6 +108,7 @@ export function clearStoredOAuthData(): void {
     sessionStorage.removeItem(OAUTH_STORAGE_KEYS.STATE);
     sessionStorage.removeItem(OAUTH_STORAGE_KEYS.VERIFIER);
     sessionStorage.removeItem(OAUTH_STORAGE_KEYS.PROVIDER);
+    sessionStorage.removeItem(OAUTH_STORAGE_KEYS.EXPIRES_AT);
   } catch {
     // Graceful error
   }
@@ -72,6 +131,11 @@ export interface OAuthButtonGroupProps {
    * Allowed origins for redirectUrl validation. If omitted, same-origin is enforced.
    */
   allowedOrigins?: string[] | undefined;
+  /**
+   * Called when a sign-in cannot start (for example the provider call rejects).
+   * Without it, the group shows a short error message under the buttons.
+   */
+  onError?: ((error: unknown, provider: OAuthProvider) => void) | undefined;
 }
 
 export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
@@ -85,8 +149,10 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
   disabled = false,
   debounceSec = 1,
   allowedOrigins,
+  onError,
 }) => {
   const { signInWithOAuth, isConnecting, activeProvider } = useOAuth();
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   const handleSignIn = async (provider: OAuthProvider): Promise<void> => {
     onProviderClick?.(provider);
@@ -122,6 +188,7 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
         sessionStorage.setItem(OAUTH_STORAGE_KEYS.STATE, state);
         sessionStorage.setItem(OAUTH_STORAGE_KEYS.VERIFIER, codeVerifier);
         sessionStorage.setItem(OAUTH_STORAGE_KEYS.PROVIDER, provider);
+        sessionStorage.setItem(OAUTH_STORAGE_KEYS.EXPIRES_AT, storageExpiryFromNow());
       } catch {
         // Fallback for private browsing or strict storage policies
       }
@@ -145,6 +212,18 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     }
   };
 
+  const startSignIn = (provider: OAuthProvider): void => {
+    setErrorMessage(null);
+    handleSignIn(provider).catch((err: unknown) => {
+      clearStoredOAuthData();
+      if (onError) {
+        onError(err, provider);
+      } else {
+        setErrorMessage('Sign-in could not start. Please try again.');
+      }
+    });
+  };
+
   return (
     <div
       role="group"
@@ -163,9 +242,14 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
           isLoading={isConnecting && activeProvider === provider}
           disabled={disabled || isConnecting}
           debounceSec={debounceSec}
-          onClick={() => handleSignIn(provider)}
+          onClick={() => startSignIn(provider)}
         />
       ))}
+      {errorMessage && (
+        <p role="alert" className="col-span-full text-sm text-destructive">
+          {errorMessage}
+        </p>
+      )}
     </div>
   );
 };
