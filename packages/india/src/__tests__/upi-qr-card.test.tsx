@@ -183,4 +183,25 @@ describe("UpiQrCard Component (SSR, Injectable Engine & Leaf Export)", () => {
     await Promise.resolve();
     expect(toDataURL).toHaveBeenCalledTimes(1);
   });
+
+  it("renders an accessible invalid-amount alert without hanging in Generating QR or emitting an open-amount QR when amount < 0.01", async () => {
+    for (const badAmount of [0, -5, 0.005]) {
+      const toDataURL = vi.fn(async () => "data:image/png;base64,QUJD");
+      const { getByRole, queryByText, unmount } = render(
+        <UpiQrCard
+          upiId="merchant@okaxis"
+          payeeName="Apex Store"
+          amount={badAmount}
+          qrEngine={{ toDataURL }}
+        />
+      );
+
+      expect(getByRole("alert").textContent).toContain("at least ₹0.01");
+      expect(queryByText("Generating QR...")).toBeNull();
+      expect(queryByText("Scan & Pay with Any UPI App")).toBeNull();
+      await Promise.resolve();
+      expect(toDataURL).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
 });
