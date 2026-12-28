@@ -2,6 +2,12 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.42.0] - 2026-12-28
+
+### Fixed
+- Pinned `minimumFractionDigits` to `0` for compact notation in `formatMinorCurrency` so Node 22 ICU no longer prints `$0.0` or `$1.0K` for compact currency values.
+- Marked module-level validator factories (`validators.ts`) and the shared `TextEncoder` (`xlsx-writer.ts`) with `/* @__PURE__ */` annotations so unused utilities tree-shake cleanly.
+
 ## [0.41.0] - 2026-12-24
 
 ### Fixed

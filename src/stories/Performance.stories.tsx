@@ -205,7 +205,7 @@ function PerformanceDashboard() {
                   padding: "2px 10px",
                 }}
               >
-                v0.41.0
+                v0.42.0
               </span>
               <span
                 style={{

@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [0.42.0] - 2026-12-28
+
+### Fixed
+- Updated `loadGtagScript` (GA4 Consent Mode v2) to default all consent signals to `"denied"` until `consentGranted: true` is explicitly passed or granted via `GoogleAnalyticsAdapter.setConsent(true)` / `AnalyticsEngine.setConsent(true)`, and idempotently upgrade consent on deduplicated script loads.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added

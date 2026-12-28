@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/push` are documented in this file.
 
+## [0.42.0] - 2026-12-28
+
+### Changed
+- Synchronized lockstep `0.42.0` workspace release for the `@abeta.dev/*` ecosystem.
+
 ## [0.41.0] - 2026-12-24
 
 ### Added

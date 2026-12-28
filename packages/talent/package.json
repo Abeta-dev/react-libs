@@ -1,6 +1,6 @@
 {
   "name": "@abeta.dev/talent",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "Interactive assessment, candidate evaluation, checkpoint runners, and kanban pipeline UI for React 19.",
   "keywords": [
     "react",
@@ -70,8 +70,8 @@
     "clsx": "^2.1.1"
   },
   "peerDependencies": {
-    "@abeta.dev/core": ">=0.41.0 <1.0.0",
-    "@abeta.dev/ui": ">=0.41.0 <1.0.0",
+    "@abeta.dev/core": ">=0.42.0 <1.0.0",
+    "@abeta.dev/ui": ">=0.42.0 <1.0.0",
     "@base-ui/react": ">=1.0.0 <2.0.0",
     "canvas-confetti": "^1.9.4",
     "lucide-react": ">=0.450.0",
@@ -84,8 +84,8 @@
     }
   },
   "devDependencies": {
-    "@abeta.dev/core": ">=0.41.0 <1.0.0",
-    "@abeta.dev/ui": ">=0.41.0 <1.0.0",
+    "@abeta.dev/core": ">=0.42.0 <1.0.0",
+    "@abeta.dev/ui": ">=0.42.0 <1.0.0",
     "@base-ui/react": "^1.10.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^19.0.0",

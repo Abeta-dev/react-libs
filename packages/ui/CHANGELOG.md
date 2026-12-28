@@ -5,6 +5,16 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0] - 2026-12-28
+
+### Security
+- Sanitized string `file` URLs in `ImageViewer` before rendering `<img src>` or the Download `<a href>` (via `safeImageUrl`, permitting same-origin relative, same-origin `blob:`, and base64 raster `data:image/...` URLs while blocking `javascript:`, `vbscript:`, SVG/`data:`, protocol-relative `//host`, credentials, backslashes, and control characters with an `"Unsupported image URL."` state).
+
+### Fixed
+- Updated `ProofOfWorkCertificate` so it defaults `verified` to `false` (showing `"Not independently verified"` instead of an unverified green check and `"Verifiable Credential"` header, and `"—"` for a missing issue date); added `verified` and `verifiedLabel` props.
+- Made the `@abeta.dev/ui` root barrel tree-shakeable via build-time `/* @__PURE__ */` annotations and `Object.assign(..., { displayName })` folding (reducing single-component imports such as `Button` from ~255 KB to ~8 KB minified, guarded by `npm run check:size`).
+- Raised the `@abeta.dev/core` peer dependency floor to `>=0.42.0 <1.0.0`.
+
 ## [0.41.0] - 2026-12-24
 
 ### Changed

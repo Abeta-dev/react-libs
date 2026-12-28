@@ -7,7 +7,7 @@
 
 India statutory validation (GSTIN, PAN, IFSC, FSSAI, Pincode, Mobile), GST/TDS invoicing calculators, NPCI UPI payment URI helpers, regional location datasets, WhatsApp deep links, and optional React 19 FinTech standee & tax components.
 
-> **Zero UI or QR Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, `qrcode`, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui` (`>=0.41.0 <1.0.0`), `qrcode` (`^1.5.4`), `lucide-react`, `react`, and `react-dom` are **optional peer dependencies**. Static `qrcode` binding is isolated exclusively to the dedicated `@abeta.dev/india/upi-qr` leaf subpath, so importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` works in Node ESM, Vite SSR, and esbuild **without** installing `qrcode`.
+> **Zero UI or QR Bloat for Backend & RSC Installs**: The root entrypoint `@abeta.dev/india` has **zero** React, DOM, `qrcode`, or `@abeta.dev/ui` runtime imports. `@abeta.dev/ui` (`>=0.42.0 <1.0.0`), `qrcode` (`^1.5.4`), `lucide-react`, `react`, and `react-dom` are **optional peer dependencies**. Static `qrcode` binding is isolated exclusively to the dedicated `@abeta.dev/india/upi-qr` leaf subpath, so importing `{ AmountSummaryCardIndia, LanguageToggle, BilingualTooltip }` from `@abeta.dev/india/react` works in Node ESM, Vite SSR, and esbuild **without** installing `qrcode`.
 
 ---
 
