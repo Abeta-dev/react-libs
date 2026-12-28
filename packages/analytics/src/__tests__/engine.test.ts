@@ -82,6 +82,7 @@ describe("AnalyticsEngine", () => {
 
   it("initializes and tracks custom events with global metadata", async () => {
     const engine = initAnalytics({
+      consentRequired: false,
       appId: "test_app",
       adapters: [mockAdapter],
       batchSize: 1, // immediate flush
@@ -104,6 +105,7 @@ describe("AnalyticsEngine", () => {
 
   it("handles user identity lifecycle and resets state", async () => {
     const engine = initAnalytics({
+      consentRequired: false,
       adapters: [mockAdapter],
       batchSize: 1,
       autoTrackDom: false,
@@ -125,6 +127,7 @@ describe("AnalyticsEngine", () => {
 
   it("tracks page views and updates active pageId", async () => {
     const engine = initAnalytics({
+      consentRequired: false,
       adapters: [mockAdapter],
       batchSize: 1,
       autoTrackDom: false,
@@ -152,6 +155,7 @@ describe("AnalyticsEngine", () => {
       doc.referrer = "https://idp.example.test/authorize?access_token=ref_tok_88&next=home";
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -212,6 +216,7 @@ describe("AnalyticsEngine", () => {
 
     it("batches events until batchSize threshold is reached", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 3,
         flushIntervalMs: 60000,
@@ -232,6 +237,7 @@ describe("AnalyticsEngine", () => {
 
     it("automatically flushes on interval timer", async () => {
       initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 10,
         flushIntervalMs: 2500,
@@ -253,6 +259,7 @@ describe("AnalyticsEngine", () => {
   describe("Disabled tracking & auto-tracking options", () => {
     it("disables DOM tracker when autoTrackDom is false", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -263,6 +270,7 @@ describe("AnalyticsEngine", () => {
 
     it("disables automatic page view tracking when autoTrackPages is false", () => {
       initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: false,
         autoTrackDom: false,
@@ -273,6 +281,7 @@ describe("AnalyticsEngine", () => {
 
     it("tracks initial page view when autoTrackPages is true or default", () => {
       initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: true,
         autoTrackDom: false,
@@ -295,6 +304,7 @@ describe("AnalyticsEngine", () => {
       };
 
       initAnalytics({
+        consentRequired: false,
         adapters: [faultyAdapter],
         onError,
         autoTrackDom: false,
@@ -314,6 +324,7 @@ describe("AnalyticsEngine", () => {
       };
 
       initAnalytics({
+        consentRequired: false,
         adapters: [asyncFaultyAdapter],
         onError,
         autoTrackDom: false,
@@ -341,6 +352,7 @@ describe("AnalyticsEngine", () => {
       };
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [faultyIdentifyAdapter, asyncFaultyIdentifyAdapter],
         onError,
         autoTrackDom: false,
@@ -371,6 +383,7 @@ describe("AnalyticsEngine", () => {
       };
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [faultyResetAdapter, asyncFaultyResetAdapter],
         onError,
         autoTrackDom: false,
@@ -388,6 +401,7 @@ describe("AnalyticsEngine", () => {
     it("dynamically adds adapters and handles onInit errors", async () => {
       const onError = vi.fn();
       const engine = initAnalytics({
+        consentRequired: false,
         onError,
         autoTrackDom: false,
         autoTrackPages: false,
@@ -422,6 +436,7 @@ describe("AnalyticsEngine", () => {
   describe("Metadata management", () => {
     it("updates and clears global metadata appropriately", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         globalMetadata: { env: "staging", tenantId: "tenant_1" },
@@ -461,6 +476,7 @@ describe("AnalyticsEngine", () => {
   describe("DOM interaction dispatching", () => {
     it("handles DOM interactions and enriches component context with counts", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -498,6 +514,7 @@ describe("AnalyticsEngine", () => {
   describe("Full reset, accessors and destroy lifecycle", () => {
     it("resets session manager and adapter state completely on reset()", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -513,6 +530,7 @@ describe("AnalyticsEngine", () => {
 
     it("exposes queue and sessionManager accessors", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -524,6 +542,7 @@ describe("AnalyticsEngine", () => {
 
     it("safely handles multiple destroy calls", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -538,6 +557,7 @@ describe("AnalyticsEngine", () => {
 
     it("destroys previous instance when initAnalytics is called again", () => {
       const engine1 = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -545,6 +565,7 @@ describe("AnalyticsEngine", () => {
       const destroySpy = vi.spyOn(engine1, "destroy");
 
       const engine2 = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -567,6 +588,7 @@ describe("AnalyticsEngine", () => {
     it("does NOT monkey-patch window.history.pushState by default when patchHistory is omitted", () => {
       const initialPushState = window.history.pushState;
       initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: true,
       });
@@ -577,6 +599,7 @@ describe("AnalyticsEngine", () => {
     it("does NOT monkey-patch window.history.pushState when patchHistory is false", () => {
       const initialPushState = window.history.pushState;
       initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: true,
         patchHistory: false,
@@ -590,6 +613,7 @@ describe("AnalyticsEngine", () => {
       const initialReplaceState = window.history.replaceState;
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: true,
         patchHistory: true,
@@ -610,6 +634,7 @@ describe("AnalyticsEngine", () => {
 
     it("tracks page view and renews page ID on window popstate event", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackPages: true,
         batchSize: 1,
@@ -642,6 +667,7 @@ describe("AnalyticsEngine", () => {
       (mockWindow as unknown as { location?: unknown }).location = undefined;
       try {
         const engine = initAnalytics({
+          consentRequired: false,
           batchSize: 1,
           autoTrackDom: false,
           autoTrackPages: false,
@@ -663,6 +689,7 @@ describe("AnalyticsEngine", () => {
         // Passing a frozen adapters array must not throw or be mutated on addAdapter()
         const frozenAdapters = Object.freeze([mockAdapter]);
         const engine2 = initAnalytics({
+          consentRequired: false,
           adapters: frozenAdapters as unknown as AnalyticsAdapter[],
           batchSize: 10,
           autoTrackDom: false,
@@ -706,6 +733,7 @@ describe("AnalyticsEngine", () => {
       };
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [rogueAdapter],
         batchSize: 10,
         autoTrackDom: false,
@@ -746,6 +774,7 @@ describe("AnalyticsEngine", () => {
       };
 
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [slowFailingAdapter],
         batchSize: 10,
         flushIntervalMs: 0,
@@ -779,3 +808,51 @@ describe("AnalyticsEngine", () => {
   });
 });
 
+
+describe("AnalyticsEngine consent default", () => {
+  afterEach(() => {
+    getAnalyticsEngine()?.destroy();
+  });
+
+  it("tracks nothing until consent is granted when consentRequired is left unset", async () => {
+    const tracked: AnalyticsEvent[] = [];
+    const adapter: AnalyticsAdapter = {
+      name: "consent_default_adapter",
+      track: vi.fn((event) => {
+        tracked.push(event);
+      }),
+      trackBatch: vi.fn((events) => {
+        tracked.push(...events);
+      }),
+      identify: vi.fn(),
+      reset: vi.fn(),
+    };
+    const engine = initAnalytics({
+      adapters: [adapter],
+      batchSize: 1,
+      autoTrackDom: false,
+      autoTrackPages: false,
+    });
+
+    expect(engine.hasConsent()).toBe(false);
+    engine.identify("user_1");
+    engine.track("before_consent");
+    await engine.flush();
+    expect(tracked).toHaveLength(0);
+    expect(adapter.identify).not.toHaveBeenCalled();
+
+    engine.setConsent(true);
+    engine.track("after_consent");
+    await engine.flush();
+    expect(tracked.map((e) => e.eventName)).toEqual(["after_consent"]);
+  });
+
+  it("tracks immediately when consentRequired is explicitly false", async () => {
+    const engine = initAnalytics({
+      consentRequired: false,
+      autoTrackDom: false,
+      autoTrackPages: false,
+    });
+    expect(engine.hasConsent()).toBe(true);
+  });
+});

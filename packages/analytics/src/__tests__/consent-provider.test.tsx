@@ -119,6 +119,7 @@ describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", 
   it("accepts both AnalyticsEngine instances and structural AnalyticsEngineLike implementations without casts", () => {
     const events: AnalyticsEvent[] = [];
     const realEngine = new AnalyticsEngine({
+      consentRequired: false,
       appId: "structural-check",
       adapters: [
         {

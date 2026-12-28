@@ -118,7 +118,9 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   constructor(config: AnalyticsConfig = {}) {
     const adapters = config.adapters ? [...config.adapters] : [];
     this.config = { ...config, adapters };
-    const consentRequired = config.consentRequired === true;
+    // Consent is required unless the caller opts out explicitly, so nothing is
+    // tracked, identified or auto-captured before the user has made a choice.
+    const consentRequired = config.consentRequired !== false;
     this.consentController = createConsentController({
       initialConsent: consentRequired
         ? (config.initialConsent ?? false)
