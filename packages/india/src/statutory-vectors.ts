@@ -114,7 +114,9 @@ export interface GstByStateBigIntResult {
 /**
  * Exact BigInt intra-state (CGST/SGST) vs inter-state (IGST) split with state-code
  * validation and int64 overflow guard. Centre Jurisdiction (`"99"`) supplies are
- * always `INTER_STATE` (IGST), including `"99" -> "99"`.
+ * always `INTER_STATE` (IGST), including `"99" -> "99"`. Intra-state CGST and SGST are
+ * each computed at half the rate and rounded separately (parity with go-fintech-india),
+ * so the two heads are always equal.
  */
 export function calculateGstByStateBigInt(
   taxablePaise: bigint,
@@ -122,7 +124,10 @@ export function calculateGstByStateBigInt(
   sellerState: string,
   buyerState: string
 ): GstByStateBigIntResult {
-  const totalTaxPaise = calculateGstAmountBigInt(taxablePaise, rateBps);
+  if (taxablePaise < 0n) {
+    throw new StatutoryCalculationError("ErrNegativeTaxableAmount", "Taxable amount cannot be negative");
+  }
+  const rate = assertValidRateBps(rateBps);
   const seller = sellerState.trim();
   const buyer = buyerState.trim();
   if (!isValidGSTINStateCode(seller) || !isValidGSTINStateCode(buyer)) {
@@ -131,19 +136,27 @@ export function calculateGstByStateBigInt(
       `Invalid GST state code(s): seller="${sellerState}", buyer="${buyerState}"`
     );
   }
+  const isIntra = seller === buyer && seller !== GST_CENTRE_JURISDICTION_CODE;
+  let headPaise = 0n;
+  let totalTaxPaise = 0n;
+  if (taxablePaise > 0n && rate > 0n) {
+    if (isIntra) {
+      headPaise = roundHalfUpDiv(taxablePaise * rate, 2n * BPS_DENOMINATOR);
+      totalTaxPaise = 2n * headPaise;
+    } else {
+      totalTaxPaise = roundHalfUpDiv(taxablePaise * rate, BPS_DENOMINATOR);
+    }
+  }
   const totalInvoicePaise = taxablePaise + totalTaxPaise;
   if (totalInvoicePaise > MAX_INT64_PAISE) {
     throw new StatutoryCalculationError("ErrGSTAmountOverflow", "Total invoice amount exceeds int64 paise range");
   }
 
-  const isIntra = seller === buyer && seller !== GST_CENTRE_JURISDICTION_CODE;
   if (isIntra) {
-    const cgstPaise = totalTaxPaise / 2n;
-    const sgstPaise = totalTaxPaise - cgstPaise;
     return {
       supplyType: "INTRA_STATE",
-      cgstPaise,
-      sgstPaise,
+      cgstPaise: headPaise,
+      sgstPaise: headPaise,
       igstPaise: 0n,
       totalTaxPaise,
       totalInvoicePaise,
