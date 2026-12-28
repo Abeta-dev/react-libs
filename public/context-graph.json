@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1919,
-    "edges": 3048,
+    "nodes": 1923,
+    "edges": 3052,
     "ragChunks": 164,
     "deprecations": 7,
     "adrs": 7,
@@ -17172,7 +17172,7 @@
       "runtime": "rsc-universal",
       "rscSafe": true,
       "useClientRequired": false,
-      "symbolCount": 26
+      "symbolCount": 31
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:AnalyticsAdapter",
@@ -17256,6 +17256,24 @@
       "rscSafe": true
     },
     {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:GoogleConsentState",
+      "type": "Symbol",
+      "name": "GoogleConsentState",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:GoogleConsentStatus",
+      "type": "Symbol",
+      "name": "GoogleConsentStatus",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:HttpAdapter",
       "type": "Symbol",
       "name": "HttpAdapter",
@@ -17331,6 +17349,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/react-libs:initAnalytics",
       "type": "Symbol",
       "name": "initAnalytics",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:isValidGtagMeasurementId",
+      "type": "Symbol",
+      "name": "isValidGtagMeasurementId",
+      "package": "@abeta.dev/react-libs",
+      "importPath": "@abeta.dev/react-libs/analytics",
+      "runtime": "rsc-universal",
+      "rscSafe": true
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/react-libs:loadGtagScript",
+      "type": "Symbol",
+      "name": "loadGtagScript",
       "package": "@abeta.dev/react-libs",
       "importPath": "@abeta.dev/react-libs/analytics",
       "runtime": "rsc-universal",
@@ -32872,6 +32908,16 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:GoogleConsentState",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:GoogleConsentStatus",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:HttpAdapter",
       "relation": "exports_symbol"
     },
@@ -32913,6 +32959,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
       "target": "urn:abeta:symbol:@abeta.dev/react-libs:initAnalytics",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:isValidGtagMeasurementId",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/react-libs/analytics",
+      "target": "urn:abeta:symbol:@abeta.dev/react-libs:loadGtagScript",
       "relation": "exports_symbol"
     },
     {

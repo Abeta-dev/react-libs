@@ -141,6 +141,9 @@ export function AppProviders({ children, authToken }: AppProvidersProps) {
       maxOfflineQueue: 1000,     // Bounded localStorage fallback buffer
       autoTrackDom: true,        // Automatic click, submit, and change delegation
       autoTrackPages: false,     // Managed explicitly via <PageViewTracker /> for client routers
+      // Consent is required by default: nothing is sent until a consent banner
+      // calls useAnalytics().setConsent(true). The choice is remembered here.
+      consentStorageKey: "enterprise_portal_consent",
       adapters: [
         // 1. Enterprise backend ingestion endpoint
         new HttpAdapter({
@@ -824,6 +827,7 @@ Before shipping your application integration to production, verify the following
 - [ ] Confirm `@layer react-libs` is present in your build output to ensure that application utility classes override library styles cleanly without `!important`.
 
 ### 2. Behavioral Analytics Telemetry Check
+- [ ] Accept analytics in your consent banner first (`useAnalytics().setConsent(true)`); with the default `consentRequired: true` nothing is sent before that.
 - [ ] Open your browser's Network DevTools and inspect interactions.
 - [ ] Verify that clicking buttons inside `<TrackArea area="invoice-management">` sends batched payloads containing `component.name`, `journey: "invoice-management"`, and session identifiers.
 - [ ] Verify that PII patterns (passwords, PANs, Aadhaar numbers) are never transmitted in the event payload.

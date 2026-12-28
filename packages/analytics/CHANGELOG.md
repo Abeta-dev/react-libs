@@ -2,6 +2,26 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
+## [Unreleased]
+
+### Security
+- **Breaking:** `AnalyticsEngine` / `AnalyticsProvider` now require consent by default (`consentRequired` defaults to `true`). Nothing is queued, identified or stored, and no page or DOM capture starts, until `setConsent(true)`. Page tracking (history patching and the initial `page_view`) starts on grant and stops on revoke; revoking also removes the stored anonymous and session IDs, and `logout()` resets adapters even after consent was revoked. Consent restored at startup is passed to adapters (`setConsent(true)`), including adapters added later.
+
+  ```ts
+  // Before (0.42.0): tracked from the first page load
+  initAnalytics({ adapters });
+
+  // After: track once the user agrees, and remember the choice
+  const analytics = initAnalytics({ adapters, consentStorageKey: "app_analytics_consent" });
+  analytics.setConsent(true); // from your consent banner
+
+  // Server-side, first-party pipelines that need no consent:
+  initAnalytics({ adapters, consentRequired: false });
+  ```
+
+### Added
+- `AnalyticsConfig.consentStorageKey` persists the user's consent choice in `localStorage`; `AnalyticsProvider` re-creates the engine when it changes.
+
 ## [0.42.0] - 2026-12-28
 
 ### Fixed

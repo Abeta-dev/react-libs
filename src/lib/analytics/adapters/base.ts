@@ -1,3 +1,1 @@
-import type { AnalyticsAdapter } from "../types";
-
-export type { AnalyticsAdapter };
+export * from "../../../../packages/analytics/src/adapters/base";

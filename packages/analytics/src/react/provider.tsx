@@ -86,7 +86,8 @@ function isConfigEqual(prev?: AnalyticsConfig, next?: AnalyticsConfig): boolean 
     prev.patchHistory !== next.patchHistory ||
     prev.consentRequired !== next.consentRequired ||
     prev.initialConsent !== next.initialConsent ||
-    prev.respectDoNotTrack !== next.respectDoNotTrack
+    prev.respectDoNotTrack !== next.respectDoNotTrack ||
+    prev.consentStorageKey !== next.consentStorageKey
   ) {
     return false;
   }

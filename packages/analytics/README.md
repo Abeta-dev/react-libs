@@ -24,6 +24,9 @@ import { initAnalytics, ConsoleAdapter, HttpAdapter } from "@abeta.dev/analytics
 
 const analytics = initAnalytics({
   appId: "vendor-portal",
+  // Server-side, first-party events with no browser storage need no consent
+  // prompt, so opt out of the default consent gate explicitly.
+  consentRequired: false,
   adapters: [
     new ConsoleAdapter(),
     new HttpAdapter({ endpoint: "https://telemetry.example.com/events" }),
@@ -54,11 +57,31 @@ function CheckoutButton() {
   );
 }
 
+// Nothing is tracked until the user agrees (consentRequired defaults to true).
+function ConsentBanner() {
+  const { consentGranted, setConsent } = useAnalytics();
+  if (consentGranted) return null;
+  return (
+    <div role="dialog" aria-label="Analytics consent">
+      <button onClick={() => setConsent(true)}>Allow analytics</button>
+      <button onClick={() => setConsent(false)}>Decline</button>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <AnalyticsProvider config={{ appId: "vendor-portal", adapters: [new ConsoleAdapter()] }}>
-      <PageViewTracker route="/checkout" title="Vendor Checkout" />
-      <TrackArea name="checkout_panel">
+    <AnalyticsProvider
+      config={{
+        appId: "vendor-portal",
+        adapters: [new ConsoleAdapter()],
+        // Remember the choice so returning visitors aren't asked again.
+        consentStorageKey: "vendor_portal_analytics_consent",
+      }}
+    >
+      <ConsentBanner />
+      <PageViewTracker path="/checkout" pageTitle="Vendor Checkout" />
+      <TrackArea area="checkout_panel">
         <CheckoutButton />
         {children}
       </TrackArea>

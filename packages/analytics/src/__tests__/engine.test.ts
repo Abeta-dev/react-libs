@@ -848,12 +848,104 @@ describe("AnalyticsEngine consent default", () => {
   });
 
   it("tracks immediately when consentRequired is explicitly false", async () => {
+    const tracked: AnalyticsEvent[] = [];
+    const adapter: AnalyticsAdapter = {
+      name: "consent_off_adapter",
+      track: vi.fn((event) => {
+        tracked.push(event);
+      }),
+      trackBatch: vi.fn((events) => {
+        tracked.push(...events);
+      }),
+    };
     const engine = initAnalytics({
       consentRequired: false,
+      adapters: [adapter],
+      batchSize: 1,
       autoTrackDom: false,
       autoTrackPages: false,
     });
     expect(engine.hasConsent()).toBe(true);
+    engine.track("no_consent_needed");
+    await engine.flush();
+    expect(tracked.map((e) => e.eventName)).toEqual(["no_consent_needed"]);
+  });
+
+  it("starts page tracking and history patching only after consent, and stops it on revoke", async () => {
+    const tracked: AnalyticsEvent[] = [];
+    const adapter: AnalyticsAdapter = {
+      name: "page_consent_adapter",
+      track: vi.fn((event) => {
+        tracked.push(event);
+      }),
+      trackBatch: vi.fn((events) => {
+        tracked.push(...events);
+      }),
+    };
+    const originalPush = window.history.pushState;
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const engine = initAnalytics({ adapters: [adapter], batchSize: 1, autoTrackDom: false, patchHistory: true });
+
+    expect(window.history.pushState).toBe(originalPush);
+    expect(addSpy.mock.calls.some(([type]) => type === "popstate")).toBe(false);
+
+    engine.setConsent(true);
+    await engine.flush();
+    expect(window.history.pushState).not.toBe(originalPush);
+    expect(tracked.filter((e) => e.eventName === "page_view")).toHaveLength(1);
+
+    engine.setConsent(false);
+    expect(window.history.pushState).toBe(originalPush);
+    addSpy.mockRestore();
+  });
+
+  it("forgets stored identifiers when consent is revoked", () => {
+    const engine = initAnalytics({ storagePrefix: "revoke_test", autoTrackDom: false, autoTrackPages: false });
+    engine.setConsent(true);
+    const anonId = engine.getSessionManager().getAnonymousId();
+    engine.getSessionManager().getSessionId();
+    expect(window.localStorage.getItem("revoke_test_anon_id")).toBe(anonId);
+    expect(window.sessionStorage.getItem("revoke_test_session_id")).not.toBeNull();
+
+    engine.setConsent(false);
+    expect(window.localStorage.getItem("revoke_test_anon_id")).toBeNull();
+    expect(window.sessionStorage.getItem("revoke_test_session_id")).toBeNull();
+    expect(window.sessionStorage.getItem("revoke_test_last_active")).toBeNull();
+    expect(engine.getSessionManager().getAnonymousId()).not.toBe(anonId);
+  });
+
+  it("resets adapters on logout after consent was revoked", () => {
+    const adapter: AnalyticsAdapter = { name: "logout_reset_adapter", track: vi.fn(), reset: vi.fn() };
+    const engine = initAnalytics({ adapters: [adapter], autoTrackDom: false, autoTrackPages: false });
+    engine.setConsent(true);
+    engine.identify("user_9");
+    engine.setConsent(false);
+    engine.logout();
+    expect(adapter.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells adapters about consent restored at startup, including adapters added later", () => {
+    const key = "test_restored_consent";
+    window.localStorage.setItem(key, "granted");
+    try {
+      const adapter: AnalyticsAdapter = { name: "restored_adapter", track: vi.fn(), setConsent: vi.fn() };
+      const engine = initAnalytics({ adapters: [adapter], consentStorageKey: key, autoTrackDom: false, autoTrackPages: false });
+      expect(engine.hasConsent()).toBe(true);
+      expect(adapter.setConsent).toHaveBeenCalledWith(true);
+
+      const late: AnalyticsAdapter = { name: "late_adapter", track: vi.fn(), setConsent: vi.fn() };
+      engine.addAdapter(late);
+      expect(late.setConsent).toHaveBeenCalledWith(true);
+    } finally {
+      window.localStorage.removeItem(key);
+    }
+  });
+
+  it("ignores a blank consentStorageKey", () => {
+    const engine = initAnalytics({ consentStorageKey: "   ", autoTrackDom: false, autoTrackPages: false });
+    engine.setConsent(true);
+    expect(window.localStorage.getItem("   ")).toBeNull();
+    expect(window.localStorage.getItem("")).toBeNull();
   });
 
   it("restores a stored consent choice on the next load when consentStorageKey is set", () => {

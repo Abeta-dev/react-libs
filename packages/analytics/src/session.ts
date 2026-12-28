@@ -163,6 +163,31 @@ export class SessionManager {
     }
   }
 
+  /**
+   * Removes the anonymous ID, session ID and last-active time from storage and
+   * replaces them in memory, as when consent is revoked. Nothing is written back
+   * until storage is allowed again.
+   */
+  public clearStorage(): void {
+    this.userId = undefined;
+    this.anonymousId = generateUUID();
+    this.sessionId = generateUUID();
+    this.storageInitialized = false;
+    this.componentInteractionCounts.clear();
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage?.removeItem(`${this.prefix}_anon_id`);
+    } catch {
+      // Safe swallow
+    }
+    try {
+      window.sessionStorage?.removeItem(`${this.prefix}_session_id`);
+      window.sessionStorage?.removeItem(`${this.prefix}_last_active`);
+    } catch {
+      // Safe swallow
+    }
+  }
+
   public incrementComponentInteraction(componentId: string): number {
     const count = (this.componentInteractionCounts.get(componentId) ?? 0) + 1;
     this.componentInteractionCounts.set(componentId, count);

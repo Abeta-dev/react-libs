@@ -261,11 +261,11 @@ describe("Analytics Adapters", () => {
         })
       );
 
+      // The legacy path now re-exports the canonical adapter, which sets
+      // user_id and user_properties as two gtag calls.
       adapter.identify("usr-9", { role: "admin" });
-      expect(gtag).toHaveBeenCalledWith("set", {
-        user_id: "usr-9",
-        user_properties: { role: "admin" },
-      });
+      expect(gtag).toHaveBeenCalledWith("set", { user_id: "usr-9" });
+      expect(gtag).toHaveBeenCalledWith("set", "user_properties", { role: "admin" });
     });
 
     it("formats page_view payload correctly", () => {

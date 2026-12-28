@@ -155,3 +155,32 @@ describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", 
     realEngine.destroy();
   });
 });
+
+describe("AnalyticsProvider config changes", () => {
+  afterEach(() => {
+    getAnalyticsEngine()?.destroy();
+  });
+
+  it("re-creates the engine when consentStorageKey changes", () => {
+    function Probe() {
+      const analytics = useAnalytics();
+      return <span>{String(analytics.consentGranted)}</span>;
+    }
+    const base = { autoTrackDom: false, autoTrackPages: false };
+    const { rerender } = render(
+      <AnalyticsProvider config={{ ...base, consentStorageKey: "tenant_a_consent" }}>
+        <Probe />
+      </AnalyticsProvider>
+    );
+    const first = getAnalyticsEngine();
+    rerender(
+      <AnalyticsProvider config={{ ...base, consentStorageKey: "tenant_b_consent" }}>
+        <Probe />
+      </AnalyticsProvider>
+    );
+    const second = getAnalyticsEngine();
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+  });
+});
