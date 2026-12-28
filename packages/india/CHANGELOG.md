@@ -5,6 +5,13 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0] - 2026-12-28
+
+### Fixed
+- Updated `calculateGstTdsPaise`, `calculateGSTSplit`, `calculateGstByStateBigInt`, and `AmountSummaryCardIndia` to compute intra-state CGST and SGST separately at half the GST rate so both heads always match (matching `go-fintech-india` and updated golden vector `gst-by-state-02`), with tax-inclusive amounts absorbing the difference in the base so `base + tax === gross`.
+- Updated `generateUpiPayUri` to validate `upiId` via `validateUpiId` and throw a range error on zero, negative, sub-paisa (`< 0.01`), or overflowing `amount` values instead of dropping `am` into an open-amount QR (omit `amount` for open-amount requests); updated `UpiQrCard` to display an invalid-amount alert when `amount <= 0`.
+- Raised the `@abeta.dev/ui` optional peer/dev dependency floor to `>=0.42.0 <1.0.0` and updated starter examples to `^0.42.0`.
+
 ## [0.41.0] - 2026-12-24
 
 ### Changed

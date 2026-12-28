@@ -2,6 +2,14 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.42.0] - 2026-12-28
+
+### Fixed
+- Removed the `<cwd>/public/registry.json` fallback from `loadBundledKnowledge` so `@abeta.dev/mcp` loads bundled knowledge strictly from package-relative locations and throws when missing.
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.42.0` reflecting `v0.42.0` security, Consent Mode v2 default-denied, statutory GST/UPI, tree-shaking, and lockstep peer-floor updates.
+
 ## [0.41.0] - 2026-12-24
 
 ### Changed

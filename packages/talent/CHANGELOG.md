@@ -5,6 +5,12 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0] - 2026-12-28
+
+### Fixed
+- Inherited `@abeta.dev/ui` `ProofOfWorkCertificate` hardening (`verified` default `false`, `verifiedLabel` opt-in, and `"—"` missing-date fallback instead of `"Verified"`).
+- Raised internal `@abeta.dev/core` and `@abeta.dev/ui` peer/dev floors to `>=0.42.0 <1.0.0` and updated starter examples to `^0.42.0`.
+
 ## [0.41.0] - 2026-12-24
 
 ### Changed

@@ -29,6 +29,26 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.42.0
+
+Security, privacy-default, and correctness release across `@abeta.dev/analytics`, `@abeta.dev/india`, `@abeta.dev/ui`, `@abeta.dev/talent`, `@abeta.dev/core`, and `@abeta.dev/mcp` (PRs `#115`–`#123`):
+
+1. **`@abeta.dev/analytics` (GA4 Consent Mode v2 Default `"denied"` — Breaking Default Change):**
+   - `loadGtagScript` no longer emits `gtag("consent", "default", { analytics_storage: "granted" })` before user opt-in. All consent signals now default to `"denied"`.
+   - Apps that already pass `consentGranted: true` after opt-in keep the same effective consent; apps that omitted `consentGranted` now load GA4 in denied mode until you pass `consentGranted: true` (or call `GoogleAnalyticsAdapter.setConsent(true)` / `AnalyticsEngine.setConsent(true)`). Deduplicated `loadGtagScript` calls upgrade consent idempotently when `consentGranted: true` or `includeAdConsent: true` is later supplied.
+2. **`@abeta.dev/india` (Intra-State Per-Head GST Rounding & Strict UPI Amount/VPA Validation — Breaking Default Change):**
+   - **Per-head intra-state GST rounding (`#119`):** `calculateGstTdsPaise`, `calculateGSTSplit`, `calculateGstByStateBigInt`, and `AmountSummaryCardIndia` now compute CGST and SGST separately at half the GST rate and round each head independently so `cgst === sgst` (e.g., taxable ₹100.06 at 18% yields ₹9.01 + ₹9.01 instead of ₹9.00 + ₹9.01; inclusive amounts adjust the base so `base + tax === gross`). Matches `go-fintech-india` and updated golden vector `gst-by-state-02`.
+   - **Strict UPI amount & VPA validation (`#118`):** `generateUpiPayUri` now validates `upiId` via `validateUpiId` and throws a range error when `amount` is `<= 0`, sub-paisa (`< 0.01`), or exceeds safe decimal bounds instead of silently dropping `am` into an open-amount QR. Omit `amount` (`undefined`) when intentionally requesting an open-amount UPI URI. `UpiQrCard` now renders an accessible invalid-amount alert when `amount <= 0` instead of an open-amount QR or infinite loading state.
+3. **`@abeta.dev/ui` & `@abeta.dev/talent` (`ImageViewer` Safe URLs, `ProofOfWorkCertificate` `verified={false}` Default & Tree-Shakeable Root Barrel):**
+   - **`ImageViewer` URL sanitization (`#120`):** String `file` sources are checked before reaching `<img src>` or the Download `<a href>`. Safe `http(s)` URLs (`safeImageUrl`), same-origin relative paths, same-origin `blob:` URLs, and base64 raster `data:image/...` URLs are allowed; `javascript:`, `vbscript:`, SVG/`data:` URLs, protocol-relative `//host` URLs, credentials, backslashes, and control characters render `"Unsupported image URL."`.
+   - **`ProofOfWorkCertificate` default `verified={false}` (`#122`):** In both `@abeta.dev/ui` and `@abeta.dev/talent`, `ProofOfWorkCertificate` no longer hardcodes a green `"Verified On-Chain / Browser Hash"` check or `"Verifiable Credential"` header by default. Pass `verified={true}` (and optional `verifiedLabel`) only after your backend has verified the certificate; otherwise a neutral `"Not independently verified"` note is rendered, and a missing issue date renders `"—"` instead of `"Verified"`.
+   - **Tree-shakeable root barrel (`#115`):** `import { Button } from "@abeta.dev/ui"` now tree-shakes via `/* @__PURE__ */` annotations and `Object.assign(..., { displayName })` folding (reducing single-component imports such as `Button` from ~255 KB to ~8 KB minified, guarded by `npm run check:size`). Per-leaf imports (`@abeta.dev/ui/button`, `@abeta.dev/ui/card`) remain recommended so consumers need zero optional peers.
+4. **Lockstep `@abeta.dev/*` Peer Floors (`>=0.42.0 <1.0.0`) & `@abeta.dev/core` / `@abeta.dev/mcp` Fixes:**
+   - All internal `@abeta.dev/*` `dependencies`, `peerDependencies`, and `devDependencies` ranges across `@abeta.dev/ui`, `@abeta.dev/india`, and `@abeta.dev/talent` are raised in lockstep to `>=0.42.0 <1.0.0` (`scripts/verify-release-version.mjs` enforces lockstep internal peer floors).
+   - `@abeta.dev/core` (`formatMinorCurrency`) pins `minimumFractionDigits: 0` in compact notation (fixing Node 22 ICU `$0.0` formatting), and `@abeta.dev/mcp` (`loadBundledKnowledge`) searches only package-relative locations instead of falling back to `<cwd>/public/registry.json`.
+
+---
+
 ## Upgrading to v0.41.0
 
 100% backward-compatible minor release adding **GA4 Consent Mode v2 & zero-dependency `FirebaseAnalyticsAdapter`** in `@abeta.dev/analytics`, **FCM HTTP v1 WebPush envelope parsing & `go-app-kit` parity** in `@abeta.dev/push/sw`, and **dwell focus recovery, Unicode caret trigger, & Kosovo fallback hardening** in `@abeta.dev/core` (PR #112):
