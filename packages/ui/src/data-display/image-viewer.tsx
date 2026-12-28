@@ -6,6 +6,65 @@ import { Loader2, ZoomIn, ZoomOut, RotateCw, Maximize, Download, Image as ImageI
 import { Button } from "../forms/button"
 import { Card } from "../layout/card"
 import { cn } from "../lib/utils"
+import { safeImageUrl } from "../lib/url"
+
+const RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]+$/i
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+/**
+ * Returns `raw` when it is safe to use as both the `<img>` source and the
+ * download link's `href`: an absolute http(s) URL (via `safeImageUrl`), a
+ * same-origin relative path, a same-origin `blob:` URL, or a base64 raster
+ * `data:image/...` URL. `javascript:`, `vbscript:`, SVG data URLs, protocol-relative
+ * (`//host`) and backslash URLs are rejected, so clicking Download can never run script.
+ */
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+  }
+  return false
+}
+
+function isSafeBlobUrl(value: string): boolean {
+  if (!/^blob:/i.test(value)) return false
+  try {
+    const inner = new URL(value.slice(5))
+    return (
+      (inner.protocol === "https:" || inner.protocol === "http:") &&
+      !inner.username &&
+      !inner.password &&
+      Boolean(inner.hostname) &&
+      inner.pathname.length > 1
+    )
+  } catch {
+    return false
+  }
+}
+
+function safeImageViewerSrc(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.includes("\\") || hasControlChar(trimmed)) return null
+  if (RASTER_DATA_URL.test(trimmed)) return trimmed
+  if (/^blob:/i.test(trimmed)) return isSafeBlobUrl(trimmed) ? trimmed : null
+  if (!URL_SCHEME.test(trimmed)) {
+    return trimmed.startsWith("//") ? null : trimmed
+  }
+  return safeImageUrl(trimmed)
+}
+
+function resolveDownloadFilename(file: string | File): string {
+  if (typeof file !== "string") {
+    return file.name || "image.png"
+  }
+  const trimmed = file.trim()
+  if (/^(?:data|blob):/i.test(trimmed)) {
+    return "image.png"
+  }
+  const withoutQueryOrHash = trimmed.split(/[?#]/, 1)[0] ?? ""
+  const base = withoutQueryOrHash.split("/").pop() ?? ""
+  return base || "image.png"
+}
 
 export interface ImageViewerProps {
   /** The URL or File object of the image to render */
@@ -59,7 +118,14 @@ export function ImageViewer({
     hasLoadedSrcRef.current = null
     
     if (typeof file === "string") {
-      setImageSrc(file)
+      const safeSrc = safeImageViewerSrc(file)
+      if (!safeSrc) {
+        setImageSrc("")
+        setError("Unsupported image URL.")
+        setIsLoading(false)
+        return
+      }
+      setImageSrc(safeSrc)
     } else if (file instanceof File) {
       if (!file.type.startsWith("image/")) {
         setError("Provided file is not an image.")
@@ -90,13 +156,11 @@ export function ImageViewer({
   }
 
   function handleDownload() {
+    if (!imageSrc) return
     const a = document.createElement("a")
     a.href = imageSrc
-    if (typeof file === "string") {
-      a.download = file.split('/').pop() || "image.png"
-    } else {
-      a.download = file.name || "image.png"
-    }
+    a.rel = "noopener noreferrer"
+    a.download = resolveDownloadFilename(file)
     a.click()
   }
 

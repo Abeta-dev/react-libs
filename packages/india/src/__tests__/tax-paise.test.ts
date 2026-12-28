@@ -38,13 +38,16 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
   });
 
   it("conserves odd paise exactly in intra-state CGST + SGST split and tax-inclusive reverse calculation", () => {
-    // Odd total GST: 333 paise at 18% -> 60 paise? Try 105 paise at 5% = 5.25 -> 5 paise (odd!)
+    // Intra-state heads are each computed at half the rate: 105 paise at 2.5% = 2.625 -> 3 paise each
+    // (rounding 5% once would give 5 paise split 2 + 3).
     const oddExclusive = calculateGstTdsPaise({
       amountPaise: 105,
       gstRatePercent: 5,
       isIntraState: true,
     });
-    expect(oddExclusive.totalGstPaise).toBe(5);
+    expect(oddExclusive.cgstPaise).toBe(3);
+    expect(oddExclusive.sgstPaise).toBe(3);
+    expect(oddExclusive.totalGstPaise).toBe(6);
     expect(oddExclusive.cgstPaise + oddExclusive.sgstPaise).toBe(oddExclusive.totalGstPaise);
     expect(oddExclusive.basePaise + oddExclusive.totalGstPaise).toBe(oddExclusive.grossInvoicePaise);
 
@@ -260,17 +263,18 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(r28.totalGstPaise).toBe(2_188);
     expect(r28.basePaise + r28.totalGstPaise).toBe(10_000);
 
-    // ₹100.10 @ 12% inclusive -> base 8937 paise, GST 1073 paise
+    // ₹100.10 @ 12% inclusive intra-state -> each head extracted at 6%: 10010 * 600 / 11200 = 536.25 -> 536,
+    // so base 8938 paise and GST 1072 paise (go-fintech-india CalculateGSTFromInclusiveByState parity)
     const r12 = calculateGstTdsPaise({
       amountPaise: 10_010,
       gstRatePercent: 12,
       isIntraState: true,
       isTaxInclusive: true,
     });
-    expect(r12.basePaise).toBe(8_937);
-    expect(r12.totalGstPaise).toBe(1_073);
+    expect(r12.basePaise).toBe(8_938);
+    expect(r12.totalGstPaise).toBe(1_072);
     expect(r12.cgstPaise).toBe(536);
-    expect(r12.sgstPaise).toBe(537);
+    expect(r12.sgstPaise).toBe(536);
     expect(r12.basePaise + r12.totalGstPaise).toBe(10_010);
 
     // Legacy rupee wrapper calculateGSTSplit routes through BigInt paise with identical parity
@@ -280,10 +284,10 @@ describe("@abeta.dev/india — FY 2026-27 Integer-Paise GST/TDS & Section 194R E
     expect(Math.round(split28.totalPayable * 100)).toBe(10_000);
 
     const split12 = calculateGSTSplit(100.1, 12, true, true);
-    expect(Math.round(split12.baseAmount * 100)).toBe(8_937);
-    expect(Math.round(split12.totalTax * 100)).toBe(1_073);
+    expect(Math.round(split12.baseAmount * 100)).toBe(8_938);
+    expect(Math.round(split12.totalTax * 100)).toBe(1_072);
     expect(Math.round(split12.cgstAmount * 100)).toBe(536);
-    expect(Math.round(split12.sgstAmount * 100)).toBe(537);
+    expect(Math.round(split12.sgstAmount * 100)).toBe(536);
     expect(Math.round(split12.totalPayable * 100)).toBe(10_010);
   });
 

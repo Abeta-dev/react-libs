@@ -75,10 +75,10 @@ describe("AmountSummaryCardIndia & Locations Test Suite", () => {
         />
       );
 
-      // 89.37 + 5.36 + 5.37 === 100.10 (exact paise conservation)
-      expect(html).toContain("₹89.37");
+      // 89.38 + 5.36 + 5.36 === 100.10 (CGST and SGST each extracted at half the rate; exact paise conservation)
+      expect(html).toContain("₹89.38");
       expect(html).toContain("₹5.36");
-      expect(html).toContain("₹5.37");
+      expect(html).not.toContain("₹5.37");
       expect(html).toContain("₹100.10");
     });
   });
