@@ -212,16 +212,28 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     }
   };
 
-  const startSignIn = (provider: OAuthProvider): void => {
+  // Returns a promise that settles only when the whole sign-in attempt is over,
+  // so OAuthButton's click backpressure keeps its in-flight lock across the
+  // async PKCE and provider steps. It never rejects: failures go to onError or
+  // the inline message, and an onError that throws is contained here.
+  const startSignIn = async (provider: OAuthProvider): Promise<void> => {
     setErrorMessage(null);
-    handleSignIn(provider).catch((err: unknown) => {
+    try {
+      await handleSignIn(provider);
+    } catch (err: unknown) {
       clearStoredOAuthData();
       if (onError) {
-        onError(err, provider);
+        try {
+          onError(err, provider);
+        } catch (callbackErr: unknown) {
+          if (isDevRuntime()) {
+            console.error('[OAuthButtonGroup] onError callback threw:', callbackErr);
+          }
+        }
       } else {
         setErrorMessage('Sign-in could not start. Please try again.');
       }
-    });
+    }
   };
 
   return (

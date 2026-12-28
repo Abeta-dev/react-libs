@@ -100,6 +100,51 @@ describe('OAuthButtonGroup stored state', () => {
     expect(sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE)).toBeNull();
   });
 
+  it('keeps the button locked until the sign-in attempt settles', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    // The provider call never settles, so the attempt stays in flight.
+    const signIn = vi.spyOn(adapter, 'signInWithOAuth').mockImplementation(
+      () => new Promise<never>(() => {})
+    );
+    render(
+      <AuthProvider adapter={adapter}>
+        <OAuthButtonGroup providers={['google']} debounceSec={false} />
+      </AuthProvider>
+    );
+    const button = screen.getByRole('button', { name: /continue with google/i });
+    // Rapid clicks while the PKCE challenge is still being computed.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('contains an onError callback that throws', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    vi.spyOn(adapter, 'signInWithOAuth').mockRejectedValue(new Error('provider down'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const onError = vi.fn(() => {
+        throw new Error('callback bug');
+      });
+      render(
+        <AuthProvider adapter={adapter}>
+          <OAuthButtonGroup providers={['google']} onError={onError} />
+        </AuthProvider>
+      );
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('passes the error to onError instead of showing the message', async () => {
     const adapter = new MockAuthAdapter({ latencyMs: 1 });
     const failure = new Error('provider down');
