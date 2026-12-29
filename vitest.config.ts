@@ -1,8 +1,70 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+const LEGACY_UI_DIR = 'src/components/ui';
+
+/** Drops block and line comments so JSDoc text cannot look like code. */
+function stripComments(source: string): string {
+  let out = '';
+  let index = 0;
+  while (index < source.length) {
+    const start = source.indexOf('/*', index);
+    if (start === -1) {
+      out += source.slice(index);
+      break;
+    }
+    out += source.slice(index, start);
+    const end = source.indexOf('*/', start + 2);
+    index = end === -1 ? source.length : end + 2;
+  }
+  return out
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('//'))
+    .join('\n');
+}
+
+/**
+ * True when a legacy `src/components/ui` file only re-exports code from
+ * `packages/<name>/src` and has no code of its own (no functions, arrows,
+ * classes, JSX or hook calls). Anything else counts as an implementation.
+ */
+export function isPackageReexportShim(source: string): boolean {
+  const code = stripComments(source);
+  const reexportsPackage = /from\s+["'](?:\.\.\/)+packages\/[^"']+["']/.test(code);
+  const hasOwnCode = /=>|\bfunction\b|\bclass\b|\breturn\b|<[A-Za-z]|\buse[A-Z]\w*\(/.test(code);
+  return reexportsPackage && !hasOwnCode;
+}
+
+/**
+ * Legacy `src/components/ui` files that are pure re-exports of `packages/*` code,
+ * listed when Vitest starts so the list cannot go stale. They are excluded from
+ * coverage because the code they point at is measured under `packages/*`; every
+ * other file in that tree ships its own implementation and stays measured.
+ */
+export function listLegacyUiShims(root: string = rootDir): string[] {
+  const shims: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== '__tests__') walk(full);
+        continue;
+      }
+      if (!/\.tsx?$/.test(entry.name) || /\.(?:test|stories)\.tsx?$/.test(entry.name) || entry.name.endsWith('.d.ts')) {
+        continue;
+      }
+      if (isPackageReexportShim(fs.readFileSync(full, 'utf8'))) {
+        shims.push(path.relative(root, full).split(path.sep).join('/'));
+      }
+    }
+  };
+  walk(path.join(root, LEGACY_UI_DIR));
+  return shims.sort();
+}
 
 export default defineConfig({
   resolve: {
@@ -60,9 +122,11 @@ export default defineConfig({
       clean: false,
       reporter: ['text', 'json-summary', 'html'],
       reportsDirectory: './coverage',
-      // Measure the code that ships: every package's src tree. The root
-      // src/components/ui files are one-line re-export shims of packages/ui.
+      // Measure the code that ships: every package's src tree plus the legacy
+      // root tree. In src/components/ui only the pure re-exports of packages/*
+      // are excluded (see listLegacyUiShims); its own implementations stay in.
       include: [
+        'src/components/ui/**',
         'src/lib/**',
         'src/hooks/**',
         'src/india/**',
@@ -74,6 +138,9 @@ export default defineConfig({
         'src/stories/**',
         'src/test/**',
         'src/**/*.d.ts',
+        'src/**/__tests__/**',
+        'src/**/*.test.{ts,tsx}',
+        ...listLegacyUiShims(),
         'packages/mcp/src/cli.ts',
         'packages/*/src/**/*.stories.{ts,tsx}',
         'packages/*/src/**/__tests__/**',
