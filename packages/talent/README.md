@@ -48,7 +48,7 @@ Import `@abeta.dev/ui`'s Tailwind CSS v4 theme tokens and register both `@abeta.
 | `ProofOfWorkCertificate` | Verifiable, print/PDF-ready credential certificate with `@media print` styling, hydration-safe issue date rendering, skill badges, share/copy link actions, and serial hash footer. |
 | `CheckpointRunner` | Interactive milestone & hands-on lab verification runner with progress bar (`role="progressbar"`), copyable/runnable terminal commands, toggleable hints, and evidence submission. |
 | `DiagnosticQuiz` | Multi-step onboarding & diagnostic skills assessment modal that scores weighted track affinities and returns the recommended learning or role track. |
-| `PipelineKanban` | Horizontal hiring & evaluation stage board with color-coded column tones, explicit stage counts, score badges, keyboard navigation, and empty-state customization. |
+| `PipelineKanban` | Horizontal hiring & evaluation stage board with color-coded column tones, explicit stage counts, score badges, and empty-state customization. Re-exported from `@abeta.dev/ui/pipeline-kanban`; cards become keyboard-operable buttons only when `onCardClick` is passed. |
 | `MatchScoreGauge` | Circular SVG match-score ring with smooth stroke animation, automatic grade badges (`A+`, `A`, `B`, `C`), and accessible `role="meter"` attributes. |
 | `RadarSweep` | Animated talent/candidate radar scanner with concentric rings, pulsing target blips, hover tooltips, and live status indicator. |
 | `SalaryRangeDisplay` | Compensation range badge or detailed breakdown card supporting fixed, variable, equity, or custom compensation items. |

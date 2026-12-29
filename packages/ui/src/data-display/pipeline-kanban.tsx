@@ -7,14 +7,14 @@ import { cn } from "../lib/utils";
 export interface KanbanCardItem {
   id: string;
   title: string;
-  subtitle?: string;
-  tag?: string;
-  score?: number;
+  subtitle?: string | undefined;
+  tag?: string | undefined;
+  score?: number | undefined;
   /** Optional custom score/metric badge label (e.g., "94%", "$50k", "Priority High"). Overrides score display. */
-  scoreLabel?: string;
-  avatarUrl?: string;
+  scoreLabel?: string | undefined;
+  avatarUrl?: string | undefined;
   /** Optional arbitrary metadata attached to the card item. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 export interface KanbanColumn {
@@ -24,19 +24,106 @@ export interface KanbanColumn {
    * Explicit count for the column badge (useful for paginated/virtualized stage items).
    * If omitted, defaults to `items.length`.
    */
-  count?: number;
+  count?: number | undefined;
   items: KanbanCardItem[];
-  tone?: "default" | "indigo" | "emerald" | "amber" | "rose" | "purple";
+  tone?: "default" | "indigo" | "emerald" | "amber" | "rose" | "purple" | undefined;
   /** Optional empty state label when the column has 0 items. Defaults to "No items". */
-  emptyMessage?: string;
+  emptyMessage?: string | undefined;
 }
 
 export interface PipelineKanbanProps extends React.HTMLAttributes<HTMLDivElement> {
   columns: KanbanColumn[];
-  onCardClick?: (item: KanbanCardItem, columnId: string) => void;
-  onAddCard?: (columnId: string) => void;
+  /** Makes each card a keyboard-operable button. Without it, cards are plain content. */
+  onCardClick?: ((item: KanbanCardItem, columnId: string) => void) | undefined;
+  /** Shows an "Add item" button in each column header. */
+  onAddCard?: ((columnId: string) => void) | undefined;
   /** Global empty state message for columns with 0 items. Defaults to "No items". */
-  emptyMessage?: string;
+  emptyMessage?: string | undefined;
+}
+
+/**
+ * Column accent colours. Each tone maps to a theme token (success, warning,
+ * destructive, info) so it follows light/dark mode and keeps AA contrast;
+ * purple has no semantic token and keeps its Tailwind hue.
+ */
+function getHeaderTone(tone: KanbanColumn["tone"]): string {
+  switch (tone) {
+    case "emerald":
+      return "border-success text-success";
+    case "amber":
+      return "border-warning text-warning";
+    case "rose":
+      return "border-destructive text-destructive";
+    case "purple":
+      return "border-purple-500 text-purple-700 dark:text-purple-300";
+    case "indigo":
+      return "border-info text-info";
+    default:
+      return "border-border text-foreground";
+  }
+}
+
+// Focus ring that stays visible in Windows High Contrast / forced-colors mode:
+// the transparent outline is repainted with the system colour there.
+const FOCUS_RING =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring";
+
+function KanbanCard({
+  item,
+  columnId,
+  onCardClick,
+}: {
+  item: KanbanCardItem;
+  columnId: string;
+  onCardClick?: ((item: KanbanCardItem, columnId: string) => void) | undefined;
+}) {
+  const metricBadge = item.scoreLabel ?? (item.score !== undefined ? `${item.score}%` : null);
+
+  return (
+    <div
+      // Cards are interactive only when a click handler is given;
+      // otherwise they are plain content and stay out of the tab order.
+      {...(onCardClick
+        ? {
+            role: "button",
+            tabIndex: 0,
+            onClick: () => onCardClick(item, columnId),
+            onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onCardClick(item, columnId);
+              }
+            },
+          }
+        : {})}
+      className={cn(
+        "rounded-lg border border-border bg-card p-3 text-card-foreground shadow-2xs",
+        onCardClick && cn("cursor-pointer transition-all hover:border-primary hover:shadow-xs", FOCUS_RING)
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        {/* Not a heading: a role="button" card's children are presentational. */}
+        <p className="text-xs font-bold line-clamp-1">{item.title}</p>
+        {metricBadge ? (
+          <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-extrabold text-success">
+            {metricBadge}
+          </span>
+        ) : null}
+      </div>
+
+      {item.subtitle ? (
+        <p className="mt-1 text-[11px] text-muted-foreground line-clamp-1">{item.subtitle}</p>
+      ) : null}
+
+      {item.tag ? (
+        <div className="mt-2 flex items-center justify-between">
+          <span className="rounded bg-secondary px-1.5 py-0.5 text-[9px] font-medium text-secondary-foreground">
+            {item.tag}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function PipelineKanban({
@@ -47,23 +134,6 @@ export function PipelineKanban({
   className,
   ...props
 }: PipelineKanbanProps) {
-  const getHeaderTone = (tone?: string) => {
-    switch (tone) {
-      case "emerald":
-        return "border-emerald-500 text-emerald-700 dark:text-emerald-300";
-      case "amber":
-        return "border-amber-500 text-amber-700 dark:text-amber-300";
-      case "rose":
-        return "border-rose-500 text-rose-700 dark:text-rose-300";
-      case "purple":
-        return "border-purple-500 text-purple-700 dark:text-purple-300";
-      case "indigo":
-        return "border-indigo-500 text-indigo-700 dark:text-indigo-300";
-      default:
-        return "border-slate-400 text-slate-700 dark:text-slate-300";
-    }
-  };
-
   return (
     <div
       className={cn("flex gap-4 overflow-x-auto pb-4 custom-scrollbar", className)}
@@ -76,10 +146,10 @@ export function PipelineKanban({
         return (
           <div
             key={col.id}
-            className="flex flex-col min-w-[280px] max-w-[320px] shrink-0 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/40"
+            className="flex flex-col min-w-[280px] max-w-[320px] shrink-0 rounded-xl border border-border bg-muted/40 p-3"
           >
             {/* Column Header */}
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-200/60 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-border">
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
@@ -89,7 +159,7 @@ export function PipelineKanban({
                 >
                   {col.title}
                 </span>
-                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-secondary-foreground">
                   {displayCount}
                 </span>
               </div>
@@ -97,73 +167,26 @@ export function PipelineKanban({
                 <button
                   type="button"
                   onClick={() => onAddCard(col.id)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className={cn(
+                    // 44x44 touch target on small screens, 32x32 from sm up (WCAG 2.5.8 needs 24x24).
+                    "inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-abeta-accent-hover hover:text-abeta-accent-hover-foreground",
+                    FOCUS_RING
+                  )}
                   aria-label={`Add item to ${col.title}`}
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
 
             {/* Cards Stack */}
             <div className="space-y-2.5 flex-1 min-h-32">
-              {col.items.map((item) => {
-                const metricBadge = item.scoreLabel ?? (item.score !== undefined ? `${item.score}%` : null);
-
-                return (
-                  <div
-                    key={item.id}
-                    // Cards are interactive only when a click handler is given;
-                    // otherwise they are plain content and stay out of the tab order.
-                    {...(onCardClick
-                      ? {
-                          role: "button",
-                          tabIndex: 0,
-                          onClick: () => onCardClick(item, col.id),
-                          onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onCardClick(item, col.id);
-                            }
-                          },
-                        }
-                      : {})}
-                    className={cn(
-                      "rounded-lg border border-slate-200/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900",
-                      onCardClick &&
-                        "cursor-pointer transition-all hover:border-indigo-400 hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h5 className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                        {item.title}
-                      </h5>
-                      {metricBadge ? (
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          {metricBadge}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {item.subtitle ? (
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                        {item.subtitle}
-                      </p>
-                    ) : null}
-
-                    {item.tag ? (
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {item.tag}
-                        </span>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+              {col.items.map((item) => (
+                <KanbanCard key={item.id} item={item} columnId={col.id} onCardClick={onCardClick} />
+              ))}
 
               {col.items.length === 0 && (
-                <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 dark:border-slate-800">
+                <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-border text-center text-xs text-muted-foreground">
                   {colEmptyMessage}
                 </div>
               )}
