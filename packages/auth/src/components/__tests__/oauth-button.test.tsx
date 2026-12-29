@@ -276,7 +276,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
           });
           expect(await screen.findByRole('alert')).toHaveTextContent(/sign-in could not start/i);
           expect(capturedRejections).toHaveLength(0);
-                    expect(errorSpy).not.toHaveBeenCalled();
+          expect(errorSpy).not.toHaveBeenCalled();
         } finally {
           realProcess.off('unhandledRejection', onUnhandledRejection);
         }
@@ -358,7 +358,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
             });
             expect(await screen.findByRole('alert')).toHaveTextContent(/sign-in could not start/i);
             expect(capturedRejections).toHaveLength(0);
-                        expect(errorSpy, `${label}: catch logging`).not.toHaveBeenCalled();
+            expect(errorSpy, `${label}: catch logging`).not.toHaveBeenCalled();
           } finally {
             realProcess.off('unhandledRejection', onUnhandledRejection);
           }
@@ -406,7 +406,7 @@ describe('OAuthButton & OAuthButtonGroup', () => {
         expect(capturedRejections).toHaveLength(0);
 
         expect(signInSpy).toHaveBeenCalledTimes(1);
-                expect(debugSpy).toHaveBeenCalledWith(
+        expect(debugSpy).toHaveBeenCalledWith(
           '[OAuthButtonGroup] Generated verified state nonce for provider: google'
         );
         expect(errorSpy).toHaveBeenCalledWith(
