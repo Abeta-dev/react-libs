@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PipelineKanban, KanbanColumn } from "../pipeline-kanban";
+import { PipelineKanban as ScopedPipelineKanban } from "../../../../../packages/ui/src/data-display/pipeline-kanban";
 
 describe("PipelineKanban", () => {
   const columns: KanbanColumn[] = [
@@ -72,5 +73,11 @@ describe("PipelineKanban", () => {
     render(<PipelineKanban columns={emptyCol} />);
 
     expect(screen.getByText("No tasks finished yet")).toBeInTheDocument();
+  });
+  it("is the @abeta.dev/ui component, so cards are plain content without a click handler", () => {
+    expect(PipelineKanban).toBe(ScopedPipelineKanban);
+    render(<PipelineKanban columns={columns} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText("Aarav Sharma").closest("[tabindex]")).toBeNull();
   });
 });

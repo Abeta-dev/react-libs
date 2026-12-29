@@ -63,8 +63,49 @@ export const AuthCard: React.FC<AuthCardProps> = ({
   const signInPanelId = `${baseId}-panel-signin`;
   const signUpPanelId = `${baseId}-panel-signup`;
 
+  // OAuth failures that AuthProvider did not record (for example an adapter
+  // without signInWithOAuth). Failures it did record already show in the
+  // form's alert, so this banner only shows when the context has no error.
+  const [oauthError, setOauthError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (auth?.error && oauthError !== null) {
+      setOauthError(null);
+    }
+  }, [auth?.error, oauthError]);
+
+  React.useEffect(() => {
+    setOauthError(null);
+  }, [currentMode]);
+
+  const clearOAuthError = React.useCallback(() => {
+    setOauthError(null);
+  }, []);
+
+  const handleOAuthError = (err: unknown, provider: OAuthProvider) => {
+    const error = err instanceof Error ? err : new Error(`Failed to sign in with ${provider}`);
+    setOauthError(error.message);
+    onError?.(error);
+  };
+
+  const handleLoginSuccess = (session: AuthSession) => {
+    setOauthError(null);
+    (loginProps?.onSuccess ?? onSuccess)?.(session);
+  };
+
+  const handleSignUpSuccess = (session: AuthSession) => {
+    setOauthError(null);
+    (signUpProps?.onSuccess ?? onSuccess)?.(session);
+  };
+
+  const handleOtpSuccess = (session: AuthSession) => {
+    setOauthError(null);
+    onSuccess?.(session);
+  };
+
   const setMode = (newMode: AuthCardMode) => {
     auth?.clearError?.();
+    setOauthError(null);
     setInternalMode(newMode);
     onModeChange?.(newMode);
   };
@@ -198,7 +239,14 @@ export const AuthCard: React.FC<AuthCardProps> = ({
             layout="stack"
             variant="outline"
             debounceSec={debounceSec}
+            onProviderClick={() => setOauthError(null)}
+            onError={handleOAuthError}
           />
+          {oauthError && !auth?.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {oauthError}
+            </p>
+          )}
 
           <div className="relative flex items-center justify-center">
             <div className="absolute inset-0 flex items-center">
@@ -217,14 +265,16 @@ export const AuthCard: React.FC<AuthCardProps> = ({
           id={signInPanelId}
           role="tabpanel"
           aria-labelledby={signInTabId}
+          onChangeCapture={clearOAuthError}
+          onSubmitCapture={clearOAuthError}
         >
           <LoginForm
-            onSuccess={onSuccess}
             onError={onError}
             onForgotPasswordClick={() => setMode('forgotPassword')}
             onSignUpClick={() => setMode('signUp')}
             debounceSec={debounceSec}
             {...loginProps}
+            onSuccess={handleLoginSuccess}
           />
         </div>
       )}
@@ -234,13 +284,15 @@ export const AuthCard: React.FC<AuthCardProps> = ({
           id={signUpPanelId}
           role="tabpanel"
           aria-labelledby={signUpTabId}
+          onChangeCapture={clearOAuthError}
+          onSubmitCapture={clearOAuthError}
         >
           <SignUpForm
-            onSuccess={onSuccess}
             onError={onError}
             onSignInClick={() => setMode('signIn')}
             debounceSec={debounceSec}
             {...signUpProps}
+            onSuccess={handleSignUpSuccess}
           />
         </div>
       )}
@@ -257,7 +309,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({
       {currentMode === 'otp' && (
         <OtpForm
           email={otpEmail}
-          onSuccess={onSuccess}
+          onSuccess={handleOtpSuccess}
           onError={onError}
           debounceSec={debounceSec}
         />

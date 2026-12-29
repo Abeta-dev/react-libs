@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1923,
-    "edges": 3052,
+    "nodes": 1926,
+    "edges": 3055,
     "ragChunks": 164,
     "deprecations": 7,
     "adrs": 7,
@@ -13821,7 +13821,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 128
+      "symbolCount": 131
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -14052,6 +14052,15 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:CapabilityDescriptor",
       "type": "Symbol",
       "name": "CapabilityDescriptor",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:ConsumedOAuthData",
+      "type": "Symbol",
+      "name": "ConsumedOAuthData",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -14520,6 +14529,24 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:VerifyOtpParams",
       "type": "Symbol",
       "name": "VerifyOtpParams",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:clearStoredOAuthData",
+      "type": "Symbol",
+      "name": "clearStoredOAuthData",
+      "package": "@abeta.dev/auth",
+      "importPath": "@abeta.dev/auth",
+      "runtime": "client",
+      "rscSafe": false
+    },
+    {
+      "id": "urn:abeta:symbol:@abeta.dev/auth:consumeStoredOAuthData",
+      "type": "Symbol",
+      "name": "consumeStoredOAuthData",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -29867,7 +29894,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/ui",
       "target": "urn:abeta:pkg:@abeta.dev/core",
       "relation": "requires_peer",
-      "range": ">=0.42.0 <1.0.0"
+      "range": ">=0.42.0 <0.43.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-ui",
@@ -30376,7 +30403,7 @@
       "source": "urn:abeta:pkg:@abeta.dev/india",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "optional_peer",
-      "range": ">=0.42.0 <1.0.0"
+      "range": ">=0.42.0 <0.43.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-india",
@@ -30508,13 +30535,13 @@
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/core",
       "relation": "requires_peer",
-      "range": ">=0.42.0 <1.0.0"
+      "range": ">=0.42.0 <0.43.0"
     },
     {
       "source": "urn:abeta:pkg:@abeta.dev/talent",
       "target": "urn:abeta:pkg:@abeta.dev/ui",
       "relation": "requires_peer",
-      "range": ">=0.42.0 <1.0.0"
+      "range": ">=0.42.0 <0.43.0"
     },
     {
       "source": "urn:abeta:skill:react-libs-talent",
@@ -30660,6 +30687,11 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:CapabilityDescriptor",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:ConsumedOAuthData",
       "relation": "exports_symbol"
     },
     {
@@ -30920,6 +30952,16 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:VerifyOtpParams",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:clearStoredOAuthData",
+      "relation": "exports_symbol"
+    },
+    {
+      "source": "urn:abeta:subpath:@abeta.dev/auth",
+      "target": "urn:abeta:symbol:@abeta.dev/auth:consumeStoredOAuthData",
       "relation": "exports_symbol"
     },
     {

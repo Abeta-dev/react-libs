@@ -834,7 +834,7 @@
       "peerDependencies": [
         {
           "name": "@abeta.dev/core",
-          "range": ">=0.42.0 <1.0.0",
+          "range": ">=0.42.0 <0.43.0",
           "optional": false
         },
         {
@@ -4638,7 +4638,7 @@
       "peerDependencies": [
         {
           "name": "@abeta.dev/ui",
-          "range": ">=0.42.0 <1.0.0",
+          "range": ">=0.42.0 <0.43.0",
           "optional": true
         },
         {
@@ -4826,12 +4826,12 @@
       "peerDependencies": [
         {
           "name": "@abeta.dev/core",
-          "range": ">=0.42.0 <1.0.0",
+          "range": ">=0.42.0 <0.43.0",
           "optional": false
         },
         {
           "name": "@abeta.dev/ui",
-          "range": ">=0.42.0 <1.0.0",
+          "range": ">=0.42.0 <0.43.0",
           "optional": false
         },
         {
@@ -4936,7 +4936,7 @@
           "runtime": "client",
           "useClientRequired": true,
           "rscSafe": false,
-          "symbolCount": 128,
+          "symbolCount": 131,
           "symbols": [
             "AccessSessionPersistence",
             "ActivationInspection",
@@ -4970,6 +4970,7 @@
             "AuthenticatedFetchOptions",
             "CapabilityDescriptor",
             "ClickBackpressureOptions",
+            "ConsumedOAuthData",
             "CsrfProvider",
             "DEFAULT_MOCK_PASSWORD",
             "EyeIcon",
@@ -5041,6 +5042,8 @@
             "TokenStorage",
             "UseClickBackpressureResult",
             "VerifyOtpParams",
+            "clearStoredOAuthData",
+            "consumeStoredOAuthData",
             "createAuthenticatedFetch",
             "createOAuthStateStore",
             "createPermissionEvaluator",

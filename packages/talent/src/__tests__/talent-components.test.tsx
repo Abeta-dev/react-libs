@@ -2,6 +2,7 @@ import * as React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import axe from "axe-core";
+import { PipelineKanban as UiPipelineKanban } from "@abeta.dev/ui/pipeline-kanban";
 import {
   MatchScoreGauge,
   SalaryRangeDisplay,
@@ -327,6 +328,16 @@ describe("@abeta.dev/talent component suite", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add item to Offer" }));
       expect(onAddCard).toHaveBeenCalledWith("offer");
 
+      expect((await axe.run(container)).violations).toEqual([]);
+    });
+
+    it("re-exports the @abeta.dev/ui component: cards are plain content without onCardClick", async () => {
+      expect(PipelineKanban).toBe(UiPipelineKanban);
+      const { container } = render(
+        <PipelineKanban columns={[{ id: "s", title: "Screening", items: [{ id: "c", title: "Riya Patel" }] }]} />
+      );
+      expect(screen.queryAllByRole("button")).toHaveLength(0);
+      expect(screen.getByText("Riya Patel").closest("[tabindex]")).toBeNull();
       expect((await axe.run(container)).violations).toEqual([]);
     });
   });

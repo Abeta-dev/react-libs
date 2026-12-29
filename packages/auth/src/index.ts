@@ -144,7 +144,13 @@ export { SpinnerIcon } from './icons/spinner-icon';
 
 // UI Components
 export { OAuthButton, type OAuthButtonProps } from './components/oauth-button';
-export { OAuthButtonGroup, type OAuthButtonGroupProps } from './components/oauth-button-group';
+export {
+  OAuthButtonGroup,
+  type OAuthButtonGroupProps,
+  clearStoredOAuthData,
+  consumeStoredOAuthData,
+  type ConsumedOAuthData,
+} from './components/oauth-button-group';
 export { LoginForm, type LoginFormProps } from './components/login-form';
 export { SignUpForm, type SignUpFormProps } from './components/signup-form';
 export { ForgotPasswordForm, type ForgotPasswordFormProps } from './components/forgot-password-form';
