@@ -163,6 +163,33 @@ export class SessionManager {
     }
   }
 
+  /**
+   * Removes the anonymous ID, session ID and last-active time from storage and
+   * replaces them (and the page ID) in memory, as when consent is revoked, so
+   * events sent after consent is granted again share no identifier with those
+   * sent before. Nothing is written back until storage is allowed again.
+   */
+  public clearStorage(): void {
+    this.userId = undefined;
+    this.anonymousId = generateUUID();
+    this.sessionId = generateUUID();
+    this.activePageId = generateUUID();
+    this.storageInitialized = false;
+    this.componentInteractionCounts.clear();
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage?.removeItem(`${this.prefix}_anon_id`);
+    } catch {
+      // Safe swallow
+    }
+    try {
+      window.sessionStorage?.removeItem(`${this.prefix}_session_id`);
+      window.sessionStorage?.removeItem(`${this.prefix}_last_active`);
+    } catch {
+      // Safe swallow
+    }
+  }
+
   public incrementComponentInteraction(componentId: string): number {
     const count = (this.componentInteractionCounts.get(componentId) ?? 0) + 1;
     this.componentInteractionCounts.set(componentId, count);

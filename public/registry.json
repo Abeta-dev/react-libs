@@ -5777,7 +5777,7 @@
           "runtime": "rsc-universal",
           "useClientRequired": false,
           "rscSafe": true,
-          "symbolCount": 26,
+          "symbolCount": 31,
           "symbols": [
             "AnalyticsAdapter",
             "AnalyticsConfig",
@@ -5793,8 +5793,11 @@
             "DomTrackerOptions",
             "GoogleAnalyticsAdapter",
             "GoogleAnalyticsAdapterOptions",
+            "GoogleConsentState",
+            "GoogleConsentStatus",
             "HttpAdapter",
             "HttpAdapterOptions",
+            "LoadGtagScriptOptions",
             "MAX_KEEPALIVE_BYTES",
             "MixpanelAdapter",
             "MixpanelAdapterOptions",
@@ -5804,6 +5807,8 @@
             "generateUUID",
             "getAnalyticsEngine",
             "initAnalytics",
+            "isValidGtagMeasurementId",
+            "loadGtagScript",
             "safeParseMetadata"
           ]
         },

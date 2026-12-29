@@ -24,6 +24,9 @@ import { initAnalytics, ConsoleAdapter, HttpAdapter } from "@abeta.dev/analytics
 
 const analytics = initAnalytics({
   appId: "vendor-portal",
+  // Server-side, first-party events with no browser storage need no consent
+  // prompt, so opt out of the default consent gate explicitly.
+  consentRequired: false,
   adapters: [
     new ConsoleAdapter(),
     new HttpAdapter({ endpoint: "https://telemetry.example.com/events" }),
@@ -48,17 +51,38 @@ import { ConsoleAdapter } from "@abeta.dev/analytics";
 function CheckoutButton() {
   const { track } = useAnalytics();
   return (
-    <button onClick={() => track("checkout_submitted", { channel: "upi" })}>
+    <button type="button" onClick={() => track("checkout_submitted", { channel: "upi" })}>
       Pay via UPI
     </button>
   );
 }
 
+// Nothing is tracked until the user agrees (consentRequired defaults to true).
+function ConsentBanner() {
+  const { consentGranted, setConsent } = useAnalytics();
+  if (consentGranted) return null;
+  return (
+    <div role="dialog" aria-label="Analytics consent">
+      <button type="button" onClick={() => setConsent(true)}>Allow analytics</button>
+      <button type="button" onClick={() => setConsent(false)}>Decline</button>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <AnalyticsProvider config={{ appId: "vendor-portal", adapters: [new ConsoleAdapter()] }}>
-      <PageViewTracker route="/checkout" title="Vendor Checkout" />
-      <TrackArea name="checkout_panel">
+    <AnalyticsProvider
+      config={{
+        appId: "vendor-portal",
+        adapters: [new ConsoleAdapter()],
+        // Remember the choice so returning visitors aren't asked again.
+        consentStorageKey: "vendor_portal_analytics_consent",
+        autoTrackPages: false, // Managed explicitly via <PageViewTracker />
+      }}
+    >
+      <ConsentBanner />
+      <PageViewTracker path="/checkout" pageTitle="Vendor Checkout" />
+      <TrackArea area="checkout_panel">
         <CheckoutButton />
         {children}
       </TrackArea>
@@ -91,7 +115,7 @@ watchdog.recordApiRequest({ url: "/api/v1/items", method: "GET" });
 
 ## Field Observability Primitives
 
-- **Consent Gate & Adapter Sync:** `createConsentController({ storageKey, respectDoNotTrack })` (honoring DNT & Global Privacy Control) and `consentRequired` / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, `engine.subscribeConsent(...)`, and reactive `useAnalytics().consentGranted` / `hasConsent()` / `setConsent(true)`). Zero storage writes, DOM mutations, adapter `onInit`, or queue flushes occur before opt-in, revoking consent clears buffered queues immediately, and `engine.setConsent(granted)` automatically invokes `adapter.setConsent?.(granted)` (e.g. GA4 Consent Mode v2 on `GoogleAnalyticsAdapter` and `setAnalyticsCollectionEnabled` on zero-dependency `FirebaseAnalyticsAdapter`). Use consent-gated, SSR-safe `loadGtagScript("G-...", { consentGranted })` to inject and deduplicate `gtag.js`. The loader always sets the Consent Mode v2 default to `"denied"` for every signal; pass `consentGranted: true` only after the user has opted in (it then sends a granted `update`), or call `setConsent(true)` later.
+- **Consent Gate & Adapter Sync:** `createConsentController({ storageKey, respectDoNotTrack })` (honoring DNT & Global Privacy Control) and `consentRequired` (on by default: nothing is tracked until `setConsent(true)`; pass `consentRequired: false` only where no consent is needed) / `consentStorageKey` (persists the user's choice in `localStorage` so a returning visitor who opted in is not asked again; a stored choice wins over `initialConsent` and `consentRequired: false`, because it is the user's own decision) / `initialConsent` / `respectDoNotTrack` on `AnalyticsConfig` (`engine.hasConsent()`, `engine.setConsent(true)`, `engine.subscribeConsent(...)`, and reactive `useAnalytics().consentGranted` / `hasConsent()` / `setConsent(true)`). Zero storage writes, DOM mutations, adapter `onInit`, or queue flushes occur before opt-in, revoking consent clears buffered queues immediately, and `engine.setConsent(granted)` automatically invokes `adapter.setConsent?.(granted)` (e.g. GA4 Consent Mode v2 on `GoogleAnalyticsAdapter` and `setAnalyticsCollectionEnabled` on zero-dependency `FirebaseAnalyticsAdapter`). Use consent-gated, SSR-safe `loadGtagScript("G-...", { consentGranted })` to inject and deduplicate `gtag.js`. The loader always sets the Consent Mode v2 default to `"denied"` for every signal; pass `consentGranted: true` only after the user has opted in (it then sends a granted `update`), or call `setConsent(true)` later.
 - **Typed Event Taxonomy:** `defineAnalyticsTaxonomy({ ... })` (validates canonical `snake_case` `<= 40` chars, returns frozen catalog) + `TaxonomyEventName<T>` + best-effort `createTypedTracker(sink)`.
 - **Zero-Dependency Core Web Vitals:** `WEB_VITAL_THRESHOLDS`, `rateWebVital(name, value)`, `observeWebVitals(onMetric)` (native `PerformanceObserver`, SSR-safe), and `createWebVitalsAnalyticsReporter(sink)` (compatible with both `observeWebVitals` and Next.js `useReportWebVitals`).
 - **Error Boundary Bridge:** `createErrorBoundaryReporter(sink, { area, scrubSecrets })` reuses secret/PII scrubbing across both `track` and `captureError` sinks without throwing.

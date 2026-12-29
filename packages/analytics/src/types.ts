@@ -58,11 +58,31 @@ export interface AnalyticsConfig {
    */
   patchHistory?: boolean | undefined;
   maskPatterns?: RegExp[] | undefined;
-  /** When `true`, blocks event enqueueing, `identify`, and auto DOM/page capture until consent is granted (default: `false`). */
+  /**
+   * Blocks event enqueueing, `identify`, and auto DOM/page capture until consent is granted (default: `true`).
+   * Set `false` only where no consent is needed (for example first-party, strictly necessary measurement);
+   * tracking then starts immediately unless a choice stored under `consentStorageKey` is `"denied"`,
+   * `respectDoNotTrack` sees Do Not Track / Global Privacy Control, or `initialConsent` is `false`.
+   */
   consentRequired?: boolean | undefined;
-  /** Initial consent decision when `consentRequired` is `true` (default: `false`). */
+  /**
+   * Initial consent decision (default: `false` while `consentRequired` is on, `true` when it is `false`).
+   * Used only when no choice is stored under `consentStorageKey` and `respectDoNotTrack` does not deny consent.
+   */
   initialConsent?: boolean | undefined;
-  /** Respect browser Do Not Track (`navigator.doNotTrack === "1"`) when resolving initial consent (default: `false`). */
+  /**
+   * Optional `localStorage` key that persists the user's `setConsent` choice across page loads, so a
+   * returning visitor who already opted in is tracked without asking again (default: not persisted).
+   * A stored choice wins over `respectDoNotTrack`, `initialConsent` and `consentRequired: false`, because
+   * it is the user's own decision. `setConsent(false)` stops DOM and page tracking (restoring any patched
+   * `history` methods), clears queued events and removes the stored anonymous/session identifiers.
+   */
+  consentStorageKey?: string | undefined;
+  /**
+   * Respect browser Do Not Track (`navigator.doNotTrack === "1"`) and Global Privacy Control when resolving
+   * initial consent (default: `false`). When on, DNT/GPC denies consent even with `initialConsent: true`;
+   * only a choice already stored under `consentStorageKey` overrides it.
+   */
   respectDoNotTrack?: boolean | undefined;
   onError?: ((error: unknown) => void) | undefined;
 }

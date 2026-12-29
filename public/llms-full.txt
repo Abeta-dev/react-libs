@@ -839,8 +839,11 @@ const isDev =
   Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
   (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
+// Consent is required by default: nothing is queued until setConsent(true).
 const engine = initAnalytics({
   appId: "vendor_portal",
+  consentStorageKey: "vendor_portal_consent", // remember the choice across visits
+  autoTrackPages: false, // Managed explicitly via <PageViewTracker />
   adapters: [
     new HttpAdapter({ endpoint: "/api/telemetry" }),
     ...(isDev ? [new ConsoleAdapter()] : []),
@@ -848,6 +851,12 @@ const engine = initAnalytics({
   batchSize: 10,
   flushIntervalMs: 5000,
 });
+
+function ConsentBanner() {
+  const { consentGranted, setConsent } = useAnalytics();
+  if (consentGranted) return null;
+  return <button type="button" onClick={() => setConsent(true)}>Allow analytics</button>;
+}
 
 function ApproveButton({ poId }: { poId: string }) {
   const { track } = useAnalytics();
@@ -861,6 +870,7 @@ function ApproveButton({ poId }: { poId: string }) {
 export function AnalyticsRoot({ children }: { children: React.ReactNode }) {
   return (
     <AnalyticsProvider engine={engine}>
+      <ConsentBanner />
       <PageViewTracker />
       <TrackArea journey="procurement">{children}</TrackArea>
       <ApproveButton poId="PO-4821" />

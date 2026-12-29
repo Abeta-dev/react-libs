@@ -111,6 +111,7 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   private originalPushState?: (typeof history.pushState) | undefined;
   private originalReplaceState?: (typeof history.replaceState) | undefined;
   private popStateListener?: (() => void) | undefined;
+  private pageTrackingActive = false;
   private initializedAdapters = new WeakSet<AnalyticsAdapter>();
   private explicitConsentDecision: boolean | null = null;
   private isInitialized = false;
@@ -118,12 +119,15 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   constructor(config: AnalyticsConfig = {}) {
     const adapters = config.adapters ? [...config.adapters] : [];
     this.config = { ...config, adapters };
-    const consentRequired = config.consentRequired === true;
+    // Consent is required unless the caller opts out explicitly, so nothing is
+    // tracked, identified or auto-captured before the user has made a choice.
+    const consentRequired = config.consentRequired !== false;
     this.consentController = createConsentController({
       initialConsent: consentRequired
         ? (config.initialConsent ?? false)
         : (config.initialConsent ?? true),
       respectDoNotTrack: config.respectDoNotTrack,
+      storageKey: config.consentStorageKey,
     });
     this.globalMetadata = { ...(config.globalMetadata || {}) };
 
@@ -152,17 +156,24 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
         maskPatterns: config.maskPatterns,
         captureElementText: config.captureElementText,
       });
-      if (this.hasConsent()) {
-        this.domTracker.start();
-      }
-    }
-
-    if (config.autoTrackPages !== false) {
-      this.setupPageTracking();
     }
 
     if (this.hasConsent()) {
+      // Consent already granted at startup (a choice restored from
+      // consentStorageKey, initialConsent: true, or consentRequired: false).
+      // Same order as setConsent(true): adapters are initialised and told about
+      // consent before any event can reach them, so GA4 Consent Mode leaves its
+      // "denied" default (and Firebase enables collection) before the landing
+      // page_view, and adapters added later get the same decision.
       this.initializePendingAdapters();
+      this.explicitConsentDecision = true;
+      this.notifyAdaptersConsent(true);
+      this.domTracker?.start();
+      // Page tracking patches history and listens for navigation, so it starts
+      // only once consent is granted (here, or later in setConsent(true)).
+      if (config.autoTrackPages !== false) {
+        this.setupPageTracking();
+      }
     }
 
     this.isInitialized = true;
@@ -212,7 +223,9 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   }
 
   private setupPageTracking(): void {
+    if (this.pageTrackingActive) return;
     if (typeof window === "undefined" || !window.history) return;
+    this.pageTrackingActive = true;
 
     // Track initial page view on load
     this.trackPageView();
@@ -241,6 +254,25 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
       this.trackPageView();
     };
     window.addEventListener("popstate", this.popStateListener);
+  }
+
+  private teardownPageTracking(): void {
+    this.pageTrackingActive = false;
+    if (typeof window === "undefined") return;
+    if (window.history) {
+      if (this.originalPushState) {
+        window.history.pushState = this.originalPushState;
+        this.originalPushState = undefined;
+      }
+      if (this.originalReplaceState) {
+        window.history.replaceState = this.originalReplaceState;
+        this.originalReplaceState = undefined;
+      }
+    }
+    if (this.popStateListener) {
+      window.removeEventListener("popstate", this.popStateListener);
+      this.popStateListener = undefined;
+    }
   }
 
   private handleDomInteraction(
@@ -295,10 +327,17 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
         this.domTracker?.start();
       }
       this.notifyAdaptersConsent(true);
+      // Starts history/popstate tracking and records the current page view.
+      if (this.config.autoTrackPages !== false) {
+        this.setupPageTracking();
+      }
       return;
     }
     this.domTracker?.stop();
+    this.teardownPageTracking();
     this.queue.clear();
+    // Revoking consent also forgets the identifiers written while it was granted.
+    this.sessionManager.clearStorage();
     this.notifyAdaptersConsent(false);
   }
 
@@ -398,6 +437,9 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
   public logout(): void {
     if (!this.hasConsent()) {
       this.sessionManager.clearUserId();
+      // Adapters set up while consent was granted may still hold the user's
+      // identity in their SDKs, so reset them even without consent now.
+      this.resetInitializedAdapters();
       return;
     }
 
@@ -405,19 +447,25 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
     this.queue.flush().catch((err) => this.config.onError?.(err));
 
     this.sessionManager.clearUserId();
+    this.resetAdapters(() => true);
+  }
 
-    // Reset adapters
-    if (this.config.adapters) {
-      this.config.adapters.forEach((adapter) => {
-        try {
-          const res = adapter.reset?.();
-          if (res instanceof Promise) {
-            res.catch((err) => this.config.onError?.(err));
-          }
-        } catch (err) {
-          this.config.onError?.(err);
+  private resetInitializedAdapters(): void {
+    this.resetAdapters((adapter) => this.initializedAdapters.has(adapter));
+  }
+
+  private resetAdapters(include: (adapter: AnalyticsAdapter) => boolean): void {
+    if (!this.config.adapters) return;
+    for (const adapter of this.config.adapters) {
+      if (!include(adapter)) continue;
+      try {
+        const res = adapter.reset?.();
+        if (res instanceof Promise) {
+          res.catch((err) => this.config.onError?.(err));
         }
-      });
+      } catch (err) {
+        this.config.onError?.(err);
+      }
     }
   }
 
@@ -472,23 +520,7 @@ export class AnalyticsEngine implements AnalyticsEngineLike {
     if (!this.isInitialized) return;
     this.domTracker?.stop();
     this.queue.destroy();
-
-    if (typeof window !== "undefined") {
-      if (window.history) {
-        if (this.originalPushState) {
-          window.history.pushState = this.originalPushState;
-          this.originalPushState = undefined;
-        }
-        if (this.originalReplaceState) {
-          window.history.replaceState = this.originalReplaceState;
-          this.originalReplaceState = undefined;
-        }
-      }
-      if (this.popStateListener) {
-        window.removeEventListener("popstate", this.popStateListener);
-        this.popStateListener = undefined;
-      }
-    }
+    this.teardownPageTracking();
     this.isInitialized = false;
     if (globalAnalyticsEngine === this) {
       globalAnalyticsEngine = null;

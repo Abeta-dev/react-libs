@@ -100,8 +100,9 @@ function notifyListeners(
 export function createConsentController(
   options: ConsentControllerOptions = {}
 ): ConsentController {
-  const storageKey = options.storageKey;
-  let state: ConsentState = resolveInitialConsentState(options);
+  // A blank key would persist decisions under an empty name; treat it as unset.
+  const storageKey = options.storageKey?.trim() || undefined;
+  let state: ConsentState = resolveInitialConsentState({ ...options, storageKey });
   const listeners = new Set<ConsentListener>();
 
   return {
