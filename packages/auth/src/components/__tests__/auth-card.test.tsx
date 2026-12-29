@@ -127,4 +127,78 @@ describe('AuthCard', () => {
     expect(alerts[0]).toHaveTextContent(/not supported/i);
     expect(onError).toHaveBeenCalledTimes(1);
   });
+
+  it('does not resurrect the OAuth alert when typing in email or submitting invalid email after OAuth rejection', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    vi.spyOn(adapter, 'signInWithOAuth').mockRejectedValue(new Error('Provider unavailable'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <AuthProvider adapter={adapter}>
+        <AuthCard debounceSec={false} />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Provider unavailable');
+
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'not-an-email' } });
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(/valid email address/i);
+    expect(alerts[0]).not.toHaveTextContent('Provider unavailable');
+  });
+
+  it('clears unsupported-adapter OAuth alert when interacting with or submitting the email form', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    Object.defineProperty(adapter, 'signInWithOAuth', { value: undefined });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <AuthProvider adapter={adapter}>
+        <AuthCard debounceSec={false} />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not supported/i);
+
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'bad-email' } });
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not supported/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(/valid email address/i);
+    expect(alerts[0]).not.toHaveTextContent(/not supported/i);
+  });
+
+  it('clears oauthError when the controlled mode prop changes', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    Object.defineProperty(adapter, 'signInWithOAuth', { value: undefined });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { rerender } = render(
+      <AuthProvider adapter={adapter}>
+        <AuthCard mode="signIn" debounceSec={false} />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not supported/i);
+
+    rerender(
+      <AuthProvider adapter={adapter}>
+        <AuthCard mode="signUp" debounceSec={false} />
+      </AuthProvider>
+    );
+
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
 });
