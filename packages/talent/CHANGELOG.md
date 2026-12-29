@@ -5,13 +5,13 @@ All notable changes to `@abeta.dev/talent` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.43.0] - 2026-12-29
 
 ### Fixed
 - `PipelineKanban`, `PipelineKanbanProps`, `KanbanCardItem` and `KanbanColumn` are now re-exported from `@abeta.dev/ui/pipeline-kanban` instead of a copy, so talent gets the same accessibility fixes: cards are buttons only when `onCardClick` is passed, a 44px Add button, passing-contrast text, no heading inside a clickable card, and forced-colors focus rings. The API is unchanged. If you scan per leaf with Tailwind CSS v4 `@source`, add `@source "../node_modules/@abeta.dev/ui/dist/leaves/pipeline-kanban";` next to `@source "../node_modules/@abeta.dev/talent/dist";`, because the board's classes now ship in that ui leaf.
 
 ### Changed
-- Internal `@abeta.dev/core` and `@abeta.dev/ui` peer and dev ranges are now `>=0.42.0 <0.43.0`, because any 0.x minor may break.
+- Internal `@abeta.dev/core` and `@abeta.dev/ui` peer and dev ranges are capped at the next 0.x minor (`>=0.43.0 <0.44.0` for `0.43.0`, because any 0.x minor may break), and starter examples are updated to `^0.43.0`.
 
 ## [0.42.0] - 2026-12-28
 

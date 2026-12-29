@@ -10,10 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@abeta.dev/core": "^0.42.0",
-    "@abeta.dev/india": "^0.42.0",
-    "@abeta.dev/talent": "^0.42.0",
-    "@abeta.dev/ui": "^0.42.0",
+    "@abeta.dev/core": "^0.43.0",
+    "@abeta.dev/india": "^0.43.0",
+    "@abeta.dev/talent": "^0.43.0",
+    "@abeta.dev/ui": "^0.43.0",
     "@base-ui/react": "^1.10.0",
     "lucide-react": "^0.577.0",
     "qrcode": "^1.5.4",

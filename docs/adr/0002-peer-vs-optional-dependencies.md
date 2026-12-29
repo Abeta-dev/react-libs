@@ -16,7 +16,7 @@ We establish a 3-tier dependency architecture:
      - `clsx`, `tailwind-merge` (class utility)
      - `class-variance-authority` (component variants)
 2. **Standard Peer Dependencies**:
-   - `@abeta.dev/core` (`>=0.42.0 <0.43.0`: lockstep floor capped at the next 0.x minor, which `scripts/verify-release-version.mjs` requires exactly; shared singleton for hooks/focus-trap)
+   - `@abeta.dev/core` (`>=0.43.0 <0.44.0`: lockstep floor capped at the next 0.x minor, which `scripts/verify-release-version.mjs` requires exactly; shared singleton for hooks/focus-trap)
    - `react` (`^18.2.0 || ^19.0.0`)
    - `react-dom` (`^18.2.0 || ^19.0.0`)
    - `lucide-react` (`>=0.450.0`)

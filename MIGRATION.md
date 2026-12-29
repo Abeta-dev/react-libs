@@ -29,6 +29,26 @@ This guide documents architectural evolutions, modular package adoption, and ver
 
 ---
 
+## Upgrading to v0.43.0
+
+Consent-by-default analytics, OAuth PKCE/state & error-handling hardening, `PipelineKanban` accessibility unification, and strict `0.x` minor-capped peer ranges (PRs `#125`–`#126`):
+
+1. **`@abeta.dev/analytics` & `@abeta.dev/analytics/react` (`consentRequired` Defaults to `true` — Breaking Default Change):**
+   - `AnalyticsEngine` and `AnalyticsProvider` now default `consentRequired` to `true`. Nothing is queued, identified, or written to storage, and no DOM or page capture starts until `setConsent(true)` is called.
+   - Pass `consentStorageKey` on `AnalyticsConfig` / `AnalyticsProvider` to persist the user's opt-in across visits (`localStorage`); pass `consentRequired: false` only for strictly necessary first-party or server-side pipelines that do not require user consent.
+   - Consent restored at startup runs `onInit` and `setConsent(true)` on adapters (including dynamically added ones) before recording the landing `page_view`; revoking consent removes stored anonymous/session IDs and rotates the in-memory page ID; `logout()` resets adapters even after revoke; and legacy `@abeta.dev/react-libs/analytics` session, adapters, and `TrackArea` now re-export the `@abeta.dev/analytics` implementations directly.
+2. **`@abeta.dev/auth` (`OAuthButtonGroup` State Store, `consumeStoredOAuthData` & Error Contained Handling):**
+   - `OAuthButtonGroup` now stores pending sign-ins in the canonical `createOAuthStateStore` (one `sessionStorage` record, `abeta:oauth-button-group`, keyed by CSRF state with 10-minute expiry, constant-time compare, one-shot consumption, and in-memory fallback when storage is blocked) and cleans up legacy `0.42.0` `abeta_oauth_*` keys.
+   - Use exported `consumeStoredOAuthData(state)` (`clearStoredOAuthData`, `ConsumedOAuthData`) on your OAuth callback to atomically consume `{ codeVerifier, provider }` once.
+   - Sign-in failures in `OAuthButtonGroup` render an inline `role="alert"` message or invoke `onError(error, provider)` instead of throwing unhandled rejections, while `OAuthButton`'s in-flight lock covers async PKCE generation; `AuthCard` wires `onError` cleanly so only one alert displays.
+3. **`@abeta.dev/ui` & `@abeta.dev/talent` (`PipelineKanban` Accessibility & Single-Source Re-Export):**
+   - `PipelineKanban` cards are interactive (`role="button"`, focusable, Enter/Space) only when `onCardClick` is provided; the Add button meets `44×44px` on mobile (`< sm`), text uses passing-contrast semantic tokens (`text-muted-foreground`, `border`, `card`, `muted`, `secondary`, `abeta-accent-hover`, `primary`, `success`/`warning`/`destructive`/`info`), card titles are paragraphs rather than headings inside `role="button"`, and focus rings preserve forced-colors outlines.
+   - `@abeta.dev/talent` now re-exports `PipelineKanban` from `@abeta.dev/ui/pipeline-kanban`; if using per-leaf Tailwind CSS v4 `@source` scanning, include `@source "../node_modules/@abeta.dev/ui/dist/leaves/pipeline-kanban";` alongside `@source "../node_modules/@abeta.dev/talent/dist";`.
+4. **Lockstep `0.x` Peer Caps (`>=0.43.0 <0.44.0`) & Full Package Coverage:**
+   - All internal `@abeta.dev/*` peer and dependency ranges now cap at the next `0.x` minor (`>=0.43.0 <0.44.0`), enforced exactly by `scripts/verify-release-version.mjs`, and Vitest coverage now measures every `packages/*/src` source file directly.
+
+---
+
 ## Upgrading to v0.42.0
 
 Security, privacy-default, and correctness release across `@abeta.dev/analytics`, `@abeta.dev/india`, `@abeta.dev/ui`, `@abeta.dev/talent`, `@abeta.dev/core`, and `@abeta.dev/mcp` (PRs `#115`–`#123`):

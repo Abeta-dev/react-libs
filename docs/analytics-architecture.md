@@ -1,7 +1,7 @@
 # Behavioral Analytics Layer Architecture Specification
 
 **Package**: `@abeta.dev/analytics` (`packages/analytics`, React bindings at `@abeta.dev/analytics/react`; legacy omnibus re-export preserved at `@abeta.dev/react-libs/analytics`)  
-**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`; Field Observability primitives added in `v0.40.0`; GA4 Consent Mode v2, `loadGtagScript`, and `FirebaseAnalyticsAdapter` added in `v0.41.0`; `loadGtagScript` defaults Consent Mode v2 to `"denied"` in `v0.42.0`)  
+**Status**: Shipped (`v0.22.0+`; Runtime Error Watchdog added in `v0.23.0`, hardened in `v0.24.0`; Field Observability primitives added in `v0.40.0`; GA4 Consent Mode v2, `loadGtagScript`, and `FirebaseAnalyticsAdapter` added in `v0.41.0`; `loadGtagScript` defaults Consent Mode v2 to `"denied"` in `v0.42.0`; `consentRequired` defaults to `true` with `consentStorageKey` in `v0.43.0`)  
 **Target React Version**: React 18 / React 19+  
 
 ---
