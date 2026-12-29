@@ -30,8 +30,8 @@
   },
   "stats": {
     "packages": 9,
-    "nodes": 1926,
-    "edges": 3055,
+    "nodes": 1922,
+    "edges": 3051,
     "ragChunks": 164,
     "deprecations": 7,
     "adrs": 7,
@@ -13821,7 +13821,7 @@
       "runtime": "client",
       "rscSafe": false,
       "useClientRequired": true,
-      "symbolCount": 135
+      "symbolCount": 131
     },
     {
       "id": "urn:abeta:symbol:@abeta.dev/auth:AccessSessionPersistence",
@@ -14319,24 +14319,6 @@
       "rscSafe": false
     },
     {
-      "id": "urn:abeta:symbol:@abeta.dev/auth:OAUTH_STORAGE_KEYS",
-      "type": "Symbol",
-      "name": "OAUTH_STORAGE_KEYS",
-      "package": "@abeta.dev/auth",
-      "importPath": "@abeta.dev/auth",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/auth:OAUTH_STORAGE_TTL_MS",
-      "type": "Symbol",
-      "name": "OAUTH_STORAGE_TTL_MS",
-      "package": "@abeta.dev/auth",
-      "importPath": "@abeta.dev/auth",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
       "id": "urn:abeta:symbol:@abeta.dev/auth:OAuthButton",
       "type": "Symbol",
       "name": "OAuthButton",
@@ -14646,24 +14628,6 @@
       "id": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
       "type": "Symbol",
       "name": "getImpersonationRemainingMs",
-      "package": "@abeta.dev/auth",
-      "importPath": "@abeta.dev/auth",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/auth:getStoredCodeVerifier",
-      "type": "Symbol",
-      "name": "getStoredCodeVerifier",
-      "package": "@abeta.dev/auth",
-      "importPath": "@abeta.dev/auth",
-      "runtime": "client",
-      "rscSafe": false
-    },
-    {
-      "id": "urn:abeta:symbol:@abeta.dev/auth:getStoredOAuthState",
-      "type": "Symbol",
-      "name": "getStoredOAuthState",
       "package": "@abeta.dev/auth",
       "importPath": "@abeta.dev/auth",
       "runtime": "client",
@@ -30836,16 +30800,6 @@
     },
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
-      "target": "urn:abeta:symbol:@abeta.dev/auth:OAUTH_STORAGE_KEYS",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/auth",
-      "target": "urn:abeta:symbol:@abeta.dev/auth:OAUTH_STORAGE_TTL_MS",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:OAuthButton",
       "relation": "exports_symbol"
     },
@@ -31017,16 +30971,6 @@
     {
       "source": "urn:abeta:subpath:@abeta.dev/auth",
       "target": "urn:abeta:symbol:@abeta.dev/auth:getImpersonationRemainingMs",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/auth",
-      "target": "urn:abeta:symbol:@abeta.dev/auth:getStoredCodeVerifier",
-      "relation": "exports_symbol"
-    },
-    {
-      "source": "urn:abeta:subpath:@abeta.dev/auth",
-      "target": "urn:abeta:symbol:@abeta.dev/auth:getStoredOAuthState",
       "relation": "exports_symbol"
     },
     {

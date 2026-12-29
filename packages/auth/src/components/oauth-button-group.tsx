@@ -9,39 +9,62 @@ import {
   generateCodeChallenge,
   isValidRedirectUrl,
 } from '../core/pkce';
+import { createOAuthStateStore, type OAuthStateStore } from '../core/oauth-state-store';
+import { resolveBrowserStorage } from '../core/storage-utils';
 
-export const OAUTH_STORAGE_KEYS = {
-  STATE: 'abeta_oauth_state',
-  VERIFIER: 'abeta_oauth_code_verifier',
-  PROVIDER: 'abeta_oauth_provider',
-  EXPIRES_AT: 'abeta_oauth_expires_at',
-} as const;
-
-/** How long a stored OAuth state and PKCE verifier stay valid: 10 minutes. */
-export const OAUTH_STORAGE_TTL_MS = 10 * 60 * 1000;
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
+/** What the group keeps for each pending sign-in, keyed by its CSRF state. */
+interface PendingSignIn {
+  codeVerifier: string;
+  provider: OAuthProvider;
 }
 
-function storageExpiryFromNow(): string {
-  return String(Date.now() + OAUTH_STORAGE_TTL_MS);
+/** Storage key for the group's pending sign-ins (one JSON record per tab, see `createOAuthStateStore`). */
+const BUTTON_GROUP_STORE_KEY = 'abeta:oauth-button-group';
+
+/** Keys written by 0.42.0 and earlier, removed best-effort so an old verifier does not linger. */
+const LEGACY_STORE_KEYS = [
+  'abeta_oauth_state',
+  'abeta_oauth_code_verifier',
+  'abeta_oauth_provider',
+  'abeta_oauth_expires_at',
+] as const;
+
+let pendingStore: OAuthStateStore<PendingSignIn> | null = null;
+
+/**
+ * One store per page so its in-memory fallback (private browsing, blocked
+ * storage) is shared by the buttons and the callback helpers.
+ */
+function getPendingStore(): OAuthStateStore<PendingSignIn> {
+  pendingStore ??= createOAuthStateStore<PendingSignIn>({
+    storageKey: BUTTON_GROUP_STORE_KEY,
+    // Read the clock on each call so mocked or fake clocks apply.
+    now: () => Date.now(),
+  });
+  return pendingStore;
 }
 
-/** Returns false and clears the stored data once the stored expiry has passed. */
-function storedDataIsFresh(): boolean {
-  const raw = sessionStorage.getItem(OAUTH_STORAGE_KEYS.EXPIRES_AT);
-  const expiresAt = raw === null ? Number.NaN : Number(raw);
-  if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
-    clearStoredOAuthData();
-    return false;
+function removeLegacyKeys(): void {
+  const storage = resolveBrowserStorage('sessionStorage');
+  if (storage === null) return;
+  for (const key of LEGACY_STORE_KEYS) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Best effort: the legacy keys hold nothing the store reads.
+    }
   }
-  return true;
+}
+
+function isPendingSignIn(value: unknown): value is PendingSignIn {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.codeVerifier === 'string' &&
+    record.codeVerifier.length > 0 &&
+    typeof record.provider === 'string' &&
+    record.provider.length > 0
+  );
 }
 
 function isDevRuntime(): boolean {
@@ -54,63 +77,47 @@ function isDevRuntime(): boolean {
   );
 }
 
-/** Returns the pending OAuth state, or null when none is stored or it is older than OAUTH_STORAGE_TTL_MS. */
-export function getStoredOAuthState(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return storedDataIsFresh() ? sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Returns the pending PKCE verifier, or null when none is stored or it is older than OAUTH_STORAGE_TTL_MS. */
-export function getStoredCodeVerifier(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return storedDataIsFresh() ? sessionStorage.getItem(OAUTH_STORAGE_KEYS.VERIFIER) : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface ConsumedOAuthData {
   codeVerifier: string;
-  provider: string | null;
+  provider: OAuthProvider;
 }
 
 /**
- * Checks the `state` returned to your OAuth callback against the stored one and,
- * whatever the outcome, clears the stored data so it can be used only once.
- * Returns the PKCE verifier and provider on a match, or null when the state is
- * missing, expired or different.
+ * Checks the `state` returned to your OAuth callback against the sign-ins that
+ * `OAuthButtonGroup` started in this tab. On a match it returns that sign-in's
+ * PKCE verifier and provider and deletes the record, so it can be used once.
+ * Returns null when the state is empty, unknown, expired or already used; an
+ * unknown state leaves other pending sign-ins in place. Backed by
+ * `createOAuthStateStore` (constant-time compare, 10-minute expiry, in-memory
+ * fallback when `sessionStorage` is unavailable).
  */
 export function consumeStoredOAuthData(returnedState: string): ConsumedOAuthData | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof returnedState !== 'string' || returnedState.length === 0) return null;
   try {
-    if (!storedDataIsFresh()) return null;
-    const state = sessionStorage.getItem(OAUTH_STORAGE_KEYS.STATE);
-    const codeVerifier = sessionStorage.getItem(OAUTH_STORAGE_KEYS.VERIFIER);
-    const provider = sessionStorage.getItem(OAUTH_STORAGE_KEYS.PROVIDER);
-    clearStoredOAuthData();
-    if (!state || !codeVerifier || !returnedState || !timingSafeEqual(state, returnedState)) {
-      return null;
-    }
-    return { codeVerifier, provider };
+    const result = getPendingStore().consume(returnedState);
+    if (!result.valid || !isPendingSignIn(result.payload)) return null;
+    return { codeVerifier: result.payload.codeVerifier, provider: result.payload.provider };
   } catch {
     return null;
   }
 }
 
+/** Deletes every pending sign-in that `OAuthButtonGroup` stored in this tab. */
 export function clearStoredOAuthData(): void {
-  if (typeof window === 'undefined') return;
   try {
-    sessionStorage.removeItem(OAUTH_STORAGE_KEYS.STATE);
-    sessionStorage.removeItem(OAUTH_STORAGE_KEYS.VERIFIER);
-    sessionStorage.removeItem(OAUTH_STORAGE_KEYS.PROVIDER);
-    sessionStorage.removeItem(OAUTH_STORAGE_KEYS.EXPIRES_AT);
+    getPendingStore().clear();
   } catch {
-    // Graceful error
+    // The store already fails closed; nothing else to do here.
+  }
+  removeLegacyKeys();
+}
+
+/** Drops one pending sign-in, for example after its provider call failed. */
+function discardPendingSignIn(state: string): void {
+  try {
+    getPendingStore().consume(state);
+  } catch {
+    // Best effort; the record still expires on its own.
   }
 }
 
@@ -182,17 +189,10 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     const codeChallenge =
       options?.codeChallenge ?? (await generateCodeChallenge(codeVerifier));
 
-    // Persist PKCE verifier and CSRF state in sessionStorage across full-page redirects
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem(OAUTH_STORAGE_KEYS.STATE, state);
-        sessionStorage.setItem(OAUTH_STORAGE_KEYS.VERIFIER, codeVerifier);
-        sessionStorage.setItem(OAUTH_STORAGE_KEYS.PROVIDER, provider);
-        sessionStorage.setItem(OAUTH_STORAGE_KEYS.EXPIRES_AT, storageExpiryFromNow());
-      } catch {
-        // Fallback for private browsing or strict storage policies
-      }
-    }
+    // Keep the PKCE verifier for the callback, keyed by this sign-in's CSRF state.
+    // One atomic write per sign-in; falls back to memory if storage is unavailable.
+    getPendingStore().save(state, { codeVerifier, provider });
+    removeLegacyKeys();
 
     const enhancedOptions: OAuthOptions = {
       ...options,
@@ -203,8 +203,12 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     };
 
     try {
-      await signInWithOAuth(provider, enhancedOptions);
+      const session = await signInWithOAuth(provider, enhancedOptions);
+      // A session here means the adapter finished the exchange in-page (popup
+      // flow), so the stored verifier is no longer needed.
+      if (session) discardPendingSignIn(state);
     } catch (err) {
+      discardPendingSignIn(state);
       if (isDevRuntime()) {
         console.error('[OAuthButtonGroup] OAuth sign in error:', err);
       }
@@ -221,7 +225,6 @@ export const OAuthButtonGroup: React.FC<OAuthButtonGroupProps> = ({
     try {
       await handleSignIn(provider);
     } catch (err: unknown) {
-      clearStoredOAuthData();
       if (onError) {
         try {
           onError(err, provider);

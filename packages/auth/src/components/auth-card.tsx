@@ -63,8 +63,20 @@ export const AuthCard: React.FC<AuthCardProps> = ({
   const signInPanelId = `${baseId}-panel-signin`;
   const signUpPanelId = `${baseId}-panel-signup`;
 
+  // OAuth failures that AuthProvider did not record (for example an adapter
+  // without signInWithOAuth). Failures it did record already show in the
+  // form's alert, so this banner only shows when the context has no error.
+  const [oauthError, setOauthError] = React.useState<string | null>(null);
+
+  const handleOAuthError = (err: unknown, provider: OAuthProvider) => {
+    const error = err instanceof Error ? err : new Error(`Failed to sign in with ${provider}`);
+    setOauthError(error.message);
+    onError?.(error);
+  };
+
   const setMode = (newMode: AuthCardMode) => {
     auth?.clearError?.();
+    setOauthError(null);
     setInternalMode(newMode);
     onModeChange?.(newMode);
   };
@@ -198,7 +210,14 @@ export const AuthCard: React.FC<AuthCardProps> = ({
             layout="stack"
             variant="outline"
             debounceSec={debounceSec}
+            onProviderClick={() => setOauthError(null)}
+            onError={handleOAuthError}
           />
+          {oauthError && !auth?.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {oauthError}
+            </p>
+          )}
 
           <div className="relative flex items-center justify-center">
             <div className="absolute inset-0 flex items-center">

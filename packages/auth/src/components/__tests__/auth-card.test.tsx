@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AuthProvider } from '../../context/auth-context';
 import { AuthCard } from '../auth-card';
 import { MockAuthAdapter } from '../../core/mock-adapter';
@@ -91,5 +91,40 @@ describe('AuthCard', () => {
 
     // Error alert should be cleared
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('shows one alert for an OAuth failure and passes it to onError', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    const failure = new Error('Provider unavailable');
+    vi.spyOn(adapter, 'signInWithOAuth').mockRejectedValue(failure);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onError = vi.fn();
+    render(
+      <AuthProvider adapter={adapter}>
+        <AuthCard onError={onError} debounceSec={false} />
+      </AuthProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(failure));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent('Provider unavailable');
+  });
+
+  it('shows its own alert when the provider did not record the OAuth failure', async () => {
+    const adapter = new MockAuthAdapter({ latencyMs: 1 });
+    // An adapter without OAuth support: AuthProvider throws before setting its error.
+    Object.defineProperty(adapter, 'signInWithOAuth', { value: undefined });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onError = vi.fn();
+    render(
+      <AuthProvider adapter={adapter}>
+        <AuthCard onError={onError} debounceSec={false} />
+      </AuthProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(/not supported/i);
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });

@@ -33,7 +33,7 @@ npm install react@^19.0.0 react-dom@^19.0.0
 | `@abeta.dev/auth/core` | Browser-neutral / Node / Any UI framework | No | `AuthClient`, `AuthClientLike`, `createAuthenticatedFetch`, `AuthClientError`, `AuthRefreshError`, RFC 7636 PKCE & OAuth URL helpers (`generateOAuthState`, `generateCodeVerifier`, `generateCodeChallenge`, `isValidRedirectUrl`), `decodeJwtPayload`, `isTokenExpired`, `getTokenSecondsRemaining`, `createPermissionEvaluator`, `isFeatureEnabled`, `normalizeFeatureFlagMap`, `parseImpersonationClaim`, `isImpersonationExpired`, `getImpersonationRemainingMs`, `IMPERSONATION_HEADERS`, `IMPERSONATION_ERROR_CODES`, `createOAuthStateStore`, `createSessionHint`, and headless contract types (`AuthClientAdapter`, `CsrfProvider`, `RefreshCoordinator`, `AccessSessionPersistence`, `PermissionPolicy`, `JwtClaims`, `FeatureFlagDecision`, `FeatureFlagMap`, `ImpersonationClaim`, `ImpersonationMode`, `OAuthStateStore`, `OAuthStateStoreOptions`, `OAuthStateConsumeResult`, `SessionHint`, `SessionHintOptions`) |
 | `@abeta.dev/auth/react` | React 18 & 19 | Yes | `AuthClientProvider`, `AuthClientLike`, `useAuthClient`, `useAuthClientSnapshot`, `AuthProvider`, `AuthContext`, `useAuth`, `useToken`, `useUser`, `useOAuth`, `FeatureFlagContext`, `FeatureFlagProvider`, `useFeatureFlags`, `useFeatureFlag`, `ImpersonationBanner` |
 | `@abeta.dev/auth/impersonation-banner` | React 18 & 19 (Zero-Radix leaf) | Yes | Standalone zero-Radix `ImpersonationBanner` (`showActor`, `labels`, countdown, `onExpired`, `blockedMessage`, `placement`) plus `ImpersonationBannerProps`, `ImpersonationBannerLabels`, `ImpersonationBannerPlacement`, `ImpersonationClaim`, `ImpersonationMode` |
-| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT/permission/feature-flag/impersonation utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`) |
+| `@abeta.dev/auth` | React 18 & 19 | Yes | Full barrel: core engine, JWT/permission/feature-flag/impersonation utilities, React hooks/providers, PKCE utilities, brand icons, `useClickBackpressure`, and UI components (`AuthCard`, `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `OtpForm`, `OAuthButton`, `OAuthButtonGroup`, `FeatureDisabledGuard`, `ImpersonationBanner`), and the `OAuthButtonGroup` callback helpers `consumeStoredOAuthData`, `clearStoredOAuthData` and `ConsumedOAuthData` |
 | `@abeta.dev/auth/core/use-click-backpressure` | React 18 & 19 | Yes | Standalone `useClickBackpressure` hook preventing double-submits and rapid click bursts |
 
 ---
@@ -211,7 +211,7 @@ export function CustomAuthFlows() {
 }
 ```
 
-`OAuthButtonGroup` keeps the CSRF state and PKCE verifier in `sessionStorage` for 10 minutes (`OAUTH_STORAGE_TTL_MS`). On your callback page, check the returned state and get the verifier in one step; the stored data is cleared whatever the result:
+`OAuthButtonGroup` keeps each pending sign-in's PKCE verifier in a `createOAuthStateStore` record keyed by its CSRF state: one `sessionStorage` entry (`abeta:oauth-button-group`), a 10-minute expiry, and an in-memory fallback when storage is blocked. On your callback page, check the returned state and get the verifier in one step with `consumeStoredOAuthData`. A matching state is deleted so it works once; an unknown, expired or empty state returns `null` and leaves other pending sign-ins alone. `clearStoredOAuthData()` drops every pending sign-in (for example on sign-out):
 
 ```tsx
 import { consumeStoredOAuthData } from "@abeta.dev/auth";
@@ -219,13 +219,13 @@ import { consumeStoredOAuthData } from "@abeta.dev/auth";
 const params = new URLSearchParams(window.location.search);
 const pending = consumeStoredOAuthData(params.get("state") ?? "");
 if (!pending) {
-  // state missing, expired or different: restart the sign-in
+  // state missing, expired, unknown or already used: restart the sign-in
 } else {
   await exchangeCode(params.get("code"), pending.codeVerifier);
 }
 ```
 
-If a sign-in cannot start, the group shows a short message under the buttons, or calls `onError(error, provider)` when you pass it.
+If a sign-in cannot start, the group shows a short message under the buttons, or calls `onError(error, provider)` when you pass it. `AuthCard` passes OAuth failures to its own `onError` and shows a single alert for them.
 
 ---
 

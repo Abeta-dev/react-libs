@@ -8,11 +8,16 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- `OAuthButtonGroup` stores an expiry with the OAuth state and PKCE verifier (`OAUTH_STORAGE_TTL_MS`, 10 minutes). `getStoredOAuthState` and `getStoredCodeVerifier` return `null` once it passes, and new `consumeStoredOAuthData(state)` checks the returned state in constant time and clears the stored data so it is used once.
+- `OAuthButtonGroup` now keeps pending sign-ins in the canonical `createOAuthStateStore` (one `sessionStorage` record, `abeta:oauth-button-group`, keyed by CSRF state) instead of four separate `sessionStorage` keys. Each record expires after 10 minutes, is compared in constant time without leaking its length, is written in one step, cannot be replayed when storage refuses a delete, and falls back to memory when storage is blocked (private browsing). A bogus or empty `state` on the callback no longer wipes a pending sign-in, and a second sign-in no longer overwrites the first. Keys written by 0.42.0 (`abeta_oauth_*`) are removed when a sign-in starts or `clearStoredOAuthData()` runs.
+- New `consumeStoredOAuthData(state)` returns the matching sign-in's `{ codeVerifier, provider }` once, or `null`.
 - Sign-in failures from `OAuthButtonGroup` are no longer unhandled promise rejections: the group shows an inline `role="alert"` message, or calls the new `onError(error, provider)` prop. The button's click handler now waits for the whole sign-in attempt, so `OAuthButton`'s in-flight lock holds while the PKCE challenge is computed (rapid clicks no longer start a second flow), and an `onError` that throws is contained.
+- `AuthCard` passes OAuth failures to its `onError` prop and shows one alert for them (before, the form's banner and the button group's message both showed).
 
 ### Added
-- `getStoredOAuthState`, `getStoredCodeVerifier`, `clearStoredOAuthData`, `consumeStoredOAuthData`, `OAUTH_STORAGE_KEYS`, `OAUTH_STORAGE_TTL_MS` and `ConsumedOAuthData` are now exported from the package root (the 0.x changelog said they were, but only the component module exported them).
+- `consumeStoredOAuthData`, `clearStoredOAuthData` and `ConsumedOAuthData` are exported from the package root.
+
+### Fixed
+- An earlier 0.x changelog entry said `getStoredOAuthState`, `getStoredCodeVerifier` and `clearStoredOAuthData` were exported from `@abeta.dev/auth`. They never were (the published 0.42.0 build does not contain them), so no public API is removed; read-without-consume helpers are intentionally not added, and `consumeStoredOAuthData(state)` is the supported callback API.
 
 ## [0.42.0] - 2026-12-28
 

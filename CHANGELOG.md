@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- auth: `OAuthButtonGroup` expires its stored OAuth state after 10 minutes, adds one-shot `consumeStoredOAuthData`, and reports sign-in failures inline or through `onError` instead of as unhandled rejections.
+- auth: `OAuthButtonGroup` keeps pending sign-ins in the canonical `createOAuthStateStore` (per-state one-shot records, 10-minute expiry, constant-time compare, in-memory fallback), adds `consumeStoredOAuthData`, and reports sign-in failures inline or through `onError` instead of as unhandled rejections. `AuthCard` wires its `onError` to OAuth failures and shows one alert.
 
 ### Fixed
 - ui: `PipelineKanban` cards are interactive only when `onCardClick` is passed.
