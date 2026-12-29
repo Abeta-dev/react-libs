@@ -34,7 +34,7 @@ analytics.setConsent(true);
 analytics.track("checkout_viewed"); // enqueued & dispatched
 ```
 
-In React trees, `AnalyticsProvider` exposes reactive `consentGranted`, `hasConsent()`, and `setConsent(granted)` through `useAnalytics()`. Calling `useAnalytics()` outside a provider or during SSR returns a referentially stable, frozen no-op context with zero per-render allocations and zero render-time singleton access. When `consentRequired: true` is active, zero `localStorage`/`sessionStorage` writes, DOM mutations, adapter `onInit` calls, or queue flushes occur before opt-in; revoking consent via `setConsent(false)` clears buffered memory and offline storage queues immediately.
+In React trees, `AnalyticsProvider` exposes reactive `consentGranted`, `hasConsent()`, and `setConsent(granted)` through `useAnalytics()`. Calling `useAnalytics()` outside a provider or during SSR returns a referentially stable, frozen no-op context with zero per-render allocations and zero render-time singleton access. While `consentRequired` is active (the default), zero `localStorage`/`sessionStorage` writes, DOM mutations, adapter `onInit` calls, or queue flushes occur before opt-in; revoking consent via `setConsent(false)` clears buffered memory and offline storage queues immediately.
 
 ---
 

@@ -118,8 +118,10 @@ import {
 } from "@abeta.dev/analytics";
 
 // Initialize behavioral analytics once at app root (e.g., main.tsx or App.tsx)
-initAnalytics({
+const analytics = initAnalytics({
   appId: "enterprise_app",
+  // Consent is required by default; remember the user's choice across visits.
+  consentStorageKey: "enterprise_app_consent",
   adapters: [
     new HttpAdapter({ endpoint: "/api/telemetry" }),
     new MixpanelAdapter(),
@@ -129,6 +131,9 @@ initAnalytics({
   flushIntervalMs: 5000,
   globalMetadata: { appVersion: "0.24.0", tenantId: "org_42" },
 });
+
+// Nothing is queued until the user agrees; call this from your consent banner.
+analytics.setConsent(true);
 
 // Optional: start runtime error & main-thread freeze watchdog (hardened in v0.24.0)
 const watchdog = createRuntimeErrorWatchdog({

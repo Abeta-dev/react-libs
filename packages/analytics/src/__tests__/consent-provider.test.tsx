@@ -119,6 +119,7 @@ describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", 
   it("accepts both AnalyticsEngine instances and structural AnalyticsEngineLike implementations without casts", () => {
     const events: AnalyticsEvent[] = [];
     const realEngine = new AnalyticsEngine({
+      consentRequired: false,
       appId: "structural-check",
       adapters: [
         {
@@ -152,5 +153,90 @@ describe("AnalyticsProvider consent reactivity & stable useAnalytics fallback", 
     fireEvent.click(screen.getByRole("button", { name: "Track External" }));
     expect(events.some((e) => e.eventName === "from_external_engine")).toBe(true);
     realEngine.destroy();
+  });
+});
+
+describe("AnalyticsProvider config changes", () => {
+  afterEach(() => {
+    getAnalyticsEngine()?.destroy();
+  });
+
+  it("requires consent by default when consentRequired is omitted from the provider config", async () => {
+    const events: AnalyticsEvent[] = [];
+    const adapter: AnalyticsAdapter = {
+      name: "provider_default_consent",
+      onInit: vi.fn(),
+      setConsent: vi.fn(),
+      track: vi.fn((e) => events.push(e)),
+      trackBatch: vi.fn((batch) => events.push(...batch)),
+    };
+
+    function Controls() {
+      const { consentGranted, setConsent, track, identify } = useAnalytics();
+      return (
+        <div>
+          <span data-testid="default-consent">{consentGranted ? "granted" : "denied"}</span>
+          <button
+            type="button"
+            onClick={() => {
+              identify("user_default");
+              track("default_cta_clicked");
+            }}
+          >
+            Fire
+          </button>
+          <button type="button" onClick={() => setConsent(true)}>
+            Allow
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <AnalyticsProvider config={{ appId: "default-consent-app", adapters: [adapter], batchSize: 1, autoTrackDom: false }}>
+        <Controls />
+      </AnalyticsProvider>
+    );
+
+    expect(screen.getByTestId("default-consent")).toHaveTextContent("denied");
+    fireEvent.click(screen.getByRole("button", { name: "Fire" }));
+    expect(events).toHaveLength(0);
+    expect(adapter.onInit).not.toHaveBeenCalled();
+    expect(adapter.setConsent).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(screen.getByTestId("default-consent")).toHaveTextContent("granted");
+    expect(adapter.onInit).toHaveBeenCalledTimes(1);
+    expect(adapter.setConsent).toHaveBeenCalledWith(true);
+    expect(events.map((e) => e.eventName)).toContain("page_view");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fire" }));
+    await act(async () => {
+      await getAnalyticsEngine()?.flush();
+    });
+    expect(events.map((e) => e.eventName)).toContain("default_cta_clicked");
+  });
+
+  it("re-creates the engine when consentStorageKey changes", () => {
+    function Probe() {
+      const analytics = useAnalytics();
+      return <span>{String(analytics.consentGranted)}</span>;
+    }
+    const base = { autoTrackDom: false, autoTrackPages: false };
+    const { rerender } = render(
+      <AnalyticsProvider config={{ ...base, consentStorageKey: "tenant_a_consent" }}>
+        <Probe />
+      </AnalyticsProvider>
+    );
+    const first = getAnalyticsEngine();
+    rerender(
+      <AnalyticsProvider config={{ ...base, consentStorageKey: "tenant_b_consent" }}>
+        <Probe />
+      </AnalyticsProvider>
+    );
+    const second = getAnalyticsEngine();
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
   });
 });

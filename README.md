@@ -420,9 +420,11 @@ export function App() {
 ```tsx
 import { initAnalytics } from "@abeta.dev/react-libs/analytics";
 
-initAnalytics({
+const analytics = initAnalytics({
   autoTrackDom: true,
 });
+// Consent is required by default: nothing is tracked until the user agrees.
+analytics.setConsent(true);
 ```
 
 ### India Regional & UPI Subpaths Import
@@ -777,9 +779,12 @@ const isDev =
   Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
   (typeof process !== "undefined" && process.env?.NODE_ENV === "development");
 
-// Initialize analytics globally (pure engine — RSC/Server-safe)
+// Initialize analytics globally (pure engine — RSC/Server-safe).
+// Consent is required by default, so nothing is tracked until setConsent(true);
+// consentStorageKey remembers the choice for returning visitors.
 const analytics = initAnalytics({
   autoTrackDom: true,
+  consentStorageKey: "app_analytics_consent",
   batchSize: 10,
   flushIntervalMs: 5000,
   adapters: [new ConsoleAdapter()],
@@ -787,6 +792,9 @@ const analytics = initAnalytics({
     environment: isDev ? "development" : "production",
   },
 });
+
+// Call this from your consent banner once the user agrees.
+analytics.setConsent(true);
 
 // Explicit event tracking
 analytics.track("order_submitted", { orderId: "12345", total: 4999 });

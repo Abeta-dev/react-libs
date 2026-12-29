@@ -59,6 +59,7 @@ describe("React Analytics Integration", () => {
 
   it("provides useAnalytics hook through AnalyticsProvider and exercises all context methods", async () => {
     const engine = initAnalytics({
+      consentRequired: false,
       adapters: [mockAdapter],
       batchSize: 1,
       autoTrackDom: false,
@@ -168,6 +169,7 @@ describe("React Analytics Integration", () => {
   describe("PageViewTracker component", () => {
     it("automatically dispatches page view on mount and on prop updates", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -203,6 +205,7 @@ describe("React Analytics Integration", () => {
 
     it("handles partial props when only pageTitle or only path is provided", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -232,6 +235,7 @@ describe("React Analytics Integration", () => {
 
     it("does not duplicate trackPageView on SPA parent re-renders with fresh inline metadata objects, and re-tracks when values change", async () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -283,6 +287,7 @@ describe("React Analytics Integration", () => {
 
     it("is invariant to object key order across top-level and nested metadata", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -310,6 +315,7 @@ describe("React Analytics Integration", () => {
 
     it("distinguishes BigInt values from string equivalents", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -337,6 +343,7 @@ describe("React Analytics Integration", () => {
 
     it("handles circular metadata safely without throwing and detects value changes", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -378,6 +385,7 @@ describe("React Analytics Integration", () => {
 
     it("falls back to object identity when toJSON throws (same ref fires once, distinct refs fire twice)", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -431,6 +439,7 @@ describe("React Analytics Integration", () => {
 
     it("falls back to object identity when toJSON returns undefined (distinct objects fire twice)", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -484,6 +493,7 @@ describe("React Analytics Integration", () => {
 
     it("transitions cleanly from defined metadata to undefined and distinguishes {} from undefined", () => {
       const engine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -543,6 +553,7 @@ describe("React Analytics Integration", () => {
         return (
           <AnalyticsProvider
             config={{
+              consentRequired: false,
               appId: "stable-app-5x",
               autoTrackDom: false,
               autoTrackPages: false,
@@ -590,6 +601,7 @@ describe("React Analytics Integration", () => {
       const { rerender } = render(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "app-v1",
             batchSize: 5,
             autoTrackDom: false,
@@ -608,6 +620,7 @@ describe("React Analytics Integration", () => {
       rerender(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "app-v1",
             batchSize: 20,
             autoTrackDom: false,
@@ -626,6 +639,7 @@ describe("React Analytics Integration", () => {
       rerender(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "app-v1",
             batchSize: 20,
             globalMetadata: { newKey: "val" },
@@ -655,6 +669,7 @@ describe("React Analytics Integration", () => {
       const { unmount } = render(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "unmount-test",
             autoTrackDom: false,
             autoTrackPages: false,
@@ -673,6 +688,7 @@ describe("React Analytics Integration", () => {
 
     it("does NOT destroy external engine on provider unmount", () => {
       const externalEngine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         autoTrackDom: false,
         autoTrackPages: false,
@@ -693,8 +709,8 @@ describe("React Analytics Integration", () => {
     });
 
     it("switches engine when external engine prop changes", () => {
-      const engineA = initAnalytics({ appId: "A", autoTrackDom: false, autoTrackPages: false });
-      const engineB = initAnalytics({ appId: "B", autoTrackDom: false, autoTrackPages: false });
+      const engineA = initAnalytics({ consentRequired: false, appId: "A", autoTrackDom: false, autoTrackPages: false });
+      const engineB = initAnalytics({ consentRequired: false, appId: "B", autoTrackDom: false, autoTrackPages: false });
 
       let currentEngine: unknown = null;
       function Consumer() {
@@ -756,6 +772,7 @@ describe("React Analytics Integration", () => {
   describe("useAnalytics outside provider fallback", () => {
     it("falls back to global singleton engine when used outside AnalyticsProvider", async () => {
       const globalEngine = initAnalytics({
+        consentRequired: false,
         adapters: [mockAdapter],
         batchSize: 1,
         autoTrackDom: false,
@@ -802,6 +819,7 @@ describe("React Analytics Integration", () => {
 
     it("attaches to global singleton when AnalyticsProvider has no props", () => {
       const globalEngine = initAnalytics({
+        consentRequired: false,
         appId: "global-no-props",
         autoTrackDom: false,
         autoTrackPages: false,
@@ -830,6 +848,7 @@ describe("React Analytics Integration", () => {
       const { rerender } = render(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "v1-init",
             autoTrackDom: false,
             autoTrackPages: false,
@@ -843,6 +862,7 @@ describe("React Analytics Integration", () => {
       rerender(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "v2-faulty",
             adapters: [faultyAdapter],
             autoTrackDom: false,
@@ -870,6 +890,7 @@ describe("React Analytics Integration", () => {
       const { rerender } = render(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "prefix-app",
             sessionTimeoutMs: 10000,
             maxOfflineQueue: 50,
@@ -888,6 +909,7 @@ describe("React Analytics Integration", () => {
       rerender(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "prefix-app",
             sessionTimeoutMs: 20000,
             maxOfflineQueue: 100,
@@ -910,6 +932,7 @@ describe("React Analytics Integration", () => {
         rerender(
           <AnalyticsProvider
             config={{
+              consentRequired: false,
               appId: "prefix-app",
               sessionTimeoutMs: 20000,
               maxOfflineQueue: 100,
@@ -942,6 +965,7 @@ describe("React Analytics Integration", () => {
       const html = renderToString(
         <AnalyticsProvider
           config={{
+            consentRequired: false,
             appId: "ssr-no-global-mutation",
             adapters: [mockAdapter],
             autoTrackDom: false,
@@ -973,6 +997,7 @@ describe("React Analytics Integration", () => {
         render(
           <AnalyticsProvider
             config={{
+              consentRequired: false,
               appId: "prod-initial-error",
               adapters: [faultyAdapter],
               autoTrackDom: false,

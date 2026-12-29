@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Breaking `@abeta.dev/analytics` (`AnalyticsEngine` / `AnalyticsProvider`):** `consentRequired` now defaults to `true`, so no events are queued, no `identify` runs, no storage is written and no DOM or page capture starts until `setConsent(true)`. Previously the engine tracked from the first page load unless `consentRequired: true` was passed, which risked GDPR and ePrivacy breaches for apps that adopted the defaults. Apps that do not need consent (for example strictly necessary first-party measurement) can pass `consentRequired: false` to keep the old behaviour; `initialConsent` still sets the starting decision. Page tracking now starts only on grant (with its initial `page_view`) and stops on revoke; revoking removes the stored anonymous and session IDs; `logout()` resets adapters even after revoke; and consent restored at startup is passed to adapters (`onInit` and `setConsent(true)` run before the landing `page_view`, so GA4 Consent Mode and Firebase collection are enabled first); revoking also gives a new in-memory page ID. The legacy `@abeta.dev/react-libs/analytics` session, adapters and `TrackArea` now re-export the package versions. Migration: in browsers call `analytics.setConsent(true)` from your consent banner (and pass `consentStorageKey` to remember it); server-side pipelines that need no consent pass `consentRequired: false`.
+
+### Added
+- **`@abeta.dev/analytics`:** `AnalyticsConfig.consentStorageKey` persists the user's `setConsent` choice in `localStorage`, so with consent now required by default a returning visitor who already opted in is tracked without being asked again. Without it the choice lasts only for the page session, as before.
+
 ## [0.42.0] - 2026-12-28
 
 ### Security
