@@ -51,7 +51,8 @@ const EXPECTED_VITE_EXAMPLE_CSS_MARKERS = [
   ['@abeta.dev/ui/dist/leaves/dialog', 'backdrop-blur'],
   ['@abeta.dev/ui/dist/leaves/proof-of-work-certificate', 'print\\:shadow-none'],
   ['@abeta.dev/india/dist', 'text-\\[11px\\]'],
-  ['@abeta.dev/talent/dist', 'min-w-\\[280px\\]'],
+  ['@abeta.dev/ui/dist/leaves/pipeline-kanban', 'min-w-\\[280px\\]'],
+  ['@abeta.dev/talent/dist', '-rotate-90'],
 ];
 
 let hasError = false;

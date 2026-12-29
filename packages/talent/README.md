@@ -39,6 +39,8 @@ Import `@abeta.dev/ui`'s Tailwind CSS v4 theme tokens and register both `@abeta.
 @source "../node_modules/@abeta.dev/talent/dist";
 ```
 
+If you scan `@abeta.dev/ui` per leaf instead of the whole `dist`, include the leaves talent re-exports: `@abeta.dev/ui/dist/leaves/proof-of-work-certificate` and `@abeta.dev/ui/dist/leaves/pipeline-kanban`.
+
 ---
 
 ## Component Overview
