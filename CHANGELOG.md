@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ui, talent, react-libs: `PipelineKanban` cards are interactive only when `onCardClick` is passed, the Add button has a 44px touch target, text meets contrast, the card title is no longer a heading inside `role="button"`, colours use theme tokens, and focus rings survive forced-colors mode. `@abeta.dev/talent` and the legacy `@abeta.dev/react-libs` export now re-export the `@abeta.dev/ui` component instead of keeping their own copies.
 
 ### Changed
-- Internal `@abeta.dev/*` peer and dependency ranges cap at the next 0.x minor (`>=0.42.0 <0.43.0` instead of `<1.0.0`), and `scripts/verify-release-version.mjs` enforces the cap, so an install can no longer pair ui 0.42 with a breaking core 0.43.
+- Internal `@abeta.dev/*` peer and dependency ranges cap at the next 0.x minor (`>=0.42.0 <0.43.0` instead of `<1.0.0`), and `scripts/verify-release-version.mjs` requires exactly `>=X.Y.Z <0.(Y+1).0` (from 1.0.0, `<(X+1).0.0`), rejecting extra comparators and other spellings, so an install can no longer pair ui 0.42 with a breaking core 0.43.
 - Coverage now measures every `packages/*/src` file instead of a hand-picked list of 40 ui files. In the legacy `src/components/ui` tree, only the files that are pure re-exports of `packages/*` code are excluded (`listLegacyUiShims` in `vitest.config.ts` finds them when Vitest starts); files there with their own implementation stay measured. Test files under `src/` are excluded like those under `packages/`.
 
 

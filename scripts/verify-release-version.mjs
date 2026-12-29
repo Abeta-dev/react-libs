@@ -76,38 +76,37 @@ function satisfiesRange(version, range) {
   return parts.length > 0 && parts.every((part) => satisfiesComparator(parsed, part));
 }
 
+/**
+ * The one accepted form for an internal sibling range: `>=X.Y.Z <A.B.C`, where
+ * X.Y.Z is the lockstep version and A.B.C is the next 0.x minor (every 0.x minor
+ * may break) or, from 1.0.0, the next major.
+ */
+function canonicalInternalRange(lockstepVersion) {
+  const parsed = parseSemver(lockstepVersion);
+  if (!parsed) {
+    fail(`Lockstep version "${lockstepVersion}" is not a valid X.Y.Z SemVer version.`);
+  }
+  const [major, minor] = parsed;
+  const upper = major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
+  return `>=${lockstepVersion} <${upper}`;
+}
+
 function verifyInternalRange(manifest, section, name, range, lockstepVersion) {
   if (typeof range !== 'string' || !range.trim()) {
     fail(`${manifest} ${section}['${name}'] must declare a non-empty SemVer range.`);
   }
   const trimmed = range.trim();
-  if (trimmed.includes('||')) {
-    fail(
-      `${manifest} ${section}['${name}']="${range}" must not use '||' union ranges that can pull older sibling versions.`
-    );
-  }
   if (section === 'dependencies' && trimmed === lockstepVersion) {
     return;
   }
-  const floorMatch = /^>=\s*v?(\d+\.\d+\.\d+)(?:\s|$)/.exec(trimmed);
-  if (floorMatch?.[1] !== lockstepVersion) {
-    fail(
-      `${manifest} ${section}['${name}']="${range}" must start at the lockstep version (>=${lockstepVersion} <0.MINOR+1.0 while on 0.x).`
-    );
+  const expected = canonicalInternalRange(lockstepVersion);
+  // Exact match only: no '||' unions, no extra comparators such as a trailing
+  // `<1.0.0`, and no other spellings, so the floor and the cap are both exact.
+  if (trimmed !== expected) {
+    fail(`${manifest} ${section}['${name}']="${range}" must be exactly "${expected}".`);
   }
   if (!satisfiesRange(lockstepVersion, trimmed)) {
     fail(`${manifest} ${section}['${name}']="${range}" does not satisfy ${lockstepVersion}.`);
-  }
-  // While on 0.x every minor release may break, so a sibling range must not
-  // admit the next minor (e.g. ui 0.42 must not accept core 0.43).
-  const [major, minor] = lockstepVersion.split('.').map(Number);
-  if (major === 0) {
-    const expectedUpper = `<0.${minor + 1}.0`;
-    if (!trimmed.split(/\s+/).includes(expectedUpper)) {
-      fail(
-        `${manifest} ${section}['${name}']="${range}" must cap at the next 0.x minor (>=${lockstepVersion} ${expectedUpper}).`
-      );
-    }
   }
 }
 
