@@ -24,7 +24,7 @@ npm install react@^19.0.0 react-dom@^19.0.0
 npm install canvas-confetti
 ```
 
-`@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`, `./proof-of-work-certificate`, `./pipeline-kanban`; peer range `@abeta.dev/ui >=0.42.0 <0.43.0`), so you never need to install `@radix-ui/*` or the rest of `@abeta.dev/ui`'s optional widget peers. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) for full peer ranges.
+`@abeta.dev/talent` imports exclusively from `@abeta.dev/ui` leaf subpaths (`./utils`, `./button`, `./badge`, `./card`, `./dialog`, `./proof-of-work-certificate`, `./pipeline-kanban`; peer range `@abeta.dev/ui >=0.43.0 <0.44.0`), so you never need to install `@radix-ui/*` or the rest of `@abeta.dev/ui`'s optional widget peers. See [`COMPATIBILITY.md`](../../COMPATIBILITY.md) for full peer ranges.
 
 ---
 

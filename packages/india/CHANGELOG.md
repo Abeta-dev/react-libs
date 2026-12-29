@@ -5,6 +5,11 @@ All notable changes to `@abeta.dev/india` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.0] - 2026-12-29
+
+### Changed
+- Raised the `@abeta.dev/ui` optional peer/dev dependency range to `>=0.43.0 <0.44.0` (0.x minor cap) and synchronized lockstep `0.43.0` release (updated starter examples to `^0.43.0`).
+
 ## [0.42.0] - 2026-12-28
 
 ### Fixed

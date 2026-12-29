@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/mcp` are documented here.
 
+## [0.43.0] - 2026-12-29
+
+### Changed
+- Re-bundled offline `registry.json`, `context-graph.json`, `rag-chunks.jsonl`, and `llms.txt` at `0.43.0` reflecting `v0.43.0` consent-by-default analytics, `OAuthButtonGroup` state/error hardening, `PipelineKanban` accessibility, and lockstep 0.x peer caps.
+
 ## [0.42.0] - 2026-12-28
 
 ### Fixed

@@ -5,14 +5,14 @@ All notable changes to `@abeta.dev/ui` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.43.0] - 2026-12-29
 
 ### Fixed
 - `PipelineKanban` cards are buttons (`role="button"`, focusable, Enter and Space) only when `onCardClick` is passed; otherwise they are plain content and stay out of the tab order.
 - `PipelineKanban` accessibility and theming: the Add button is 44×44px below `sm` and 32×32px from `sm` up (was 22×22px); the empty-state and subtitle text use `text-muted-foreground` instead of `text-slate-400`/`text-slate-500`; the card title is a paragraph, not an `<h5>` inside `role="button"`; colours use theme tokens (`border`, `card`, `muted`, `secondary`, `abeta-accent-hover`, `primary`, and `success`/`warning`/`destructive`/`info` for the emerald/amber/rose/indigo tones; `purple` keeps its Tailwind hue because there is no matching token); focus rings use a transparent outline so they stay visible in forced-colors mode. Optional props and fields accept an explicit `undefined` under `exactOptionalPropertyTypes`.
 
 ### Changed
-- Internal `@abeta.dev/core` peer range is now `>=0.42.0 <0.43.0`, because any 0.x minor may break.
+- Internal `@abeta.dev/core` peer range is capped at the next 0.x minor (`>=0.43.0 <0.44.0` for `0.43.0`, because any 0.x minor may break).
 
 ## [0.42.0] - 2026-12-28
 

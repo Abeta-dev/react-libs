@@ -1,9 +1,9 @@
 ---
 name: react-libs-core
-description: Implementation guide for @abeta.dev/core (v0.42.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).
+description: Implementation guide for @abeta.dev/core (v0.43.0) — zero-Radix, zero-Lucide, zero-optional-peer pure RSC utilities (. and ./utils, incl. SPA chunk recovery, version cache eviction, sign-out state wiper with clearOpenStoresOnBlocked, in-app WebView/Android intent breakout, date normalization, HTTP clock skew), universal ./media codecs (isCompressibleRasterMime, compressImageBlob with passthroughOnDecodeError, ThumbHash), zero-dep Vite 5/6/7/8 directive warning filter (./vite), and SSR-hydration-safe React 18/19 hooks (./hooks).
 ---
 
-# `@abeta.dev/core` Skill (`v0.42.0`)
+# `@abeta.dev/core` Skill (`v0.43.0`)
 
 ## Installation
 

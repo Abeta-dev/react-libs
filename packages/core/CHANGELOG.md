@@ -2,6 +2,11 @@
 
 All notable changes to `@abeta.dev/core` are documented in this file.
 
+## [0.43.0] - 2026-12-29
+
+### Changed
+- Synchronized lockstep `0.43.0` workspace release for the `@abeta.dev/*` ecosystem.
+
 ## [0.42.0] - 2026-12-28
 
 ### Fixed

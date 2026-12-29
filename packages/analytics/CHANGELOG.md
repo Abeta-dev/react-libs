@@ -2,7 +2,7 @@
 
 All notable changes to `@abeta.dev/analytics` are documented here.
 
-## [Unreleased]
+## [0.43.0] - 2026-12-29
 
 ### Security
 - **Breaking:** `AnalyticsEngine` / `AnalyticsProvider` now require consent by default (`consentRequired` defaults to `true`). Nothing is queued, identified or stored, and no page or DOM capture starts, until `setConsent(true)`. Page tracking (history patching and the initial `page_view`) starts on grant and stops on revoke; revoking also removes the stored anonymous and session IDs, and `logout()` resets adapters even after consent was revoked. Consent restored at startup is passed to adapters (`onInit`, then `setConsent(true)`) before page tracking records the landing `page_view`, including adapters added later; revoking also gives a new in-memory page ID. The React quickstart sets `autoTrackPages: false` when it mounts `<PageViewTracker />`, so each page is recorded once.

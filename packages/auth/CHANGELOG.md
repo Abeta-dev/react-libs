@@ -5,7 +5,7 @@ All notable changes to `@abeta.dev/auth` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.43.0] - 2026-12-29
 
 ### Security
 - `OAuthButtonGroup` now keeps pending sign-ins in the canonical `createOAuthStateStore` (one `sessionStorage` record, `abeta:oauth-button-group`, keyed by CSRF state) instead of four separate `sessionStorage` keys. Each record expires after 10 minutes, is compared in constant time without leaking its length, is written in one step, cannot be replayed when storage refuses a delete, and falls back to memory when storage is blocked (private browsing). A bogus or empty `state` on the callback no longer wipes a pending sign-in, and a second sign-in no longer overwrites the first. Keys written by 0.42.0 (`abeta_oauth_*`) are removed when a sign-in starts or `clearStoredOAuthData()` runs.
@@ -18,6 +18,9 @@ and this package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - An earlier 0.x changelog entry said `getStoredOAuthState`, `getStoredCodeVerifier` and `clearStoredOAuthData` were exported from `@abeta.dev/auth`. They never were (the published 0.42.0 build does not contain them), so no public API is removed; read-without-consume helpers are intentionally not added, and `consumeStoredOAuthData(state)` is the supported callback API.
+
+### Changed
+- Synchronized lockstep `0.43.0` workspace release (`@abeta.dev/react-libs@0.43.0` pins `@abeta.dev/auth@0.43.0`).
 
 ## [0.42.0] - 2026-12-28
 
